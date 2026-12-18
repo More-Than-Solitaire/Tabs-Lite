@@ -33,15 +33,8 @@ import com.gbros.tabslite.utilities.openAppSettings
 import com.gbros.tabslite.utilities.recordMicrophonePermissionAsked
 
 /**
- * Listens to the microphone for chord following while it's on and playing and the screen is in
- * front, asking for the microphone permission when it's needed. The first time it asks Android
- * directly; after the user refused once it explains why before asking again, and once Android
- * won't ask any more it offers to open the app's settings instead.
- *
- * @param wantsMicrophone whether chord following is on and playing
- * @param sequence the chords being followed; listening restarts when they change (e.g. transposing)
- * @param onMicrophonePermissionResult called when the user allows or refuses the microphone
- * @param startListening start listening; only called once the microphone permission is granted
+ * Calls [startListening] while [wantsMicrophone] and the screen is resumed (again when [sequence] changes), first asking
+ * for the microphone: directly, after explaining why once refused, or by opening settings once Android won't ask.
  */
 @Composable
 fun ChordFollowMicrophone(
@@ -56,8 +49,8 @@ fun ChordFollowMicrophone(
     // the popup shown before asking (ExplainFirst) or instead of asking (OpenSettings), if any
     var popup by rememberSaveable { mutableStateOf<MicrophoneRequest?>(null) }
     var returningFromSettings by rememberSaveable { mutableStateOf(false) }
-    // Android's permission dialog is open. It stays open when the activity is recreated (rotating),
-    // and its result comes to the recreated launcher, so the request isn't made again meanwhile.
+    // Saveable: Android's dialog stays open when the activity is recreated and its result comes to
+    // the recreated launcher, so the request mustn't be made again meanwhile
     var askingAndroid by rememberSaveable { mutableStateOf(false) }
     val currentStart by rememberUpdatedState(startListening)
     val currentStop by rememberUpdatedState(stopListening)
@@ -85,7 +78,6 @@ fun ChordFollowMicrophone(
         }
     }
 
-    // listen only while the screen is resumed; restart when the chords change (e.g. transposing)
     LifecycleResumeEffect(wantsMicrophone, granted, sequence) {
         val hasPermission = context.hasMicrophonePermission()
         if (hasPermission) context.onMicrophonePermissionGranted()
@@ -120,12 +112,7 @@ fun ChordFollowMicrophone(
     }
 }
 
-/**
- * Explains why following chords needs the microphone, before asking Android for it again or, once
- * Android won't ask any more, before sending the user to the app's settings
- *
- * @param openSettings whether the confirm button opens the app's settings rather than asking
- */
+/** Explains why following chords needs the microphone; confirming asks Android, or opens the app's settings if [openSettings]. */
 @Composable
 private fun MicrophonePermissionDialog(openSettings: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
@@ -152,8 +139,7 @@ private fun MicrophonePermissionDialog(openSettings: Boolean, onConfirm: () -> U
     )
 }
 
-//#region previews
-
+/** Preview of the dialog before asking Android again. */
 @Preview
 @Composable
 private fun MicrophonePermissionDialogPreview() {
@@ -162,6 +148,7 @@ private fun MicrophonePermissionDialogPreview() {
     }
 }
 
+/** Preview of the dialog that opens the app's settings. */
 @Preview
 @Composable
 private fun MicrophonePermissionDialogSettingsPreview() {
@@ -169,5 +156,3 @@ private fun MicrophonePermissionDialogSettingsPreview() {
         MicrophonePermissionDialog(openSettings = true, onConfirm = {}, onDismiss = {})
     }
 }
-
-//#endregion

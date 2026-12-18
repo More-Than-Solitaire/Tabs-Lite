@@ -3,6 +3,7 @@ package com.gbros.tabslite
 import android.app.Application
 import com.gbros.tabslite.platform.EditionServices
 
+/** The app's [Application]: owns the [AndroidAppContainer] and starts the edition's diagnostics */
 class TabsLiteApplication: Application() {
     /**
      * The app's long-lived objects and background work
@@ -13,7 +14,6 @@ class TabsLiteApplication: Application() {
         super.onCreate()
         // before anything opens the database (container is lazy)
         forgetOldInstallIfRestored(this)
-        // Sentry's error reports and metrics in the full edition; nothing in foss
         EditionServices.initDiagnostics(this)
     }
 }

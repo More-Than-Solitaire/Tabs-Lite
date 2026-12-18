@@ -40,9 +40,8 @@ class SongSelectionActions(
 )
 
 /**
- * The bar shown over the top of a song list while songs are picked: how many are picked, a button
- * to stop picking, and a button to add them to a playlist, which opens [SongSelectionAddDialog]. The
- * back button also stops picking.
+ * The bar over the top of a song list while songs are picked: how many, a button to stop picking (as Back does),
+ * and a button that calls [onAddToPlaylistClick] to add them to a playlist.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,6 +95,7 @@ fun SongSelectionAddDialog(selection: SongSelectionUiState, actions: SongSelecti
     )
 }
 
+/** Preview of [SongSelectionTopBar] with three songs picked */
 @Composable @Preview
 private fun SongSelectionTopBarPreview() {
     AppTheme {

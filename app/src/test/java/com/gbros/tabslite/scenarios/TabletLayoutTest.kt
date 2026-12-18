@@ -17,19 +17,17 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Screens at tablet sizes. Robolectric sets the window size from the `@Config` qualifiers (on the
- * class, or on a test to override it), and [compose] draws the real screen composable from the
- * state a real ViewModel produced, so a test can check what fits on a tablet:
- *
- * - `w1280dp-h800dp-land`: a tablet held sideways (Pixel Tablet)
- * - `w800dp-h1280dp-port`: a tablet held upright
+ * Screens at tablet sizes (from the `@Config` qualifiers on the class, or on a test to override it),
+ * drawn from the state a real ViewModel produced.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = TABLET_LANDSCAPE)
 class TabletLayoutTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** Draws the screens at the window size the qualifiers set. */
     @get:Rule
     val compose = createComposeRule()
 
@@ -44,6 +42,7 @@ class TabletLayoutTest {
         searchShowsItsResults(expectedWidthDp = 800)
     }
 
+    /** Draws search results for two songs and checks the screen is [expectedWidthDp] wide and shows both. */
     private fun TestApp.searchShowsItsResults(expectedWidthDp: Int) {
         backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         backend.addTab(songName = "Wonderful Tonight", artistName = "Eric Clapton")
@@ -73,5 +72,7 @@ class TabletLayoutTest {
     }
 }
 
+/** Robolectric qualifiers for a tablet held sideways, 1280 by 800 dp. */
 private const val TABLET_LANDSCAPE = "w1280dp-h800dp-land"
+/** Robolectric qualifiers for a tablet held upright, 800 by 1280 dp. */
 private const val TABLET_PORTRAIT = "w800dp-h1280dp-port"

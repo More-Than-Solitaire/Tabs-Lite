@@ -80,9 +80,7 @@ fun SwipeToRemove(
     }
 }
 
-/**
- * What a swipe uncovers: a delete icon at the end, on the error colour
- */
+/** What a swipe uncovers: a delete icon at the end, on the error colour */
 @Composable
 private fun RemoveBackground(swiping: Boolean) {
     Row(

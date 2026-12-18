@@ -19,12 +19,8 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * Says which files Import tab reads, before the file picker opens. Both buttons carry on to the file picker;
- * dismissing the dialog any other way (back, tapping outside) cancels the import.
- *
- * @param onContinue the user read it: open the file picker
- * @param onDontShowAgain open the file picker, and skip this dialog from now on
- * @param onDismiss cancel the import
+ * Says which files Import tab reads, before the file picker opens. Both buttons call their callback to carry on
+ * ([onDontShowAgain] to also skip this dialog from now on); dismissing it otherwise calls [onDismiss].
  */
 @Composable
 fun ImportTabFormatsDialog(onContinue: () -> Unit, onDontShowAgain: () -> Unit, onDismiss: () -> Unit) {
@@ -52,6 +48,7 @@ fun ImportTabFormatsDialog(onContinue: () -> Unit, onDontShowAgain: () -> Unit, 
     )
 }
 
+/** One bulleted line of the list of formats */
 @Composable
 private fun FormatItem(text: String) {
     Row {
@@ -60,6 +57,7 @@ private fun FormatItem(text: String) {
     }
 }
 
+/** Preview of [ImportTabFormatsDialog] */
 @Composable @Preview
 private fun ImportTabFormatsDialogPreview() {
     AppTheme {

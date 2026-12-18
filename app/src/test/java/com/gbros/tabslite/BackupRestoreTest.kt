@@ -27,9 +27,12 @@ import java.io.FileInputStream
  */
 @RunWith(RobolectricTestRunner::class)
 class BackupRestoreTest {
+    /** The app context, whose database, snapshot folder and restore marker the tests use */
     private val context = ApplicationProvider.getApplicationContext<Context>()
+    /** Where a test keeps the files a backup would hold */
     private val backup = File(context.cacheDir, "test-backup")
 
+    /** Deletes the database, the snapshot, the test backup and any restore marker after each test */
     @After
     fun delete() {
         context.deleteDatabase(DATABASE_NAME)
@@ -38,11 +41,13 @@ class BackupRestoreTest {
         forgetOldInstallIfRestored(context)
     }
 
+    /** Opens the app's database with its migrations */
     private fun open(): AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME)
         .addMigrations(*AppDatabase.MIGRATIONS)
         .allowMainThreadQueries()
         .build()
 
+    /** Saves device-specific rows (device ID, pending sign-in email, last active report day) and a theme setting */
     private suspend fun AppDatabase.saveRows() {
         dataAccess().upsert(Preference(Preference.DEVICE_ID, "0123456789abcdef"))
         dataAccess().upsert(Preference(Preference.PENDING_SIGN_IN_EMAIL, "someone@example.com"))
@@ -51,9 +56,8 @@ class BackupRestoreTest {
     }
 
     /**
-     * Restores the snapshot's [files] onto a device the app's data was cleared from: BackupAgent
-     * writes each into the snapshot folder (the rules include it; Robolectric's BackupAgent drops
-     * every file instead, so that step is done here), and [TabsLiteBackupAgent.onRestoreFile] moves it
+     * Restores the snapshot's [files] onto a device the app's data was cleared from, copying each into
+     * the snapshot folder here (Robolectric's BackupAgent drops every file) and moving it into place
      */
     private fun restoreSnapshot(files: List<File>) {
         context.deleteDatabase(DATABASE_NAME)
@@ -65,9 +69,8 @@ class BackupRestoreTest {
     }
 
     /**
-     * Restores [files] (each one's content and where the backup says it goes) onto a device the
-     * app's data was cleared from, the way Android does: one stream with every file's bytes in turn,
-     * through the real agent's [TabsLiteBackupAgent.onRestoreFile]
+     * Restores [files] (content to destination) onto a device the app's data was cleared from, as one
+     * stream of every file's bytes in turn through the real [TabsLiteBackupAgent.onRestoreFile]
      */
     private fun restoreThroughAgent(files: List<Pair<File, File>>) {
         val stream = File(backup, "stream")
@@ -88,6 +91,7 @@ class BackupRestoreTest {
         }
     }
 
+    /** Asserts the restored database kept the theme setting and has none of [Preference.DEVICE_SPECIFIC] */
     private suspend fun assertSettingsKeptAndOldInstallForgotten() {
         val database = open()
         try {

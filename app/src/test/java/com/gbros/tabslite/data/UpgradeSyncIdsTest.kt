@@ -21,17 +21,22 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class UpgradeSyncIdsTest {
+    /** An in-memory database for each test */
     private val database = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java)
         .allowMainThreadQueries()
         .build()
+    /** The DAO under test */
     private val dataAccess = database.dataAccess()
 
+    /** Closes the database after each test */
     @After
     fun close() = database.close()
 
+    /** A user-created playlist with ID [id] and sync ID [syncId] */
     private fun playlist(id: Int, syncId: String) =
         Playlist(playlistId = id, userCreated = true, title = "Playlist $id", dateCreated = 1L, dateModified = 1L, description = "", syncId = syncId)
 
+    /** The stored sync ID of the playlist with ID [id] */
     private suspend fun syncIdOf(id: Int) = dataAccess.getPlaylist(id).syncId
 
     @Test

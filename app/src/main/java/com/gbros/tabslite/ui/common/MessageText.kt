@@ -4,7 +4,7 @@ import androidx.annotation.StringRes
 import com.gbros.tabslite.R
 
 /**
- * The string resource for this message. Messages whose text has a `%s` placeholder are given its value as
+ * The string resource for this message; one with a `%s` placeholder is given its value as
  * [UserMessage.formatArgs] or [com.gbros.tabslite.LoadingState.Error.errorDetails].
  */
 @StringRes

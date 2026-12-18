@@ -63,15 +63,17 @@ import com.gbros.tabslite.ui.theme.AppTheme
  * screens that have a search bar as one value
  */
 class TabsSearchBarState(
+    /** The text in the search field */
     val query: String,
+    /** The tabs and searches suggested for [query] */
     val suggestions: SearchSuggestionsUiState = SearchSuggestionsUiState(),
+    /** The user changed the text in the search field */
     val onQueryChange: (newQuery: String) -> Unit = {},
 )
 
 /**
- * The search bar of [viewModel]. What the field shows is kept here, so typing never waits on the
- * ViewModel; it takes the ViewModel's text again when [queryRevision] changes (the ViewModel set the
- * text itself).
+ * The search bar of [viewModel]. What the field shows is kept here, so typing never waits on the ViewModel; it takes
+ * the ViewModel's text again when [queryRevision] changes (the ViewModel set the text itself).
  */
 @Composable
 fun rememberTabsSearchBarState(viewModel: TabSearchBarViewModel, queryRevision: Int = 0): TabsSearchBarState {
@@ -84,6 +86,10 @@ fun rememberTabsSearchBarState(viewModel: TabSearchBarViewModel, queryRevision: 
     )
 }
 
+/**
+ * The search bar at the top of the home, search and song version screens, which opens on suggestions as the user
+ * types; Ctrl+F focuses it
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TabsSearchBar(
@@ -229,11 +235,8 @@ fun TabsSearchBar(
 }
 
 /**
- * On a TV, a button over the closed search bar that opens it. The text field would open the bar
- * and the on-screen keyboard as soon as it has focus, which on the way to another button isn't wanted,
- * so it can't have focus until this is pressed. Nor can the bar's icons, which the text field keeps the
- * D-pad from leaving: the remote has its own Back button, and the home screen's Settings opens the same
- * dialog as its icon.
+ * On a TV, a button over the closed search bar that opens it. Focusing the text field opens the bar and the
+ * keyboard, which isn't wanted on the way to another button, so the field can't have focus until this is pressed.
  */
 @Composable
 private fun BoxScope.TvSearchButton(focusRequester: FocusRequester, onClick: () -> Unit) {
@@ -248,6 +251,7 @@ private fun BoxScope.TvSearchButton(focusRequester: FocusRequester, onClick: () 
     )
 }
 
+/** Preview of [TabsSearchBar] with suggestions */
 @Composable @Preview
 fun TabsSearchBarPreview() {
     AppTheme {

@@ -25,6 +25,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
 
+/** Dialog for picking a playlist to add to, with a button that opens [CreatePlaylistDialog]; null [selectedPlaylistDropdownText] shows the no-selection text */
 @Composable
 fun AddToPlaylistDialog(
     playlists: List<Playlist>, 
@@ -94,6 +95,7 @@ fun AddToPlaylistDialog(
     }
 }
 
+/** Preview of [AddToPlaylistDialog] with no playlist picked */
 @Composable @Preview
 private fun AddToPlaylistDialogPreview() {
     val playlistForTest = Playlist(1, true, "My amazing playlist 1.0.1", 12345, 12345, "The playlist that I'm going to use to test this playlist entry item thing with lots of text.")

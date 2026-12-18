@@ -5,12 +5,11 @@ import androidx.compose.runtime.DisposableEffect
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Whether something showing personal data is on screen, such as who a tab is shared with or the
- * email field of the feedback form. These are dialogs and sheets over a screen that's otherwise
- * fine to show, so error reports skip their screenshot and layout only while one is shown (in the
- * full edition, with `SentryScreens.isPrivate` for whole screens).
+ * Whether something showing personal data (a dialog or sheet over a screen that's otherwise fine to show) is on
+ * screen, so error reports skip their screenshot and layout while it is (`SentryScreens.isPrivate`, full edition)
  */
 object PrivateContent {
+    /** How many [MarkPrivateWhileShown] are in the composition */
     private val shown = AtomicInteger(0)
 
     /**
@@ -18,10 +17,12 @@ object PrivateContent {
      */
     val isShown: Boolean get() = shown.get() > 0
 
+    /** Counts one more [MarkPrivateWhileShown] */
     internal fun add() {
         shown.incrementAndGet()
     }
 
+    /** Counts one [MarkPrivateWhileShown] fewer */
     internal fun remove() {
         shown.decrementAndGet()
     }

@@ -20,12 +20,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The free software edition, which has no accounts: what would need one is hidden (not locked),
- * creating and editing tabs happens on tabslite.com, feedback is an email, and only playlists shared
- * with a link open
+ * The foss edition, which has no accounts: what needs one is hidden (not locked), tabs are created
+ * and edited on tabslite.com, feedback is an email, and only playlists shared with a link open.
  */
 @RunWith(RobolectricTestRunner::class)
 class FossEditionTest {
+    /** The freshly installed foss edition this test runs on. */
     @get:Rule
     val app = TestApp(Edition.FOSS)
 
@@ -142,11 +142,10 @@ class FossEditionTest {
     }
 }
 
-/**
- * The full edition shows everything that needs an account, as it always has
- */
+/** The full edition, which shows everything that needs an account. */
 @RunWith(RobolectricTestRunner::class)
 class FullEditionTest {
+    /** The freshly installed full edition this test runs on. */
     @get:Rule
     val app = TestApp()
 

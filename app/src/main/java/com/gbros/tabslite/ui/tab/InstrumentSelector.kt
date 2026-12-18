@@ -36,10 +36,8 @@ import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * Picks the instrument chord diagrams are shown for and, for an instrument with more than one
- * tuning, the tuning. Tabs Lite Pro instruments and tunings are marked, and picking one without Pro
- * calls [onNavigateToAccount] instead. [instruments] and [tunings] are the options offered (without
- * Pro in this edition, the Pro ones are left out: [com.gbros.tabslite.ui.tab.TabChordsUiState.instrumentOptions]).
+ * Picks the chord diagrams' instrument from [instruments] and, if [tunings] has more than one, the tuning; Pro
+ * options are marked, and picking one without Pro calls [onNavigateToAccount] instead.
  */
 @Composable
 fun InstrumentSelector(
@@ -105,19 +103,16 @@ fun InstrumentSelector(
     }
 }
 
-/**
- * The tuning's name, or its notes if it has no name
- */
+/** The tuning's name, or its notes if it has no name */
 @Composable
 private fun ChordTuning.name(): String = name?.let { stringResource(it.nameRes) } ?: notes
 
-/**
- * The tuning's name with its notes, or just the notes if it has no name
- */
+/** The tuning's name with its notes, or just the notes if it has no name */
 @Composable
 private fun ChordTuning.fullName(): String =
     name?.let { stringResource(R.string.chord_tuning_name_with_notes, stringResource(it.nameRes), notes) } ?: notes
 
+/** The icon shown beside this instrument's name. */
 @Composable
 private fun Instrument.icon(): ImageVector = when (this) {
     Instrument.Guitar, Instrument.SevenStringGuitar -> ImageVector.vectorResource(id = R.drawable.ic_tabslite_guitar)
@@ -127,10 +122,7 @@ private fun Instrument.icon(): ImageVector = when (this) {
     Instrument.Piano -> Icons.Filled.Piano
 }
 
-/**
- * A button showing [label] that opens a menu of the options [menuContent] draws. [menuContent] is
- * passed a function that closes the menu.
- */
+/** A button showing [label] that opens a menu drawn by [menuContent], which is passed a function that closes it. */
 @Composable
 private fun DropdownButton(
     label: String,
@@ -160,6 +152,7 @@ private fun DropdownButton(
     }
 }
 
+/** A menu item with a check if [selected], and a Pro badge if [proBadge]. */
 @Composable
 private fun MenuOption(
     text: String,
@@ -184,6 +177,7 @@ private fun MenuOption(
     )
 }
 
+/** Preview of the guitar selector without Pro. */
 @Preview
 @Composable
 private fun InstrumentSelectorPreview() {
@@ -192,6 +186,7 @@ private fun InstrumentSelectorPreview() {
     }
 }
 
+/** Preview of the banjo selector. */
 @Preview
 @Composable
 private fun InstrumentSelectorBanjoPreview() {
@@ -200,6 +195,7 @@ private fun InstrumentSelectorBanjoPreview() {
     }
 }
 
+/** Preview of the 7-string guitar selector. */
 @Preview
 @Composable
 private fun InstrumentSelectorSevenStringGuitarPreview() {
@@ -208,6 +204,7 @@ private fun InstrumentSelectorSevenStringGuitarPreview() {
     }
 }
 
+/** Preview of the bass selector. */
 @Preview
 @Composable
 private fun InstrumentSelectorBassPreview() {
@@ -216,6 +213,7 @@ private fun InstrumentSelectorBassPreview() {
     }
 }
 
+/** Preview of the piano selector, which has no tuning. */
 @Preview
 @Composable
 private fun InstrumentSelectorPianoPreview() {

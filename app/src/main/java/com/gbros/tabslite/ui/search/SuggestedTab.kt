@@ -33,6 +33,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 internal val TabSuggestion.isInUserPlaylist: Boolean
     get() = (entryId ?: 0) > 0 && (playlistId ?: 0) > 0
 
+/** A suggested tab: its song and artist, with an icon for where it's saved (Favorites, Popular, a playlist) or a search icon */
 @Composable
 fun SuggestedTab(
     modifier: Modifier = Modifier,
@@ -77,6 +78,7 @@ fun SuggestedTab(
     }
 }
 
+/** Preview of [SuggestedTab] for a tab that isn't saved */
 @Composable
 @Preview
 private fun SuggestedTabPreview() {
@@ -92,6 +94,7 @@ private fun SuggestedTabPreview() {
     }
 }
 
+/** Preview of [SuggestedTab] for a tab in Favorites */
 @Composable
 @Preview
 private fun SuggestedTabPreviewFavorite() {
@@ -108,6 +111,7 @@ private fun SuggestedTabPreviewFavorite() {
     }
 }
 
+/** Preview of [SuggestedTab] for a tab in Popular */
 @Composable
 @Preview
 private fun SuggestedTabPreviewPopular() {
@@ -124,6 +128,7 @@ private fun SuggestedTabPreviewPopular() {
     }
 }
 
+/** Preview of [SuggestedTab] for a tab in a user's playlist */
 @Composable
 @Preview
 private fun SuggestedTabPreviewPlaylist() {
@@ -141,6 +146,7 @@ private fun SuggestedTabPreviewPlaylist() {
     }
 }
 
+/** Preview of [SuggestedTab] with a long title and artist */
 @Composable
 @Preview
 private fun SuggestedTabPreviewTextOverflow() {
@@ -156,6 +162,7 @@ private fun SuggestedTabPreviewTextOverflow() {
     }
 }
 
+/** Preview of [SuggestedTab] with a long title */
 @Composable
 @Preview
 private fun SuggestedTabPreviewTextOverflowTitleOnly() {
@@ -171,6 +178,7 @@ private fun SuggestedTabPreviewTextOverflowTitleOnly() {
     }
 }
 
+/** Preview of [SuggestedTab] with a long artist name */
 @Composable
 @Preview
 private fun SuggestedTabPreviewTextOverflowArtistOnly() {
@@ -186,5 +194,6 @@ private fun SuggestedTabPreviewTextOverflowArtistOnly() {
     }
 }
 
+/** A suggestion of a tab with only a song and artist name, for the previews */
 private fun previewSuggestion(songName: String, artistName: String, playlistId: Int? = null, entryId: Int? = null) =
     TabSuggestion(Tab(tabId = "0", songName = songName, artistName = artistName), entryId = entryId, playlistId = playlistId)

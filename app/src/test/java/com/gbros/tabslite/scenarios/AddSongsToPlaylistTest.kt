@@ -12,20 +12,21 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/**
- * Picking several songs from Favorites or a playlist and adding them to a playlist together
- */
+/** Picking several songs from Favorites or a playlist and adding them to a playlist together. */
 @RunWith(RobolectricTestRunner::class)
 class AddSongsToPlaylistTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** Adds a new tab of [songName] to Favorites. */
     private fun TestApp.favorite(songName: String) {
         val tab = backend.addTab(songName = songName, artistName = "Artist")
         newTabScreen(tab.tabId).tapFavorite()
         settle()
     }
 
+    /** Creates a playlist named [title] holding [songs] in order; returns its ID. */
     private fun TestApp.playlistOf(title: String, vararg songs: String): Int {
         newHome().createPlaylist(title)
         val playlist = newHome().state.shown().playlists.single { it.title == title }
@@ -37,8 +38,10 @@ class AddSongsToPlaylistTest {
         return playlist.playlistId
     }
 
+    /** The song names the playlist screen shows for [playlistId], in order. */
     private fun TestApp.songsIn(playlistId: Int) = newPlaylistScreen(playlistId).state.shown().songs.map { it.tab.songName }
 
+    /** The names of the songs picked in Favorites and Popular on [home]. */
     private fun TestApp.pickedSongs(home: TestHomeScreen): List<String> {
         val shown = home.state.shown()
         return (shown.favorites.songs + shown.popular.songs).filter { it.entry.entryId in shown.selection.selectedEntryIds }.map { it.tab.songName }
@@ -101,7 +104,6 @@ class AddSongsToPlaylistTest {
         settle()
 
         assertEquals(listOf("Creep", "Wonderwall"), songsIn(gig))
-        // picking ends, Favorites is unchanged, and the screen says where the songs went
         val shown = home.state.shown()
         assertFalse(shown.selection.isSelecting)
         assertEquals(listOf("Creep", "Hallelujah", "Wonderwall"), shown.favorites.songs.map { it.tab.songName })

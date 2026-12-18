@@ -19,9 +19,12 @@ import java.util.concurrent.Executor
  */
 @RunWith(RobolectricTestRunner::class)
 class SavedDataCopyTest {
+    /** The app context, whose database folder holds the saved database */
     private val context = ApplicationProvider.getApplicationContext<Context>()
+    /** Runs Room's queries and transactions on the calling thread */
     private val inline = Executor { it.run() }
 
+    /** Builds the database from [builder], allowing queries on the main thread and running them on the calling thread */
     private fun build(builder: androidx.room.RoomDatabase.Builder<AppDatabase>) = builder
         .allowMainThreadQueries()
         .setQueryExecutor(inline)

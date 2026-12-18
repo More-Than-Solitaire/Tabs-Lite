@@ -44,10 +44,8 @@ fun navigationBarPadding(extra: Dp = 0.dp): PaddingValues =
     PaddingValues(start = extra, top = extra, end = extra, bottom = extra + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
 
 /**
- * Gives [content] the content padding that centers a scrolling list at most [maxWidth] wide: the
- * list's own [contentPadding], plus whatever is needed on each side. Padding the list's content,
- * rather than making the list narrower, keeps it scrolling with a drag anywhere across the screen.
- * On screens narrower than [maxWidth] (phones) it's just [contentPadding].
+ * Gives [content] [contentPadding] plus the side padding that centers a scrolling list at most [maxWidth] wide;
+ * padding rather than narrowing the list keeps it scrolling with a drag anywhere across the screen.
  */
 @Composable
 fun CenteredListWidth(

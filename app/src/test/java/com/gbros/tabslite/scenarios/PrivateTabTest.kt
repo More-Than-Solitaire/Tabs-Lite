@@ -18,8 +18,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Private tabs, which only their author and readers can open: writing, changing, deleting and sharing them. */
 @RunWith(RobolectricTestRunner::class)
 class PrivateTabTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 

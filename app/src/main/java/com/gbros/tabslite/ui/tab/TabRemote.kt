@@ -90,26 +90,35 @@ import com.gbros.tabslite.utilities.Screenshot
 
 /** What the remote can ask the TV for, and the fingerings it shows itself */
 class TabRemoteActions(
+    /** Stop casting */
     val onStop: () -> Unit,
+    /** Start (if [running]) or pause autoscroll on the TV */
     val onPlayPause: (running: Boolean) -> Unit,
+    /** Scroll the TV a page forward or back */
     val onPage: (forward: Boolean) -> Unit,
+    /** Scroll the TV to this far through the tab, 0 to 1 */
     val onSeek: (Float) -> Unit,
+    /** Transpose by this many half steps */
     val onTranspose: (halfSteps: Int) -> Unit,
+    /** Turn simplifying chords on the TV on or off */
     val onSimplify: (enabled: Boolean) -> Unit,
+    /** Write chords with flats or sharps */
     val onUseFlats: (enabled: Boolean) -> Unit,
+    /** Make the TV's text bigger or smaller */
     val onZoom: (bigger: Boolean) -> Unit,
+    /** Set the TV's autoscroll speed, from the remote's slider (0 to 1) */
     val onSpeed: (Float) -> Unit,
+    /** Try again to show the tab on the TV */
     val onRetry: () -> Unit,
     /** Pin or unpin the chords on the phone, in [landscape] or portrait, which are remembered apart */
     val onPinChords: (pinned: Boolean, landscape: Boolean) -> Unit,
+    /** The user chose how many chords across the phone's chord rail is */
     val onPinnedChordColumns: (columns: Int) -> Unit = {},
 )
 
 /**
- * The tab screen while the phone controls a TV that shows the tab: the tab itself is on the TV, so
- * this has what you reach for while playing: autoscroll, paging, the position in the tab, the key,
- * the next song of the playlist and the chord fingerings. It shows what the TV says it shows
- * ([TabRemoteUiState.tv]). Casting is stopped with the Cast button, like in other apps.
+ * The tab screen while the phone controls a TV showing the tab: autoscroll, paging, the position, the key, the
+ * playlist and the chord fingerings, as the TV says it shows them ([TabRemoteUiState.tv]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -198,10 +207,7 @@ fun TabRemote(
     }
 }
 
-/**
- * How to play the tab that isn't in its chords: the TV starts below the header that says it. Nothing
- * without a capo in standard tuning, or for another tab picked on the TV.
- */
+/** The tab's capo and tuning, which the TV starts scrolled past; nothing for no capo in standard tuning, or another tab on the TV */
 @Composable
 private fun CapoAndTuning(state: TabUiState, remote: TabRemoteUiState) {
     val tab = state.tab ?: return
@@ -213,23 +219,24 @@ private fun CapoAndTuning(state: TabUiState, remote: TabRemoteUiState) {
     if (lines.isNotEmpty()) Text(text = lines.joinToString(" · "), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
 }
 
-/**
- * What the remote's menu does: with the phone's own tab, and sending feedback about casting
- *
- * @param onSendFeedback the user sent [message] from the feedback form, with [email] if they gave one
- * and [screenshot] of the remote if they kept it
- */
+/** What the remote's menu does: with the phone's own tab, and sending feedback about casting */
 class TabRemoteMenuActions(
+    /** Add the tab to Favorites, or remove it */
     val onFavorite: () -> Unit = {},
+    /** A playlist was picked in the add to playlist dialog */
     val onPlaylistSelected: (Playlist) -> Unit = {},
+    /** Add the tab to the picked playlist */
     val onAddToPlaylist: () -> Unit = {},
+    /** Create a playlist from the add to playlist dialog */
     val onCreatePlaylist: (title: String, description: String) -> Unit = { _, _ -> },
+    /** Send feedback, with [email] if the user gave one and a [screenshot] of the remote if they kept it */
     val onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
 )
 
 /** How wide the controls get, so they stay within reach on a tablet */
 private val CONTROLS_MAX_WIDTH = 560.dp
 
+/** The remote's top bar: the title, the TV's name once ready, the Cast button and [RemoteMenu]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RemoteTopBar(
@@ -270,9 +277,8 @@ private fun RemoteTopBar(
 }
 
 /**
- * Favorites, Add to playlist and Share, in a menu to leave room for the title, and Send feedback about
- * casting. Favorites and Add to playlist are for the phone's own tab, so they're left out while the TV
- * shows another one ([tabId], the TV's); Share shares the tab on the TV.
+ * A menu of Favorites and Add to playlist (left out while the TV shows another tab than the phone's), Share (the TV's
+ * [tabId]) and Send feedback about casting.
  */
 @Composable
 private fun RemoteMenu(state: TabUiState, menu: TabRemoteMenuActions, title: String, tabId: String?, onSharePrivateTab: () -> Unit) {
@@ -349,6 +355,7 @@ private fun RemoteMenu(state: TabUiState, menu: TabRemoteMenuActions, title: Str
     }
 }
 
+/** A padded column of controls that scrolls if they don't fit. */
 @Composable
 private fun ScrollingColumn(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
@@ -359,10 +366,7 @@ private fun ScrollingColumn(modifier: Modifier, content: @Composable ColumnScope
     )
 }
 
-/**
- * While the TV doesn't show the tab: what it's waiting for or went wrong, with buttons to try again
- * and to stop
- */
+/** While the TV doesn't show the tab: what it's waiting for or what went wrong, with a button to stop (and one to try again after some problems) */
 @Composable
 private fun RemoteStatus(state: TabUiState, remote: TabRemoteUiState, actions: TabRemoteActions, modifier: Modifier = Modifier) {
     val tv = remote.tv
@@ -541,10 +545,8 @@ private fun PlaylistControls(state: TabUiState, onPlaylistEntry: (entryId: Int?)
 }
 
 /**
- * A slider for something the TV says ([tvValue]). It stays under the finger while dragged, and where
- * it was left until the TV says something new, rather than jumping to what the TV last said.
- *
- * @param thin Draws it as a line with a round handle, as players do for the position
+ * A slider for something the TV says ([tvValue]), which stays under the finger while dragged and where it was left
+ * until the TV says something new; [thin] draws it as a line with a round handle.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -599,6 +601,7 @@ private fun RemoteSlider(
     }
 }
 
+/** Preview of the remote with the TV showing the tab. */
 @Composable
 @PhoneAndTabletPreviews
 private fun TabRemotePreview() {
@@ -616,6 +619,7 @@ private fun TabRemotePreview() {
     }
 }
 
+/** Preview of the remote connecting to the TV. */
 @Composable
 @PhoneAndTabletPreviews
 private fun TabRemoteConnectingPreview() {

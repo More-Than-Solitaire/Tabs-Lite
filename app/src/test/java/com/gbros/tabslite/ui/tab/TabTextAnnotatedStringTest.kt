@@ -7,6 +7,7 @@ import com.gbros.tabslite.data.tab.TabContent
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/** What [toAnnotatedString] makes of a tab's text: hidden text and links */
 class TabTextAnnotatedStringTest {
     @Test
     fun hiddenTextIsTransparent() {

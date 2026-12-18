@@ -92,22 +92,21 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
-/**
- * The home screen, where the app starts
- */
+/** The home screen, where the app starts */
 @Serializable
 data object HomeRoute
 
 /** The width of a Material navigation rail, which Home shows on tablet-sized windows */
 private val NAVIGATION_RAIL_WIDTH = 80.dp
 
+/** Goes back to Home, or opens it if it isn't on the back stack */
 fun NavController.popUpToHome() {
     if (!popBackStack(route = HomeRoute, inclusive = false)) {
-        // fallback if home wasn't on the back stack
         navigate(HomeRoute)
     }
 }
 
+/** Registers the home screen's destination */
 fun NavGraphBuilder.homeScreen(
     onNavigateToSearch: (String) -> Unit,
     onNavigateToTab: (String, TabSource) -> Unit,
@@ -187,41 +186,55 @@ fun NavGraphBuilder.homeScreen(
     }
 }
 
-/**
- * What the home screen tells its [HomeViewModel], apart from picking songs ([SongSelectionActions])
- */
+/** What the home screen tells its [HomeViewModel], apart from picking songs ([SongSelectionActions]) */
 class HomeActions(
+    /** The user picked how to sort Favorites */
     val onSortFavorites: (SortBy) -> Unit = {},
+    /** The user picked how to sort Popular */
     val onSortPopular: (SortBy) -> Unit = {},
+    /** The user picked how to sort the playlists */
     val onSortPlaylists: (PlaylistsSortBy) -> Unit = {},
+    /** The user changed the text the playlists are filtered by */
     val onSearchPlaylists: (query: String) -> Unit = {},
+    /** Creates a playlist */
     val onCreatePlaylist: (title: String, description: String) -> Unit = { _, _ -> },
+    /** Writes a backup of the playlists to the file the user picked (a URI) */
     val onExportPlaylists: (destinationFile: String) -> Unit = {},
+    /** Imports playlists from the backup file the user picked (a URI) */
     val onImportPlaylists: (sourceFile: String) -> Unit = {},
+    /** Sends feedback from the feedback form; the email is null if the user left it out */
     val onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
     /** The user asked not to be told again which files Import tab reads */
     val onDismissImportTabFormats: () -> Unit = {},
+    /** The user tapped Try again on the storage full warning */
     val onStorageFullTryAgain: () -> Unit = {},
+    /** The snackbar finished showing [HomeUiState.userMessage] */
     val onUserMessageShown: () -> Unit = {},
     /** The user settled on a page, or the screen opened on it */
     val onPageViewed: (HomePage) -> Unit = {},
 )
 
-/**
- * Where the home screen can go
- */
+/** Where the home screen can go */
 class HomeNavigation(
+    /** The search results for a query */
     val toSearch: (query: String) -> Unit = {},
+    /** A tab, with where it was opened from */
     val toTab: (tabId: String, source: TabSource) -> Unit = { _, _ -> },
+    /** A tab in a playlist, by its entry */
     val toPlaylistEntry: (entryId: Int, source: TabSource?) -> Unit = { _, _ -> },
+    /** A playlist */
     val toPlaylist: (playlistId: Int) -> Unit = {},
     /** The editor for a new tab, filled from the file at [importUri] if there is one */
     val toCreateTab: (importUri: String?) -> Unit = {},
+    /** The account screen */
     val toAccount: () -> Unit = {},
+    /** The tuner */
     val toTuner: () -> Unit = {},
+    /** The advanced settings */
     val toAdvancedSettings: () -> Unit = {},
 )
 
+/** The home screen: Favorites, Popular and the playlists, with search and the main menu */
 @Composable
 fun HomeScreen(
     state: HomeUiState,
@@ -284,7 +297,7 @@ fun HomeScreen(
         )
     }
 
-    // result of a playlist import or export; drawn last so it's on top of the content
+    // drawn last so it's on top of the content
     UserMessageSnackbarHost(
         message = state.userMessage,
         onMessageShown = actions.onUserMessageShown
@@ -292,9 +305,8 @@ fun HomeScreen(
 }
 
 /**
- * The search bar, covered by the bar to add songs to a playlist while songs are picked from
- * Favorites or Popular, with the storage warning under it. Emits them into the column it's called
- * from.
+ * The search bar (covered by the bar to add songs to a playlist while songs are picked from Favorites or
+ * Popular), with the storage warning under it, emitted into the column it's called from
  */
 @Composable
 private fun ColumnScope.HomeSearchBar(
@@ -348,6 +360,7 @@ private fun ColumnScope.HomeSearchBar(
     }
 }
 
+/** The Sort By dropdown for [page] */
 @Composable
 private fun HomeSortByDropdown(page: HomePage, state: HomeUiState, actions: HomeActions) {
     when (page) {
@@ -357,9 +370,7 @@ private fun HomeSortByDropdown(page: HomePage, state: HomeUiState, actions: Home
     }
 }
 
-/**
- * A page's list
- */
+/** A page's list */
 @Composable
 private fun HomePageContent(
     page: HomePage,
@@ -401,6 +412,7 @@ private fun HomePageContent(
     }
 }
 
+/** The left and right parts of the safe drawing insets */
 @Composable
 private fun horizontalSafeDrawingInsets() = WindowInsets(
     left = WindowInsets.safeDrawing.getLeft(LocalDensity.current, LocalLayoutDirection.current),
@@ -408,9 +420,8 @@ private fun horizontalSafeDrawingInsets() = WindowInsets(
 )
 
 /**
- * Home on a tablet: a navigation rail beside the page, with search at the top of it
- *
- * @param onNavigateToTuner Opens the tuner, or null to hide it on a device without a microphone
+ * Home on a tablet: a navigation rail beside the page, with search at the top of it. [onNavigateToTuner] is null
+ * to hide the tuner.
  */
 @Composable
 private fun HomeTabletLayout(
@@ -455,10 +466,8 @@ private fun HomeTabletLayout(
 }
 
 /**
- * Lays out the two children of [content], the second above the first or [beside] it, [spacing]
- * apart. The second takes the space the first leaves. Unlike choosing a Row or a Column, the
- * children stay at the same place in the composition either way, so their saved state is restored
- * after the layout changes (as when the activity is recreated on rotation).
+ * Lays out the two children of [content], the second below the first, or [beside] it [spacing] apart, in the space
+ * the first leaves. Unlike a Row or a Column, the children keep their place in the composition either way.
  */
 @Composable
 private fun AboveOrBeside(beside: Boolean, spacing: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -584,11 +593,10 @@ private fun HomePhoneLayout(
     }
 }
 
-/**
- * How a page's tab or navigation rail item shows it
- */
+/** How a page's tab or navigation rail item shows it */
 private class HomeNavigationItem(val title: String, val inactiveIcon: ImageVector, val activeIcon: ImageVector)
 
+/** This page's title and icons */
 @Composable
 private fun HomePage.navigationItem() = when (this) {
     HomePage.Favorites -> HomeNavigationItem(stringResource(id = R.string.title_favorites_playlist), Icons.Default.FavoriteBorder, Icons.Filled.Favorite)
@@ -600,9 +608,7 @@ private fun HomePage.navigationItem() = when (this) {
     )
 }
 
-/**
- * The home screen's navigation on a tablet: its pages, then the tuner and the menu with the settings
- */
+/** The home screen's navigation on a tablet: its pages, then the tuner and the menu with the settings */
 @Composable
 private fun HomeNavigationRail(
     currentPage: HomePage,
@@ -643,6 +649,7 @@ private fun HomeNavigationRail(
     }
 }
 
+/** Preview of [HomeScreen] on a phone and tablet, and a phone in landscape */
 @Preview(
     name = "Phone, landscape",
     device = "spec:width=411dp,height=891dp,dpi=420,isRound=false,chinSize=0dp,orientation=landscape"

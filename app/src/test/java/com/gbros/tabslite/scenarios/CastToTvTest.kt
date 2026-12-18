@@ -23,22 +23,26 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Casting a tab to a TV: the phone as a remote, the cast bar, and the tab screen on the TV. */
 @RunWith(RobolectricTestRunner::class)
 class CastToTvTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** Connects to the fake TV and lets the app settle. */
     private fun TestApp.connectToTv() {
         runBlocking { cast.connect("tv-1") }
         settle()
     }
 
+    /** The TV sends [message] to the phone. */
     private fun TestApp.tvSays(message: CastTvMessage) {
         runBlocking { castTransport.tvSends(message) }
         settle()
     }
 
-    /** The TV answers before the phone stops waiting to hear what it shows */
+    /** The TV answers before the phone stops waiting to hear what it shows. */
     private fun TestApp.tvSaysBeforeSettling(message: CastTvMessage) {
         dispatcher.scheduler.advanceTimeBy(100)
         tvSays(message)
@@ -89,7 +93,7 @@ class CastToTvTest {
         castTransport.holdNextConnect = true
         connectToTv()
 
-        // right after picking the TV, rather than once its app has opened a few seconds later
+        // right after picking the TV, before its app has opened
         val remote = tab.state.shown().cast.remote
         assertEquals("Living room TV", remote?.tvName)
         assertTrue(remote?.connecting == true)
@@ -212,6 +216,7 @@ class CastToTvTest {
         assertNull(tab.state.shown().cast.remote)
     }
 
+    /** The IDs of the tabs the phone has asked the TV to open, in order. */
     private fun TestApp.openedOnTv() = castTransport.commands.filterIsInstance<CastCommand.OpenTab>().map { it.tabId }
 
     @Test
@@ -304,7 +309,7 @@ class CastToTvTest {
         assertNull(tab.state.shown().cast.remote?.problem)
     }
 
-    /** Cast [tab], which the TV opens at once */
+    /** Casts [tabId], which the TV opens at once. */
     private fun TestApp.castShowing(tabId: String) {
         runBlocking { cast.connect("tv-1") }
         tvSaysBeforeSettling(CastTvMessage.State(tabId = tabId))

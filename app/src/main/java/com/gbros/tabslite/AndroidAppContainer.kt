@@ -30,16 +30,11 @@ import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /**
- * The Android app's [AppContainer]: builds the Android implementations of the platform
- * interfaces, and adds the Android-only background work (running on an in-memory copy of the
- * database when the storage is full, watching the network, clearing cached tabs when storage is
- * low). Created once by [TabsLiteApplication]; get it with [Context.appContainer].
- *
- * The backend and account services depend on the build's edition, and come from its flavor's
- * [EditionServices]: Firestore, Firebase accounts and Play Billing in `full`; tabslite.com's API
- * and no accounts in `foss`.
+ * The Android [AppContainer], with the edition's services from [EditionServices]; it also runs in memory
+ * when storage is full, watches the network and clears cached tabs when storage is low.
  */
 class AndroidAppContainer private constructor(
+    /** For the database path, the files directory, system services and the microphone preferences */
     private val context: Context,
     storageFull: Boolean,
     database: AppDatabase,
@@ -118,9 +113,8 @@ class AndroidAppContainer private constructor(
     }
 
     /**
-     * If the device is low on storage, forget the content of downloaded tabs that aren't in a
-     * playlist or open (see [com.gbros.tabslite.data.TabCacheCleaner]). Android has no broadcast
-     * for low storage any more, so this is checked each time the app comes to the foreground.
+     * Clears cached tabs if the device is low on storage ([com.gbros.tabslite.data.TabCacheCleaner]).
+     * Android has no broadcast for low storage any more, so it's checked on each return to the foreground.
      */
     private fun clearCachedTabsIfStorageIsLow() {
         appScope.launch {
@@ -135,9 +129,8 @@ class AndroidAppContainer private constructor(
     }
 
     /**
-     * Tell the playlists when the device's connection changes, including when the system blocks or
-     * unblocks the app's network access (e.g. Doze while the screen is off), so downloads carry on
-     * once the internet is back
+     * Tells the playlists when the connection changes or the system blocks or unblocks the app's
+     * network, so failed downloads are retried once it's back
      */
     private fun watchNetwork() {
         val connectivityManager = context.getSystemService(ConnectivityManager::class.java) ?: return
@@ -153,7 +146,7 @@ class AndroidAppContainer private constructor(
                     playlists.onNetworkStateChanged(if (blocked) NetworkState.Blocked else NetworkState.Available)
             })
         } catch (ex: RuntimeException) {
-            // e.g. a SecurityException on some devices, or too many callbacks registered
+            // e.g. too many callbacks registered
             AppLog.w(TAG, "Couldn't watch the network state: ${ex.message}", ex)
         }
     }
@@ -165,10 +158,7 @@ class AndroidAppContainer private constructor(
 val Context.appContainer: AndroidAppContainer
     get() = (applicationContext as TabsLiteApplication).container
 
-/**
- * Below this much free space the saved database can't be opened (SQLite has to create its -wal and
- * -shm files, and Room writes on opening), so the app runs on an in-memory copy instead
- */
+/** Free space (bytes) below which the saved database isn't opened and the app runs on an in-memory copy */
 private const val MIN_FREE_STORAGE_BYTES = 1024L * 1024L
 
 /**

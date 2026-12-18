@@ -27,10 +27,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * A fretboard diagram of [variation] with one string for each string of its instrument, showing
- * its [ChordVariation.fretRange]: finger numbers in the notes, the fret number beside each fret,
- * open and muted markers above the strings and the string labels (the tuning's notes) below them.
- * Every label is centred on its spot.
+ * A fretboard diagram of [variation] over its [ChordVariation.fretRange]: notes and bars, fret numbers, open and muted
+ * markers above the strings, and optionally finger numbers and the tuning's notes below the strings.
  */
 @Composable
 fun ChordDiagram(
@@ -59,7 +57,6 @@ fun ChordDiagram(
     Canvas(modifier = modifier) {
         val stringCount = tuningLabels.size
         val fretCount = frets.last - frets.first + 1
-        // string 1 (the highest) is the first label
         val stringLabels = if (showStringLabels) {
             tuningLabels.withIndex().associate { (index, label) -> index + 1 to label }
         } else {
@@ -80,7 +77,6 @@ fun ChordDiagram(
             minLineWidth = 1.dp.toPx(),
         )
 
-        // frets and strings
         val gridLeft = layout.stringX.first()
         val gridRight = layout.stringX.last()
         layout.fretY.forEach { y ->
@@ -90,7 +86,6 @@ fun ChordDiagram(
             drawLine(lineColor, Offset(x, layout.fretY.first()), Offset(x, layout.fretY.last()), layout.lineWidth, StrokeCap.Square)
         }
 
-        // labels around the grid
         fretLabels.forEachIndexed { row, label ->
             drawCenteredText(label, layout.fretLabelX, layout.rowCenterY(row + 1), labelColor, paint)
         }
@@ -104,7 +99,6 @@ fun ChordDiagram(
             drawCenteredText(label, layout.stringX(string), layout.bottomLabelY, labelColor, paint)
         }
 
-        // bars and notes, with their finger numbers
         val radius = layout.noteDiameter / 2
         val fingerTextSize = layout.noteDiameter * 0.6f
         variation.barChordMarkers.filter {
@@ -138,12 +132,12 @@ fun ChordDiagram(
     }
 }
 
+/** Reused bounds of a digit, for [drawCenteredText]. */
 private val capHeightBounds = Rect()
 
 /**
- * Draws [text] centred on ([x], [y]) at [paint]'s text size. It's centred vertically on the height
- * of a digit rather than on [text]'s own glyphs, so labels in a row share a baseline ("e" sits on
- * the same line as "E").
+ * Draws [text] centred on ([x], [y]), vertically on a digit's height rather than its own glyphs,
+ * so labels in a row share a baseline ("e" sits on the same line as "E").
  */
 private fun DrawScope.drawCenteredText(text: String, x: Float, y: Float, color: Color, paint: Paint) {
     if (text.isEmpty()) return
@@ -153,15 +147,15 @@ private fun DrawScope.drawCenteredText(text: String, x: Float, y: Float, color: 
     drawIntoCanvas { it.nativeCanvas.drawText(text, x, baseline, paint) }
 }
 
-/**
- * Where [chordDiagramLayout] puts a chord diagram's parts, in pixels from the diagram's top left
- */
+/** Where [chordDiagramLayout] puts a chord diagram's parts, in pixels from the diagram's top left */
 internal data class ChordDiagramLayout(
     /** The x of each string's centre line, left to right (the highest string number first) */
     val stringX: List<Float>,
     /** The y of each fret line's centre, top to bottom (the nut first) */
     val fretY: List<Float>,
+    /** The diameter of a note's circle, and the height of a bar */
     val noteDiameter: Float,
+    /** The stroke width of the fret and string lines */
     val lineWidth: Float,
     /** The x of the centre of the fret numbers, left of the grid */
     val fretLabelX: Float,
@@ -178,11 +172,8 @@ internal data class ChordDiagramLayout(
 }
 
 /**
- * Lays out a diagram of [stringCount] strings and [fretCount] frets in a [width] by [height] box:
- * a [labelBand] high row of markers above the grid (and one of string labels below it when
- * [showBottomLabels]), and a [sideBand] wide column for the fret numbers on each side, so the grid
- * itself is centred in the box. The grid keeps a fretboard's proportions rather than stretching to
- * the box's width.
+ * Lays out [stringCount] strings and [fretCount] frets centred in a [width] by [height] box, with [labelBand] rows
+ * above (and below if [showBottomLabels]) and [sideBand] columns each side; the grid isn't stretched to the width.
  */
 internal fun chordDiagramLayout(
     width: Float,

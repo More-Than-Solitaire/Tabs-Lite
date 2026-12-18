@@ -19,9 +19,11 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w960dp-h540dp-land")
 class TvStartPositionTest {
+    /** Shows the tab screen */
     @get:Rule
     val compose = createComposeRule()
 
+    /** Opens a 40-verse tab on a TV, at its content if [startAtContent], else at its header */
     private fun open(startAtContent: Boolean) {
         val text = (1..40).joinToString("\n\n") { "[Verse $it]\nline $it" }
         val noText: (String) -> Unit = {}

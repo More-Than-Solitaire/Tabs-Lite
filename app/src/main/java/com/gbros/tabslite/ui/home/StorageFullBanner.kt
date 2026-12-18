@@ -23,10 +23,8 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * Shown on the home screen while the device storage is full: the app works on an in-memory copy of
- * the saved playlists, so nothing the user changes is saved
- *
- * @param onTryAgain Restart the app on the saved database if storage has been freed
+ * Shown on the home screen while the device storage is full: the app works on an in-memory copy of the saved
+ * data, so nothing the user changes is saved. [onTryAgain] restarts the app if storage has been freed.
  */
 @Composable
 fun StorageFullBanner(onTryAgain: () -> Unit, modifier: Modifier = Modifier) {
@@ -52,6 +50,7 @@ fun StorageFullBanner(onTryAgain: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
+/** Preview of [StorageFullBanner] */
 @Composable
 @Preview
 private fun StorageFullBannerPreview() {

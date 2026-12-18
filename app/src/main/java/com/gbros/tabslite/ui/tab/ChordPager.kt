@@ -43,12 +43,7 @@ import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 
-/**
- * The chord title above a pager of chord diagrams, shared by the fret and piano chord pagers
- *
- * @param info Shown when the info icon beside the title is tapped; there's no icon without it
- * @param note Shown under the title
- */
+/** The chord [title] (with an info icon showing [info], if any) and [note] above a pager of [pageCount] diagrams. */
 @Composable
 private fun TitledChordPager(
     title: String,
@@ -98,9 +93,7 @@ private fun TitledChordPager(
     }
 }
 
-/**
- * An info icon that shows [text] in a tooltip when it's tapped, until something else is
- */
+/** An info icon that shows [text] in a tooltip when it's tapped, until something else is */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InfoTooltipButton(text: String) {
@@ -126,9 +119,7 @@ private fun InfoTooltipButton(text: String) {
 /** The height of a chord diagram where there's room for it, as in the chord sheet */
 internal val DEFAULT_DIAGRAM_HEIGHT = 240.dp
 
-/**
- * Pager of piano keyboard diagrams for one chord: root position first, then its inversions
- */
+/** Pager of piano keyboard diagrams of one chord's [voicings], each labelled with its inversion */
 @Composable
 fun PianoChordPager(
     title: String,
@@ -171,12 +162,7 @@ fun PianoChordPager(
     }
 }
 
-/**
- * Pager of fret diagrams for one chord
- *
- * @param info Shown when the info icon beside the title is tapped, e.g. that these are a simpler chord's shapes
- * @param note Shown under the title, e.g. that there are no shapes
- */
+/** Pager of fret diagrams for one chord, with [info] behind an icon beside the title and [note] under it. */
 @Composable
 fun ChordPager(
     title: String,
@@ -196,8 +182,7 @@ fun ChordPager(
     }
 }
 
-//region preview
-
+/** Preview of the piano pager for G/B. */
 @Preview
 @Composable
 fun PianoChordPagerPreview() {
@@ -206,12 +191,10 @@ fun PianoChordPagerPreview() {
     }
 }
 
+/** Preview of the pager with ukulele shapes. */
 @Preview
 @Composable
 fun UkulelePreview() {
-    /**
-     * Automatically add these chords to an empty constructor
-     */
     val chords = listOf(
         ChordVariation("varid1234", "Am",
             arrayListOf(
@@ -268,11 +251,9 @@ fun UkulelePreview() {
     }
 }
 
+/** Preview of the pager with guitar shapes. */
 @Composable @Preview
 fun ChordPagerPreview() {
-    /**
-     * Automatically add these chords to an empty constructor
-     */
     val chords = listOf(
         ChordVariation("varid1234", "Am",
             arrayListOf(
@@ -333,11 +314,9 @@ fun ChordPagerPreview() {
 }
 
 
+/** Preview of the pager with a barred guitar shape. */
 @Composable @Preview
 fun ChordPagerBarredChordsPreview() {
-    /**
-     * Automatically add these chords to an empty constructor
-     */
     val chords = listOf(
         ChordVariation("varid1234", "Am",
             noteChordMarkers = arrayListOf(
@@ -395,5 +374,3 @@ fun ChordPagerBarredChordsPreview() {
         ChordPager(title = "Am", chordVariations = chords)
     }
 }
-
-//endregion

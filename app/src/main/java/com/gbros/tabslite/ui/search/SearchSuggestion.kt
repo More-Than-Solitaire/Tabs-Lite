@@ -10,6 +10,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.ui.theme.AppTheme
 
+/** A tappable card with a suggested search */
 @Composable
 fun SearchSuggestion(modifier: Modifier = Modifier, suggestionText: String, onClick: () -> Unit) {
     Card(
@@ -23,6 +24,7 @@ fun SearchSuggestion(modifier: Modifier = Modifier, suggestionText: String, onCl
     }
 }
 
+/** Preview of [SearchSuggestion] */
 @Composable @Preview
 private fun SearchSuggestionPreview() {
     AppTheme {

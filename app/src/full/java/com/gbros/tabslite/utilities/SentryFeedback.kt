@@ -9,6 +9,7 @@ import io.sentry.protocol.Feedback
  * Sends feedback to Sentry's User Feedback, next to the issues and breadcrumbs of the same session
  */
 object SentryFeedback : FeedbackSender {
+    /** The log tag */
     private const val TAG = "SentryFeedback"
 
     override fun send(feedback: UserFeedback, screenshot: Screenshot?): Boolean {

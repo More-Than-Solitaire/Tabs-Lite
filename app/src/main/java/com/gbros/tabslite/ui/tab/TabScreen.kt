@@ -139,71 +139,50 @@ import kotlinx.serialization.Serializable
 import kotlin.math.pow
 import kotlin.math.sqrt
 
-private const val FALLBACK_FONT_SIZE_SP = 14f  // fall back to a font size of 14.sp if the system font size can't be read
-private const val LINE_HEIGHT_FACTOR = 1.5f  // approximate rendered line height as a multiple of the font size, for page turner line scrolls
+/** The font size, in sp, when the theme's body font size is neither in sp nor em */
+private const val FALLBACK_FONT_SIZE_SP = 14f
+/** Approximate rendered line height as a multiple of the font size, for scrolling by lines */
+private const val LINE_HEIGHT_FACTOR = 1.5f
 
-/**
- * Room to leave at the end of controls below the tab's content so the autoscroll button's column
- * (56dp wide, 16dp from the edge) never covers them
- */
+/** Room to leave at the end of controls below the tab so the autoscroll button's column (56dp wide, 16dp in) never covers them */
 private val AUTOSCROLL_BUTTON_CLEARANCE = 96.dp
 
-//#region navigation
-
-/**
- * A tab, opened by its ID (from search, a song's versions, or a tabslite.com link)
- */
+/** A tab opened by its ID */
 @Serializable
 data class TabRoute(
+    /** The tab's ID */
     val tabId: String,
-    /**
-     * The secret of an invite to a private tab, from its invite link
-     */
+    /** The secret of an invite to a private tab, from its invite link */
     val invite: String? = null,
-    /**
-     * Where it was opened from (a [UsageMetrics.TabSource] value), for usage metrics; null for a link
-     */
+    /** Where it was opened from (a [UsageMetrics.TabSource] value), for usage metrics; null for a link */
     val source: String? = null,
 )
 
-/**
- * A tab opened from a playlist (or Favorites), which saves its transposition with the playlist
- * entry and can move to the next and previous entries
- */
+/** A tab opened from a playlist (or Favorites), which saves its transposition with the entry and can move to the next and previous ones */
 @Serializable
 data class PlaylistEntryRoute(
+    /** The playlist entry's ID */
     val entryId: Int,
-    /**
-     * Where it was opened from (a [UsageMetrics.TabSource] value), for usage metrics; null for the
-     * playlist it's in
-     */
+    /** Where it was opened from (a [UsageMetrics.TabSource] value), for usage metrics */
     val source: String? = null,
 )
 
+/** Opens the tab with [tabId], from [source]. */
 fun NavController.navigateToTab(tabId: String, source: UsageMetrics.TabSource = UsageMetrics.TabSource.LINK) {
     navigate(TabRoute(tabId, source = source.value))
 }
 
-/**
- * Navigate to a tab by tab ID, replacing the current screen if it's a tab opened by ID (another
- * version of the same song, say), so Back skips it. Screens below it stay.
- */
+/** Opens the tab with [tabId] in place of the current screen if that's a tab opened by ID, so Back skips it */
 fun NavController.swapToTab(tabId: String, source: UsageMetrics.TabSource = UsageMetrics.TabSource.VERSION) {
     navigateReplacingCurrent<TabRoute>(TabRoute(tabId, source = source.value))
 }
 
-/**
- * Navigate to a playlist entry, replacing the current screen if it's a playlist entry, so moving
- * through a playlist doesn't fill up the back stack. Screens below it stay.
- */
+/** Opens a playlist entry in place of the current screen if that's one, so moving through a playlist doesn't fill the back stack */
 fun NavController.navigateToPlaylistEntry(entryId: Int, source: UsageMetrics.TabSource? = null) {
     navigateReplacingCurrent<PlaylistEntryRoute>(PlaylistEntryRoute(entryId, source?.value))
 }
 
-/**
- * Navigate to [route], first taking the current screen off the back stack if it's a [T]. Only
- * the current screen: an earlier [T] further down, with whatever was opened after it, stays.
- */
+/** Navigates to [route], first taking the current screen (only that one) off the back stack if it's a [T] */
 private inline fun <reified T : Any> NavController.navigateReplacingCurrent(route: Any) {
     val current = currentBackStackEntry?.takeIf { it.destination.hasRoute<T>() }
     navigate(route) {
@@ -212,10 +191,7 @@ private inline fun <reified T : Any> NavController.navigateReplacingCurrent(rout
     }
 }
 
-/**
- * Register the tab screen, for both tabs opened by ID ([TabRoute]) and playlist entries
- * ([PlaylistEntryRoute])
- */
+/** Registers the tab screen, for both tabs opened by ID ([TabRoute]) and playlist entries ([PlaylistEntryRoute]) */
 fun NavGraphBuilder.tabScreen(
     onNavigateBack: () -> Unit,
     onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
@@ -269,8 +245,8 @@ fun NavGraphBuilder.tabScreen(
 }
 
 /**
- * The tab screen as the pane beside a list of songs on a wide window ([TabListDetail]). Moving
- * through a playlist and picking another version change the tab in the pane, so the list stays.
+ * The tab screen as the pane beside a list of songs on a wide window ([TabListDetail]); moving through a playlist
+ * or picking another version changes the tab in the pane, so the list stays.
  */
 fun tabPane(
     onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
@@ -303,9 +279,7 @@ fun tabPane(
     )
 }
 
-/**
- * Hides the list beside the tab to play, or shows it again
- */
+/** Hides the list beside the tab, or shows it again */
 @Composable
 private fun ToggleListButton(listShown: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
@@ -318,12 +292,7 @@ private fun ToggleListButton(listShown: Boolean, onClick: () -> Unit) {
     }
 }
 
-/**
- * Connects a [TabViewModel] to the [TabScreen], for a tab opened by its ID ([tabId]) or from a
- * playlist entry ([entryId])
- *
- * @param navigationIcon Replaces the Back button, e.g. in the pane beside a list
- */
+/** Connects a [TabViewModel] to the [TabScreen] for a tab opened by its ID ([tabId]) or from a playlist entry ([entryId]) */
 @Composable
 private fun TabDestination(
     tabId: String?,
@@ -344,7 +313,6 @@ private fun TabDestination(
     val app = LocalContext.current.appContainer
     val hasMicrophone = LocalContext.current.hasMicrophone()
 
-    // default the font size to whatever the user default font size is.  This respects system font settings.
     val defaultFontSize = MaterialTheme.typography.bodyLarge.fontSize
     val systemFontSizeInSp = if (defaultFontSize.isSp) {
         defaultFontSize.value
@@ -353,7 +321,6 @@ private fun TabDestination(
     } else {
         FALLBACK_FONT_SIZE_SP
     }
-    // bigger on a tablet, which is often read from further away on a music stand
     val defaultFontSizeInSp = TabPageLayout.defaultFontSize(
         systemDefaultSp = systemFontSizeInSp,
         smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp.toFloat(),
@@ -403,13 +370,12 @@ private fun TabDestination(
 
     fun navigateToEntry(id: Int?) {
         // Ignore taps from a screen that's already navigating away (e.g. a quick double tap on next),
-        // which would otherwise pop the just-added entry before it's created and crash
+        // which would otherwise pop the just-added entry
         if (id != null && lifecycleOwner.lifecycle.currentState == Lifecycle.State.RESUMED) {
             onNavigateToPlaylistEntry(id)
         }
     }
 
-    // links in the tab open with this; some devices have no app for a link
     // the share dialog of a private tab
     var showShareDialog by rememberSaveable { mutableStateOf(false) }
     // the sheet to join a private tab opened from an invite link, which the user can close and reopen
@@ -563,11 +529,10 @@ private fun TabDestination(
     }
 }
 
-//#endregion
-
 /** The song (1) and artist (2) placeholders in R.string.tab_title_song_by_artist */
 private val TITLE_PLACEHOLDER = Regex("%([12])\\\$s")
 
+/** The tab screen, drawn from [state]: the header, the tab's content, chords, autoscroll and the dialogs. */
 @Composable
 fun TabScreen(
     state: TabUiState,
@@ -599,17 +564,12 @@ fun TabScreen(
     onExport: (format: TabFileFormat, exportFile: String) -> Unit,
     onUserMessageShown: () -> Unit,
     onRate: (stars: Int) -> Unit,
-    /**
-     * Opens the account screen, for signing in to rate the tab or write a note on it, or to get
-     * Tabs Lite Pro for a Pro instrument or tuning
-     */
+    /** Opens the account screen, to sign in to rate the tab or write a note, or to get Pro for a Pro instrument or tuning */
     onSignInToRate: () -> Unit,
     onNewVersionClick: (songId: String, tabId: String, importUri: String?) -> Unit,
     onSuggestFixClick: (songId: String, tabId: String, importUri: String?) -> Unit,
     onSaveNote: (text: String) -> Unit = {},
-    /**
-     * Loads the user's note again, after it failed to load
-     */
+    /** Loads the user's note again, after it failed to load */
     onRetryNote: () -> Unit = {},
     onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
@@ -623,28 +583,15 @@ fun TabScreen(
     /** How far the tab is scrolled, which the caller keeps when the screen is left for a while (casting) */
     scrollState: LazyListState = rememberLazyListState(),
     onDeleteTab: () -> Unit = {},
-    /**
-     * Opens the share dialog of a private tab, which shares it with people rather than with its link
-     */
+    /** Opens the share dialog of a private tab, which shares it with people rather than with its link */
     onSharePrivateTab: () -> Unit = {},
-    /**
-     * Opens the sheet to join a private tab opened from an invite link, after the user closed it;
-     * null if it wasn't opened from one
-     */
+    /** Opens the sheet to join a private tab opened from an invite link, after the user closed it; null if it wasn't */
     onJoinClick: (() -> Unit)? = null,
-    /**
-     * Replaces the Back button, e.g. with the button that hides the list beside the tab
-     */
+    /** Replaces the Back button, e.g. with the button that hides the list beside the tab */
     navigationIcon: (@Composable () -> Unit)? = null,
-    /**
-     * Set on a TV that a phone can control (Cast): the commands to scroll the tab, and where to report how
-     * far it is scrolled
-     */
+    /** Set on a TV that a phone can control (Cast): the commands to scroll the tab, and where to report how far it is */
     tvRemote: TvRemote? = null,
-    /**
-     * Whether to start scrolled past the header, at the music: on a TV, for a tab a phone opened. The
-     * header is up from there.
-     */
+    /** Whether to start scrolled past the header, at the music: on a TV, for a tab a phone opened */
     startAtContent: Boolean = false,
 ) {
     // the user deleted their private tab from here, so there's nothing left to show
@@ -666,7 +613,6 @@ fun TabScreen(
     // a file the user picked to import, while they choose whether it's a fix or a new version
     var importUri by rememberSaveable { mutableStateOf<String?>(null) }
     val tab = state.tab
-    // create clickable title
     val songName = tab?.songName ?: "..."
     val artistName = tab?.artistName ?: "..."
     val artistId = tab?.artistId
@@ -682,7 +628,6 @@ fun TabScreen(
                     append(songName)
                     continue
                 }
-                // make the artist name clickable
                 withLink(
                     link = LinkAnnotation.Clickable(
                         tag = "artistId",
@@ -701,10 +646,9 @@ fun TabScreen(
         }
     }
     val playlist = state.playlist
-    // tabs without chords (e.g. bass or drum tabs) have nothing to transpose or pin
+    // tabs without chords have nothing to transpose or pin
     val hasChords = state.hasChords
 
-    // chord following
     val followingChords = state.wantsMicrophone
     val currentChord = state.currentChord
     val followedChordPosition = remember { FollowedChordPosition() }
@@ -770,8 +714,8 @@ fun TabScreen(
     var startedAtContent by rememberSaveable { mutableStateOf(false) }
     if (startAtContent && !startedAtContent && state.content.isNotEmpty()) {
         LaunchedEffect(Unit) {
-            // the pinned chords stick to the top, and would cover the first lines. Unless the user
-            // has scrolled already, before casting the tab and coming back from it.
+            // the pinned chords stick to the top, and would cover the first lines; not if the user
+            // has scrolled already
             if (scrollState.firstVisibleItemIndex == 0 && scrollState.firstVisibleItemScrollOffset == 0) {
                 scrollState.scrollToItem(stickyHeaderItemIndex ?: firstBlockItemIndex)
             }
@@ -798,7 +742,6 @@ fun TabScreen(
     KeepScreenOn()
     HideSystemBars(hidden = state.autoscroll.systemBarsHidden)
 
-    // handle Bluetooth page turners / foot pedals (they act as keyboards)
     val lineHeightPx = with(LocalDensity.current) { state.fontSizeSp.sp.toPx() } * LINE_HEIGHT_FACTOR
     val coroutineScope = rememberCoroutineScope()
     if (tvRemote != null) TvRemoteEffects(tvRemote, scrollState, lineHeightPx)
@@ -828,14 +771,14 @@ fun TabScreen(
                 onToggleAutoscroll = onAutoscrollButtonClick,
                 scrollBy = { px -> coroutineScope.launch { scrollState.animateScrollBy(px) } },
                 goToTopControls = { topControlsFocus.requestFocus() },
-                // only a playlist's tab has buttons at its end
+                // the controls at the end that take focus are the playlist's
                 goToEndControls = { if (state.playlist != null && state.loadingState is LoadingState.Success) endControlsFocus.requestFocus() },
             )
         }
     }
 
-    // keyboard shortcuts. Moving through the playlist from the keyboard goes with the page turner
-    // as a Tabs Lite Pro feature; the buttons on screen are for everyone.
+    // moving through the playlist from the keyboard is Tabs Lite Pro, as the page turner is; the
+    // buttons on screen are for everyone
     val playlistShortcuts = playlist != null && state.chords.isPlus
     ProvideKeyboardShortcutHelp(remember(playlistShortcuts) { tabShortcutHelp(playlistShortcuts) })
     OnKeyboardShortcut { event ->
@@ -968,7 +911,7 @@ fun TabScreen(
                 showNote = state.showNote,
             ) }
 
-            Text(  // Tab title
+            Text(
                 text = titleBuilder,
                 style = MaterialTheme.typography.headlineMedium,
                 overflow = TextOverflow.Ellipsis,
@@ -1041,7 +984,6 @@ fun TabScreen(
                 )            }
         }
 
-        // Sticky pinned chords header
         if (chordsInHeader) {
             stickyHeader {
                 PinnedChords(
@@ -1057,7 +999,6 @@ fun TabScreen(
 
         val loadingState = state.loadingState
         if (loadingState is LoadingState.Success) {
-            // content
             itemsIndexed(items = state.content) { blockIndex, block ->
                 val playingChord = currentChord?.takeIf { it.blockIndex == blockIndex }
                 Box(modifier = backToReading) {
@@ -1109,15 +1050,14 @@ fun TabScreen(
                         WindowInsets(
                             bottom = max(
                                 WindowInsets.safeDrawing.asPaddingValues()
-                                    .calculateBottomPadding() + 16.dp,  // leave room between the navigation bar
+                                    .calculateBottomPadding() + 16.dp,
                                 WindowInsets.safeContent.asPaddingValues().calculateBottomPadding()
-                            )  // if we're just leaving room for gestures, that's fine
+                            )
                         )
                     )
                 )
             }
         } else {
-            // loading
             item {
                 Box(
                     modifier = Modifier
@@ -1132,7 +1072,7 @@ fun TabScreen(
                             } else null,
                         )
                     } else {
-                        CircularProgressIndicator()  // still loading
+                        CircularProgressIndicator()
                     }
                 }
             }
@@ -1154,7 +1094,7 @@ fun TabScreen(
             onChordClick = onTextClick
         )
     }
-    }  // Row
+    }
 
     if (showSimplifySheet) {
         SimplifyChordsSheet(state = state.chords.simplify, actions = simplifyActions, onDismiss = { showSimplifySheet = false })
@@ -1194,7 +1134,6 @@ fun TabScreen(
         )
     }
 
-    // chord bottom sheet display if a chord was clicked
     if (!chordDetailsDocked) chordSheet(false)
 
     AutoscrollFloatingActionButton(
@@ -1239,7 +1178,6 @@ fun TabScreen(
         onMessageShown = onUserMessageShown,
     )
 
-    // keep the chord being played in view while following chords
     FollowChordsScroll(
         scrollState = scrollState,
         following = followingChords,
@@ -1251,7 +1189,6 @@ fun TabScreen(
         onFollowPositionSet = onFollowPositionSet,
     )
 
-    // scroll at the set speed if timed autoscroll isn't paused
     if (!state.autoscroll.paused && state.autoscroll.mode == AutoscrollMode.Timed) {
         // read the latest speed each frame, so moving the slider doesn't restart the scrolling
         val autoscrollDelay by rememberUpdatedState(state.autoscroll.delayMs)
@@ -1270,16 +1207,14 @@ fun TabScreen(
             }
         }
     }
-    }  // BoxWithConstraints
+    }
 }
 
-/**
- * In landscape the navigation bar is on the side of the screen. Leave a gap between it and the
- * content so controls (like the version dropdown) don't run right up against it.
- */
+/** The margin beside a navigation bar on the side of the screen ([navigationBarWidth], 0 if none), so controls don't run up against it */
 private fun sideNavigationBarMargin(navigationBarWidth: Dp): Dp =
     if (navigationBarWidth > 0.dp) navigationBarWidth + 16.dp else 0.dp
 
+/** The factor the distance between the first two pointers changed by since the last event (1 with fewer than two pointers) */
 private fun List<PointerInputChange>.calculateZoom(): Float {
     if (size < 2) return 1f
 
@@ -1291,8 +1226,8 @@ private fun List<PointerInputChange>.calculateZoom(): Float {
 
     return if (prevDist > 0f) currDist / prevDist else 1f
 }
-//#region previews
 
+/** Preview of a tab with chords. */
 @Composable @PhoneAndTabletPreviews
 private fun TabViewPreview() {
     val hallelujahTabForTest = """
@@ -1373,5 +1308,3 @@ private fun TabViewPreview() {
         )
     }
 }
-
-//#endregion

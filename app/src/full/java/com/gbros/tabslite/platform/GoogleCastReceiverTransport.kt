@@ -18,12 +18,15 @@ import kotlinx.coroutines.withContext
  * while the app is on screen, so a phone's session finds the app ready to talk.
  */
 class GoogleCastReceiverTransport(context: Context) : CastReceiverTransport {
+    /** The phones' messages, as they arrive */
     private val _incoming = MutableSharedFlow<String>(extraBufferCapacity = 64)
     override val incomingCommands: Flow<String> = _incoming.asSharedFlow()
 
+    /** Emits each time a phone connects */
     private val _senderConnected = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     override val senderConnected: Flow<Unit> = _senderConnected.asSharedFlow()
 
+    /** Cast Connect's receiver, running while the app is in the foreground */
     private val receiver: CastReceiverContext
 
     init {

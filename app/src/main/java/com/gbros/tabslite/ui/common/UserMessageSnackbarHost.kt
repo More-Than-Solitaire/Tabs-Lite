@@ -29,13 +29,8 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.viewFile
 
 /**
- * Shows [message] (if any) as a snackbar at the bottom of the screen, styled as an error if
- * [UserMessage.isError], with an X to close it.
- * If it has a [UserMessage.file], a View button opens it in another app.
- * Swiping it sideways dismisses it early too.
- * Calls [onMessageShown] once the snackbar has been dismissed, so the caller can clear the message.
- *
- * Place this as an overlay on top of the screen content; it fills the available space and aligns the snackbar itself.
+ * Shows [message] as a snackbar at the bottom (error-styled for [UserMessage.isError], with an X, and a View button
+ * for a [UserMessage.file]), then calls [onMessageShown] once it's dismissed; place it as an overlay filling the screen.
  */
 @Composable
 fun UserMessageSnackbarHost(
@@ -104,6 +99,7 @@ private fun SwipeToDismissSnackbar(data: SnackbarData, snackbar: @Composable () 
     }
 }
 
+/** Preview of [UserMessageSnackbarHost] with an error */
 @Composable @Preview(showBackground = true)
 private fun UserMessageSnackbarHostErrorPreview() {
     AppTheme {

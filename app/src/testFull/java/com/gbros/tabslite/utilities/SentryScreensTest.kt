@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** The screen names [SentryScreens] reports and which screens it treats as private */
 class SentryScreensTest {
     @Test
     fun routeNamesLeaveOutArguments() {

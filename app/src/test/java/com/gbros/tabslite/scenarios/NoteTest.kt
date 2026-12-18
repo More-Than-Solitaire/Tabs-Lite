@@ -11,8 +11,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Writing, saving and loading the signed-in user's own note on a tab. */
 @RunWith(RobolectricTestRunner::class)
 class NoteTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 

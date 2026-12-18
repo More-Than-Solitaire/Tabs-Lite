@@ -14,9 +14,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/**
- * The name of this kind of tab, as shown to the user
- */
+/** The name of this kind of tab, as shown to the user */
 @Composable
 fun TabType.label(): String = stringResource(
     when (this) {
@@ -28,9 +26,7 @@ fun TabType.label(): String = stringResource(
     }
 )
 
-/**
- * A small label, e.g. for the kind of a tab and how many versions of that kind a song has
- */
+/** A small label, e.g. for the kind of a tab and how many versions of that kind a song has */
 @Composable
 fun TabTypeBadge(text: String, modifier: Modifier = Modifier) {
     Surface(
@@ -47,6 +43,7 @@ fun TabTypeBadge(text: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** Preview of [TabTypeBadge] with a kind and count */
 @Composable @Preview
 private fun TabTypeBadgePreview() {
     AppTheme {

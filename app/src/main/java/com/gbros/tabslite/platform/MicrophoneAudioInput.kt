@@ -24,6 +24,7 @@ import kotlinx.coroutines.sync.withLock
  * [AudioInput] from the device microphone, through [AudioRecord]
  */
 class MicrophoneAudioInput(context: Context) : AudioInput {
+    /** For the device's audio properties; null if there's no audio service */
     private val audioManager = context.applicationContext.getSystemService(AudioManager::class.java)
 
     /**
@@ -32,20 +33,15 @@ class MicrophoneAudioInput(context: Context) : AudioInput {
     override val sampleRate: Int = pickSampleRate()
 
     /**
-     * Emits a sliding window of the most recent [windowSize] samples every [hopSize] new samples.
-     * Recording starts when the flow is collected and stops when collection is cancelled. A new
-     * recording waits until the last one (of any instance) has released the microphone: stopping
-     * only cancels the collection, and the old [AudioRecord] is released on its own thread once its
-     * blocking read returns, while Android 7-9 can't start a second capture while one is active.
-     * If the collector falls behind, the oldest windows are dropped, so it always gets recent audio.
-     *
-     * @throws IllegalStateException (from the flow) if the microphone can't be opened
+     * Records while collected; a new recording waits until the last one (of any instance) has released the
+     * microphone. Drops the oldest windows if the collector falls behind; throws IllegalStateException if it can't open.
      */
     @RequiresPermission(Manifest.permission.RECORD_AUDIO) // the UI checks it before listening; without it AudioRecord fails to initialize
     override fun windows(windowSize: Int, hopSize: Int): Flow<FloatArray> = flow {
         recording.withLock { record(windowSize, hopSize) }
     }.flowOn(Dispatchers.IO).buffer(capacity = WINDOW_BUFFER, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
+    /** Records from the microphone, emitting a window of [windowSize] samples every [hopSize] new ones until cancelled */
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     private suspend fun FlowCollector<FloatArray>.record(windowSize: Int, hopSize: Int) {
         val minBuffer = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT)
@@ -84,14 +80,15 @@ class MicrophoneAudioInput(context: Context) : AudioInput {
     }
 
     /**
-     * Prefer the unprocessed source (no noise suppression or automatic gain, which distort pitch
-     * detection); fall back to voice recognition, which is lightly processed on most devices
+     * The unprocessed source where it's supported (no noise suppression or automatic gain, which distort pitch
+     * detection), else voice recognition
      */
     private fun audioSource(): Int {
         val supportsUnprocessed = audioManager?.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true"
         return if (supportsUnprocessed) MediaRecorder.AudioSource.UNPROCESSED else MediaRecorder.AudioSource.VOICE_RECOGNITION
     }
 
+    /** The device's output sample rate, else 48000 or 44100 Hz, if it's in 22050 to 96000 and can be recorded; else 44100 */
     private fun pickSampleRate(): Int {
         val native = audioManager?.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()
         return listOfNotNull(native, 48000, 44100).firstOrNull { rate ->

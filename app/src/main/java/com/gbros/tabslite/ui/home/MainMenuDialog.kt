@@ -67,26 +67,23 @@ import com.gbros.tabslite.utilities.tryOpenUri
 fun MainMenuDialog(
     modifier: Modifier = Modifier,
     onDismissRequest: () -> Unit,
-    /**
-     * Opens the account screen (Tabs Lite Pro), or null to hide it, in an edition without accounts
-     */
+    /** Opens the account screen (Tabs Lite Pro), or null to hide it, in an edition without accounts */
     onNavigateToAccount: (() -> Unit)?,
-    /**
-     * Whether to link to the app's Google Play page to leave a review (not in the free software
-     * edition, which isn't on Google Play)
-     */
+    /** Whether to link to the app's Google Play page to leave a review (not in the free software edition) */
     showLeaveReview: Boolean = true,
+    /** The user tapped Create tab */
     onCreateTabClicked: () -> Unit,
-    /**
-     * Picks a tab file to import, or null to hide Import, in an edition without accounts (an
-     * imported tab needs sign-in to submit)
-     */
+    /** Picks a tab file to import, or null to hide Import, in an edition without accounts (it needs sign-in to submit) */
     onImportTabClicked: (() -> Unit)?,
+    /** The user tapped Export playlists */
     onExportPlaylistsClicked: () -> Unit,
+    /** The user tapped Import playlists */
     onImportPlaylistsClicked: () -> Unit,
     /** Opens the tuner, or null to hide it on a device without a microphone */
     onNavigateToTuner: (() -> Unit)?,
+    /** Opens the advanced settings */
     onNavigateToAdvancedSettings: () -> Unit,
+    /** The user tapped Send feedback */
     onSendFeedbackClicked: () -> Unit,
 ) {
     // a TV has no files to pick, no browser for the links, and creating a tab needs a touchscreen
@@ -110,7 +107,6 @@ fun MainMenuDialog(
                 Column(modifier = Modifier.heightIn(max = dialogMaxHeight)) {
                     MenuHeader(isWide = isWide, onDismissRequest = onDismissRequest, onNavigateToAccount = onNavigateToAccount, showLeaveReview = showLeaveReview)
 
-                    // creating and importing tabs, the tuner, feedback and settings
                     val actions: List<MenuSectionContent> = buildList {
                         if (!isTv) add { shape ->
                             MenuSection(shape = shape) {
@@ -234,6 +230,7 @@ private fun MenuSectionGroup(sections: List<MenuSectionContent>) {
     }
 }
 
+/** The menu's title and close button, with the Pro, review and donate buttons beside them when [isWide] */
 @Composable
 private fun MenuHeader(isWide: Boolean, onDismissRequest: () -> Unit, onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
     if (isWide) {
@@ -252,7 +249,7 @@ private fun MenuHeader(isWide: Boolean, onDismissRequest: () -> Unit, onNavigate
                 modifier = Modifier.padding(start = 8.dp)
             )
             Spacer(modifier = Modifier.weight(1f))
-            // these sit under the menu in portrait
+            // these sit under the menu when it isn't wide
             ProReviewDonateButtons(onNavigateToAccount, showLeaveReview)
         }
     } else {
@@ -293,9 +290,7 @@ private fun ProReviewDonateButtons(onNavigateToAccount: (() -> Unit)?, showLeave
     }
 }
 
-/**
- * A card of the menu, with an optional heading
- */
+/** A card of the menu, with an optional heading */
 @Composable
 private fun MenuSection(shape: Shape, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Card(
@@ -315,9 +310,7 @@ private fun MenuSection(shape: Shape, title: String? = null, content: @Composabl
     }
 }
 
-/**
- * The two ways to start a new tab, as the menu's most prominent buttons
- */
+/** The two ways to start a new tab, as the menu's most prominent buttons; Import is hidden when [onImportTabClicked] is null */
 @Composable
 private fun CreateImportButtons(onCreateTabClicked: () -> Unit, onImportTabClicked: (() -> Unit)?) {
     Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp)) {
@@ -375,6 +368,7 @@ private fun MenuRow(icon: ImageVector?, title: String, onClick: () -> Unit, desc
     )
 }
 
+/** The app's about text at the bottom of the menu */
 @Composable
 private fun AboutCredit() {
     Text(
@@ -388,6 +382,7 @@ private fun AboutCredit() {
     )
 }
 
+/** Preview of [MainMenuDialog] with accounts */
 @Composable @Preview
 private fun MainMenuDialogPreview() {
     AppTheme {
@@ -405,6 +400,7 @@ private fun MainMenuDialogPreview() {
     }
 }
 
+/** Preview of [MainMenuDialog] in the edition without accounts */
 @Composable @Preview
 private fun MainMenuDialogWithoutAccountsPreview() {
     AppTheme {

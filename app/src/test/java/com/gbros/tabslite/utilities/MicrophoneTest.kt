@@ -11,8 +11,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 
+/** How the app asks for the microphone permission after earlier answers */
 @RunWith(RobolectricTestRunner::class)
 class MicrophoneTest {
+    /** The app context, which the permission request functions take */
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test

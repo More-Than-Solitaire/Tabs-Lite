@@ -15,12 +15,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** The tuner and its tuning picker: tunings, the reference tone, and what needs Pro. */
 @RunWith(RobolectricTestRunner::class)
 class TunerTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** The guitar's drop D tuning, a free one. */
     private val dropD = TuningPresets.forInstrument(TuningPresets.GUITAR_STANDARD.instrument).first { it.id == "guitar_drop_d" }
+    /** The guitar's half step down tuning, a Pro one. */
     private val halfStepDown = TuningPresets.forInstrument(TuningPresets.GUITAR_STANDARD.instrument).first { it.id == "guitar_half_step_down" }
 
     @Test

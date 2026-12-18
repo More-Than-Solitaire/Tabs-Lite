@@ -23,6 +23,7 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class PlaylistImportTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
@@ -45,6 +46,7 @@ class PlaylistImportTest {
         return newPlaylistScreen(playlist.playlistId).state.shown().songs.map { it.tab.songName }
     }
 
+    /** Checks that [home] still shows the import in progress. */
     private fun TestApp.assertImporting(home: TestHomeScreen) {
         val state = home.state.shown()
         assertTrue("the import should still show its progress", state.importProgress > 0f)

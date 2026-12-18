@@ -34,17 +34,14 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * [ProPurchases] with Google Play Billing. If Play Billing isn't available (e.g. a GitHub release
- * APK, or a device without Google Play), [product] stays null and the app only offers signing in
- * to an account that already has Pro.
- *
- * A failed connection is retried a few times, and purchases are reloaded whenever the app comes back
- * to the foreground, so a pending purchase that completed meanwhile (or one bought elsewhere) is
- * picked up and linked.
+ * [ProPurchases] with Google Play Billing; [product] stays null where it's unavailable. Purchases are reloaded each
+ * time the app comes to the foreground, so a pending one that completed meanwhile is picked up.
  */
 class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) : ProPurchases, PurchasesUpdatedListener {
+    /** The application context, for the billing client and watching the activities */
     private val context = context.applicationContext
 
+    /** The Play Billing client, once [start] has made it */
     @Volatile
     private var billingClient: BillingClient? = null
 
@@ -61,12 +58,15 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
     @Volatile
     private var plusProductDetails: ProductDetails? = null
 
+    /** The Pro subscription's price, or null until it's loaded */
     private val _product = MutableStateFlow<ProPurchases.Product?>(null)
     override val product: StateFlow<ProPurchases.Product?> = _product.asStateFlow()
 
+    /** Whether the last purchase failed with an error */
     private val _purchaseFailed = MutableStateFlow(false)
     override val purchaseFailed: StateFlow<Boolean> = _purchaseFailed.asStateFlow()
 
+    /** The completed Pro purchase Play last reported, or null */
     private val _purchase = MutableStateFlow<ProPurchases.Purchase?>(null)
     override val purchase: StateFlow<ProPurchases.Purchase?> = _purchase.asStateFlow()
 
@@ -119,6 +119,7 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
         }
     }
 
+    /** Tries [client]'s connection again after a delay that doubles each time, if [responseCode] may be temporary and attempts are left */
     private fun retryConnection(client: BillingClient, responseCode: Int) {
         if (responseCode !in RETRYABLE_RESPONSE_CODES || connectionAttempts >= MAX_CONNECTION_ATTEMPTS) {
             // the next time the app comes to the foreground tries again
@@ -133,9 +134,8 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
     }
 
     /**
-     * The app came back to the foreground: reconnect if Play Billing isn't connected, otherwise load
-     * what may have changed while it was away (a pending purchase that completed, a purchase made on
-     * another device with this Play account)
+     * The app came back to the foreground: reconnects if Play Billing isn't connected, otherwise reloads the purchases
+     * (and the product, if it hasn't loaded), which may have changed while it was away
      */
     private fun onForeground() {
         val client = billingClient ?: return
@@ -154,6 +154,7 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
      * Calls [onForeground] each time the app's first activity starts after none were started
      */
     private inner class ForegroundWatcher : Application.ActivityLifecycleCallbacks {
+        /** How many of the app's activities are started */
         private var started = 0
 
         override fun onActivityStarted(activity: Activity) {
@@ -214,7 +215,7 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
         when (billingResult.responseCode) {
             BillingClient.BillingResponseCode.OK -> {
                 // also called when a pending purchase completes, so only a purchase that's done
-                // counts as a success, and a pending one (e.g. paid in cash later) as pending
+                // counts as a success, and a pending one as pending
                 val plusPurchase = purchases.orEmpty().firstOrNull { it.products.contains(AccountRepository.PLUS_PRODUCT_ID) }
                 when (plusPurchase?.purchaseState) {
                     Purchase.PurchaseState.PURCHASED -> UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.SUCCESS)
@@ -246,6 +247,7 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
         }
     }
 
+    /** Loads the Pro subscription's Play listing into [plusProductDetails] and its price into [product] */
     private suspend fun loadPlusProduct(client: BillingClient) {
         val params = QueryProductDetailsParams.newBuilder()
             .setProductList(
@@ -272,6 +274,7 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
         }
     }
 
+    /** Shows the completed Pro purchase among [purchases] in [purchase], acknowledging it if it isn't yet */
     private suspend fun handlePurchases(purchases: List<Purchase>) {
         val plusPurchase = purchases.firstOrNull { purchase ->
             purchase.products.contains(AccountRepository.PLUS_PRODUCT_ID) && purchase.purchaseState == Purchase.PurchaseState.PURCHASED
@@ -294,7 +297,9 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
     }
 
     private companion object {
+        /** Connection attempts before waiting for the app to come to the foreground again */
         const val MAX_CONNECTION_ATTEMPTS = 4
+        /** The wait before the first retry, doubled for each one after it */
         const val FIRST_RETRY_DELAY_MS = 2_000L
 
         /** Failures that may be temporary; others (e.g. BILLING_UNAVAILABLE without Google Play) won't change by retrying */

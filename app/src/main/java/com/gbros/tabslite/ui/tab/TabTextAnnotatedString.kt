@@ -10,9 +10,8 @@ import com.gbros.tabslite.data.tab.TabText
 import com.gbros.tabslite.data.tab.TextMark
 
 /**
- * The text to draw for a [TabText]: its marks as styles and its links as link annotations (with no
- * click handler, so they open with the screen's `LocalUriHandler`). Chords aren't part of it;
- * [TabContentBlockView] draws a button over each one.
+ * The text to draw for a [TabText], without its chords: marks as styles, and links with no click handler, so they
+ * open with the screen's `LocalUriHandler`.
  */
 fun TabText.toAnnotatedString(): AnnotatedString = buildAnnotatedString {
     append(text)

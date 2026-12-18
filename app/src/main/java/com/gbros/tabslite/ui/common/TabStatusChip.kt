@@ -24,12 +24,8 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * A badge saying who can see a tab that isn't public: Private (with a lock), or Under review for
- * one waiting for a moderator
- *
- * @param [isPrivate] whether the tab is private; otherwise it's waiting for review
- * @param [onClick] what tapping it does, or null for a badge that isn't a button: a tap goes to
- * whatever is behind it (a list item that opens the tab)
+ * A badge saying a tab is Private (with a lock) or, if not [isPrivate], Under review; with a null [onClick]
+ * it isn't a button, so a tap goes to whatever is behind it (a list item that opens the tab).
  */
 @Composable
 fun TabStatusChip(isPrivate: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
@@ -66,6 +62,7 @@ fun TabStatusChip(isPrivate: Boolean, modifier: Modifier = Modifier, onClick: ((
     }
 }
 
+/** Preview of [TabStatusChip] as a badge and as a button */
 @Composable @Preview(showBackground = true)
 private fun TabStatusChipPreview() {
     AppTheme {

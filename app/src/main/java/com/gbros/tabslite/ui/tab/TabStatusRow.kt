@@ -32,15 +32,8 @@ import com.gbros.tabslite.ui.common.TabStatusChip
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * Who can see the tab, when it isn't public: a Private badge, or Under review on the user's own tab
- * that's waiting for review, with the action that moves it to the other. Shows nothing for public
- * tabs.
- *
- * @param [status] the tab's status
- * @param [isOwnTab] whether the signed-in user wrote the tab, and so can submit or cancel its review
- * @param [isChangingStatus] whether a submission or cancellation is in progress
- * @param [sharedWithCount] how many people a private tab is shared with, besides its author
- * @param [onDelete] deletes the tab, for its author while it is private
+ * A Private badge (with [sharedWithCount], people besides the author), or Under review if [isOwnTab] is pending,
+ * with the author's action moving it to the other (a spinner while [isChangingStatus]); otherwise nothing.
  */
 @Composable
 fun TabStatusRow(
@@ -167,6 +160,7 @@ fun TabStatusRow(
     }
 }
 
+/** Preview of the user's own private tab. */
 @Preview(showBackground = true)
 @Composable
 private fun TabStatusRowPrivatePreview() {
@@ -175,6 +169,7 @@ private fun TabStatusRowPrivatePreview() {
     }
 }
 
+/** Preview of the user's own tab under review. */
 @Preview(showBackground = true)
 @Composable
 private fun TabStatusRowPendingPreview() {

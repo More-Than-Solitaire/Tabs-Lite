@@ -21,20 +21,18 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Removing someone from a playlist or private tab shared with them: they lose access to everything
- * they reached through it, and invite links that still work can't bring them back unless the owner
- * keeps them
+ * Removing someone from a playlist or private tab shared with them: they lose what they reached
+ * through it, and invite links that still work can't bring them back unless the owner keeps them.
  */
 @RunWith(RobolectricTestRunner::class)
 class RemovingPeopleTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
     /**
-     * Alice (with Pro) makes a playlist holding her private tab [privateTab], invites Bob, and Bob
-     * joins it and opens the tab through it
-     *
-     * @return the playlist and its invite link
+     * Alice (with Pro) makes a playlist holding her private tab [privateTab] and invites Bob, who
+     * joins and opens it; returns the playlist and its invite link.
      */
     private fun TestApp.bobJoinsAlicesPlaylist(privateTab: Tab): Pair<Playlist, String> {
         signInWithPro("alice")
@@ -54,6 +52,7 @@ class RemovingPeopleTest {
         return playlist to link
     }
 
+    /** Joins through [link] as the signed-in account, typing [name] if given; returns the join status. */
     private fun TestApp.join(link: String, name: String? = null): JoinStatus {
         val sheet = newJoin(link)
         sheet.state.shown()

@@ -29,32 +29,41 @@ import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.CoroutineScope
 
 /**
- * What the free software (foss) edition is built with: public data read through tabslite.com's API
- * and ultimate-guitar.com, no accounts, and no error reports or metrics. The full flavor has a file
- * of the same name with the same API, so the code in `main` builds with either.
+ * What the foss edition is built with: public data through tabslite.com's API and ultimate-guitar.com, no accounts,
+ * error reports or metrics. The full flavor's file of the same name has the same API, so `main` builds with either.
  */
 object EditionServices {
+    /** This build's edition */
     val edition = Edition.FOSS
 
+    /** The [TabsBackend], on tabslite.com's API and ultimate-guitar.com */
     val backend: TabsBackend by lazy { ProxyTabsBackend() }
 
+    /** None: this edition has no accounts */
     fun auth(context: Context): AccountAuth = NoAccountAuth
 
+    /** None: this edition has no accounts */
     fun googleSignIn(context: Context): GoogleSignIn = NoGoogleSignIn
 
+    /** None: this edition has no Pro */
     fun entitlements(): EntitlementSource = NoEntitlements
 
+    /** None: this edition has no accounts */
     fun accountFunctions(): AccountFunctions = NoAccountFunctions
 
+    /** None: this edition has no Pro */
     fun purchases(context: Context, scope: CoroutineScope): ProPurchases = NoProPurchases
 
+    /** Playlists shared with a link, read through tabslite.com's API */
     fun remotePlaylists(): RemotePlaylistStore = ProxyRemotePlaylistStore()
 
     /** Casting needs Google's Cast SDK, which this edition doesn't have */
     fun castTransport(context: Context): CastTransport = NoCastTransport
 
+    /** None: casting needs Google's Cast SDK, which this edition doesn't have */
     fun castReceiverTransport(context: Context): CastReceiverTransport = NoCastReceiverTransport
 
+    /** Nothing: this edition can't cast */
     @Composable
     fun CastButton(modifier: Modifier = Modifier) = Unit
 
@@ -87,5 +96,6 @@ object EditionServices {
      */
     fun trackScreens(navController: NavController): () -> Unit = {}
 
+    /** The log tag */
     private const val TAG = "EditionServices"
 }

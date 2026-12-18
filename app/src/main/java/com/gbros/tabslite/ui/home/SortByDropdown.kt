@@ -24,9 +24,7 @@ import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.common.readableWidth
 
-/**
- * The button above a list that says how it's sorted and opens the ways it can be
- */
+/** The button above a list that says how it's sorted and opens the ways it can be */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> SortByDropdown(selected: T?, options: List<T>, label: @Composable (T) -> String, onSelected: (T) -> Unit) {
@@ -58,6 +56,7 @@ fun <T> SortByDropdown(selected: T?, options: List<T>, label: @Composable (T) ->
     }
 }
 
+/** This sort order's name, as the Sort By button and menu show it */
 @Composable
 fun SortBy.label(): String = stringResource(
     when (this) {
@@ -68,6 +67,7 @@ fun SortBy.label(): String = stringResource(
     }
 )
 
+/** This playlist sort order's name, as the Sort By button and menu show it */
 @Composable
 fun PlaylistsSortBy.label(): String = stringResource(
     when (this) {

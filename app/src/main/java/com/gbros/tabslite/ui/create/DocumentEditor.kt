@@ -93,14 +93,19 @@ import com.gbros.tabslite.data.tab.editor.StaffCursor
 import com.gbros.tabslite.ui.tab.ChordButton
 import com.gbros.tabslite.ui.theme.AppTheme
 
+/** The font size of the editor's text and chords, in sp */
 private const val EDITOR_FONT_SIZE_SP = 16f
 
 /** How tall each line of text is, as a multiple of the font size: the room above the letters holds the chords */
 private const val LINE_HEIGHT_EM = 2.4f
 
+/** What the chord picker dialog is open for */
 private sealed interface ChordPickerRequest {
+    /** Adding a chord above [position] */
     data class Add(val position: DocPosition) : ChordPickerRequest
+    /** Adding a chord at the cursor */
     data object AddAtCursor : ChordPickerRequest
+    /** Renaming the [chordIndex]th chord of document line [line], now named [current] */
     data class Rename(val line: Int, val chordIndex: Int, val current: String) : ChordPickerRequest
 }
 
@@ -258,6 +263,7 @@ fun DocumentEditor(
  */
 private data class ChordMark(val line: Int, val chordIndex: Int, val name: String, val anchor: Int, val extraColumns: Int)
 
+/** The chords drawn above [section]'s text */
 private fun chordMarks(content: EditorContent, section: EditorSection): List<ChordMark> {
     val marks = mutableListOf<ChordMark>()
     var lineStart = 0
@@ -363,7 +369,6 @@ private fun ChordTextField(
             modifier = Modifier.matchParentSize(),
             content = {
                 marks.forEachIndexed { index, mark ->
-                    // where the chord would go if it were dropped after being dragged by [dragged]
                     fun targetOf(dragged: Offset): Pair<Int, Int>? {
                         val textLayout = layout ?: return null
                         val bounds = chordBounds[index] ?: return null
@@ -413,9 +418,7 @@ private fun ChordTextField(
     }
 }
 
-/**
- * The visual line a chord above character [offset] (or [extraColumns] past it) is drawn above, and how far from the left
- */
+/** The visual line a chord above character [offset] (or [extraColumns] past it) is drawn above, and how far from the left */
 private fun chordPlace(layout: TextLayoutResult, offset: Int, extraColumns: Int, charWidthPx: Float): Pair<Int, Float> {
     val anchor = offset.coerceIn(0, layout.layoutInput.text.length)
     val visualLine = layout.getLineForOffset(anchor)
@@ -437,9 +440,7 @@ private fun chordTarget(layout: TextLayoutResult, text: String, position: Offset
     return columnAt(layout, text, visualLine, position.x, charWidthPx)
 }
 
-/**
- * Where a chord dropped at [position] goes, as [chordTarget] gives it: above the nearest line of text
- */
+/** Where a chord dropped at [position] goes, as [chordTarget] gives it: above the nearest line of text */
 private fun dropTarget(layout: TextLayoutResult, text: String, position: Offset, charWidthPx: Float): Pair<Int, Int> {
     val visualLine = layout.getLineForVerticalPosition(position.y.coerceIn(0f, (layout.size.height - 1f).coerceAtLeast(0f)))
     return columnAt(layout, text, visualLine, position.x.coerceAtLeast(0f), charWidthPx)
@@ -464,9 +465,7 @@ private fun columnAt(layout: TextLayoutResult, text: String, visualLine: Int, x:
     return offset to 0
 }
 
-/**
- * Bolds lines that are section headings such as `[Chorus]`, without moving any characters
- */
+/** Bolds lines that are section headings such as `[Chorus]`, without moving any characters */
 private val SectionHeaderTransformation = VisualTransformation { text ->
     val heading = Regex("^\\s*\\[[^\\[\\]]+]\\s*$", RegexOption.MULTILINE)
     val styled = buildAnnotatedString {
@@ -643,6 +642,7 @@ private fun EditorChordBar(
     }
 }
 
+/** Preview of [DocumentEditor] with a heading, chords and a staff */
 @Preview(showBackground = true)
 @Composable
 private fun DocumentEditorPreview() {

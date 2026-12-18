@@ -34,21 +34,28 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class PlaylistTitleEditTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** Draws the playlist screen in an activity, so tests can press Back. */
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    /** Creates a playlist named [title]; returns its ID. */
     private fun TestApp.newPlaylist(title: String): Int {
         newHome().createPlaylist(title)
         return newHome().state.shown().playlists.single { it.title == title }.playlistId
     }
 
+    /** The title's text field on the drawn screen. */
     private val titleField get() = compose.onAllNodes(hasSetTextAction()).onFirst()
+    /** The description's text field on the drawn screen. */
     private val descriptionField get() = compose.onAllNodes(hasSetTextAction()).onLast()
 
+    /** The saved title of the playlist with [playlistId], from a new playlist screen. */
     private fun TestApp.titleOf(playlistId: Int) = newPlaylistScreen(playlistId).state.shown().title
+    /** The saved description of the playlist with [playlistId], from a new playlist screen. */
     private fun TestApp.descriptionOf(playlistId: Int) = newPlaylistScreen(playlistId).state.shown().description
 
     /**

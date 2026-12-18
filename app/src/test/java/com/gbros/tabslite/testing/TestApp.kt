@@ -70,29 +70,8 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
- * A freshly installed Tabs Lite for one test: real ViewModels on a real (in-memory) database, with
- * the internet replaced by [backend]. Use it as a rule in a Robolectric test:
- *
- * ```
- * @RunWith(RobolectricTestRunner::class)
- * class FavoritesTest {
- *     @get:Rule val app = TestApp()
- *
- *     @Test fun favoritingATabAddsItToFavorites() = app.scenario {
- *         val tab = backend.addTab("Wonderwall", "Oasis")
- *         newTabScreen(tab.tabId).tapFavorite()
- *         ...
- *     }
- * }
- * ```
- *
- * Open screens with [newHome], [newTabScreen], etc. They keep observing their view state like a
- * visible screen does. Background work runs on a test dispatcher and only advances when you call
- * [settle] ([shown] settles first), so tests see the state once the app has caught up, without
- * sleeping or racing.
- *
- * @param edition the edition of the app. [Edition.FOSS] has no accounts: its account services are
- * the `No*` stand-ins (nobody is ever signed in or Pro), so [signIn] and the like do nothing for it.
+ * A freshly installed Tabs Lite of [edition], as a rule for one Robolectric test: real ViewModels on an
+ * in-memory database, the internet replaced by [backend], and background work waiting for [settle]
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TestApp(val edition: Edition = Edition.FULL) : TestRule {
@@ -122,11 +101,10 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     val remotePlaylists = FakeRemotePlaylistStore()
 
-    /**
-     * The TV app on the other end of the Cast link, and the phone's repository for it. Only
-     * connected by a test that casts, and only in the editions that can cast.
-     */
+    /** The TV app on the other end of the Cast link, only connected by a test that casts */
     val castTransport = FakeCastTransport("Living room TV")
+
+    /** The phone's Cast repository, on [castTransport] in the full edition and [NoCastTransport] in foss */
     val cast: CastRepository by lazy {
         CastRepository(if (edition == Edition.FULL) castTransport else NoCastTransport, TestScope(dispatcher), seekIntervalMs = 0)
     }
@@ -136,10 +114,10 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     val sentFeedback = mutableListOf<UserFeedback>()
 
-    /**
-     * Whether sending feedback fails, as when the reporting service can't be reached
-     */
+    /** Whether sending feedback fails (the sender returns false) */
     var feedbackFails = false
+
+    /** Adds what the user sends to [sentFeedback], unless [feedbackFails] */
     private val feedback = FeedbackSender { sent, _ ->
         if (feedbackFails) return@FeedbackSender false
         sentFeedback.add(sent)
@@ -150,6 +128,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     val documents = FakeDocuments()
 
+    /** The PDF writer tabs are exported with */
     val pdfWriter = FakeTabPdfWriter()
 
     /**
@@ -172,14 +151,29 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     val dispatcher = StandardTestDispatcher()
 
+    /** The app's in-memory database, made when the test starts */
     private lateinit var database: AppDatabase
+
+    /** The [database]'s DAO */
     private val dataAccess: DataAccess get() = database.dataAccess()
+
+    /** The tab repository the screens share */
     private lateinit var tabs: TabRepository
+
+    /** The account repository, on the fake account services in the full edition and the `No*` ones in foss */
     lateinit var account: AccountRepository
         private set
+
+    /** The playlist repository, made again by [restartPlaylistSync] */
     private lateinit var playlists: PlaylistRepository
+
+    /** The scope of [playlists]' background work, cancelled by [restartPlaylistSync] */
     private lateinit var playlistScope: TestScope
+
+    /** Clears cached tabs for [foregroundWithLowStorage] */
     private lateinit var tabCache: TabCacheCleaner
+
+    /** Reports the app's use for [reportUsage] */
     private lateinit var usage: UsageReporter
 
     /**
@@ -187,6 +181,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     private var clockMs = 1_800_000_000_000L
 
+    /** The app's clock, at [clockMs] */
     private val clock = object : Clock {
         override fun now(): Instant = Instant.fromEpochMilliseconds(clockMs)
     }
@@ -206,9 +201,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Each opened screen's ViewModel, in a store of its own so closing the screen can clear it
      */
     private val viewModelStores = mutableListOf<ViewModelStore>()
+    /** The screens open now, which stop observing when the test ends */
     private val openScreens = mutableListOf<OpenScreen>()
-
-    //#region running scenarios
 
     /**
      * Run [block] with this app as its receiver, so it can call [newHome], [shown], [backend], ...
@@ -276,10 +270,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
-     * Start (or recreate, after a rotation or theme change) the activity, whose navigation graph
-     * opens the account screen for an email sign-in link waiting for its address, as `RootNavHost`
-     * does. Returns whether it opened the account screen ([accountScreenOpen]: whether it's open
-     * already, so it isn't opened twice).
+     * Starts or recreates the activity as `RootNavHost` does: returns whether it opened the account
+     * screen for an email sign-in link waiting for its address, which it doesn't if [accountScreenOpen]
      */
     fun startActivity(accountScreenOpen: Boolean = false): Boolean {
         settle()
@@ -296,10 +288,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         settle()
     }
 
-    /**
-     * The system blocks the app's network access, as it does in Doze or app standby while the
-     * screen is off: the device is still connected, but the app's requests fail
-     */
+    /** The system blocks the app's network access: the device is still connected, but the app's requests fail */
     fun blockNetwork() {
         backend.failure = FakeTabsBackend.Failure.Offline
         playlists.onNetworkStateChanged(PlaylistRepository.NetworkState.Blocked)
@@ -324,17 +313,15 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         settle()
     }
 
-    /**
-     * The user comes back to the app, e.g. turns the screen back on
-     */
+    /** The user comes back to the app, which retries the playlist tab downloads that failed */
     fun bringToForeground() {
         playlists.retryMissingTabDownloads()
         settle()
     }
 
     /**
-     * The app comes to the foreground while the device is [low] on storage (100 MB of 64 GB free,
-     * or 10 GB if not), as [com.gbros.tabslite.AppContainer.onAppForeground] handles
+     * The app comes to the foreground while the device is [low] on storage (100 MB of 64 GB free, or
+     * 10 GB if not), clearing cached tabs if low as [com.gbros.tabslite.AndroidAppContainer.onAppForeground] does
      */
     fun foregroundWithLowStorage(low: Boolean = true) {
         val mb = 1024L * 1024L
@@ -359,9 +346,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         settle()
     }
 
-    /**
-     * The app comes back to the foreground, as `HomeActivity` tells the AppContainer
-     */
+    /** The app comes back to the foreground, as the account sees it ([AccountRepository.onAppForeground]) */
     fun comeToForeground() {
         account.onAppForeground()
         settle()
@@ -385,9 +370,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
-     * The system lets the app use the network again, but the server can't be reached for a little
-     * longer (as when Firestore is still reconnecting). Runs [whileUnreachableMs] of the app's work
-     * before the server answers again.
+     * The system lets the app use the network again, but the server only answers after
+     * [whileUnreachableMs] of the app's work has run
      */
     fun reconnectBeforeTheServerIsReachable(whileUnreachableMs: Long) {
         playlists.onNetworkStateChanged(PlaylistRepository.NetworkState.Available)
@@ -396,10 +380,6 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         backend.failure = null
         settle()
     }
-
-    //#endregion
-
-    //#region screens
 
     /**
      * Open the home screen (Favorites, Popular, playlists). [storage] is the device storage, for the
@@ -421,6 +401,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     fun newArtistSongs(artistId: String, artistName: String = ""): TestSearchScreen =
         newSearchScreen(query = "", artistId = artistId, artistName = artistName)
 
+    /** Opens the search screen for [query], or for the songs of the artist with [artistId] if it's not null */
     private fun newSearchScreen(query: String, artistId: String?, artistName: String = ""): TestSearchScreen {
         val viewModel = keep(
             SearchViewModel(
@@ -463,9 +444,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
-     * The sheet to join that opening the invite [link] shows, decided as the tab and shared playlist
-     * screens do with [SharingRules.inviteToJoin]: null where this edition has no accounts, so the
-     * link opens like one without an invite
+     * The sheet to join that opening the invite [link] shows, as the tab and shared playlist screens
+     * decide with [SharingRules.inviteToJoin]; null where this edition has no accounts
      */
     fun joinSheetFor(link: String): TestJoinSheet? {
         val invite = requireNotNull(SharingRules.parseInviteLink(link)) { "Not an invite link: $link" }
@@ -473,9 +453,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         return newJoin(link)
     }
 
-    /**
-     * Open the share dialog of the private tab with [tabId], from the tab screen's share button
-     */
+    /** Open the share dialog of the private tab with [tabId], as from the tab screen */
     fun newTabShareDialog(tabId: String): TestTabShareDialog {
         val viewModel = keep(TabSharingViewModel(tabId, tabs, playlists, account))
         return TestTabShareDialog(viewModel).also(::open)
@@ -508,9 +486,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
 
 
     /**
-     * Start writing a version of the song with [songId] (or, if that's null, a song picked in the editor, starting
-     * with a search for [songQuery]), starting from the content of [startingTabId] if given,
-     * or from a file the user picked to import, which [importFile] reads
+     * Start writing a version of the song with [songId] (if null, one picked in the editor from a search for
+     * [songQuery]), from the content of [startingTabId] if given, or from a file [importFile] reads
      */
     fun newCreateTab(songId: String? = null, startingTabId: String? = null, importFile: (suspend () -> String)? = null, songQuery: String? = null, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
         val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, feedback, importFile = importFile, initialSongQuery = songQuery, savedState = savedState, ioDispatcher = dispatcher))
@@ -563,11 +540,10 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     fun newPlaylistEntryScreen(entryId: Int, from: UsageMetrics.TabSource? = null, savedState: SavedStateHandle = SavedStateHandle()): TestTabScreen =
         openTabScreen(tabId = null, entryId = entryId, from = from, savedState = savedState)
 
-    /**
-     * Open a tab as the app does, with its screen in front from the start rather than once it has loaded
-     */
+    /** Open the tab with [tabId], its screen shown before its state is first collected rather than after */
     fun newTabScreenInFrontAtOnce(tabId: String): TestTabScreen = openTabScreen(tabId = tabId, entryId = null, inFrontAtOnce = true)
 
+    /** Opens the tab screen for [tabId] or the playlist entry [entryId], shown and settled */
     private fun openTabScreen(tabId: String?, entryId: Int?, from: UsageMetrics.TabSource? = null, inFrontAtOnce: Boolean = false, savedState: SavedStateHandle = SavedStateHandle()): TestTabScreen {
         val viewModel = keep(
             TabViewModel(
@@ -596,6 +572,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         }
     }
 
+    /** Starts [screen] observing its state, with the ViewModel [keep] stored last, and settles */
     private fun open(screen: OpenScreen) {
         screen.viewModelStore = viewModelStores.last()
         openScreens.add(screen)
@@ -626,9 +603,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     }
 
     /**
-     * Stop the app's process while [screen] is in the background, as Android does when it needs the memory, and
-     * return the [savedState] it kept, as the next process gets it back: written to a parcel and read again. Open the
-     * screen again with it, as Android does when the user returns.
+     * Closes [screen] as if its process were stopped, returning [savedState] written to a parcel and read
+     * back, as a new process gets it; open the screen again with that
      */
     fun stopProcess(screen: OpenScreen, savedState: SavedStateHandle): SavedStateHandle {
         close(screen)
@@ -658,10 +634,6 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         return ViewModelProvider(store, factory)["viewModel", viewModel.javaClass]
     }
 
-    //#endregion
-
-    //#region setup and teardown
-
     override fun apply(base: Statement, description: Description): Statement = object : Statement() {
         override fun evaluate() {
             start()
@@ -673,6 +645,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         }
     }
 
+    /** Builds the app on a fresh in-memory database and inserts its default rows, before each test */
     private fun start() {
         Dispatchers.setMain(dispatcher)
 
@@ -698,7 +671,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 waitUntil = { time -> timerClockMs.first { it >= time.toEpochMilliseconds() } },
             )
         } else {
-            // what an edition without accounts wires, as the AppContainer does
+            // what an edition without accounts wires
             AccountRepository(
                 dataAccess = dataAccess,
                 scope = TestScope(dispatcher),
@@ -734,11 +707,12 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         )
         UsageMetrics.sink = metrics
 
-        // what the app inserts on first launch
+        // what the app inserts on every launch
         TestScope(dispatcher).launch { DefaultData.insert(dataAccess) }
         settle()
     }
 
+    /** Makes [playlists] on a new [playlistScope] and starts its account work */
     private fun startPlaylists() {
         playlistScope = TestScope(dispatcher + Job())
         playlists = PlaylistRepository(database, backend, account, remotePlaylists, playlistScope, clock)
@@ -757,6 +731,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         settle()
     }
 
+    /** Closes every screen and the database after each test */
     private fun stop() {
         UsageMetrics.sink = MetricsSink.None
         openScreens.forEach { it.stopObserving() }
@@ -768,9 +743,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         Dispatchers.resetMain()
     }
 
-    //#endregion
-
     companion object {
+        /** The font size tab screens open with, in sp */
         private const val DEFAULT_FONT_SIZE_SP = 14f
     }
 }

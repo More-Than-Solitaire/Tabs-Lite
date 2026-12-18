@@ -30,11 +30,8 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.MarkPrivateWhileShown
 
 /**
- * Who a private tab or playlist is shared with, by the name each person chose, for its owner, with
- * a button to remove each
- *
- * @param people Everyone it's shared with, or null while loading
- * @param removing The uids of the people being removed
+ * Who a private tab or playlist is shared with, for its owner, with a button to remove each;
+ * [people] is null while loading, and [removing] holds the uids being removed.
  */
 @Composable
 fun PeopleWithAccess(
@@ -73,11 +70,8 @@ fun PeopleWithAccess(
 }
 
 /**
- * Asks before removing someone from a private tab or playlist, as the website does. If invite links
- * still work, they could use one to come back, so it offers cancelling them, cancelling them and
- * making a new one (Pro), or keeping them.
- *
- * @param isTab Whether it's a tab (otherwise a playlist)
+ * Asks before removing someone from a private tab ([isTab]) or playlist. While invite links still work, which
+ * could let them back in, it offers cancelling them, replacing them with a new one (Pro), or keeping them.
  */
 @Composable
 fun RemovePersonDialog(
@@ -129,6 +123,7 @@ fun RemovePersonDialog(
     )
 }
 
+/** Preview of [RemovePersonDialog] while invite links still work */
 @Composable @Preview
 private fun RemovePersonDialogWithLinksPreview() {
     AppTheme {
@@ -141,6 +136,7 @@ private fun RemovePersonDialogWithLinksPreview() {
     }
 }
 
+/** Preview of [PeopleWithAccess] with one person being removed */
 @Composable @Preview(showBackground = true)
 private fun PeopleWithAccessPreview() {
     AppTheme {

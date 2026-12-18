@@ -5,19 +5,22 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Which StrictMode violations [StrictModeReports] reports, and the call site it names */
 class StrictModeReportsTest {
+    /** One kind of violation */
     private class DiskReadViolation : Throwable()
 
+    /** Another kind of violation */
     private class NetworkViolation : Throwable()
 
+    /** Each report, as the policy ([StrictModeReports.THREAD] or [StrictModeReports.VM]) and the call site, oldest first */
     private val reported = mutableListOf<Pair<String, String>>()
 
+    /** A [StrictModeReports] adding to [reported], with at most [maxReports] and [reportedToday] if given */
     private fun reports(maxReports: Int = StrictModeReports.MAX_REPORTS, reportedToday: ((String) -> Boolean)? = null) =
         StrictModeReports(report = { what, _, culprit -> reported += what to culprit }, reportedToday = reportedToday, maxReports = maxReports)
 
-    /**
-     * A violation thrown from [frames] (outermost last), under StrictMode's own frames
-     */
+    /** This violation, thrown from [frames] (outermost last) under StrictMode's own frames */
     private fun <T : Throwable> T.at(vararg frames: String): T = apply {
         stackTrace = (listOf("android.os.StrictMode\$AndroidBlockGuardPolicy.onReadFromDisk", "java.io.File.exists") + frames)
             .map { StackTraceElement(it.substringBeforeLast('.'), it.substringAfterLast('.'), null, 0) }

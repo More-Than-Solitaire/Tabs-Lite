@@ -22,10 +22,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/**
- * Export this tab to a file (PDF, ChordPro, Ultimate Guitar or plain text), or import a file to
- * suggest as a fix or a new version (left out if [onImport] is null)
- */
+/** Export this tab to a file (PDF, ChordPro, Ultimate Guitar or plain text), or import one (left out if [onImport] is null) */
 @Composable
 fun TabImportExportDialog(
     onExport: (TabFileFormat) -> Unit,
@@ -81,6 +78,7 @@ fun TabImportExportDialog(
     )
 }
 
+/** A heading for a section of the dialog. */
 @Composable
 private fun SectionLabel(text: String) {
     Text(
@@ -91,6 +89,7 @@ private fun SectionLabel(text: String) {
     )
 }
 
+/** Preview of the dialog with importing. */
 @Composable @Preview
 private fun TabImportExportDialogPreview() {
     AppTheme {

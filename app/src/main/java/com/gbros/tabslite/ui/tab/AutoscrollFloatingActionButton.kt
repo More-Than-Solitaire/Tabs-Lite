@@ -70,26 +70,17 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 
-/**
- * Longest gap between frames that autoscroll catches up on, in milliseconds. After a longer gap (the
- * app was in the background, or a frame stalled) it scrolls as if only this much time had passed, so
- * the tab doesn't jump.
- */
+/** Longest gap between frames, in ms, that autoscroll scrolls for; a longer one counts as this long, so the tab doesn't jump. */
 private const val MAX_AUTOSCROLL_FRAME_MS = 100f
 
-/**
- * Turns the time between frames into a distance to scroll, so autoscroll moves at the same speed
- * whatever the screen's refresh rate and however long each frame takes to draw. It scrolls whole
- * pixels and carries the fraction over to the next frame.
- */
+/** Turns the time between frames into whole pixels to scroll, so autoscroll's speed doesn't depend on the frame rate. */
 class AutoscrollPacer {
+    /** Time of the last frame measured, or null before the first one. */
     private var lastFrameNanos: Long? = null
+    /** Fraction of a pixel not yet scrolled, carried over to the next frame. */
     private var leftoverPx = 0f
 
-    /**
-     * The whole number of pixels to scroll for the frame at [frameTimeNanos], with [delayMs] per
-     * pixel. The first frame scrolls nothing, since there's no earlier frame to measure from.
-     */
+    /** Whole pixels to scroll for the frame at [frameTimeNanos] at [delayMs] per pixel; 0 for the first frame. */
     fun pixelsFor(frameTimeNanos: Long, delayMs: Float): Int {
         val last = lastFrameNanos
         lastFrameNanos = frameTimeNanos
@@ -101,10 +92,7 @@ class AutoscrollPacer {
         return wholePx
     }
 
-    /**
-     * Don't scroll for the time up to [frameTimeNanos], for when autoscroll was held (the user is
-     * scrolling by hand, or the end of the tab is showing)
-     */
+    /** Drops the time up to [frameTimeNanos] (and any leftover fraction), for frames where autoscroll was held. */
     fun skip(frameTimeNanos: Long) {
         lastFrameNanos = frameTimeNanos
         leftoverPx = 0f
@@ -112,17 +100,8 @@ class AutoscrollPacer {
 }
 
 /**
- * AutoScroll floating action button.  Play button shows when paused, and speed slider disappears.  Pause
- * button shows when playing, and speed slider appears.  When play button is clicked, onPlay is called
- * with the current delay.  When speed is changed while playing, [onValueChange] is called with the
- * new delay.  When pause button is clicked, onPause is called.  Up on the screen will be a lower value.
- *
- * While playing, a toggle above the button switches between scrolling at the slider's speed and
- * following the chords being played ([mode]), if the tab can be followed ([canFollowChords]). The
- * slider only shows for timed scrolling.
- *
- * While playing, the controls are drawn at [runningOpacity], or fully opaque while
- * [revealed] (the user is scrolling by hand). At 0 they're left out entirely, so taps reach the tab underneath.
+ * Autoscroll's play/pause button; while running, a vertical speed slider (0 to 1, up is faster) in timed mode and a [mode]
+ * toggle if [canFollowChords], drawn at [runningOpacity] unless [revealed] or touched (at 0 they're left out).
  */
 @Composable
 fun AutoscrollFloatingActionButton(
@@ -180,15 +159,13 @@ fun AutoscrollFloatingActionButton(
                         WindowInsets.safeContent.asPaddingValues().calculateEndPadding(layoutDirection)
                     ),
                     top = max(16.dp, WindowInsets.safeContent.asPaddingValues().calculateTopPadding()),
-                    bottom = max(WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + 16.dp,  // leave room between the navigation bar
-                        WindowInsets.safeContent.asPaddingValues().calculateBottomPadding())  // if we're just leaving room for gestures, that's fine
+                    bottom = max(WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + 16.dp,
+                        WindowInsets.safeContent.asPaddingValues().calculateBottomPadding())
                 )
 
         ) {
             if (!paused && mode == AutoscrollMode.Timed) {
-                // vertical slider thanks https://stackoverflow.com/a/71129399/3437608. Laid out left
-                // to right whatever the language, or right to left the rotation would put fast at
-                // the bottom.
+                // Laid out left to right whatever the language, or right to left the rotation would put fast at the bottom
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Slider(
                         value = sliderValue,
@@ -250,27 +227,20 @@ fun AutoscrollFloatingActionButton(
     }
 }
 
-/**
- * How long the button stays revealed after scrolling by hand stops
- */
+/** How long the button stays revealed after scrolling by hand stops, in ms. */
 private const val REVEAL_AFTER_SCROLL_MS = 1_000L
+/** How long the controls take to fade in, in ms. */
 private const val FADE_IN_MS = 150
+/** How long the controls take to fade out, in ms. */
 private const val FADE_OUT_MS = 400
 
-/**
- * How long the autoscroll speed slider is on a phone
- */
+/** Length of the autoscroll speed slider on a phone. */
 private val SLIDER_LENGTH = 200.dp
 
-/**
- * How long the autoscroll speed slider is on a tablet, for finer control of the speed
- */
+/** Length of the autoscroll speed slider on a tablet, for finer control of the speed. */
 private val TABLET_SLIDER_LENGTH = 320.dp
 
-/**
- * Whether the user is scrolling [scrollState] by hand, or stopped less than a second ago, while
- * [enabled]. Scrolling done by the app (autoscroll, following chords) doesn't count.
- */
+/** Whether, while [enabled], the user is dragging [scrollState] or its scroll ended less than a second ago; app scrolling doesn't count. */
 @Composable
 fun rememberRevealOnManualScroll(scrollState: LazyListState, enabled: Boolean): Boolean {
     var revealed by remember { mutableStateOf(false) }
@@ -294,10 +264,7 @@ fun rememberRevealOnManualScroll(scrollState: LazyListState, enabled: Boolean): 
     return revealed
 }
 
-/**
- * Two stacked buttons to pick how autoscroll moves: at the slider's speed, or following the
- * chords. While chord following is still finding its place, its microphone icon pulses.
- */
+/** Two stacked buttons to pick timed or chord-following autoscroll; the mic pulses while following hasn't found its place. */
 @Composable
 private fun AutoscrollModeToggle(
     mode: AutoscrollMode,
@@ -346,6 +313,7 @@ private fun AutoscrollModeToggle(
     }
 }
 
+/** Preview of the button following chords. */
 @Composable @Preview
 private fun AutoscrollFollowChordsPreview() {
     AppTheme {
@@ -362,6 +330,7 @@ private fun AutoscrollFollowChordsPreview() {
     }
 }
 
+/** Preview of the button scrolling at the slider's speed. */
 @Composable @Preview
 private fun AutoscrollFloatingActionButtonPreview() {
     AppTheme {
