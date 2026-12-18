@@ -7,11 +7,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Writing chords with flats instead of sharps. */
 @RunWith(RobolectricTestRunner::class)
 class UseFlatsTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** Tab content with sharp chords (A#, D#m) and a natural one (G). */
     private val content = "[Verse]\n[tab]{ch:A#}Today is {ch:D#m}gonna be {ch:G}the day[/tab]"
 
     @Test

@@ -28,29 +28,44 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** [FollowChordsScroll] scrolling a list of blocks to the chord being played, and reporting where the user scrolled */
 @RunWith(RobolectricTestRunner::class)
 class FollowChordsScrollTest {
+    /** Shows the list */
     @get:Rule
     val compose = createComposeRule()
 
+    /** One C chord at the start of each block */
     private val events = List(BLOCKS) { i ->
         ChordEvent(index = i, blockIndex = i, charOffset = 0, name = "C", root = 0, bass = null, pitchClasses = setOf(0, 4, 7))
     }
+
+    /** The chords followed, [events] */
     private val sequence = ChordSequence(events, emptyList())
 
+    /** Whether chord following is on */
     private var following by mutableStateOf(true)
+
+    /** The chord being played, which the list follows */
     private var currentChord by mutableStateOf<ChordEvent?>(events[0])
+
+    /** The list's scroll position */
     private val scrollState = LazyListState()
 
+    /** How many items [FollowChordsScroll] is told come before the first block, as pinned chords add on the tab screen */
     private var headerItems by mutableStateOf(0)
-    private val followPositions = mutableListOf<Pair<Int, Int>>() // reported, and the block really at the reading line
 
+    /** Each follow position reported, with the block really at the reading line */
+    private val followPositions = mutableListOf<Pair<Int, Int>>()
+
+    /** The block at the reading line, 30% of the way down the list */
     private fun blockAtReadingLine(): Int {
         val layout = scrollState.layoutInfo
         val line = (layout.viewportEndOffset - layout.viewportStartOffset) * 0.3f
         return layout.visibleItemsInfo.first { it.offset + it.size > line }.index - headerItems
     }
 
+    /** Shows a list of [events]' blocks, 100 dp each, with [FollowChordsScroll] on it */
     private fun setContent() {
         val position = FollowedChordPosition()
         compose.setContent {
@@ -144,6 +159,7 @@ class FollowChordsScrollTest {
     }
 
     private companion object {
+        /** How many blocks the list has */
         const val BLOCKS = 60
     }
 }

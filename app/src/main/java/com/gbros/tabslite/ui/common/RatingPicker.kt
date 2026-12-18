@@ -17,12 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/**
- * Five stars the user taps to give a rating from 1 to 5
- *
- * @param [stars] The current rating, or null for none
- * @param [onRate] Called with the number of stars tapped
- */
+/** Five stars the user taps to give a rating from 1 to 5; [stars] is the current rating, or null for none */
 @Composable
 fun RatingPicker(stars: Int?, onRate: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier = modifier) {
@@ -39,6 +34,7 @@ fun RatingPicker(stars: Int?, onRate: (Int) -> Unit, modifier: Modifier = Modifi
     }
 }
 
+/** Preview of [RatingPicker] with no, 3 and 5 stars */
 @Composable @Preview(showBackground = true)
 private fun RatingPickerPreview() {
     AppTheme {

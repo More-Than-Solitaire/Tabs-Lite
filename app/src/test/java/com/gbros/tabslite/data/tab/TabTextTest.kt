@@ -7,6 +7,7 @@ import org.junit.Test
 
 /** The plain text model [TabContent] builds: chords, links and marks as offsets into the text */
 class TabTextTest {
+    /** The [TabText] of [content]'s single block, with chords named in [notation] */
     private fun block(content: String, notation: ChordNotation = ChordNotation.English): TabText =
         TabContent(content, notation).contentBlocks.single().content
 

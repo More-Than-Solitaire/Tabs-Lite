@@ -23,13 +23,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
-/**
- * How far down the visible part of the tab the chord being played is kept, leaving the lines
- * after it in view to read ahead
- */
+/** How far down the visible part of the tab (0 to 1) the chord being played is kept, leaving lines below it to read ahead */
 private const val READING_LINE = 0.3f
 
-/** How long a move to the next line takes */
+/** How long a move to the next line takes, in ms */
 private const val SCROLL_MS = 600
 
 /** Moves smaller than this many pixels (another chord on the same line) are skipped */
@@ -41,32 +38,18 @@ private const val MANUAL_SCROLL_SETTLE_MS = 700L
 /** How long to wait for the chord being played to be laid out before giving up on this move */
 private const val POSITION_TIMEOUT_MS = 500L
 
-/**
- * Where the chord being played is on screen, reported by its [ChordButton]
- */
+/** Where the chord being played is on screen, reported by its [ChordButton] */
 class FollowedChordPosition {
-    /**
-     * The window y of the top of the list
-     */
+    /** The window y of the top of the list */
     var listTop: Float = 0f
 
-    /**
-     * The chord being played and the window y of its button
-     */
+    /** The chord being played and the window y of its button, or null before one is laid out */
     var chord by mutableStateOf<Pair<ChordEvent, Float>?>(null)
 }
 
 /**
- * While following chords, keeps the chord being played on a reading line about a third of the
- * way down the screen, moving smoothly as the player moves on to the next line. When the user
- * scrolls by hand, following picks up again from the chord on the reading line once they stop.
- *
- * @param following Whether chord following is on and playing
- * @param currentChord The chord being played
- * @param firstBlockItemIndex The index in the list of the first tab content block
- * @param stickyHeaderItemIndex The index in the list of the pinned chords header, if it's shown
- * @param onFollowPositionSet Called with the index in [sequence] of the chord on the reading line
- * when following starts or the user stops scrolling by hand
+ * While [following], scrolls so [currentChord] stays on a reading line near the top; when following starts or the
+ * user stops scrolling by hand, calls [onFollowPositionSet] with the index in [sequence] of the chord on that line.
  */
 @Composable
 fun FollowChordsScroll(
@@ -105,7 +88,6 @@ fun FollowChordsScroll(
         return currentSequence.events.firstOrNull { it.blockIndex >= blockIndex }?.index
     }
 
-    // pick up from wherever the tab is when following starts, and after the user scrolls by hand
     LaunchedEffect(following) {
         // A drag that hadn't settled when following was paused (or the screen hidden) never gets
         // to clear this, and would otherwise stop following for good once it resumes
@@ -126,7 +108,6 @@ fun FollowChordsScroll(
         }
     }
 
-    // move the chord being played to the reading line
     LaunchedEffect(following, currentChord, userScrolling) {
         val chord = currentChord ?: return@LaunchedEffect
         if (!following || userScrolling) return@LaunchedEffect

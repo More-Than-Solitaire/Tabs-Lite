@@ -43,11 +43,13 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.coroutines.delay
 
-/**
- * How long after the last keystroke an edited title or description is saved
- */
+/** How long after the last keystroke an edited title or description is saved */
 private const val SAVE_EDIT_DELAY_MS = 1_000L
 
+/**
+ * A playlist's editable title and description, with Back, a share button (hidden if [onSharePlaylist] is null)
+ * and a menu to delete the playlist or send feedback
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistHeader(
@@ -131,22 +133,17 @@ fun PlaylistHeader(
 }
 
 /**
- * The text of a field that edits [saved], a value the ViewModel holds. It starts as [saved] and
- * takes the new value when [saved] changes (a sync, say), except while the user is editing it:
- * then what they typed stays, and is saved with [save] a moment after they stop typing, when the
- * field loses focus, and when the screen closes (Back, or opening another screen). What they typed
- * survives the activity being recreated (rotation).
+ * The text of a field that edits [saved], a value the ViewModel holds: it takes new values of [saved] except while
+ * the user edits it, and saves their edits with [save] after a pause, when it loses focus and when it's disposed.
  */
 @Composable
 private fun rememberEditedText(saved: String, save: (String) -> Unit): EditedText {
     val text = rememberSaveable { mutableStateOf(saved) }
-    // the user changed the text since it was last saved or taken from [saved]
     val edited = rememberSaveable { mutableStateOf(false) }
     val currentSaved = rememberUpdatedState(saved)
     val currentSave = rememberUpdatedState(save)
     val field = remember { EditedText(text, edited, currentSaved, currentSave) }
 
-    // a new value from the ViewModel shows unless the user is editing the field
     LaunchedEffect(saved, field.isFocused) { field.takeSaved() }
     LaunchedEffect(text.value, edited.value) {
         if (edited.value) {
@@ -160,33 +157,40 @@ private fun rememberEditedText(saved: String, save: (String) -> Unit): EditedTex
     return field
 }
 
+/** The state behind [rememberEditedText] */
 private class EditedText(
+    /** What the field shows */
     private val textState: MutableState<String>,
+    /** Whether the user changed the text since it was last saved or taken from [saved] */
     private val edited: MutableState<Boolean>,
+    /** The ViewModel's value */
     private val saved: State<String>,
+    /** Saves the user's edit to the ViewModel */
     private val save: State<(String) -> Unit>,
 ) {
+    /** What the field shows */
     val text: String get() = textState.value
 
+    /** Whether the field has focus */
     var isFocused: Boolean by mutableStateOf(false)
         private set
 
-    // what [saved] was when an edit was last saved, until the ViewModel shows the edit
+    /** What [saved] was when an edit was last saved, until the ViewModel shows the edit; null otherwise */
     private var savedBeforeEdit: String? = null
 
+    /** The user typed [newText] */
     fun edit(newText: String) {
         textState.value = newText
         edited.value = true
     }
 
+    /** The field gained or lost focus; losing it saves the edit */
     fun focusChanged(focused: Boolean) {
         if (isFocused && !focused) saveEdit()
         isFocused = focused
     }
 
-    /**
-     * Save what the user typed, if they changed the text since it was last saved
-     */
+    /** Saves what the user typed, if they changed the text since it was last saved */
     fun saveEdit() {
         if (!edited.value) return
         edited.value = false
@@ -196,10 +200,7 @@ private class EditedText(
         }
     }
 
-    /**
-     * Show the ViewModel's value, unless the user is editing the field or the ViewModel doesn't
-     * show their last edit yet
-     */
+    /** Shows the ViewModel's value, unless the user is editing the field or the ViewModel doesn't show their last edit yet */
     fun takeSaved() {
         if (edited.value || isFocused) return
         if (saved.value == savedBeforeEdit) return
@@ -208,6 +209,7 @@ private class EditedText(
     }
 }
 
+/** Preview of [PlaylistHeader] for a playlist shared with a link */
 @Composable @Preview
 private fun PlaylistHeaderPreview() {
     AppTheme {

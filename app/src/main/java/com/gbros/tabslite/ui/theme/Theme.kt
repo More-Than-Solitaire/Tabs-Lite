@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.gbros.tabslite.data.ThemeSelection
 
 
+/** The app's light colors */
 private val LightColors = lightColorScheme(
     primary = md_theme_light_primary,
     onPrimary = md_theme_light_onPrimary,
@@ -53,6 +54,7 @@ private val LightColors = lightColorScheme(
 )
 
 
+/** The app's dark colors */
 private val DarkColors = darkColorScheme(
     primary = md_theme_dark_primary,
     onPrimary = md_theme_dark_onPrimary,
@@ -92,9 +94,7 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHighest = md_theme_dark_surfaceContainerHighest,
 )
 
-/**
- * Whether the app is dark with this theme setting
- */
+/** Whether the app is dark with this theme setting */
 @Composable
 fun useDarkTheme(theme: ThemeSelection): Boolean = when (theme) {
     ThemeSelection.ForceLight -> false
@@ -106,7 +106,8 @@ fun useDarkTheme(theme: ThemeSelection): Boolean = when (theme) {
 private const val TV_FOCUSED_ALPHA = 0.4f
 
 /**
- * @param strongFocus Make the focused control stand out, for a screen that's used with a remote from across a room
+ * The app's Material theme in [theme]'s light or dark colors; [strongFocus] makes the focused control stand out,
+ * for a screen that's used with a remote from across a room.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

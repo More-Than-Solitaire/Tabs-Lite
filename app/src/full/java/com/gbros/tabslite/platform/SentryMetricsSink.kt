@@ -20,7 +20,9 @@ import kotlin.math.sqrt
  * size and the current orientation and window size to every sample
  */
 class SentryMetricsSink(context: Context) : MetricsSink {
+    /** The application context, for the screen's size and configuration */
     private val appContext: Context = context.applicationContext
+    /** The screen's size and class, read once; empty if they couldn't be read */
     private val deviceAttributes: List<SentryAttribute> = try {
         computeDeviceAttributes(appContext)
     } catch (ex: Exception) {
@@ -36,11 +38,13 @@ class SentryMetricsSink(context: Context) : MetricsSink {
         Sentry.metrics().distribution(name, value, unit, parameters(attributes))
     }
 
+    /** [attributes] with the device's and the current window's added, as Sentry takes them */
     private fun parameters(attributes: Map<String, Any>): SentryMetricsParameters {
         val all = deviceAttributes + currentContextAttributes() + attributes.map { (key, value) -> attribute(key, value) }
         return SentryMetricsParameters.create(SentryAttributes.of(*all.toTypedArray()))
     }
 
+    /** [value] as a Sentry attribute of its type; anything but a Boolean, Int or Double as text */
     private fun attribute(key: String, value: Any): SentryAttribute = when (value) {
         is Boolean -> SentryAttribute.booleanAttribute(key, value)
         is Int -> SentryAttribute.integerAttribute(key, value)
@@ -65,6 +69,7 @@ class SentryMetricsSink(context: Context) : MetricsSink {
         )
     }
 
+    /** The screen's size in pixels (short side as width), diagonal in inches, density, smallest width and class */
     private fun computeDeviceAttributes(context: Context): List<SentryAttribute> {
         val windowManager = context.getSystemService(WindowManager::class.java)
         val (widthPx, heightPx) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -100,6 +105,7 @@ class SentryMetricsSink(context: Context) : MetricsSink {
         )
     }
 
+    /** This rounded to [decimals] decimal places */
     private fun Float.roundTo(decimals: Int): Double {
         var factor = 1.0
         repeat(decimals) { factor *= 10 }

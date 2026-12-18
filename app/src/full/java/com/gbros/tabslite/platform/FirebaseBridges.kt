@@ -40,12 +40,11 @@ import com.google.firebase.functions.functions
 import java.util.Date
 
 /**
- * [FirestoreBridge] over the Firebase Android SDK: the shared Kotlin code (`BridgedTabsBackend`,
- * `BridgedRemotePlaylistStore`) builds the queries and writes, and this only runs them and converts
- * values between the plain ones the bridge uses and Firestore's. Firestore is only touched once a
- * method is called.
+ * [FirestoreBridge] over the Firebase Android SDK: runs the queries and writes the shared code builds, converting
+ * values between the bridge's plain ones and Firestore's. Firestore is only touched once a method is called.
  */
 class FirebaseFirestoreBridge : FirestoreBridge {
+    /** Firestore, got on each use so nothing touches it before a method is called */
     private val db: FirebaseFirestore get() = Firebase.firestore
 
     override fun autoId(collectionPath: String): String = db.collection(collectionPath).document().id
@@ -136,9 +135,8 @@ class FirebaseFirestoreBridge : FirestoreBridge {
     }
 
     /**
-     * Keep Firestore's cache in memory instead of on disk, for when the device storage is full
-     * (Firestore stops the app when it can't write its disk cache). Only works before Firestore is
-     * first used.
+     * Keeps Firestore's cache in memory, for when storage is full (Firestore stops the app when it can't write its
+     * disk cache). Only works before Firestore is first used.
      */
     fun keepCacheInMemory() {
         try {
@@ -151,17 +149,16 @@ class FirebaseFirestoreBridge : FirestoreBridge {
         }
     }
 
+    /** Where a read comes from: the server only, or the SDK's default */
     private fun source(serverOnly: Boolean) = if (serverOnly) Source.SERVER else Source.DEFAULT
 
+    /** Reports this write's success or failure to [callback] */
     private fun Task<Void>.then(callback: FirestoreWriteCallback) {
         addOnSuccessListener { callback.onDone() }
         addOnFailureListener { error -> callback.onError(error.toBridgeError()) }
     }
 
-    /**
-     * Run [block], reporting what it throws (the SDK refusing a query's shape, say) to [onError]
-     * as the failure of the request, like the Firebase iOS SDK does
-     */
+    /** Runs [block], reporting what it throws (the SDK refusing a query's shape, say) to [onError] as the request's failure */
     private inline fun guarded(onError: (FirebaseBridgeError) -> Unit, block: () -> Unit) {
         try {
             block()
@@ -170,6 +167,7 @@ class FirebaseFirestoreBridge : FirestoreBridge {
         }
     }
 
+    /** Registers a listener with [register]; if that throws, reports it to [onError] and returns a listener that does nothing */
     private inline fun listening(onError: (FirebaseBridgeError) -> Unit, register: () -> com.google.firebase.firestore.ListenerRegistration): FirestoreListener =
         try {
             val registration = register()
@@ -184,14 +182,17 @@ class FirebaseFirestoreBridge : FirestoreBridge {
         }
 
     private companion object {
+        /** This document as the bridge passes it, or null if it doesn't exist */
         fun DocumentSnapshot.toDocument(): FirestoreDocument? =
             if (exists()) FirestoreDocument(id, data.orEmpty().toPlain()) else null
 
+        /** These query results as the bridge passes them */
         fun QuerySnapshot.toSnapshot() = FirestoreQuerySnapshot(
             documents = documents.map { document -> FirestoreDocument(document.id, document.data.orEmpty().toPlain()) },
             isFromCache = metadata.isFromCache,
         )
 
+        /** This query as the SDK runs it on [db] */
         fun FirestoreQuery.toFirestore(db: FirebaseFirestore): Query {
             var result: Query = db.collection(collectionPath)
             filter?.let { result = result.where(it.toFirestore()) }
@@ -199,6 +200,7 @@ class FirebaseFirestoreBridge : FirestoreBridge {
             return result
         }
 
+        /** This filter as the SDK's [Filter] */
         fun FirestoreFilter.toFirestore(): Filter = when (this) {
             is FirestoreFilter.EqualTo -> Filter.equalTo(field, value)
             is FirestoreFilter.InArray -> Filter.inArray(field, values)
@@ -240,12 +242,12 @@ private fun Any?.toFirestoreValue(): Any? = when (this) {
     else -> this
 }
 
+/** These fields with their values as Firestore takes them ([toFirestoreValue]) */
 private fun Map<String, Any?>.toFirestoreFields(): Map<String, Any?> = mapValues { (_, value) -> value.toFirestoreValue() }
 
 /**
- * An error from Firestore or Functions, with its code named as the bridge says (the SDKs' own
- * names): `UNAVAILABLE` when offline, `PERMISSION_DENIED`, ... Functions reports a call that couldn't
- * reach the server as `INTERNAL` or `DEADLINE_EXCEEDED`, with the network error only as its cause.
+ * This error for the bridge, coded with the SDKs' names, or `UNAVAILABLE` when offline: Functions reports a call
+ * that couldn't reach the server as `INTERNAL` or `DEADLINE_EXCEEDED`, with the network error only as a cause.
  */
 internal fun Exception.toBridgeError(): FirebaseBridgeError = FirebaseBridgeError(
     code = if (generateSequence<Throwable>(this) { it.cause }.take(MAX_CAUSES).any(NetworkErrors::isOffline)) "UNAVAILABLE" else when (this) {
@@ -257,4 +259,5 @@ internal fun Exception.toBridgeError(): FirebaseBridgeError = FirebaseBridgeErro
     message = message ?: javaClass.simpleName,
 )
 
+/** How deep into an error's causes [toBridgeError] looks for a network error */
 private const val MAX_CAUSES = 10

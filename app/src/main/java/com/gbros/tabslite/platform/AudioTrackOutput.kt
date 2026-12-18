@@ -9,6 +9,7 @@ import com.gbros.tabslite.audio.AudioOutput
  * Plays the tuner's reference tones with an [AudioTrack]
  */
 class AudioTrackOutput : AudioOutput {
+    /** The tone playing (or played last), or null after [stop] */
     private var track: AudioTrack? = null
 
     // synchronized: ReferenceTonePlayer plays off the main thread, and stops on it when the screen closes

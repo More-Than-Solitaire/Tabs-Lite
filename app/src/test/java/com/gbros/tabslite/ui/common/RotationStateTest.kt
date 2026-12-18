@@ -28,6 +28,7 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class RotationStateTest {
+    /** Shows the dialogs in an activity */
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 

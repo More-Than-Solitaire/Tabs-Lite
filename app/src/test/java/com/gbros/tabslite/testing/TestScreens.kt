@@ -62,6 +62,7 @@ abstract class OpenScreen {
      */
     protected open val stateFlows: List<StateFlow<*>> = emptyList()
 
+    /** The jobs collecting [stateFlows] while the screen is observed */
     private val collectors = mutableListOf<Job>()
 
     /**
@@ -74,6 +75,7 @@ abstract class OpenScreen {
      */
     private val shown = mutableMapOf<StateFlow<*>, MutableList<Any?>>()
 
+    /** Starts collecting [stateFlows] in [scope], recording each state shown */
     internal fun startObserving(scope: CoroutineScope) {
         stateFlows.forEach { flow -> collectors.add(scope.launch { flow.collect { shown.getOrPut(flow) { mutableListOf() }.add(it) } }) }
     }
@@ -85,18 +87,18 @@ abstract class OpenScreen {
     @Suppress("UNCHECKED_CAST")
     protected fun <T> everyStateShown(flow: StateFlow<T>): List<T> = shown[flow].orEmpty() as List<T>
 
+    /** Stops collecting [stateFlows], as when the screen isn't visible */
     internal fun stopObserving() {
         collectors.forEach { it.cancel() }
         collectors.clear()
     }
 }
 
-/**
- * The home screen. Its view state is [IHomeViewState]; the Favorites and Popular lists are
- * [favorites] and [popular].
- */
+/** The home screen, whose [state] has Favorites, Popular, the playlists and the settings */
 class TestHomeScreen internal constructor(
+    /** The screen's ViewModel */
     private val viewModel: HomeViewModel,
+    /** The device's files, for importing and exporting playlists */
     private val documents: FakeDocuments,
 ) : OpenScreen() {
 
@@ -110,6 +112,7 @@ class TestHomeScreen internal constructor(
      */
     val statesShown: List<HomeUiState> get() = everyStateShown(state)
 
+    /** The search bar at the top of the screen */
     val searchBar = TestSearchBar(viewModel.tabSearchBarViewModel)
 
     override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions)
@@ -189,6 +192,7 @@ class TestHomeScreen internal constructor(
  * A playlist
  */
 class TestPlaylistScreen internal constructor(
+    /** The screen's ViewModel */
     private val viewModel: PlaylistViewModel,
 ) : OpenScreen() {
 
@@ -214,9 +218,8 @@ class TestPlaylistScreen internal constructor(
     }
 
     /**
-     * Drop the song in the entry with [entryId] just after the one in [targetEntryId] (or just
-     * before it, if not [after]), as the Android screen does when a drag ends. Entry IDs are fixed,
-     * so several drops can be made before the screen shows the first.
+     * Drop the entry [entryId] just after [targetEntryId] (or before it, if not [after]), as when a drag
+     * ends; entry IDs don't change, so several drops can be made before the screen shows the first
      */
     fun drop(entryId: Int, targetEntryId: Int, after: Boolean = true) = viewModel.moveEntry(entryId, targetEntryId, after)
 
@@ -338,6 +341,7 @@ class TestSearchBar internal constructor(private val searchBar: TabSearchBarView
  * Search results for a query
  */
 class TestSearchScreen internal constructor(
+    /** The screen's ViewModel */
     private val viewModel: SearchViewModel,
 ) : OpenScreen() {
 
@@ -346,6 +350,7 @@ class TestSearchScreen internal constructor(
      */
     val state: StateFlow<SearchUiState> = viewModel.state
 
+    /** The search bar at the top of the screen */
     val searchBar = TestSearchBar(viewModel.tabSearchBarViewModel)
 
     override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions)
@@ -370,6 +375,7 @@ class TestSearchScreen internal constructor(
  * Every version of one song
  */
 class TestSongVersionScreen internal constructor(
+    /** The screen's ViewModel */
     internal val viewModel: SongVersionViewModel,
 ) : OpenScreen() {
 
@@ -378,6 +384,7 @@ class TestSongVersionScreen internal constructor(
      */
     val state: StateFlow<SongVersionUiState> = viewModel.state
 
+    /** The search bar at the top of the screen */
     val searchBar = TestSearchBar(viewModel.tabSearchBarViewModel)
 
     override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions)
@@ -392,6 +399,7 @@ class TestSongVersionScreen internal constructor(
  * The Tabs Lite Pro account screen
  */
 class TestAccountScreen internal constructor(
+    /** The screen's ViewModel */
     private val viewModel: AccountViewModel,
 ) : OpenScreen() {
 
@@ -447,6 +455,7 @@ class TestAccountScreen internal constructor(
  * The advanced settings screen
  */
 class TestAdvancedSettingsScreen internal constructor(
+    /** The screen's ViewModel */
     private val viewModel: AdvancedSettingsViewModel,
 ) : OpenScreen() {
 
@@ -457,6 +466,7 @@ class TestAdvancedSettingsScreen internal constructor(
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
 
+    /** Choose the app's theme */
     fun chooseTheme(theme: ThemeSelection) = viewModel.setAppTheme(theme)
 
     /**
@@ -464,8 +474,10 @@ class TestAdvancedSettingsScreen internal constructor(
      */
     fun chooseAutoscrollMode(mode: AutoscrollMode) = viewModel.setAutoscrollMode(mode)
 
+    /** Set how opaque the autoscroll button is */
     fun setAutoscrollButtonOpacity(opacity: Float) = viewModel.setAutoscrollButtonOpacity(opacity)
 
+    /** Turn hiding the system bars while autoscrolling on or off */
     fun setAutoscrollHideSystemBars(hide: Boolean) = viewModel.setAutoscrollHideSystemBars(hide)
 
     /**
@@ -473,17 +485,20 @@ class TestAdvancedSettingsScreen internal constructor(
      */
     fun setPageTurnerMode(mode: PageTurnerMode) = viewModel.setPageTurnerMode(mode)
 
+    /** Choose how chord names are written */
     fun setChordNotation(notation: ChordNotation) = viewModel.setChordNotation(notation)
 }
 
 
 /**
- * Writing a new version of a song
+ * The tab editor: writing a new version of a song, suggesting a fix, or editing the user's own tab
  */
 class TestCreateTabScreen internal constructor(
+    /** The screen's ViewModel */
     private val viewModel: CreateTabViewModel,
 ) : OpenScreen(), CreateTabActions by viewModel {
 
+    /** What the screen shows */
     val state: StateFlow<CreateTabUiState> = viewModel.state
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
@@ -515,16 +530,19 @@ class TestCreateTabScreen internal constructor(
 }
 
 /**
- * The instrument tuner, not listening (tests have no microphone)
+ * The instrument tuner, listening to [TestApp.microphone] once [startListening] is called
  */
 class TestTunerScreen internal constructor(
+    /** The screen's ViewModel */
     private val viewModel: TunerViewModel,
 ) : OpenScreen() {
 
+    /** What the screen shows */
     val state: StateFlow<TunerUiState> = viewModel.state
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
 
+    /** Tap the string at [index], switching the tuner to manual mode with it selected */
     fun tapString(index: Int) = viewModel.selectString(index)
 
     /**
@@ -533,8 +551,10 @@ class TestTunerScreen internal constructor(
     @Suppress("MissingPermission")
     fun startListening() = viewModel.startListening()
 
+    /** Set the reference pitch of A4, in Hz (Pro only) */
     fun setA4(hz: Double) = viewModel.setA4(hz)
 
+    /** Play the reference tone of the string at [stringIndex], or of the current string or note if null */
     fun tapReferenceTone(stringIndex: Int? = null) = viewModel.playReferenceTone(stringIndex)
 
     /**
@@ -547,13 +567,16 @@ class TestTunerScreen internal constructor(
  * The tuner's instrument and tuning picker
  */
 class TestTuningPickerScreen internal constructor(
+    /** The screen's ViewModel */
     private val viewModel: TuningPickerViewModel,
 ) : OpenScreen() {
 
+    /** What the screen shows */
     val state: StateFlow<TuningPickerUiState> = viewModel.state
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
 
+    /** Open [instrument]'s list of tunings */
     fun openInstrument(instrument: TunerInstrument) = viewModel.showInstrument(instrument)
 
     /**
@@ -561,6 +584,7 @@ class TestTuningPickerScreen internal constructor(
      */
     fun backToInstruments() = viewModel.showInstrumentList()
 
+    /** Choose [tuning] for the tuner */
     fun chooseTuning(tuning: Tuning) = viewModel.selectTuning(tuning)
 
     /**
@@ -568,6 +592,7 @@ class TestTuningPickerScreen internal constructor(
      */
     fun saveCustomTuning(tuning: Tuning) = viewModel.saveCustomTuning(tuning)
 
+    /** Delete the custom [tuning] */
     fun deleteCustomTuning(tuning: Tuning) = viewModel.deleteCustomTuning(tuning)
 }
 
@@ -575,10 +600,13 @@ class TestTuningPickerScreen internal constructor(
  * A tab being viewed. [state] is what it shows; the methods are what the user can do.
  */
 class TestTabScreen internal constructor(
+    /** The screen's ViewModel */
     private val viewModel: TabViewModel,
+    /** The device's files, for exporting the tab */
     private val documents: FakeDocuments,
 ) : OpenScreen() {
 
+    /** What the screen shows */
     val state: StateFlow<TabUiState> = viewModel.state
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
@@ -609,7 +637,7 @@ class TestTabScreen internal constructor(
     fun reportProblem(message: String, email: String? = null) = viewModel.sendFeedback(message, email, screenshot = null)
 
     /**
-     * Pull down to reload the tab from the internet
+     * Tap Reload in the three-dot menu, loading the tab from the internet again
      */
     fun reload() = viewModel.onReload()
 
@@ -617,6 +645,8 @@ class TestTabScreen internal constructor(
      * Pick which instrument chord diagrams are shown for
      */
     fun chooseInstrument(instrument: Instrument) = viewModel.onInstrumentSelected(instrument)
+
+    /** Make the pinned chords [columns] chords wide in landscape */
     fun makePinnedChordsWide(columns: Int) = viewModel.onPinnedChordColumnsChange(columns)
 
     /**
@@ -629,12 +659,16 @@ class TestTabScreen internal constructor(
      */
     fun stopCasting() = viewModel.onCastStop()
 
+    /** Transpose the tab on the TV by [halfSteps] with the remote */
     fun remoteTranspose(halfSteps: Int) = viewModel.onCastTranspose(halfSteps)
 
+    /** Start or stop the TV's autoscroll with the remote */
     fun remotePlayPause(running: Boolean) = viewModel.onCastAutoscroll(running)
 
+    /** Scroll the tab on the TV a page down ([forward]) or up with the remote */
     fun remotePage(forward: Boolean) = viewModel.onCastScrollPage(forward)
 
+    /** Move the TV to [percent] (0..1) of the way through the tab with the remote */
     fun remoteSeek(percent: Float) = viewModel.onCastSeek(percent)
 
     /**
@@ -699,6 +733,7 @@ class TestTabScreen internal constructor(
     /** Tap Try again on the remote */
     fun retryCast() = viewModel.onCastRetry()
 
+    /** Set the TV's autoscroll speed with the remote, from 0 (slowest) to 1 (fastest) */
     fun remoteSpeed(speed: Float) = viewModel.onCastAutoscrollSpeed(speed)
 
     /** On a TV: what a phone asked for */
@@ -749,6 +784,8 @@ class TestTabScreen internal constructor(
      * Tap Submit for review on the user's own private tab, and confirm
      */
     fun submitForReview() = viewModel.onSubmitForReview()
+
+    /** Delete the user's own private tab, here and on the server */
     fun deleteTab() = viewModel.onDeleteTab()
 
     /**
@@ -761,6 +798,7 @@ class TestTabScreen internal constructor(
  * A playlist someone shared, opened from its link
  */
 class TestSharedPlaylistScreen internal constructor(
+    /** The screen's ViewModel */
     private val viewModel: SharedPlaylistViewModel,
 ) : OpenScreen() {
 
@@ -786,9 +824,11 @@ class TestSharedPlaylistScreen internal constructor(
  * The sheet shown over a private tab or playlist opened from an invite link, to join it
  */
 class TestJoinSheet internal constructor(
+    /** The sheet's ViewModel */
     private val viewModel: JoinViewModel,
 ) : OpenScreen() {
 
+    /** What the sheet shows */
     val state: StateFlow<JoinUiState> = viewModel.state
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
@@ -805,12 +845,14 @@ class TestJoinSheet internal constructor(
 }
 
 /**
- * The share dialog of a private tab, from the share button on the tab screen
+ * The share dialog of a private tab, opened from the tab screen
  */
 class TestTabShareDialog internal constructor(
+    /** The dialog's ViewModel */
     private val viewModel: TabSharingViewModel,
 ) : OpenScreen() {
 
+    /** What the dialog shows */
     val state: StateFlow<TabSharingUiState> = viewModel.state
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
@@ -826,7 +868,8 @@ class TestTabShareDialog internal constructor(
     fun loadPeople() = viewModel.loadPeople()
 
     /**
-     * Tap the remove button next to the person named [name] in People with access
+     * Tap the remove button next to the person named [name] in People with access, then confirm,
+     * keeping any invite links
      */
     fun remove(name: String) {
         tapRemove(name)
@@ -845,7 +888,7 @@ class TestTabShareDialog internal constructor(
     fun confirmRemoval(links: InviteLinksChoice) = viewModel.onRemovePersonConfirmed(links)
 
     /**
-     * Tap Stop having access, on a tab someone shared with the user
+     * Tap Leave, on a tab someone shared with the user
      */
     fun leave() = viewModel.leave()
 }

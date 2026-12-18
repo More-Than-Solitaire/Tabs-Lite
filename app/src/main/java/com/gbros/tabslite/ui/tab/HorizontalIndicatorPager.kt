@@ -28,14 +28,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/**
- * HorizontalPager with automatic indicators at the bottom. Automatically tracks pager state.
- *
- * Thanks https://bootcamp.uxdesign.cc/improving-compose-horizontal-pager-indicator-bcf3b67835a
- *
- * @param pageCount: The number of pages to display
- * @param content: A content generator given the page to display
- */
+/** A horizontal pager of [pageCount] pages drawn by [content], with a row of dots below showing the current page. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HorizontalIndicatorPager(modifier: Modifier = Modifier, pageCount: Int, content: @Composable PagerScope.(page: Int) -> Unit) {
@@ -48,12 +41,11 @@ fun HorizontalIndicatorPager(modifier: Modifier = Modifier, pageCount: Int, cont
         val indicatorScrollState = rememberLazyListState()
 
         LaunchedEffect(key1 = pagerState.currentPage, block = {
-            // Make sure the page indicator representing this page is visible
             val size = indicatorScrollState.layoutInfo.visibleItemsInfo.size
             if (size > 1) {
                 val currentPage = pagerState.currentPage
                 val lastVisibleIndex =
-                    indicatorScrollState.layoutInfo.visibleItemsInfo.last().index // don't run with empty lists to prevent crashes
+                    indicatorScrollState.layoutInfo.visibleItemsInfo.last().index
                 val firstVisibleItemIndex = indicatorScrollState.firstVisibleItemIndex
 
                 if (currentPage > lastVisibleIndex - 1) {
@@ -71,12 +63,11 @@ fun HorizontalIndicatorPager(modifier: Modifier = Modifier, pageCount: Int, cont
         val activeColor = MaterialTheme.colorScheme.outline
         val inactiveColor = MaterialTheme.colorScheme.outlineVariant
 
-        // scroll state
         LazyRow(
             state = indicatorScrollState,
             userScrollEnabled = false,
             modifier = Modifier
-                .width(((6 + 16) * 2 + 3 * (10 + 16)).dp) // I'm hard computing it to simplify
+                .width(((6 + 16) * 2 + 3 * (10 + 16)).dp)
                 // the height of the biggest dot: halfway through switching pages, the dot growing and the one
                 // shrinking are both smaller than that, which made the whole card shift up and back
                 .height((10 + 16).dp),
@@ -105,6 +96,7 @@ fun HorizontalIndicatorPager(modifier: Modifier = Modifier, pageCount: Int, cont
     }
 }
 
+/** Preview of a pager of 100 pages. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable @Preview
 fun HorizontalIndicatorPagerPreview() {

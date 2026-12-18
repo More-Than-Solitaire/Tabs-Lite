@@ -4,20 +4,12 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 
-/**
- * Where users email the maintainers
- */
+/** Where users email the maintainers */
 const val SUPPORT_EMAIL = "support@tabslite.com"
 
 /**
- * A mailto link to support, with the app version and device below where the user writes. Pro's
- * priority support tags its subject with "[Pro]" so it can be answered first.
- *
- * @param subject the email's subject
- * @param accountReference a short reference to the signed in account (never its full ID or email),
- * or null to leave it out
- * @param about what the email is about (e.g. "Tab: 123"), added to the details, or null
- * @param message what the user already wrote, put above the details, or null to leave it empty
+ * A mailto link to support with [subject], and the app version, device, [about] and [accountReference] (a short
+ * reference, never the full ID or email) below [message]; null ones are left out.
  */
 fun supportEmailUri(context: Context, subject: String, accountReference: String? = null, about: String? = null, message: String? = null): String {
     val appVersion = try {

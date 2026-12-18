@@ -9,9 +9,15 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Which keys with which modifiers are the tab screen's keyboard shortcuts */
 class TabKeyboardShortcutsTest {
+    /** Ctrl held */
     private val ctrl = KeyModifiers(ctrl = true)
+
+    /** Ctrl and Shift held */
     private val ctrlShift = KeyModifiers(ctrl = true, shift = true)
+
+    /** Alt held */
     private val alt = KeyModifiers(alt = true)
 
     @Test

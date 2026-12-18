@@ -14,6 +14,7 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class MessageKeysTest {
+    /** The app's resources, whose string names the keys must match */
     private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     @Test

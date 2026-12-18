@@ -47,25 +47,27 @@ import com.gbros.tabslite.ui.common.CreatePlaylistDialog
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/**
- * The home screen's Playlists page: the user's playlists, and a button to create one
- */
+/** The home screen's Playlists page: the user's playlists, and a button to create one */
 @Composable
 fun PlaylistListView(
-    /**
-     * The playlists to show: all of them, or the ones that match [query]
-     */
+    /** The playlists to show: all of them, or the ones that match [query] */
     playlists: List<Playlist>,
+    /** Sync IDs of the playlists shared with a link */
     sharedSyncIds: Set<String>,
+    /** Sync IDs of the playlists shared with people */
     sharedWithPeopleSyncIds: Set<String> = emptySet(),
     /**
      * How many playlists the user has, whether they match the search or not. The search field only
      * shows once there are playlists to search.
      */
     playlistCount: Int = playlists.size,
+    /** The text the playlists are filtered by */
     query: String = "",
+    /** The user changed the search text */
     onQueryChange: (query: String) -> Unit = {},
+    /** Creates a playlist from the create dialog */
     onCreatePlaylist: (title: String, description: String) -> Unit,
+    /** Opens a playlist */
     onNavigateToPlaylist: (playlistId: Int) -> Unit
 ) {
     var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
@@ -139,6 +141,7 @@ fun PlaylistListView(
     }
 }
 
+/** The list of [playlists], or a message if it's empty */
 @Composable
 private fun PlaylistList(
     playlists: List<Playlist>,
@@ -187,6 +190,7 @@ private fun PlaylistList(
     }
 }
 
+/** Preview of [PlaylistListView] with playlists */
 @Composable @Preview
 private fun PlaylistListViewPreview() {
     val playlist = Playlist(1, true, "My amazing playlist 1.0.1", 12345, 12345, "The playlist that I'm going to use to test this playlist entry item thing with lots of text.")
@@ -200,6 +204,7 @@ private fun PlaylistListViewPreview() {
     }
 }
 
+/** Preview of [PlaylistListView] without playlists */
 @Composable @Preview
 private fun NoPlaylistsPreview() {
     AppTheme {

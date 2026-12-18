@@ -15,8 +15,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Signing in and out on the account screen, and getting, keeping and losing Tabs Lite Pro. */
 @RunWith(RobolectricTestRunner::class)
 class AccountTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 

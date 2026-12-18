@@ -27,20 +27,15 @@ import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * A card for one song
- *
- * @param modifier Applied to the row inside the card rather than the card, so a click's ripple is
- * clipped to the card's shape
- * @param selected Whether the song is picked (see [SongSelection]), which highlights it
+ * A card for one song, highlighted while [selected] (see [SongSelection]); [modifier] goes on the row inside the card,
+ * so a click's ripple is clipped to the card's shape.
  */
 @Composable
 fun SongListItem(
     modifier: Modifier = Modifier,
     song: Tab,
     selected: Boolean = false,
-    /**
-     * Whether a picked song has a check mark in front of it; false where the caller draws one itself
-     */
+    /** Ignored: a picked song always has a check mark in front of it */
     showSelectedIcon: Boolean = true,
 ) {
     Card(colors = songCardColors(selected)) {
@@ -48,17 +43,14 @@ fun SongListItem(
     }
 }
 
-/**
- * The colours of a song's card, highlighted while the song is picked
- */
+/** The colours of a song's card, highlighted while the song is picked */
 @Composable
 fun songCardColors(selected: Boolean): CardColors =
     if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors()
 
 /**
- * What a song's card shows, for a card that holds more than the song (a playlist's drag handle)
- *
- * @param showSelectedIcon Whether to draw a check mark in front of the song
+ * What a song's card shows, for a card that holds more than the song (a playlist's drag handle);
+ * [showSelectedIcon] draws a check mark in front of the song.
  */
 @Composable
 fun SongListItemRow(song: Tab, showSelectedIcon: Boolean, modifier: Modifier = Modifier) {
@@ -111,6 +103,7 @@ fun SongListItemRow(song: Tab, showSelectedIcon: Boolean, modifier: Modifier = M
     }
 }
 
+/** Preview of [SongListItem] as approved, private, pending and picked */
 @Composable @Preview
 private fun SongListItemPreview(){
     val tabForTest = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")

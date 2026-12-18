@@ -19,11 +19,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Searching for songs: results, paging, failures, an artist's songs and the search bar's suggestions. */
 @RunWith(RobolectricTestRunner::class)
 class SearchTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** Draws the search screen from a state the app produced. */
     @get:Rule
     val compose = createComposeRule()
 

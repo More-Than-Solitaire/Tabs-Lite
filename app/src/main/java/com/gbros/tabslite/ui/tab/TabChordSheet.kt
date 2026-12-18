@@ -7,12 +7,8 @@ import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 
 /**
- * The sheet for the chord the user tapped, if they did ([TabUiState.chordDetails]), on the tab screen
- * and on the remote
- *
- * @param useFlats Whether chords are written with flats, which the remote takes from the TV
- * @param onSimplifyClick Null to leave simplifying chords out of the sheet's settings
- * @param docked A panel down the side rather than a sheet (see [ChordModalBottomSheet])
+ * The sheet (or, if [docked], panel) for the chord the user tapped, if any ([TabUiState.chordDetails]), on the tab
+ * screen and the remote; a null [onSimplifyClick] leaves simplifying out of its settings.
  */
 @Composable
 internal fun TabChordSheet(

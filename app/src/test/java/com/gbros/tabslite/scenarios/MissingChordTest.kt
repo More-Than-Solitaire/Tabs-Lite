@@ -16,13 +16,17 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Chords the server has no shapes for: a simpler chord's shapes are shown when there is one, and it's reported once. */
 @RunWith(RobolectricTestRunner::class)
 class MissingChordTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** The `chord` tag of each warning reported since [reportChords]. */
     private val reported = mutableListOf<String?>()
 
+    /** Sets an error reporter that records each warning's chord in [reported]. */
     private fun reportChords() {
         ErrorReports.reporter = object : ErrorReporter {
             override fun captureException(error: Throwable, tags: Map<String, String>, extras: Map<String, String>) = Unit
@@ -33,11 +37,13 @@ class MissingChordTest {
         }
     }
 
+    /** Removes the reporter [reportChords] set, which is global, so later tests don't use it. */
     @After
     fun stopReporting() {
         ErrorReports.reporter = ErrorReporter.None
     }
 
+    /** Opens a new tab with [content] on the tab screen. */
     private fun TestApp.openSong(content: String) = newTabScreen(backend.addTab(songName = "Clocks", content = content).tabId)
 
     @Test
@@ -55,7 +61,6 @@ class MissingChordTest {
         assertEquals(listOf("Asus2"), details.variations.map { it.chordId })
         assertEquals(LoadingState.Success, details.loadingState)
         assertTrue(details.missingReported)
-        // the pinned row has no room to say it's another chord
         assertEquals(emptyList<Any>(), tab.state.shown().chords.pinnedVariations)
 
         // opening it again, or another tab with it, asks for nothing and reports nothing

@@ -12,20 +12,11 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Watches for slow work on the main thread (disk, network) and leaked resources with
- * [StrictMode], and reports what it finds to Sentry as `strictmode.thread` and `strictmode.vm`
- * issues. Only the full edition, which has Sentry, starts it.
- *
- * Release builds only watch on [a tenth of installs][isSampled] (the same ones every time), only
- * with the checks that cost nothing until something is found, and report each kind of violation at
- * each call site at most once a day per install and five times per process, so a violation on a
- * hot path can't flood Sentry. Debug builds watch everything and log new violations instead of
- * reporting them, so working on the app doesn't fill Sentry with issues.
- *
- * The policies add to the ones Android sets before the app starts (such as crashing on network
- * access on the main thread, or on exposing a file:// URI), rather than replacing them.
+ * Reports slow work on the main thread and leaked resources that [StrictMode] finds to Sentry, from a tenth of
+ * release installs ([isSampled]) and at most once a day per violation ([StrictModeReports]); debug builds log them.
  */
 object StrictModeWatcher {
+    /** The log tag */
     private const val TAG = "StrictModeWatcher"
 
     /**
@@ -33,14 +24,15 @@ object StrictModeWatcher {
      */
     private const val SAMPLE_ONE_IN = 10
 
+    /** The preferences file [DailyReportLog] keeps today's reports in */
     private const val PREFERENCES = "strictmode_reports"
 
+    /** A day, in ms */
     private const val DAY_MS = 24 * 60 * 60 * 1000L
 
     /**
-     * Start watching the calling (main) thread and the whole process. StrictMode's listener only
-     * exists from Android 9 (API 28); below that, release builds don't watch and debug builds log
-     * to logcat.
+     * Starts watching the calling (main) thread and the whole process. StrictMode's listener only exists from
+     * Android 9 (API 28); below that, release builds don't watch and debug builds log to logcat.
      */
     fun start(context: Context, debuggable: Boolean) {
         if (!debuggable && !isSampled(context)) return
@@ -68,22 +60,22 @@ object StrictModeWatcher {
     }
 
     /**
-     * Whether this install is one of those that watch, decided from its Android ID (which stays
-     * the same for this app on this device), so the same installs watch on every start. The ID is
-     * only hashed here, never sent.
+     * Whether this install watches, from its Android ID (the same for this app on this device), so the same
+     * installs watch on every start. The ID is only hashed here, never sent.
      */
     private fun isSampled(context: Context): Boolean {
         val id = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: return false
         return Math.floorMod(id.hashCode(), SAMPLE_ONE_IN) == 0
     }
 
-    // built from the current policy, to keep what Android turned on (death on network, ...)
+    /** The main thread's checks, built from the current policy to keep what Android turned on (death on network, ...) */
     private fun threadPolicy() = StrictMode.ThreadPolicy.Builder(StrictMode.getThreadPolicy())
         .detectDiskReads()
         .detectDiskWrites()
         .detectNetwork()
         .detectCustomSlowCalls()
 
+    /** The process's checks, built from the current policy; the costly ones only if [debuggable] */
     private fun vmPolicy(debuggable: Boolean) = StrictMode.VmPolicy.Builder(StrictMode.getVmPolicy())
         // these only cost something when they find a leak or a URI is shared
         .detectLeakedRegistrationObjects()
@@ -104,6 +96,7 @@ object StrictModeWatcher {
      * written on the reporting thread
      */
     private class DailyReportLog(private val context: Context) : (String) -> Boolean {
+        /** Each violation key reported, with the UTC day (days since the epoch) it was last reported */
         private val preferences by lazy { context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE) }
 
         override fun invoke(key: String): Boolean {
@@ -120,19 +113,22 @@ object StrictModeWatcher {
 }
 
 /**
- * Decides which StrictMode violations are reported: each kind of violation at each call site once
- * per process and, with [reportedToday], once a day; at most [maxReports] in all; and none from the
- * code in [IGNORED_CALLERS].
+ * Decides which StrictMode violations are reported: each kind at each call site once per process (and, with
+ * [reportedToday], once a day), at most [maxReports] in all, and none from [IGNORED_CALLERS]
  */
 class StrictModeReports(
+    /** Sends a violation of [THREAD] or [VM], with its culprit's class and method */
     private val report: (what: String, violation: Throwable, culprit: String) -> Unit,
     /**
      * Whether a violation (by its key) was already reported today, recording that it is now if not
      */
     private val reportedToday: ((String) -> Boolean)? = null,
+    /** At most this many reports in all */
     private val maxReports: Int = MAX_REPORTS,
 ) {
+    /** The keys of the violations seen so far */
     private val seen = ConcurrentHashMap.newKeySet<String>()
+    /** How many violations have been reported (or were about to be, past [maxReports]) */
     private val reported = AtomicInteger()
 
     /**
@@ -159,7 +155,9 @@ class StrictModeReports(
         ?.let { "${it.className}.${it.methodName}" }
 
     companion object {
+        /** A thread policy violation (slow work on the main thread), as its reports are tagged */
         const val THREAD = "strictmode.thread"
+        /** A VM policy violation (a leak, a URI exposed), as its reports are tagged */
         const val VM = "strictmode.vm"
 
         /**
@@ -167,6 +165,7 @@ class StrictModeReports(
          */
         const val MAX_REPORTS = 5
 
+        /** Code that isn't a violation's culprit: Android's, the standard libraries' and this watcher's */
         private val PLATFORM_PACKAGES = listOf(
             "android.", "androidx.core.", "com.android.", "dalvik.", "java.", "javax.", "jdk.", "kotlin.", "kotlinx.", "libcore.", "sun.",
             "com.gbros.tabslite.platform.StrictModeWatcher",

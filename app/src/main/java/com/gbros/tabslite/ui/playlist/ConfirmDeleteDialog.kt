@@ -13,9 +13,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/**
- * Asks before deleting something that can't be brought back
- */
+/** Asks before deleting something that can't be brought back */
 @Composable
 fun ConfirmDeleteDialog(title: String, text: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
@@ -36,6 +34,7 @@ fun ConfirmDeleteDialog(title: String, text: String, onConfirm: () -> Unit, onDi
     )
 }
 
+/** Preview of [ConfirmDeleteDialog] for deleting a playlist */
 @Composable @Preview
 private fun ConfirmDeleteDialogPreview() {
     AppTheme {

@@ -16,11 +16,14 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class StorageFullTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** Storage that's [full] until a test frees it, and remembers whether the app was asked to restart. */
     private class FakeStorage(var full: Boolean) : StorageStatus {
         override val startedFull = true
+        /** Whether the app was asked to restart. */
         var restarted = false
         override fun isFull() = full
         override fun restartApp() {

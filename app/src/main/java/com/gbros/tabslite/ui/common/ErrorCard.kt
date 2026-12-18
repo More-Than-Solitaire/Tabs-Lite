@@ -10,6 +10,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
+/** Card showing [text] with a warning icon on the error container color, and an optional [action] at the end */
 @Composable
 fun ErrorCard(text: String, action: (@Composable () -> Unit)? = null) {
     GenericInformationCard(
@@ -21,6 +22,7 @@ fun ErrorCard(text: String, action: (@Composable () -> Unit)? = null) {
     )
 }
 
+/** Preview of [ErrorCard] */
 @Composable @Preview
 private fun ErrorCardPreview() {
     AppTheme {

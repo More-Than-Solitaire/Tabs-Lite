@@ -3,6 +3,7 @@ package com.gbros.tabslite.utilities
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/** [uriScheme] keeps only a link's scheme, or "unknown" if it has none */
 class UriSchemeTest {
     @Test
     fun onlyTheSchemeIsKept() {

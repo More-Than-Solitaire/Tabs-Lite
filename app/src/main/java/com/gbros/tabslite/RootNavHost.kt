@@ -75,11 +75,8 @@ import com.gbros.tabslite.ui.tuner.tunerScreen
 import com.gbros.tabslite.ui.tuner.tuningPickerScreen
 
 /**
- * Every screen of the app. Screens don't reference each other: this passes each one the navigation
- * to the others.
- *
- * @param newIntents Links that opened the app while it was already running. The link that launched
- * it is handled by the [NavHost] itself.
+ * Every screen of the app, each passed its navigation to the others, since screens don't reference each other.
+ * [newIntents] are links that open the app while it's running; the [NavHost] handles the one that launched it.
  */
 @Composable
 fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
@@ -92,7 +89,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     LaunchedEffect(newIntents) {
         newIntents.collect { intent ->
             // opened over what's open, so Back returns to it. handleDeepLink would clear the back
-            // stack, or with FLAG_ACTIVITY_NEW_TASK (as browsers send) restart the whole task.
+            // stack, or with FLAG_ACTIVITY_NEW_TASK restart the whole task.
             val uri = intent.data ?: return@collect
             if (navController.graph.hasDeepLink(uri)) navController.navigate(uri)
         }
@@ -118,9 +115,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             }
         }
     }
-    // Without accounts (the foss edition) there's no account screen, and tabs are created and
-    // edited on tabslite.com, so those routes aren't registered. The screens hide the buttons that
-    // would open them; navigation from one that doesn't only logs a warning.
+    // Without accounts (foss) these routes aren't registered (tabs are created and edited on tabslite.com).
+    // The screens hide the buttons that would open them; navigation from one that doesn't only logs a warning.
     val app = LocalContext.current.appContainer
     val accounts = app.edition.accountsAvailable
     val navigateToAccount: () -> Unit = if (accounts) navController::navigateToAccount else ({ logNoAccounts("the account screen") })
@@ -134,9 +130,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         if (accounts) navController::navigateToEditOwnTab else ({ _, _, _ -> logNoAccounts("edit own tab") })
 
     if (accounts) {
-        // a sign-in link opened on a device that didn't request it: the account screen asks for the
-        // email address to finish signing in. It opens once per link, not again when the activity is
-        // recreated after the user left it.
+        // a sign-in link opened on a device that didn't request it: the account screen asks for the email.
+        // Once per link, not again when the activity is recreated after the user left it.
         val emailLinkNeedsAccountScreen by app.account.emailLinkNeedsAccountScreen.collectAsState()
         LaunchedEffect(emailLinkNeedsAccountScreen) {
             if (!emailLinkNeedsAccountScreen) return@LaunchedEffect
@@ -291,9 +286,10 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             },
         )
     }
-    }  // Column
+    }
 }
 
+/** Logs a navigation to [destination], which this edition (without accounts) doesn't register */
 private fun logNoAccounts(destination: String) {
     AppLog.w("TabsLiteNavGraph", "Navigation to $destination, which this edition (without accounts) doesn't have")
 }

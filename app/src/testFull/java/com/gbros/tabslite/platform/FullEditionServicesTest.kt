@@ -14,6 +14,7 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class FullEditionServicesTest {
+    /** The app context, whose manifest the test reads */
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test

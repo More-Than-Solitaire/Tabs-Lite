@@ -35,9 +35,8 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 
 /**
- * Signs in on a TV without typing on it: a code to approve on a phone or computer, also as a QR code
- *
- * @param onNewCode Get another code, once the last ones ran out
+ * Signs in on a TV without typing on it: a code to approve on a phone or computer, also as a QR code;
+ * [onNewCode] gets another code once the last ones ran out.
  */
 @Composable
 fun TvSignInCard(state: TvSignInState, onNewCode: () -> Unit, modifier: Modifier = Modifier) {
@@ -75,7 +74,7 @@ fun TvSignInCard(state: TvSignInState, onNewCode: () -> Unit, modifier: Modifier
     }
 }
 
-/** [text] as a QR code, black on white in either theme, which is what phones read best */
+/** [text] as a QR code, black on white in either theme */
 @Composable
 private fun QrCode(text: String, description: String, modifier: Modifier = Modifier) {
     val matrix = remember(text) { QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 2)) }
@@ -90,6 +89,7 @@ private fun QrCode(text: String, description: String, modifier: Modifier = Modif
     }
 }
 
+/** Preview of [TvSignInCard] showing a code */
 @Composable
 @Preview(widthDp = 700)
 private fun TvSignInCardPreview() {

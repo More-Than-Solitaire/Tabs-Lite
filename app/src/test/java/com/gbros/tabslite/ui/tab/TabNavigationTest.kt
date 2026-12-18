@@ -27,11 +27,14 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class TabNavigationTest {
+    /** Shows the navigation graph */
     @get:Rule
     val compose = createComposeRule()
 
+    /** The navigation controller, set by [start] */
     private lateinit var nav: NavHostController
 
+    /** Shows a graph of empty home, playlist, search, artist, tab and playlist entry screens, on home */
     private fun start() {
         compose.setContent {
             nav = rememberNavController()
@@ -47,6 +50,7 @@ class TabNavigationTest {
         compose.waitForIdle()
     }
 
+    /** Runs [navigate] on the controller and waits until it's done */
     private fun go(navigate: NavHostController.() -> Unit) {
         compose.runOnIdle { nav.navigate() }
         compose.waitForIdle()

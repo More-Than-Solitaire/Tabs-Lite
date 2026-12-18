@@ -10,8 +10,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Rating tabs: who can, and how a rating changes the tab's votes and average. */
 @RunWith(RobolectricTestRunner::class)
 class RatingTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 

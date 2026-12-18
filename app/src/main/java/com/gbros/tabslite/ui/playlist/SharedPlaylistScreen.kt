@@ -66,13 +66,13 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class SharedPlaylistRoute(
+    /** The shared playlist's ID, from its link */
     val shareId: String,
-    /**
-     * The secret of an invite to the playlist, from its invite link
-     */
+    /** The secret of an invite to the playlist, from its invite link */
     val invite: String? = null,
 )
 
+/** Registers the shared playlist's destination and its deep link */
 fun NavGraphBuilder.sharedPlaylistScreen(
     onNavigateToTab: (tabId: String) -> Unit,
     onSavedCopy: (playlistId: Int) -> Unit,
@@ -127,6 +127,7 @@ fun NavGraphBuilder.sharedPlaylistScreen(
     }
 }
 
+/** A playlist someone shared, read-only: its songs, or a message (with Join, from an invite) if it can't be read */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedPlaylistScreen(
@@ -136,10 +137,7 @@ fun SharedPlaylistScreen(
     onRetry: () -> Unit,
     onNavigateBack: () -> Unit,
     onUserMessageShown: () -> Unit = {},
-    /**
-     * Opens the sheet to join a playlist opened from an invite link, after the user closed it;
-     * null if it wasn't opened from one
-     */
+    /** Opens the sheet to join a playlist opened from an invite link, after the user closed it; null if it wasn't opened from one */
     onJoinClick: (() -> Unit)? = null,
 ) {
     val status = state.status
@@ -192,6 +190,7 @@ fun SharedPlaylistScreen(
     }
 }
 
+/** A message card in place of the playlist, with an optional button under it and [cardAction] in it */
 @Composable
 private fun Message(
     text: String,
@@ -212,6 +211,7 @@ private fun Message(
     }
 }
 
+/** The loaded playlist: its description, Save a copy (unless the user is a member), and its songs, locked ones with a lock */
 @Composable
 private fun LoadedPlaylist(
     loaded: SharedPlaylistUiState.Status.Loaded,
@@ -283,6 +283,7 @@ private fun LoadedPlaylist(
     }
 }
 
+/** Preview of [SharedPlaylistScreen] with a loaded playlist */
 @Composable @Preview
 private fun SharedPlaylistScreenPreview() {
     AppTheme {
@@ -299,6 +300,7 @@ private fun SharedPlaylistScreenPreview() {
     }
 }
 
+/** Preview of [SharedPlaylistScreen] for a playlist that wasn't found */
 @Composable @Preview
 private fun SharedPlaylistScreenNotFoundPreview() {
     AppTheme {

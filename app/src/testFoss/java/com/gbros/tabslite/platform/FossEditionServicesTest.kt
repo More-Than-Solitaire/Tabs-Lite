@@ -21,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class FossEditionServicesTest {
+    /** The app context, for the account services and the manifest */
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Test

@@ -90,16 +90,16 @@ import java.util.Date
 import kotlin.time.Clock
 import kotlinx.serialization.Serializable
 
-/**
- * The Tabs Lite Pro account screen
- */
+/** The Tabs Lite Pro account screen */
 @Serializable
 data object AccountRoute
 
+/** Opens the account screen */
 fun NavController.navigateToAccount() {
     navigate(AccountRoute)
 }
 
+/** Registers the account screen */
 fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit) {
     composable<AccountRoute> {
         val context = LocalContext.current
@@ -130,9 +130,7 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit) {
     }
 }
 
-/**
- * Tabs Lite Pro: buying it, signing in, and managing the account
- */
+/** Tabs Lite Pro: buying it, signing in, and managing the account */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AccountScreen(
@@ -213,6 +211,7 @@ fun AccountScreen(
     }
 }
 
+/** A card listing what Tabs Lite Pro adds */
 @Composable
 private fun PlusBenefits() {
     Card(
@@ -245,6 +244,7 @@ private fun PlusBenefits() {
     }
 }
 
+/** The subscribe button showing [price] (plus a link to buy on the website if [purchaseFailed]), or just the link without a price */
 @Composable
 private fun SubscribeButton(price: String?, purchaseFailed: Boolean, onSubscribe: () -> Unit, enabled: Boolean) {
     if (price != null) {
@@ -295,6 +295,7 @@ private fun FinishEmailSignIn(isBusy: Boolean, onFinishEmailSignIn: (email: Stri
     }
 }
 
+/** The signed-out content: Pro's benefits and the ways to sign in, or the email field that finishes an email link sign-in */
 @Composable
 private fun SignedOutContent(
     state: AccountUiState,
@@ -318,6 +319,7 @@ private fun SignedOutContent(
     SignInOptions(state, isGoogleSignInAvailable, onSignInWithGoogle, onSendEmailLink)
 }
 
+/** Sign in with Google (if [isGoogleSignInAvailable]) or by an emailed link */
 @Composable
 private fun SignInOptions(
     state: AccountUiState,
@@ -350,14 +352,12 @@ private fun SignInOptions(
     }
 }
 
+/** Whether [email] could be an address (has an `@`), to enable its button */
 private fun isPlausibleEmail(email: String) = email.contains('@')
 
 /**
- * The email address field with its [submitButton] below it. The keyboard's Send key submits it too.
- *
- * While the field is focused, the field and the button are kept in view together, above the
- * keyboard: on its own, the text field only scrolls itself into view, leaving the button behind
- * the keyboard.
+ * The email field with its [submitButton] below it, which the keyboard's Send key also submits. While focused, both
+ * are kept in view above the keyboard: on its own, the field only scrolls itself into view, leaving the button behind the keyboard.
  */
 @Composable
 private fun EmailForm(
@@ -390,6 +390,7 @@ private fun EmailForm(
     }
 }
 
+/** The email address field; the keyboard's Send key calls [onSubmit] when [canSubmit] */
 @Composable
 private fun EmailField(
     email: String,
@@ -430,6 +431,7 @@ private fun rememberSubmitAndHideKeyboard(submit: () -> Unit): () -> Unit {
     }
 }
 
+/** The signed-in content: Pro status or linking a purchase, subscribing, support, and signing out or deleting the account */
 @Composable
 private fun SignedInContent(
     state: AccountUiState,
@@ -523,12 +525,13 @@ private fun SignedInContent(
 }
 
 /**
- * A mailto link to priority support, tagged so Pro requests can be answered first. Includes a
- * short account reference instead of the full account ID.
+ * A mailto link to priority support, tagged so Pro requests can be answered first, with a short account
+ * reference instead of the full account ID
  */
 private fun proSupportEmailUri(context: Context): String =
     supportEmailUri(context, subject = "[Pro] Tabs Lite support", accountReference = context.appContainer.account.currentUser.value?.uid?.take(8) ?: "")
 
+/** Preview of [AccountScreen] signed out */
 @Composable @Preview
 private fun AccountScreenSignedOutPreview() {
     AppTheme {
@@ -541,6 +544,7 @@ private fun AccountScreenSignedOutPreview() {
     }
 }
 
+/** Preview of [AccountScreen] signed in with Pro */
 @Composable @Preview
 private fun AccountScreenSignedInPreview() {
     AppTheme {
@@ -553,6 +557,7 @@ private fun AccountScreenSignedInPreview() {
     }
 }
 
+/** Preview of [AccountScreen] signed in where Pro can't be bought in the app */
 @Composable @Preview
 private fun AccountScreenPurchaseUnavailablePreview() {
     AppTheme {
@@ -565,6 +570,7 @@ private fun AccountScreenPurchaseUnavailablePreview() {
     }
 }
 
+/** An account state for previews, signed in with Pro through Play when [signedIn] */
 private fun accountStateForPreview(signedIn: Boolean) = AccountUiState(
     signedInEmail = if (signedIn) "player@example.com" else null,
     isSignedIn = signedIn,

@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
+/** Dialog asking for a new playlist's title and description; Confirm stays disabled while the title is blank */
 @Composable
 fun CreatePlaylistDialog(onConfirm: (newPlaylistTitle: String, newPlaylistDescription: String) -> Unit, onDismiss: () -> Unit) {
     var title by rememberSaveable { mutableStateOf("") }
@@ -75,6 +76,7 @@ fun CreatePlaylistDialog(onConfirm: (newPlaylistTitle: String, newPlaylistDescri
     )
 }
 
+/** Preview of [CreatePlaylistDialog] */
 @Composable
 @Preview
 private fun CreatePlaylistDialogPreview() {

@@ -9,11 +9,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Whether [HardwareKeyInterceptingLayout] keeps focus itself or gives it to its content */
 @RunWith(RobolectricTestRunner::class)
 class HardwareKeyInterceptingLayoutTest {
+    /** A layout that holds focus itself if [holdsFocus] */
     private fun layout(holdsFocus: Boolean) = HardwareKeyInterceptingLayout(ApplicationProvider.getApplicationContext(), holdsFocus)
 
-    /** A view without a size can't have focus */
+    /** Adds a focusable button and lays this layout out 100 px square, since a view without a size can't have focus */
     private fun HardwareKeyInterceptingLayout.addContent(): Button = Button(context).also {
         it.isFocusableInTouchMode = true  // Robolectric is in touch mode, which a TV never is
         addView(it)

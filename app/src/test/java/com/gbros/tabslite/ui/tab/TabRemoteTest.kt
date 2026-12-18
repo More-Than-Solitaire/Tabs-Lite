@@ -23,15 +23,18 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The remote as it's laid out with the chords pinned, which take the most room */
+/** The phone's remote for a tab on the TV ([TabRemote]), with the piano chords pinned */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-port")
 class TabRemoteTest {
+    /** Shows the remote */
     @get:Rule
     val compose = createComposeRule()
 
+    /** What the remote asked for, in words, oldest first */
     private val asked = mutableListOf<String>()
 
+    /** Shows the remote for [tab], in a playlist with a next song, with the TV showing [tv] (null while waiting for it) */
     private fun show(tv: CastTvMessage.State? = CastTvMessage.State(tabId = "1", title = "Wonderwall", transpose = 2, useFlats = true, chords = listOf("G", "C")), tab: Tab = Tab("1", songName = "Wonderwall")) {
         compose.setContent {
             AppTheme {

@@ -22,23 +22,27 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class PlaylistWritesTest {
+    /** An in-memory database for each test */
     private val database = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java)
         .allowMainThreadQueries()
         .build()
+    /** The DAO under test */
     private val dataAccess = database.dataAccess()
 
+    /** Closes the database after each test */
     @After
     fun close() = database.close()
 
+    /** Inserts a user-created playlist and returns its ID */
     private suspend fun newPlaylist(title: String, syncId: String = Playlist.newSyncId(0)): Int =
         dataAccess.insert(Playlist(userCreated = true, title = title, dateCreated = 1L, dateModified = 1L, description = "", syncId = syncId)).toInt()
 
+    /** The tab IDs of a playlist's entries, in order */
     private suspend fun tabIdsIn(playlistId: Int) = dataAccess.getOrderedEntriesInPlaylist(playlistId).map { it.tabId }
 
     /**
-     * The stored links of a playlist's entries as tab -> (previous tab, next tab), read straight
-     * from the table: [DataAccess.getOrderedEntriesInPlaylist] repairs broken links, so it can't
-     * show them
+     * The stored links of a playlist's entries as tab -> (previous tab, next tab), read straight from
+     * the table, since [DataAccess.getOrderedEntriesInPlaylist] repairs broken links
      */
     private suspend fun storedLinks(playlistId: Int): Map<String, Pair<String?, String?>> {
         val entries = dataAccess.getAllEntriesInPlaylist(playlistId)

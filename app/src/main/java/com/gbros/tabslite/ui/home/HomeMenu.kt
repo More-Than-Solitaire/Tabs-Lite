@@ -20,24 +20,23 @@ import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
 
+/** The MIME type of a playlists backup file */
 private const val BACKUP_MIME_TYPE = "application/json"
+/** The file name a new backup is given to start with */
 private const val BACKUP_FILE_NAME = "tabslite_backup.json"
 
 /** ChordPro files rarely have a MIME type the file picker knows, so any file can be picked */
 private val TAB_FILE_MIME_TYPES = arrayOf("*/*")
 
-/**
- * Picks where to save a backup, among places a file can be written to
- */
+/** Picks where to save a backup, among places a file can be written to */
 private class CreateBackupFile : ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE) {
     override fun createIntent(context: Context, input: String): Intent =
         super.createIntent(context, input).addCategory(Intent.CATEGORY_OPENABLE)
 }
 
 /**
- * The home screen's main menu while [visible], and what its rows open from the home screen itself:
- * the file pickers for backups and for importing a tab, and the feedback form. Every row closes
- * the menu.
+ * The home screen's main menu while [visible], and what its rows open from the home screen itself (the file
+ * pickers for backups and for importing a tab, and the feedback form). Every row closes the menu.
  */
 @Composable
 fun HomeMenu(

@@ -12,11 +12,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalFocusManager
 
 /**
- * Takes focus from a text field once the on-screen keyboard that was open for it closes (Back, or
- * the keyboard's own button), so no cursor is left blinking in it. With a hardware keyboard, where
- * no on-screen keyboard opens, the field keeps its focus.
- *
- * @param focused Whether the text field has focus
+ * Takes focus from a text field when the on-screen keyboard that was open for it closes, so no cursor is left in it.
+ * If the keyboard wasn't open while [focused], the field keeps its focus.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

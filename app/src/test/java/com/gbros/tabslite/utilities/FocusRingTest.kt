@@ -40,15 +40,26 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h800dp-mdpi")
 class FocusRingTest {
+    /** Shows the controls */
     @get:Rule
     val compose = createComposeRule()
 
+    /** Focuses the first control */
     private val first = FocusRequester()
+
+    /** Focuses the second control */
     private val second = FocusRequester()
+
+    /** Focuses the scrolling page the controls are on, which has no ring */
     private val page = FocusRequester()
+
+    /** Scrolls the page to the given pixel; set by [showControls] */
     private lateinit var scrollTo: (Int) -> Unit
+
+    /** The view the controls are drawn in; set by [showControls] */
     private lateinit var view: View
 
+    /** Shows two focusable controls on a scrolling page inside a red [focusRing] */
     private fun showControls() = compose.setContent {
         view = LocalView.current
         val scroll = rememberScrollState()
@@ -63,10 +74,7 @@ class FocusRingTest {
         }
     }
 
-    /**
-     * The rows the ring covers down the middle of the screen: its top and bottom edges. This draws the
-     * screen itself, because captureToImage sometimes returns the frame before when it's called twice.
-     */
+    /** The rows the ring covers down the middle of the screen (its top and bottom edges), drawn from [view] */
     private fun ringRows(): List<Int> = compose.runOnIdle {
         val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(image))

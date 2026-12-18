@@ -15,9 +15,7 @@ import com.gbros.tabslite.utilities.KeyModifiers
 import com.gbros.tabslite.utilities.ShortcutHelp
 import com.gbros.tabslite.utilities.ShortcutHelpGroup
 
-/**
- * Keyboard shortcuts on the tab screen, for tablets with a keyboard
- */
+/** Keyboard shortcuts on the tab screen */
 internal enum class TabShortcut {
     TextBigger,
     TextSmaller,
@@ -25,7 +23,7 @@ internal enum class TabShortcut {
     TransposeDown,
     ToggleAutoscroll,
 
-    /** The next song in the playlist the tab was opened from (Tabs Lite Pro, with the page turner) */
+    /** The next song in the playlist the tab was opened from (Tabs Lite Pro) */
     NextInPlaylist,
 
     /** The previous song in the playlist the tab was opened from (Tabs Lite Pro) */
@@ -33,13 +31,8 @@ internal enum class TabShortcut {
 }
 
 /**
- * Map a key press to a tab screen shortcut:
- * - Ctrl + / Ctrl − : bigger or smaller text (with or without Shift, and on the number pad)
- * - Alt ↑ / Alt ↓ : transpose up or down
- * - Ctrl Enter : start or pause autoscroll
- * - Ctrl → / Ctrl ← : next or previous song in the playlist
- *
- * Every shortcut holds Ctrl or Alt, so none of them is a page turner press.
+ * The shortcut a key press is, or null: Ctrl +/− text size, Alt ↑/↓ transpose, Ctrl Enter autoscroll, Ctrl →/←
+ * playlist song. Every one holds Ctrl or Alt, so none is a page turner press.
  */
 internal fun tabShortcut(key: Key, modifiers: KeyModifiers): TabShortcut? = when {
     modifiers.ctrlOnly -> when (key) {
@@ -58,16 +51,10 @@ internal fun tabShortcut(key: Key, modifiers: KeyModifiers): TabShortcut? = when
     else -> null
 }
 
-/**
- * How much Ctrl + / Ctrl − change the text size, like a small pinch
- */
+/** The factor Ctrl + / Ctrl − scale the text size by, like a small pinch */
 internal const val KEYBOARD_ZOOM_FACTOR = 1.1f
 
-/**
- * The tab screen's shortcuts for Android's keyboard shortcuts helper
- *
- * @param playlistNavigation Whether the previous / next song shortcuts work here
- */
+/** The tab screen's shortcuts for Android's keyboard shortcuts helper, with the playlist ones if [playlistNavigation] */
 internal fun tabShortcutHelp(playlistNavigation: Boolean) = ShortcutHelpGroup(
     title = R.string.shortcut_group_tab,
     shortcuts = listOfNotNull(

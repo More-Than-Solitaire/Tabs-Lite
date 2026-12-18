@@ -26,11 +26,14 @@ import java.lang.reflect.Proxy
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DragChordTest {
+    /** Shows the editor */
     @get:Rule
     val compose = createComposeRule()
 
+    /** Every editor action called, as its method name and arguments, oldest first */
     private val calls = mutableListOf<Pair<String, List<Any?>>>()
 
+    /** Shows the visual editor on [markup], recording its actions in [calls] */
     private fun setContent(markup: String) {
         val actions = Proxy.newProxyInstance(IDocumentEditorActions::class.java.classLoader, arrayOf(IDocumentEditorActions::class.java)) { _, method, args ->
             calls += method.name to args.orEmpty().toList()
@@ -44,6 +47,7 @@ class DragChordTest {
     /** The chord above the text; the bar at the bottom offers it too */
     private fun chord() = compose.onAllNodesWithText("Gsus4").onFirst()
 
+    /** The arguments of each `moveChordTo` call: line, chord index and where it was dropped */
     private fun drops() = calls.filter { it.first == "moveChordTo" }.map { it.second }
 
     @Test

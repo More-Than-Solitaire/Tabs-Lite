@@ -21,9 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/**
- * Shown to signed out users on the screens that submit songs and tabs, which need an account
- */
+/** Shown to signed out users in the tab editor's review sheet, since submitting needs an account */
 @Composable
 fun SignInToSubmitCard(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
     Card(
@@ -49,6 +47,7 @@ fun SignInToSubmitCard(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
+/** Preview of [SignInToSubmitCard] */
 @Composable @Preview
 private fun SignInToSubmitCardPreview() {
     AppTheme {

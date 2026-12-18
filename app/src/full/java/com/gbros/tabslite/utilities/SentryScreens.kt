@@ -11,6 +11,7 @@ import io.sentry.Sentry
  * `screen.viewed` metric per screen change. Only the route's name is sent, never its arguments (search queries, IDs).
  */
 object SentryScreens {
+    /** The tag holding the screen's route name on every event */
     const val TAG = "screen"
 
     /**

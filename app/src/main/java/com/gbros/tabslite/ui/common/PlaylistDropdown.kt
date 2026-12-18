@@ -19,6 +19,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.tvFieldKeys
 
+/** Read-only field showing [title] that drops down [playlists] to pick one; disabled when there are none */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistDropdown(playlists: List<Playlist>, title: String, onSelectionChange: (selectedPlaylist: Playlist) -> Unit) {
@@ -56,6 +57,7 @@ fun PlaylistDropdown(playlists: List<Playlist>, title: String, onSelectionChange
     }
 }
 
+/** Preview of [PlaylistDropdown] */
 @Composable @Preview
 private fun PlaylistDropdownPreview() {
     val playlistForTest = Playlist(1, true, "My amazing playlist 1.0.1", 12345, 12345, "The playlist that I'm going to use to test this playlist entry item thing with lots of text.")

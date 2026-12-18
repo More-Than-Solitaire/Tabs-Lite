@@ -17,6 +17,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
  * [GoogleSignIn] with Credential Manager's Google ID option
  */
 class CredentialManagerGoogleSignIn(context: Context) : GoogleSignIn {
+    /** The application context, for the client ID and clearing credentials */
     private val context = context.applicationContext
 
     override val isAvailable: Boolean get() = true

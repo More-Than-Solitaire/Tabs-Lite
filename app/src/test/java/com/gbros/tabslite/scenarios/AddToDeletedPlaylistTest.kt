@@ -9,17 +9,16 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Adding songs to a playlist that's deleted while the add to playlist dialog is open (sync deletes
- * a playlist deleted on another device at any time): nothing is added and the app doesn't crash.
- *
- * On a device a failed playlist write crashed the app; here it would end the app's background
- * scope, so later playlist changes would never be saved. Each test checks that one still is.
+ * Adding songs to a playlist deleted while the add to playlist dialog is open: nothing is added,
+ * and each test checks that a later playlist change is still saved.
  */
 @RunWith(RobolectricTestRunner::class)
 class AddToDeletedPlaylistTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** The song names the playlist screen shows for [playlistId], in order. */
     private fun TestApp.songsIn(playlistId: Int) = newPlaylistScreen(playlistId).state.shown().songs.map { it.tab.songName }
 
     @Test
@@ -64,7 +63,6 @@ class AddToDeletedPlaylistTest {
 
         val shown = home.state.shown()
         assertEquals(emptyList<String>(), shown.playlists.map { it.title })
-        // no "added to Gig" message
         assertNull(shown.userMessage)
         assertEquals(emptyList<String>(), songsIn(gig.playlistId))
 

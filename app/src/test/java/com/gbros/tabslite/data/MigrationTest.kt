@@ -21,23 +21,26 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Upgrading a saved database from an old version to the current one with [AppDatabase.MIGRATIONS],
- * the way the app opens it on Android (Room without a driver, on the framework's SQLite). Room
- * checks the migrated schema against the current entities when it opens the database, so these
- * also catch a migration that leaves a table different from a fresh install's.
+ * Upgrading a saved database to the current version with [AppDatabase.MIGRATIONS], opened as on Android;
+ * Room checks the migrated schema when it opens it, so these also catch a table unlike a fresh install's
  */
 @RunWith(RobolectricTestRunner::class)
 class MigrationTest {
+    /** The app context, whose database folder holds the test database */
     private val context = ApplicationProvider.getApplicationContext<Context>()
+    /** The database file each test saves at an old version and then migrates */
     private val file = context.getDatabasePath("migration-test.db")
+    /** The database [open] opened last, closed after each test; null until then */
     private var database: AppDatabase? = null
 
+    /** Closes the database and deletes its file after each test */
     @After
     fun close() {
         database?.close()
         context.deleteDatabase(file.name)
     }
 
+    /** Opens [file] with [AppDatabase.MIGRATIONS], migrating it to the current version */
     private fun open(): AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, file.name)
         .addMigrations(*AppDatabase.MIGRATIONS)
         .allowMainThreadQueries()

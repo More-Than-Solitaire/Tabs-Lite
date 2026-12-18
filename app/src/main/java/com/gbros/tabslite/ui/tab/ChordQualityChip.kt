@@ -40,8 +40,8 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * A kind of chord in the simplify sheet's Customize section, shown on C ("C**maj7**", with the part
- * that makes it this kind in bold). Tapping it keeps it or not; a long press explains it.
+ * A kind of chord, shown on C with its suffix in bold ("C**maj7**"), that's selected while [kept]; tapping calls
+ * [onClick] and a long press explains the kind, even while disabled.
  */
 @Composable
 fun ChordQualityChip(
@@ -106,9 +106,8 @@ private fun ChordQualityInfoDialog(quality: ChordQuality, notation: ChordNotatio
 }
 
 /**
- * Calls [onLongPress] when the element is held for the long press timeout without moving, and then
- * swallows the rest of the gesture so the element's own click doesn't happen. Works on disabled
- * elements too, so anyone can read what a chip means.
+ * Calls [onLongPress] when the element is held for the long press timeout without moving, then swallows the
+ * rest of the gesture so the element's own click doesn't happen; works on disabled elements too.
  */
 private fun Modifier.onLongPress(onLongPress: () -> Unit): Modifier = this.then(
     Modifier.pointerInput(Unit) {
@@ -134,6 +133,7 @@ private fun Modifier.onLongPress(onLongPress: () -> Unit): Modifier = this.then(
     }
 )
 
+/** The name of this kind of chord. */
 @StringRes
 private fun ChordQuality.nameResId(): Int = when (this) {
     ChordQuality.MAJOR -> R.string.chord_quality_major
@@ -155,6 +155,7 @@ private fun ChordQuality.nameResId(): Int = when (this) {
     ChordQuality.HALF_DIM -> R.string.chord_quality_half_dim
 }
 
+/** What this kind of chord is and what it's used for. */
 @StringRes
 private fun ChordQuality.descriptionResId(): Int = when (this) {
     ChordQuality.MAJOR -> R.string.chord_quality_major_description
@@ -176,6 +177,7 @@ private fun ChordQuality.descriptionResId(): Int = when (this) {
     ChordQuality.HALF_DIM -> R.string.chord_quality_half_dim_description
 }
 
+/** How common this is, as shown in the chord kind's explanation. */
 @StringRes
 private fun ChordCommonness.resId(): Int = when (this) {
     ChordCommonness.VERY_COMMON -> R.string.chord_commonness_very_common
@@ -184,6 +186,7 @@ private fun ChordCommonness.resId(): Int = when (this) {
     ChordCommonness.RARE -> R.string.chord_commonness_rare
 }
 
+/** Preview of the explanation of maj7 chords. */
 @Composable @Preview(showBackground = true)
 private fun ChordQualityInfoDialogPreview() {
     AppTheme {

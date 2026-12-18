@@ -25,8 +25,8 @@ import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * At the bottom of every screen but the remote while casting: what the TV shows, with the Cast button
- * to stop. A tap opens the remote.
+ * At the bottom of every screen but the remote while casting: what the TV shows, with the Cast button.
+ * A tap opens the remote.
  */
 @Composable
 fun CastBar(state: CastBarUiState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
@@ -61,6 +61,7 @@ fun CastBar(state: CastBarUiState, onOpen: () -> Unit, modifier: Modifier = Modi
     }
 }
 
+/** Preview of [CastBar] casting a song */
 @Composable
 @PhoneAndTabletPreviews
 private fun CastBarPreview() {

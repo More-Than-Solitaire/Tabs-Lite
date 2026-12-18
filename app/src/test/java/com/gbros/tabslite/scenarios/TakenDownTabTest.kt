@@ -9,8 +9,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** What the tab screen says for a tab that was taken down or can't be found. */
 @RunWith(RobolectricTestRunner::class)
 class TakenDownTabTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 

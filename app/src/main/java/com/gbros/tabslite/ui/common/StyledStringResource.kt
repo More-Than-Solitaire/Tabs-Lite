@@ -13,15 +13,14 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 
-/**
- * A string resource with its `<b>` and `<i>` tags kept as bold and italic text (`stringResource` drops them)
- */
+/** A string resource with its `<b>` and `<i>` tags kept as bold and italic text (`stringResource` drops them) */
 @Composable
 fun styledStringResource(@StringRes id: Int): AnnotatedString {
     val resources = LocalResources.current
     return remember(id, resources) { resources.getText(id).toAnnotatedString() }
 }
 
+/** This text with its bold and italic [StyleSpan]s as styles; other spans are dropped */
 private fun CharSequence.toAnnotatedString(): AnnotatedString = buildAnnotatedString {
     val text = this@toAnnotatedString
     append(text.toString())

@@ -13,20 +13,12 @@ import java.io.OutputStream
 /** The font size of the tab's text and chords, in points */
 private const val CONTENT_FONT_SIZE = 12f
 
-/**
- * The smallest font size, in points, a monospace block is shrunk to in order to fit the page width. Wider blocks
- * are cut into pieces instead (see [layoutMonospaceBlock]), since a PDF can't scroll.
- */
+/** The smallest font size, in points, a monospace block shrinks to to fit the page; wider ones are cut into pieces, since a PDF can't scroll */
 private const val MIN_MONOSPACE_FONT_SIZE = 7f
 
 /**
- * Write a tab to [out] as an A4 PDF: [title] centered at the top, then the tab's lines with each
- * chord drawn above the character it belongs to. Blocks that must keep their columns (tablature,
- * chord charts; see [TabContentBlock.monospace]) are drawn in a monospace font, shrunk to fit the
- * page width as the tab screen shows them, or cut into pieces if they're too wide to read that small.
- *
- * @param transposedContent the tab's content (with `{ch:...}` chord tags), already transposed
- * @param notation how chord names are written
+ * Writes the tab to [out] as an A4 PDF: [title] at the top, then [transposedContent] (with `{ch:...}` chord tags,
+ * already transposed) with its chords.
  */
 fun writeTabPdf(title: String, transposedContent: String, out: OutputStream, notation: ChordNotation = ChordNotation.English) {
     val doc = PdfDocument()
@@ -39,17 +31,10 @@ fun writeTabPdf(title: String, transposedContent: String, out: OutputStream, not
     }
 }
 
-/**
- * One line of a block for the PDF: its text without the line break, and its chords, with offsets
- * from the start of the line.
- */
+/** One line of a block for the PDF: its text without the line break, and its chords, with offsets from the line's start */
 internal data class PdfLine(val text: String, val chords: List<ChordSpan>)
 
-/**
- * Split this block's text into lines, each with its chords. A chord at the end of a line in a
- * `[tab]` block is attached to the line break after it, so it belongs to that line (as on the tab
- * screen and in [com.gbros.tabslite.data.chord.ChordSequence]), at the offset just past its text.
- */
+/** This block's lines, each with its chords; a chord on a line break goes with the line before it, just past its text */
 internal fun TabText.pdfLines(): List<PdfLine> {
     val lines = mutableListOf<PdfLine>()
     var lineStart = 0
@@ -67,9 +52,8 @@ internal fun TabText.pdfLines(): List<PdfLine> {
 }
 
 /**
- * The column each of [line]'s chords is drawn at in a monospace block: above the character it's attached to, or
- * further right if it would run into the chord before it (with a space between them). The text never moves.
- * Chords that would reach past [maxColumns] are moved left, as little as they can, to end there.
+ * The column each of [line]'s chords is drawn at in a monospace block: above its character, or right of the chord
+ * before it, then moved left as little as needed to end by [maxColumns]. The text never moves.
  */
 internal fun monospaceChordColumns(line: PdfLine, notation: ChordNotation, maxColumns: Int = Int.MAX_VALUE): List<Int> {
     val names = line.chords.map { notation.display(it.chord) }
@@ -88,26 +72,18 @@ internal fun monospaceChordColumns(line: PdfLine, notation: ChordNotation, maxCo
     return columns.toList()
 }
 
-/**
- * How many character columns a monospace block needs: its longest line, or the furthest a chord
- * name above it reaches where it's drawn (see [monospaceChordColumns]), whichever is wider.
- */
+/** How many character columns a monospace block needs: its longest line or the furthest a chord reaches, whichever is wider */
 internal fun monospaceColumns(lines: List<PdfLine>, notation: ChordNotation): Int = lines.maxOfOrNull { line ->
     val chordEnds = monospaceChordColumns(line, notation).zip(line.chords) { column, chord -> column + notation.display(chord.chord).length }
     maxOf(line.text.trimEnd().length, chordEnds.maxOrNull() ?: 0)
 } ?: 0
 
-/**
- * How a monospace block is drawn: at [fontSize], as one or more [chunks] stacked one under the other, each a
- * slice of the same columns of every line.
- */
+/** How a monospace block is drawn: at [fontSize], as [chunks] stacked one under another, each the same columns of every line */
 internal data class MonospaceLayout(val fontSize: Float, val chunks: List<List<PdfLine>>)
 
 /**
- * Lay out a monospace block whose characters are [charWidthPerPoint] wide for each point of font size, to fit
- * [availableWidth]: at [maxFontSize], or smaller if that's what it takes to fit, so its lines are never cut off. A
- * block that would need less than [minFontSize] is drawn at [minFontSize] instead, cut into chunks of as many
- * columns as fit (see [monospaceChunks]), since a PDF can't scroll.
+ * Lays out a monospace block (characters [charWidthPerPoint] wide per point) to fit [availableWidth]: at [maxFontSize]
+ * or smaller, but below [minFontSize] at [minFontSize] instead, cut into chunks of the columns that fit.
  */
 internal fun layoutMonospaceBlock(
     lines: List<PdfLine>,
@@ -128,8 +104,8 @@ internal fun layoutMonospaceBlock(
 }
 
 /**
- * Cut every line of a block at the same columns, [columnsPerChunk] at a time, so each chunk keeps the block's
- * alignment. Each chord goes with the chunk its start is in, with its column shifted to match.
+ * Cuts every line of a block at the same columns, [columnsPerChunk] at a time, so each chunk keeps the block's
+ * alignment; each chord goes with the chunk its start is in.
  */
 internal fun monospaceChunks(lines: List<PdfLine>, columnsPerChunk: Int): List<List<PdfLine>> {
     // a chord at the end of a line starts just past its text, so it may need a chunk of its own
@@ -148,11 +124,8 @@ internal fun monospaceChunks(lines: List<PdfLine>, columnsPerChunk: Int): List<L
 }
 
 /**
- * Split a line of lyrics that's too wide for the page into pieces that fit, at the spaces between
- * words (or inside a word too long for a line of its own). Each chord goes with the character it's
- * attached to.
- *
- * @param widthOf how wide a piece is drawn, with its chords
+ * Splits a line of lyrics wider than [availableWidth] (as [widthOf] measures a piece with its chords) into pieces that
+ * fit, between words where it can; each chord goes with its character.
  */
 internal fun wrapLine(line: PdfLine, availableWidth: Float, widthOf: (PdfLine) -> Float): List<PdfLine> {
     val pieces = mutableListOf<PdfLine>()
@@ -172,10 +145,10 @@ internal fun wrapLine(line: PdfLine, availableWidth: Float, widthOf: (PdfLine) -
     return pieces + piece(line.text.length)
 }
 
+/** Draws the tab's pages into [doc]. */
 private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, notation: ChordNotation) {
     val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create() // A4 page size
 
-    // Margins
     val leftMargin = 40f
     val rightMargin = 40f
     val topMargin = 50f
@@ -192,21 +165,19 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, 
     var page = startNewPage(currentPageNumber)
     var canvas = page.canvas
 
-    // draw title
     val titlePaint = Paint().apply {
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         textSize = 18f
         textAlign = Paint.Align.CENTER
-        color = android.graphics.Color.BLACK // Explicitly set text color
+        color = android.graphics.Color.BLACK
     }
-    val titleX = pageInfo.pageWidth / 2f // center the title on the page
+    val titleX = pageInfo.pageWidth / 2f
     var titleY = topMargin
     wrapLine(PdfLine(title, emptyList()), availableWidth) { titlePaint.measureText(it.text.trimEnd()) }.forEachIndexed { index, line ->
         if (index > 0) titleY += titlePaint.fontSpacing
         canvas.drawText(line.text.trimEnd(), titleX, titleY, titlePaint)
     }
 
-    // setup paints for content
     val contentPaint = Paint().apply {
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
         textSize = CONTENT_FONT_SIZE
@@ -235,7 +206,6 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, 
     fun nextLine(advance: Float) {
         currentY += advance
         if (currentY > pageInfo.pageHeight - bottomMargin) {
-            // Finish current page and start a new one
             doc.finishPage(page)
             page = startNewPage(++currentPageNumber)
             canvas = page.canvas
@@ -275,11 +245,7 @@ private fun drawTab(doc: PdfDocument, title: String, transposedContent: String, 
     doc.finishPage(page)
 }
 
-/**
- * Draw a line of a monospace block with its baseline at [y]: the text as it is, so its columns line up with the
- * lines around it, and each chord above the column of the character it's attached to. A chord that would run into
- * the one before it is moved right, but the text never is (see [monospaceChordColumns]).
- */
+/** Draws a line of a monospace block with its baseline at [y], unmoved so its columns line up, with its chords above */
 private fun drawMonospaceLine(
     canvas: android.graphics.Canvas,
     line: PdfLine,
@@ -298,12 +264,8 @@ private fun drawMonospaceLine(
 }
 
 /**
- * Draw a line of lyrics with its baseline at [y], each chord above the character it's attached to. A chord that
- * would run into the one before it is moved right, along with the rest of the line, so each chord stays above its
- * character.
- *
- * @param canvas null to only measure the line
- * @return where the line ends, chords included
+ * Draws a line of lyrics at baseline [y] with each chord above its character (inline ones in place), pushing the rest right
+ * where chords would overlap; returns where it ends, chords included (a null [canvas] only measures).
  */
 private fun drawLine(
     canvas: android.graphics.Canvas?,
@@ -324,14 +286,12 @@ private fun drawLine(
         val annotationStartInLine = annotation.start.coerceIn(lastCharIndexInLine, text.length)
         val annotationEndInLine = annotation.end.coerceIn(annotationStartInLine, text.length)
 
-        // Draw text before this annotation
         if (annotationStartInLine > lastCharIndexInLine) {
             val textBefore = text.substring(lastCharIndexInLine, annotationStartInLine)
             canvas?.drawText(textBefore, currentX, y, contentPaint)
             currentX += contentPaint.measureText(textBefore)
         }
 
-        // The character in the main text that the chord is attached to
         val annotatedChar = text.substring(annotationStartInLine, annotationEndInLine)
         val chordText = notation.display(annotation.chord)
 
@@ -343,7 +303,6 @@ private fun drawLine(
             chordsEnd = currentX + chordTextPaint.measureText(chordText)
             lastChordRightEdge = currentX + chordTextPaint.measureText("$chordText ")
 
-            // Draw the annotated character(s) itself
             canvas?.drawText(annotatedChar, currentX, y, contentPaint)
             currentX += contentPaint.measureText(annotatedChar)
         } else {
@@ -355,7 +314,6 @@ private fun drawLine(
         lastCharIndexInLine = annotationEndInLine
     }
 
-    // Draw any remaining text after the last annotation
     if (lastCharIndexInLine < text.length) {
         val rest = text.substring(lastCharIndexInLine)
         canvas?.drawText(rest, currentX, y, contentPaint)

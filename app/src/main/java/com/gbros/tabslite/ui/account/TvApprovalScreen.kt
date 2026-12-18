@@ -56,14 +56,11 @@ import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.serialization.Serializable
 
-/**
- * Signs a TV in to this phone's account. Opened by the QR code on the TV, or by typing its address.
- *
- * @param code The TV's code, from the link
- */
+/** Signs a TV in to this phone's account; opened from the TV's approve link, whose [code] is null if it had none */
 @Serializable
 data class TvApprovalRoute(val code: String? = null)
 
+/** Registers the TV approval screen, opened from its deep link */
 fun NavGraphBuilder.tvApprovalScreen(onNavigateBack: () -> Unit, onNavigateToAccount: () -> Unit) {
     composable<TvApprovalRoute>(
         deepLinks = listOf(navDeepLink { uriPattern = TvSignIn.APPROVE_LINK_PATTERN }),
@@ -82,6 +79,7 @@ fun NavGraphBuilder.tvApprovalScreen(onNavigateBack: () -> Unit, onNavigateToAcc
     }
 }
 
+/** The TV approval screen: sign in first, then type or confirm the TV's code and approve it */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TvApprovalScreen(
@@ -159,6 +157,7 @@ private fun CodeField(code: String, onCodeChange: (String) -> Unit, onDone: () -
     )
 }
 
+/** Preview of [TvApprovalScreen] signed in, with a code */
 @Composable
 @Preview
 private fun TvApprovalScreenPreview() {

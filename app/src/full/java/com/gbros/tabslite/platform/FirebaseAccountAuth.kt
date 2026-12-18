@@ -18,7 +18,9 @@ import kotlinx.coroutines.tasks.await
  * [AccountAuth] on Firebase Auth. Firebase is only touched once a member is used.
  */
 class FirebaseAccountAuth(context: Context) : AccountAuth {
+    /** The app's package, which emailed sign-in links open */
     private val packageName = context.packageName
+    /** Firebase Auth, first touched when a member is used */
     private val auth by lazy { Firebase.auth }
 
     override val currentUser: StateFlow<AccountUser?> by lazy {
@@ -56,5 +58,6 @@ class FirebaseAccountAuth(context: Context) : AccountAuth {
 
     override fun signOut() = auth.signOut()
 
+    /** This user as the shared code sees an account */
     private fun FirebaseUser.toAccountUser() = AccountUser(uid = uid, email = email, displayName = displayName)
 }

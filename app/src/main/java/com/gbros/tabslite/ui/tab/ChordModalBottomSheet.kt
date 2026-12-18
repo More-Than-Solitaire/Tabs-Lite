@@ -62,10 +62,8 @@ import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.currentWindowSize
 
 /**
- * The shapes of a chord the user tapped, with the instrument and chord settings: a bottom sheet, or with [docked]
- * a panel down the side of the screen that leaves the tab usable beside it, for a phone in landscape, where a
- * sheet has too little height for the diagrams. Put a docked one at the end of the screen's row, in place of
- * the pinned chords.
+ * The shapes of a chord the user tapped, with the instrument and chord settings: a bottom sheet, or if [docked] a
+ * panel to put at the end of the screen's row, beside the tab.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,14 +86,10 @@ fun ChordModalBottomSheet(
     simplify: SimplifyChordsUiState = SimplifyChordsUiState(),
     /** Null to leave simplifying chords out of the sheet's settings */
     onSimplifyClick: (() -> Unit)? = null,
-    /**
-     * The instruments and tunings offered ([TabChordsUiState.instrumentOptions], [TabChordsUiState.tuningOptions])
-     */
+    /** The instruments and tunings offered ([TabChordsUiState.instrumentOptions], [TabChordsUiState.tuningOptions]) */
     instrumentOptions: List<Instrument> = Instrument.entries,
     tuningOptions: List<ChordTuning> = ChordTuning.forInstrument(instrument),
-    /**
-     * The chord [chordVariations] are shapes of when there are none for this one ([ChordDetailsUiState.simplerChord])
-     */
+    /** The chord [chordVariations] are shapes of when there are none for this one ([ChordDetailsUiState.simplerChord]) */
     simplerChord: String? = null,
     missingReported: Boolean = false,
     docked: Boolean = false,
@@ -151,10 +145,7 @@ fun ChordModalBottomSheet(
     }
 }
 
-/**
- * The chord sheet's content as a panel down the end of the screen, beside the tab (which stays scrollable), with
- * an X to close it. Back closes it too. The diagrams take what height is left.
- */
+/** The chord sheet's [content] as a full-height panel with an X to close it (Back closes it too); the diagrams take the height left. */
 @Composable
 private fun ChordDetailsPanel(
     onDismiss: () -> Unit,
@@ -172,8 +163,8 @@ private fun ChordDetailsPanel(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
                 .width(CHORD_PANEL_WIDTH),
         ) {
-            // the header, chord name, dots and gaps around the diagram take about this much; measured before
-            // scrolling, which would leave the height unbounded. It scrolls if a note or a short window needs it.
+            // the header, chord name, dots and gaps around the diagram take about this much; measured outside
+            // the scrolling column, which would leave the height unbounded
             val diagramHeight = (maxHeight - 156.dp).coerceIn(120.dp, DEFAULT_DIAGRAM_HEIGHT)
             Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
                 content(diagramHeight) {
@@ -186,13 +177,10 @@ private fun ChordDetailsPanel(
     }
 }
 
+/** Width of the docked chord panel. */
 private val CHORD_PANEL_WIDTH = 264.dp
 
-/**
- * The instrument and chord settings above a pager of the chord's shapes, or what's loading or went wrong
- *
- * @param headerEnd Drawn after the settings button, such as a docked panel's close button
- */
+/** The instrument and chord settings (then [headerEnd]) above a pager of the chord's shapes, or a spinner or error. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChordDetailsContent(
@@ -274,10 +262,9 @@ private fun ChordDetailsContent(
                 diagramHeight = diagramHeight,
             )
         } else {
-            // show loading progress indicator
             Box(
                 modifier = Modifier
-                    .height(diagramHeight + 104.dp)  // the size of the components above added together, minus the text
+                    .height(diagramHeight + 104.dp)
                     .fillMaxWidth()
                     .padding(all = 16.dp),
                 contentAlignment = Alignment.Center
@@ -298,10 +285,7 @@ private fun ChordDetailsContent(
     }
 }
 
-/**
- * What to say when there are no shapes for [chord]: that they're [simplerChord]'s, if it has one,
- * and that the developer knows, if they were told. Null when the chord's own shapes are shown.
- */
+/** What to say when [chord] has no shapes or [simplerChord]'s are shown (plus that it was [reported]), or null if neither. */
 @Composable
 private fun missingChordNote(chord: String, noShapes: Boolean, simplerChord: String?, reported: Boolean): String? {
     val missing = when {
@@ -312,6 +296,7 @@ private fun missingChordNote(chord: String, noShapes: Boolean, simplerChord: Str
     return if (reported) missing + " " + stringResource(R.string.chord_missing_reported) else missing
 }
 
+/** Preview of the chord sheet for Am, open if [showModal]. */
 @Composable
 private fun ChordModalBottomSheetPreview (showModal: Boolean) {
     AppTheme {
@@ -397,12 +382,14 @@ private fun ChordModalBottomSheetPreview (showModal: Boolean) {
     }
 }
 
+/** Preview of the chord sheet open. */
 @Preview
 @Composable
 private fun ChordModalBottomSheetExpandedPreview() {
     ChordModalBottomSheetPreview(true)
 }
 
+/** Preview of the chord sheet closed. */
 @Preview
 @Composable
 private fun ChordModalBottomSheetClosedPreview() {
