@@ -85,7 +85,7 @@ class ChordSpaceBreaks private constructor(val text: String, val breaksBefore: L
          * @param chordColumns the index in [text] of the character each chord is over
          */
         fun of(text: String, chordColumns: List<Int>): ChordSpaceBreaks {
-            val spaces = chordColumns.filter { text.getOrNull(it) == ' ' }.toSortedSet()
+            val spaces = chordColumns.filter { text.getOrNull(it) == ' ' }.distinct().sorted()
             if (spaces.isEmpty()) return ChordSpaceBreaks(text, emptyList())
             val shown = StringBuilder(text.length + spaces.size)
             for ((index, char) in text.withIndex()) {
