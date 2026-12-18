@@ -516,6 +516,34 @@ class CastToTvTest {
     }
 
     @Test
+    fun aTabRemovedFromItsPlaylistIsCastWithoutItsEntry() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        newHome().createPlaylist("Gig")
+        newTabScreen(tabId).apply {
+            addToPlaylist(newHome().state.shown().playlists.single())
+            settle()
+            close(this)
+        }
+        val gig = newHome().state.shown().playlists.single().playlistId
+        val entryId = newPlaylistScreen(gig).state.shown().songs.single().entry.entryId
+        val tab = newPlaylistEntryScreen(entryId)
+        newPlaylistScreen(gig).apply {
+            state.shown()
+            remove(0)
+        }
+        settle()
+
+        castShowing(tabId)
+        close(tab)
+
+        // the bar opens the tab itself, since the entry is gone
+        val bar = CastBarViewModel(cast)
+        assertEquals(tabId, bar.state.shown().tabId)
+        assertNull(bar.state.shown().entryId)
+    }
+
+    @Test
     fun aFailedConnectionShowsAMessage() = app.scenario {
         val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
         signInWithPro("pro-user")

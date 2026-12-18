@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
@@ -39,13 +40,14 @@ class TabListDetailTest {
     /** The tabs whose ViewModel was cleared */
     private val cleared = mutableListOf<TabTarget>()
 
-    private class PaneTabViewModel(val target: TabTarget, val onCleared: (TabTarget) -> Unit) : ViewModel() {
+    @Suppress("unused") // a SavedStateHandle as the tab screen's ViewModel takes, which a pane's store can't save
+    private class PaneTabViewModel(val target: TabTarget, val onCleared: (TabTarget) -> Unit, val savedState: SavedStateHandle) : ViewModel() {
         override fun onCleared() = onCleared(target)
     }
 
     /** Shows which tab it has, with the controls the real tab screen has */
     private val tabPane = TabPane { target, controls ->
-        val viewModel = viewModel { PaneTabViewModel(target, cleared::add) }
+        val viewModel = viewModel { PaneTabViewModel(target, cleared::add, savedStateHandleIfKept()) }
         Column {
             Text("Showing ${viewModel.target.name()}")
             Button(onClick = { controls.onOpen(TabTarget.PlaylistEntry(2, TabSource.PLAYLIST_NAVIGATION)) }) { Text("Next song") }

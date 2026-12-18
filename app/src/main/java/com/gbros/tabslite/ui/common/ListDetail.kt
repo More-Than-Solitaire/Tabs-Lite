@@ -36,7 +36,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.window.core.layout.WindowSizeClass
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.SAVED_STATE_REGISTRY_OWNER_KEY
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gbros.tabslite.R
@@ -82,6 +87,13 @@ fun interface TabPane {
     @Composable
     fun Content(target: TabTarget, controls: TabPaneControls)
 }
+
+/**
+ * The [SavedStateHandle] for a ViewModel being created, kept when the app's process is stopped; or, for a tab in a
+ * [TabListDetail]'s pane, whose ViewModel store keeps no saved state, one that isn't kept
+ */
+fun CreationExtras.savedStateHandleIfKept(): SavedStateHandle =
+    if (this[SAVED_STATE_REGISTRY_OWNER_KEY] != null && this[VIEW_MODEL_STORE_OWNER_KEY] != null) createSavedStateHandle() else SavedStateHandle()
 
 /** About how wide the list pane beside a tab is (the scaffold's default preferred pane width) */
 val LIST_PANE_WIDTH = 360.dp

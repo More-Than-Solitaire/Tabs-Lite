@@ -85,6 +85,7 @@ import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.savedStateHandleIfKept
 import com.gbros.tabslite.ui.common.TabPane
 import com.gbros.tabslite.ui.common.TabTarget
 import androidx.compose.material.icons.Icons
@@ -372,6 +373,7 @@ private fun TabDestination(
             openedWithInvite = invite != null,
             openedFrom = source,
             cast = app.cast,
+            savedState = savedStateHandleIfKept(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
