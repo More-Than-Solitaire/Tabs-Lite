@@ -33,8 +33,8 @@ scripts/check-foss-deps.sh
    git tag v5.0.0
    git push origin v5.0.0
    ```
-3. The Release workflow starts by itself. It builds the full edition's signed AAB and APK and the foss edition's signed APK, uploads the full build's mapping file and source context to Sentry, attaches the commits since the last release to the Sentry release (a failure there doesn't stop the release), creates a **draft** GitHub Release with the files, and uploads the full AAB to the Play **internal** track.
-4. Publish the draft GitHub Release, and promote the build from internal to production in the Play Console.
+3. The Release workflow starts by itself. It builds the full edition's signed AAB and APK and the foss edition's signed APK, uploads the full build's mapping file and source context to Sentry, attaches the commits since the last release to the Sentry release (a failure there doesn't stop the release), publishes a GitHub Release with the files as a **pre-release**, and uploads the full AAB to the Play **internal** track.
+4. Promote the build from internal to production in the Play Console, then edit the GitHub Release and untick *Set as a pre-release* (ticking *Set as the latest release*).
 5. F-Droid picks up the new tag by itself (see [F-Droid](#f-droid)) and builds the foss flavor within a few days.
 
 **Dry run:** Actions → Release → *Run workflow* with `dry_run` checked builds and signs the app and uploads the files as a workflow artifact only: no GitHub Release, no Play upload, no Sentry upload.

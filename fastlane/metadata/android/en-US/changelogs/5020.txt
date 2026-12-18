@@ -1,0 +1,8 @@
+Tabs Lite 5.0.2: fixes and small improvements.
+- Choose a new tab's type: chords, or tabs for guitar, bass or drums
+- Chords are pinned by default in landscape, remembered apart from portrait
+- In landscape, a tapped chord opens beside the tab
+- Chords at the end of a line wrap properly
+- Autoscroll runs at the same speed on every screen
+- Fixed search suggestions, a stuck backup import, and screens losing their state on rotation
+- Every message can be closed with its X

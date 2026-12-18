@@ -26,7 +26,7 @@ jobs:
     # Secrets live in this environment, which requires the maintainer's approval to run.
     environment: release
     permissions:
-      contents: write # create the draft GitHub Release
+      contents: write # create the GitHub Release
     env:
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     steps:
@@ -135,7 +135,7 @@ jobs:
           ignore_missing: true
           disable_telemetry: true
 
-      - name: Create draft GitHub Release
+      - name: Publish GitHub Release as a pre-release
         if: ${{ env.DRY_RUN != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -143,8 +143,9 @@ jobs:
           DIST: ${{ steps.files.outputs.dir }}
         run: |
           if [ -n "$CHANGELOG" ]; then notes=(--notes-file "$CHANGELOG"); else notes=(--generate-notes); fi
+          # A pre-release until the build reaches production on Play, so it isn't marked Latest yet.
           gh release create "$GITHUB_REF_NAME" \
-            --draft \
+            --prerelease \
             --verify-tag \
             --title "$GITHUB_REF_NAME" \
             "${notes[@]}" \
