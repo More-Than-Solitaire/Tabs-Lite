@@ -26,6 +26,10 @@ New code goes in `:shared` (`commonMain`) unless it needs Android or Compose: mo
 - GitHub issues get the **In review** issue status once the fix is on `master`, and are closed (status **Done**) only once it's released to Google Play. So an open issue in **In review** is fixed but not yet released; don't close it when the fix merges. In PR descriptions and commit messages, link the issue with "For #123", never a GitHub closing keyword ("Fixes", "Closes", "Resolves" #123), which closes the issue when the PR merges. Once the PR is merged, set its issue's status to In review and leave the issue open; if it was closed anyway, reopen it. Issue statuses are a GitHub preview with no `gh issue` flag yet, so set it through GraphQL with the In review status ID (`IS_kgAI`; list them with `planningStatuses` on the repository): `gh api graphql -f query='mutation($i:ID!){setIssueStatus(input:{issueId:$i,statusId:"IS_kgAI"}){issue{number}}}' -f i=$(gh issue view 123 --json id -q .id)`. There's no `done` label any more.
 - Don't add `Co-Authored-By` trailers or any other attribution lines (e.g. "Generated with Claude Code") to commit messages, PR descriptions, or issues.
 
+## Comments
+
+Keep code comments to one or two lines. A comment says why the code is the way it is and what breaks if someone changes it (e.g. "Firestore allows at most 30 disjunctions, so fetch in chunks of 15"), never what the code does or how; the code shows that. Leave out a comment that has no why to give.
+
 ## Commands
 
 ```
