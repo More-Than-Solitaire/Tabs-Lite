@@ -62,8 +62,10 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
                     append("  ") // the button's padding
                 }
             } else {
+                // a chord with no character after its tag goes on a space that doesn't break, or the room made
+                // for it would hang off the end of a wrapped line rather than wrap along with the word before it
                 val next = content.getOrNull(index)
-                val under = if (next == null || next == '{') ' ' else next.also { index++ }
+                val under = if (next == null || next == '{') CHORD_PLACEHOLDER else next.also { index++ }
                 chord(name, inline = false) { append(under) }
             }
         }
@@ -71,7 +73,10 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
     }
 
     companion object {
-        /** Transposes the fret numbers in its tablature too */
+        /** The character under a chord that has no character of its own: a space that doesn't break */
+        const val CHORD_PLACEHOLDER = '\u00A0'
+
+        /** Transposes [content]'s chords by [halfSteps] (with flats if [useFlats], else sharps) and its tablature's frets */
         fun transpose(content: String, halfSteps: Int, useFlats: Boolean): String =
             TabMarkupSyntax.CHORD_TAG.replace(TablatureTranspose.transpose(content, halfSteps)) {
                 TabMarkupSyntax.chordTag(Chord.transposeChord(it.groupValues[1], halfSteps, useFlats))

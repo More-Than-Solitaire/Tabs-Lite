@@ -54,6 +54,12 @@ class RoomForChordsTest {
     }
 
     @Test
+    fun chordsAfterTheLastWordGetRoomInTheirSpacesThatDontBreak() {
+        // "sight" then a non-breaking space under each chord with no letter of its own: E7 starts at 50, A7 needs 80
+        assertEquals(mapOf(5 to 20), room("sight\u00A0\u00A0", 0 to "B7", 5 to "E7", 6 to "A7"))
+    }
+
+    @Test
     fun aChordPushedPastItsWordTakesTheWordsAfterItAlong() {
         // Gsus2 ends at 60, so G moves from the space at 20 to 70, and "ya" stays one space after it
         assertEquals(mapOf(2 to 50), room("do ya", 1 to "Gsus2", 2 to "G"))

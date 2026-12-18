@@ -17,8 +17,24 @@ object TabLink {
     fun link(tabId: String): String = LINK_PREFIX + tabId
 
     /**
-     * Links shared by older versions of the app use the plain numeric ID of tabs from
-     * ultimate-guitar.com, which are now stored with a prefix ([Tab.UG_ID_PREFIX]).
+     * The tab ID in a plain tab link (`https://tabslite.com/tab/{tabId}`, also with `www.` or `http`), not yet
+     * [normalized][normalizeTabId]; null for any other link, or one with a query (an invite), which only the deep link handles.
+     */
+    fun tabIdFromLink(uri: String): String? {
+        val path = TAB_LINK_PREFIXES.firstNotNullOfOrNull { prefix -> uri.takeIf { it.startsWith(prefix, ignoreCase = true) }?.substring(prefix.length) }
+            ?: return null
+        val tabId = path.substringBefore('#').removeSuffix("/")
+        return tabId.takeIf { it.isNotEmpty() && it.none { c -> c == '/' || c == '?' } }
+    }
+
+    /** The starts of the links [tabIdFromLink] reads a tab ID from */
+    private val TAB_LINK_PREFIXES = listOf("https://", "http://").flatMap { scheme ->
+        listOf("tabslite.com/tab/", "www.tabslite.com/tab/").map { scheme + it }
+    }
+
+    /**
+     * The tab ID to load for an ID from a link: older app versions shared the plain numeric ID of ultimate-guitar.com
+     * tabs, which are now stored with a prefix ([Tab.UG_ID_PREFIX]).
      */
     fun normalizeTabId(tabId: String): String =
         if (tabId.isNotEmpty() && tabId.all { it.isDigit() }) Tab.UG_ID_PREFIX + tabId else tabId

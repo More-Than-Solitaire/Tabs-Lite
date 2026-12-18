@@ -24,11 +24,11 @@ fun roomForChords(
     for ((i, column) in chordColumns.withIndex()) {
         var x = left(column)
         if (i > 0 && x < right + gap) {
-            val spaceBefore = text.lastIndexOf(' ', startIndex = column - 1)
+            val spaceBefore = text.lastIndexOfAny(SPACES, startIndex = column - 1)
             if (spaceBefore >= chordColumns[i - 1]) {
                 room[spaceBefore] = (room[spaceBefore] ?: 0) + right + gap - x
             } else {
-                val spaceAfter = text.indexOf(' ', startIndex = column)
+                val spaceAfter = text.indexOfAny(SPACES, startIndex = column)
                 if (spaceAfter >= 0 && left(spaceAfter) < right + gap) room[spaceAfter] = right + gap - left(spaceAfter)
             }
             x = right + gap
@@ -36,6 +36,39 @@ fun roomForChords(
         right = x + chordWidths[i]
     }
     return room
+}
+
+/** The spaces room can go in: plain ones, and the ones that don't break under chords with no letter of their own */
+private val SPACES = charArrayOf(' ', '\u00A0')
+
+/**
+ * A line of lyrics as drawn ([text]) with a zero-width break before each space under a chord ([breaksBefore], indices
+ * in the original text), so a chord over a space can wrap to the next line without the word before it.
+ */
+class ChordSpaceBreaks private constructor(val text: String, val breaksBefore: List<Int>) {
+    /** Where the character at [index] in the original text is in [text] */
+    fun shown(index: Int): Int = index + breaksBefore.count { it <= index }
+
+    /** The index in the original text of the character at [shownIndex] in [text] (a break counts as the character after it) */
+    fun original(shownIndex: Int): Int = shownIndex - breaksBefore.withIndex().count { (k, index) -> index + k < shownIndex }
+
+    companion object {
+        /** A zero-width space: somewhere the line may break, which takes no room */
+        const val BREAK = '\u200B'
+        /** What a space under a chord becomes, so the line can't break after it */
+        private const val NO_BREAK_SPACE = '\u00A0'
+
+        /** Puts a break before each space in [text], one line of lyrics, that a chord is over ([chordColumns], indices into [text]) */
+        fun of(text: String, chordColumns: List<Int>): ChordSpaceBreaks {
+            val spaces = chordColumns.filter { text.getOrNull(it) == ' ' }.distinct().sorted()
+            if (spaces.isEmpty()) return ChordSpaceBreaks(text, emptyList())
+            val shown = StringBuilder(text.length + spaces.size)
+            for ((index, char) in text.withIndex()) {
+                if (index in spaces) shown.append(BREAK).append(NO_BREAK_SPACE) else shown.append(char)
+            }
+            return ChordSpaceBreaks(shown.toString(), spaces.toList())
+        }
+    }
 }
 
 /**
