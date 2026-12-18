@@ -11,8 +11,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
+/** Tests of [TabMarkup]'s parsing and serializing, checked against what [TabContent] renders */
 class TabMarkupTest {
 
+    /** Markup mixing inline chords, a section header, lyrics with chords in `[tab]` blocks and tablature */
     private val sample = """
         Intro: {ch:Bb}-{ch:F}-{ch:Gm}-{ch:F}
 
@@ -25,11 +27,7 @@ class TabMarkupTest {
         Outro: {ch:C}
     """.trimIndent()
 
-    /**
-     * What the tab screen actually shows for some content, line by line: line text, whether it's in a `[tab]` block,
-     * and chord annotations (offsets relative to the line). Lines rather than blocks, since [TabMarkup.serialize]
-     * gives each lyric line its own `[tab]` block.
-     */
+    /** Lines rather than blocks, since [TabMarkup.serialize] gives each lyric line its own `[tab]` block */
     private fun rendered(content: String): List<RenderedLine> {
         return TabContent(content.replace("\r\n", "\n")).contentBlocks.flatMap { block ->
             var lineStart = 0
@@ -44,12 +42,12 @@ class TabMarkupTest {
         }
     }
 
-    /** A line the tab screen shows, and whether there's a gap above it */
+    /**
+     * A line [TabContent] renders: its text, whether it's in a `[tab]` block, its chords
+     * with their offsets in the line (inline ones prefixed `{il}`), and whether there's a gap above it
+     */
     private data class RenderedLine(val text: String, val tab: Boolean, val chords: List<Pair<String, Int>>, val gapBefore: Boolean) {
-        /**
-         * A lyric line that shared a block loses its indent when it gets its own, as there's nothing left to line
-         * it up with. Tablature keeps it.
-         */
+        /** A lyric line that shared a block loses its indent when it gets its own, as there's nothing left to line it up with; tablature keeps it */
         fun withoutLyricIndent(): RenderedLine {
             if (TabMarkup.isTablatureLine(text)) return this
             val indent = text.length - text.trimStart().length
@@ -57,17 +55,15 @@ class TabMarkupTest {
         }
     }
 
-    /**
-     * The text and monospace flag of each block the tab screen shows
-     */
+    /** The text and monospace flag of each block [TabContent] makes of [content] */
     private fun monospaceBlocks(content: String): List<Pair<String, Boolean>> {
         return TabContent(content).contentBlocks.map { it.content.text to it.monospace }
     }
 
+    /** Asserts that [content] renders the same once serialized (lyric indents aside), and that serializing it again changes nothing */
     private fun assertRoundTripRendersSame(content: String) {
         val serialized = TabMarkup.serialize(TabMarkup.parse(content))
         assertEquals(rendered(content).map { it.withoutLyricIndent() }, rendered(serialized).map { it.withoutLyricIndent() })
-        // serializing again is stable
         assertEquals(serialized, TabMarkup.serialize(TabMarkup.parse(serialized)))
     }
 
@@ -202,6 +198,7 @@ class TabMarkupTest {
         assertTrue(!ChordLine("[Chorus]", listOf(PlacedChord(0, "C"))).isSectionHeader)
     }
 
+    /** The first string `content` field in [element], searched depth first, or null if there's none */
     private fun findContent(element: JsonElement): String? {
         when (element) {
             is JsonObject -> for ((key, value) in element) {

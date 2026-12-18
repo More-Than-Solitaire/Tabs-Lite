@@ -7,9 +7,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
+/** Tests of [RemotePlaylists] */
 class RemotePlaylistsTest {
+    /** The ID mapping for an account whose Favorites document ID is 32 `f`s */
     private val ids = RemotePlaylists.Ids(favoritesId = "f".repeat(32))
 
+    /** Content of a playlist titled Gig, described as Friday, with [entries] */
     private fun content(vararg entries: PlaylistSync.Entry) = PlaylistSync.Content("Gig", "Friday", entries.toList())
 
     @Test

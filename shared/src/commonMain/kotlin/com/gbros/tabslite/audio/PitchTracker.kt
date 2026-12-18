@@ -5,47 +5,51 @@ import com.gbros.tabslite.data.tuner.TunerMode
 import kotlin.math.abs
 import kotlin.math.floor
 
-/**
- * What the tuner shows for one audio frame
- *
- * @param hz The detected (smoothed) frequency
- * @param targetMidi The note being tuned to
- * @param cents How far the pitch is from [targetMidi]. Positive is sharp.
- * @param stringIndex The index of the target string in the tuning, or null in chromatic mode
- * @param inTune Whether the pitch has stayed close to the target long enough to count as tuned
- */
+/** [cents] from [targetMidi] is positive when sharp; [stringIndex] is null in chromatic mode. */
 data class TunerReading(
+    /** The detected frequency, smoothed, in Hz */
     val hz: Double,
+    /** The MIDI note being tuned to */
     val targetMidi: Int,
+    /** How far the pitch is from [targetMidi], smoothed */
     val cents: Double,
+    /** The index of the target string in the tuning, or null in chromatic mode or without strings */
     val stringIndex: Int?,
+    /** Whether the pitch has stayed close to the target long enough to count as tuned */
     val inTune: Boolean,
 ) {
-    /** Not in tune yet, but within [ALMOST_IN_TUNE_CENTS] of it; the screens show "almost" (iOS mirrors this) */
+    /** The screens show "almost" (iOS mirrors this) */
     val almostInTune: Boolean get() = !inTune && abs(cents) <= ALMOST_IN_TUNE_CENTS
 
     companion object {
+        /** A reading that isn't in tune but is within this many cents of it is almost in tune */
         const val ALMOST_IN_TUNE_CENTS = 5.0
     }
 }
 
 /**
- * Turns raw per-frame pitch detections into a steady reading: drops unclear frames, rejects
- * one-off octave jumps with a short median filter, picks the target note or string with
- * hysteresis so it doesn't flicker between neighbors, and smooths the cents value.
+ * Rejects one-off octave jumps with a short median filter, and picks the target note or string with
+ * hysteresis so it doesn't flicker between neighbors.
  */
 class PitchTracker(
+    /** Detections with a lower [PitchDetector.Result.clarity] are treated as nothing heard */
     private val minClarity: Double = DEFAULT_MIN_CLARITY,
+    /** How long after the last clear detection the reading is dropped, in ms */
     private val holdMs: Long = DEFAULT_HOLD_MS,
+    /** How close to the target, in cents, counts as in tune */
     private val inTuneCents: Double = DEFAULT_IN_TUNE_CENTS,
+    /** How long the pitch must stay that close to count as in tune, in ms */
     private val inTuneHoldMs: Long = DEFAULT_IN_TUNE_HOLD_MS,
 ) {
+    /** The frequency of A4 that notes are measured against, in Hz */
     var a4Hz: Double = Note.DEFAULT_A4_HZ
+    /** Which note to tune to; changing it forgets the current note */
     var mode: TunerMode = TunerMode.Auto
         set(value) {
             if (field != value) reset()
             field = value
         }
+    /** The tuning's notes as MIDI numbers; changing them forgets the current note and [tunedStrings] */
     var strings: List<Int> = emptyList()
         set(value) {
             if (field != value) {
@@ -54,6 +58,7 @@ class PitchTracker(
             }
             field = value
         }
+    /** The index in [strings] of the string to tune in Manual mode */
     var selectedString: Int = 0
         set(value) {
             if (field != value) {
@@ -65,31 +70,35 @@ class PitchTracker(
         }
 
     /**
-     * In Manual mode, whether the note heard may be the last selected string, tuned to the same note
-     * as this one, rather than this one. It can't tune this one until it has stopped, or until the
-     * note is out of tune, as the other string usually is.
+     * In Manual mode, the note heard may be the last selected string, tuned to the same note; it can't
+     * tune this one until it has stopped, or until the note is out of tune.
      */
     private var stillRinging = false
 
+    /** The latest pitches as MIDI numbers, for the median filter */
     private val recentMidi = ArrayDeque<Double>()
+    /** The last reading, shown again (not in tune) through unclear frames; null after a reset */
     private var lastReading: TunerReading? = null
+    /** When the last clear detection was, or null before the first */
     private var lastValidMs: Long? = null
+    /** The MIDI note being tuned to, or null after a reset */
     private var currentTarget: Int? = null
+    /** The index of the string being tuned, or null without one or after a reset */
     private var currentStringIndex: Int? = null
+    /** How far the pitch is from the target, in cents, smoothed */
     private var smoothedCents: Double = 0.0
+    /** When the pitch came within [inTuneCents] of the target, or null if it isn't counted as close */
     private var inTuneSinceMs: Long? = null
+    /** Backs [tunedStrings] */
     private val tuned = mutableSetOf<Int>()
 
     /**
-     * The indices of the strings that have been in tune since [strings] last changed. In Auto mode,
-     * of several strings tuned to the same note (a 12-string's unison courses, or a tuning that
-     * repeats a note), the tracker picks one that isn't tuned yet, so each of them can be tuned.
+     * Since [strings] last changed. In Auto mode, of several strings tuned to the same note, the
+     * tracker picks one that isn't tuned yet, so each of them can be tuned.
      */
     val tunedStrings: Set<Int> get() = tuned
 
-    /**
-     * Forget the current note, e.g. after the tuning or mode changes
-     */
+    /** Forgets the current note, e.g. after the tuning or mode changes */
     fun reset() {
         recentMidi.clear()
         lastReading = null
@@ -98,13 +107,7 @@ class PitchTracker(
         inTuneSinceMs = null
     }
 
-    /**
-     * Process one frame's detection.
-     *
-     * @param result The detected pitch, or null if nothing was detected
-     * @param timeMs A monotonic timestamp for the frame
-     * @return The reading to show, or null if there's nothing to show (silence)
-     */
+    /** [timeMs] is monotonic. Returns null if there's nothing to show (silence). */
     fun process(result: PitchDetector.Result?, timeMs: Long): TunerReading? {
         if (result == null || result.clarity < minClarity) {
             if (isStale(timeMs)) startAfresh()
@@ -168,22 +171,18 @@ class PitchTracker(
         return reading
     }
 
-    /** The last note has stopped */
+    /** Forgets the last note, which has stopped */
     private fun startAfresh() {
         reset()
         stillRinging = false
     }
 
+    /** Whether there's been no clear detection in the last [holdMs] */
     private fun isStale(timeMs: Long): Boolean = lastValidMs.let { it == null || timeMs - it > holdMs }
 
     /**
-     * The string closest to [midi], preferring the current string unless another is clearly closer.
-     *
-     * Several strings can share the nearest note. Of those, the current string is kept until it's
-     * tuned and stops ringing in tune; then one that isn't tuned yet is picked. So once one string
-     * of a pair is tuned, the next pluck of that note (after silence, or out of tune, as the other
-     * string usually is) moves on to the other string. A string that keeps ringing in tune never
-     * marks the other one tuned, since the tuner can't tell two strings on the same note apart.
+     * A string that keeps ringing in tune never marks the other one tuned, since the tuner can't
+     * tell two strings on the same note apart.
      */
     private fun nearestString(midi: Double): Int {
         val bestDistance = strings.minOf { abs(midi - it) }
@@ -201,14 +200,22 @@ class PitchTracker(
     }
 
     companion object {
+        /** The default [minClarity] */
         const val DEFAULT_MIN_CLARITY = 0.85
+        /** The default [holdMs] */
         const val DEFAULT_HOLD_MS = 400L
+        /** The default [inTuneCents] */
         const val DEFAULT_IN_TUNE_CENTS = 3.0
+        /** The default [inTuneHoldMs] */
         const val DEFAULT_IN_TUNE_HOLD_MS = 600L
 
+        /** How many of the latest pitches the median filter takes */
         private const val MEDIAN_SIZE = 5
+        /** How far each detection moves [smoothedCents] towards its value, from 0 to 1 */
         private const val SMOOTHING = 0.35
+        /** In chromatic mode, the note is kept until the pitch is this many semitones from it */
         private const val NOTE_HYSTERESIS = 0.6
+        /** In Auto mode, another string's note must be this many semitones closer to switch to it */
         private const val STRING_HYSTERESIS = 0.5
     }
 }

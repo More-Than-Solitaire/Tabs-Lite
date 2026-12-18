@@ -7,6 +7,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.test.Test
 
+/** Tests of reading an [AccountRepository.Entitlement] from its document */
 class EntitlementTest {
 
     @Test

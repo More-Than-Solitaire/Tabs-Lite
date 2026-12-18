@@ -3,8 +3,11 @@ package com.gbros.tabslite.data.chord
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
+/** Tests of [ChordNotation] */
 class ChordNotationTest {
+    /** [chord] as German notation shows it */
     private fun german(chord: String) = ChordNotation.German.display(chord)
+    /** [chord] as solfège notation shows it */
     private fun solfege(chord: String) = ChordNotation.Solfege.display(chord)
 
     @Test

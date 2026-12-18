@@ -10,13 +10,14 @@ import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random
 
+/** Tests of [ChromaExtractor] */
 class ChromaExtractorTest {
+    /** Sample rate of the synthesized audio, in Hz */
     private val sampleRate = 48000
+    /** Samples in each analyzed window */
     private val size = ChromaExtractor.DEFAULT_WINDOW_SIZE
 
-    /**
-     * Notes with a few harmonics, like a sustained instrument
-     */
+    /** One window of [midiNotes] sounding together, each with a few harmonics, like a sustained instrument */
     private fun tones(midiNotes: List<Int>): FloatArray {
         val harmonics = doubleArrayOf(0.5, 0.3, 0.2, 0.1)
         return FloatArray(size) { i ->
@@ -29,24 +30,24 @@ class ChromaExtractorTest {
         }
     }
 
-    /**
-     * A strummed guitar chord, with each string a Karplus-Strong plucked string started a few ms
-     * after the last, analyzed shortly after the strum
-     */
+    /** One window of [midiNotes] strummed on a [SyntheticGuitar], starting 100 ms after the strum */
     private fun strum(midiNotes: List<Int>): FloatArray {
         val out = FloatArray(size + sampleRate / 10)
         SyntheticGuitar(sampleRate).strum(out, 0, midiNotes)
         return out.copyOfRange(sampleRate / 10, out.size)
     }
 
+    /** The [count] loudest pitch classes in [chroma] (0 is C) */
     private fun topPitchClasses(chroma: DoubleArray, count: Int): Set<Int> =
         chroma.indices.sortedByDescending { chroma[it] }.take(count).toSet()
 
+    /** Which of [chords] matches [chroma] best by [ChordTemplate.match], using each chord's root position voicing */
     private fun bestChord(chroma: DoubleArray, chords: List<String>): String = chords.maxBy { name ->
         val voicing = PianoChord.voicings(name)!!.first { it.inversion == 0 }
         ChordTemplate.match(chroma, ChordTemplate.of(voicing.allKeys.map { it % 12 }.toSet(), voicing.keys.first() % 12, voicing.bassKey?.let { it % 12 }))
     }
 
+    /** Chords for [bestChord] to choose between */
     private val commonChords = listOf("C", "G", "Am", "F", "D", "Em", "E", "A", "Dm", "Bm", "E7", "G7")
 
     @Test

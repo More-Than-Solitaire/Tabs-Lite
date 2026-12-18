@@ -6,6 +6,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
+/** Tests of [autoscrollDelayMs] */
 class AutoscrollDelayTest {
     @Test
     fun theSliderGoesFromSlowestToFastest() {

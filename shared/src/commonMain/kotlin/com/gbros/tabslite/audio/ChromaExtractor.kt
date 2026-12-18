@@ -9,60 +9,59 @@ import kotlin.math.log2
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/**
- * What [ChromaExtractor] hears in one block of audio
- *
- * @param chroma How strongly each pitch class (C = 0 … B = 11) sounds, scaled to unit length. All
- * zeros for silence.
- * @param rms The loudness of the block on a -1..1 scale
- * @param flux How much louder the spectrum got since the previous block. Peaks when a chord is
- * strummed.
- * @param flatness Spectral flatness, from near 0 for clear notes to about 0.5 or more for noise
- * (talking, rustling, fan noise)
- */
-class ChromaFrame(val chroma: DoubleArray, val rms: Double, val flux: Double, val flatness: Double) {
+/** [chroma] is indexed by pitch class (C = 0 … B = 11), scaled to unit length; all zeros for silence. */
+class ChromaFrame(
+    /** How strongly each pitch class sounds */
+    val chroma: DoubleArray,
+    /** The block's RMS level, with samples on a -1..1 scale */
+    val rms: Double,
+    /** How much louder the spectrum got since the previous block, averaged over the bins */
+    val flux: Double,
+    /** Spectral flatness, low for clear notes and high for noise; 1 for silence */
+    val flatness: Double,
+) {
+    /** Whether [chroma] is all zeros, as it is for silence */
     val isSilent: Boolean get() = chroma.all { it == 0.0 }
 }
 
-/**
- * Turns blocks of audio into chroma vectors (the strength of each of the 12 pitch classes), which
- * is what chord following compares against the chords in a tab. Finds the peaks in the spectrum,
- * places each at its interpolated frequency, and adds its log-compressed level to the nearest
- * pitch class.
- *
- * Not thread safe: buffers are reused between calls.
- *
- * @param sampleRate Sample rate of the audio passed to [process]
- * @param windowSize Samples analyzed per call. Must be a power of two.
- * @param minHz Lowest frequency counted (below this, peaks are too close together to place)
- * @param maxHz Highest frequency counted
- * @param minRms Blocks quieter than this are treated as silence
- */
+/** Not thread safe: buffers are reused between calls. [windowSize] must be a power of two. */
 class ChromaExtractor(
+    /** The sample rate of the audio passed to [process], in Hz */
     val sampleRate: Int,
+    /** How many samples each call to [process] analyzes */
     val windowSize: Int = DEFAULT_WINDOW_SIZE,
     minHz: Double = 75.0,
     maxHz: Double = 2200.0,
+    /** Blocks with a lower RMS level than this are treated as silence */
     private val minRms: Double = PitchDetector.DEFAULT_MIN_RMS,
 ) {
+    /** Transforms the windowed block */
     private val fft = Fft(windowSize)
+    /** The real parts the FFT works on */
     private val re = DoubleArray(windowSize)
+    /** The imaginary parts the FFT works on */
     private val im = DoubleArray(windowSize)
+    /** The Hann window applied to each block before the FFT */
     private val hann = DoubleArray(windowSize) { 0.5 - 0.5 * cos(2 * PI * it / windowSize) }
 
     /** FFT magnitude of a full-scale sine with this window, so levels are on a 0..1 scale */
     private val fullScale = hann.sum() / 2
+    /** The lowest FFT bin counted */
     private val minBin = maxOf(2, (minHz * windowSize / sampleRate).toInt())
+    /** The highest FFT bin counted */
     private val maxBin = minOf(windowSize / 2 - 2, (maxHz * windowSize / sampleRate).toInt() + 1)
+    /** Each bin's log-compressed magnitude in this block */
     private val level = DoubleArray(maxBin + 2)
+    /** [level] in the previous block, for the flux; zeros after silence */
     private val previousLevel = DoubleArray(maxBin + 2)
+    /** The frequencies of this block's spectral peaks, interpolated between bins, in Hz */
     private val peakHz = DoubleArray(MAX_PEAKS)
+    /** How far each of this block's peaks rises above the noise floor */
     private val peakLevel = DoubleArray(MAX_PEAKS)
+    /** How many of [peakHz] and [peakLevel] this block filled */
     private var peakCount = 0
 
-    /**
-     * Analyze the [windowSize] samples starting at [offset]
-     */
+    /** Analyzes the [windowSize] samples of [samples] starting at [offset] */
     fun process(samples: FloatArray, offset: Int = 0): ChromaFrame {
         require(samples.size - offset >= windowSize) { "Need $windowSize samples, got ${samples.size - offset}" }
 
@@ -84,7 +83,6 @@ class ChromaExtractor(
 
         fft.transform(re, im)
 
-        // log-compressed level of each bin, and the spectral flux since the last block
         var loudest = 0.0
         var flux = 0.0
         var sumMagnitude = 0.0
@@ -96,7 +94,6 @@ class ChromaExtractor(
             sumMagnitude += magnitude
             sumLogMagnitude += ln(magnitude + 1e-12)
         }
-        // geometric mean over arithmetic mean
         val binCount = maxBin - minBin + 3
         val flatness = if (sumMagnitude > 0) exp(sumLogMagnitude / binCount) / (sumMagnitude / binCount) else 1.0
         for (k in minBin..maxBin) {
@@ -106,13 +103,11 @@ class ChromaExtractor(
         }
         flux /= (maxBin - minBin + 1)
 
-        // find the spectral peaks, lowest first
         val floor = ln(1 + COMPRESSION * loudest * PEAK_FLOOR)
         peakCount = 0
         for (k in minBin..maxBin) {
             val y = level[k]
             if (y <= floor || y <= level[k - 1] || y < level[k + 1]) continue
-            // parabolic interpolation of the peak's true position between bins
             val a = level[k - 1]
             val c = level[k + 1]
             val denominator = a - 2 * y + c
@@ -124,7 +119,6 @@ class ChromaExtractor(
             }
         }
 
-        // add each peak to its pitch class
         val chroma = DoubleArray(12)
         for (p in 0 until peakCount) {
             val hz = peakHz[p]
@@ -143,10 +137,8 @@ class ChromaExtractor(
     }
 
     /**
-     * Whether peak [p] is probably the 3rd, 5th or 6th harmonic of a lower, louder peak. Those
-     * harmonics land on a different pitch class (a fifth or a major third up), so counting them in
-     * full makes an E minor chord look like E major. Octave harmonics land on the same pitch class,
-     * so they're left alone.
+     * The 3rd, 5th and 6th harmonics land on a different pitch class (a fifth or a major third up),
+     * so counting them in full makes an E minor chord look like E major.
      */
     private fun isOvertone(p: Int): Boolean {
         for (q in 0 until p) {
@@ -160,17 +152,20 @@ class ChromaExtractor(
     }
 
     companion object {
+        /** At most this many spectral peaks are counted per block */
         private const val MAX_PEAKS = 256
+        /** The harmonics checked for, each landing on a different pitch class from its fundamental */
         private val OVERTONES = doubleArrayOf(3.0, 5.0, 6.0)
+        /** How far a frequency ratio may be from a harmonic, as a fraction of it, and still count as that harmonic */
         private const val OVERTONE_TOLERANCE = 0.025
 
         /** How much a peak that's probably an overtone counts towards its pitch class */
         private const val OVERTONE_WEIGHT = 0.25
 
-        /** About 170 ms at 48 kHz: enough to separate notes a semitone apart from about 80 Hz up */
+        /** About 170 ms at 48 kHz */
         const val DEFAULT_WINDOW_SIZE = 8192
 
-        /** How much quiet peaks are boosted relative to loud ones */
+        /** Each level is ln(1 + COMPRESSION × magnitude): higher boosts quiet peaks more relative to loud ones */
         private const val COMPRESSION = 10.0
 
         /** Peaks quieter than this fraction of the loudest one are ignored as noise */

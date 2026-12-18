@@ -3,8 +3,11 @@ package com.gbros.tabslite.ui.tab
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** Tests of [ChordSpaceBreaks] */
 class ChordSpaceBreaksTest {
+    /** A space that doesn't break */
     private val nbsp = '\u00A0'
+    /** The zero-width break [ChordSpaceBreaks] adds */
     private val zw = ChordSpaceBreaks.BREAK
 
     @Test

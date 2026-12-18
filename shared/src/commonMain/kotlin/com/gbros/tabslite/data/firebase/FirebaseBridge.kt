@@ -6,241 +6,194 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-// Firestore and Cloud Functions as plain callbacks, for platforms that reach Firebase through an SDK
-// written in another language, or to keep the queries in one place. The Android app implements these over
-// the Firebase Android SDK (app/src/full/java/com/gbros/tabslite/platform/FirebaseBridges.kt) and the iOS app in Swift over the Firebase iOS SDK
-// (ios/TabsLite/Platform/FirebaseBridges.swift), and the Kotlin code that uses them
-// (BridgedTabsBackend, ...) runs the same queries on both. Swift can't implement Kotlin `suspend` functions or `Flow`s,
-// so everything here is a
-// callback; the suspend functions below wrap them.
-//
-// Values are plain: strings, booleans, Longs (integers), Doubles, lists and maps, and null. Times
-// Firestore returns (timestamps) arrive as epoch milliseconds, as the Android app's
-// `FirestoreValues.toPlain` gives them. Values written may also be a [FirestoreFieldValue].
+// Swift can't implement Kotlin `suspend` functions or `Flow`s, so everything here is a callback; the
+// suspend functions below wrap them. Timestamps Firestore returns arrive as epoch milliseconds.
 
-/**
- * A query filter, as Firestore's `Filter`
- */
+/** A query filter, as Firestore's `Filter` */
 sealed class FirestoreFilter {
+    /** The field equals [value] */
     data class EqualTo(val field: String, val value: Any) : FirestoreFilter()
 
-    /** The field is one of [values] (Firestore's `in`) */
+    /** Firestore's `in` */
     data class InArray(val field: String, val values: List<Any>) : FirestoreFilter()
 
+    /** The list in the field contains [value] (Firestore's `array-contains`) */
     data class ArrayContains(val field: String, val value: Any) : FirestoreFilter()
 
-    /** The field is more than [value], which may be a [FirestoreFieldValue.Timestamp] */
+    /** [value] may be a [FirestoreFieldValue.Timestamp] */
     data class GreaterThan(val field: String, val value: Any) : FirestoreFilter()
 
+    /** Every one of [filters] matches */
     data class And(val filters: List<FirestoreFilter>) : FirestoreFilter()
 
+    /** At least one of [filters] matches */
     data class Or(val filters: List<FirestoreFilter>) : FirestoreFilter()
 }
 
-/**
- * The documents of [collectionPath] that match [filter] (all of them if null), at most [limit] of
- * them if it's more than 0
- */
+/** A null [filter] matches every document; [limit] applies only if it's more than 0 */
 data class FirestoreQuery(val collectionPath: String, val filter: FirestoreFilter?, val limit: Int = 0)
 
-/**
- * A value that's worked out by the server when it's written, as Firestore's `FieldValue`
- */
+/** A value written specially: one of Firestore's `FieldValue`s, or a [Timestamp] */
 sealed class FirestoreFieldValue {
-    /** The server's time */
+    /** The server's time (Firestore's `FieldValue.serverTimestamp()`) */
     data object ServerTimestamp : FirestoreFieldValue()
 
-    /** Removes the field */
+    /** Removes the field (Firestore's `FieldValue.delete()`) */
     data object Delete : FirestoreFieldValue()
 
-    /** Adds [values] to the list in the field, if they aren't in it yet */
+    /** Firestore's `FieldValue.arrayUnion` of [values] */
     data class ArrayUnion(val values: List<Any>) : FirestoreFieldValue()
 
-    /** Removes [values] from the list in the field */
+    /** Firestore's `FieldValue.arrayRemove` of [values] */
     data class ArrayRemove(val values: List<Any>) : FirestoreFieldValue()
 
-    /** A Firestore timestamp at [epochMillis] (read back as epoch milliseconds) */
+    /** Read back as epoch milliseconds */
     data class Timestamp(val epochMillis: Long) : FirestoreFieldValue()
 }
 
-/**
- * One write of a batch ([FirestoreBridge.commitBatch]), applied together with the others or not at all
- */
+/** One write of a batch ([FirestoreBridge.commitBatch]) */
 sealed class FirestoreWrite {
+    /** Writes [fields] to the document at [path], replacing it, or merging them into it if [merge] */
     data class Set(val path: String, val fields: Map<String, Any?>, val merge: Boolean) : FirestoreWrite()
 
+    /** Changes [fields] of the existing document at [path] */
     data class Update(val path: String, val fields: Map<String, Any?>) : FirestoreWrite()
 
+    /** Deletes the document at [path] */
     data class Delete(val path: String) : FirestoreWrite()
 }
 
-/**
- * One document
- *
- * @property id The document ID (the last part of its path)
- */
+/** [id] is the last part of the document's path */
 data class FirestoreDocument(val id: String, val fields: Map<String, Any?>)
 
-/**
- * A query's documents
- *
- * @property isFromCache Whether they came from the device's cache rather than the server
- */
+/** A query's documents; [isFromCache] if they came from the device's cache rather than the server */
 data class FirestoreQuerySnapshot(val documents: List<FirestoreDocument>, val isFromCache: Boolean)
 
-/**
- * A failure reported by Firestore or Functions
- *
- * @property code The error code's name, as the Android SDKs name them: `UNAVAILABLE` (offline),
- * `PERMISSION_DENIED`, `NOT_FOUND`, `ALREADY_EXISTS`, ...
- */
+/** [code] is the error code's name as the Android SDKs name them, e.g. `UNAVAILABLE` (offline) or `PERMISSION_DENIED` */
 data class FirebaseBridgeError(val code: String, val message: String)
 
-/**
- * [FirebaseBridgeError] as an exception
- */
+/** [FirebaseBridgeError] as an exception; [code] is as in [FirebaseBridgeError.code] */
 class FirebaseBridgeException(val code: String, message: String) : Exception(message) {
+    /** Whether the server couldn't be reached */
     val isUnavailable: Boolean get() = code == UNAVAILABLE
 
-    /**
-     * Whether the request itself was refused (by the rules, or as a query Firestore can't run), so
-     * sending it again would fail the same way, unlike a timeout or a server error
-     */
+    /** Refused by the rules, or as a query Firestore can't run, so sending it again would fail the same way */
     val isRefused: Boolean get() = code == PERMISSION_DENIED || code == INVALID_ARGUMENT || code == FAILED_PRECONDITION
 
     companion object {
+        /** The [code] when the server couldn't be reached (offline) */
         const val UNAVAILABLE = "UNAVAILABLE"
+        /** The [code] when the rules refuse a request */
         const val PERMISSION_DENIED = "PERMISSION_DENIED"
+        /** The `NOT_FOUND` error [code] */
         const val NOT_FOUND = "NOT_FOUND"
+        /** The `INVALID_ARGUMENT` error [code] */
         const val INVALID_ARGUMENT = "INVALID_ARGUMENT"
+        /** The `FAILED_PRECONDITION` error [code] */
         const val FAILED_PRECONDITION = "FAILED_PRECONDITION"
     }
 }
 
+/** Receives one document read, or each change of a listened-to document */
 interface FirestoreDocumentCallback {
-    /**
-     * @param document The document, or null if it doesn't exist
-     */
+    /** [document] is null if it doesn't exist */
     fun onDocument(document: FirestoreDocument?)
 
+    /** Called if the read fails, or the listener stops with an error */
     fun onError(error: FirebaseBridgeError)
 }
 
+/** Receives one query's documents, or each change of a listened-to query */
 interface FirestoreQueryCallback {
+    /** Called with the query's documents */
     fun onSnapshot(snapshot: FirestoreQuerySnapshot)
 
+    /** Called if the query fails, or the listener stops with an error */
     fun onError(error: FirebaseBridgeError)
 }
 
+/** Told when a write is done */
 interface FirestoreWriteCallback {
+    /** Called once the server accepts the write */
     fun onDone()
 
+    /** Called if the write fails */
     fun onError(error: FirebaseBridgeError)
 }
 
-/**
- * Stops a listener from [FirestoreBridge.listenDocument] or [FirestoreBridge.listenQuery]
- */
+/** A listener from [FirestoreBridge.listenDocument] or [FirestoreBridge.listenQuery] */
 interface FirestoreListener {
+    /** Stops the listener */
     fun remove()
 }
 
-/**
- * The work of a one-document transaction ([FirestoreBridge.runTransaction])
- */
+/** The work of a one-document transaction ([FirestoreBridge.runTransaction]) */
 interface FirestoreTransactionUpdate {
-    /**
-     * Decide what to write, given the document as the transaction read it (null if it doesn't
-     * exist). Called on a background thread, maybe more than once if the transaction is retried.
-     */
+    /** [current] is null if it doesn't exist. Called on a background thread, maybe more than once if the transaction is retried. */
     fun update(current: FirestoreDocument?): FirestoreTransactionWrite
 }
 
-/**
- * @property merge Fields to merge into the document, or null to write nothing
- * @property result What the transaction returns
- */
+/** A null [merge] writes nothing */
 data class FirestoreTransactionWrite(val merge: Map<String, Any?>?, val result: String)
 
+/** Told how a transaction ended */
 interface FirestoreTransactionCallback {
+    /** Called with [FirestoreTransactionWrite.result] once the transaction is committed */
     fun onResult(result: String)
 
+    /** Called if the transaction fails */
     fun onError(error: FirebaseBridgeError)
 }
 
-/**
- * Firestore, through the platform's SDK. Paths are slash-separated, like `tabs/123`.
- */
+/** Paths are slash-separated, like `tabs/123`. */
 interface FirestoreBridge {
-    /**
-     * A new random document ID in [collectionPath]
-     */
+    /** A new random document ID in [collectionPath] */
     fun autoId(collectionPath: String): String
 
-    /**
-     * @param serverOnly ask the server only (Firestore's `Source.SERVER`); otherwise Firestore falls
-     * back to its cache when offline
-     */
+    /** Unless [serverOnly], Firestore falls back to its cache when offline */
     fun getDocument(path: String, serverOnly: Boolean, callback: FirestoreDocumentCallback)
 
+    /** Reads the documents [query] finds; unless [serverOnly], Firestore falls back to its cache when offline */
     fun getQuery(query: FirestoreQuery, serverOnly: Boolean, callback: FirestoreQueryCallback)
 
-    /**
-     * Write [fields] to the document, replacing it, or merging them into it if [merge]. The write is
-     * applied to the local cache at once; [callback] is called once the server accepts or refuses it.
-     */
+    /** The write is applied to the local cache at once; [callback] is called once the server accepts or refuses it. */
     fun setDocument(path: String, fields: Map<String, Any?>, merge: Boolean, callback: FirestoreWriteCallback)
 
-    /**
-     * Change [fields] of the existing document
-     */
+    /** Changes [fields] of the existing document at [path] */
     fun updateDocument(path: String, fields: Map<String, Any?>, callback: FirestoreWriteCallback)
 
+    /** Deletes the document at [path] */
     fun deleteDocument(path: String, callback: FirestoreWriteCallback)
 
-    /**
-     * Apply [writes] in one batch: all of them or none
-     */
+    /** All of them or none */
     fun commitBatch(writes: List<FirestoreWrite>, callback: FirestoreWriteCallback)
 
-    /**
-     * Call [callback] with the document now and whenever it changes, until the listener is removed
-     */
+    /** Calls [callback] with the document now and whenever it changes, until the listener is removed */
     fun listenDocument(path: String, callback: FirestoreDocumentCallback): FirestoreListener
 
-    /**
-     * Call [callback] with the query's documents now and whenever they change, until the listener
-     * is removed
-     *
-     * @param includeMetadataChanges also call it when only [FirestoreQuerySnapshot.isFromCache]
-     * changes
-     */
+    /** [includeMetadataChanges] also calls it when only [FirestoreQuerySnapshot.isFromCache] changes */
     fun listenQuery(query: FirestoreQuery, includeMetadataChanges: Boolean, callback: FirestoreQueryCallback): FirestoreListener
 
-    /**
-     * Read the document at [path] and maybe merge fields into it, in one transaction
-     */
+    /** Reads the document at [path] and maybe merges fields into it, in one transaction */
     fun runTransaction(path: String, update: FirestoreTransactionUpdate, callback: FirestoreTransactionCallback)
 }
 
+/** Receives the result of a Cloud Functions call */
 interface FunctionsCallback {
-    /**
-     * @param data What the function returned: plain values, as for Firestore
-     */
+    /** Called with what the function returned */
     fun onResult(data: Any?)
 
+    /** Called if the call fails */
     fun onError(error: FirebaseBridgeError)
 }
 
-/**
- * Cloud Functions callables, through the platform's SDK
- */
+/** Cloud Functions callables, through the platform's SDK */
 interface FunctionsBridge {
+    /** Calls the callable function [name] with [data] */
     fun call(name: String, data: Map<String, Any?>?, callback: FunctionsCallback)
 }
 
-//#region suspend wrappers
-
+/** The document at [path], or null if it doesn't exist; throws [FirebaseBridgeException] on failure */
 internal suspend fun FirestoreBridge.get(path: String, serverOnly: Boolean = false): FirestoreDocument? =
     suspendCancellableCoroutine { continuation ->
         getDocument(path, serverOnly, object : FirestoreDocumentCallback {
@@ -250,6 +203,7 @@ internal suspend fun FirestoreBridge.get(path: String, serverOnly: Boolean = fal
         })
     }
 
+/** The documents [query] finds; throws [FirebaseBridgeException] on failure */
 internal suspend fun FirestoreBridge.get(query: FirestoreQuery, serverOnly: Boolean = false): FirestoreQuerySnapshot =
     suspendCancellableCoroutine { continuation ->
         getQuery(query, serverOnly, object : FirestoreQueryCallback {
@@ -259,26 +213,31 @@ internal suspend fun FirestoreBridge.get(query: FirestoreQuery, serverOnly: Bool
         })
     }
 
+/** [FirestoreBridge.setDocument], returning once the server accepts it */
 internal suspend fun FirestoreBridge.set(path: String, fields: Map<String, Any?>, merge: Boolean = false) =
     suspendCancellableCoroutine { continuation ->
         setDocument(path, fields, merge, continuation.writeCallback())
     }
 
+/** [FirestoreBridge.updateDocument], returning once the server accepts it */
 internal suspend fun FirestoreBridge.update(path: String, fields: Map<String, Any?>) =
     suspendCancellableCoroutine { continuation ->
         updateDocument(path, fields, continuation.writeCallback())
     }
 
+/** [FirestoreBridge.deleteDocument], returning once the server accepts it */
 internal suspend fun FirestoreBridge.delete(path: String) =
     suspendCancellableCoroutine { continuation ->
         deleteDocument(path, continuation.writeCallback())
     }
 
+/** [FirestoreBridge.commitBatch] of [writes], returning once the server accepts it */
 internal suspend fun FirestoreBridge.batch(vararg writes: FirestoreWrite) =
     suspendCancellableCoroutine { continuation ->
         commitBatch(writes.toList(), continuation.writeCallback())
     }
 
+/** [FirestoreBridge.runTransaction], returning the [FirestoreTransactionWrite.result] that [update] gave */
 internal suspend fun FirestoreBridge.transaction(path: String, update: (FirestoreDocument?) -> FirestoreTransactionWrite): String =
     suspendCancellableCoroutine { continuation ->
         runTransaction(
@@ -294,6 +253,7 @@ internal suspend fun FirestoreBridge.transaction(path: String, update: (Firestor
         )
     }
 
+/** What the callable function [name] returned; throws [FirebaseBridgeException] on failure */
 internal suspend fun FunctionsBridge.call(name: String, data: Map<String, Any?>?): Any? =
     suspendCancellableCoroutine { continuation ->
         call(name, data, object : FunctionsCallback {
@@ -303,19 +263,17 @@ internal suspend fun FunctionsBridge.call(name: String, data: Map<String, Any?>?
         })
     }
 
+/** A write callback that resumes this continuation */
 private fun kotlinx.coroutines.CancellableContinuation<Unit>.writeCallback() = object : FirestoreWriteCallback {
     override fun onDone() = resume(Unit)
 
     override fun onError(error: FirebaseBridgeError) = resumeWithException(error.toException())
 }
 
+/** This error as a [FirebaseBridgeException] */
 private fun FirebaseBridgeError.toException() = FirebaseBridgeException(code, message)
 
-/**
- * Run a request whose failures the caller tells apart: turns the rules refusing it into
- * [AccessDeniedException], and the server being out of reach into [TabsBackend.NoInternetException],
- * (what Android's Firebase SDK exceptions are named after)
- */
+/** For a request whose failures the caller tells apart: refused by the rules, or the server out of reach */
 internal suspend fun <T> firestoreCall(request: suspend () -> T): T = try {
     request()
 } catch (ex: FirebaseBridgeException) {
@@ -325,5 +283,3 @@ internal suspend fun <T> firestoreCall(request: suspend () -> T): T = try {
         else -> ex
     }
 }
-
-//#endregion

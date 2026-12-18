@@ -5,8 +5,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
+/** Tests of [TabStaff] */
 class TabStaffTest {
 
+    /** The top three strings of a staff, with a few frets on them */
     private val staff = listOf(
         "e|-----0-----|",
         "B|---1---1---|",

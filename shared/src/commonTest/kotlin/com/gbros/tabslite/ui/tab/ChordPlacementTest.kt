@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.tab
 import kotlin.test.assertContentEquals
 import kotlin.test.Test
 
+/** Tests of [placeChords] */
 class ChordPlacementTest {
     @Test
     fun chordsThatFitStayOverTheirLetters() {

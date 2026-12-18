@@ -18,57 +18,54 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-// Accounts over the platform's Firebase SDK, for the iOS app: the counterparts of the Android app's
-// FirebaseAccountAuth, CredentialManagerGoogleSignIn, FirestoreEntitlementSource and
-// FirebaseAccountFunctions (app/src/full/java/.../platform/).
-
+/** Told when the signed-in user changes */
 interface AuthStateListener {
+    /** Called with the newly signed-in user, or null once nobody is */
     fun onUserChanged(user: AccountUser?)
 }
 
+/** Told how an [AuthBridge] request ended */
 interface AuthCallback {
+    /** Called when the request succeeded */
     fun onDone()
 
+    /** Called if the request failed */
     fun onError(error: FirebaseBridgeError)
 }
 
-/**
- * Firebase Auth, through the platform's SDK
- */
+/** Firebase Auth, through the platform's SDK */
 interface AuthBridge {
-    /**
-     * The signed in user right now, or null
-     */
+    /** The user signed in now, or null if nobody is */
     fun signedInUser(): AccountUser?
 
-    /**
-     * Call [listener] whenever the signed in user changes, for as long as the app runs
-     */
+    /** For as long as the app runs */
     fun listen(listener: AuthStateListener)
 
+    /** Signs in with a Google ID token */
     fun signInWithGoogle(idToken: String, callback: AuthCallback)
 
+    /** Signs in with an Apple ID token and the nonce its request was made with */
     fun signInWithApple(idToken: String, rawNonce: String, callback: AuthCallback)
 
-    /**
-     * Email a sign-in link that opens in the app, continuing to [continueUrl] elsewhere
-     */
+    /** The link opens in the app, continuing to [continueUrl] elsewhere */
     fun sendSignInLinkToEmail(email: String, continueUrl: String, callback: AuthCallback)
 
+    /** Whether [link] is a sign-in link from [sendSignInLinkToEmail] */
     fun isSignInWithEmailLink(link: String): Boolean
 
+    /** Signs in as [email] with the sign-in [link] it was sent */
     fun signInWithEmailLink(email: String, link: String, callback: AuthCallback)
 
+    /** Signs the user out */
     fun signOut()
 }
 
 /** Firebase Auth's codes for a sign-in link that has expired, and for one that's used or broken, as the iOS bridge names them */
 private val LINK_UNUSABLE_CODES = setOf("AUTH_17029", "AUTH_17030")
 
-/**
- * [AccountAuth] over [AuthBridge]
- */
+/** [AccountAuth] over [AuthBridge] */
 class BridgedAccountAuth(private val bridge: AuthBridge) : AccountAuth {
+    /** The signed-in user, kept up to date by the bridge's listener */
     private val user = MutableStateFlow(bridge.signedInUser())
 
     init {
@@ -99,6 +96,7 @@ class BridgedAccountAuth(private val bridge: AuthBridge) : AccountAuth {
 
     override fun signOut() = bridge.signOut()
 
+    /** Runs [start] with a callback, returning once it succeeds; throws [FirebaseBridgeException] if it fails */
     private suspend fun await(start: (AuthCallback) -> Unit) = suspendCancellableCoroutine { continuation ->
         start(
             object : AuthCallback {
@@ -110,31 +108,31 @@ class BridgedAccountAuth(private val bridge: AuthBridge) : AccountAuth {
     }
 }
 
+/** Told how a Google sign-in ended */
 interface GoogleSignInCallback {
+    /** Called with the Google ID token once the user signed in */
     fun onToken(idToken: String)
 
-    /** The user closed the sign-in sheet */
+    /** Called if the user closed the sign-in sheet */
     fun onCancelled()
 
+    /** Called if the sign-in failed */
     fun onError(error: FirebaseBridgeError)
 }
 
-/**
- * Google's sign-in sheet, through the platform's SDK (GoogleSignIn-iOS)
- */
+/** Google's sign-in sheet, through the platform's SDK */
 interface GoogleSignInBridge {
-    /** Whether Google sign-in is set up in this build (it needs an OAuth client ID) */
+    /** Google sign-in needs an OAuth client ID, which a build may not have */
     val isAvailable: Boolean
 
+    /** Shows the sign-in sheet */
     fun signIn(callback: GoogleSignInCallback)
 
+    /** Signs out of Google, for [GoogleSignIn.clearCredentials] */
     fun signOut()
 }
 
-/**
- * [GoogleSignIn] over [GoogleSignInBridge]. The bridge shows its sheet over the app's own window, so
- * the [UiHost] isn't used.
- */
+/** The bridge shows its sheet over the app's own window, so the [UiHost] isn't used. */
 class BridgedGoogleSignIn(private val bridge: GoogleSignInBridge) : GoogleSignIn {
     override val isAvailable: Boolean get() = bridge.isAvailable
 
@@ -153,15 +151,10 @@ class BridgedGoogleSignIn(private val bridge: GoogleSignInBridge) : GoogleSignIn
     override suspend fun clearCredentials() = bridge.signOut()
 }
 
-/**
- * The platform has no window object to pass as a [UiHost]: its bridges find their own
- */
+/** The platform has no window object to pass as a [UiHost]: its bridges find their own */
 object NoUiHost : UiHost
 
-/**
- * [EntitlementSource] over [FirestoreBridge]: listens to `entitlements/{uid}`, which Firestore caches
- * so Pro keeps working offline
- */
+/** Listens to `entitlements/{uid}`, which Firestore caches so Pro keeps working offline */
 class BridgedEntitlementSource(private val firestore: FirestoreBridge) : EntitlementSource {
     override fun observe(uid: String): Flow<EntitlementSource.Update> = callbackFlow {
         val listener = firestore.listenDocument(
@@ -181,9 +174,7 @@ class BridgedEntitlementSource(private val firestore: FirestoreBridge) : Entitle
     }
 }
 
-/**
- * [AccountFunctions] over [FunctionsBridge]
- */
+/** [AccountFunctions] over [FunctionsBridge] */
 class BridgedAccountFunctions(private val functions: FunctionsBridge) : AccountFunctions {
     override suspend fun linkPlayPurchase(purchaseToken: String, productId: String) {
         call("linkPlayPurchase", mapOf("purchaseToken" to purchaseToken, "productId" to productId))
@@ -197,6 +188,7 @@ class BridgedAccountFunctions(private val functions: FunctionsBridge) : AccountF
         call("deleteAccount", null)
     }
 
+    /** What the callable function [name] returned; throws [AccountFunctions.FunctionException] if it fails */
     private suspend fun call(name: String, data: Map<String, Any?>?): Any? = try {
         functions.call(name, data)
     } catch (ex: FirebaseBridgeException) {

@@ -1,11 +1,8 @@
 package com.gbros.tabslite.ui.common
 
 /**
- * What a ViewModel tells the user, in a [UserMessage] or a [com.gbros.tabslite.LoadingState.Error]. It holds no
- * platform types: each platform's UI turns it into text. On Android, [stringRes] gives the string resource named
- * [key], so Crowdin's translations still apply; other platforms can look the text up by [key].
- *
- * @param key The name of the message's Android string resource
+ * [key] is the name of the message's Android string resource, so Crowdin's translations still apply;
+ * other platforms can look the text up by it.
  */
 enum class Message(val key: String) {
     ChordFollowMicrophoneError("message_chord_follow_microphone_error"),

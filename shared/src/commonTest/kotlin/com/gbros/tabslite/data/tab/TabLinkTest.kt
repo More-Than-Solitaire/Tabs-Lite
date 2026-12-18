@@ -4,6 +4,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.Test
 
+/** Tests of [TabLink] */
 class TabLinkTest {
     @Test
     fun linkUsesTheWebsiteTabPath() {

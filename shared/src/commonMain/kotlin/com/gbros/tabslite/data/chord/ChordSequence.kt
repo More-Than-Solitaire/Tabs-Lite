@@ -6,63 +6,53 @@ import com.gbros.tabslite.data.tab.TabMarkupSyntax
 import com.gbros.tabslite.data.tab.TabText
 
 /**
- * One chord in a tab, in the order it's played
- *
- * @param index This chord's position in [ChordSequence.events]
- * @param blockIndex The index of the [TabContentBlock] the chord is in
- * @param charOffset The offset in that block's text of the character the chord is attached to
- * @param name The chord name as shown (already transposed)
- * @param root The pitch class of the chord's root (C = 0)
- * @param bass The pitch class of the bass note for slash chords (the B in G/B), or null
- * @param pitchClasses Every pitch class in the chord, including the bass note
+ * [name] is as shown (already transposed); [root], [bass] (null unless a slash chord) and
+ * [pitchClasses] (which include the bass) are pitch classes, C = 0.
  */
 data class ChordEvent(
+    /** This chord's position in [ChordSequence.events] */
     val index: Int,
+    /** The index of the block the chord is in */
     val blockIndex: Int,
+    /** The offset in that block's text of the character the chord is attached to */
     val charOffset: Int,
+    /** The chord's name, trimmed */
     val name: String,
+    /** The pitch class of the chord's root */
     val root: Int,
+    /** The pitch class of a slash chord's bass note, or null */
     val bass: Int?,
+    /** Every pitch class in the chord */
     val pitchClasses: Set<Int>,
 )
 
 /**
- * The chords of a tab in playing order, for following along while someone plays. Chords whose
- * names can't be understood (e.g. N.C.) are left out.
- *
- * @param events The chords in order
- * @param sectionStarts Indexes into [events] of the first chord after each section header (e.g.
- * `[Chorus]`), where a player is likely to jump back to for a repeat
+ * Chords whose names can't be understood (e.g. N.C.) are left out. [sectionStarts] index [events]
+ * at the first chord after each section header, where a player is likely to jump back to for a repeat.
  */
 class ChordSequence(
+    /** The chords in the order they appear in the tab */
     val events: List<ChordEvent>,
+    /** Indexes into [events] of the first chord after each section header */
     val sectionStarts: List<Int>,
 ) {
-    /**
-     * The distinct chords in the sequence, by name
-     */
+    /** The first chord of each name, in order */
     val distinctChords: List<ChordEvent> = events.distinctBy { it.name }
 
-    /**
-     * The chord being played at character [charOffset] of the block at [blockIndex]: the last one before it in the
-     * block, or else the next one in the tab. Null if there are no more chords.
-     */
+    /** The last chord at or before [charOffset] in the block, or else the next one in the tab; null if there are no more. */
     fun eventAt(blockIndex: Int, charOffset: Int): ChordEvent? =
         events.lastOrNull { it.blockIndex == blockIndex && it.charOffset <= charOffset }
             ?: events.firstOrNull { it.blockIndex >= blockIndex }
 
     companion object {
 
+        /** A sequence with no chords */
         val EMPTY = ChordSequence(emptyList(), emptyList())
 
-        /**
-         * Build the chord sequence from a tab's content blocks
-         */
+        /** The chord sequence of a tab's content blocks */
         fun from(blocks: List<TabContentBlock>): ChordSequence = fromText(blocks.map { it.content })
 
-        /**
-         * Build the chord sequence from each block's text
-         */
+        /** The chord sequence of each block's text, in block order */
         fun fromText(blocks: List<TabText>): ChordSequence {
             val events = mutableListOf<ChordEvent>()
             val sectionStarts = mutableListOf<Int>()

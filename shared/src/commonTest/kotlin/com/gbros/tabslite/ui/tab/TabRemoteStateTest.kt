@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.tab
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** Tests of [scrollProgress] and [itemForProgress] */
 class TabRemoteStateTest {
     @Test
     fun progressRunsFromTopToBottom() {

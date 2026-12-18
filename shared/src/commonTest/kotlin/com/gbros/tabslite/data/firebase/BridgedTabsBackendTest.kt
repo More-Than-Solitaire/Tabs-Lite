@@ -17,11 +17,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-/**
- * The full edition's backend sends the queries and writes the Android app always has
- */
+/** Tests of [BridgedTabsBackend] over fake Firestore and functions bridges */
 class BridgedTabsBackendTest {
+    /** The fake Firestore under [backend] */
     private val firestore = FakeFirestoreBridge()
+    /** A functions bridge that records each call's name and data and answers every call with the same rating */
     private val functions = object : FunctionsBridge {
         val calls = mutableListOf<Pair<String, Map<String, Any?>?>>()
 
@@ -30,9 +30,12 @@ class BridgedTabsBackendTest {
             callback.onResult(mapOf("rating" to 4.5, "votes" to 2L, "stars" to 5L))
         }
     }
+    /** The signed-in user's ID [backend] sees, null when signed out */
     private var uid: String? = null
+    /** The [BridgedTabsBackend] under test */
     private val backend = BridgedTabsBackend(firestore, functions) { uid }
 
+    /** The fields of a Chords tab document [id] for Amazing Grace, with [status] */
     private fun tabFields(id: String, status: String = "approved") = mapOf(
         "id" to id,
         "song_id" to "song",
@@ -46,6 +49,7 @@ class BridgedTabsBackendTest {
         "content" to "[ch]G[/ch] Amazing grace",
     )
 
+    /** Sets [ErrorReports.reporter] back to [ErrorReporter.None] after each test */
     @AfterTest
     fun stopReporting() {
         ErrorReports.reporter = ErrorReporter.None
@@ -163,7 +167,6 @@ class BridgedTabsBackendTest {
         firestore.documents["songs/s1"] = mapOf("artist_id" to "a1", "artist_name" to "Oasis", "song_genre" to "Rock", "song_name" to "Wonderwall")
         firestore.writeError = FirebaseBridgeError(FirebaseBridgeException.PERMISSION_DENIED, "refused")
 
-        // a new tab that's refused is an error
         val refused = TabRequestType(song_id = "s1", content = "first")
         assertFailsWith<FirebaseBridgeException> { backend.createTab(refused, isPrivate = true) }
         assertEquals(emptyList(), firestore.updates)
@@ -238,6 +241,7 @@ class BridgedTabsBackendTest {
         }
     }
 
+    /** Whether [query]'s filter is an AND that includes an OR */
     private fun isCombinedQuery(query: FirestoreQuery) =
         (query.filter as? FirestoreFilter.And)?.filters?.any { it is FirestoreFilter.Or } == true
 
