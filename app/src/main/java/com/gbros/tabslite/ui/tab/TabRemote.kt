@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
@@ -79,11 +80,13 @@ import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.platform.EditionServices
 import com.gbros.tabslite.ui.common.AddToPlaylistDialog
+import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.KeepScreenOn
+import com.gbros.tabslite.utilities.Screenshot
 
 /** What the remote can ask the TV for, and the fingerings it shows itself */
 class TabRemoteActions(
@@ -206,12 +209,18 @@ private fun CapoAndTuning(state: TabUiState, remote: TabRemoteUiState) {
     if (lines.isNotEmpty()) Text(text = lines.joinToString(" · "), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
 }
 
-/** What the remote's menu does with the phone's own tab */
+/**
+ * What the remote's menu does: with the phone's own tab, and sending feedback about casting
+ *
+ * @param onSendFeedback the user sent [message] from the feedback form, with [email] if they gave one
+ * and [screenshot] of the remote if they kept it
+ */
 class TabRemoteMenuActions(
     val onFavorite: () -> Unit = {},
     val onPlaylistSelected: (Playlist) -> Unit = {},
     val onAddToPlaylist: () -> Unit = {},
     val onCreatePlaylist: (title: String, description: String) -> Unit = { _, _ -> },
+    val onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
 )
 
 /** How wide the controls get, so they stay within reach on a tablet */
@@ -251,47 +260,73 @@ private fun RemoteTopBar(
         },
         actions = {
             EditionServices.CastButton()
-            if (tabId != null && tabId == state.tab?.tabId) {
-                RemoteMenu(state, menu, title, shareUrl = TabLink.link(tabId), onSharePrivateTab)
-            } else if (tabId != null) {
-                // the rest of the menu is for the phone's own tab, which isn't the one on the TV
-                ShareTabButton(title = title, shareUrl = TabLink.link(tabId))
-            }
+            RemoteMenu(state, menu, title, tabId, onSharePrivateTab)
         },
     )
 }
 
-/** Favorites, Add to playlist and Share, in a menu to leave room for the title */
+/**
+ * Favorites, Add to playlist and Share, in a menu to leave room for the title, and Send feedback about
+ * casting. Favorites and Add to playlist are for the phone's own tab, so they're left out while the TV
+ * shows another one ([tabId], the TV's); Share shares the tab on the TV.
+ */
 @Composable
-private fun RemoteMenu(state: TabUiState, menu: TabRemoteMenuActions, title: String, shareUrl: String, onSharePrivateTab: () -> Unit) {
+private fun RemoteMenu(state: TabUiState, menu: TabRemoteMenuActions, title: String, tabId: String?, onSharePrivateTab: () -> Unit) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     var showAddToPlaylist by rememberSaveable { mutableStateOf(false) }
+    var showFeedback by rememberSaveable { mutableStateOf(false) }
+    val ownTab = tabId != null && tabId == state.tab?.tabId
     IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.generic_action_more)) }
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        if (ownTab) {
+            DropdownMenuItem(
+                text = { Text(stringResource(if (state.isFavorite) R.string.action_remove_from_favorites else R.string.action_add_to_favorites)) },
+                leadingIcon = { Icon(if (state.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    menu.onFavorite()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.title_add_to_playlist_dialog)) },
+                leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    showAddToPlaylist = true
+                },
+            )
+        }
+        if (tabId != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.generic_action_share)) },
+                leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    if (ownTab && state.sharesPrivateTab) onSharePrivateTab() else context.shareTabLink(title, TabLink.link(tabId))
+                },
+            )
+        }
+        // casting is only in the edition with Sentry, so this is always the form (never an email)
         DropdownMenuItem(
-            text = { Text(stringResource(if (state.isFavorite) R.string.action_remove_from_favorites else R.string.action_add_to_favorites)) },
-            leadingIcon = { Icon(if (state.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = null) },
+            text = { Text(stringResource(R.string.menu_action_send_feedback)) },
+            leadingIcon = { Icon(Icons.Default.Feedback, contentDescription = null) },
             onClick = {
                 expanded = false
-                menu.onFavorite()
+                showFeedback = true
             },
         )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.title_add_to_playlist_dialog)) },
-            leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
-            onClick = {
-                expanded = false
-                showAddToPlaylist = true
+    }
+    if (showFeedback) {
+        FeedbackSheet(
+            title = stringResource(R.string.feedback_title_cast),
+            defaultEmail = state.accountEmail,
+            isPro = state.chords.isPlus,
+            onSend = { message, email, screenshot ->
+                showFeedback = false
+                menu.onSendFeedback(message, email, screenshot)
             },
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.generic_action_share)) },
-            leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
-            onClick = {
-                expanded = false
-                if (state.sharesPrivateTab) onSharePrivateTab() else context.shareTabLink(title, shareUrl)
-            },
+            onDismiss = { showFeedback = false },
         )
     }
     if (showAddToPlaylist) {

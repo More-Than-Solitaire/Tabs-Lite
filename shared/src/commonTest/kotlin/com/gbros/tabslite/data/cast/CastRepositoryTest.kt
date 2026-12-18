@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CastRepositoryTest {
@@ -110,6 +111,44 @@ class CastRepositoryTest {
         assertEquals(listOf<CastCommand>(CastCommand.SeekTo(0.1f)), transport.commands)
         advanceTimeBy(100)
         assertEquals(listOf<CastCommand>(CastCommand.SeekTo(0.1f), CastCommand.SeekTo(1f)), transport.commands)
+    }
+
+    @Test
+    fun aSessionHasAnIdThatOutlivesReconnectingAndGoesToTheTv() = withRecordedTags { reports ->
+        runTest {
+            val ids = mutableListOf("first", "second")
+            val cast = CastRepository(transport, backgroundScope + UnconfinedTestDispatcher(testScheduler), newSessionId = { ids.removeAt(0) })
+            advanceUntilIdle()
+            assertNull(cast.sessionId)
+
+            cast.connect("tv-1")
+            advanceUntilIdle()
+            assertEquals("first", cast.sessionId)
+            assertEquals("first", reports.tags[CastRepository.SESSION_TAG])
+            cast.open(CastCommand.OpenTab("5"))
+            assertEquals(CastCommand.OpenTab("5", session = "first"), transport.commands.last())
+
+            // the same session while the link is down
+            transport.linkDrops()
+            advanceUntilIdle()
+            transport.linkReturns()
+            advanceUntilIdle()
+            assertEquals("first", cast.sessionId)
+
+            transport.tvDisconnects()
+            advanceUntilIdle()
+            assertNull(cast.sessionId)
+            assertNull(reports.tags[CastRepository.SESSION_TAG])
+
+            cast.connect("tv-1")
+            advanceUntilIdle()
+            assertEquals("second", cast.sessionId)
+        }
+    }
+
+    @Test
+    fun sessionIdsAreSixteenHexDigits() {
+        repeat(20) { assertTrue(Regex("[0-9a-f]{16}").matches(CastRepository.randomSessionId())) }
     }
 
     @Test

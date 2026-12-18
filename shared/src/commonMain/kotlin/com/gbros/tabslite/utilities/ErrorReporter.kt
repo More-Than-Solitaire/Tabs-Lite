@@ -24,6 +24,11 @@ interface ErrorReporter {
     fun setTag(key: String, value: String) = Unit
 
     /**
+     * Stop tagging later reports with [key]
+     */
+    fun removeTag(key: String) = Unit
+
+    /**
      * Whether [error] is an expected failure of a platform library (e.g. Firebase being
      * offline), which [ErrorReports.isExpected] can't know about
      */

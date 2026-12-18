@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CastReceiverTest {
@@ -130,5 +131,31 @@ class CastReceiverTest {
         transport.phoneSends(CastCommand.Stop)
         advanceUntilIdle()
         assertEquals(null, receiver.pendingOpen.value)
+    }
+
+    @Test
+    fun theTvTagsItsReportsWithThePhonesSessionUntilItStops() = withRecordedTags { reports ->
+        runTest {
+            val receiver = receiver()
+            // from a phone app that doesn't say
+            transport.phoneSends(CastCommand.OpenTab("5"))
+            advanceUntilIdle()
+            assertNull(reports.tags[CastRepository.SESSION_TAG])
+
+            transport.phoneSends(CastCommand.OpenTab("5", session = "abc"))
+            advanceUntilIdle()
+            assertEquals("abc", reports.tags[CastRepository.SESSION_TAG])
+            assertEquals("abc", receiver.sessionId)
+
+            // a new session replaces it
+            transport.phoneSends(CastCommand.OpenTab("6", session = "def"))
+            advanceUntilIdle()
+            assertEquals("def", reports.tags[CastRepository.SESSION_TAG])
+
+            transport.phoneSends(CastCommand.Stop)
+            advanceUntilIdle()
+            assertNull(reports.tags[CastRepository.SESSION_TAG])
+            assertNull(receiver.sessionId)
+        }
     }
 }
