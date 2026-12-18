@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.tab
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** Tests of [roomForChords] */
 class RoomForChordsTest {
     /** A monospace font: every character 10 wide; each chord 10 per letter of its name */
     private fun room(text: String, vararg chords: Pair<Int, String>) = roomForChords(

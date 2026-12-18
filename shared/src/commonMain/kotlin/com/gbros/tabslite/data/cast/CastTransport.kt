@@ -7,47 +7,43 @@ import kotlinx.coroutines.flow.emptyFlow
 
 /** Where the link to the TV stands, as the platform's transport sees it */
 sealed interface CastConnection {
+    /** No session */
     data object Disconnected : CastConnection
-    /** A session is starting: the TV app is being launched on [tvName], which can take a few seconds */
+    /** The TV app is being launched, which can take a few seconds */
     data class Connecting(val tvName: String) : CastConnection
+    /** A session with [tvName] is running */
     data class Connected(val tvName: String) : CastConnection
 
-    /** The link to the TV dropped (Wi-Fi went away), and the platform is trying to get it back */
+    /** The link dropped (Wi-Fi went away), and the platform is trying to get it back */
     data class Reconnecting(val tvName: String) : CastConnection
+    /** A session failed to start or resume; [message] describes the error */
     data class Failed(val message: String) : CastConnection
 }
 
 /**
- * The channel to a TV app: Google Cast Connect on the full edition (`app/src/full`), nothing in the
- * foss edition. It carries the JSON of [CastProtocol] as text, and knows nothing about it.
  * Discovery is the platform's (the Cast dialog), so a session can also start or end outside
  * [connect] and [disconnect]; [connection] says where it stands.
  */
 interface CastTransport {
-    /** Whether this device can cast at all (the Cast SDK works here); false hides the feature */
+    /** False hides the feature */
     val available: Boolean get() = true
 
+    /** Where the link to the TV stands */
     val connection: StateFlow<CastConnection>
 
-    /**
-     * Start looking for TVs, and pick up a session that outlived the app's process. Called once the user
-     * has Tabs Lite Pro, so nobody else pays for starting the Cast SDK.
-     */
+    /** Called once the user has Tabs Lite Pro, so nobody else pays for starting the Cast SDK. */
     fun start() = Unit
 
-    /** Text the TV sent; only while connected */
+    /** Only while connected */
     val incoming: Flow<String>
 
-    /** Start a session with the TV [deviceId], and launch the TV app on it */
+    /** Also launches the TV app */
     suspend fun connect(deviceId: String)
 
+    /** Sends [message] to the TV app */
     suspend fun send(message: String)
 
-    /**
-     * End the session
-     *
-     * @param stopTvApp Whether to close the TV app too; false to leave it to whoever is using the TV
-     */
+    /** [stopTvApp] false leaves the TV app to whoever is using the TV */
     fun disconnect(stopTvApp: Boolean = true)
 }
 

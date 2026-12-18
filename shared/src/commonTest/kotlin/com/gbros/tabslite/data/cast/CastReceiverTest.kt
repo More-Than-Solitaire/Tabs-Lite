@@ -14,10 +14,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
+/** Tests of [CastReceiver] */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CastReceiverTest {
+    /** The fake transport [receiver] uses */
     private val transport = FakeCastReceiverTransport()
 
+    /** A [CastReceiver] on [transport] in the test's background scope, sending scroll updates at most every 200 ms */
     private fun TestScope.receiver() =
         CastReceiver(transport, backgroundScope + UnconfinedTestDispatcher(testScheduler), stateIntervalMs = 200)
 

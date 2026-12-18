@@ -2,10 +2,7 @@ package com.gbros.tabslite.data.chord
 
 import kotlinx.serialization.Serializable
 
-/**
- * The finger that plays a [ChordMarker.Note] or [ChordMarker.Bar]; [position] is the number drawn
- * in the diagram (1 is the index finger).
- */
+/** [position] is the number drawn in the diagram. */
 @Serializable
 enum class Finger(val position: Int) {
     UNKNOWN(-1),
@@ -22,11 +19,8 @@ enum class Finger(val position: Int) {
 }
 
 /**
- * One mark on a chord diagram. Strings are numbered from 1, the highest-pitched string, and frets
- * from 1, the fret nearest the nut.
- *
- * The property names match the JSON that older app versions stored in `chord_variation` (written
- * by the chrynan chords library), so those rows still read; see [com.gbros.tabslite.data.Converters].
+ * Frets are numbered from 1, the fret nearest the nut. The property names match the JSON older app
+ * versions stored in `chord_variation`, so those rows still read; see [com.gbros.tabslite.data.Converters].
  */
 sealed interface ChordMarker {
     /** A fretted note on [string] */

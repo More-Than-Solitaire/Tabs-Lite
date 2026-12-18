@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.tab
 
+/** A song's genre, picked when creating a new song; [toString] is the text stored for it (empty for [Other]) */
 enum class SongGenre {
     Other,
     Blues,

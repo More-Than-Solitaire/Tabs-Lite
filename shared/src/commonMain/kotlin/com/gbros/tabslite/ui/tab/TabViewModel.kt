@@ -97,552 +97,343 @@ import kotlin.time.DurationUnit
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-// font size constraints, measured in sp
+/** The smallest text size zooming allows, in sp */
 private const val MIN_FONT_SIZE_SP = 6f
+/** The largest text size zooming allows, in sp */
 private const val MAX_FONT_SIZE_SP = 42f
 
-/**
- * Tabs with fewer chords than this aren't worth following along with
- */
+/** Tabs with fewer chords than this aren't worth following along with */
 private const val MIN_CHORDS_TO_FOLLOW = 4
 
-/**
- * The simplify level chords start at when the user first opens Simplify: majors and minors
- */
+/** The level chords are simplified to when simplifying starts from every chord as written: majors and minors */
 private const val SIMPLIFY_START_LEVEL = 1
 
-/**
- * The start of the ID of every tab that came from ultimate-guitar.com
- */
+/** The start of the IDs of tabs from ultimate-guitar.com */
 private const val UG_TAB_ID_PREFIX = "7567-"
 
-/**
- * The key [TabViewModel] keeps the ID of a playlist entry's tab under in its saved state
- */
+/** The saved state key the ID of a playlist entry's tab is kept under */
 private const val SHOWN_TAB_ID_KEY = "shownTabId"
 
-/**
- * The transposition shown: what the user set on this screen ([local]), or else the one saved for
- * the tab
- */
+/** The transposition shown: what the user set on this screen ([local]), or else the one saved for the tab */
 private fun shownTranspose(local: Int?, saved: Int?): Int = local ?: saved ?: 0
 
-/**
- * Whether the tab is one people rate: private tabs aren't
- */
+/** Whether the tab is one people rate: private tabs aren't */
 private val Tab?.isRated: Boolean get() = this?.isPrivate != true
 
-/**
- * The user playlist a tab was opened from
- */
+/** The user playlist a tab was opened from (not Favorites or Popular) */
 data class TabPlaylistUiState(
+    /** The playlist's title, or empty if it isn't stored */
     val title: String = "",
+    /** The next entry in the playlist, or null if this is the last */
     val nextEntryId: Int? = null,
+    /** The previous entry in the playlist, or null if this is the first */
     val previousEntryId: Int? = null,
 )
 
+/** Autoscroll on the tab screen: whether it runs, how fast, and how */
 data class AutoscrollUiState(
+    /** Whether autoscroll is paused; it starts paused */
     val paused: Boolean = true,
 
-    /**
-     * The speed slider, from 0 (slowest) to 1 (fastest)
-     */
+    /** From 0 (slowest) to 1 (fastest) */
     val sliderPosition: Float = 0.5f,
 
-    /**
-     * How autoscroll moves: at a set speed, or following the chords being played. Always
-     * [AutoscrollMode.Timed] when [canFollowChords] is false or the microphone isn't available.
-     */
+    /** Always [AutoscrollMode.Timed] when [canFollowChords] is false or the microphone isn't available */
     val mode: AutoscrollMode = AutoscrollMode.Timed,
-
-    /**
-     * Whether this tab has enough chords to follow along with
-     */
+    /** Whether chord following can be picked: the screen can listen and the tab has enough chords */
     val canFollowChords: Boolean = false,
 
-    /**
-     * How sure chord following is of the position, or null when not following
-     */
+    /** Null when not following */
     val followStatus: ChordFollowStatus? = null,
 
-    /**
-     * How opaque the autoscroll button is while autoscroll runs, from 0 (hidden, and taps pass
-     * through it) to 1. A Tabs Lite Pro setting, so the default without Pro.
-     */
+    /** From 0 to 1. A Tabs Lite Pro setting, so the default without Pro. */
     val buttonOpacity: Float = Settings().autoscrollButtonOpacity,
 
-    /**
-     * Whether the user wants the status and navigation bars hidden while autoscroll runs. A Tabs
-     * Lite Pro setting, so always false without Pro.
-     */
+    /** A Tabs Lite Pro setting, so always false without Pro */
     val hideSystemBars: Boolean = Settings().autoscrollHideSystemBars,
 ) {
-    /**
-     * Whether the status and navigation bars should be hidden now
-     */
+    /** Whether the status and navigation bars should be hidden now */
     val systemBarsHidden: Boolean get() = hideSystemBars && !paused
-
-    /**
-     * The delay between 1px scrolls for [sliderPosition], or null with the slider at the bottom,
-     * which stops scrolling without pausing autoscroll
-     */
+    /** The delay between 1px scrolls for [sliderPosition], in ms, or null at the bottom of the slider, which stops scrolling without pausing */
     val delayMs: Float? get() = autoscrollDelayMs(sliderPosition)
 }
 
-/**
- * Where on the tab screen the user switched between sharps and flats
- */
+/** Where on the tab screen the user switched between sharps and flats */
 enum class UseFlatsToggleLocation(
-    /** What usage metrics call this place. Saved queries use it, so it doesn't follow the constant's name. */
+    /** Saved queries use it, so it doesn't follow the constant's name. */
     val metricName: String,
 ) {
-    /** The chord sheet shown when a chord is tapped */
     ChordSheet("ChordSheet"),
-
-    /** The tab's three-dot menu */
     Menu("Menu"),
-
-    /** The phone's remote, while it controls a TV */
     Remote("Remote"),
 }
 
-/**
- * How chords are shown, and the chord diagrams pinned to the top of the tab
- */
+/** How chords are shown, and the pinned chord diagrams */
 data class TabChordsUiState(
+    /** The instrument chords are shown for */
     val instrument: Instrument = Settings().instrument,
 
-    /**
-     * The tuning chords are shown in, or null for an instrument without strings (piano)
-     */
+    /** Null for an instrument without strings (piano) */
     val tuning: ChordTuning? = ChordTuning.standard(Settings().instrument),
+    /** Whether chord names are written with flats rather than sharps */
     val useFlats: Boolean = Settings().useFlats,
 
-    /**
-     * How chord and note names are shown. Chord names in the state are always English; this only
-     * changes how they're drawn.
-     */
+    /** Chord names in the state are always English; this only changes how they're drawn. */
     val chordNotation: ChordNotation = Settings().chordNotation,
-
-    /**
-     * Whether the user has Tabs Lite Pro, which the Pro instruments and tunings need
-     */
+    /** Whether the user has Tabs Lite Pro, which the Pro instruments and tunings need */
     val isPlus: Boolean = false,
 
-    /**
-     * Whether Pro features are shown at all. Without Pro in this edition, the Pro instruments and
-     * tunings are hidden rather than locked.
-     */
+    /** Without Pro in this edition, the Pro instruments and tunings are hidden rather than locked. */
     val proAvailable: Boolean = true,
-
-    /**
-     * Whether the user wants chord diagrams pinned to the top in portrait (tabs without chords show
-     * none anyway)
-     */
+    /** Whether the user wants chord diagrams pinned in portrait */
     val pinnedInPortrait: Boolean = Settings().pinChords,
-
-    /**
-     * Whether the user wants chord diagrams pinned down the side in landscape
-     */
+    /** Whether the user wants chord diagrams pinned in landscape */
     val pinnedInLandscape: Boolean = Settings().pinChordsInLandscape,
 
-    /**
-     * How many chords wide the user made the pinned chords in landscape, or null for as many as it
-     * takes to fit them ([TabPageLayout.chordRailColumns])
-     */
+    /** Null for as many as it takes to fit them ([TabPageLayout.chordRailColumns]) */
     val pinnedColumns: Int? = Settings().pinnedChordColumns,
-
-    /**
-     * One shape for each chord in the tab, for a stringed instrument
-     */
+    /** For a stringed instrument, one stored shape of each chord shown that has one */
     val pinnedVariations: List<ChordVariation> = emptyList(),
-
-    /**
-     * One voicing for each chord in the tab, for piano
-     */
+    /** For piano, the first voicing of each chord shown that has one */
     val pinnedPianoChords: List<PianoChordVoicing> = emptyList(),
+    /** How far chords are simplified */
     val simplify: SimplifyChordsUiState = SimplifyChordsUiState(),
 ) {
-    /**
-     * The instruments the chord sheet offers: Pro ones are marked (and locked without Pro), or left
-     * out without Pro in this edition
-     */
+    /** The instruments offered: Pro ones are left out without Pro in this edition */
     val instrumentOptions: List<Instrument> get() = Instrument.entries.filter { proAvailable || !it.isPlus }
-
-    /**
-     * The tunings the chord sheet offers for [instrument], with Pro ones left out as for [instrumentOptions]
-     */
+    /** The tunings offered for [instrument], with Pro ones left out as for [instrumentOptions] */
     val tuningOptions: List<ChordTuning> get() = ChordTuning.forInstrument(instrument).filter { proAvailable || !it.isPlus }
-
-    /**
-     * Whether the user wants the chords pinned in a [landscape] window ([TabPageLayout.isLandscape])
-     * or a portrait one
-     */
+    /** Whether the user wants the chords pinned in a [landscape] window ([TabPageLayout.isLandscape]) or a portrait one */
     fun isPinned(landscape: Boolean): Boolean = if (landscape) pinnedInLandscape else pinnedInPortrait
 }
 
-/**
- * How far chords are simplified
- */
+/** How far chords are simplified */
 data class SimplifyChordsUiState(
-    /**
-     * The simplify slider, from 0 (majors only) to [ChordProfile.ORIGINAL_LEVEL] (every chord as written)
-     */
+    /** From 0 (majors only) to [ChordProfile.ORIGINAL_LEVEL] (every chord as written) */
     val level: Int = Settings().chordSimplifyLevel,
 
-    /**
-     * Whether the user's changes to the level's chords are shown. Anyone can turn them on, but
-     * they only apply with Tabs Lite Pro.
-     */
+    /** Anyone can turn it on, but the user's changes only apply with Tabs Lite Pro. */
     val customize: Boolean = Settings().chordSimplifyCustom,
+    /** The user's changes to the chords [level] keeps */
     val customization: ChordCustomization = Settings().chordCustomization,
+    /** Whether the user has Tabs Lite Pro */
     val isPlus: Boolean = false,
 
-    /**
-     * Whether Pro features are shown at all. Without Pro in this edition, customizing the level's
-     * chords is hidden rather than locked.
-     */
+    /** Without Pro in this edition, customizing the level's chords is hidden rather than locked. */
     val proAvailable: Boolean = true,
-
-    /**
-     * How the example chord names are written
-     */
+    /** How chord names are written */
     val notation: ChordNotation = Settings().chordNotation,
 
-    /**
-     * Whether a phone chose how far to simplify, on a TV it casts to. Its changes to the level apply
-     * whether or not the TV has Tabs Lite Pro.
-     */
+    /** A phone chose how far to simplify, on a TV it casts to; its changes apply whether or not the TV has Pro. */
     val fromPhone: Boolean = false,
 ) {
+    /** Whether [customization] applies: it's turned on, with Pro or from a phone */
     private val customizationApplies: Boolean get() = customize && (isPlus || fromPhone)
-
-    /**
-     * The chords the checkboxes show: the level's chords with the user's changes on top
-     */
+    /** The level's chords with the user's changes on top, whether or not they apply */
     val customProfile: ChordProfile get() = customization.applyTo(ChordProfile.forLevel(level))
-
-    /**
-     * Whether the user's changes apply and change what the slider's level keeps, so the level is
-     * shown as custom
-     */
+    /** Whether the user's changes apply and change what the slider's level keeps, so the level is shown as custom */
     val isCustom: Boolean get() = customizationApplies && customization.changes(level)
-
-    /**
-     * Whether chords are shown other than as written
-     */
+    /** Whether chords are shown other than as written */
     val active: Boolean get() = ChordProfile.effective(level, customization.takeIf { customizationApplies }) != null
-
-    /**
-     * Whether customizing the level's chords (a Pro feature) is shown, locked or not
-     */
+    /** Whether customizing the level's chords (a Pro feature) is shown, locked or not */
     val showCustomize: Boolean get() = proAvailable
 }
 
-/**
- * The sheet showing every shape of a chord the user tapped
- */
+/** The chord sheet for a chord the user tapped */
 data class ChordDetailsUiState(
+    /** The chord the user tapped */
     val chord: String,
 
-    /**
-     * The chord's shapes, or [simplerChord]'s if it has none. Empty once loaded if there are no
-     * shapes for either.
-     */
+    /** Or [simplerChord]'s if it has none; empty once loaded if there are no shapes for either */
     val variations: List<ChordVariation> = emptyList(),
-
-    /**
-     * The simpler chord whose shapes are shown because there are none for [chord], or null
-     */
+    /** The simpler chord whose shapes are shown because there are none for [chord], or null */
     val simplerChord: String? = null,
-
-    /**
-     * Whether the developer was told there are no shapes for [chord]
-     */
+    /** Whether there being no shapes for [chord] was reported, which only happens with error reports on */
     val missingReported: Boolean = false,
+    /** The chord's piano voicings, when the instrument is piano */
     val pianoVoicings: List<PianoChordVoicing> = emptyList(),
+    /** Whether the shapes have loaded, or why they didn't */
     val loadingState: LoadingState = LoadingState.Loading,
 )
 
+/** The add to playlist dialog */
 data class AddToPlaylistUiState(
+    /** The user's own playlists (not Favorites or Popular) */
     val playlists: List<Playlist> = emptyList(),
 
-    /**
-     * The playlist the tab will be added to: the one the user picked, or else the first one
-     */
+    /** The one the user picked, or else the first one */
     val selected: Playlist? = null,
 )
 
-/**
- * Casting the tab to a TV running Tabs Lite (Google Cast)
- *
- * @param available Whether to offer the Cast button: the full edition on a phone with Google Play
- * services, with Tabs Lite Pro
- * @param remote Set while connected to a TV: the tab screen then is a remote for it
- */
+/** Casting the tab to a TV */
 data class TabCastUiState(
+    /** Whether to offer casting: casting is available and the user has Tabs Lite Pro */
     val available: Boolean = false,
+    /** Set while connected to a TV: the tab screen then is a remote for it */
     val remote: TabRemoteUiState? = null,
 )
 
-/**
- * The TV this phone controls, and what it shows ([tv] is null until it has said anything)
- *
- * @param connecting The session is still starting, while the TV app opens, so nothing can be sent yet
- * @param reconnecting The link to the TV dropped and may come back by itself
- * @param problem Why the TV doesn't show the tab, once waiting for it has been given up
- */
+/** The TV this phone controls, and what it shows */
 data class TabRemoteUiState(
+    /** The TV's name */
     val tvName: String,
+    /** Null until the TV has said anything */
     val tv: CastTvMessage.State? = null,
+    /** The session is still starting, while the TV app opens, so nothing can be sent yet */
     val connecting: Boolean = false,
+    /** The link to the TV dropped and may come back by itself */
     val reconnecting: Boolean = false,
+    /** Set once waiting for the TV to show the tab has been given up */
     val problem: Message? = null,
 ) {
     /** Whether the TV shows a tab and can be told what to do with it */
     val ready: Boolean get() = tv?.tabId != null && !reconnecting
 
-    /** Whether asking the TV again may help. Without the app it takes a new session, after installing it. */
+    /** Without the app it takes a new session, after installing it. */
     val canRetry: Boolean get() = problem != null && problem != Message.CastAppMissing && !reconnecting
-
-    /** Whether the TV shows another tab than [tabId], this screen's, since somebody picked it there */
+    /** Whether the TV shows another tab than [tabId], this screen's */
     fun showsAnotherTab(tabId: String?): Boolean = tv?.tabId != null && tv.tabId != tabId
 }
 
-/**
- * What the tab screen shows
- */
-/**
- * Whether something of the signed in user's about a tab (their note) has loaded
- */
+/** Whether the signed-in user's note on the tab has loaded */
 enum class NoteState {
     Loading,
 
-    /** Loaded, or nothing to load (nobody signed in) */
+    /** Or nothing to load (nobody signed in) */
     Loaded,
-
-    /** Loading failed; it can be tried again ([TabViewModel.onRetryNote]) */
     Failed,
 }
 
+/** What the tab screen shows */
 data class TabUiState(
+    /** Whether the tab has loaded, or why it didn't; Success whenever there's content to show */
     val loadingState: LoadingState = LoadingState.Loading,
-
-    /**
-     * Whether the tab shown is being downloaded again because the user asked
-     */
+    /** Whether the tab shown is being downloaded again because the user asked */
     val isReloading: Boolean = false,
 
-    /**
-     * The tab, once it's stored (its content may still be downloading)
-     */
+    /** Once it's stored (its content may still be downloading) */
     val tab: Tab? = null,
-
-    /**
-     * The tab's content, transposed, split into blocks to show
-     */
+    /** The tab's content, transposed, split into blocks to show */
     val content: List<TabContentBlock> = emptyList(),
-
-    /**
-     * Whether the tab has chords to transpose or pin (bass and drum tabs usually don't)
-     */
+    /** Whether the tab has chords to transpose or pin; true until its content is known */
     val hasChords: Boolean = true,
 
-    /**
-     * The names of the chords in the tab as it's shown, each once, in the order the song plays them
-     */
+    /** Each once, in the order the song plays them */
     val chordNames: List<String> = emptyList(),
+    /** Half steps the tab is transposed by */
     val transpose: Int = 0,
+    /** Whether the tab is in Favorites, as the user last set it */
     val isFavorite: Boolean = false,
-
-    /**
-     * The song's versions of the same type as this tab
-     */
+    /** The song's versions of the same type as this tab */
     val songVersions: List<Tab> = emptyList(),
-
-    /**
-     * The user playlist this tab was opened from, or null if it wasn't opened from one
-     */
+    /** The user playlist this tab was opened from, or null if it wasn't opened from one */
     val playlist: TabPlaylistUiState? = null,
-
-    /**
-     * How many stars the signed in user rated this tab with, if they have
-     */
+    /** How many stars the signed-in user rated this tab with, if they have */
     val myRating: Int? = null,
+    /** Whether the user can rate this tab: signed in, and it isn't private */
     val canRate: Boolean = false,
 
-    /**
-     * The signed in user's private note on this tab, if they've written one. Only known once
-     * [noteState] is [NoteState.Loaded]: until then null doesn't mean there's no note.
-     */
+    /** Only known once [noteState] is [NoteState.Loaded]: until then null doesn't mean there's no note. */
     val myNote: String? = null,
 
-    /**
-     * Whether the signed in user's note has loaded. The editor is only offered once it has, so a
-     * note that didn't load isn't replaced by a new one.
-     */
+    /** The editor is only offered once the note has loaded, so a note that didn't load isn't replaced by a new one. */
     val noteState: NoteState = NoteState.Loaded,
-
-    /**
-     * Whether someone is signed in, which notes need
-     */
+    /** Whether someone is signed in, which notes need */
     val canEditNote: Boolean = false,
-
-    /**
-     * Whether the signed-in user wrote this tab
-     */
+    /** Whether the signed-in user wrote this tab */
     val isOwnTab: Boolean = false,
 
-    /**
-     * Whether the user can change this tab in place (their own private or pending tab), rather than
-     * suggesting a fix
-     */
+    /** Their own private or pending tab, which they change in place rather than suggesting a fix */
     val canEditOwn: Boolean = false,
-
-    /**
-     * Whether this edition has accounts. Without them the screen hides the rating row, notes,
-     * importing a file, sharing a private tab with people and editing the user's own tab; Edit tab
-     * opens the website ([newVersionOnWebUrl], [suggestFixOnWebUrl]) instead of the create screen,
-     * and problems are reported by email. The getters below say what to show.
-     */
+    /** Whether this edition has accounts; the getters below say what to show without them */
     val accountsAvailable: Boolean = true,
-
-    /**
-     * The tab is being submitted for review, or its review cancelled
-     */
+    /** Whether the user's own tab is being submitted for review, taken back to private or deleted */
     val isChangingStatus: Boolean = false,
-
-    /**
-     * The user deleted this (their own private) tab, so the screen closes
-     */
+    /** Whether the user deleted this (their own private) tab, so the screen closes */
     val isTabDeleted: Boolean = false,
 
+    /** The tab's text size, in sp */
     val fontSizeSp: Float = 14f,
+    /** The font the tab is shown in */
     val fontStyle: FontStyle = Settings().fontStyle,
 
-    /**
-     * What a page turner / foot pedal press does. Page turner support is a Tabs Lite Pro feature,
-     * so this is [PageTurnerMode.Off] without Pro.
-     */
+    /** Page turner support is a Tabs Lite Pro feature, so this is [PageTurnerMode.Off] without Pro. */
     val pageTurnerMode: PageTurnerMode = PageTurnerMode.Off,
 
+    /** Autoscroll's state */
     val autoscroll: AutoscrollUiState = AutoscrollUiState(),
+    /** How chords are shown, and the pinned chord diagrams */
     val chords: TabChordsUiState = TabChordsUiState(),
-
-    /**
-     * The chord sheet, or null if it isn't open
-     */
+    /** The chord sheet, or null if it isn't open */
     val chordDetails: ChordDetailsUiState? = null,
+    /** The add to playlist dialog */
     val addToPlaylist: AddToPlaylistUiState = AddToPlaylistUiState(),
-
-    /**
-     * The chords in this tab in playing order, for following along
-     */
+    /** The chords in this tab in playing order, for following along */
     val chordSequence: ChordSequence = ChordSequence.EMPTY,
-
-    /**
-     * The chord being played while following chords, or null when not following
-     */
+    /** The chord being played while following chords, or null */
     val currentChord: ChordEvent? = null,
-
-    /**
-     * A message to show the user once (e.g. the result of a PDF export), cleared once shown
-     */
+    /** A message to show the user once (e.g. the result of a PDF export), cleared once shown */
     val userMessage: UserMessage? = null,
 
     /**
-     * Whether this TV shows a copy of the tab that the phone sent, because it can't load the tab
-     * itself. It isn't stored, so it can't go in Favorites.
+     * This TV shows a copy of the tab that the phone sent, because it can't load the tab itself. It
+     * isn't stored, so it can't go in Favorites.
      */
     val isCopyFromPhone: Boolean = false,
-
     /** Casting to a TV */
     val cast: TabCastUiState = TabCastUiState(),
-
-    /**
-     * The signed in account's email address, which the feedback form starts with, or null
-     */
+    /** The signed-in account's email address, which the feedback form starts with, or null */
     val accountEmail: String? = null,
 ) {
-    /**
-     * Whether the screen should be listening to the microphone: chord following is on and playing
-     */
+    /** Whether the screen should be listening to the microphone: chord following is on and playing */
     val wantsMicrophone: Boolean get() = autoscroll.mode == AutoscrollMode.FollowChords && !autoscroll.paused
-
-    /**
-     * Whether the "your rating" row is shown under the tab: not for private tabs, and not without
-     * accounts, where nothing is rated
-     */
+    /** Whether the rating row is shown: not for private tabs, and not without accounts */
     val showRating: Boolean get() = accountsAvailable && tab.isRated
-
-    /**
-     * Whether the menu offers a note (or signing in to write one); there are none without accounts
-     */
+    /** Whether the menu offers a note; there are none without accounts */
     val showNote: Boolean get() = accountsAvailable
 
-    /**
-     * Whether importing a file as a fix or a new version is offered; it needs the create screen,
-     * which an edition without accounts doesn't have
-     */
+    /** Importing a file needs the create screen, which an edition without accounts doesn't have */
     val showImport: Boolean get() = accountsAvailable
-
-    /**
-     * Whether the share button opens the private tab's share dialog (inviting people) rather than
-     * sharing its link
-     */
+    /** Whether the share button opens the private tab's share dialog rather than sharing its link */
     val sharesPrivateTab: Boolean get() = accountsAvailable && tab?.isPrivate == true
 
-    /**
-     * Where Edit tab's "Add a new version" goes without accounts (the website), or null for the
-     * app's own create screen
-     */
+    /** Null for the app's own create screen */
     val newVersionOnWebUrl: String? get() = tab?.takeIf { !accountsAvailable }?.let { CreateOnWeb.newVersion(it.songId, it.tabId) }
 
-    /**
-     * Where Edit tab's "Suggest a fix" goes without accounts (the website), or null for the app's
-     * own create screen
-     */
+    /** Null for the app's own create screen */
     val suggestFixOnWebUrl: String? get() = tab?.takeIf { !accountsAvailable }?.let { CreateOnWeb.suggestFix(it.songId, it.tabId) }
-
-    /**
-     * Whether Report a problem is an email to support (without accounts) rather than the feedback form
-     */
+    /** Whether reporting a problem is an email (without accounts) rather than the feedback form */
     val reportsProblemsByEmail: Boolean get() = !accountsAvailable
 }
 
-/**
- * A tab, opened by its ID ([tabId]) or from a playlist entry ([entryId])
- */
+/** The tab screen's ViewModel, for a tab opened by its ID ([tabId]) or from a playlist entry ([entryId]) */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TabViewModel(
+    /** The tab's ID, or null when it's opened from a playlist entry */
     private val tabId: String?,
+    /** The playlist entry the tab was opened from, or null */
     private val entryId: Int?,
-    /**
-     * The font size the tab starts at, unless a zoom level is saved for it
-     */
+    /** Unless a zoom level is saved for the tab */
     private val defaultFontSize: Float,
+    /** Loads and stores tabs, chord shapes, ratings and notes */
     private val tabs: TabRepository,
+    /** Favorites and the user's playlists */
     private val playlists: PlaylistRepository,
+    /** The signed-in user and their Pro status */
     private val account: AccountRepository,
+    /** The user's settings */
     private val settings: SettingsRepository,
-    /**
-     * The microphone, for following the chords being played; null if the screen can't listen
-     */
+    /** Null if the screen can't listen */
     private val audioInput: AudioInput? = null,
-    /**
-     * Where downloads, parsing, PDF writing and listening run
-     */
+    /** Where downloads, parsing, PDF writing and listening run */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** Sends the problems the user reports */
     private val feedback: FeedbackSender,
-    /**
-     * The files the user picks to export the tab to
-     */
+    /** The files the user picks to export the tab to */
     private val documents: DocumentFiles,
+    /** Writes the tab as a PDF for export */
     private val pdfWriter: TabPdfWriter,
-    /**
-     * Whether the tab was opened from an invite link to a private tab, which the user can't read
-     * until they join it
-     */
+    /** The user can't read a private tab opened from an invite link until they join it. */
     private val openedWithInvite: Boolean = false,
     /**
      * Where the tab was opened from, for usage metrics. Null for a playlist entry means the playlist
@@ -652,121 +443,102 @@ class TabViewModel(
     /** The link to a TV, if this build can cast */
     private val cast: CastRepository? = null,
     /**
-     * What the screen keeps when the app's process is stopped: the tab a playlist entry resolved to, since the entry
-     * can be gone when the screen comes back (Popular replaces its entries at every launch)
+     * Keeps the tab a playlist entry resolved to, since the entry can be gone when the screen comes back
+     * after the app's process was stopped (Popular replaces its entries at every launch)
      */
     private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
-    //#region state
-
-    /**
-     * What the user has changed on this screen that isn't stored anywhere
-     */
+    /** This screen's own state, kept here rather than stored */
     private data class ScreenState(
+        /** How the last load went, or Loading while one runs */
         val loadingState: LoadingState = LoadingState.Loading,
 
         /**
-         * The transposition the user set on this screen, or null if they haven't. It's shown
-         * instead of the saved one, which is written asynchronously (so quick taps would build on a
-         * stale value), can't be saved when the tab is neither in Favorites nor opened from a
-         * playlist, and is deleted when the tab leaves Favorites.
+         * Shown instead of the saved transposition, which is written asynchronously (so quick taps
+         * would build on a stale value)
          */
         val localTranspose: Int? = null,
 
-        /**
-         * Whether the tab is in Favorites, set when the user toggles it until the stored value
-         * catches up, so the button responds at once
-         */
+        /** Set when the user toggles it until the stored value catches up, so the button responds at once */
         val localFavorite: Boolean? = null,
-
-        /**
-         * Whether adding the tab to Favorites or removing it is being saved. Taps meanwhile (a
-         * double tap) are ignored.
-         */
+        /** Whether adding the tab to Favorites or removing it is being saved; taps meanwhile are ignored */
         val favoriteWriteInFlight: Boolean = false,
+        /** The tab's text size, in sp */
         val fontSizeSp: Float,
+        /** Autoscroll's state, before [baseState] adds what comes from the settings and the tab */
         val autoscroll: AutoscrollUiState = AutoscrollUiState(),
-
-        /**
-         * The chord shown in the chord sheet, or null if it's closed
-         */
+        /** The chord shown in the chord sheet, or null if it's closed */
         val chordDetailsChord: String? = null,
-
-        /**
-         * The instrument the user picked while viewing this tab, if they did
-         */
+        /** The instrument the user picked while viewing this tab, if they did */
         val instrumentChosenHere: Instrument? = null,
+        /** The playlist the user picked in the add to playlist dialog, or null */
         val selectedPlaylist: Playlist? = null,
+        /** How many stars the signed-in user rated this tab with, if they have */
         val myRating: Int? = null,
+        /** The signed-in user's note on this tab, or null; only known once [noteState] is Loaded */
         val myNote: String? = null,
-        // unknown until the note's loader starts, which says Loaded if there's nobody to load it for
+        /** Whether [myNote] has loaded: unknown until the note's loader starts, which says Loaded if there's nobody to load it for */
         val noteState: NoteState = NoteState.Loading,
+        /** A message to show the user once, cleared once shown */
         val userMessage: UserMessage? = null,
 
-        /**
-         * Whether the microphone was refused or couldn't be opened while this tab was open, which
-         * falls back to timed autoscroll until the user picks chord following again
-         */
+        /** Falls back to timed autoscroll until the user picks chord following again */
         val microphoneUnavailable: Boolean = false,
 
         /**
-         * Whether a listener is running. Positions posted by a listener that has just been stopped
-         * can arrive late, so they're only shown while this is true.
+         * Positions posted by a listener that has just been stopped can arrive late, so they're only
+         * shown while this is true.
          */
         val listening: Boolean = false,
+        /** Where chord following is in the tab, or null */
         val followState: ChordFollowState? = null,
+        /** Whether the user's own tab is being submitted for review, taken back to private or deleted */
         val changingStatus: Boolean = false,
-
         /** Whether the shown tab is being downloaded again because the user asked */
         val reloading: Boolean = false,
+        /** Whether the user deleted this (their own private) tab */
         val deleted: Boolean = false,
 
-        /**
-         * On a TV, how the phone that opened this tab simplifies chords. Shown instead of the TV's own
-         * setting, which stays as it is, until it's changed on the TV.
-         */
+        /** On a TV, shown instead of the TV's own setting, which stays as it is, until it's changed on the TV */
         val phoneSimplify: PhoneSimplify? = null,
     )
 
+    /** How a phone simplifies chords, on a TV it casts to */
     private data class PhoneSimplify(val level: Int, val customization: ChordCustomization) {
+        /** The chords [level] keeps with [customization], or null for every chord as written */
         val profile: ChordProfile? get() = ChordProfile.effective(level, customization)
     }
 
+    /** This screen's own state */
     private val screen = MutableStateFlow(ScreenState(fontSizeSp = defaultFontSize))
 
     /** Whether the user is looking at this screen, rather than at another one on top of it or another app */
     private val screenShown = MutableStateFlow(false)
 
-    /**
-     * The stored tab, with the transposition saved for it and the playlist entry it was opened from
-     */
+    /** A tab to show, with the transposition saved for it and the playlist entry it was opened from, if any */
     private data class Source(val tab: Tab?, val savedTranspose: Int?, val entry: PlaylistEntry?)
 
-    /**
-     * On a TV, the tab as the phone sent it, when the TV can't load it (a private tab, say). Only
-     * kept here, never stored.
-     */
+    /** On a TV, the tab as the phone sent it when the TV can't load it; only kept here, never stored */
     private val copyFromPhone = MutableStateFlow<Tab?>(null)
 
     /**
-     * The ID of the tab shown, once it's known: [tabId], or the tab the playlist entry holds. Once
-     * resolved it stays, so the tab is still shown when its entry goes (removed from the playlist, the
-     * playlist deleted, or Popular refreshed, which replaces all its entries), and it's kept in
+     * Once resolved it stays, so the tab is still shown when its entry goes, and it's kept in
      * [savedState] for when the screen comes back after the app's process was stopped.
      */
     private val shownTabId = MutableStateFlow(tabId ?: entryId?.let { savedState.get<String>(SHOWN_TAB_ID_KEY) })
 
+    /** The stored tab with [tabId], with the transposition saved for it in Favorites */
     private fun tabWithFavoriteTranspose(tabId: String?): Flow<Source> = if (tabId == null) {
         flowOf(Source(null, null, null))
     } else {
         playlists.observeTabWithFavoriteTranspose(tabId).map { ft -> Source(ft?.tab, ft?.transpose, null) }
     }
 
+    /** The stored tab: by [tabId], or the playlist entry's, then that tab by ID once the entry is gone */
     private val storedSource: Flow<Source> = when (entryId) {
         null -> tabWithFavoriteTranspose(tabId)
         else -> flow {
-            // the transposition saved in the entry, while it was there
             var entryTranspose: Int? = null
             emitAll(
                 playlists.observeEntry(entryId).transformLatest { pt ->
@@ -785,47 +557,52 @@ class TabViewModel(
         }
     }
 
+    /** The tab shown: the stored one, or the phone's copy while the stored one has no content */
     private val source: StateFlow<Source?> = combine(storedSource, copyFromPhone) { stored, copy ->
         if (copy != null && stored.tab?.content.isNullOrEmpty()) Source(copy, null, null) else stored
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /**
-     * The playlist entry the shown tab is from: null once the entry is gone, or if it wasn't opened
-     * from one. Before anything is shown, the one it was opened with.
+     * Null once the entry is gone, or if it wasn't opened from one; before anything is shown, the one
+     * it was opened with
      */
     private fun currentEntryId(): Int? {
         val shown = source.value
         return if (shown?.tab == null) entryId else shown.entry?.entryId
     }
 
-    // the shown tab's, rather than its entry's, so the heart still works once the entry is gone
+    /** Whether the shown tab is in Favorites: the tab's, rather than its entry's, so the heart still works once the entry is gone */
     private val isFavorite: StateFlow<Boolean> = shownTabId
         .flatMapLatest { id -> if (id == null) flowOf(false) else playlists.observeIsFavorite(id) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    /** The transposition shown now, in half steps */
     private fun currentTranspose(): Int = shownTranspose(screen.value.localTranspose, source.value?.savedTranspose)
 
-    /**
-     * Makes the transposition writes run one at a time, so the last one saves the latest value
-     */
+    /** Makes the transposition writes run one at a time, so the last one saves the latest value */
     private val transposeWrites = Mutex()
 
-    /**
-     * The tab's content after transposition (of both tablature fret numbers and chords), useFlats
-     * and simplifying chords
-     */
+    /** The tab's content as shown (transposed, chords simplified), as text and parsed */
     private data class TransposedContent(val text: String, val content: TabContent, val notation: ChordNotation)
 
+    /** What the content shown is worked out from */
     private data class ContentOptions(
+        /** The tab's content as stored */
         val content: String,
+        /** Half steps to transpose by */
         val transpose: Int,
+        /** Whether chords are written with flats rather than sharps */
         val useFlats: Boolean,
+        /** How far chords are simplified, or null for every chord as written */
         val simplify: ChordProfile?,
+        /** How chord names are written */
         val notation: ChordNotation,
     )
 
+    /** How a phone simplifies chords on this TV, or null */
     private val phoneSimplify: Flow<PhoneSimplify?> = screen.map { it.phoneSimplify }.distinctUntilChanged()
 
+    /** The tab's content as shown, or null until it's worked out */
     private val transposed: StateFlow<TransposedContent?> = combine(
         source,
         screen.map { it.localTranspose }.distinctUntilChanged(),
@@ -844,15 +621,12 @@ class TabViewModel(
         TransposedContent(text, TabContent(text, notation), notation)
     }.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /**
-     * The instrument chords are shown for, with the tuning chosen for it (null for piano)
-     */
+    /** The instrument chords are shown for, with the tuning chosen for it (null for piano) */
     private data class InstrumentChoice(val instrument: Instrument, val tuning: ChordTuning?)
 
     /**
-     * The instrument from the settings, except that ukulele chord tabs show ukulele chords to
-     * someone who'd otherwise see guitar ones, until they pick an instrument here. Pro instruments
-     * and tunings fall back to guitar and the standard tuning without Tabs Lite Pro.
+     * Ukulele chord tabs show ukulele chords to someone who'd otherwise see guitar ones, until they
+     * pick an instrument here.
      */
     private val instrument: Flow<InstrumentChoice> = combine(
         settings.settings,
@@ -866,20 +640,22 @@ class TabViewModel(
         InstrumentChoice(instrument, settings.chordTuning(instrument, isPlus))
     }.distinctUntilChanged()
 
+    /** The tuning chords are shown in, or null for piano */
     private val tuning: Flow<ChordTuning?> = instrument.map { it.tuning }.distinctUntilChanged()
 
-    /**
-     * One diagram for each chord in the tab: shapes for a stringed instrument, voicings for piano
-     */
+    /** The pinned chord diagrams: shapes for a stringed instrument, voicings for piano */
     private data class PinnedChords(val variations: List<ChordVariation> = emptyList(), val pianoVoicings: List<PianoChordVoicing> = emptyList())
 
-    // while the phone controls a TV, the chords the TV shows: they may be in another key, or simplified or
-    // spelled differently, or be another tab's
+    /**
+     * The chords the pinned diagrams are for: while the phone controls a TV, the ones the TV shows, which may be
+     * in another key, or simplified or spelled differently, or be another tab's
+     */
     private val shownChords: Flow<List<String>> = combine(
         transposed.map { it?.content?.chords?.toList().orEmpty() },
         cast?.tvState ?: flowOf(null),
     ) { own, tv -> tv?.chords ?: own }.distinctUntilChanged()
 
+    /** The pinned chord diagrams for the chords shown, downloading shapes that aren't stored */
     private val pinnedChords: Flow<PinnedChords> = combine(
         shownChords,
         tuning,
@@ -892,6 +668,7 @@ class TabViewModel(
         }
     }.flowOn(ioDispatcher) // working out every chord's piano voicing is too slow for the main thread
 
+    /** The chord sheet, or null if it's closed */
     private val chordDetails: Flow<ChordDetailsUiState?> = combine(
         screen.map { it.chordDetailsChord }.distinctUntilChanged(),
         tuning,
@@ -903,10 +680,7 @@ class TabViewModel(
         }
     }.flowOn(ioDispatcher)
 
-    /**
-     * The chord sheet for [chord] in [tuning]: loading, then its shapes, or a simpler chord's if the
-     * server has none for it
-     */
+    /** The chord sheet for [chord] in [tuning]: loading, then its shapes, or a simpler chord's if there are none for it */
     private fun fretted(chord: String, tuning: ChordTuning): Flow<ChordDetailsUiState> = flow {
         val loading = ChordDetailsUiState(chord)
         emit(loading)
@@ -927,9 +701,7 @@ class TabViewModel(
         }
     }
 
-    /**
-     * How chords are shown: everything about them but the chords themselves
-     */
+    /** How chords are shown: everything about them but the chords themselves */
     private val chordSettings: Flow<TabChordsUiState> = combine(
         settings.settings,
         instrument,
@@ -950,18 +722,17 @@ class TabViewModel(
         )
     }
 
-    /**
-     * What the screen shows about chords, with the chord sheet if it's open
-     */
+    /** What the screen shows about chords, with the chord sheet if it's open */
     private data class ChordsPart(val chords: TabChordsUiState, val details: ChordDetailsUiState?)
 
+    /** How chords are shown with the pinned diagrams, and the chord sheet */
     private val chordsPart: Flow<ChordsPart> = combine(chordSettings, pinnedChords, chordDetails) { chords, pinned, details ->
         ChordsPart(chords.copy(pinnedVariations = pinned.variations, pinnedPianoChords = pinned.pianoVoicings), details)
     }
 
     /**
-     * The simplify sheet's state. Custom changes saved before the slider followed them (or by an
-     * older version) are shown at the level they amount to.
+     * Custom changes saved before the slider followed them (or by an older version) are shown at the
+     * level they amount to.
      */
     private fun simplifyUiState(settings: Settings, isPlus: Boolean, phone: PhoneSimplify?): SimplifyChordsUiState {
         val (level, customization) = if (phone != null) {
@@ -982,11 +753,10 @@ class TabViewModel(
         )
     }
 
-    /**
-     * The playlist an entry is in, and its neighbours there
-     */
+    /** The playlist an entry is in, and its neighbours there */
     private data class PlaylistLinks(val playlistId: Int, val nextEntryId: Int?, val previousEntryId: Int?)
 
+    /** The user playlist the tab was opened from, or null */
     private val playlist: Flow<TabPlaylistUiState?> = source
         .map { it?.entry?.let { entry -> PlaylistLinks(entry.playlistId, entry.nextEntryId, entry.prevEntryId) } }
         .distinctUntilChanged()
@@ -999,13 +769,13 @@ class TabViewModel(
             }
         }
 
-    /**
-     * What decides which versions the version picker lists for a tab
-     */
+    /** What decides which versions the version picker lists for a tab */
     private data class VersionsKey(val songId: String, val type: String, val tabId: String)
 
-    // only versions of the same type, so a chords tab's version picker doesn't list bass or drum tabs,
-    // and only the pending, private and taken-down tabs that are this one, the user's own or saved in a playlist
+    /**
+     * The song's versions of the same type, so a chords tab's version picker doesn't list bass or drum tabs, and
+     * only the pending, private and taken-down tabs that are this one, the user's own or saved in a playlist
+     */
     private val songVersions: Flow<List<Tab>> = combine(
         source.map { it?.tab?.let { tab -> VersionsKey(tab.songId, tab.type, tab.tabId) } }.distinctUntilChanged(),
         account.signedInUid,
@@ -1018,11 +788,10 @@ class TabViewModel(
             }
         }
 
-    /**
-     * What the screen shows about the stored tab, with the transposition saved for it
-     */
+    /** What the screen shows about the tab shown, with the transposition saved for it */
     private data class TabPart(val state: TabUiState, val savedTranspose: Int?)
 
+    /** What the screen shows about the tab shown */
     private val tabPart: Flow<TabPart> = combine(source, transposed, isFavorite, songVersions, playlist) { source, transposed, isFavorite, versions, playlist ->
         val content = transposed?.content
         TabPart(
@@ -1040,23 +809,28 @@ class TabViewModel(
         )
     }
 
-    /**
-     * What the screen shows that isn't about this tab: the user's settings, account and playlists
-     */
+    /** What the screen shows that isn't about this tab: the user's settings, account and playlists */
     private data class UserPart(
+        /** The font tabs are shown in */
         val fontStyle: FontStyle,
+        /** The autoscroll button's opacity, from 0 to 1 (the default without Pro) */
         val autoscrollButtonOpacity: Float,
+        /** Whether to hide the system bars while autoscroll runs (false without Pro) */
         val autoscrollHideSystemBars: Boolean,
+        /** What a page turner press does ([PageTurnerMode.Off] without Pro) */
         val pageTurnerMode: PageTurnerMode,
+        /** The signed-in user's ID, or null */
         val signedInUid: String?,
+        /** The signed-in account's email address, or null */
         val email: String?,
+        /** The user's own playlists (not Favorites or Popular) */
         val playlists: List<Playlist>,
     )
 
+    /** What the screen shows that isn't about this tab */
     private val userPart: Flow<UserPart> = combine(settings.settings, account.isPlus, account.signedInUid, playlists.observePlaylists(), account.currentUser) { settings, isPlus, uid, allPlaylists, user ->
         UserPart(
             fontStyle = settings.fontStyle,
-            // the button opacity, hiding the system bars and the page turner are Tabs Lite Pro settings
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
             pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
@@ -1066,11 +840,7 @@ class TabViewModel(
         )
     }.distinctUntilChanged()
 
-    //#region chord following
-
-    /**
-     * The chords in this tab, as transposed, in playing order
-     */
+    /** The chords in this tab, as transposed, in playing order */
     private val chordSequence: StateFlow<ChordSequence> = transposed
         .map { it?.content?.contentBlocks.orEmpty() }
         .distinctUntilChanged()
@@ -1078,12 +848,10 @@ class TabViewModel(
         .flowOn(ioDispatcher) // parses every chord in the tab
         .stateIn(viewModelScope, SharingStarted.Eagerly, ChordSequence.EMPTY)
 
+    /** Whether chord following can be offered: the screen can listen and the tab has [MIN_CHORDS_TO_FOLLOW] chords or more */
     private val canFollowChords: Flow<Boolean> = chordSequence.map { audioInput != null && it.events.size >= MIN_CHORDS_TO_FOLLOW }.distinctUntilChanged()
 
-    /**
-     * The autoscroll mode in effect: chord following only when it's chosen, the tab can be
-     * followed and the microphone hasn't been refused
-     */
+    /** The autoscroll mode in effect: chord following only when it's chosen, possible and the microphone hasn't failed */
     private val autoscrollMode: StateFlow<AutoscrollMode> = combine(
         settings.observe { it.autoscrollMode },
         canFollowChords,
@@ -1092,22 +860,26 @@ class TabViewModel(
         if (mode == AutoscrollMode.FollowChords && canFollow && !unavailable) AutoscrollMode.FollowChords else AutoscrollMode.Timed
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoscrollMode.Timed)
 
-    /**
-     * The chords to follow, whether there are enough of them to, and the autoscroll mode in effect
-     */
+    /** The chords to follow, whether there are enough of them to, and the autoscroll mode in effect */
     private data class FollowPart(val sequence: ChordSequence, val canFollow: Boolean, val mode: AutoscrollMode)
 
+    /** The chords to follow, whether they can be, and the autoscroll mode in effect */
     private val followPart: Flow<FollowPart> = combine(chordSequence, canFollowChords, autoscrollMode, ::FollowPart)
 
+    /** Follows the chords while listening, or null */
     private var listener: ChordFollowListener? = null
+    /** Listening to the microphone, or null when not listening */
     private var listenJob: Job? = null
+    /** The index in the chord sequence of the chord the player was last at */
     @Volatile private var followIndex = 0
+    /** When listening started, for usage metrics, or null when not listening */
     private var followStarted: TimeMark? = null
+    /** How many times the followed chord changed while listening, for usage metrics */
     @Volatile private var chordsFollowed = 0
+    /** Whether chord following found a key offset while listening, for usage metrics */
     @Volatile private var keyOffsetFound = false
 
-    //#endregion
-
+    /** What the screen shows, but for casting */
     private val baseState: StateFlow<TabUiState> = combine(tabPart, chordsPart, userPart, followPart, screen) { tabPart, chordsPart, user, follow, screen ->
         val followState = screen.followState.takeIf { screen.listening }
         val signedIn = user.signedInUid != null
@@ -1151,6 +923,7 @@ class TabViewModel(
     /** Why the TV doesn't show this tab, once waiting for it has been given up */
     private val castProblem = MutableStateFlow<Message?>(null)
 
+    /** The TV this phone controls while connecting or connected, or null */
     private val castPart: Flow<TabRemoteUiState?> = if (cast == null) {
         flowOf(null)
     } else {
@@ -1165,6 +938,7 @@ class TabViewModel(
         }
     }
 
+    /** What the tab screen shows */
     val state: StateFlow<TabUiState> = combine(baseState, castPart, copyFromPhone) { base, remote, copy ->
         base.copy(
             isCopyFromPhone = copy != null && base.tab == copy,
@@ -1172,28 +946,19 @@ class TabViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable))
 
-    //#endregion
-
-    //#region loading
-
-    /**
-     * The tab's ID, resolved from the playlist entry if it was opened from one
-     */
+    /** The tab's ID, or null until it's resolved from the playlist entry */
     private val resolvedTabId: String? get() = shownTabId.value
 
+    /** The tab's ID, resolved from the playlist entry if it was opened from one; null if it can't be */
     private suspend fun resolveTabId(): String? {
         shownTabId.value?.let { return it }
         return entryId?.let { playlists.entryTabId(it) }?.also { id -> shownTabId.compareAndSet(null, id) }
     }
 
-    /**
-     * How a load ended: what the screen shows, and what usage metrics record
-     */
+    /** How a load ended: what the screen shows, and what usage metrics record */
     private data class LoadResult(val loadingState: LoadingState, val outcome: UsageMetrics.Outcome)
 
-    /**
-     * @param showResult Whether to show that the tab is loading over its content, and how it went
-     */
+    /** [showResult]: show that the tab is loading over its content, and how it went */
     private fun load(forceReload: Boolean = false, showResult: Boolean = false) {
         screen.update { it.copy(loadingState = LoadingState.Loading, reloading = showResult) }
         viewModelScope.launch(ioDispatcher) {
@@ -1216,14 +981,13 @@ class TabViewModel(
         }
     }
 
+    /** The message saying how a reload the user asked for went */
     private fun reloadMessage(result: LoadingState): UserMessage = when (result) {
         is LoadingState.Error -> UserMessage(result.message, listOf(result.errorDetails), isError = true)
         else -> UserMessage(Message.TabReloaded)
     }
 
-    /**
-     * Make sure the tab is stored with its content, downloading it if it isn't or if [forceReload]
-     */
+    /** Makes sure the tab is stored with its content, downloading it if it's missing or if [forceReload] */
     private suspend fun fetch(forceReload: Boolean): LoadResult {
         val id = resolveTabId()
         if (id == null) {
@@ -1238,9 +1002,7 @@ class TabViewModel(
         return LoadResult(LoadingState.Success, UsageMetrics.Outcome.SUCCESS)
     }
 
-    /**
-     * What to show and record when loading the tab failed with [ex], reporting it if it's unexpected
-     */
+    /** What to show and record when loading the tab failed with [ex], reporting it if it's unexpected */
     private fun loadFailure(ex: Exception): LoadResult = when (ex) {
         is TabRepository.AccessLostException -> {
             AppLog.i(TAG, "Private $logName isn't shared with the user any more")
@@ -1261,6 +1023,7 @@ class TabViewModel(
         }
     }
 
+    /** What to show and record when the tab wasn't found, depending on where it came from */
     private fun notFound(ex: NotFoundException): LoadResult = when {
         resolvedTabId?.startsWith(UG_TAB_ID_PREFIX) == true -> {
             // Ultimate Guitar search still lists tabs that were taken down (usually at the copyright
@@ -1279,23 +1042,16 @@ class TabViewModel(
             LoadResult(LoadingState.Error(Message.TabJoinToOpen), UsageMetrics.Outcome.UNAVAILABLE)
         }
         else -> {
-            // this shouldn't happen. Tabs Lite's own tabs are only ever opened from IDs the app got from Firestore.
             ErrorReports.unexpected(TAG, "$logName not found", ex, "tab.load.not_found", ErrorReports.tags("tab_id" to resolvedTabId))
             val error = if (entryId != null) LoadingState.Error(Message.TabPlaylistEntryNotFound) else LoadingState.Error(Message.TabNotFound)
             LoadResult(error, UsageMetrics.Outcome.ERROR)
         }
     }
 
-    /**
-     * What the logs call this tab
-     */
+    /** What the logs call this tab */
     private val logName: String get() = "tab $resolvedTabId / playlist entry $entryId"
 
-    /**
-     * Fill the version picker: store the other versions of [tab]'s song if they're missing, or if
-     * [force] (the user pulled to refresh). If that fails the picker just lists fewer versions, so
-     * it doesn't affect the tab's loading state.
-     */
+    /** If this fails the version picker just lists fewer versions, so it doesn't affect the tab's loading state. */
     private fun refreshVersions(tab: Tab, force: Boolean) {
         viewModelScope.launch(ioDispatcher) {
             try {
@@ -1308,17 +1064,13 @@ class TabViewModel(
         }
     }
 
-    /**
-     * Make sure the shapes of [chords] in [tuning] are stored, so the chord diagrams can show them
-     */
+    /** Makes sure the shapes of [chords] in [tuning] are stored, in the background */
     private fun downloadChords(chords: List<String>, tuning: ChordTuning) {
         if (chords.isEmpty()) return
         viewModelScope.launch(ioDispatcher) { fetchChords(chords, tuning) }
     }
 
-    /**
-     * [TabRepository.downloadChords] for this tab, with nothing in the result if it failed
-     */
+    /** Nothing in the result if it failed */
     private suspend fun fetchChords(chords: List<String>, tuning: ChordTuning): Map<String, TabRepository.ChordShapes> = try {
         tabs.downloadChords(chords, tuning, source.value?.tab?.tabId ?: resolvedTabId)
     } catch (ex: CancellationException) {
@@ -1328,36 +1080,35 @@ class TabViewModel(
         emptyMap()
     }
 
-    //#endregion
-
-    //#region usage metrics
-
+    /** Whether the user zoomed on this screen, so the size saved for the tab isn't restored over it */
     @Volatile private var userAdjustedZoom = false
+    /** Whether the user moved the speed slider on this screen, so the speed saved for the tab isn't restored over it */
     @Volatile private var userAdjustedAutoscroll = false
+    /** Whether the text size saved for the tab was restored, for usage metrics */
     @Volatile private var zoomRestored = false
+    /** Whether the autoscroll speed saved for the tab was restored, for usage metrics */
     @Volatile private var autoscrollRestored = false
+    /** Whether autoscroll was started on this screen, for usage metrics */
     @Volatile private var autoscrollUsed = false
+    /** Whether the user rated the tab on this screen, for usage metrics */
     @Volatile private var rated = false
+    /** Whether the tab was transposed on this screen, for usage metrics */
     @Volatile private var userTransposed = false
 
-    /**
-     * Where the tab was opened from and what was known about it then, once the first load has started
-     */
+    /** Where the tab was opened from and what was known about it then, once the first load has started */
     @Volatile private var openContext: UsageMetrics.TabOpenContext? = null
+    /** Whether the tab's opening has been recorded in the usage metrics */
     @Volatile private var openReported = false
+    /** The loaded tab's type, for usage metrics */
     @Volatile private var openedTabType: String? = null
 
-    /**
-     * When this screen opened, for how long the tab was viewed
-     */
+    /** When this screen opened, for how long the tab was viewed */
     private val screenOpened = TimeSource.Monotonic.markNow()
 
+    /** How long this screen has been open, in seconds */
     private fun secondsOpen(): Double = screenOpened.elapsedNow().toDouble(DurationUnit.SECONDS)
 
-    /**
-     * Where the tab with [tabId] was opened from, whether it was saved on the device, and which of
-     * the user's lists it's in
-     */
+    /** Where the tab was opened from, whether it was downloaded already and which of the user's lists it's in; null if that failed */
     private suspend fun loadOpenContext(tabId: String): UsageMetrics.TabOpenContext? = try {
         val source = openedFrom ?: entryId?.let { id ->
             when (playlists.entryPlaylistId(id)) {
@@ -1380,6 +1131,7 @@ class TabViewModel(
         null
     }
 
+    /** The text size and autoscroll speed now, for usage metrics */
     private fun currentDisplayState(): UsageMetrics.TabDisplayState {
         val screen = screen.value
         return UsageMetrics.TabDisplayState(
@@ -1390,14 +1142,7 @@ class TabViewModel(
         )
     }
 
-    //#endregion
-
-    //#region event handling
-
-    /**
-     * Write the tab to [exportFile] (a document the platform's file picker returned, see
-     * [DocumentFiles]) in [format], as it's shown (transposed, with chords simplified)
-     */
+    /** Writes the tab as it's shown (transposed, chords simplified) to [exportFile] in [format], and says how it went */
     fun onExport(format: TabFileFormat, exportFile: String) {
         val tab = source.value?.tab
         val songName = tab?.songName.orEmpty()
@@ -1434,12 +1179,7 @@ class TabViewModel(
         }
     }
 
-    /**
-     * Send the problem the user reported with this tab from its menu, with [screenshot] of the tab
-     * if they kept it. Sent from the remote while casting, it also says how casting stands and has
-     * the cast session's ID, which the TV's error reports are tagged with too
-     * ([CastRepository.SESSION_TAG]).
-     */
+    /** Sends the problem the user reported with this tab; while casting, it also says how casting stands */
     fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
         if (message.isBlank()) return
         val tags = UserFeedback.tags(
@@ -1470,19 +1210,14 @@ class TabViewModel(
         )
     }
 
-    /**
-     * Called once the UI has shown the user message, so it isn't shown again
-     */
+    /** Called once the UI has shown the user message, so it isn't shown again */
     fun onUserMessageShown() {
         screen.update { it.copy(userMessage = null) }
     }
 
     /**
-     * Transpose the tab by [halfSteps], saving the new transposition with the playlist entry it was
-     * opened from, or with the tab in Favorites
-     *
-     * @param save Whether to save it. A TV doesn't for a tab a phone opened: it doesn't know the
-     * playlist entry, so it would change the tab's key in Favorites instead. The phone saves it.
+     * A TV doesn't [save] for a tab a phone opened: it doesn't know the playlist entry, so it would
+     * change the tab's key in Favorites instead. The phone saves it.
      */
     private fun transpose(halfSteps: Int, save: Boolean = openedFrom != UsageMetrics.TabSource.REMOTE) {
         val tab = source.value?.tab
@@ -1500,54 +1235,47 @@ class TabViewModel(
         }
     }
 
+    /** Transposes the tab back to its original key */
     fun onTransposeResetClick() {
         transpose(-currentTranspose())
     }
 
+    /** Transposes the tab up a half step */
     fun onTransposeUpClick() {
         transpose(1)
     }
 
+    /** Transposes the tab down a half step */
     fun onTransposeDownClick() {
         transpose(-1)
     }
 
-    /**
-     * Re-download the tab (the user tapped Reload in its menu, or after an error). If the tab is
-     * already shown, [TabUiState.isReloading] is set meanwhile and a message says how it went;
-     * otherwise the loading state shows it. Taps while it's reloading are ignored.
-     */
+    /** Downloads the tab again; ignored while a reload shown over its content is running */
     fun onReload() {
         if (screen.value.reloading) return
         load(forceReload = true, showResult = state.value.content.isNotEmpty())
     }
 
-    /**
-     * Re-download the tab because the user joined or left it, so it shows what they can read now
-     */
+    /** Downloads the tab again because the user joined or left it, so it shows what they can read now */
     fun onAccessChanged() = load(forceReload = true)
 
-    /**
-     * Show the shapes of [chord] in the chord sheet
-     */
+    /** Shows the shapes of [chord] in the chord sheet */
     fun onChordClick(chord: String) {
         screen.update { it.copy(chordDetailsChord = chord) }
     }
 
+    /** Closes the chord sheet */
     fun onChordDetailsDismiss() {
         screen.update { it.copy(chordDetailsChord = null) }
     }
 
+    /** Sets the autoscroll speed slider to [newValue], from 0 to 1, without saving it yet */
     fun onAutoscrollSliderValueChange(newValue: Float) {
         userAdjustedAutoscroll = true
         screen.update { it.copy(autoscroll = it.autoscroll.copy(sliderPosition = newValue)) }
     }
 
-    /**
-     * Called when the user lifts their finger after adjusting the autoscroll speed. The position is
-     * saved here rather than in [onAutoscrollSliderValueChange] to prevent too many database calls,
-     * for this tab and as the "last used" speed that tabs without their own saved speed start from.
-     */
+    /** The position is saved here rather than in [onAutoscrollSliderValueChange] to prevent too many database calls. */
     fun onAutoscrollSliderValueChangeFinished() {
         val sliderPosition = screen.value.autoscroll.sliderPosition
         viewModelScope.launch(ioDispatcher) {
@@ -1557,9 +1285,7 @@ class TabViewModel(
         UsageMetrics.tabAutoscrollSpeedChanged(currentDisplayState())
     }
 
-    /**
-     * Start or pause autoscroll
-     */
+    /** Starts or pauses autoscroll */
     fun onAutoscrollButtonClick() {
         val starting = screen.value.autoscroll.paused
         screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = !starting)) }
@@ -1569,19 +1295,13 @@ class TabViewModel(
         }
     }
 
-    /**
-     * Called when the screen is no longer visible (the user switched apps, locked the phone or
-     * opened another screen). Autoscroll pauses so the tab doesn't keep moving out of sight; the
-     * user starts it again with the button when they come back.
-     */
+    /** Autoscroll pauses so the tab doesn't keep moving out of sight. */
     fun onScreenHidden() {
         screenShown.value = false
         screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
     }
 
-    /**
-     * Switch between timed autoscroll and following the chords. Saved for every tab.
-     */
+    /** Saved for every tab */
     fun onAutoscrollModeChange(mode: AutoscrollMode) {
         if (mode == AutoscrollMode.FollowChords) {
             // picking it again is the way to retry after the microphone was refused
@@ -1591,9 +1311,7 @@ class TabViewModel(
         UsageMetrics.tabAutoscrollModeChanged(mode)
     }
 
-    /**
-     * Called with the answer when the microphone permission was asked for to follow chords
-     */
+    /** Called with the answer when the microphone permission was asked for to follow chords */
     fun onMicrophonePermissionResult(granted: Boolean) {
         if (!granted) {
             screen.update { it.copy(microphoneUnavailable = true, userMessage = UserMessage(Message.ChordFollowNeedsMicrophone, isError = true)) }
@@ -1601,9 +1319,8 @@ class TabViewModel(
     }
 
     /**
-     * Start following the chords through the microphone, from the last known position, or restart
-     * if it's already listening. It follows the chords the tab has now, so the screen calls this
-     * again when [TabUiState.chordSequence] changes while listening (the tab was transposed, say).
+     * It follows the chords the tab has now, so the screen calls this again when
+     * [TabUiState.chordSequence] changes while listening (the tab was transposed, say).
      */
     fun startListening() {
         val input = audioInput ?: return
@@ -1634,9 +1351,7 @@ class TabViewModel(
         }
     }
 
-    /**
-     * Stop listening to the microphone
-     */
+    /** Stops listening to the microphone */
     fun stopListening() {
         listenJob?.cancel()
         listenJob = null
@@ -1650,11 +1365,7 @@ class TabViewModel(
         keyOffsetFound = false
     }
 
-    /**
-     * Tell chord following where the player is, e.g. after they scrolled the tab by hand
-     *
-     * @param eventIndex The index in the chord sequence of the chord the player is at
-     */
+    /** Tells chord following the player is at the chord at [eventIndex] in the sequence, e.g. after they scrolled by hand */
     fun onFollowPositionSet(eventIndex: Int) {
         followIndex = eventIndex
         listener?.seek(eventIndex)
@@ -1663,6 +1374,7 @@ class TabViewModel(
         screen.update { s -> s.copy(followState = s.followState?.copy(eventIndex = eventIndex)) }
     }
 
+    /** Adds the tab to Favorites or removes it; ignored while the last change is being saved */
     fun onFavoriteButtonClick() {
         val tab = source.value?.tab ?: return
         val transpose = currentTranspose()
@@ -1692,31 +1404,27 @@ class TabViewModel(
         UsageMetrics.favoriteToggled(added = add)
     }
 
-    /**
-     * Something of the signed in user's about this tab (their rating, their note), which [fetch]
-     * loads and [show] puts on the screen: nothing while it loads or nobody is signed in, with
-     * whether it's loaded
-     */
+    /** Something of the signed-in user's about the tab (their rating or note), kept loaded for the tab and user shown */
     private inner class OwnValue<T>(
+        /** What it is, for the logs */
         private val name: String,
+        /** Loads it for a tab ID */
         private val fetch: suspend (tabId: String) -> T?,
+        /** Shows a value and its loading state */
         private val show: (value: T?, state: NoteState) -> Unit,
     ) {
+        /** The load in progress, or null */
         private var load: Job? = null
 
-        /** The tab and user it's loaded for */
+        /** The tab and user it's loaded for, or null if there's no tab or nobody is signed in */
         private var loadedFor: Pair<String, String>? = null
 
-        /**
-         * Stop a load in progress, which would overwrite what the user just set
-         */
+        /** A load in progress would overwrite what the user just set. */
         fun cancelLoad() {
             load?.cancel()
         }
 
-        /**
-         * Load it, and again whenever the tab or the user changes
-         */
+        /** Loads it, and again whenever the tab or the user changes */
         fun keepLoaded() {
             viewModelScope.launch {
                 combine(source.map { it?.tab?.tabId }, account.signedInUid) { id, uid -> id to uid }
@@ -1728,11 +1436,10 @@ class TabViewModel(
             }
         }
 
-        /**
-         * Load it again after it failed
-         */
+        /** Loads it again after it failed */
         fun retry() = start()
 
+        /** Loads it for [loadedFor], or shows it as loaded with no value if there's nothing to load */
         private fun start() {
             load?.cancel()
             val (id, _) = loadedFor ?: return show(null, NoteState.Loaded)
@@ -1740,6 +1447,7 @@ class TabViewModel(
             load = viewModelScope.launch(ioDispatcher) { fetchAndShow(id) }
         }
 
+        /** Loads it for [tabId] and shows it, or shows that loading failed */
         private suspend fun fetchAndShow(tabId: String) {
             try {
                 show(fetch(tabId), NoteState.Loaded)
@@ -1752,13 +1460,10 @@ class TabViewModel(
         }
     }
 
-    // a rating that didn't load shows as none: rating again replaces it, which is what the user meant
+    /** The user's rating of the tab; one that didn't load shows as none: rating again replaces it, which is what the user meant */
     private val myRating = OwnValue("rating", tabs::myRating) { rating, _ -> screen.update { it.copy(myRating = rating) } }
 
-    /**
-     * Rate this tab [stars] (1-5). Shows the new rating right away, and puts the old one back if
-     * saving it fails.
-     */
+    /** Rates this tab [stars] (1-5); shows the new rating right away, and puts the old one back if saving it fails */
     fun onRate(stars: Int) {
         val tab = source.value?.tab
         if (tab == null || account.signedInUid.value == null || stars !in 1..5) {
@@ -1788,19 +1493,17 @@ class TabViewModel(
         }
     }
 
+    /** The signed-in user's note on the tab */
     private val myNote = OwnValue("note", tabs::myNote) { note, state -> screen.update { it.copy(myNote = note, noteState = state) } }
 
-    /**
-     * Load the user's note again, after it failed to load
-     */
+    /** Loads the user's note again, after it failed to load */
     fun onRetryNote() {
         if (screen.value.noteState == NoteState.Failed) myNote.retry()
     }
 
     /**
-     * Save [text] as the user's private note on this tab; a blank note deletes it. Shows the new
-     * note right away, and puts the old one back if saving it fails. Ignored until the note has
-     * loaded, since saving would replace a note the user can't see yet.
+     * A blank note deletes it. Ignored until the note has loaded, since saving would replace a note
+     * the user can't see yet.
      */
     fun onSaveNote(text: String) {
         val tabId = source.value?.tab?.tabId
@@ -1825,14 +1528,12 @@ class TabViewModel(
         }
     }
 
+    /** Selects [selection] in the add to playlist dialog */
     fun onAddPlaylistDialogPlaylistSelected(selection: Playlist) {
         screen.update { it.copy(selectedPlaylist = selection) }
     }
 
-    /**
-     * Add the tab to the playlist selected in the Add to playlist dialog. The selection is read from
-     * [screen] first, which has a playlist the user just made before [state] has caught up.
-     */
+    /** The selection is read from [screen] first, which has a playlist the user just made before [state] has caught up. */
     fun onAddToPlaylist() {
         val playlist = screen.value.selectedPlaylist ?: state.value.addToPlaylist.selected ?: return
         val tab = source.value?.tab ?: return
@@ -1857,22 +1558,13 @@ class TabViewModel(
         }
     }
 
-    //#region the user's own tab
-
-    /**
-     * Submit the user's own private tab for review, so everyone can find it once it's approved
-     */
+    /** Submits the user's own private tab for review */
     fun onSubmitForReview() = changeOwnTabStatus(OwnTabStatus.Pending)
 
-    /**
-     * Take the user's own tab back to private while it's waiting for review
-     */
+    /** Takes the user's own tab back to private while it's waiting for review */
     fun onCancelReview() = changeOwnTabStatus(OwnTabStatus.Private)
 
-    /**
-     * Delete the user's own private tab, here and on the server. [TabUiState.isTabDeleted] is set
-     * once it's gone, so the screen closes.
-     */
+    /** Deletes the user's own private tab; [TabUiState.isTabDeleted] is set once it's gone, so the screen closes */
     fun onDeleteTab() {
         val tab = source.value?.tab ?: return
         if (!tab.isPrivate || !tab.isWrittenBy(account.signedInUid.value) || screen.value.changingStatus) {
@@ -1895,6 +1587,7 @@ class TabViewModel(
         }
     }
 
+    /** Sets the user's own private or pending tab to [status]; ignored for other tabs or while a change is running */
     private fun changeOwnTabStatus(status: OwnTabStatus) {
         val tab = source.value?.tab ?: return
         if (!tab.isEditableBy(account.signedInUid.value) || screen.value.changingStatus) {
@@ -1921,8 +1614,7 @@ class TabViewModel(
         }
     }
 
-    //#endregion
-
+    /** Creates a playlist and selects it in the add to playlist dialog */
     fun onCreatePlaylist(title: String, description: String) {
         viewModelScope.launch {
             val playlist = playlists.createUserPlaylist(title, description, from = "tab", logTag = TAG) ?: return@launch
@@ -1930,18 +1622,13 @@ class TabViewModel(
         }
     }
 
-    /**
-     * The user pinched to zoom by [zoomFactor]
-     */
+    /** The user pinched to zoom by [zoomFactor] */
     fun onZoom(zoomFactor: Float) {
         userAdjustedZoom = true
         screen.update { it.copy(fontSizeSp = (it.fontSizeSp * zoomFactor).coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP)) }
     }
 
-    /**
-     * Called when the user finishes a pinch-zoom gesture. The zoom level is saved for this tab here
-     * rather than in [onZoom] to prevent too many database calls.
-     */
+    /** The zoom level is saved here rather than in [onZoom] to prevent too many database calls. */
     fun onZoomFinished() {
         val fontSize = screen.value.fontSizeSp
         viewModelScope.launch(ioDispatcher) {
@@ -1950,17 +1637,13 @@ class TabViewModel(
         UsageMetrics.tabZoomFinished(currentDisplayState())
     }
 
-    /**
-     * Show chords for [instrument], here and (as the new setting) in other tabs
-     */
+    /** Shows chords for [instrument], here and (as the new setting) in other tabs */
     fun onInstrumentSelected(instrument: Instrument) {
         screen.update { it.copy(instrumentChosenHere = instrument) }
         viewModelScope.launch { settings.setInstrument(instrument) }
     }
 
-    /**
-     * Show chords for [tuning]'s instrument in [tuning], here and (as the new setting) in other tabs
-     */
+    /** Shows chords for [tuning]'s instrument in [tuning], here and (as the new setting) in other tabs */
     fun onTuningSelected(tuning: ChordTuning) {
         screen.update { it.copy(instrumentChosenHere = tuning.instrument) }
         viewModelScope.launch {
@@ -1969,11 +1652,7 @@ class TabViewModel(
         }
     }
 
-    /**
-     * Write chords with flats if [useFlats], otherwise with sharps, here and on the TV this phone controls
-     *
-     * @param from Where the user flipped it, recorded to see which place people use
-     */
+    /** [from] is recorded to see which place people use */
     fun onUseFlatsToggled(useFlats: Boolean, from: UseFlatsToggleLocation) {
         UsageMetrics.tabUseFlatsToggled(useFlats, from.metricName)
         // transposing by 0 writes the chord with the right accidental
@@ -1982,42 +1661,29 @@ class TabViewModel(
         sendToTv(CastCommand.UseFlats(useFlats))
     }
 
-    /**
-     * Show chord and note names in [notation]
-     */
+    /** Shows chord and note names in [notation], in this tab and in other tabs */
     fun onChordNotationChange(notation: ChordNotation) {
         viewModelScope.launch { settings.setChordNotation(notation) }
     }
 
-    /**
-     * Show tabs in a monospace font (or the modern font), in this tab and in other tabs
-     */
+    /** Shows tabs in [style], in this tab and in other tabs */
     fun onFontStyleChange(style: FontStyle) {
         viewModelScope.launch { settings.setFontStyle(style) }
     }
 
-    /**
-     * Pin or unpin the chords in the orientation the screen is in ([landscape] or portrait), in this
-     * tab and in other tabs. Each orientation remembers its own choice.
-     */
+    /** Pins or unpins the chords in [landscape] or portrait, in this tab and in other tabs */
     fun onChordsPinnedToggled(pinChords: Boolean, landscape: Boolean) {
         viewModelScope.launch {
             if (landscape) settings.setPinChordsInLandscape(pinChords) else settings.setPinChords(pinChords)
         }
     }
 
-    /**
-     * Make the pinned chords [columns] chords wide in landscape, in this tab and in other tabs
-     */
+    /** Makes the pinned chords [columns] chords wide in landscape, in this tab and in other tabs */
     fun onPinnedChordColumnsChange(columns: Int) {
         viewModelScope.launch { settings.setPinnedChordColumns(columns) }
     }
 
-    /**
-     * Simplify chords to a level of the slider, from 0 (majors only) to
-     * [ChordProfile.ORIGINAL_LEVEL] (every chord as written), here and in other tabs. Any custom
-     * changes are cleared, so the Customize section shows the level's chords.
-     */
+    /** Any custom changes are cleared, so the Customize section shows the level's chords. */
     fun onSimplifyLevelChange(level: Int) {
         viewModelScope.launch {
             settings.setChordSimplify(level, ChordCustomization())
@@ -2025,7 +1691,7 @@ class TabViewModel(
         }
     }
 
-    /** On a TV, make how the phone simplifies chords the TV's own setting, which is about to be changed here */
+    /** On a TV, makes how the phone simplifies chords the TV's own setting, which is about to be changed here */
     private suspend fun takeOverPhoneSimplify() {
         val phone = screen.value.phoneSimplify ?: return
         settings.setChordSimplify(phone.level, phone.customization)
@@ -2034,11 +1700,8 @@ class TabViewModel(
     }
 
     /**
-     * The simplify chords sheet was opened. Customize is turned off if the user's changes amount to
-     * exactly one of the slider's levels, so the sheet opens on that level. If the slider is then at
-     * every chord as written, chords are simplified to majors and minors (level 1) straight away, so
-     * tapping Simplify simplifies. Otherwise the user's choice stays. (It doesn't check Pro, which
-     * may not have loaded yet, so customized chords are never reset.)
+     * At every chord as written, chords are simplified to majors and minors straight away, so tapping Simplify
+     * simplifies. It doesn't check Pro, which may not have loaded yet, so customized chords are never reset.
      */
     fun onSimplifyOpened() {
         viewModelScope.launch {
@@ -2058,10 +1721,7 @@ class TabViewModel(
         }
     }
 
-    /**
-     * Turn the user's changes to the slider level's chords on or off. Anyone can open them to see
-     * what they'd do; they only apply with Tabs Lite Pro.
-     */
+    /** Anyone can open the user's changes to see what they'd do; they only apply with Tabs Lite Pro. */
     fun onSimplifyCustomizeToggled(customize: Boolean) {
         viewModelScope.launch {
             takeOverPhoneSimplify()
@@ -2069,25 +1729,16 @@ class TabViewModel(
         }
     }
 
-    /**
-     * Keep chords of [quality] or not, on top of what the slider level keeps (Tabs Lite Pro)
-     */
+    /** Keeps chords of [quality] or not, on top of what the slider level keeps (Tabs Lite Pro) */
     fun onSimplifyQualityToggled(quality: ChordQuality, keep: Boolean) = customize { it.withQuality(quality, keep) }
 
-    /**
-     * Keep slash chords' bass notes or not, whatever the slider level does (Tabs Lite Pro)
-     */
+    /** Keeps slash chords' bass notes or not, whatever the slider level does (Tabs Lite Pro) */
     fun onSimplifyKeepBassToggled(keep: Boolean) = customize { it.copy(keepBass = keep) }
 
-    /**
-     * Keep a chord that's the same as the one before it, rather than removing it (Tabs Lite Pro)
-     */
+    /** Keeps a chord that's the same as the one before it, rather than removing it (Tabs Lite Pro) */
     fun onSimplifyKeepRepeatsToggled(keep: Boolean) = customize { it.copy(keepRepeats = keep) }
 
-    /**
-     * Changes what the slider's level keeps, moving the slider to the level the changes amount to
-     * (see [ChordCustomization.normalize])
-     */
+    /** Changes what the slider's level keeps, moving the slider to the level the changes amount to; Pro only */
     private fun customize(change: (ChordCustomization) -> ChordCustomization) {
         if (!account.isPlus.value) return
         viewModelScope.launch {
@@ -2097,8 +1748,6 @@ class TabViewModel(
             settings.setChordSimplify(level, customization)
         }
     }
-
-    //#endregion
 
     // Last in the class: it starts work that uses the properties declared above, which a property
     // initialized after it would reset.
@@ -2132,12 +1781,9 @@ class TabViewModel(
             }
         }
 
-        // load the tab content from the database (or the internet if no cached database value)
         load()
 
-        // restore this tab's saved zoom level and autoscroll speed. Tabs without a saved zoom level
-        // use the default font size; tabs without a saved speed use the last-used global speed.
-        // Don't overwrite anything the user has already adjusted while this was loading.
+        // don't overwrite anything the user has already adjusted while this was loading
         viewModelScope.launch(ioDispatcher) {
             try {
                 val tabSettings = resolveTabId()?.let { id -> tabs.tabSettings(id) }
@@ -2164,8 +1810,6 @@ class TabViewModel(
         myRating.keepLoaded()
         myNote.keepLoaded()
     }
-
-    //#region casting
 
     /** How many times the user asked to try again to show the tab on the TV */
     private val castRetries = MutableStateFlow(0)
@@ -2213,9 +1857,7 @@ class TabViewModel(
         }
     }
 
-    /**
-     * Called when the screen becomes visible, until [onScreenHidden]
-     */
+    /** Called when the screen becomes visible, until [onScreenHidden] */
     fun onScreenShown() {
         screenShown.value = true
     }
@@ -2224,9 +1866,8 @@ class TabViewModel(
     fun onCastRetry() = castRetries.update { it + 1 }
 
     /**
-     * Have the TV show [tabId], unless it does already (this phone reconnected, or the app came back to
-     * the front), or, if this isn't a [retry], somebody has since picked another tab on the TV. The TV
-     * then keeps its own transposition and settings, and the phone follows them.
+     * Not if the TV shows [tabId] already (this phone reconnected, or the app came back to the front),
+     * or, unless [retry], somebody has since picked another tab on the TV.
      */
     private suspend fun showOnTv(tabId: String, retry: Boolean) {
         val cast = cast ?: return
@@ -2239,10 +1880,7 @@ class TabViewModel(
         }
     }
 
-    /**
-     * Send the TV this tab, which it asked for because it can't load it. Only the tab on screen: the
-     * TV can't ask for any other.
-     */
+    /** Only the tab on screen: the TV can't ask for any other. */
     private suspend fun sendContentToTv(tabId: String) {
         val tab = source.value?.tab?.takeIf { it.tabId == tabId && it.content.isNotEmpty() }
         if (tab == null || !screenShown.value) return
@@ -2261,8 +1899,8 @@ class TabViewModel(
     }
 
     /**
-     * Ask the TV to open [tabId] as shown here. The TV app may still be starting (Cast launches it),
-     * so the request is repeated until the TV says it shows the tab, or that it can't.
+     * The TV app may still be starting (Cast launches it), so the request is repeated until the TV
+     * says it shows the tab, or that it can't.
      */
     private suspend fun openOnTv(cast: CastRepository, tabId: String) {
         // not from state, which a screen that has just opened hasn't worked out yet
@@ -2297,26 +1935,24 @@ class TabViewModel(
     /** How far this phone simplifies chords, or would once it's turned on */
     private fun castSimplifyLevel(simplify: SimplifyChordsUiState): Int = if (simplify.active) simplify.level else SIMPLIFY_START_LEVEL
 
-    /** This phone's changes to that level, or null without any that apply */
+    /** This phone's changes to that level, as JSON, or null without any that apply */
     private fun castSimplifyCustomization(simplify: SimplifyChordsUiState): String? =
         simplify.takeIf { it.isCustom }?.let { Json.encodeToString(it.customization) }
 
+    /** Sends [command] to the TV, if this build can cast */
     private fun sendToTv(command: CastCommand) {
         viewModelScope.launch { cast?.send(command) }
     }
 
-    /** The phone's end of the session: stop showing the tab on the TV, and show it here again */
+    /** Ends the cast session from the phone */
     fun onCastStop() {
         viewModelScope.launch { cast?.stop() }
     }
 
-    /** The tab on the TV and the key last asked for it, until the TV says it has it, so quick taps add up */
+    /** Kept until the TV says it has it, so quick taps add up */
     private var askedTranspose: Pair<String?, Int>? = null
 
-    /**
-     * Transpose the tab on the TV by [halfSteps] from what it shows. If that's this tab, it's transposed
-     * and saved here too, as the TV doesn't save it.
-     */
+    /** If the TV shows this tab, it's transposed and saved here too, as the TV doesn't save it. */
     fun onCastTranspose(halfSteps: Int) {
         val tv = cast?.tvState?.value ?: return
         val shown = askedTranspose?.takeIf { it.first == tv.tabId }?.second ?: tv.transpose
@@ -2326,37 +1962,33 @@ class TabViewModel(
         sendToTv(CastCommand.Transpose(steps))
     }
 
+    /** Turns simplifying chords on the TV on or off, as far as this phone simplifies them */
     fun onCastSimplify(enabled: Boolean) {
         val simplify = state.value.chords.simplify
         sendToTv(if (enabled) CastCommand.Simplify(true, castSimplifyLevel(simplify), castSimplifyCustomization(simplify)) else CastCommand.Simplify(false))
     }
 
+    /** Starts or pauses autoscroll on the TV */
     fun onCastAutoscroll(running: Boolean) = sendToTv(CastCommand.Autoscroll(running = running))
 
-    /** Set the autoscroll speed on the TV, from 0 (slowest) to 1 (fastest) */
+    /** [speed] is from 0 (slowest) to 1 (fastest) */
     fun onCastAutoscrollSpeed(speed: Float) = sendToTv(CastCommand.Autoscroll(speed = speed))
 
-    /** Scroll the tab on the TV a page down, or up */
+    /** Scrolls the tab on the TV a page down, or up */
     fun onCastScrollPage(forward: Boolean) = sendToTv(CastCommand.ScrollBy(pages = if (forward) CAST_PAGE_FRACTION else -CAST_PAGE_FRACTION))
 
-    /** Jump to [percent] (0..1) through the tab on the TV; sent at most every so often while dragging */
+    /** [percent] is 0..1; sent at most every so often while dragging */
     fun onCastSeek(percent: Float) {
         cast?.seekTo(percent)
     }
 
-    /** Make the tab's text on the TV bigger or smaller */
+    /** Makes the tab's text on the TV bigger or smaller */
     fun onCastZoom(bigger: Boolean) {
         val current = cast?.tvState?.value?.fontSizeSp?.takeIf { it > 0f } ?: return
         sendToTv(CastCommand.Zoom(current * if (bigger) CAST_ZOOM_STEP else 1 / CAST_ZOOM_STEP))
     }
 
-    //#endregion
-
-    /**
-     * Show the tab as the phone remote asked when it opened it (see [CastCommand.OpenTab]):
-     * transposed, with simplified chords, spelled with flats or sharps, and for the instrument and tuning. The tab itself is
-     * loaded by the screen's route.
-     */
+    /** Shows the tab as the phone asked when it opened it: transposed, simplified, with flats or sharps, for its instrument and tuning */
     fun onRemoteOpen(open: CastCommand.OpenTab) {
         onRemoteCommand(CastCommand.Transpose(open.transpose))
         onRemoteCommand(CastCommand.Simplify(open.simplify, open.simplifyLevel, open.simplifyCustomization))
@@ -2369,8 +2001,8 @@ class TabViewModel(
     }
 
     /**
-     * Do what the phone remote asked, except scrolling, which the screen does. Each command says
-     * the value to show, not a change to make, so one that arrives twice does no harm.
+     * Scrolling is left to the screen. Each command says the value to show, not a change to make, so one
+     * that arrives twice does no harm.
      */
     fun onRemoteCommand(command: CastCommand) {
         when (command) {
@@ -2441,13 +2073,15 @@ class TabViewModel(
     }
 }
 
-/** How often the TV is asked to open a tab, and how long to wait for it to say it did, while it starts */
+/** How many times the TV is asked to open a tab while it starts */
 private const val OPEN_ON_TV_ATTEMPTS = 10
+/** How long to wait after each ask for the TV to show the tab, in milliseconds */
 private const val OPEN_ON_TV_WAIT_MS = 3_000L
 
-/** How long a TV that's already running gets to say what it shows, before it's asked to open a tab */
+/** How long a TV that's already running gets to say what it shows before it's asked to open a tab, in milliseconds */
 private const val TV_STATE_WAIT_MS = 1_000L
 
-/** How much of the screen the page buttons of the remote scroll, leaving some of the last page in view */
+/** Leaves some of the last page in view */
 private const val CAST_PAGE_FRACTION = 0.9f
+/** How much bigger or smaller each zoom from the remote makes the TV's text */
 private const val CAST_ZOOM_STEP = 1.1f

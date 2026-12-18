@@ -3,7 +3,9 @@ package com.gbros.tabslite.data.chord
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
+/** Tests of [Chord.transposeChord] */
 class ChordTransposeTest {
+    /** [chord] moved up [halfSteps] (down if negative), named with flats if [flats] */
     private fun up(chord: String, halfSteps: Int, flats: Boolean = false) = Chord.transposeChord(chord, halfSteps, flats)
 
     @Test

@@ -39,149 +39,107 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * What the playlist screen shows
- */
+/** What the playlist screen shows */
 data class PlaylistUiState(
+    /** The playlist's title; empty until read */
     val title: String = "",
+    /** The playlist's description; empty until read or if it has none */
     val description: String = "",
-
-    /**
-     * The playlist's songs, in order
-     */
+    /** The playlist's songs, in order */
     val songs: List<PlaylistTab> = emptyList(),
 
-    /**
-     * Whether the playlist hasn't been read yet, so the screen shows nothing rather than an empty
-     * playlist
-     */
+    /** The playlist hasn't been read yet, so the screen shows nothing rather than an empty playlist */
     val isLoading: Boolean = false,
-
-    /**
-     * Whether the signed in account has Tabs Lite Pro, which sharing needs
-     */
+    /** Whether the signed in account has Tabs Lite Pro now, which sharing needs */
     val isPlus: Boolean = false,
-
-    /**
-     * The signed in account's email address, to fill in the feedback form with, or null
-     */
+    /** The signed in account's email address, to fill in the feedback form with, or null if signed out */
     val accountEmail: String? = null,
-
-    /**
-     * Whether this edition has accounts. Without them the playlist can't be shared, so Share is
-     * hidden.
-     */
+    /** Whether this edition has accounts */
     val accountsAvailable: Boolean = true,
-
-    /**
-     * The link the playlist is shared at, or null if it isn't shared
-     */
+    /** The link the playlist is shared at, or null if it isn't shared with a link */
     val shareLink: String? = null,
-
-    /**
-     * Whether the playlist is being shared or unshared
-     */
+    /** Whether the playlist is being shared or unshared */
     val isUpdatingShare: Boolean = false,
-
-    /**
-     * The last sharing error to show, or null. Text rather than a [Message]: it's what the
-     * [ShareException] said, which the share sheet shows as it is.
-     */
+    /** The last sharing error to show, or null */
     val shareError: Message? = null,
-
-    /**
-     * How many people the playlist is shared with
-     */
+    /** How many people the playlist is shared with */
     val memberCount: Int = 0,
-
-    /**
-     * The invite link made on this screen, once it's made
-     */
+    /** The last invite link made on this screen, or null if none has been made */
     val inviteLink: String? = null,
-
-    /**
-     * Whether an invite link is being made
-     */
+    /** Whether an invite link is being made */
     val isCreatingInvite: Boolean = false,
 
-    /**
-     * A link just made (the playlist's share link or an invite) for the screen to send, once;
-     * call [PlaylistViewModel.onLinkSent] after sending it
-     */
+    /** For the screen to send once; call [PlaylistViewModel.onLinkSent] after sending it */
     val linkToSend: String? = null,
 
-    /**
-     * Who the playlist is shared with, with the name each chose; null until loaded
-     */
+    /** Null until loaded */
     val people: List<SharingRules.Access>? = null,
+    /** Whether [people] is being loaded */
     val isLoadingPeople: Boolean = false,
-
-    /**
-     * The uids of the people being removed
-     */
+    /** The uids of the people being removed */
     val removingMembers: Set<String> = emptySet(),
-
-    /**
-     * Asking before removing someone, or null
-     */
+    /** Asking before removing someone, or null */
     val confirmingRemoval: RemovePersonUiState? = null,
-
-    /**
-     * The songs picked to add to another playlist
-     */
+    /** The songs picked to add to another playlist */
     val selection: SongSelectionUiState = SongSelectionUiState(),
-
-    /**
-     * A message to show the user (cleared once shown)
-     */
+    /** A message to show the user, or null; cleared once shown */
     val userMessage: UserMessage? = null,
 ) {
-    /**
-     * Whether the playlist has a Share button; playlists can't be shared without accounts
-     */
+    /** Whether the playlist has a Share button; playlists can't be shared without accounts */
     val canShare: Boolean get() = accountsAvailable
-
-    /**
-     * Whether Send feedback is an email to support (without accounts) rather than the feedback form
-     */
+    /** Whether Send feedback is an email (without accounts) rather than the feedback form */
     val sendsFeedbackByEmail: Boolean get() = !accountsAvailable
-
-    /**
-     * Whether the playlist has been read and has no songs
-     */
+    /** Whether the playlist has been read and has no songs */
     val isEmpty: Boolean get() = !isLoading && songs.isEmpty()
 }
 
-/**
- * One of the user's playlists: its songs, title and description, and sharing it
- */
+/** One of the user's playlists: its songs, title and description, and sharing it */
 class PlaylistViewModel(
+    /** The playlist shown */
     private val playlistId: Int,
+    /** The playlist, its songs and sharing it */
     private val playlists: PlaylistRepository,
+    /** The signed in account, for its Pro status and email */
     private val account: AccountRepository,
+    /** Sends the feedback the user writes in the menu */
     private val feedback: FeedbackSender,
+    /** Where feedback is sent, which blocks */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
+    /** The sharing work in progress and its results, which [state] shows */
     private data class ShareProgress(
+        /** Whether the playlist is being shared or unshared */
         val isUpdating: Boolean = false,
+        /** The last sharing error to show, or null */
         val error: Message? = null,
+        /** The last invite link made, or null */
         val inviteLink: String? = null,
+        /** Whether an invite link is being made */
         val isCreatingInvite: Boolean = false,
+        /** A link just made, for the screen to send once, or null */
         val linkToSend: String? = null,
+        /** Who the playlist is shared with; null until loaded */
         val people: List<SharingRules.Access>? = null,
+        /** Whether [people] is being loaded */
         val isLoadingPeople: Boolean = false,
+        /** The uids of the people being removed */
         val removingMembers: Set<String> = emptySet(),
+        /** Asking before removing someone, or null */
         val confirmingRemoval: RemovePersonUiState? = null,
     )
 
+    /** The sharing work in progress and its results */
     private val shareProgress = MutableStateFlow(ShareProgress())
 
+    /** The songs picked to add to another playlist, which can't be this one */
     private val selection = SongSelection(playlists, viewModelScope, excludedPlaylistId = playlistId)
         .also { it.unpickRemovedFrom(playlists.observePlaylistTabs(playlistId)) }
 
+    /** A message to show the user, or null once shown */
     private val userMessage = MutableStateFlow<UserMessage?>(null)
 
+    /** The playlist and sharing, before the selection, message and email are added */
     private val playlistState = combine(
         playlists.observePlaylist(playlistId),
         playlists.observePlaylistTabs(playlistId),
@@ -209,44 +167,37 @@ class PlaylistViewModel(
         )
     }
 
+    /** What the playlist screen shows */
     val state: StateFlow<PlaylistUiState> = combine(playlistState, selection.state, userMessage, account.currentUser) { playlist, selection, message, user ->
         playlist.copy(selection = selection, userMessage = message, accountEmail = user?.email)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(isLoading = true, accountsAvailable = account.accountsAvailable))
 
-    //#region sharing
-
-    /**
-     * Publish the playlist, or get its link if it's already shared. The link is then in
-     * [PlaylistUiState.linkToSend].
-     */
+    /** Shares the playlist with a link, or gets its link if it's already shared; the link is then in [PlaylistUiState.linkToSend] */
     fun share() = updateShare {
         val link = playlists.share(playlistId)
         shareProgress.update { it.copy(linkToSend = link) }
     }
 
-    /**
-     * The screen sent [PlaylistUiState.linkToSend]
-     */
+    /** The screen sent [PlaylistUiState.linkToSend], so it isn't sent again */
     fun onLinkSent() {
         shareProgress.update { it.copy(linkToSend = null) }
     }
 
-    /**
-     * Stop sharing the playlist, so its link stops working
-     */
+    /** Stops sharing the playlist with a link */
     fun stopSharing() = updateShare {
         playlists.stopSharing(playlistId)
     }
 
+    /** Clears [PlaylistUiState.shareError] */
     fun dismissShareError() {
         shareProgress.update { it.copy(error = null) }
     }
 
+    /** Runs [action] unless a share or unshare is already running, showing what went wrong if it fails */
     private fun updateShare(action: suspend () -> Unit) {
         if (shareProgress.value.isUpdating) return
         shareProgress.update { it.copy(isUpdating = true, error = null) }
         viewModelScope.launch {
-            // sharing reports every failure as a ShareException, so nothing else needs catching
             try {
                 action()
             } catch (ex: WriteQueuedException) {
@@ -264,14 +215,7 @@ class PlaylistViewModel(
         }
     }
 
-    //#endregion
-
-    //#region sharing with people
-
-    /**
-     * Make a new invite link to the playlist (Pro). Each tap makes another, so a link can be sent to
-     * one person at a time. The link is then in [PlaylistUiState.linkToSend] too, to send it.
-     */
+    /** Each tap makes another, so a link can be sent to one person at a time. */
     fun invite() {
         if (shareProgress.value.isCreatingInvite) return
         shareProgress.update { it.copy(isCreatingInvite = true) }
@@ -289,9 +233,7 @@ class PlaylistViewModel(
         }
     }
 
-    /**
-     * Load who the playlist is shared with
-     */
+    /** Loads who the playlist is shared with into [PlaylistUiState.people] */
     fun loadPeople() {
         if (shareProgress.value.isLoadingPeople) return
         shareProgress.update { it.copy(isLoadingPeople = true) }
@@ -309,16 +251,10 @@ class PlaylistViewModel(
         }
     }
 
-    /**
-     * Stop sharing the playlist with the person with [uid] right away, leaving the invite links as
-     * they are ([askToRemoveMember] asks first)
-     */
+    /** Leaves the invite links as they are ([askToRemoveMember] asks first) */
     fun removeMember(uid: String) = removeMember(uid, InviteLinksChoice.Keep)
 
-    /**
-     * Ask before removing the person with [uid], checking for invite links that still work:
-     * [PlaylistUiState.confirmingRemoval]
-     */
+    /** Asks before removing the person with [uid], checking for invite links that still work */
     fun askToRemoveMember(uid: String) {
         val person = shareProgress.value.people?.firstOrNull { it.uid == uid } ?: return
         if (uid in shareProgress.value.removingMembers) return
@@ -339,17 +275,12 @@ class PlaylistViewModel(
         }
     }
 
-    /**
-     * Don't remove the person [askToRemoveMember] asked about
-     */
+    /** Doesn't remove the person [askToRemoveMember] asked about */
     fun onRemoveMemberDismissed() {
         shareProgress.update { it.copy(confirmingRemoval = null) }
     }
 
-    /**
-     * Remove the person [askToRemoveMember] asked about, doing [links] with the invite links that
-     * still work
-     */
+    /** Removes the person [askToRemoveMember] asked about, doing [links] with the invite links that still work */
     fun onRemoveMemberConfirmed(links: InviteLinksChoice) {
         val asking = shareProgress.value.confirmingRemoval ?: return
         shareProgress.update { it.copy(confirmingRemoval = null) }
@@ -357,10 +288,8 @@ class PlaylistViewModel(
     }
 
     /**
-     * Stop sharing the playlist with the person with [uid], and the private tabs in it they joined
-     * through it. With [links] [InviteLinksChoice.Cancel] or [InviteLinksChoice.Replace], the invite
-     * links that still work are cancelled first, as the website does: if removing them then fails,
-     * they can't come back while it's tried again.
+     * Unless [links] is Keep, the invite links that still work are cancelled first: if removing them then
+     * fails, they can't come back while it's tried again.
      */
     private fun removeMember(uid: String, links: InviteLinksChoice) {
         if (uid in shareProgress.value.removingMembers) return
@@ -387,11 +316,7 @@ class PlaylistViewModel(
         }
     }
 
-    /**
-     * Run [write]
-     *
-     * @return whether it only reaches the server once the device is back online ([WriteQueuedException])
-     */
+    /** Whether [write] only reaches the server once the device is back online ([WriteQueuedException]) */
     private suspend fun queued(write: suspend () -> Unit): Boolean = try {
         write()
         false
@@ -399,69 +324,58 @@ class PlaylistViewModel(
         true
     }
 
-    //#endregion
-
-    //#region editing
-
-    /**
-     * Move the song in the entry with [entryId] to just after the one in [targetEntryId] if
-     * [after], otherwise to just before it. By entry IDs, so it's right even before the state shows
-     * an earlier move.
-     */
+    /** By entry IDs, so it's right even before the state shows an earlier move. */
     fun moveEntry(entryId: Int, targetEntryId: Int, after: Boolean) {
         AppLog.d(TAG, "Moving entry $entryId to ${if (after) "after" else "before"} entry $targetEntryId")
         playlists.edit { moveEntry(entryId, targetEntryId, after) }
     }
 
+    /** Removes [entry] from the playlist */
     fun entryRemoved(entry: PlaylistEntry) {
         playlists.edit { removeEntry(entry) }
     }
 
-    /**
-     * Delete the playlist and its entries
-     */
+    /** Deletes the playlist and its entries */
     fun playlistDeleted() {
         playlists.edit { deletePlaylist(playlistId) }
     }
 
+    /** Saves the playlist's new description */
     fun descriptionChanged(newDescription: String) {
         playlists.edit { setDescription(playlistId, newDescription) }
         UsageMetrics.playlistDescriptionChanged(hasDescription = newDescription.isNotBlank())
     }
 
+    /** Saves the playlist's new title */
     fun titleChanged(newTitle: String) {
         playlists.edit { setTitle(playlistId, newTitle) }
     }
 
-    //#endregion
-
-    //#region adding songs to another playlist
-
+    /** Picks the song in playlist entry [entryId], or unpicks it if it's picked */
     fun toggleSongSelected(entryId: Int) = selection.toggle(entryId)
 
+    /** Unpicks every song, keeping the chosen playlist */
     fun clearSongSelection() = selection.clear()
 
+    /** Chooses the playlist to add the picked songs to */
     fun chooseSelectionTargetPlaylist(playlist: Playlist) = selection.chooseTarget(playlist)
 
+    /** Creates a playlist and chooses it as the one to add the picked songs to */
     fun createSelectionTargetPlaylist(title: String, description: String) = selection.createTarget(title, description)
 
-    /**
-     * Add the picked songs to the playlist chosen for them, in this playlist's order
-     */
+    /** Adds the picked songs to the playlist chosen for them, in this playlist's order */
     fun addSelectedSongsToPlaylist() {
         val state = state.value
         val target = state.selection.targetPlaylist ?: return
         selection.addTo(target, state.songs) { userMessage.value = it }
     }
 
+    /** Called once the screen has shown the user message, so it isn't shown again */
     fun onUserMessageShown() {
         userMessage.value = null
     }
 
-    /**
-     * Send the feedback the user wrote in the menu's Send feedback form, with [screenshot] of this
-     * screen if they kept it
-     */
+    /** Sends the user's feedback, with the screenshot if they kept it; does nothing if [message] is blank */
     fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
         if (message.isBlank()) return
         val tags = UserFeedback.tags(signedIn = account.signedInUid.value != null, pro = account.isPlus.value)
@@ -470,6 +384,4 @@ class PlaylistViewModel(
             userMessage.value = UserMessage(if (sent) Message.FeedbackSent else Message.FeedbackFailed)
         }
     }
-
-    //#endregion
 }

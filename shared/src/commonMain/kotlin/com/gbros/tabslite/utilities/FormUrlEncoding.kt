@@ -1,10 +1,6 @@
 package com.gbros.tabslite.utilities
 
-/**
- * [value] encoded for a URL query the way `java.net.URLEncoder.encode(value, "utf-8")` does it:
- * letters, digits and `.-*_` stay as they are, a space becomes `+`, and every other UTF-8 byte
- * becomes `%XX` in uppercase hex.
- */
+/** Encodes [value] the way `java.net.URLEncoder.encode(value, "utf-8")` does. */
 internal fun formUrlEncode(value: String): String = buildString {
     for (byte in value.encodeToByteArray()) {
         val c = (byte.toInt() and 0xff).toChar()
@@ -20,4 +16,5 @@ internal fun formUrlEncode(value: String): String = buildString {
     }
 }
 
+/** The uppercase hex digits, by value */
 private const val HEX = "0123456789ABCDEF"

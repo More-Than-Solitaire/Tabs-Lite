@@ -9,17 +9,20 @@ import kotlin.test.Test
 import kotlin.math.sqrt
 import kotlin.random.Random
 
+/** Tests of [ChordFollower] */
 class ChordFollowerTest {
+    /** Milliseconds between the frames [hear] feeds */
     private val frameMs = 43L
+    /** Seeded, so the noise in [heard] and [noise] is the same every run */
     private val random = Random(7)
+    /** The time of the next frame [hear] feeds, in ms */
     private var nowMs = 0L
 
+    /** The chord sequence of the tab [content] */
     private fun sequence(content: String): ChordSequence =
         ChordSequence.from(TabContent(content).contentBlocks)
 
-    /**
-     * Roughly what the microphone hears for a chord: its notes, a bit of their harmonics, and noise
-     */
+    /** Roughly what the microphone hears for [chord] moved up [offset] half steps: its notes, a bit of the fifth above each, and noise */
     private fun heard(chord: String, offset: Int = 0): ChromaFrame {
         val voicing = PianoChord.voicings(chord)!!.first { it.inversion == 0 }
         val chroma = DoubleArray(12) { random.nextDouble(0.0, 0.25) }
@@ -32,19 +35,17 @@ class ChordFollowerTest {
         return ChromaFrame(DoubleArray(12) { chroma[it] / length }, rms = 0.1, flux = 0.0, flatness = 0.05)
     }
 
+    /** A frame with no sound */
     private val silence = ChromaFrame(DoubleArray(12), rms = 0.0, flux = 0.0, flatness = 1.0)
 
+    /** A frame of random chroma, like noise */
     private fun noise(): ChromaFrame {
         val chroma = DoubleArray(12) { random.nextDouble() }
         val length = sqrt(chroma.sumOf { it * it })
         return ChromaFrame(DoubleArray(12) { chroma[it] / length }, rms = 0.1, flux = 0.0, flatness = 0.6)
     }
 
-    /**
-     * Feed frames for [seconds], recording the position halfway through
-     *
-     * @return The position at the middle of the time span
-     */
+    /** Feeds frames from [frame] for [seconds], returning the event index halfway through */
     private fun ChordFollower.hear(seconds: Double, frame: () -> ChromaFrame): Int {
         val end = nowMs + (seconds * 1000).toLong()
         val middle = nowMs + (seconds * 500).toLong()
@@ -57,9 +58,12 @@ class ChordFollowerTest {
         return atMiddle
     }
 
+    /** [hear]s [chord] moved up [offset] half steps for [seconds], returning the event index halfway through */
     private fun ChordFollower.play(chord: String, seconds: Double, offset: Int = 0): Int = hear(seconds) { heard(chord, offset) }
 
+    /** A verse of the eight chords in [songChords] */
     private val song = "[Verse]\n{ch:C} {ch:G} {ch:Am} {ch:F} {ch:C} {ch:G} {ch:F} {ch:C}"
+    /** The chords of [song], in order */
     private val songChords = listOf("C", "G", "Am", "F", "C", "G", "F", "C")
 
     @Test
@@ -160,7 +164,6 @@ class ChordFollowerTest {
 
     @Test
     fun followsStrummedAudio() {
-        // four strums per chord, half a second apart, run through the real chroma extractor
         val sampleRate = 48000
         val chords = listOf("G", "D", "Em", "C", "G", "D", "C", "C", "G")
         val content = chords.joinToString(" ") { "{ch:$it}" }

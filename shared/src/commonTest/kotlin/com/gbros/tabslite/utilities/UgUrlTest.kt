@@ -4,7 +4,9 @@ import com.gbros.tabslite.data.tab.TabType
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
+/** Tests of [ugSearchUrl] and [ugSuggestionUrl] */
 class UgUrlTest {
+    /** The start of the expected search URLs */
     private val base = "https://api.ultimate-guitar.com/api/v1/tab/search"
 
     @Test

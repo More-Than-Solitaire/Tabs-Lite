@@ -5,31 +5,17 @@ package com.gbros.tabslite.data.chord
  * lookups always use English names.
  */
 enum class ChordNotation {
-    /**
-     * C D E F G A B
-     */
     English,
-
-    /**
-     * As in German-speaking and much of Central and Northern Europe: B is written H, and the note
-     * between A and H (Bb or A#) is written B
-     */
     German,
-
-    /**
-     * Do Re Mi Fa Sol La Si, keeping the accidental and the rest of the chord (Fa#m7, Sib/Re)
-     */
     Solfege;
 
-    /**
-     * [chord] (an English chord like Bbm7/D, or a note like F#) written in this notation. Anything
-     * that isn't a chord, like N.C., is left as it is.
-     */
+    /** [chord] is in English names; anything that isn't a chord, like N.C., is left as it is. */
     fun display(chord: String): String {
         if (this == English) return chord
         return chord.split('/').joinToString("/") { displayPart(it) }
     }
 
+    /** One slash-separated part of a chord, with the note it starts with written in this notation */
     private fun displayPart(part: String): String {
         val letter = part.firstOrNull() ?: return part
         if (letter !in NATURALS) return part
@@ -52,7 +38,9 @@ enum class ChordNotation {
     }
 
     private companion object {
+        /** The pitch class of each natural note letter (C = 0) */
         val NATURALS = NoteNames.NATURAL_PITCH_CLASSES
+        /** The solfège name of each natural note letter */
         val SOLFEGE = mapOf('C' to "Do", 'D' to "Re", 'E' to "Mi", 'F' to "Fa", 'G' to "Sol", 'A' to "La", 'B' to "Si")
     }
 }

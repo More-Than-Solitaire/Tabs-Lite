@@ -9,14 +9,49 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 class SearchRequestType(private val tabs: List<SearchResultTab> = emptyList()) {
+    /** One tab in a page of search results or top tabs, with UG's field names; [toTab] converts it */
     @Serializable
     class SearchResultTab(
-        val id: Int = 0, val song_id: Int = 0, val song_name: String = "", val artist_id: Int = 0, val artist_name: String = "",
-        val type: String = "", val part: String = "", val version: Int = 0, val votes: Int = 0,
-        val difficulty: String = "", val rating: Double = 0.0, val date: String? = "", val status: String = "",
-        val preset_id: Int = 0, val tab_access_type: String = "", val tp_version: Int = 0, val tonality_name: String = "",
-        val version_description: String? = "", val verified: Int = 0,
+        /** UG's tab ID, which [toTab] prefixes with [Tab.ugId] */
+        val id: Int = 0,
+        /** UG's song ID, which [toTab] prefixes with [Tab.ugId] */
+        val song_id: Int = 0,
+        /** Becomes [Tab.songName] */
+        val song_name: String = "",
+        /** UG's artist ID, which [toTab] prefixes with [Tab.ugId] */
+        val artist_id: Int = 0,
+        /** Becomes [Tab.artistName] */
+        val artist_name: String = "",
+        /** Becomes [Tab.type] */
+        val type: String = "",
+        /** Becomes [Tab.part] */
+        val part: String = "",
+        /** Becomes [Tab.version] */
+        val version: Int = 0,
+        /** Becomes [Tab.votes] */
+        val votes: Int = 0,
+        /** Not copied by [toTab], so the tab keeps [Tab]'s default difficulty */
+        val difficulty: String = "",
+        /** Becomes [Tab.rating] */
+        val rating: Double = 0.0,
+        /** A whole number as text, which becomes [Tab.date]; null or empty means 0 */
+        val date: String? = "",
+        /** Becomes [Tab.status] */
+        val status: String = "",
+        /** Not used by the app */
+        val preset_id: Int = 0,
+        /** Becomes [Tab.tabAccessType] */
+        val tab_access_type: String = "",
+        /** Not used by the app */
+        val tp_version: Int = 0,
+        /** Becomes [Tab.tonalityName] */
+        val tonality_name: String = "",
+        /** Becomes [Tab.versionDescription]; null means empty */
+        val version_description: String? = "",
+        /** 1 if verified, which becomes [Tab.isVerified] */
+        val verified: Int = 0,
     ) {
+        /** This result as a [Tab] without content; [Tab.versionsCount] is left at its default */
         fun toTab(): Tab = Tab(
             tabId = Tab.ugId(id),
             songId = Tab.ugId(song_id),
@@ -37,6 +72,7 @@ class SearchRequestType(private val tabs: List<SearchResultTab> = emptyList()) {
         )
     }
 
+    /** The search UG suggests instead, set only when it sent one in place of results */
     var didYouMean: String? = null
         private set
 
@@ -44,26 +80,18 @@ class SearchRequestType(private val tabs: List<SearchResultTab> = emptyList()) {
         this.didYouMean = didYouMean
     }
 
-    /**
-     * Each tab on this page by its ID, with how many versions of its song are on the page
-     */
+    /** Each tab on this page by its ID, with [Tab.versionsCount] set to how many versions of its song are on the page */
     private val tabsById: Map<String, Tab> by lazy {
         val versionsOfSong = tabs.groupingBy { it.song_id }.eachCount()
         tabs.associate { result -> Tab.ugId(result.id) to result.toTab().copy(versionsCount = versionsOfSong.getValue(result.song_id)) }
     }
 
-    /**
-     * Every tab on this page, each once
-     */
+    /** Every tab on this page, each once */
     fun getAllTabs(): List<Tab> = tabsById.values.toList()
 
-    /**
-     * Every tab on this page, in the order the server ranked them
-     */
+    /** Every tab on this page, in the order the server listed them */
     fun getTabsInOrder(): List<Tab> = tabs.map { tabsById.getValue(Tab.ugId(it.id)) }
 
-    /**
-     * The first tab the server ranked of each song on this page
-     */
+    /** The first tab listed of each song on this page */
     fun getSongs(): List<Tab> = getTabsInOrder().distinctBy { it.songId }
 }

@@ -12,14 +12,12 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Ported from `web/test/sharing.test.ts`; keep the two in step
- */
+/** Ported from `web/test/sharing.test.ts`; keep the two in step */
 class SharingRulesTest {
+    /** One day, in ms */
     private val day = 24 * 60 * 60 * 1000L
+    /** A fixed current time, in epoch ms */
     private val now = 1_800_000_000_000L
-
-    //#region invite secrets
 
     @Test
     fun aSecretIs32BytesAsUnpaddedBase64Url() {
@@ -28,7 +26,6 @@ class SharingRulesTest {
         assertEquals(43, secret.length)
         assertFalse(secret.any { it in "+/=" })
         assertTrue(SharingRules.isSecret(secret))
-        // round trip through standard base64
         val decoded = Base64.decode(secret.replace('-', '+').replace('_', '/') + "=")
         assertEquals(bytes.toList(), decoded.toList())
     }
@@ -56,10 +53,7 @@ class SharingRulesTest {
         assertFalse(SharingRules.isSecret("a".repeat(42) + "+"))
     }
 
-    //#endregion
-
-    //#region invite links
-
+    /** A fixed invite secret for the invite link tests */
     private val secret = SharingRules.newSecret(ByteArray(32) { 7 })
 
     @Test
@@ -91,10 +85,6 @@ class SharingRulesTest {
         assertNull(SharingRules.parseInviteLink("not a url"))
     }
 
-    //#endregion
-
-    //#region invites
-
     @Test
     fun anInviteExpiresALittleUnderSevenDaysAfterItsMade() {
         assertEquals(7 * day, SharingRules.INVITE_LIFETIME.inWholeMilliseconds)
@@ -121,10 +111,6 @@ class SharingRulesTest {
         assertEquals(InviteCheck.Expired, SharingRules.checkInvite(SharingRules.Invite("u", now), now))
         assertEquals(InviteCheck.Missing, SharingRules.checkInvite(null, now))
     }
-
-    //#endregion
-
-    //#region joining
 
     @Test
     fun theNameTheOwnerSeesIsTidied() {
@@ -159,10 +145,7 @@ class SharingRulesTest {
         assertFalse(SharingRules.isMember(mapOf("members" to listOf("b")), null))
     }
 
-    //#endregion
-
-    //#region private tabs
-
+    /** A tab with the given ID, status, readers, shared-via playlists and author; by default a private tab only its author `owner` reads */
     private fun tab(
         id: String = "t",
         status: String = Tab.STATUS_PRIVATE,
@@ -186,10 +169,6 @@ class SharingRulesTest {
         assertEquals(listOf("mine"), SharingRules.tabsToShareVia(tabs, "P", "owner"))
     }
 
-    //#endregion
-
-    //#region playlists shared with people
-
     @Test
     fun membersAndInvitesThisDeviceMadeCount() {
         assertTrue(SharingRules.isSharedWithPeople(mapOf("members" to listOf("a")), null, now))
@@ -200,10 +179,6 @@ class SharingRulesTest {
         assertFalse(SharingRules.isSharedWithPeople(mapOf("members" to emptyList<String>(), "visibility" to "link"), now + 1, now))
         assertFalse(SharingRules.isSharedWithPeople(null, now + 1, now))
     }
-
-    //#endregion
-
-    //#region access lists
 
     @Test
     fun accessDocumentsAreRead() {
@@ -227,6 +202,4 @@ class SharingRulesTest {
         assertFalse(SharingRules.cameThroughPlaylist(Access("u", "", 0, null), "p"))
         assertFalse(SharingRules.cameThroughPlaylist(null, "p"))
     }
-
-    //#endregion
 }

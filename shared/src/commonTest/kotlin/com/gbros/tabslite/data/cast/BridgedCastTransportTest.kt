@@ -8,11 +8,16 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** Tests of [BridgedCastTransport] */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BridgedCastTransportTest {
+    /** A [CastBridge] that records what it's sent and whether it was disconnected */
     private class FakeBridge : CastBridge {
+        /** The listener [start] was given */
         lateinit var listener: CastBridgeListener
+        /** Each message sent, in order */
         val sent = mutableListOf<String>()
+        /** Whether [disconnect] was called */
         var ended = false
 
         override fun start(listener: CastBridgeListener) {
@@ -29,7 +34,9 @@ class BridgedCastTransportTest {
         }
     }
 
+    /** The fake bridge under [transport] */
     private val bridge = FakeBridge()
+    /** The [BridgedCastTransport] under test */
     private val transport = BridgedCastTransport(bridge)
 
     @Test

@@ -5,17 +5,12 @@ import kotlinx.serialization.json.Json
 /**
  * Lists of strings stored as JSON the way Gson wrote them, so rows written by older versions (with
  * Gson) and by this one are the same text.
- *
- * Gson escapes more than JSON needs: HTML characters (`<`, `>`, `&`, `=`, `'`), control characters
- * and the line and paragraph separators U+2028 and U+2029, as lowercase `\uXXXX`, besides the
- * usual `\"`, `\\`, `\t`, `\b`, `\n`, `\r` and `\f`.
  */
 internal object GsonCompatibleJson {
+    /** Parses for [decodeStrings] */
     private val json = Json { isLenient = true }
 
-    /**
-     * [values] as a JSON array, byte-for-byte what `Gson().toJson(values)` gives; `null` for null
-     */
+    /** [values] as a JSON array escaped the way Gson escapes it; the text `null` for null */
     fun encodeStrings(values: List<String>?): String {
         if (values == null) return "null"
         return buildString {
@@ -28,11 +23,10 @@ internal object GsonCompatibleJson {
         }
     }
 
-    /**
-     * The strings in a JSON array written by [encodeStrings] or by Gson; empty for `null`
-     */
+    /** Empty for `null` */
     fun decodeStrings(text: String): List<String> = json.decodeFromString<List<String>?>(text).orEmpty()
 
+    /** Appends [value] as a JSON string, escaping the characters Gson escapes */
     private fun StringBuilder.appendQuoted(value: String) {
         append('"')
         for (c in value) {
@@ -51,6 +45,7 @@ internal object GsonCompatibleJson {
         append('"')
     }
 
+    /** Appends [c] as a lowercase `\uXXXX` escape */
     private fun StringBuilder.appendUnicodeEscape(c: Char) {
         append("\\u").append(c.code.toString(16).padStart(4, '0'))
     }

@@ -7,6 +7,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
+/** Tests of [Note] */
 class NoteTest {
     @Test
     fun frequencies() {

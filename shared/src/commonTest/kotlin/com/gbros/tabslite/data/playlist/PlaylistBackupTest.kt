@@ -7,15 +7,22 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
+/** Tests of [PlaylistBackup] and the playlist export format */
 class PlaylistBackupTest {
 
+    /**
+     * JSON of a backed-up playlist [id], user-created unless [id] is negative, with an entry for each
+     * of [tabIds], which are written into the JSON as given (so quote them for string IDs)
+     */
     private fun playlistJson(id: Int, title: String, vararg tabIds: String) =
         """{"playlistId":$id,"title":"$title","description":"","userCreated":${id >= 0},"entries":[${
             tabIds.joinToString(",") { """{"tabId":$it,"transpose":0}""" }
         }]}"""
 
+    /** The JSON of a backup file of [playlists] */
     private fun backup(vararg playlists: String) = """{"playlists":[${playlists.joinToString(",")}]}"""
 
+    /** Reads [content] with [PlaylistBackup.read], failing the test unless that succeeds */
     private fun success(content: String?): ReadResult.Success {
         val result = PlaylistBackup.read(content)
         assertTrue(result is ReadResult.Success, "expected Success but was $result")

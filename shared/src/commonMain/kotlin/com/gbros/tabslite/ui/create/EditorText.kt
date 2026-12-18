@@ -9,89 +9,90 @@ import com.gbros.tabslite.data.tab.editor.EditorContent
  * after [end]; an empty one is the cursor.
  */
 data class TextSelection(val start: Int, val end: Int = start) {
+    /** The lower of [start] and [end] */
     val min: Int get() = minOf(start, end)
+    /** The higher of [start] and [end] */
     val max: Int get() = maxOf(start, end)
 }
 
 /**
- * What the visual editor shows: the content, where the cursor is, and the text the keyboard is composing.
- * [focusRequest] goes up whenever the cursor should take the focus. While [fretPadOpen], the fret pad writes in the
- * staff with the cursor; [staffAsText] shows that staff as text to type in instead.
- *
  * The screen keeps what each text field shows itself, so typing never waits on the ViewModel, and takes [content],
- * [selection] and [composition] again when [revision] goes up: the ViewModel changed them, rather than just taking
- * in what was typed.
+ * [selection] and [composition] again when [revision] goes up.
  */
 data class DocumentEditorState(
+    /** What the visual editor shows */
     val content: EditorContent = EditorContent.fromMarkup(""),
+    /** Where the cursor or selection is, or null when there's none */
     val selection: DocSelection? = null,
+    /** The text the keyboard is still composing, if any */
     val composition: TextSelection? = null,
+    /** Goes up whenever the cursor should take the focus */
     val focusRequest: Int = 0,
+    /** Whether the fret pad is open, writing in the staff with the cursor */
     val fretPadOpen: Boolean = false,
+    /** The staff with the cursor shows as text to type in, instead of with the fret pad */
     val staffAsText: Boolean = false,
+    /** Goes up when the screen should take [content], [selection] and [composition] again */
     val revision: Int = 0,
 )
 
-/**
- * What the visual tab editor can do to the content
- */
+/** What the visual tab editor can do to the content */
 interface IDocumentEditorActions {
     /**
-     * The text field showing the section at [sectionIndex] changed: its [text], or just where the cursor is ([selection]).
+     * The text field showing section [sectionIndex] changed: its [text], or just the [selection].
      * [composition] is the text the keyboard is still composing, if any.
      */
     fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?)
+    /** Puts chord [name] above [column] of [line] */
     fun addChord(line: Int, column: Int, name: String)
 
-    /**
-     * Put a chord above the character after the cursor
-     */
+    /** Puts it above the character after the cursor */
     fun addChordAtCursor(name: String)
+    /** Renames chord [chordIndex] of [line] to [name] */
     fun renameChord(line: Int, chordIndex: Int, name: String)
+    /** Moves chord [chordIndex] of [line] [delta] columns, pushing any chords in the way */
     fun moveChord(line: Int, chordIndex: Int, delta: Int)
-
-    /**
-     * A chord was dragged to [to]
-     */
+    /** Moves chord [chordIndex] of [line] to [to], where it was dragged */
     fun moveChordTo(line: Int, chordIndex: Int, to: DocPosition)
+    /** Removes chord [chordIndex] of [line] */
     fun removeChord(line: Int, chordIndex: Int)
-
-    /**
-     * Start a new section such as `[Chorus]` at the cursor
-     */
+    /** Starts a new section such as `[Chorus]` on or below the line with the cursor (or the last line) */
     fun insertSectionHeader(name: String)
-
-    /**
-     * Add an empty staff of tablature below the line with the cursor, once a tuning is chosen
-     */
+    /** Adds an empty staff of tablature below the line with the cursor, once a tuning is chosen */
     fun insertTablature()
 
-    /**
-     * A cell of the staff at [sectionIndex] was tapped: [line] of the staff, [column] characters in
-     */
+    /** [line] of the staff, [column] characters in */
     fun staffCellTapped(sectionIndex: Int, line: Int, column: Int)
+    /** Writes in, or moves around, the staff with the cursor */
     fun fretPadKey(key: FretPadKey)
+    /** Closes the fret pad */
     fun closeFretPad()
-
-    /**
-     * Type in the staff at [sectionIndex] as plain text instead of with the fret pad
-     */
+    /** Shows the staff at [sectionIndex] as plain text to type in, instead of with the fret pad */
     fun editStaffAsText(sectionIndex: Int)
+    /** Removes the staff at [sectionIndex] */
     fun deleteStaff(sectionIndex: Int)
 }
 
-/**
- * A key on the fret pad, which writes in a staff of tablature
- */
+/** A key on the fret pad, which writes in a staff of tablature */
 sealed interface FretPadKey {
+    /** Writes [digit] as a fret; a second digit tapped quickly on the same cell can make a two-digit fret */
     data class Digit(val digit: Int) : FretPadKey
+    /** Writes [symbol], one of `TabStaff.SYMBOLS` */
     data class Symbol(val symbol: Char) : FretPadKey
+    /** Clears the cell with the cursor */
     data object Clear : FretPadKey
+    /** Moves the cursor a column left */
     data object Left : FretPadKey
+    /** Moves the cursor a column right */
     data object Right : FretPadKey
+    /** Moves the cursor up a string */
     data object Up : FretPadKey
+    /** Moves the cursor down a string */
     data object Down : FretPadKey
+    /** Inserts an empty column at the cursor */
     data object InsertColumn : FretPadKey
+    /** Deletes the column at the cursor */
     data object DeleteColumn : FretPadKey
+    /** Inserts a bar line at the cursor */
     data object Bar : FretPadKey
 }

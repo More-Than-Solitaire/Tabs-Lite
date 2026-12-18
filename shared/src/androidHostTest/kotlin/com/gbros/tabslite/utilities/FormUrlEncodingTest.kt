@@ -5,10 +5,9 @@ import org.junit.Test
 import java.net.URLEncoder
 import kotlin.random.Random
 
-/**
- * Search URLs must stay what they were when they were encoded with `java.net.URLEncoder`
- */
+/** Search URLs must stay what they were when they were encoded with `java.net.URLEncoder` */
 class FormUrlEncodingTest {
+    /** [value] encoded with `java.net.URLEncoder`, as search URLs used to be */
     private fun old(value: String): String = URLEncoder.encode(value, "utf-8")
 
     @Test

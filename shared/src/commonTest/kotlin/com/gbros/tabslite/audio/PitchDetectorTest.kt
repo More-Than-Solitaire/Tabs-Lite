@@ -13,16 +13,16 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
+/** Tests of [PitchDetector] */
 class PitchDetectorTest {
+    /** Sample rate of the synthesized audio, in Hz */
     private val sampleRate = 48000
 
+    /** [size] samples of a sine wave at [hz] */
     private fun sine(hz: Double, size: Int, amplitude: Double = 0.5): FloatArray =
         FloatArray(size) { (amplitude * sin(2 * PI * hz * it / sampleRate)).toFloat() }
 
-    /**
-     * A plucked-string-like tone: many harmonics, with the 2nd and 3rd stronger than the fundamental,
-     * which is what usually causes octave errors
-     */
+    /** A plucked-string-like tone with the 2nd and 3rd harmonics stronger than the fundamental, which is what usually causes octave errors */
     private fun pluck(hz: Double, size: Int): FloatArray {
         val harmonicAmplitudes = doubleArrayOf(0.25, 0.4, 0.35, 0.2, 0.15, 0.1, 0.08, 0.05)
         return FloatArray(size) { i ->
@@ -35,8 +35,10 @@ class PitchDetectorTest {
         }
     }
 
+    /** How far [detected] is from [expected], in cents either way */
     private fun centsOff(detected: Double, expected: Double) = abs(1200 * kotlin.math.log2(detected / expected))
 
+    /** Asserts that a [PitchDetector] with [windowSize] finds a pitch within [toleranceCents] of [expectedHz] in [samples] */
     private fun assertDetects(expectedHz: Double, samples: FloatArray, windowSize: Int, toleranceCents: Double = 1.0) {
         val result = PitchDetector(sampleRate, windowSize).detect(samples)
         assertNotNull(result, "No pitch detected for $expectedHz Hz")

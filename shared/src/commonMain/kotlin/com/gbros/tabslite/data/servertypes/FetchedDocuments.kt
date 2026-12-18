@@ -8,15 +8,9 @@ import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ChordFetchReports
 import com.gbros.tabslite.utilities.ErrorReports
 
-/**
- * Reads the documents a backend fetched, so they're read the same way whether they came from
- * Firestore ([com.gbros.tabslite.data.firebase.BridgedTabsBackend]) or from tabslite.com's API
- * ([com.gbros.tabslite.data.proxy.ProxyTabsBackend]), which serves the same fields.
- */
+/** So fetched documents are read the same way from Firestore or tabslite.com's API, which serves the same fields. */
 internal object FetchedDocuments {
-    /**
-     * Read a `songs` document. A field that's missing or of the wrong type keeps its default.
-     */
+    /** A field that's missing or of the wrong type keeps its default. */
     fun song(fields: Map<String, Any?>): SongRequestType {
         fun string(name: String): String = fields[name] as? String ?: ""
         fun int(name: String): Int = (fields[name] as? Number)?.toInt() ?: 0
@@ -33,12 +27,7 @@ internal object FetchedDocuments {
         )
     }
 
-    /**
-     * The tabs in [documents] that can be read and have content. The rest are logged or reported
-     * and left out.
-     *
-     * @param what how the tabs were asked for, for the report
-     */
+    /** Unreadable tabs and tabs with blank content are logged or reported and left out. */
     fun tabsWithContent(documents: List<FirestoreDocument>, what: String, logTag: String): List<Tab> = documents.mapNotNull { document ->
         try {
             TabRequestTypeFields.tab(document.fields).toTab().takeIf { it.content.isNotBlank() }
@@ -50,11 +39,8 @@ internal object FetchedDocuments {
     }
 
     /**
-     * The fingerings in chord shape [documents], by chord name. Documents that can't be read are
-     * reported and left out. Each chord in [fetched] that has no document has an empty list.
-     *
-     * @param fetched the chords whose request succeeded, found or not
-     * @param tabId the tab the chords are on, if any, so the reports name it
+     * Each chord in [fetched] (those whose request succeeded, found or not) with no document has an
+     * empty list; documents that can't be read are reported and left out.
      */
     fun chordVariations(
         documents: List<FirestoreDocument>,

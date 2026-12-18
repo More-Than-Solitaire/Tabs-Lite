@@ -15,8 +15,10 @@ import platform.Foundation.NSURLErrorTimedOut
  * NSURLSession error
  */
 internal actual object PlatformNetworkErrors {
+    /** The NSURLSession error codes [isUnknownHost] matches */
     private val UNKNOWN_HOST = setOf(NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed, NSURLErrorNotConnectedToInternet)
 
+    /** The NSURLSession error codes [isOffline] matches */
     private val OFFLINE = UNKNOWN_HOST + setOf(
         NSURLErrorTimedOut,
         NSURLErrorCannotConnectToHost,
@@ -28,6 +30,7 @@ internal actual object PlatformNetworkErrors {
 
     actual fun isOffline(error: Throwable): Boolean = urlErrorCode(error) in OFFLINE
 
+    /** The code of the NSURLErrorDomain error [error] wraps, or null if it doesn't wrap one */
     private fun urlErrorCode(error: Throwable): Long? {
         val origin = (error as? DarwinHttpRequestException)?.origin ?: return null
         return if (origin.domain == NSURLErrorDomain) origin.code else null

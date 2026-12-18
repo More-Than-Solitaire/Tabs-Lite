@@ -1,42 +1,26 @@
 package com.gbros.tabslite.utilities
 
-/**
- * Where [ErrorReports], [ChordFetchReports] and [UsageMetrics] send what they record: Sentry, in
- * the Android app (set on start by the app). Shared code calls those objects, never this.
- */
+/** Shared code calls [ErrorReports] and [ChordFetchReports], never this. */
 interface ErrorReporter {
-    /**
-     * Create an issue for [error]
-     *
-     * @param tags searchable context, including the stable `what` tag
-     * @param extras unsearchable context
-     */
+    /** Reports [error], with [tags] and [extras] */
     fun captureException(error: Throwable, tags: Map<String, String>, extras: Map<String, String>)
 
-    /**
-     * Create a warning issue for something that didn't throw, grouped by [fingerprint]
-     */
+    /** Reports a warning [message] for something that didn't throw, grouped by [fingerprint] */
     fun captureWarning(message: String, tags: Map<String, String>, fingerprint: List<String>)
 
-    /**
-     * Tag every later report with [key] = [value] (e.g. whether someone is signed in)
-     */
+    /** Tags every later report with [key] = [value] */
     fun setTag(key: String, value: String) = Unit
 
-    /**
-     * Stop tagging later reports with [key]
-     */
+    /** Stops tagging later reports with [key] */
     fun removeTag(key: String) = Unit
 
     /**
-     * Whether [error] is an expected failure of a platform library (e.g. Firebase being
-     * offline), which [ErrorReports.isExpected] can't know about
+     * For expected failures of a platform library (e.g. Firebase being offline), which
+     * [ErrorReports.isExpected] can't know about
      */
     fun isExpected(error: Throwable): Boolean = false
 
-    /**
-     * Reports nothing: the default until the app sets its reporter, and in tests
-     */
+    /** Reports nothing: the default [ErrorReports.reporter] */
     object None : ErrorReporter {
         override fun captureException(error: Throwable, tags: Map<String, String>, extras: Map<String, String>) = Unit
 
@@ -44,21 +28,15 @@ interface ErrorReporter {
     }
 }
 
-/**
- * Where [UsageMetrics] sends its samples. Attribute values are a [String], [Boolean], [Int] or
- * [Double]. The platform adds its own device and window attributes.
- */
+/** Attribute values are a [String], [Boolean], [Int] or [Double]. */
 interface MetricsSink {
+    /** Counts one occurrence of the metric [name] */
     fun count(name: String, attributes: Map<String, Any>)
 
-    /**
-     * @param unit e.g. [UNIT_MILLISECOND], or null for a plain number
-     */
+    /** [unit] is e.g. [UNIT_MILLISECOND], or null for a plain number. */
     fun distribution(name: String, value: Double, unit: String?, attributes: Map<String, Any>)
 
-    /**
-     * Records nothing: the default until the app sets its sink, and in tests
-     */
+    /** Records nothing: the default [UsageMetrics.sink] */
     object None : MetricsSink {
         override fun count(name: String, attributes: Map<String, Any>) = Unit
 
@@ -66,7 +44,9 @@ interface MetricsSink {
     }
 
     companion object {
+        /** The [distribution] unit for milliseconds */
         const val UNIT_MILLISECOND = "millisecond"
+        /** The [distribution] unit for seconds */
         const val UNIT_SECOND = "second"
     }
 }

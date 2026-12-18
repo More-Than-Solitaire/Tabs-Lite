@@ -44,30 +44,15 @@ import kotlinx.coroutines.launch
 import kotlin.concurrent.atomics.AtomicBoolean
 
 /**
- * The app's long-lived objects (the repositories the ViewModels use), and the background work
- * that runs for as long as the app process does. Each platform creates one per process and passes
- * in its implementations of the platform interfaces: `AndroidAppContainer` in the Android app,
- * [createIosAppContainer] on iOS.
- *
- * @param edition which edition this build is. An edition without accounts passes the `No*`
- * stand-ins (`data/NoAccounts.kt`) for [auth], [googleSignIn], [entitlements], [accountFunctions]
- * and [purchases].
- * @param database the saved database, or an in-memory one if [storageFull]
- * @param backend Firestore and the backend's functions, with ultimate-guitar.com search through
- * [UltimateGuitarApi]
- * @param purchases the store's subscription purchases, given the app-wide scope
- * @param newAudioInput the microphone, for the tuner and chord following; each screen that
- * listens gets its own
- * @param newAudioOutput the speaker, for the tuner's reference tones
- * @param compactDatabase gives the space freed inside the database file back to the device
- * (`VACUUM`)
- * @param storageFull whether the device storage was too full to open the saved database, so the
- * app runs on an in-memory copy of it, saves nothing and doesn't sync playlists until it's
- * restarted. The platform copies the saved data in, then calls [savedDataCopied].
+ * One per process. An edition without accounts passes the `No*` stand-ins (`data/NoAccounts.kt`).
+ * If [storageFull], the platform copies the saved data in, then calls [savedDataCopied].
  */
 open class AppContainer(
+    /** Which edition this build is */
     val edition: Edition,
+    /** The saved database, or an in-memory one if [storageFull] */
     val database: AppDatabase,
+    /** The network layer the repositories fetch from and send to */
     val backend: TabsBackend,
     auth: AccountAuth,
     googleSignIn: GoogleSignIn,
@@ -75,27 +60,31 @@ open class AppContainer(
     accountFunctions: AccountFunctions,
     purchases: (CoroutineScope) -> ProPurchases,
     remotePlaylists: RemotePlaylistStore,
+    /** Reads and writes the files the user picks */
     val documents: DocumentFiles,
+    /** Writes a tab as a PDF, for export */
     val tabPdfWriter: TabPdfWriter,
+    /** Sends the user's feedback */
     val feedback: FeedbackSender,
+    /** Creates a new microphone input on each call */
     private val newAudioInput: () -> AudioInput,
+    /** Creates a new speaker output on each call */
     private val newAudioOutput: () -> AudioOutput,
+    /** Gives the space freed inside the database file back to the device (`VACUUM` on Android) */
     private val compactDatabase: () -> Unit,
+    /** Whether the storage was too full for the saved database, so the app runs on an in-memory copy */
     val storageFull: Boolean = false,
+    /** The phone's connection to the TV app, started once the account has Pro */
     private val castTransport: CastTransport = NoCastTransport,
     castReceiverTransport: CastReceiverTransport = NoCastReceiverTransport,
 ) {
+    /** The database's only DAO */
     private val dataAccess: DataAccess get() = database.dataAccess()
 
-    /**
-     * Completed once the in-memory database has the saved data, if [storageFull]
-     */
+    /** Completed once the saved data is copied in (or couldn't be), or at once if not [storageFull] */
     private val savedDataCopy = CompletableDeferred<Unit>().apply { if (!storageFull) complete(Unit) }
 
-    /**
-     * The client ID sent to ultimate-guitar.com, saved so it stays the same between app runs. Read
-     * only once the saved data is copied, so a full device keeps its ID.
-     */
+    /** Read only once the saved data is copied, so a full device keeps its ID. */
     private val deviceId = DeviceId(
         load = {
             savedDataCopy.await()
@@ -108,15 +97,16 @@ open class AppContainer(
         UltimateGuitarApi.deviceIdSource = deviceId
     }
 
-    /**
-     * For work that should outlive any one screen
-     */
+    /** For work that outlives any one screen; runs on [Dispatchers.IO] */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** The user's settings */
     val settings: SettingsRepository by lazy { SettingsRepository(dataAccess) }
 
+    /** Tabs, search, song versions, chord shapes and creating songs and tabs */
     val tabs: TabRepository by lazy { TabRepository(dataAccess, backend) }
 
+    /** Sign-in, Pro status and purchases */
     val account: AccountRepository by lazy {
         AccountRepository(
             dataAccess = dataAccess,
@@ -130,6 +120,7 @@ open class AppContainer(
         )
     }
 
+    /** Playlists and Favorites, with backups, sharing and sync */
     val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, appScope) }
 
     /** The phone as a remote for the TV app; casting only happens with a real [CastTransport] */
@@ -138,15 +129,12 @@ open class AppContainer(
     /** The TV app as that remote controls it; commands only arrive with a real [CastReceiverTransport] */
     val castReceiver: CastReceiver by lazy { CastReceiver(castReceiverTransport, appScope) }
 
-    /**
-     * Reports once a day that the app was used, with the user's settings, and once a month how
-     * many playlists and tabs they keep. Not while storage is full: the in-memory database would
-     * forget that it was reported.
-     */
+    /** Not reported while storage is full: the in-memory database would forget that it was reported. */
     private val usage by lazy {
         UsageReporter({ dataAccess }, settings, { (account.signedInUid.value != null) to account.isPlus.value })
     }
 
+    /** Reports the app's use, if due, [USAGE_REPORT_DELAY_MS] from now; not while [storageFull] */
     private fun reportUsage() {
         if (storageFull) return
         appScope.launch {
@@ -156,48 +144,33 @@ open class AppContainer(
         }
     }
 
-    /**
-     * The microphone, for the tuner and chord following. Each screen that listens gets its own.
-     */
+    /** Each screen that listens gets its own. */
     fun newAudioInput(): AudioInput = newAudioInput.invoke()
 
-    /**
-     * The speaker, for the tuner's reference tones
-     */
+    /** A new speaker output, for the tuner's reference tones */
     fun newAudioOutput(): AudioOutput = newAudioOutput.invoke()
 
+    /** Whether [startBackgroundWork] has run, so it only runs once */
     private val backgroundWorkStarted = AtomicBoolean(false)
 
-    /**
-     * Whether [startBackgroundWork] has run
-     */
+    /** Whether [startBackgroundWork] has run */
     protected val isBackgroundWorkStarted: Boolean get() = backgroundWorkStarted.load()
 
     /**
-     * Start the app-wide background work: account and playlist sync, the rows every install needs,
-     * the Popular tabs, and downloading playlist tabs that haven't been downloaded yet. Safe to call
-     * more than once; only the first call does anything.
-     *
-     * If [storageFull], the platform starts this once it has copied the saved data in (see
-     * [savedDataCopied]); playlists aren't synced then, since sync would take the in-memory
-     * playlists, whose changes are lost, for the real ones.
+     * Only the first call does anything. If [storageFull], playlists aren't synced, since sync would
+     * take the in-memory playlists, whose changes are lost, for the real ones.
      */
     open fun startBackgroundWork() {
         if (!backgroundWorkStarted.compareAndSet(false, true)) return
         startWork()
     }
 
-    /**
-     * The saved data is in the in-memory database (or couldn't be copied), if [storageFull]
-     */
+    /** Once the saved data is in the in-memory database, or couldn't be copied */
     protected fun savedDataCopied() {
         savedDataCopy.complete(Unit)
     }
 
-    /**
-     * Starts the work [startBackgroundWork] describes. Platforms add their own (e.g. watching the
-     * network).
-     */
+    /** Starts the account, playlists and Pro's cast transport, inserts the default rows and reports usage */
     protected open fun startWork() {
         account.start()
         playlists.start(sync = !storageFull)
@@ -207,8 +180,8 @@ open class AppContainer(
         }
 
         appScope.launch {
-            // these writes are the first database access on startup, so they're where a full or
-            // failing disk shows up. Log instead of crashing; the rows are re-inserted on every launch
+            // a full or failing disk shows up here: log instead of crashing; the rows are re-inserted on
+            // every launch
             try {
                 DefaultData.insert(dataAccess)
             } catch (ex: SQLiteException) {
@@ -219,9 +192,8 @@ open class AppContainer(
     }
 
     /**
-     * Called when the app comes to the foreground. Downloads that failed while it was in the
-     * background (where the system may block its network access) are tried again. The day's use is
-     * reported, if the app stayed open since another day. Pro that ended meanwhile ends.
+     * Downloads that failed while the app was in the background (where the system may block its
+     * network access) are tried again.
      */
     open fun onAppForeground() {
         account.onAppForeground()
@@ -230,13 +202,9 @@ open class AppContainer(
         reportUsage()
     }
 
-    /**
-     * Clears cached tabs when storage is low, at most once a day
-     */
+    /** Clears cached tabs' content when storage is low, at most once a day */
     protected val tabCache by lazy { TabCacheCleaner(tabs, dataAccess, compactDatabase = compactDatabase) }
 }
 
-/**
- * How long after the app starts or comes to the foreground its use is reported
- */
+/** How long after the app starts or comes to the foreground its use is reported, in ms */
 private const val USAGE_REPORT_DELAY_MS = 15_000L

@@ -4,19 +4,12 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-/**
- * An unfinished tab (or fix, or change to the user's own tab) that the user saved to carry on with later. It's
- * kept on this device only, one for each thing the create tab screen can be opened for.
- */
+/** Kept on this device only, one for each thing the create tab screen can be opened for. */
 @Entity(tableName = "tab_draft")
 data class TabDraft(
-    /**
-     * What the create tab screen was open for, such as a new tab or a fix to a particular tab
-     */
+    /** What the create tab screen was open for (e.g. `new`, or `fix:` and the tab ID) */
     @PrimaryKey @ColumnInfo(name = "editor") val editor: String,
 
-    /**
-     * The draft, as the create tab screen's ViewModel writes and reads it
-     */
+    /** The draft as the create tab screen's ViewModel encodes it */
     @ColumnInfo(name = "draft") val draft: String,
 )

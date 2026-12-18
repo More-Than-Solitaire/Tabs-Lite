@@ -3,14 +3,12 @@ package com.gbros.tabslite.data
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
-/**
- * `tabs.recommended` was written by Gson until it was replaced by kotlinx.serialization. The
- * fixtures below are what `Gson().toJson(list)` gave, captured before the switch, so stored rows
- * still read back and new rows are written as the same text.
- */
+/** These fixtures are what Gson wrote to `tabs.recommended` before kotlinx.serialization, so stored rows still read back and new rows are written as the same text */
 class ConvertersRecommendedTest {
+    /** The [Converters] under test */
     private val converters = Converters()
 
+    /** Each list paired with the stored JSON text it must read from and be written as */
     private val fixtures: List<Pair<ArrayList<String>, String>> = listOf(
         arrayListOf<String>() to "[]",
         arrayListOf("Am7", "C/G", "F#m") to """["Am7","C/G","F#m"]""",

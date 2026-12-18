@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/** Tests of [CastProtocol] */
 class CastProtocolTest {
     @Test
     fun everyCommandSurvivesARoundTrip() {

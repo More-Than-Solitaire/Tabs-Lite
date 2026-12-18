@@ -3,7 +3,9 @@ package com.gbros.tabslite.audio
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** Tests of [TunerReading] */
 class TunerReadingTest {
+    /** A reading of string 1, aiming at A2 (MIDI 45), [cents] off */
     private fun reading(cents: Double, inTune: Boolean = false) =
         TunerReading(hz = 110.0, targetMidi = 45, cents = cents, stringIndex = 1, inTune = inTune)
 
