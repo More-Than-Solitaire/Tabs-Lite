@@ -30,6 +30,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         self.clock = clock
         form.mode = editTabId != nil ? (editOwn ? .editOwn : .suggestFix) : tabId != nil ? .newVersion : .newTab
         form.canChangeSong = form.mode == .newTab
+        form.canChangeType = form.mode == .newTab || form.mode == .newVersion
         if let songId {
             let song = store.tabs.values.first { $0.songId == songId }
             let created = store.newSongs[songId]
@@ -46,6 +47,8 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
             form.capo = prefill.capo
             form.difficulty = TabDifficulty(rawValue: prefill.difficulty) ?? .notSet
             form.tuning = TabTuning.allCases.first { $0.notes == prefill.tuning }
+            form.kind = NewTabKind.of(prefill.tabType)
+            form.type = editTabId != nil ? prefill.tabType ?? .chords : form.kind.type
             if editTabId != nil { form.versionDescription = prefill.versionDescription }
         }
         original = form.content
@@ -79,6 +82,11 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     // MARK: CreateTabActions
 
     public func difficultyUpdated(difficulty: TabDifficulty) { form.difficulty = difficulty }
+    public func kindUpdated(kind: NewTabKind) {
+        guard form.canChangeType else { return }
+        form.kind = kind
+        form.type = kind.type
+    }
     public func capoUpdated(capo: Int) { form.capo = capo }
 
     public func contentUpdated(content: String, selectionStart: Int, selectionEnd: Int) {
@@ -195,7 +203,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         }
         guard let songId else { return }
         let id = "user-" + UUID().uuidString.prefix(8).lowercased()
-        store.tabs[id] = Tab(tabId: id, songId: songId, songName: form.songName, artistName: form.artistName, type: "Chords", status: form.keepPrivate && form.mode != .suggestFix ? "private" : "pending", versionDescription: form.versionDescription, difficulty: form.difficulty.rawValue, tuning: form.tuning?.notes ?? "E A D G B E", capo: form.capo, contributorUserName: "you", content: form.content)
+        store.tabs[id] = Tab(tabId: id, songId: songId, songName: form.songName, artistName: form.artistName, type: form.type.serverName, status: form.keepPrivate && form.mode != .suggestFix ? "private" : "pending", versionDescription: form.versionDescription, difficulty: form.difficulty.rawValue, tuning: form.tuning?.notes ?? "E A D G B E", capo: form.capo, contributorUserName: "you", content: form.content)
         form.createdTabId = form.mode == .suggestFix ? nil : id
         form.hasPendingFix = form.mode == .suggestFix
         form.submissionStatus = .success

@@ -2316,6 +2316,102 @@
         }
       }
     },
+    "create_tab_instrument_bass": {
+      "comment": "An instrument a new tab's tablature can be for, in the Type sheet when creating a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bass"
+          }
+        }
+      }
+    },
+    "create_tab_instrument_drums": {
+      "comment": "An instrument a new tab's tablature can be for, in the Type sheet when creating a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drums"
+          }
+        }
+      }
+    },
+    "create_tab_instrument_guitar": {
+      "comment": "An instrument a new tab's tablature can be for, in the Type sheet when creating a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guitar"
+          }
+        }
+      }
+    },
+    "create_tab_instrument_other": {
+      "comment": "Any other instrument a new tab's tablature can be for, in the Type sheet when creating a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        }
+      }
+    },
+    "create_tab_kind_bass_tabs": {
+      "comment": "What a new tab is, on its chip above the editor and on the review: bass tablature",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bass tabs"
+          }
+        }
+      }
+    },
+    "create_tab_kind_drum_tabs": {
+      "comment": "What a new tab is, on its chip above the editor and on the review: drum tablature",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drum tabs"
+          }
+        }
+      }
+    },
+    "create_tab_kind_guitar_tabs": {
+      "comment": "What a new tab is, on its chip above the editor and on the review: guitar tablature",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guitar tabs"
+          }
+        }
+      }
+    },
+    "create_tab_kind_other_tabs": {
+      "comment": "What a new tab is, on its chip above the editor and on the review: tablature for another instrument",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other tabs"
+          }
+        }
+      }
+    },
     "create_tab_rights_notice": {
       "comment": "Small text on the review sheet before submitting a new tab or a fix",
       "extractionState": "manual",
@@ -3153,6 +3249,18 @@
         }
       }
     },
+    "hint_create_tab_type": {
+      "comment": "The help text under the Type title when creating a new tab, explaining what to pick",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chords above the lyrics, or tablature. For tablature, also pick the instrument it's for."
+          }
+        }
+      }
+    },
     "hint_create_tab_version_description": {
       "comment": "The help text under the Description title when creating a new tab, explaining what to put there",
       "extractionState": "manual",
@@ -3597,6 +3705,18 @@
         }
       }
     },
+    "label_create_tab_instrument": {
+      "comment": "Heading of the instruments to pick from once Tabs (tablature) is chosen as the type of a new tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instrument"
+          }
+        }
+      }
+    },
     "label_create_tab_song_name": {
       "comment": "The label for the Song Name field when creating a new tab",
       "extractionState": "manual",
@@ -3617,6 +3737,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tuning"
+          }
+        }
+      }
+    },
+    "label_create_tab_type": {
+      "comment": "The title of the sheet for choosing what kind of tab is being created (chords, guitar tabs, bass tabs or drum tabs)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type"
           }
         }
       }
@@ -7572,6 +7704,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chords"
+          }
+        }
+      }
+    },
+    "tab_type_detail": {
+      "comment": "The kind of tab (Chords, Tabs, Bass or Drums) on the review sheet before submitting a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type: %@"
           }
         }
       }

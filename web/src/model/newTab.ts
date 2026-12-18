@@ -87,8 +87,47 @@ export const MAX_DESCRIPTION_LENGTH = 10000;
 /** The longest "What did you change?" note on a suggested fix (the rules' limit). */
 export const MAX_SUMMARY_LENGTH = 500;
 
-/** The tab type the app gives every new tab (`TabRequestType.type` default). */
-export const NEW_TAB_TYPE = 'Chords';
+/**
+ * What a new tab is (the app's `NewTabKind`): chords, or tablature for an instrument, with the type it's
+ * stored as. Ukulele Chords is being retired, so it isn't offered. Other tablature is plain Tabs for now.
+ */
+export const NEW_TAB_KINDS = [
+  { value: 'chords', type: 'Chords', label: 'Chords', instrument: '' },
+  { value: 'guitarTabs', type: 'Tabs', label: 'Guitar tabs', instrument: 'Guitar' },
+  { value: 'bassTabs', type: 'Bass Tabs', label: 'Bass tabs', instrument: 'Bass' },
+  { value: 'drumTabs', type: 'Drum Tabs', label: 'Drum tabs', instrument: 'Drums' },
+  { value: 'otherTabs', type: 'Tabs', label: 'Other tabs', instrument: 'Other' },
+] as const;
+
+/** One of `NEW_TAB_KINDS`' values */
+export type NewTabKind = (typeof NEW_TAB_KINDS)[number]['value'];
+/** A type a new tab can be stored as */
+export type NewTabType = (typeof NEW_TAB_KINDS)[number]['type'];
+
+/** What a new tab starts as */
+export const DEFAULT_TAB_KIND: NewTabKind = 'chords';
+
+/** The `NEW_TAB_KINDS` entry of `kind` */
+const kindInfo = (kind: NewTabKind) => NEW_TAB_KINDS.find((k) => k.value === kind) ?? NEW_TAB_KINDS[0];
+
+/** Whether `kind` is tablature, for which the picker also asks the instrument */
+export const isTabsKind = (kind: NewTabKind): boolean => kind !== 'chords';
+
+/** The type a tab of this kind is stored as */
+export const kindType = (kind: NewTabKind): NewTabType => kindInfo(kind).type;
+
+/** How a kind is shown, on its chip and the review */
+export const kindLabel = (kind: NewTabKind): string => kindInfo(kind).label;
+
+/** A kind read back from a draft, or the default if it isn't one */
+export function toNewTabKind(value: unknown): NewTabKind {
+  return NEW_TAB_KINDS.find((k) => k.value === value)?.value ?? DEFAULT_TAB_KIND;
+}
+
+/** The kind a new version starts as from a tab of type `type` (`NewTabKind.of`) */
+export function kindOfType(type: string): NewTabKind {
+  return type === 'Tabs' ? 'guitarTabs' : type === 'Bass Tabs' ? 'bassTabs' : type === 'Drum Tabs' ? 'drumTabs' : DEFAULT_TAB_KIND;
+}
 
 export interface SongInfo {
   songId: string;
@@ -188,14 +227,14 @@ export function submitProblems({ fields, summary, song, original }: SubmitCheck)
  * A private tab (`isPrivate`) is readable only by the uids in `readers`, which starts as just its
  * author; any other new tab is submitted for review (`pending`).
  */
-export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields, now: number, uid: string, isPrivate = false) {
+export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields, now: number, uid: string, isPrivate = false, type: NewTabType = 'Chords') {
   const tab = {
     id,
     song_id: song.songId,
     song_name: song.songName,
     artist_id: song.artistId,
     artist_name: song.artistName,
-    type: NEW_TAB_TYPE,
+    type,
     part: '',
     version: 0,
     votes: 0,

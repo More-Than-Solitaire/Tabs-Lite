@@ -2455,6 +2455,15 @@ fieldset.card legend {
   font-size: 0.85rem;
 }
 
+.sub-choices {
+  margin-left: 1.5rem;
+}
+
+.sub-choices h3 {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 0.95rem;
+}
+
 .capo-stepper {
   display: flex;
   align-items: center;

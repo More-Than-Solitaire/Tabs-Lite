@@ -230,6 +230,17 @@
     <string name="action_expand_tab_description" translation_description="Accessibility label for tapping a tab's one-line description to show all of it">Show full description</string>
     <string name="action_collapse_tab_description" translation_description="Accessibility label for tapping a tab's expanded description to shrink it back to one line">Show less</string>
     <string name="label_create_tab_difficulty" translation_description="The label for the Difficulty field when creating a new tab">Difficulty</string>
+    <string name="label_create_tab_type" translation_description="The title of the sheet for choosing what kind of tab is being created (chords, guitar tabs, bass tabs or drum tabs)">Type</string>
+    <string name="hint_create_tab_type" translation_description="The help text under the Type title when creating a new tab, explaining what to pick">Chords above the lyrics, or tablature. For tablature, also pick the instrument it\'s for.</string>
+    <string name="label_create_tab_instrument" translation_description="Heading of the instruments to pick from once Tabs (tablature) is chosen as the type of a new tab">Instrument</string>
+    <string name="create_tab_instrument_guitar" translation_description="An instrument a new tab's tablature can be for, in the Type sheet when creating a tab">Guitar</string>
+    <string name="create_tab_instrument_bass" translation_description="An instrument a new tab's tablature can be for, in the Type sheet when creating a tab">Bass</string>
+    <string name="create_tab_instrument_drums" translation_description="An instrument a new tab's tablature can be for, in the Type sheet when creating a tab">Drums</string>
+    <string name="create_tab_instrument_other" translation_description="Any other instrument a new tab's tablature can be for, in the Type sheet when creating a tab">Other</string>
+    <string name="create_tab_kind_guitar_tabs" translation_description="What a new tab is, on its chip above the editor and on the review: guitar tablature">Guitar tabs</string>
+    <string name="create_tab_kind_bass_tabs" translation_description="What a new tab is, on its chip above the editor and on the review: bass tablature">Bass tabs</string>
+    <string name="create_tab_kind_drum_tabs" translation_description="What a new tab is, on its chip above the editor and on the review: drum tablature">Drum tabs</string>
+    <string name="create_tab_kind_other_tabs" translation_description="What a new tab is, on its chip above the editor and on the review: tablature for another instrument">Other tabs</string>
     <string name="label_create_tab_tuning" translation_description="The label for the Tuning field when creating a new tab">Tuning</string>
     <string name="label_create_tab_capo" translation_description="The label for the Capo field when creating a new tab">Capo</string>
     <string name="hint_create_tab_difficulty" translation_description="The help text under the Difficulty title when creating a new tab, explaining what to pick">How hard this version is to play, so players can find one at their level.</string>
@@ -333,6 +344,7 @@
     <string name="section_outro" translation_description="Section name inserted into a tab as a header, e.g. [Outro]">Outro</string>
 
     <string name="tab_title"><annotation arg="songName">%1$s</annotation><annotation arg="plainText"> by </annotation><annotation arg="artistName">%2$s</annotation></string>
+    <string name="tab_type_detail" translation_description="The kind of tab (Chords, Tabs, Bass or Drums) on the review sheet before submitting a tab">Type: %s</string>
     <string name="tab_difficulty">Difficulty: %s</string>
     <string name="tab_tuning">Tuning: %s</string>
     <string name="tab_capo">Capo: %s</string>
