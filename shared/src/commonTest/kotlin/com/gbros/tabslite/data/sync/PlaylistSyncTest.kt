@@ -12,19 +12,26 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
+/** Tests of [PlaylistSync] */
 class PlaylistSyncTest {
+    /** An entry for tab [tabId] */
     private fun entry(tabId: String, transpose: Int = 0, dateAdded: Long = 1L) = Entry(tabId, transpose, dateAdded)
 
+    /** Playlist content with an entry for each of [tabIds], in order */
     private fun content(vararg tabIds: String, title: String = "Title", description: String = "") =
         Content(title, description, tabIds.map { entry(it) })
 
+    /** This device's copy of playlist [syncId], with [content] */
     private fun local(content: Content, syncId: String = "p1", dateCreated: Long = 100L) = LocalPlaylist(syncId, dateCreated, content)
 
+    /** The account's copy of playlist [syncId], with [content], marked deleted if [deleted] */
     private fun remote(content: Content, syncId: String = "p1", deleted: Boolean = false, dateCreated: Long = 100L) =
         RemotePlaylist(syncId, dateCreated, deleted, content)
 
+    /** How [PlaylistSync.decide] is told this device last synced [content]: its hash */
     private fun syncedAs(content: Content) = content.hash
 
+    /** Whether editing a synced playlist from [before] to [edited] on this device uploads the edit */
     private fun editIsUploaded(before: Content, edited: Content) =
         PlaylistSync.decide("p1", local(edited), remote(before), syncedAs(before)) == Action.Upload("p1", local(edited))
 
@@ -262,6 +269,7 @@ class PlaylistSyncTest {
         assertEquals(listOf("c", "a", "b"), merged.entries.map { it.tabId })
     }
 
+    /** The tab IDs of [content]'s entries, in order */
     private fun tabIds(content: Content) = content.entries.map { it.tabId }
 
     @Test
@@ -411,8 +419,10 @@ class PlaylistSyncTest {
         assertEquals(listOf(Action.Forget("p1")), actions)
     }
 
+    /** The synced state of playlist [syncId], last synced as [content] */
     private fun syncedState(syncId: String, content: Content) = PlaylistSync.SyncedState(syncId, content.hash, content)
 
+    /** An ID generator that gives out [ids] in order */
     private fun ids(vararg ids: String): () -> String {
         val remaining = ArrayDeque(ids.toList())
         return { remaining.removeFirst() }

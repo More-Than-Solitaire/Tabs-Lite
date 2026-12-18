@@ -27,7 +27,9 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /** Documents are their Firestore fields, with timestamps as epoch milliseconds, so they're parsed exactly like Firestore's. */
 internal class TabsLiteApi(
+    /** Sends the requests; by default the platform's [platformHttpClient] */
     private val client: HttpClient = defaultClient,
+    /** The API's root URL, [BASE_URL] by default */
     private val baseUrl: String = BASE_URL,
 ) {
     /** Only approved and pending tabs; ids with no readable tab are left out */
@@ -66,6 +68,7 @@ internal class TabsLiteApi(
         return "$baseUrl/$segments$parameters"
     }
 
+    /** The JSON object at [url], or null if the API answers 404 */
     private suspend fun getOrNull(url: String): Map<String, Any?>? = try {
         get(url)
     } catch (_: NotFoundException) {
@@ -104,6 +107,7 @@ internal class TabsLiteApi(
         return element.toPlain()
     }
 
+    /** The objects in the list field [name]; throws [IllegalArgumentException] if it isn't a list of objects */
     @Suppress("UNCHECKED_CAST")
     private fun Map<String, Any?>.documents(name: String): List<Map<String, Any?>> {
         val list = this[name] as? List<*> ?: throw IllegalArgumentException("Expected a list in '$name' from tabslite.com")
@@ -111,17 +115,24 @@ internal class TabsLiteApi(
     }
 
     companion object {
+        /** The root URL of tabslite.com's read-only API */
         const val BASE_URL = "$TABSLITE_ORIGIN/api/v1"
 
+        /** The most IDs one [tabs] request may hold, as the API allows */
         const val MAX_TABS_PER_REQUEST = 15
 
+        /** The most names one [chords] request may hold, as the API allows */
         const val MAX_CHORDS_PER_REQUEST = 30
 
+        /** How long to wait to connect, in milliseconds */
         private const val CONNECT_TIMEOUT_MS = 15_000L
+        /** How long a whole request may take, in milliseconds */
         private const val REQUEST_TIMEOUT_MS = 30_000L
 
+        /** The HTTP client used when none is given, created on first use */
         private val defaultClient: HttpClient by lazy { platformHttpClient() }
 
+        /** This object as plain values (see the [JsonElement] overload) */
         private fun JsonObject.toPlain(): Map<String, Any?> = mapValues { (_, value) -> value.toPlain() }
 
         /** The plain values Firestore's own clients give: whole numbers as [Long] and others as [Double] */
@@ -134,5 +145,6 @@ internal class TabsLiteApi(
     }
 }
 
+/** tabslite.com's API answered with HTTP error [status], or with something other than JSON */
 class TabsLiteApiException(val status: Int, detail: String? = null) :
     Exception("tabslite.com answered HTTP $status" + (detail?.let { " with $it" } ?: ""))

@@ -29,15 +29,25 @@ import kotlin.time.Instant
  * ever signed in or Pro.
  */
 class AccountRepository(
+    /** Remembers the address a sign-in link was emailed to */
     private val dataAccess: DataAccess,
+    /** Runs [start]'s watchers, purchase linking and [deleteAccount] */
     private val scope: CoroutineScope,
+    /** Signs in and out, and reports the signed in user */
     private val auth: AccountAuth,
+    /** The account picker [signInWithGoogle] gets an ID token from */
     private val googleSignIn: GoogleSignIn,
+    /** Watches the signed in account's entitlement */
     private val entitlements: EntitlementSource,
+    /** The backend calls for linking purchases, deleting the account and TV sign-in */
     private val functions: AccountFunctions,
+    /** The store's Pro listing and this device's purchase */
     private val purchases: ProPurchases,
+    /** Whether this edition has accounts at all ([com.gbros.tabslite.Edition.accountsAvailable]) */
     val accountsAvailable: Boolean = true,
+    /** The time Pro's end is checked against */
     private val clock: Clock = Clock.System,
+    /** Waits until [clock] reaches the time given */
     private val waitUntil: suspend (Instant) -> Unit = { time ->
         val wait = time - clock.now()
         if (wait.isPositive()) delay(wait)
@@ -46,6 +56,7 @@ class AccountRepository(
     /** Whether Pro features are shown at all, locked or not */
     val proAvailable: Boolean get() = accountsAvailable
 
+    /** Whether [start] has run */
     private var initialized = false
 
     /**
@@ -63,14 +74,19 @@ class AccountRepository(
         }
     }
 
+    /** The Pro entitlement the backend stores for the signed in account */
     data class Entitlement(
+        /** The document's top-level `active`; without it the entitlement grants no Pro */
         val active: Boolean,
+        /** When the entitlement ends; null grants no Pro */
         val expiresAt: Instant?,
+        /** Whether Pro was granted manually with no end date (an active `sources.manual` with `unlimited`) */
         val hasNoEndDate: Boolean = false,
         /** Current or lapsed */
         val hasPlaySubscription: Boolean = false,
         /** Current or lapsed */
         val hasAppStoreSubscription: Boolean = false,
+        /** Whether a store subscription (Play, the App Store or Stripe) may renew it, which earns it [RENEWAL_GRACE] */
         val renews: Boolean = hasPlaySubscription || hasAppStoreSubscription,
     ) {
         /**
@@ -79,8 +95,10 @@ class AccountRepository(
          */
         val proEndsAt: Instant? get() = expiresAt?.takeIf { active }?.let { if (renews) it + RENEWAL_GRACE else it }
 
+        /** Whether this entitlement grants Pro at [now] */
         fun grantsProAt(now: Instant): Boolean = proEndsAt?.let { now < it } ?: false
 
+        /** Whether this entitlement grants Pro now, by the device's clock */
         val isCurrent: Boolean get() = grantsProAt(Clock.System.now())
 
         companion object {
@@ -98,57 +116,78 @@ class AccountRepository(
                 )
             }
 
+            /** How long past [expiresAt] a renewing subscription still grants Pro */
             val RENEWAL_GRACE = 10.minutes
         }
     }
 
+    /** Progress of linking this device's store purchase to the signed in account */
     sealed class LinkState {
+        /** Nothing is being linked */
         data object Idle : LinkState()
+        /** The backend is verifying the purchase */
         data object Linking : LinkState()
+        /** The purchase is linked to the signed in account */
         data object Linked : LinkState()
+        /** The purchase is already linked to, or was bought from, a different account */
         data object BelongsToAnotherAccount : LinkState()
 
         /** Retried on the next app start or sign-in */
         data class Failed(val message: String?) : LinkState()
     }
 
+    /** Backs [currentUser] */
     private val _currentUser = MutableStateFlow<AccountUser?>(null)
 
+    /** The signed in user, or null if signed out */
     val currentUser: StateFlow<AccountUser?> = _currentUser.asStateFlow()
 
+    /** Backs [signedInUid] */
     private val _signedInUid = MutableStateFlow<String?>(null)
 
+    /** The signed in user's ID, or null if signed out */
     val signedInUid: StateFlow<String?> = _signedInUid.asStateFlow()
 
+    /** Backs [entitlement] */
     private val _entitlement = MutableStateFlow<Entitlement?>(null)
 
     /** Null if there's none or nobody is signed in */
     val entitlement: StateFlow<Entitlement?> = _entitlement.asStateFlow()
 
+    /** Backs [isPlus] */
     private val _isPlus = MutableStateFlow(false)
 
+    /** Whether the signed in account has Pro now */
     val isPlus: StateFlow<Boolean> = _isPlus.asStateFlow()
 
+    /** Whether the entitlement has loaded or its listen failed; purchases aren't linked until then */
     private val entitlementLoaded = MutableStateFlow(false)
 
+    /** Whose entitlement is watched: the signed in user's ID, or null */
     private val entitlementUid = MutableStateFlow<String?>(null)
 
+    /** Whether listening to the entitlement failed and hasn't recovered, so [isPlus] may be out of date */
     private val entitlementListenFailed = MutableStateFlow(false)
 
+    /** Raised to start listening to the entitlement again after it failed */
     private val entitlementRestarts = MutableStateFlow(0)
 
+    /** Backs [linkState] */
     private val _linkState = MutableStateFlow<LinkState>(LinkState.Idle)
 
+    /** Progress of linking this device's store purchase to the signed in account */
     val linkState: StateFlow<LinkState> = _linkState.asStateFlow()
 
     /** Null until it loads, or if the store isn't available */
     val plusProduct: StateFlow<ProPurchases.Product?> get() = purchases.product
 
+    /** The completed Pro purchase on this device's store account, or null; [start] links it to the signed in account */
     val purchase: StateFlow<ProPurchases.Purchase?> get() = purchases.purchase
 
     /** Not set for a cancelled purchase */
     val purchaseFailed: StateFlow<Boolean> get() = purchases.purchaseFailed
 
+    /** Whether [signInWithGoogle] can be used in this build */
     val isGoogleSignInAvailable: Boolean get() = googleSignIn.isAvailable
 
     /** Safe to call more than once */
@@ -241,6 +280,7 @@ class AccountRepository(
         }
     }
 
+    /** Sets [isPlus] to whether the entitlement grants Pro now */
     private fun recheckPro() {
         _isPlus.value = _entitlement.value?.grantsProAt(clock.now()) ?: false
     }
@@ -316,21 +356,27 @@ class AccountRepository(
         }
     }
 
+    /** Whether [link] (null for none) is an email sign-in link */
     fun isEmailSignInLink(link: String?): Boolean = link != null && auth.isSignInWithEmailLink(link)
 
+    /** The outcome of [completeEmailSignIn] */
     sealed class EmailLinkResult {
+        /** Signed in with the link */
         data object SignedIn : EmailLinkResult()
 
         /** The link waits in [pendingEmailLink] until the user enters their address */
         data object NeedsEmail : EmailLinkResult()
+        /** Sign-in failed; [message] says why */
         data class Failed(val message: String) : EmailLinkResult()
     }
 
+    /** Backs [pendingEmailLink] */
     private val _pendingEmailLink = MutableStateFlow<String?>(null)
 
     /** Waiting for the user to confirm their address ([completeEmailSignInWithAddress]) */
     val pendingEmailLink: StateFlow<String?> = _pendingEmailLink.asStateFlow()
 
+    /** Backs [emailLinkNeedsAccountScreen] */
     private val _emailLinkNeedsAccountScreen = MutableStateFlow(false)
 
     /**
@@ -339,10 +385,12 @@ class AccountRepository(
      */
     val emailLinkNeedsAccountScreen: StateFlow<Boolean> = _emailLinkNeedsAccountScreen.asStateFlow()
 
+    /** Clears [emailLinkNeedsAccountScreen] once the account screen has opened for [pendingEmailLink] */
     fun accountScreenOpenedForEmailLink() {
         _emailLinkNeedsAccountScreen.value = false
     }
 
+    /** Forgets [pendingEmailLink] and clears [emailLinkNeedsAccountScreen] */
     fun dismissPendingEmailLink() {
         _pendingEmailLink.value = null
         _emailLinkNeedsAccountScreen.value = false
@@ -361,6 +409,7 @@ class AccountRepository(
         return askForAddress(link)
     }
 
+    /** Keeps [link] in [pendingEmailLink] for the account screen, unless someone is already signed in */
     private fun askForAddress(link: String): EmailLinkResult {
         // the account screen only asks for an address while signed out
         if (auth.currentUser.value != null) {
@@ -371,6 +420,7 @@ class AccountRepository(
         return EmailLinkResult.NeedsEmail
     }
 
+    /** Forgets the remembered address a sign-in link was emailed to */
     private suspend fun forgetEmailedAddress() {
         if (!dataAccess.getPreferenceValue(Preference.PENDING_SIGN_IN_EMAIL).isNullOrBlank()) {
             dataAccess.upsert(Preference(Preference.PENDING_SIGN_IN_EMAIL, ""))
@@ -386,6 +436,7 @@ class AccountRepository(
     /** @property mayBeWrongAddress Whether the link might work with another address */
     private class EmailLinkFailure(val message: String, val mayBeWrongAddress: Boolean)
 
+    /** Signs in with [link] as [email]; returns null on success, otherwise why it failed */
     private suspend fun signInWithEmailLink(email: String, link: String): EmailLinkFailure? {
         return try {
             auth.signInWithEmailLink(email, link)
@@ -407,6 +458,7 @@ class AccountRepository(
     /** Collect it while the code is on screen */
     fun tvSignIn(): Flow<TvSignInState> = tvSignIn(functions, auth)
 
+    /** Signs the TV showing [code] in to this account and returns the outcome */
     suspend fun approveTvSignIn(code: String): TvApproval = try {
         functions.approveTvSignIn(TvSignIn.normalizeCode(code))
         TvApproval.Approved
@@ -426,6 +478,7 @@ class AccountRepository(
         TvApproval.Failed
     }
 
+    /** Asks the backend to verify [purchase] and grant Pro to the signed in account, updating [linkState] */
     private suspend fun linkPurchase(purchase: ProPurchases.Purchase) {
         val purchaseToken = purchase.purchaseToken
         _linkState.value = LinkState.Linking
@@ -470,6 +523,7 @@ class AccountRepository(
         return SHA256().digest(uid.encodeToByteArray()).toHexString()
     }
 
+    /** Links this device's purchase again, if there is one and someone is signed in */
     fun retryLink() {
         val purchase = purchases.purchase.value ?: return
         if (currentUser.value == null) return
@@ -511,12 +565,15 @@ class AccountRepository(
     }.await()
 
     companion object {
+        /** Google Play product ID of the Pro subscription */
         const val PLUS_PRODUCT_ID = "tabslite_plus_yearly"
 
         /** Must be on an authorized domain in Firebase Auth */
         private const val EMAIL_LINK_CONTINUE_URL = "$TABSLITE_ORIGIN/sign-in/"
 
+        /** How many times the entitlement listen restarts by itself after failing, before waiting for [onAppForeground] */
         private const val ENTITLEMENT_RETRIES = 5
+        /** The wait before restarting a failed entitlement listen, doubled after each failure */
         private val ENTITLEMENT_RETRY_DELAY = 5.seconds
     }
 }

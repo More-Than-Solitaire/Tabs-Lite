@@ -9,19 +9,27 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
+/** The bar that shows what the TV shows while this phone casts */
 data class CastBarUiState(
+    /** Whether this phone is connecting, connected or reconnecting to a TV and no tab screen is shown */
     val visible: Boolean = false,
+    /** The TV's name, or empty when the bar isn't [visible] */
     val tvName: String = "",
     /** Null while the TV has no song yet or the link is down */
     val title: String? = null,
+    /** Whether the cast session is still connecting */
     val connecting: Boolean = false,
+    /** Whether the cast session is reconnecting */
     val reconnecting: Boolean = false,
+    /** The tab a tap opens: the TV's, else the one this phone last asked for, or null if neither */
     val tabId: String? = null,
     /** The playlist entry to open the remote from, so the remote has the next song */
     val entryId: Int? = null,
 )
 
+/** The cast bar, with the way back to the tab on the TV, while no tab screen is shown */
 class CastBarViewModel(private val cast: CastRepository) : ViewModel() {
+    /** What the bar shows; hidden while not casting or while a tab screen is shown */
     val state: StateFlow<CastBarUiState> = combine(cast.uiState, cast.tvState, cast.tabScreens) { ui, tv, tabScreens ->
         val tvName = when (ui) {
             is CastUiState.Connecting -> ui.tvName

@@ -10,12 +10,19 @@ import com.gbros.tabslite.data.tab.TabText
  * [pitchClasses] (which include the bass) are pitch classes, C = 0.
  */
 data class ChordEvent(
+    /** This chord's position in [ChordSequence.events] */
     val index: Int,
+    /** The index of the block the chord is in */
     val blockIndex: Int,
+    /** The offset in that block's text of the character the chord is attached to */
     val charOffset: Int,
+    /** The chord's name, trimmed */
     val name: String,
+    /** The pitch class of the chord's root */
     val root: Int,
+    /** The pitch class of a slash chord's bass note, or null */
     val bass: Int?,
+    /** Every pitch class in the chord */
     val pitchClasses: Set<Int>,
 )
 
@@ -24,9 +31,12 @@ data class ChordEvent(
  * at the first chord after each section header, where a player is likely to jump back to for a repeat.
  */
 class ChordSequence(
+    /** The chords in the order they appear in the tab */
     val events: List<ChordEvent>,
+    /** Indexes into [events] of the first chord after each section header */
     val sectionStarts: List<Int>,
 ) {
+    /** The first chord of each name, in order */
     val distinctChords: List<ChordEvent> = events.distinctBy { it.name }
 
     /** The last chord at or before [charOffset] in the block, or else the next one in the tab; null if there are no more. */
@@ -36,10 +46,13 @@ class ChordSequence(
 
     companion object {
 
+        /** A sequence with no chords */
         val EMPTY = ChordSequence(emptyList(), emptyList())
 
+        /** The chord sequence of a tab's content blocks */
         fun from(blocks: List<TabContentBlock>): ChordSequence = fromText(blocks.map { it.content })
 
+        /** The chord sequence of each block's text, in block order */
         fun fromText(blocks: List<TabText>): ChordSequence {
             val events = mutableListOf<ChordEvent>()
             val sectionStarts = mutableListOf<Int>()

@@ -5,8 +5,13 @@ import kotlin.random.Random
 
 /** Strummed guitar chords from Karplus-Strong plucked strings, for testing audio analysis without recordings */
 class SyntheticGuitar(private val sampleRate: Int, seed: Int = 1) {
+    /** Seeded random numbers for the noise each plucked string starts from */
     private val random = Random(seed)
 
+    /**
+     * Adds [midiNotes] strummed in the order given, 5 ms apart, into [out] from sample [start];
+     * they ring until [length] samples after [start], fading out over the last 5 ms
+     */
     fun strum(out: FloatArray, start: Int, midiNotes: List<Int>, length: Int = out.size - start, amplitude: Double = 0.1) {
         val end = minOf(out.size, start + length)
         val fade = sampleRate / 200

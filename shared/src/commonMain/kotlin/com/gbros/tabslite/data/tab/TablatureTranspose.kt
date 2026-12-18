@@ -9,15 +9,19 @@ import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_START
  */
 object TablatureTranspose {
 
+    /** A string name at the start of a line, followed by a space, bar or colon */
     private val STRING_NAME = Regex("^\\s*[A-Ga-g][#b]?(?=[\\s|:])")
 
+    /** The characters a line of tablature is made of, after its string name */
     private val TAB_BODY = Regex("^[-0-9|:hpbrstvxX/\\\\~()<>\\[\\].*=^PHBRST ]*$")
 
     /** A repeat count after the last bar (`| x4`) isn't a fret */
     private val REPEAT = Regex("\\|\\s*\\(?\\s*(?:[xX]\\s*\\d+|\\d+\\s*[xX])\\s*\\)?\\s*$")
 
+    /** A run of digits */
     private val DIGITS = Regex("\\d+")
 
+    /** Characters a column can be padded with */
     private const val FILLERS = "- "
 
     /**
@@ -25,9 +29,14 @@ object TablatureTranspose {
      * of it, with the position in [text] each one goes back in at.
      */
     private class TabLine(val lead: String, val text: String, val trail: String, val frets: List<IntRange>, val chords: List<Pair<Int, String>>) {
+        /** The fret numbers in [text], in order */
         fun fretValues(): List<Int> = frets.map { text.substring(it).toInt() }
     }
 
+    /**
+     * [content] with its tablature's fret numbers moved [halfSteps] up (mod 12), or an octave lower than
+     * that when it's more than six and no fret would go below 0. Chord tags are left as they are.
+     */
     fun transpose(content: String, halfSteps: Int): String {
         val semitones = ((halfSteps % 12) + 12) % 12
         if (semitones == 0) return content
@@ -62,6 +71,7 @@ object TablatureTranspose {
      */
     internal fun isStaffLine(line: String): Boolean = parseLine(line) != null
 
+    /** [line] as one line of a stave, or null if it isn't tablature */
     private fun parseLine(line: String): TabLine? {
         var text = line
         var lead = ""
@@ -102,6 +112,10 @@ object TablatureTranspose {
         return TabLine(lead, text, trail, frets, chords)
     }
 
+    /**
+     * The stave's lines with their fret numbers moved by [shift], widening and padding columns so the
+     * strings stay lined up
+     */
     private fun transposeStave(stave: List<TabLine>, shift: Int): List<String> {
         val columns = ArrayList<IntRange>()
         for (fret in stave.flatMap { it.frets }.sortedBy { it.first }) {
@@ -148,6 +162,7 @@ object TablatureTranspose {
         }
     }
 
+    /** The part of [line] from [start] to [end], with its fret numbers moved by [shift] */
     private fun transposeSegment(line: TabLine, start: Int, end: Int, shift: Int): String {
         val segment = StringBuilder()
         var position = start
@@ -159,6 +174,7 @@ object TablatureTranspose {
         return segment.append(line.text, position, end).toString()
     }
 
+    /** What to pad a column with: the dash or space next to it, or a dash */
     private fun filler(text: String, column: IntRange): Char {
         val after = text.getOrNull(column.last + 1)
         if (after != null && after in FILLERS) return after

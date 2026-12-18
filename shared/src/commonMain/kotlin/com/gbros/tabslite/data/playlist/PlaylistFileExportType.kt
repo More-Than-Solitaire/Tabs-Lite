@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
+/** The contents of a playlist backup file */
 @Serializable
 data class PlaylistFileExportType(val playlists: List<SelfContainedPlaylist>) {
     companion object {

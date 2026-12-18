@@ -24,13 +24,19 @@ import kotlin.random.Random
  * doesn't flood the TV. Closing the tab on the TV ends the session.
  */
 class CastRepository(
+    /** The channel to the TV */
     private val transport: CastTransport,
+    /** Where the repository's flows are collected and seeks are sent */
     private val scope: CoroutineScope,
+    /** The least time between two seeks sent, in milliseconds */
     private val seekIntervalMs: Long = 100,
+    /** Makes the [sessionId] of each new session */
     private val newSessionId: () -> String = ::randomSessionId,
 ) {
+    /** Whether this device can cast, to show or hide the feature */
     val available: Boolean get() = transport.available
 
+    /** Whether this phone is casting, from the transport's [CastConnection] */
     val uiState: StateFlow<CastUiState> = transport.connection
         .map {
             when (it) {
@@ -43,6 +49,7 @@ class CastRepository(
         }
         .stateIn(scope, SharingStarted.Eagerly, CastUiState.Idle)
 
+    /** Backs [tvState] */
     private val _tvState = MutableStateFlow<CastTvMessage.State?>(null)
 
     /** Null when not connected or before the TV has said anything */
@@ -52,13 +59,17 @@ class CastRepository(
     var requestedTabId: String? = null
         private set
 
+    /** The playlist entry [requestedTabId] was opened from, or null */
     var requestedEntryId: Int? = null
         private set
 
+    /** Backs [tabScreens] */
     private val _tabScreens = MutableStateFlow<Set<Any>>(emptySet())
 
+    /** The tab screens shown on this phone, as told by [tabScreenShown] */
     val tabScreens: StateFlow<Set<Any>> = _tabScreens.asStateFlow()
 
+    /** Records whether the tab screen [screen] is shown */
     fun tabScreenShown(screen: Any, shown: Boolean) = _tabScreens.update { if (shown) it + screen else it - screen }
 
     /**
@@ -74,10 +85,13 @@ class CastRepository(
     /** The TV closed its tab, so the session is being ended */
     @Volatile private var ending = false
 
+    /** Backs [tvMessages] */
     private val _tvMessages = MutableSharedFlow<CastTvMessage>(extraBufferCapacity = 16)
 
+    /** The messages the TV sent, except unknown ones and the state saying it closed the tab */
     val tvMessages: SharedFlow<CastTvMessage> = _tvMessages.asSharedFlow()
 
+    /** Seeks waiting to be sent; a newer one replaces the one waiting */
     private val seeks = MutableSharedFlow<Float>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     init {
@@ -137,19 +151,24 @@ class CastRepository(
         }
     }
 
+    /** Starts a session with the TV [deviceId], if the transport connects itself ([BridgedCastTransport] doesn't) */
     suspend fun connect(deviceId: String) = transport.connect(deviceId)
 
+    /** Ends the session and closes the TV app */
     fun disconnect() = transport.disconnect()
 
+    /** Tells the TV to stop, then ends the session */
     suspend fun stop() {
         send(CastCommand.Stop)
         transport.disconnect()
     }
 
+    /** Sends [command] to the TV while connected, unless the session is ending because the TV closed its tab */
     suspend fun send(command: CastCommand) {
         if (uiState.value is CastUiState.Connected && !ending) transport.send(CastProtocol.encode(command))
     }
 
+    /** Asks the TV to show [tab], opened here from the playlist entry [entryId] if it was */
     suspend fun open(tab: CastCommand.OpenTab, entryId: Int? = null) {
         requestedTabId = tab.tabId
         requestedEntryId = entryId
@@ -176,6 +195,7 @@ class CastRepository(
     }
 
     companion object {
+        /** The error report tag holding the [sessionId] */
         const val SESSION_TAG = "cast_session"
 
         /** 16 random hex digits: enough that two sessions never share one */

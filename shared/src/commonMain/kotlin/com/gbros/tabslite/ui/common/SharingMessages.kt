@@ -34,6 +34,7 @@ internal fun sharingFailureMessage(ex: Exception, logTag: String, logMessage: St
     }
 }
 
+/** What to tell the user when sharing or unsharing a playlist failed with this problem */
 internal fun ShareProblem.message(): Message = when (this) {
     ShareProblem.SignInNeeded -> Message.PlaylistShareSignInNeeded
     ShareProblem.ProNeeded -> Message.PlaylistShareProNeeded

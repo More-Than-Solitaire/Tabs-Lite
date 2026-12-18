@@ -35,12 +35,14 @@ import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.flow.Flow
 import kotlin.time.Clock
 
+/** The Room DAO for the app's database */
 @Dao
 interface DataAccess {
     /** The transposition is null if the tab isn't a favorite */
     @Query("SELECT tabs.*, favorites.transpose FROM tabs LEFT JOIN (SELECT tab_id, transpose FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID) AS favorites ON favorites.tab_id = tabs.id WHERE tabs.id = :tabId LIMIT 1")
     fun observeTabWithFavoriteTranspose(tabId: String): Flow<TabWithTranspose?>
 
+    /** The stored tab with [tabId]; throws if it isn't stored */
     @Query("SELECT * FROM tabs WHERE id = :tabId")
     suspend fun getTabInstance(tabId: String): Tab
 
@@ -48,6 +50,7 @@ interface DataAccess {
     @Query("SELECT DISTINCT tabs.* FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.playlist_id = :playlistId")
     suspend fun getTabsInPlaylist(playlistId: Int): List<Tab>
 
+    /** The stored private and pending tabs that [uid] wrote */
     @Query("SELECT * FROM tabs WHERE contributor_user_id = :uid AND status IN ('${Tab.STATUS_PRIVATE}', '${Tab.STATUS_PENDING}')")
     suspend fun getOwnEditableTabs(uid: String): List<Tab>
 
@@ -59,6 +62,7 @@ interface DataAccess {
     @Query("SELECT tabs.*, playlist_entry.* FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.entry_id = :playlistEntryId")
     fun observePlaylistTab(playlistEntryId: Int): Flow<PlaylistTab?>
 
+    /** IDs of the tabs in playlists that aren't stored or have no content yet */
     @Query("SELECT DISTINCT tab_id FROM playlist_entry LEFT JOIN tabs ON tabs.id = playlist_entry.tab_id WHERE tabs.content is NULL OR tabs.content is '' ORDER BY playlist_entry.playlist_id DESC, playlist_entry.entry_id ASC")
     fun observeEmptyPlaylistTabIds(): Flow<List<String>>
 
@@ -67,6 +71,7 @@ interface DataAccess {
     @Query("SELECT playlist_entry.* FROM playlist_entry INNER JOIN playlist ON playlist_entry.playlist_id = playlist.id WHERE playlist_entry.playlist_id = :playlistId")
     fun observePlaylistEntries(playlistId: Int): Flow<List<PlaylistEntryWithTab>>
 
+    /** Whether the tab with [tabId] is stored with its content */
     @Query("SELECT EXISTS(SELECT 1 FROM tabs WHERE id = :tabId AND content != '' LIMIT 1)")
     suspend fun existsWithContent(tabId: String): Boolean
 
@@ -80,15 +85,19 @@ interface DataAccess {
     )
     fun getTabsBySongId(songId: String, includeTabId: String? = null, viewerUid: String? = null): Flow<List<Tab>>
 
+    /** The stored tabs of the song named [songName]: only approved ones, unless [allowPending] (then every status) */
     @Query("SELECT * FROM tabs WHERE song_name = :songName AND (:allowPending OR status == '${Tab.STATUS_APPROVED}')")
     fun getTabsBySongName(songName: String, allowPending: Boolean = false): Flow<List<Tab>>
 
+    /** Stores [tab], replacing any stored tab with its ID */
     @Upsert
     suspend fun upsert(tab: Tab)
 
+    /** Stores [tabs], replacing any stored tabs with their IDs */
     @Upsert
     suspend fun upsertAll(tabs: List<Tab>)
 
+    /** Stores those of [tabs] that aren't stored yet, leaving the stored ones as they are */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTabsIfMissing(tabs: List<Tab>)
 
@@ -120,9 +129,11 @@ interface DataAccess {
     @Query("SELECT * FROM playlist WHERE id >= $FIRST_USER_PLAYLIST_ID")
     suspend fun getPlaylists(): List<Playlist>
 
+    /** Renames the playlist and marks it modified at [now], unless it already has [newTitle] */
     @Query("UPDATE playlist SET title = :newTitle, date_modified = :now WHERE id = :playlistId AND title != :newTitle")
     suspend fun updateTitle(playlistId: Int, newTitle: String, now: Long = Clock.System.now().toEpochMilliseconds())
 
+    /** Changes the playlist's description and marks it modified at [now], unless it's already [newDescription] */
     @Query("UPDATE playlist SET description = :newDescription, date_modified = :now WHERE id = :playlistId AND description != :newDescription")
     suspend fun updateDescription(playlistId: Int, newDescription: String, now: Long = Clock.System.now().toEpochMilliseconds())
 
@@ -141,39 +152,50 @@ interface DataAccess {
     @Query("SELECT * FROM playlist WHERE id = :playlistId")
     suspend fun getPlaylist(playlistId: Int): Playlist
 
+    /** The playlist with [playlistId], or null if there's none (e.g. after it's deleted) */
     @Query("SELECT * FROM playlist WHERE id = :playlistId")
     suspend fun findPlaylist(playlistId: Int): Playlist?
 
+    /** The sync IDs of the playlists the tab with [tabId] is in */
     @Query("SELECT DISTINCT playlist.sync_id FROM playlist INNER JOIN playlist_entry ON playlist_entry.playlist_id = playlist.id WHERE playlist_entry.tab_id = :tabId")
     suspend fun getSyncIdsOfPlaylistsWithTab(tabId: String): List<String>
 
+    /** Whether the playlist has a stored private tab in it */
     @Query("SELECT EXISTS (SELECT 1 FROM playlist_entry INNER JOIN tabs ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.playlist_id = :playlistId AND tabs.status = '${Tab.STATUS_PRIVATE}')")
     suspend fun hasPrivateTab(playlistId: Int): Boolean
 
+    /** Stores [playlist], replacing any playlist with its ID */
     @Upsert
     suspend fun upsert(playlist: Playlist): Long
 
+    /** Stores [playlist] unless one with its ID exists; returns the new row's ID, or -1 if it existed */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(playlist: Playlist): Long
 
+    /** Deletes only the playlist's row; [deletePlaylist] also deletes its entries */
     @Query("DELETE FROM playlist WHERE id = :playlistId")
     suspend fun deletePlaylistRow(playlistId: Int)
 
+    /** Deletes a playlist and its entries */
     @Transaction
     suspend fun deletePlaylist(playlistId: Int) {
         clearPlaylist(playlistId)
         deletePlaylistRow(playlistId)
     }
 
+    /** The playlist's last entry (the one with no next link), or null if it's empty */
     @Query("SELECT * FROM playlist_entry WHERE playlist_id = :playlistId AND next_entry_id IS NULL")
     suspend fun getLastEntryInPlaylist(playlistId: Int): PlaylistEntry?
 
+    /** The entry with [entryId], or null if there's none */
     @Query("SELECT * FROM playlist_entry WHERE entry_id = :entryId")
     suspend fun getEntryById(entryId: Int): PlaylistEntry?
 
+    /** Sets the next link of entry [thisEntryId] (null for none) */
     @Query("UPDATE playlist_entry SET next_entry_id = :nextEntryId WHERE entry_id = :thisEntryId")
     suspend fun setNextEntryId(thisEntryId: Int?, nextEntryId: Int?)
 
+    /** Sets the previous link of entry [thisEntryId] (null for none) */
     @Query("UPDATE playlist_entry SET prev_entry_id = :prevEntryId WHERE entry_id = :thisEntryId")
     suspend fun setPrevEntryId(thisEntryId: Int?, prevEntryId: Int?)
 
@@ -224,6 +246,7 @@ interface DataAccess {
         unlinkAndDelete(getEntryById(entry.entryId) ?: return)
     }
 
+    /** Removes every entry of the tab from the playlist, linking the neighbours of each to each other */
     @Transaction
     suspend fun removeTabFromPlaylist(tabId: String, playlistId: Int) {
         for (entryId in getEntryIdsOfTab(playlistId, tabId)) {
@@ -231,15 +254,19 @@ interface DataAccess {
         }
     }
 
+    /** IDs of the tab's entries in the playlist */
     @Query("SELECT entry_id FROM playlist_entry WHERE playlist_id = :playlistId AND tab_id = :tabId")
     suspend fun getEntryIdsOfTab(playlistId: Int, tabId: String): List<Int>
 
+    /** IDs of the tab's entries in every playlist, Favorites and Popular included */
     @Query("SELECT entry_id FROM playlist_entry WHERE tab_id = :tabId")
     suspend fun getEntryIdsOfTabInAllPlaylists(tabId: String): List<Int>
 
+    /** Deletes only the stored tab; [deleteTab] also removes it from playlists */
     @Query("DELETE FROM tabs WHERE id = :tabId")
     suspend fun deleteTabRow(tabId: String)
 
+    /** Removes the tab from every playlist (Favorites and Popular included), relinking them, and deletes the stored tab */
     @Transaction
     suspend fun deleteTab(tabId: String) {
         for (entryId in getEntryIdsOfTabInAllPlaylists(tabId)) {
@@ -272,6 +299,7 @@ interface DataAccess {
         return true
     }
 
+    /** Stores the new [playlist] with [tabs] (tab ID and transposition) appended, in one transaction; returns its ID */
     @Transaction
     suspend fun insertPlaylistWithTabs(playlist: Playlist, tabs: List<Pair<String, Int>>): Int {
         val playlistId = upsert(playlist).toInt()
@@ -279,48 +307,63 @@ interface DataAccess {
         return playlistId
     }
 
+    /** Stores [entry] and returns its ID; throws if the ID is taken */
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entry: PlaylistEntry): Long
 
+    /** Deletes the entry without relinking its neighbours ([unlinkAndDelete] relinks them) */
     @Query("DELETE FROM playlist_entry WHERE entry_id = :entryId")
     suspend fun deleteEntry(entryId: Int)
 
+    /** Deletes every entry of the playlist */
     @Query("DELETE FROM playlist_entry WHERE playlist_id = :playlistId")
     suspend fun clearPlaylist(playlistId: Int)
 
+    /** Every entry of the playlist, in no particular order */
     @Query("SELECT * FROM playlist_entry WHERE playlist_id = :playlistId")
     suspend fun getAllEntriesInPlaylist(playlistId: Int): List<PlaylistEntry>
 
+    /** Whether the tab is in Favorites, emitted again whenever that may have changed */
     @Query("SELECT EXISTS(SELECT * FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID AND tab_id = :tabId)")
     fun observeTabIsFavorite(tabId: String): Flow<Boolean>
 
+    /** Whether the tab is in Favorites */
     @Query("SELECT EXISTS(SELECT * FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID AND tab_id = :tabId)")
     suspend fun tabExistsInFavorites(tabId: String): Boolean
 
+    /** Saves the transposition of the tab's Favorites entry */
     @Query("UPDATE playlist_entry SET transpose = :transpose WHERE playlist_id = $FAVORITES_PLAYLIST_ID AND tab_id = :tabId")
     suspend fun updateFavoriteTabTransposition(tabId: String, transpose: Int)
 
+    /** Saves the transposition of the entry */
     @Query("UPDATE playlist_entry SET transpose = :transpose WHERE entry_id = :entryId")
     suspend fun updateEntryTransposition(entryId: Int, transpose: Int)
 
+    /** The draft saved for [editor], or null if there's none */
     @Query("SELECT draft FROM tab_draft WHERE editor = :editor")
     suspend fun getTabDraft(editor: String): String?
 
+    /** Saves [draft], replacing any saved for its editor */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveTabDraft(draft: TabDraft)
 
+    /** Deletes the draft saved for [editor] */
     @Query("DELETE FROM tab_draft WHERE editor = :editor")
     suspend fun deleteTabDraft(editor: String)
 
+    /** The tab's saved font size and autoscroll position, or null if it has no settings row */
     @Query("SELECT * FROM tab_settings WHERE tab_id = :tabId")
     suspend fun getTabSettings(tabId: String): TabSettings?
 
+    /** Creates the tab's settings row, with nothing saved, if it doesn't exist */
     @Query("INSERT OR IGNORE INTO tab_settings (tab_id) VALUES (:tabId)")
     suspend fun ensureTabSettingsRow(tabId: String)
 
+    /** Saves the tab's font size, if it has a settings row */
     @Query("UPDATE tab_settings SET font_size_sp = :fontSizeSp WHERE tab_id = :tabId")
     suspend fun updateTabFontSize(tabId: String, fontSizeSp: Float)
 
+    /** Saves the tab's autoscroll slider position, if it has a settings row */
     @Query("UPDATE tab_settings SET autoscroll_slider_position = :position WHERE tab_id = :tabId")
     suspend fun updateTabAutoscrollPosition(tabId: String, position: Float)
 
@@ -341,18 +384,23 @@ interface DataAccess {
         updateTabAutoscrollPosition(tabId, position)
     }
 
+    /** One stored variation of each of [chordIds] that has one, for [instrument] in [tuning] */
     @Query("SELECT * FROM chord_variation WHERE chord_id IN (:chordIds) AND instrument = :instrument AND tuning = :tuning GROUP BY chord_id")
     fun observeFirstChordVariations(chordIds: List<String>, instrument: Instrument, tuning: String): Flow<List<ChordVariation>>
 
+    /** Every stored variation of [chordId] for [instrument] in [tuning] */
     @Query("SELECT * FROM chord_variation WHERE chord_id = :chordId AND instrument = :instrument AND tuning = :tuning")
     fun observeChordVariations(chordId: String, instrument: Instrument, tuning: String): Flow<List<ChordVariation>>
 
+    /** Those of [chordIds] that have a stored variation for [instrument] in [tuning] */
     @Query("SELECT DISTINCT chord_id FROM chord_variation WHERE chord_id IN (:chordIds) AND instrument = :instrument AND tuning = :tuning")
     suspend fun findAll(chordIds: List<String>, instrument: Instrument, tuning: String): List<String>
 
+    /** Stores [chords], replacing stored ones with the same ID, instrument and tuning */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(chords: List<ChordVariation>)
 
+    /** Favorites and each user playlist (never Popular), with how many tabs each has */
     @Query(
         "SELECT id AS playlistId, TRIM(description) != '' AS hasDescription, " +
             "(SELECT COUNT(*) FROM playlist_entry WHERE playlist_entry.playlist_id = playlist.id) AS tabCount " +
@@ -360,12 +408,14 @@ interface DataAccess {
     )
     suspend fun getPlaylistSizes(): List<PlaylistSize>
 
+    /** Whether the tab is in Favorites, and whether it's in any user playlist */
     @Query(
         "SELECT EXISTS(SELECT 1 FROM playlist_entry WHERE tab_id = :tabId AND playlist_id = $FAVORITES_PLAYLIST_ID) AS inFavorites, " +
             "EXISTS(SELECT 1 FROM playlist_entry WHERE tab_id = :tabId AND playlist_id >= $FIRST_USER_PLAYLIST_ID) AS inPlaylist"
     )
     suspend fun getTabMembership(tabId: String): TabMembership
 
+    /** How many stored tabs have their content */
     @Query("SELECT COUNT(*) FROM tabs WHERE content != ''")
     suspend fun countDownloadedTabs(): Int
 
@@ -376,6 +426,7 @@ interface DataAccess {
     /** Favorites syncs too, under its own fixed ID ([PlaylistSync.FAVORITES_SYNC_ID]), but isn't here */
     suspend fun getSyncedUserPlaylists(): List<Playlist> = getPlaylists().filter { playlist -> playlist.syncId.isNotBlank() }
 
+    /** The playlist with [syncId], or null if there's none */
     @Query("SELECT * FROM playlist WHERE sync_id = :syncId")
     suspend fun getPlaylistBySyncId(syncId: String): Playlist?
 
@@ -383,9 +434,11 @@ interface DataAccess {
     @Query("SELECT (SELECT COUNT(*) FROM playlist) + (SELECT COUNT(*) FROM playlist_entry)")
     fun observePlaylistChanges(): Flow<Int>
 
+    /** Sets both links of the entry (null for none) */
     @Query("UPDATE playlist_entry SET prev_entry_id = :prevEntryId, next_entry_id = :nextEntryId WHERE entry_id = :entryId")
     suspend fun setLinks(entryId: Int, prevEntryId: Int?, nextEntryId: Int?)
 
+    /** Links the entries into a list in this order */
     suspend fun relink(orderedEntryIds: List<Int>) {
         orderedEntryIds.forEachIndexed { index, entryId ->
             setLinks(entryId, orderedEntryIds.getOrNull(index - 1), orderedEntryIds.getOrNull(index + 1))
@@ -410,6 +463,7 @@ interface DataAccess {
         }
     }
 
+    /** Relinks the playlist if its linked list is broken */
     suspend fun repairLinks(playlistId: Int) {
         getOrderedEntriesInPlaylist(playlistId)
     }
@@ -487,30 +541,39 @@ interface DataAccess {
         return true
     }
 
+    /** Every stored sync state */
     @Query("SELECT * FROM sync_state")
     suspend fun getSyncStates(): List<SyncState>
 
+    /** Stores [syncState], replacing any with its sync ID */
     @Upsert
     suspend fun upsert(syncState: SyncState)
 
+    /** Deletes the sync state of [syncId] */
     @Query("DELETE FROM sync_state WHERE sync_id = :syncId")
     suspend fun deleteSyncState(syncId: String)
 
+    /** The sync state of [syncId], or null if there's none */
     @Query("SELECT * FROM sync_state WHERE sync_id = :syncId")
     suspend fun getSyncState(syncId: String): SyncState?
 
+    /** Deletes every sync state */
     @Query("DELETE FROM sync_state")
     suspend fun clearSyncStates()
 
+    /** The sync states saved for when [accountUid] syncs on this device again */
     @Query("SELECT * FROM saved_sync_state WHERE account_uid = :accountUid")
     suspend fun getSavedSyncStates(accountUid: String): List<SavedSyncState>
 
+    /** Stores [states], replacing any with the same account and sync ID */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSavedSyncStates(states: List<SavedSyncState>)
 
+    /** Deletes the sync states saved for [accountUid] */
     @Query("DELETE FROM saved_sync_state WHERE account_uid = :accountUid")
     suspend fun deleteSavedSyncStates(accountUid: String)
 
+    /** Changes the local playlist sync ID that saved sync states refer to */
     @Query("UPDATE saved_sync_state SET local_sync_id = :newSyncId WHERE local_sync_id = :oldSyncId")
     suspend fun changeSavedLocalSyncId(oldSyncId: String, newSyncId: String)
 
@@ -547,9 +610,11 @@ interface DataAccess {
         upsert(Preference(Preference.SYNC_ACCOUNT_UID, toUid))
     }
 
+    /** Changes a playlist's sync ID */
     @Query("UPDATE playlist SET sync_id = :newSyncId WHERE sync_id = :oldSyncId")
     suspend fun changePlaylistSyncId(oldSyncId: String, newSyncId: String)
 
+    /** Changes the sync ID a sync state is stored under */
     @Query("UPDATE sync_state SET sync_id = :newSyncId WHERE sync_id = :oldSyncId")
     suspend fun changeSyncStateId(oldSyncId: String, newSyncId: String)
 
@@ -572,9 +637,11 @@ interface DataAccess {
     @Query("SELECT * FROM preferences")
     fun observePreferences(): Flow<List<Preference>>
 
+    /** The stored value of the preference [name], or null if it isn't stored */
     @Query("SELECT value FROM preferences WHERE name = :name")
     suspend fun getPreferenceValue(name: String): String?
 
+    /** Stores [preference], replacing any with its name */
     @Upsert
     suspend fun upsert(preference: Preference)
 
@@ -582,6 +649,7 @@ interface DataAccess {
     @Upsert
     suspend fun upsertPreferences(preferences: List<Preference>)
 
+    /** Stores [searchSuggestions], replacing any for its query */
     @Upsert
     suspend fun upsert(searchSuggestions: SearchSuggestions)
 

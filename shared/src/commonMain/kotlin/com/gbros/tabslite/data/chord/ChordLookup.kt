@@ -17,18 +17,24 @@ object ChordLookup {
         "(b5)", "7b5", "7b9", "7#9", "7#11", "7b13", "maj7b5", "maj7#5", "maj7#11",
     )
 
+    /** Every kind the server has shapes for: [KINDS_WITH_BASS], then [PLAIN_KINDS] */
     internal val KINDS: List<String> = KINDS_WITH_BASS + PLAIN_KINDS
 
     /** In semitones above the root */
     private val notesByKind: Map<String, Set<Int>> by lazy { KINDS.associateWith { kind -> intervals(PianoChord.notes("C$kind")!!) } }
 
+    /** Each kind in [notesByKind], keyed by its notes */
     private val kindByNotes: Map<Set<Int>, String> by lazy { notesByKind.entries.associate { (kind, notes) -> notes to kind } }
 
+    /** A chord name's root and bass, with plain # and b (bass null unless it differs from the root), and its notes */
     private class Parsed(val root: String, val bass: String?, val notes: PianoChord.Notes) {
+        /** The chord's notes in semitones above the root, within one octave */
         val intervals = intervals(notes)
+        /** The server's kind with exactly these [intervals], or null if it has none */
         val kind = kindByNotes[intervals]
     }
 
+    /** [notes] in semitones above the root, within one octave */
     private fun intervals(notes: PianoChord.Notes): Set<Int> = notes.intervals.map { it % 12 }.toSet()
 
     /** A chord the server has no kind for is looked up as it's written. */
@@ -56,6 +62,7 @@ object ChordLookup {
         return names.distinct() - lookupName(chord)
     }
 
+    /** [chord]'s parts, or null if it isn't a chord name */
     private fun parse(chord: String): Parsed? {
         val name = chord.trim()
         val notes = PianoChord.notes(name) ?: return null

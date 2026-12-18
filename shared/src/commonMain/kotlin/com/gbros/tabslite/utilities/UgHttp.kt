@@ -12,15 +12,24 @@ import io.ktor.http.HttpHeaders
  * instead of holding it (and the API key lock the handshake runs under) forever.
  */
 internal object UgHttp {
-    class Response(val status: Int, val body: String)
+    /** A response's status code and body */
+    class Response(
+        /** The HTTP status code */
+        val status: Int,
+        /** The body as text */
+        val body: String,
+    )
 
+    /** How long a request waits to connect unless it says otherwise */
     const val DEFAULT_CONNECT_TIMEOUT_MS = 15_000L
 
     /** Between bytes of the response */
     const val DEFAULT_READ_TIMEOUT_MS = 30_000L
 
+    /** The HTTP client every request goes through */
     private val client = platformHttpClient()
 
+    /** GETs [url] with [headers], sending the platform's User-Agent unless [headers] has one */
     suspend fun get(
         url: String,
         headers: Map<String, String> = emptyMap(),

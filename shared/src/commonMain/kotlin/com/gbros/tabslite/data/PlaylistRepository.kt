@@ -42,15 +42,22 @@ import kotlin.time.Clock
 
 /** Entries are a doubly linked list; every change here keeps both links. */
 class PlaylistRepository(
+    /** Where playlists and their tabs are stored */
     private val database: AppDatabase,
+    /** Fetches Popular and tabs, and adds and removes the readers of private tabs */
     private val backend: TabsBackend,
+    /** The signed in account, which playlists sync with and are shared from */
     private val account: AccountRepository,
     remotePlaylists: RemotePlaylistStore,
+    /** Where background work, [edit]s and imports run */
     private val scope: CoroutineScope,
     clock: Clock = Clock.System,
 ) {
+    /** [database]'s DAO */
     private val dataAccess = database.dataAccess()
+    /** Shares playlists with a link and with people */
     private val sharing = PlaylistSharing(dataAccess, account, remotePlaylists, backend, scope, clock)
+    /** Syncs playlists with the signed in account */
     private val syncer = PlaylistSyncer(dataAccess, account, remotePlaylists, scope)
 
     /**
@@ -69,6 +76,7 @@ class PlaylistRepository(
         sharing.start()
     }
 
+    /** Replaces Popular with the current most popular tabs; an empty or failed fetch leaves it as it is */
     suspend fun refreshTopTabs() {
         try {
             val topTabs = backend.fetchTopTabs()
@@ -86,6 +94,7 @@ class PlaylistRepository(
         }
     }
 
+    /** Whether the device can reach the internet, as the system reports it */
     enum class NetworkState {
         Available,
 
@@ -97,10 +106,13 @@ class PlaylistRepository(
         None,
     }
 
+    /** Downloads the playlists' tabs that haven't been downloaded */
     private val downloader = MissingTabDownloader(database, backend, scope)
 
+    /** Records how the device's connection changed; when it comes back, failed tab downloads are tried again */
     fun onNetworkStateChanged(state: NetworkState) = downloader.onNetworkStateChanged(state)
 
+    /** Tries again to download the playlist tabs whose download failed */
     fun retryMissingTabDownloads() = downloader.retry()
 
     /**
@@ -148,32 +160,42 @@ class PlaylistRepository(
     /** Null until the tab is stored */
     fun observeEntry(entryId: Int): Flow<PlaylistTab?> = dataAccess.observePlaylistTab(entryId)
 
+    /** The ID of the tab in the entry with [entryId], or null if there's no such entry */
     suspend fun entryTabId(entryId: Int): String? = dataAccess.getEntryById(entryId)?.tabId
 
+    /** The ID of the playlist the entry with [entryId] is in, or null if there's no such entry */
     suspend fun entryPlaylistId(entryId: Int): Int? = dataAccess.getEntryById(entryId)?.playlistId
 
+    /** Whether the tab is in Favorites, and whether it's in any user playlist */
     suspend fun membership(tabId: String): TabMembership = dataAccess.getTabMembership(tabId)
 
     /** The transposition is null if it isn't a favorite; the whole is null until the tab is stored */
     fun observeTabWithFavoriteTranspose(tabId: String): Flow<TabWithTranspose?> = dataAccess.observeTabWithFavoriteTranspose(tabId)
 
+    /** Whether the tab is in Favorites, as that changes */
     fun observeIsFavorite(tabId: String): Flow<Boolean> = dataAccess.observeTabIsFavorite(tabId)
 
+    /** Creates an empty playlist and returns it */
     suspend fun createPlaylist(title: String, description: String): Playlist =
         dataAccess.getPlaylist(insertPlaylist(title, description))
 
+    /** Stores a new, empty playlist and returns its ID */
     private suspend fun insertPlaylist(title: String, description: String, userCreated: Boolean = true): Int =
         dataAccess.upsert(newPlaylist(title, description, userCreated)).toInt()
 
+    /** A new, empty playlist created and modified now, not stored yet */
     private fun newPlaylist(title: String, description: String, userCreated: Boolean = true): Playlist {
         val now = Clock.System.now().toEpochMilliseconds()
         return Playlist(userCreated = userCreated, title = title, description = description, dateCreated = now, dateModified = now)
     }
 
+    /** Renames the playlist */
     suspend fun setTitle(playlistId: Int, title: String) = dataAccess.updateTitle(playlistId, title)
 
+    /** Changes the playlist's description */
     suspend fun setDescription(playlistId: Int, description: String) = dataAccess.updateDescription(playlistId, description)
 
+    /** Deletes a playlist and its entries */
     suspend fun deletePlaylist(playlistId: Int) = dataAccess.deletePlaylist(playlistId)
 
     /**
@@ -192,8 +214,10 @@ class PlaylistRepository(
         return added
     }
 
+    /** Whether [tab] can go in the playlist: private tabs can't go in a playlist shared with a link */
     suspend fun canAdd(playlistId: Int, tab: Tab): Boolean = !tab.isPrivate || !isLinkShared(playlistId)
 
+    /** Whether the playlist is shared with a link */
     private suspend fun isLinkShared(playlistId: Int): Boolean = dataAccess.findPlaylist(playlistId)?.let { it.syncId in sharing.shared.value } ?: false
 
     /** If so, the tab can't be made private */
@@ -203,14 +227,19 @@ class PlaylistRepository(
     suspend fun addAllToPlaylist(playlistId: Int, songs: List<PlaylistTab>): Int =
         songs.count { song -> addToPlaylist(playlistId, song.tab.tabId, song.entry.transpose) }
 
+    /** Adds the tab to the end of Favorites, as [addToPlaylist] does; returns whether it was added */
     suspend fun addToFavorites(tabId: String, transpose: Int) = addToPlaylist(Playlist.FAVORITES_PLAYLIST_ID, tabId, transpose)
 
+    /** Removes the tab from Favorites */
     suspend fun removeFromFavorites(tabId: String) = dataAccess.removeTabFromPlaylist(tabId, Playlist.FAVORITES_PLAYLIST_ID)
 
+    /** Moves the entry to just after the entry [targetEntryId] if [after], otherwise to just before it */
     suspend fun moveEntry(entryId: Int, targetEntryId: Int, after: Boolean) = dataAccess.moveEntry(entryId, targetEntryId, after)
 
+    /** Removes [entry] from its playlist, linking its neighbours to each other */
     suspend fun removeEntry(entry: PlaylistEntry) = dataAccess.removeEntryFromPlaylist(entry)
 
+    /** Saves how a tab is transposed: on the entry [entryId] if given, otherwise on the tab's Favorites entry */
     suspend fun saveTranspose(entryId: Int?, tabId: String, transpose: Int) {
         if (entryId != null) {
             dataAccess.updateEntryTransposition(entryId, transpose)
@@ -219,6 +248,7 @@ class PlaylistRepository(
         }
     }
 
+    /** Favorites and the user's playlists (not Popular), as the contents of a backup file */
     suspend fun exportBackup(): String {
         val favorites = Playlist(playlistId = Playlist.FAVORITES_PLAYLIST_ID, userCreated = false, title = DefaultData.FAVORITES_TITLE, dateCreated = 0, dateModified = 0, description = "")
         val playlists = (listOf(favorites) + dataAccess.getPlaylists()).map { playlist ->
@@ -231,16 +261,20 @@ class PlaylistRepository(
     /** With [waitingForInternet], the tabs were added and are downloaded once the internet is back */
     data class ImportResult(val failedPlaylists: Int, val waitingForInternet: Boolean)
 
+    /** Where importing a backup stands */
     sealed interface ImportStatus {
         /** No import is running, or the last one's outcome has been shown */
         data object Idle : ImportStatus
 
         /** [progress] is from 0 to 1 */
         data class Running(val progress: Float) : ImportStatus
+        /** The import finished with [result] */
         data class Finished(val result: ImportResult) : ImportStatus
+        /** The import stopped because of an unexpected error */
         data object Failed : ImportStatus
     }
 
+    /** Backs [importStatus] */
     private val _importStatus = MutableStateFlow<ImportStatus>(ImportStatus.Idle)
 
     /** The import runs in the app's scope, so this outlives the screen that started it */
@@ -333,8 +367,10 @@ class PlaylistRepository(
         return entriesToImport.map { it.tabId }
     }
 
+    /** The sync IDs of the playlists the signed in account shares with a link; empty when signed out */
     val sharedSyncIds: Flow<Set<String>> = sharing.shared
 
+    /** The link the playlist is shared at, or null if it isn't shared with a link */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeShareLink(playlistId: Int): Flow<String?> = dataAccess.observePlaylist(playlistId)
         .map { playlist -> playlist?.syncId }
@@ -358,6 +394,7 @@ class PlaylistRepository(
      */
     suspend fun loadShared(shareId: String): SharedPlaylist.Snapshot? = sharing.load(shareId)
 
+    /** The sync IDs of the signed in account's playlists that are shared with people */
     val sharedWithPeopleSyncIds: Flow<Set<String>> = sharing.members.map { it.keys }.distinctUntilChanged()
 
     /** Their uids */
@@ -373,11 +410,13 @@ class PlaylistRepository(
      */
     suspend fun invite(playlistId: Int): String = sharing.invite(playlistId)
 
+    /** Who the playlist is shared with, by the name each joined under where known; empty when signed out */
     suspend fun peopleWithAccess(playlistId: Int): List<SharingRules.Access> = sharing.peopleWithAccess(playlistId)
 
     /** Invite links that still work could let someone removed come back */
     suspend fun hasLiveInvites(playlistId: Int): Boolean = sharing.hasLiveInvites(dataAccess.getPlaylist(playlistId).syncId)
 
+    /** Cancels the playlist's invite links that still work; people who joined stay */
     suspend fun cancelInviteLinks(playlistId: Int) = sharing.cancelInviteLinks(dataAccess.getPlaylist(playlistId).syncId)
 
     /**
@@ -416,6 +455,7 @@ class PlaylistRepository(
     /** @throws com.gbros.tabslite.data.sync.SharingException if the invite can't be used */
     suspend fun joinShared(shareId: String, secret: String, name: String) = sharing.join(shareId, secret, name)
 
+    /** Whether the signed in user can already open the shared playlist [shareId] */
     suspend fun hasAccess(shareId: String): Boolean = sharing.hasAccess(shareId)
 
     /**
@@ -466,6 +506,7 @@ class PlaylistRepository(
         return (tabIds - readable - joined).toSet()
     }
 
+    /** Saves a shared playlist as a new playlist of the user's own and returns its ID */
     suspend fun saveCopy(shared: SharedPlaylist.Snapshot): Int =
         dataAccess.insertPlaylistWithTabs(newPlaylist(shared.title, shared.description), shared.entries.map { it.tabId to it.transpose })
 
@@ -473,6 +514,7 @@ class PlaylistRepository(
         /** A character no tab ID had before IDs got a source prefix, when they were all numbers */
         private val LETTER_OR_DASH = Regex("[A-Za-z\\-]")
 
+        /** The name a member joins tabs under when there's no other name for them */
         private const val DEFAULT_MEMBER_NAME = "Playlist member"
 
         /** The share of an import's progress taken by adding the entries; downloading their tabs is the rest */

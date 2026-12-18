@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
+/** Tests of [TabTuning.fromStringOrNull] */
 class TabTuningTest {
     @Test
     fun knownTuningsAreFoundByNameOrNotes() {

@@ -28,7 +28,11 @@ New code goes in `:shared` (`commonMain`) unless it needs Android or Compose: mo
 
 ## Comments
 
-Keep code comments to one or two lines. A comment says why the code is the way it is and what breaks if someone changes it (e.g. "Firestore allows at most 30 disjunctions, so fetch in chunks of 15"), never what the code does or how; the code shows that. Leave out a comment that has no why to give.
+Every class, function, field (including data class properties) and constant has a doc comment (`/** … */`, `///` in Swift) of about one line that says what it is or does, from the caller's side: what a function returns or changes, not how. Prefer what the declaration itself can't show (what null, an empty result or an exception means; units; ranges) over repeating its name. Overrides of a documented declaration and test functions are exempt, and fields declared on the same line as their class are covered by the class's doc.
+
+Comments inside code say why it is the way it is and what breaks if someone changes it (e.g. "Firestore allows at most 30 disjunctions, so fetch in chunks of 15"), never what the code does or how; the code shows that. Leave one out when there's no why to give.
+
+Keep any comment to one or two lines. A declaration's description and its why can share those lines.
 
 ## Commands
 

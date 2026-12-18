@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.chord
 
+/** Transposes chord names. */
 object Chord {
     /**
      * A German H is read as B, and anything that doesn't start with a note (N.C., the 9 of C6/9)
@@ -8,6 +9,7 @@ object Chord {
     fun transposeChord(chord: CharSequence, halfSteps: Int, useFlats: Boolean): String =
         chord.split('/').joinToString("/") { transposeNote(it, halfSteps, useFlats) }
 
+    /** [text] with the note it starts with moved by [halfSteps], or as it is if it doesn't start with a note */
     private fun transposeNote(text: String, halfSteps: Int, useFlats: Boolean): String {
         // German notation writes B as H; read it as B so it transposes and finds chord shapes
         val name = if (text.startsWith('H')) "B" + text.substring(1) else text

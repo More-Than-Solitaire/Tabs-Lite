@@ -5,11 +5,16 @@ package com.gbros.tabslite.data.chord
  * [bassKey] (a slash chord's bass) lower than all of them. [inversion] is 0 for root position.
  */
 data class PianoChordVoicing(
+    /** The chord name this voicing was generated for (e.g. G/B) */
     val chordId: String,
+    /** The keys to press besides [bassKey] */
     val keys: List<Int>,
+    /** The key of a slash chord's bass note, or null if the name has no slash bass note */
     val bassKey: Int?,
+    /** 0 for root position, 1 for the first inversion, and so on */
     val inversion: Int,
 ) {
+    /** Every key pressed in this voicing, the bass note first */
     val allKeys: List<Int>
         get() = listOfNotNull(bassKey) + keys
 }
@@ -58,6 +63,7 @@ object PianoChord {
      * above the root, starting with 0 for the root.
      */
     internal class Notes(val root: Int, val bass: Int?, val intervals: List<Int>) {
+        /** Every pitch class in the chord, including the bass note */
         val pitchClasses: Set<Int> get() = (intervals.map { (root + it) % 12 } + listOfNotNull(bass)).toSet()
     }
 
@@ -206,5 +212,6 @@ object PianoChord {
     /** Only 0-9 are digits in chord names, as in the web's port, so other scripts' digits aren't read as numbers */
     private fun Char.isAsciiDigit() = this in '0'..'9'
 
+    /** The extensions an augmented chord's + can come right before, as in C+7 */
     private val AUGMENTED_EXTENSIONS = setOf("7", "9", "11", "13")
 }

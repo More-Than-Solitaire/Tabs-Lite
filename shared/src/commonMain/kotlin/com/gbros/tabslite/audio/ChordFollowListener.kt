@@ -11,13 +11,19 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /** [capo] is the tab's capo fret, the most likely offset between written and played chords. */
 class ChordFollowListener(
+    /** The microphone */
     private val audioInput: AudioInput,
+    /** The tab's chords, in order */
     private val sequence: ChordSequence,
+    /** The tab's capo fret */
     private val capo: Int,
+    /** Where in [sequence] the player starts */
     private val startIndex: Int,
 ) {
+    /** The event index from [seek] not yet applied, or null */
     private val pendingSeek = AtomicReference<Int?>(null)
 
+    /** Moves the follower to [eventIndex] when the next audio window arrives */
     fun seek(eventIndex: Int) = pendingSeek.store(eventIndex)
 
     /** Throws (from the flow) if the microphone can't be opened. */

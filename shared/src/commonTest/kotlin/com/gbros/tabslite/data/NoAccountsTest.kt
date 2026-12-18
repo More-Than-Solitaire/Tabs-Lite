@@ -11,6 +11,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/** Tests of the services of an edition without accounts ([NoAccountAuth], [NoProPurchases] and the like) and of [Edition]'s flags */
 class NoAccountsTest {
     @Test
     fun nobodyIsEverSignedInOrPro() = runTest {

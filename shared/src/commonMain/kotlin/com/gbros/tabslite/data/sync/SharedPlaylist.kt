@@ -7,6 +7,7 @@ import com.gbros.tabslite.data.TABSLITE_ORIGIN
  * [RemotePlaylists.LINK], so the link always shows the current playlist.
  */
 object SharedPlaylist {
+    /** The start of every shared playlist link, before the playlist's document ID */
     private const val LINK_PREFIX = "$TABSLITE_ORIGIN/playlist/"
 
     /** `{shareId}` is the playlist's document ID */
@@ -27,5 +28,6 @@ object SharedPlaylist {
      */
     data class Snapshot(val title: String, val description: String, val entries: List<Entry>, val isMember: Boolean = false)
 
+    /** The link that opens the shared playlist [shareId] */
     fun link(shareId: String): String = LINK_PREFIX + shareId
 }

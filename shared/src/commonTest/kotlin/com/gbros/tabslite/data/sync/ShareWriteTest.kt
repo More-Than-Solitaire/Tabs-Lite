@@ -12,6 +12,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
+/** Tests of [shareWrite] */
 class ShareWriteTest {
     @Test
     fun aWriteThatTimesOutIsAShareFailure() = runTest {
@@ -82,6 +83,7 @@ class ShareWriteTest {
     }
 
     private companion object {
+        /** The timeout each [shareWrite] here is given, in ms */
         const val TIMEOUT_MS = 15_000L
     }
 }

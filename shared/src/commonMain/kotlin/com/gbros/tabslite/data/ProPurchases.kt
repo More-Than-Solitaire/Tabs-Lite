@@ -7,11 +7,13 @@ import kotlinx.coroutines.flow.StateFlow
  * [AccountRepository] links the purchase to the signed in account.
  */
 interface ProPurchases {
+    /** The Pro subscription's store listing; [formattedPrice] is its localized price */
     data class Product(val formattedPrice: String?)
 
     /** [purchaseToken] is Play's purchase token, or the App Store's signed transaction (JWS) */
     data class Purchase(val purchaseToken: String, val store: Store = Store.GooglePlay)
 
+    /** Which store a purchase was made in, which decides the backend function that links it */
     enum class Store {
         GooglePlay,
         AppStore,
@@ -20,6 +22,7 @@ interface ProPurchases {
     /** Null until it loads, or if the store isn't available */
     val product: StateFlow<Product?>
 
+    /** The completed Pro purchase on this device's store account, or null */
     val purchase: StateFlow<Purchase?>
 
     /** Not set for a cancelled purchase. Cleared when the next one starts. */

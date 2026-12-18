@@ -2,9 +2,12 @@ package com.gbros.tabslite.data.tab
 
 /** [song] is one version of the song, for its name, artist and ID; [typeCounts] is in [TabType] order. */
 data class SongSearchResult(
+    /** One version of the song, for its name, artist and ID */
     val song: Tab,
+    /** How many of the song's versions are of each type, in [TabType] order */
     val typeCounts: Map<TabType, Int>,
 ) {
+    /** The first type in [typeCounts], or null if there are none */
     val firstType: TabType? get() = typeCounts.keys.firstOrNull()
 
     companion object {

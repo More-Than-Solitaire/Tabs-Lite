@@ -2,6 +2,7 @@ package com.gbros.tabslite.ui.tab
 
 import kotlin.math.roundToInt
 
+/** Layout choices for the tab screen that depend on the window or screen size */
 object TabPageLayout {
     /** The narrowest screen (by its shortest side) that's treated as a tablet */
     const val LARGE_SCREEN_MIN_WIDTH_DP = 600f
@@ -9,6 +10,7 @@ object TabPageLayout {
     /** 14 to about 18, readable on a music stand */
     const val LARGE_SCREEN_TEXT_SCALE = 1.3f
 
+    /** The text size a tab starts at, in sp: the system default, made bigger on a tablet */
     fun defaultFontSize(systemDefaultSp: Float, smallestScreenWidthDp: Float): Float =
         if (smallestScreenWidthDp >= LARGE_SCREEN_MIN_WIDTH_DP) systemDefaultSp * LARGE_SCREEN_TEXT_SCALE else systemDefaultSp
 
@@ -18,6 +20,7 @@ object TabPageLayout {
     /** A row of pinned chords across the top of a landscape window would take height from the tab */
     fun chordsInRail(widthDp: Float, heightDp: Float): Boolean = isLandscape(widthDp, heightDp)
 
+    /** The most chord diagrams across the pinned chord rail before the user picks its width: two on a tablet, one on a phone */
     fun maxChordRailColumns(smallestScreenWidthDp: Float): Int =
         if (smallestScreenWidthDp >= LARGE_SCREEN_MIN_WIDTH_DP) 2 else 1
 
@@ -25,6 +28,7 @@ object TabPageLayout {
     fun chordRailColumns(maxColumns: Int, oneColumnHeight: Int, availableHeight: Int): Int =
         if (oneColumnHeight > availableHeight) maxColumns.coerceAtLeast(1) else 1
 
+    /** The most chord diagrams across the user can drag the rail to: as many as fit, at most [chordCount], at least one */
     fun widestChordRail(availableWidth: Float, chordWidth: Float, gap: Float, chordCount: Int): Int =
         ((availableWidth + gap) / (chordWidth + gap)).toInt().coerceAtMost(chordCount).coerceAtLeast(1)
 

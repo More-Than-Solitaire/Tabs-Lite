@@ -13,6 +13,7 @@ actual object AppLog {
 
     actual fun e(tag: String, message: String, throwable: Throwable?) = log("E", tag, message, throwable)
 
+    /** Writes [message], and [throwable]'s stack trace if given, to NSLog as `level/tag: message` */
     private fun log(level: String, tag: String, message: String, throwable: Throwable?) {
         val text = if (throwable == null) message else "$message\n${throwable.stackTraceToString()}"
         // passing Kotlin strings through NSLog's varargs crashes, so it's one format string with % escaped

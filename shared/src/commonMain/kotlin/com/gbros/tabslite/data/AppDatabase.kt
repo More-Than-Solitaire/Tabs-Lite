@@ -23,12 +23,15 @@ import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabSettings
 import kotlin.time.Clock
 
+/** File name of the app's database */
 const val DATABASE_NAME = "local-tabs-db"
 
+/** The app's Room database; each platform opens it with [MIGRATIONS] */
 @Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class], version = 25)
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
+    /** The DAO for every table */
     abstract fun dataAccess(): DataAccess
 
     // The bulk writes below use multi-row statements instead of Room's list @Insert/@Update/@Upsert,
@@ -67,7 +70,7 @@ abstract class AppDatabase : RoomDatabase() {
     }
 
     companion object {
-        // older SQLite versions allow at most 999 bound parameters per statement
+        /** The most bound parameters per statement, which is all older SQLite versions allow */
         private const val MAX_BOUND_PARAMETERS = 999
 
 
@@ -81,6 +84,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Runs [sql] with [args] bound in order */
         private suspend fun PooledConnection.execute(sql: String, args: List<Any?> = emptyList()) {
             usePrepared(sql) { statement ->
                 args.forEachIndexed { index, value -> statement.bindValue(index + 1, value) }
@@ -88,6 +92,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Binds [value] by its type; a value of any other type is bound as its `toString()` */
         private fun SQLiteStatement.bindValue(index: Int, value: Any?) {
             when (value) {
                 null -> bindNull(index)
@@ -120,46 +125,54 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
 
+        /** Adds the tabs table's `transposed` column */
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("ALTER TABLE tabs ADD COLUMN transposed INTEGER NOT NULL DEFAULT 0")
             }
         }
+        /** Drops the garden_plantings and plants tables */
         private val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("DROP TABLE garden_plantings")
                 connection.execSQL("DROP TABLE plants")
             }
         }
+        /** Recreates chord_variation, empty, with its markers in one `chord_markers` column */
         private val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("DROP TABLE chord_variation")
                 connection.execSQL("CREATE TABLE IF NOT EXISTS chord_variation (id TEXT NOT NULL, chord_id TEXT NOT NULL, chord_markers TEXT NOT NULL, PRIMARY KEY(id))")
             }
         }
+        /** Recreates chord_variation, empty, with a column per kind of marker */
         private val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("DROP TABLE chord_variation")
                 connection.execSQL("CREATE TABLE IF NOT EXISTS chord_variation (id TEXT NOT NULL, chord_id TEXT NOT NULL, note_chord_markers TEXT NOT NULL, open_chord_markers TEXT NOT NULL, muted_chord_markers TEXT NOT NULL, bar_chord_markers TEXT NOT NULL, PRIMARY KEY(id))")
             }
         }
+        /** Adds the tabs table's `favorite_time` column */
         private val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("ALTER TABLE tabs ADD COLUMN favorite_time INTEGER DEFAULT NULL")
             }
         }
+        /** Creates the playlist and playlist_entry tables */
         private val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("CREATE TABLE IF NOT EXISTS playlist (id INTEGER NOT NULL, user_created INTEGER NOT NULL, title TEXT NOT NULL, date_created INTEGER NOT NULL, date_modified INTEGER NOT NULL, description TEXT NOT NULL, PRIMARY KEY(id))")
                 connection.execSQL("CREATE TABLE IF NOT EXISTS playlist_entry (id INTEGER NOT NULL, playlist_id INTEGER NOT NULL, tab_id INTEGER NOT NULL, next_entry_id INTEGER, prev_entry_id INTEGER, date_added INTEGER NOT NULL, transpose INTEGER NOT NULL, PRIMARY KEY(id))")
             }
         }
+        /** Copies the favorite tabs into playlist entries of the Favorites playlist (ID -1) */
         private val MIGRATION_7_8 = object : Migration(7, 8) {
             // Favorites from before version 6 have no favorite_time, and date_added can't be null
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("INSERT INTO playlist_entry (playlist_id, tab_id, next_entry_id, prev_entry_id, date_added, transpose) SELECT -1, id, NULL, NULL, IFNULL(favorite_time, 0), transposed FROM tabs WHERE favorite IS 1")
             }
         }
+        /** Renames playlist_entry's `id` to `entry_id` */
         private val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("CREATE TABLE IF NOT EXISTS playlist_entry_new (entry_id INTEGER NOT NULL, playlist_id INTEGER NOT NULL, tab_id INTEGER NOT NULL, next_entry_id INTEGER, prev_entry_id INTEGER, date_added INTEGER NOT NULL, transpose INTEGER NOT NULL, PRIMARY KEY(entry_id))")
@@ -171,6 +184,7 @@ abstract class AppDatabase : RoomDatabase() {
                 connection.execSQL("ALTER TABLE playlist_entry_new RENAME TO playlist_entry")
             }
         }
+        /** Rebuilds tabs without the favorite, favorite_time and transposed columns */
         private val MIGRATION_9_10 = object : Migration(9, 10) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("CREATE TABLE tabs_new (" +
@@ -225,33 +239,39 @@ abstract class AppDatabase : RoomDatabase() {
                 connection.execSQL("ALTER TABLE tabs_new RENAME TO tabs")
             }
         }
+        /** Creates the preferences table */
         private val MIGRATION_10_11 = object : Migration(10, 11) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("CREATE TABLE preferences (name TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
             }
         }
+        /** Creates the search_suggestions table */
         private val MIGRATION_11_12 = object : Migration(11, 12) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("CREATE TABLE search_suggestions (query TEXT PRIMARY KEY NOT NULL, suggested_searches TEXT NOT NULL)")
             }
         }
+        /** Adds chord_variation's `instrument` column, set to Guitar */
         private val MIGRATION_12_13 = object : Migration(12, 13) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("ALTER TABLE chord_variation ADD COLUMN instrument TEXT NOT NULL DEFAULT 'Guitar'")
             }
         }
+        /** Adds the tabs table's `artist_id` column */
         private val MIGRATION_13_14 = object : Migration(13, 14) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("ALTER TABLE tabs ADD COLUMN artist_id INTEGER NOT NULL DEFAULT 0")
             }
         }
 
+        /** Clears the content of every tab */
         private val MIGRATION_14_15 = object : Migration(14, 15) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("UPDATE tabs SET content = ''")
             }
         }
 
+        /** Rebuilds tabs and playlist_entry with text tab, song and artist IDs: the old numbers prefixed with `7567-` */
         private val MIGRATION_15_16 = object : Migration(15, 16) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("DROP TABLE IF EXISTS tabs_new")
@@ -331,6 +351,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Creates the tab_settings table */
         private val MIGRATION_16_17 = object : Migration(16, 17) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("CREATE TABLE IF NOT EXISTS tab_settings (" +
@@ -341,6 +362,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Gives every playlist a `sync_id` and creates the sync_state table */
         private val MIGRATION_17_18 = object : Migration(17, 18) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("ALTER TABLE playlist ADD COLUMN sync_id TEXT NOT NULL DEFAULT ''")
@@ -356,6 +378,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Rebuilds chord_variation keyed by shape, instrument and tuning, keeping only guitar and ukulele shapes */
         private val MIGRATION_18_19 = object : Migration(18, 19) {
             override fun migrate(connection: SQLiteConnection) {
                 // chord shapes are stored per tuning, so the same shape id can be stored for more
@@ -367,6 +390,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds the tabs table's `readers` and `shared_via` columns */
         private val MIGRATION_19_20 = object : Migration(19, 20) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("ALTER TABLE tabs ADD COLUMN readers TEXT NOT NULL DEFAULT '[]'")
@@ -374,6 +398,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Deletes the entries of playlists that no longer exist, other than Favorites and Popular */
         private val MIGRATION_20_21 = object : Migration(20, 21) {
             override fun migrate(connection: SQLiteConnection) {
                 // deleting a playlist used to leave its entries behind. Favorites and Popular are
@@ -385,6 +410,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds sync_state's `last_synced_content` column and creates the saved_sync_state table */
         private val MIGRATION_21_22 = object : Migration(21, 22) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("ALTER TABLE sync_state ADD COLUMN last_synced_content TEXT")
@@ -396,12 +422,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Creates the tab_draft table */
         private val MIGRATION_22_23 = object : Migration(22, 23) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("CREATE TABLE IF NOT EXISTS tab_draft (editor TEXT NOT NULL, draft TEXT NOT NULL, PRIMARY KEY(editor))")
             }
         }
 
+        /** Blanks downloaded tabs' tuning and difficulty, and adds sync_state's confirmation columns */
         private val MIGRATION_23_24 = object : Migration(23, 24) {
             override fun migrate(connection: SQLiteConnection) {
                 // downloaded tabs were all stored as novice and in standard tuning, whatever they
@@ -413,6 +441,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Reverts or deletes unconfirmed sync states, then rebuilds sync_state without its confirmation columns */
         private val MIGRATION_24_25 = object : Migration(24, 25) {
             override fun migrate(connection: SQLiteConnection) {
                 // An unconfirmed write goes back to what the account last accepted, so if the account

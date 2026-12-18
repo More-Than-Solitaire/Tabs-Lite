@@ -5,7 +5,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
+/** Tests of [ChordSequence] */
 class ChordSequenceTest {
+    /** The chord sequence of the tab [content] */
     private fun sequence(content: String): ChordSequence =
         ChordSequence.from(TabContent(content).contentBlocks)
 

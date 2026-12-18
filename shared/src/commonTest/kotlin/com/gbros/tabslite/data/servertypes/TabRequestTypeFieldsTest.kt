@@ -6,6 +6,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
+/** Tests of [TabRequestTypeFields] */
 class TabRequestTypeFieldsTest {
 
     @Test

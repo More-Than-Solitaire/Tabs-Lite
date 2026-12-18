@@ -11,9 +11,21 @@ import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 
-data class RatingResult(val rating: Double, val votes: Int, val stars: Int)
+/** A tab's shared rating after the user rated it */
+data class RatingResult(
+    /** The tab's new average rating, 0-5 */
+    val rating: Double,
+    /** The tab's new number of ratings */
+    val votes: Int,
+    /** The stars saved for the user */
+    val stars: Int,
+)
 
-enum class OwnTabStatus(val serverName: String) {
+/** The statuses the author of a tab can move it between */
+enum class OwnTabStatus(
+    /** The tab's `status` value on the server */
+    val serverName: String,
+) {
     Private(Tab.STATUS_PRIVATE),
     Pending(Tab.STATUS_PENDING),
 }
@@ -41,6 +53,7 @@ interface TabsBackend {
     /** Approved tabs with content only */
     suspend fun fetchTabsBySongId(songId: String): List<Tab>
 
+    /** Tabs with content whose song is named exactly [songName]: approved ones, and pending ones too if [allowPending] */
     suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean = false): List<Tab>
 
     /**
@@ -55,6 +68,7 @@ interface TabsBackend {
      */
     suspend fun createSong(song: SongRequestType): String
 
+    /** The song with [songId], or null if there isn't one or [songId] is blank */
     suspend fun fetchSongDetails(songId: String): SongRequestType?
 
     /**
@@ -78,6 +92,7 @@ interface TabsBackend {
     /** @throws NotFoundException if there's no artist with that name */
     suspend fun fetchArtistId(artistName: String): String
 
+    /** Creates an artist named [artistName], waiting for review, and returns its ID */
     suspend fun createArtist(artistName: String): String
 
     /** [stars] is 1-5; replaces the user's earlier rating of the tab if they have one. */
@@ -101,6 +116,7 @@ interface TabsBackend {
     /** @throws AccessDeniedException if the server refuses */
     suspend fun createTabInvite(tabId: String, secret: String, invite: SharingRules.Invite)
 
+    /** The invite [secret] to the tab [tabId], or null if there's no such invite */
     suspend fun fetchTabInvite(tabId: String, secret: String): SharingRules.Invite?
 
     /** @throws AccessDeniedException if the server refuses */
@@ -124,6 +140,7 @@ interface TabsBackend {
     /** @throws AccessDeniedException if the server refuses */
     suspend fun fetchTabAccess(tabId: String): List<SharingRules.Access>
 
+    /** How [uid] joined the tab [tabId], or null if there's no record of it */
     suspend fun fetchTabAccess(tabId: String, uid: String): SharingRules.Access?
 
     /**
@@ -139,13 +156,16 @@ interface TabsBackend {
         constructor(message: String, cause: Throwable) : super(message, cause)
     }
 
+    /** A search or search suggestions request failed, or its answer couldn't be read */
     class SearchException(message: String, cause: Throwable) : Exception(message, cause)
 
+    /** Tabs couldn't be fetched, or the answer couldn't be read */
     open class TabFetchException : Exception {
         constructor(message: String) : super(message)
         constructor(message: String, cause: Throwable) : super(message, cause)
     }
 
+    /** The server won't return this content for legal reasons (HTTP 451) */
     class UnavailableForLegalReasonsException(message: String) : NotFoundException(message)
 
     companion object {
@@ -157,6 +177,8 @@ interface TabsBackend {
     }
 }
 
+/** What was asked for doesn't exist on the server */
 open class NotFoundException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
+/** The server refused the request: the user isn't allowed to read or change this */
 class AccessDeniedException(message: String, cause: Throwable? = null) : Exception(message, cause)

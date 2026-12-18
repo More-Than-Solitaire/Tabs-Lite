@@ -7,8 +7,10 @@ import kotlinx.serialization.json.Json
  * Gson) and by this one are the same text.
  */
 internal object GsonCompatibleJson {
+    /** Parses for [decodeStrings] */
     private val json = Json { isLenient = true }
 
+    /** [values] as a JSON array escaped the way Gson escapes it; the text `null` for null */
     fun encodeStrings(values: List<String>?): String {
         if (values == null) return "null"
         return buildString {
@@ -24,6 +26,7 @@ internal object GsonCompatibleJson {
     /** Empty for `null` */
     fun decodeStrings(text: String): List<String> = json.decodeFromString<List<String>?>(text).orEmpty()
 
+    /** Appends [value] as a JSON string, escaping the characters Gson escapes */
     private fun StringBuilder.appendQuoted(value: String) {
         append('"')
         for (c in value) {
@@ -42,6 +45,7 @@ internal object GsonCompatibleJson {
         append('"')
     }
 
+    /** Appends [c] as a lowercase `\uXXXX` escape */
     private fun StringBuilder.appendUnicodeEscape(c: Char) {
         append("\\u").append(c.code.toString(16).padStart(4, '0'))
     }

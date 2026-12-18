@@ -3,8 +3,10 @@ package com.gbros.tabslite.data.tab.editor
 /** Lines keep the block they were parsed from, so writing the content back gives the same blocks. */
 data class LineOrigin(val block: Int, val inTab: Boolean)
 
+/** A line of the document and the block it belongs to */
 data class DocLine(val line: EditorLine, val origin: LineOrigin)
 
+/** A place in the document: a line, and a character in it */
 data class DocPosition(val line: Int, val column: Int)
 
 /** [start] is never after [end]. */
@@ -12,20 +14,24 @@ data class DocSelection(val start: DocPosition, val end: DocPosition = start)
 
 /** Lines are `[start, end)`; a text section after the last staff can be empty, to give somewhere to type below it. */
 data class EditorSection(val kind: Kind, val start: Int, val end: Int) {
+    /** Whether a section is text or tablature (a staff) */
     enum class Kind { Text, Staff }
 }
 
 /** Text is edited a whole section at a time ([editSection]), as a text field reports it. */
 data class EditorContent(val lines: List<DocLine>) {
 
+    /** The lines split into text and staff sections, in order */
     val sections: List<EditorSection> = buildSections(lines)
 
     /** In order of first appearance */
     val usedChords: List<String>
         get() = lines.flatMap { (it.line as? ChordLine)?.chords.orEmpty().map { chord -> chord.name } }.distinct()
 
+    /** The text of a section, its lines joined with line breaks */
     fun textOf(section: EditorSection): String = lines.subList(section.start, section.end).joinToString("\n") { it.line.text }
 
+    /** The index of the section [position] is in, or null if there's none */
     fun sectionIndexOf(position: DocPosition): Int? {
         val index = sections.indexOfFirst { position.line >= it.start && position.line < it.end }
         if (index != -1) return index
@@ -33,6 +39,7 @@ data class EditorContent(val lines: List<DocLine>) {
         return sections.indexOfFirst { it.start == it.end && it.start == position.line }.takeIf { it != -1 }
     }
 
+    /** The offset of [position] in the text of [section] (see [textOf]) */
     fun offsetIn(section: EditorSection, position: DocPosition): Int {
         var offset = 0
         for (i in section.start until position.line.coerceAtMost(section.end)) offset += lines[i].line.text.length + 1
@@ -40,6 +47,7 @@ data class EditorContent(val lines: List<DocLine>) {
         return offset + position.column.coerceIn(0, lineLength)
     }
 
+    /** The position of [offset] in the text of [section] */
     fun positionIn(section: EditorSection, offset: Int): DocPosition = positionIn(textOf(section), section.start, offset)
 
     /**
@@ -54,12 +62,14 @@ data class EditorContent(val lines: List<DocLine>) {
         return EditorContent(lines.subList(0, section.start) + edited + lines.subList(section.end, lines.size))
     }
 
+    /** Adds chord [name] at [column] of [line]; nothing changes if [line] isn't text or the name is empty once cleaned */
     fun addChord(line: Int, column: Int, name: String): EditorContent {
         val cleanName = sanitizeChordName(name)
         if (cleanName.isEmpty()) return this
         return updateChordLine(line) { it.copy(chords = (it.chords + PlacedChord(column.coerceAtLeast(0), cleanName)).sortedBy { c -> c.offset }) }
     }
 
+    /** Renames the chord at [chordIndex] on [line]; nothing changes if the name is empty once cleaned */
     fun renameChord(line: Int, chordIndex: Int, name: String): EditorContent {
         val cleanName = sanitizeChordName(name)
         if (cleanName.isEmpty()) return this
@@ -106,6 +116,7 @@ data class EditorContent(val lines: List<DocLine>) {
         }
     }
 
+    /** Removes the chord at [chordIndex] on [line] */
     fun removeChord(line: Int, chordIndex: Int): EditorContent = updateChordLine(line) {
         if (chordIndex !in it.chords.indices) it else it.copy(chords = it.chords.filterIndexed { i, _ -> i != chordIndex })
     }
@@ -148,11 +159,13 @@ data class EditorContent(val lines: List<DocLine>) {
         return EditorContent(newLines)
     }
 
+    /** Removes the lines from [start] up to, not including, [end]; nothing changes if that isn't a valid range */
     fun removeLines(start: Int, end: Int): EditorContent {
         if (start !in 0..end || end > lines.size) return this
         return EditorContent(lines.subList(0, start) + lines.subList(end, lines.size))
     }
 
+    /** The content as a [TabDocument], each run of lines from the same block in one block */
     fun toDocument(): TabDocument {
         if (lines.isEmpty()) return TabDocument.empty()
         val blocks = mutableListOf<EditorBlock>()
@@ -170,17 +183,21 @@ data class EditorContent(val lines: List<DocLine>) {
         return TabDocument(blocks)
     }
 
+    /** Changes [line] with [transform]; nothing changes if it isn't a line of text */
     private fun updateChordLine(line: Int, transform: (ChordLine) -> ChordLine): EditorContent {
         val docLine = lines.getOrNull(line) ?: return this
         val chordLine = docLine.line as? ChordLine ?: return this
         return EditorContent(lines.toMutableList().apply { set(line, docLine.copy(line = transform(chordLine))) })
     }
 
+    /** The block of [line], or for a line past the end, the one [neighbourOrigin] picks */
     private fun textOrigin(line: Int): LineOrigin = lines.getOrNull(line)?.origin ?: neighbourOrigin(line)
 
+    /** For lines added at [index]: the block of the line before if it's a `[tab]` block, or else a new `[tab]` block */
     private fun neighbourOrigin(index: Int): LineOrigin =
         lines.getOrNull(index - 1)?.origin?.takeIf { it.inTab } ?: LineOrigin(nextBlockId(), inTab = true)
 
+    /** A block number no line has yet */
     private fun nextBlockId(): Int = (lines.maxOfOrNull { it.origin.block } ?: -1) + 1
 
     /**
@@ -200,10 +217,12 @@ data class EditorContent(val lines: List<DocLine>) {
     }
 
     companion object {
+        /** [document]'s lines, each with the block it's in */
         fun fromDocument(document: TabDocument): EditorContent = EditorContent(
             document.blocks.flatMapIndexed { index, block -> block.lines.map { DocLine(it, LineOrigin(index, block.inTab)) } }
         )
 
+        /** [content], in the app's tab markup, ready to edit */
         fun fromMarkup(content: String): EditorContent = fromDocument(TabMarkup.parse(content))
 
         /** A text section follows a staff at the end of the document, so there's always somewhere to type after it. */
@@ -237,6 +256,7 @@ data class EditorContent(val lines: List<DocLine>) {
             return sections
         }
 
+        /** The position of [offset] in [text], whose first line is line [firstLine] of the document */
         fun positionIn(text: String, firstLine: Int, offset: Int): DocPosition {
             val at = offset.coerceIn(0, text.length)
             var line = 0

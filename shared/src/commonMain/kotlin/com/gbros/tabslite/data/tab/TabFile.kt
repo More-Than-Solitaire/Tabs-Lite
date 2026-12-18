@@ -33,16 +33,25 @@ data class ImportedTab(val content: String, val capo: Int?)
  * don't count towards it). Plain text is Ultimate Guitar markup without its tags.
  */
 object TabFile {
+    /** Starts a chord tag in Ultimate Guitar markup */
     private const val UG_CHORD_START = "[ch]"
+    /** Ends a chord tag in Ultimate Guitar markup */
     private const val UG_CHORD_END = "[/ch]"
+    /** A byte order mark, removed from the start of a file that's read */
     private const val BYTE_ORDER_MARK = "\uFEFF"
 
+    /** An Ultimate Guitar chord tag; group 1 is the chord's name */
     private val UG_CHORD = Regex("\\[ch](.*?)\\[/ch]")
+    /** Any opening or closing Ultimate Guitar `[ch]` or `[tab]` tag */
     private val UG_TAGS = Regex("\\[/?(ch|tab)]")
     // Android's regex engine (ICU) needs a literal } escaped, unlike the JVM's that the unit tests run on
+    /** A ChordPro `{name: value}` directive line; group 1 is the name and group 2 the value, if any */
     private val CHORDPRO_DIRECTIVE = Regex("^\\s*\\{\\s*([A-Za-z_-]+)\\s*(?::\\s*(.*?))?\\s*\\}\\s*$")
+    /** A ChordPro chord in square brackets; group 1 is what's inside them */
     private val CHORDPRO_CHORD = Regex("\\[([^\\[\\]]*)]")
+    /** A run of whitespace */
     private val WHITESPACE = Regex("\\s+")
+    /** A run of anything but whitespace */
     private val WORD = Regex("\\S+")
 
     /**
@@ -62,6 +71,7 @@ object TabFile {
         TabFileFormat.Pdf -> throw IllegalArgumentException("PDFs aren't text")
     }
 
+    /** [content] (app markup) as a ChordPro file, with the title, artist and capo as directives when they're set */
     fun toChordPro(content: String, songName: String, artistName: String, capo: Int): String {
         val out = mutableListOf<String>()
         if (songName.isNotBlank()) out.add("{title: ${songName.trim()}}")
@@ -105,8 +115,13 @@ object TabFile {
         return out.joinToString("\n").trimEnd() + "\n"
     }
 
+    /** Chord [name] as ChordPro writes it, in square brackets */
     private fun chordProChord(name: String): String = "[$name]"
 
+    /**
+     * [content] as Ultimate Guitar markup: inside `[tab]` blocks, each line of lyrics with chords becomes a line
+     * of `[ch]` tags above the lyrics; elsewhere chords stay where they are, as `[ch]` tags
+     */
     fun toUgMarkup(content: String): String {
         val normalized = normalize(content)
         val out = StringBuilder()
@@ -122,8 +137,13 @@ object TabFile {
         return out.toString()
     }
 
+    /** [text] with its chord tags written as Ultimate Guitar `[ch]` tags */
     private fun toUgChords(text: String): String = CHORD_TAG.replace(text) { UG_CHORD_START + it.groupValues[1] + UG_CHORD_END }
 
+    /**
+     * One line inside a `[tab]` block in Ultimate Guitar markup: a line of chords above the lyrics, or the
+     * line itself if it has no chords or is tablature
+     */
     private fun ugTabLine(line: String): String {
         val parsed = TabMarkup.parseLine(line)
         if (parsed !is ChordLine || parsed.chords.isEmpty()) return toUgChords(line)
@@ -158,6 +178,7 @@ object TabFile {
     /** Null if the file doesn't name its song, as formats other than ChordPro don't */
     fun songSearch(text: String): String? = songOf(text)?.let { song -> listOfNotNull(song.title, song.artist).joinToString(" ") }
 
+    /** The song a tab file names: a ChordPro file's title, and its artist if it has one */
     data class Song(val title: String, val artist: String?)
 
     /** Null if the file doesn't name its song, as formats other than ChordPro don't */
@@ -175,6 +196,7 @@ object TabFile {
         return title?.let { Song(it, artist) }
     }
 
+    /** Whether [text] has a ChordPro directive, or a chord in square brackets on a line that isn't a section header */
     private fun isChordPro(text: String): Boolean = text.lineSequence().any { line ->
         CHORDPRO_DIRECTIVE.matches(line) ||
             (TabMarkupSyntax.sectionName(line) == null && CHORDPRO_CHORD.findAll(line).any { ChordSimplifier.parse(it.groupValues[1]) != null })
@@ -194,10 +216,13 @@ object TabFile {
         return out.toString()
     }
 
+    /** [text] with its Ultimate Guitar `[ch]` tags turned into the app's chord tags, where they are */
     private fun fromUgChords(text: String): String = UG_CHORD.replace(text) { TabMarkupSyntax.chordTag(it.groupValues[1]) }
 
+    /** Whether [line] has `[ch]` tags and nothing else but whitespace */
     private fun isUgChordLine(line: String): Boolean = line.contains(UG_CHORD_START) && UG_CHORD.replace(line, "").isBlank()
 
+    /** A `[tab]` block's content with each line of `[ch]` tags merged by column into the line of lyrics below it, if there is one */
     private fun fromUgTabBlock(block: String): String {
         val lines = block.split('\n')
         val out = mutableListOf<String>()
@@ -288,16 +313,19 @@ object TabFile {
         return end
     }
 
+    /** Whether [line] has chords and otherwise only bar lines, repeats or "no chord", and isn't tablature */
     private fun isPlainChordLine(line: String): Boolean {
         if (TabMarkup.isTablatureLine(line)) return false
         val tokens = line.trim().split(WHITESPACE).filter { it.isNotEmpty() }
         return tokens.any { isChord(it) } && tokens.all { isChord(it) || CHORD_LINE_FILLER.matches(it) }
     }
 
+    /** [line] with each chord in it wrapped in `[ch]` tags */
     private fun tagPlainChords(line: String): String = WORD.replace(line.trimEnd()) {
         if (isChord(it.value)) UG_CHORD_START + it.value + UG_CHORD_END else it.value
     }
 
+    /** Whether [token] is a chord name [ChordSimplifier] understands */
     private fun isChord(token: String): Boolean = ChordSimplifier.parse(token) != null
 
     /** The title, artist and other directives are left out: the tab belongs to a song already. */
@@ -364,6 +392,7 @@ object TabFile {
     /** A heading like `[Chorus]`, not a chord by itself in brackets (`[Am]`) */
     private fun isSectionHeader(line: String): Boolean = TabMarkupSyntax.sectionName(line)?.let { ChordSimplifier.parse(it) == null } == true
 
+    /** A ChordPro line of lyrics, with its chords taken out of the text and placed above the characters that followed them */
     private fun chordProLyricLine(line: String): ChordLine {
         val text = StringBuilder()
         val chords = mutableListOf<PlacedChord>()
@@ -383,5 +412,6 @@ object TabFile {
         return ChordLine(text.toString(), chords)
     }
 
+    /** [text] with every line break written as `\n` */
     private fun normalize(text: String): String = text.replace("\r\n", "\n").replace('\r', '\n')
 }

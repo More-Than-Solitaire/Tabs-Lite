@@ -10,7 +10,9 @@ import com.gbros.tabslite.data.chord.ChordSimplifier
  * inline chords, so it matches the name drawn over it.
  */
 class TabContent(content: String, private val notation: ChordNotation = ChordNotation.English) {
+    /** The content split into blocks to show, each with its chords and links marked */
     val contentBlocks: List<TabContentBlock>
+    /** The name of every chord in the content */
     val chords: Set<String>
 
     init {
@@ -28,6 +30,7 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
         chords = chordNames
     }
 
+    /** A block's text with its chords and links marked, adding each chord's name to [chordNames] */
     private fun buildContentBlock(content: String, chordNames: MutableSet<String>, inline: Boolean): TabText = TabText.build {
         appendChordContent(content, chordNames, inline)
 
@@ -40,6 +43,10 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
         }
     }
 
+    /**
+     * Appends [content] without its chord tags, marking each chord: an [inline] one where its tag
+     * was, the others on the character after their tag
+     */
     private fun TabText.Builder.appendChordContent(content: String, chordNames: MutableSet<String>, inline: Boolean) {
         var index = 0
         for (tag in TabMarkupSyntax.CHORD_TAG.findAll(content)) {
@@ -88,6 +95,7 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
                 }
             }
 
+        /** Finds links (http, https, ftp or www.) in text; group 1 is the link itself */
         private val URL_PATTERN = Regex(
             "(?:^|\\W)(((ht|f)tp(s?)://|www\\.)"
                     + "(([\\w\\-]+\\.)+([\\w\\-.~]+/?)*"
@@ -95,8 +103,10 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
             setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE)
         )
 
+        /** Matches a URL that starts with a scheme */
         private val SCHEME_PATTERN = Regex("^[a-z][a-z0-9+.\\-]*://", RegexOption.IGNORE_CASE)
 
+        /** [url] trimmed, with https:// added if it has no scheme (e.g. www.example.com) */
         internal fun normalizeUrl(url: String): String {
             val trimmed = url.trim()
             return if (SCHEME_PATTERN.containsMatchIn(trimmed)) trimmed else "https://$trimmed"

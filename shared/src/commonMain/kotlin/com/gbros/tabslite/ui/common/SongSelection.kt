@@ -12,23 +12,35 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** The songs picked from a list, to add to a playlist together */
 data class SongSelectionUiState(
+    /** The playlist entries of the picked songs */
     val selectedEntryIds: Set<Int> = emptySet(),
+    /** The playlists the songs can be added to */
     val playlists: List<Playlist> = emptyList(),
+    /** The playlist they'd be added to: the one chosen, or else the first of [playlists]; null if there are none */
     val targetPlaylist: Playlist? = null,
 ) {
+    /** Whether any songs are picked */
     val isSelecting: Boolean get() = selectedEntryIds.isNotEmpty()
 }
 
+/** Picking songs from a list to add to a playlist, as part of a screen's ViewModel */
 class SongSelection(
+    /** Where the playlists come from and the songs are added */
     private val playlists: PlaylistRepository,
+    /** The ViewModel's scope, which its work runs in */
     private val scope: CoroutineScope,
+    /** A playlist not offered as somewhere to add the songs (the one they're picked from) */
     excludedPlaylistId: Int? = null,
 ) {
+    /** The picked playlist entries, and the ID of the playlist chosen to add them to */
     private data class Picked(val entryIds: Set<Int> = emptySet(), val targetPlaylistId: Int? = null)
 
+    /** What's picked, before it's combined with the playlists */
     private val picked = MutableStateFlow(Picked())
 
+    /** What's picked, with the playlists it can be added to */
     val state: Flow<SongSelectionUiState> = combine(picked, playlists.observePlaylists()) { picked, all ->
         val targets = all.filter { it.playlistId != excludedPlaylistId }
         SongSelectionUiState(
@@ -38,14 +50,18 @@ class SongSelection(
         )
     }
 
+    /** Picks the song in playlist entry [entryId], or unpicks it if it's picked */
     fun toggle(entryId: Int) = picked.update {
         it.copy(entryIds = if (entryId in it.entryIds) it.entryIds - entryId else it.entryIds + entryId)
     }
 
+    /** Unpicks every song, keeping the chosen playlist */
     fun clear() = picked.update { it.copy(entryIds = emptySet()) }
 
+    /** Chooses the playlist to add the songs to */
     fun chooseTarget(playlist: Playlist) = picked.update { it.copy(targetPlaylistId = playlist.playlistId) }
 
+    /** Creates a playlist and chooses it as the one to add the songs to */
     fun createTarget(title: String, description: String) {
         scope.launch {
             playlists.createUserPlaylist(title, description, from = "selection", logTag = TAG)?.let(::chooseTarget)
@@ -82,6 +98,7 @@ class SongSelection(
         }
     }
 
+    /** Unpicks the songs picked from [list] when they're removed from it */
     fun unpickRemovedFrom(list: Flow<List<PlaylistTab>>) {
         scope.launch {
             var previous = emptySet<Int>()
@@ -94,6 +111,7 @@ class SongSelection(
         }
     }
 
+    /** Swaps each picked entry that's in [old] but not [new] for [new]'s entry of the same tab, or unpicks it if there's none */
     private fun followReplacedEntries(old: List<PlaylistTab>, new: List<PlaylistTab>) {
         val newEntryIds = new.mapTo(HashSet()) { it.entry.entryId }
         val gone = old.filter { it.entry.entryId !in newEntryIds }.associateBy { it.entry.entryId }

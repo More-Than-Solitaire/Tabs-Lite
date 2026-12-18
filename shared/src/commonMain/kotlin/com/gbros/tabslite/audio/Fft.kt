@@ -8,9 +8,15 @@ import kotlin.math.sin
  * Twiddle factors and the bit-reversal table are computed once, so one instance can be reused for
  * every audio frame.
  */
-class Fft(val size: Int) {
+class Fft(
+    /** How many points each transform has: a power of two, at least 2 */
+    val size: Int,
+) {
+    /** cos(2πk / [size]) for each k below [size] / 2 */
     private val cosTable: DoubleArray
+    /** sin(2πk / [size]) for each k below [size] / 2 */
     private val sinTable: DoubleArray
+    /** Each index with its bits reversed, for reordering the input */
     private val bitReversed: IntArray
 
     init {
@@ -68,6 +74,7 @@ class Fft(val size: Int) {
         }
     }
 
+    /** [value]'s lowest [bits] bits in reverse order */
     private fun reverseBits(value: Int, bits: Int): Int {
         var remaining = value
         var reversed = 0

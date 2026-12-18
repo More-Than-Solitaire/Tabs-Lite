@@ -5,6 +5,7 @@ import org.kotlincrypto.hash.sha2.SHA256
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** What a [StoreBridge] reports to [BridgedProPurchases] */
 interface StoreListener {
     /** Null if the store doesn't have it */
     fun onProduct(formattedPrice: String?)
@@ -16,6 +17,7 @@ interface StoreListener {
     fun onPurchaseFailed()
 }
 
+/** The platform's app store, as callbacks Swift implements */
 interface StoreBridge {
     /** Keep reporting changes to [listener] (renewals, refunds, purchases made on other devices) */
     fun start(listener: StoreListener)
@@ -32,9 +34,13 @@ interface StoreBridge {
  * backend, whose entitlement is what unlocks Pro.
  */
 class BridgedProPurchases(private val bridge: StoreBridge) : ProPurchases {
+    /** Backs [product] */
     private val _product = MutableStateFlow<ProPurchases.Product?>(null)
+    /** Backs [purchase] */
     private val _purchase = MutableStateFlow<ProPurchases.Purchase?>(null)
+    /** Backs [purchaseFailed] */
     private val _purchaseFailed = MutableStateFlow(false)
+    /** Whether [start] has run */
     private var started = false
 
     override val product: StateFlow<ProPurchases.Product?> = _product.asStateFlow()
@@ -80,6 +86,7 @@ class BridgedProPurchases(private val bridge: StoreBridge) : ProPurchases {
             return "${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20, 32)}"
         }
 
+        /** [appAccountToken] for the account [uid] */
         fun appAccountTokenForUid(uid: String): String = appAccountToken(SHA256().digest(uid.encodeToByteArray()).toHexString())
     }
 }

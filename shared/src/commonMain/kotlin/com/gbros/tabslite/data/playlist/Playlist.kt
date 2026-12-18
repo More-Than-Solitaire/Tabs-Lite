@@ -17,6 +17,7 @@ import kotlin.uuid.Uuid
 @Serializable
 @Entity(tableName = "playlist", indices = [Index(value = ["sync_id"], unique = true)])
 data class Playlist(
+    /** Local row ID; negative for the reserved playlists ([FAVORITES_PLAYLIST_ID], [TOP_TABS_PLAYLIST_ID]) */
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "id") val playlistId: Int = 0,
 
     /**
@@ -25,6 +26,7 @@ data class Playlist(
      */
     @ColumnInfo(name = "user_created") val userCreated: Boolean,
 
+    /** The playlist's title, shown to the user */
     @ColumnInfo(name = "title") val title: String,
 
     /** In milliseconds ([kotlin.time.Clock.System]) */
@@ -33,6 +35,7 @@ data class Playlist(
     /** In milliseconds ([kotlin.time.Clock.System]) */
     @ColumnInfo(name = "date_modified") val dateModified: Long,
 
+    /** The playlist's description, shown to the user */
     @ColumnInfo(name = "description") val description: String,
 
     /** The account's `playlists/{syncId}` document. Unlike [playlistId], it's the same on every device. */
@@ -51,13 +54,16 @@ data class Playlist(
         /** Popular is never synced */
         const val TOP_TABS_SYNC_ID = "top-tabs"
 
+        /** The reserved [playlistId] of Favorites */
         const val FAVORITES_PLAYLIST_ID = -1
 
+        /** The reserved [playlistId] of the Popular (top tabs) playlist */
         const val TOP_TABS_PLAYLIST_ID = -2
 
         /** Negative IDs are reserved */
         const val FIRST_USER_PLAYLIST_ID = 0
 
+        /** Whether [playlistId] is one of the user's playlists, not a reserved one (Favorites, Popular) */
         fun isUserPlaylist(playlistId: Int): Boolean = playlistId >= FIRST_USER_PLAYLIST_ID
     }
 }

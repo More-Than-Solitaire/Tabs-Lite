@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+/** Tests of [TabPageLayout] */
 class TabPageLayoutTest {
     @Test
     fun phonesKeepTheSystemTextSize() {

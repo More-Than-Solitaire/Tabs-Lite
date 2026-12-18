@@ -33,28 +33,43 @@ import kotlin.concurrent.atomics.incrementAndFetch
  * needs to insert the entry.
  */
 internal class MissingTabDownloader(
+    /** Where downloaded tabs are stored */
     private val database: AppDatabase,
+    /** Where missing tabs are downloaded from */
     private val backend: TabsBackend,
+    /** Runs the watching and the downloads */
     private val scope: CoroutineScope,
 ) {
+    /** [database]'s DAO */
     private val dataAccess = database.dataAccess()
 
+    /** Where the downloads stand */
     private data class Downloads(
+        /** Tabs being downloaded right now */
         val fetching: Set<String> = emptySet(),
+        /** Tabs whose last download failed for lack of internet or unexpectedly; [retry] tries them again */
         val failed: Set<String> = emptySet(),
+        /** Tabs the server didn't return with content; only [retryUnavailable] or an app restart tries them again */
         val unavailable: Set<String> = emptySet(),
+        /** Whether downloads are failing for lack of internet: set by such a failure, cleared by a success or a retry */
         val waitingForInternet: Boolean = false,
+        /** Whether the automatic retries after failures for lack of internet ran out; [retry] resets it */
         val gaveUpRetrying: Boolean = false,
     )
 
+    /** Where the downloads stand */
     private val downloads = MutableStateFlow(Downloads())
 
     /** Goes up to make the downloader look again at which tabs are missing */
     private val retries = MutableStateFlow(0)
+    /** The device's connection, as last reported to [onNetworkStateChanged] */
     private val networkState = MutableStateFlow(NetworkState.Available)
+    /** Whether [start] has been called */
     private val started = AtomicBoolean(false)
 
+    /** How many automatic retries there have been since a download last worked or [retry] was called */
     private val automaticRetries = AtomicInt(0)
+    /** Whether an automatic retry is waiting to run */
     private val automaticRetryScheduled = AtomicBoolean(false)
 
     /** Only the first call does anything */
@@ -78,6 +93,7 @@ internal class MissingTabDownloader(
             .launchIn(scope)
     }
 
+    /** Records how the device's connection changed; when it comes back, failed downloads are tried again */
     fun onNetworkStateChanged(state: NetworkState) {
         val previous = networkState.getAndUpdate { state }
         AppLog.d(TAG, "Network state changed from $previous to $state")
@@ -86,6 +102,7 @@ internal class MissingTabDownloader(
         }
     }
 
+    /** Tries again to download the tabs whose download failed, and restarts the automatic retries */
     fun retry() {
         automaticRetries.store(0)
         retryFailed()
@@ -120,6 +137,7 @@ internal class MissingTabDownloader(
         }.filterNotNull().first()
     }
 
+    /** Clears the failed downloads, so the watcher in [start] downloads them again */
     private fun retryFailed() {
         downloads.update { it.copy(failed = emptySet(), waitingForInternet = false, gaveUpRetrying = false) }
         retries.update { it + 1 }
@@ -151,6 +169,7 @@ internal class MissingTabDownloader(
         }
     }
 
+    /** Downloads and stores one batch of tabs, recording how it went in [downloads] */
     private suspend fun download(batch: List<String>) {
         var failed = emptySet<String>()
         var unavailable = emptySet<String>()
@@ -192,6 +211,7 @@ internal class MissingTabDownloader(
     }
 
     private companion object {
+        /** How long to wait before each automatic retry, in ms; a failure after the last one sets [Downloads.gaveUpRetrying] */
         val AUTOMATIC_RETRY_DELAYS_MS = listOf(2_000L, 4_000L, 8_000L, 16_000L, 32_000L, 60_000L)
     }
 }

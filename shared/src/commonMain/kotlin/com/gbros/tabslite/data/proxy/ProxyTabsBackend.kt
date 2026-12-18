@@ -68,6 +68,7 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
     override suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean): List<Tab> =
         fetchTabsWithContent("by song name") { api.tabsBySongName(songName, allowPending) }
 
+    /** The tabs [request] returns, leaving out ones that can't be parsed or have blank content; throws [TabFetchException] if the request fails */
     private suspend fun fetchTabsWithContent(what: String, request: suspend () -> List<Map<String, Any?>>): List<Tab> {
         val documents = try {
             request()

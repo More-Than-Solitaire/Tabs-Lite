@@ -19,14 +19,19 @@ import kotlin.time.Clock
  * UTC, the same as Sentry's, so a month's count of `app.active` with `period:month` is the installs that used the app.
  */
 class UsageReporter(
+    /** Returns the DAO the last report day is kept in and the library is read from */
     private val dataAccess: () -> DataAccess,
+    /** The settings sent with each `app.active` report */
     private val settings: SettingsRepository,
     /** Whether someone is signed in, and whether they have Tabs Lite Pro */
     private val accountState: () -> Pair<Boolean, Boolean>,
+    /** Today's date in UTC */
     private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.UTC) },
 ) {
+    /** Keeps two reports from running at once */
     private val mutex = Mutex()
 
+    /** Reports that the app was used, unless it already was today; the first report of a month also reports the library */
     suspend fun reportIfDue() = mutex.withLock {
         try {
             val day = today()
@@ -48,6 +53,7 @@ class UsageReporter(
         }
     }
 
+    /** Reports how many playlists and tabs are kept, and the size of each playlist (at most [MAX_REPORTED_PLAYLISTS]) */
     private suspend fun reportLibrary() {
         val playlists = dataAccess().getPlaylistSizes()
         val userPlaylists = playlists.filter { !it.isFavorites }
@@ -97,10 +103,13 @@ class UsageReporter(
         )
     }
 
+    /** This rounded to the nearest multiple of [step], to two decimal places */
     private fun Float.roundToStep(step: Float): Double = ((this / step).roundToInt() * step * 100).roundToInt() / 100.0
 
     private companion object {
+        /** The most playlists whose sizes are reported, Favorites first */
         const val MAX_REPORTED_PLAYLISTS = 100
+        /** The highest number of custom tunings reported; more are reported as this */
         const val MAX_REPORTED_COUNT = 10
     }
 }

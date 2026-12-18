@@ -11,7 +11,11 @@ import kotlin.math.roundToInt
  */
 object UsageMetrics {
 
-    enum class TabSource(val value: String) {
+    /** Where a tab was opened from */
+    enum class TabSource(
+        /** The `source` attribute's value */
+        val value: String,
+    ) {
         /** search results, a song's versions, or a tab suggested by a search bar */
         SEARCH("search"),
         FAVORITES("favorites"),
@@ -31,17 +35,23 @@ object UsageMetrics {
         LINK("link");
 
         companion object {
+            /** The entry whose `value` is [value], or null if none is */
             fun fromValue(value: String?): TabSource? = entries.firstOrNull { it.value == value }
         }
     }
 
     /** [cached]: its content was already on the device, so it opened without a download */
     data class TabOpenContext(
+        /** Where it was opened from */
         val source: TabSource,
+        /** Whether its content was already on the device */
         val cached: Boolean,
+        /** Whether it was in Favorites */
         val inFavorites: Boolean,
+        /** Whether it was in one of the user's playlists */
         val inPlaylist: Boolean,
     ) {
+        /** The attributes it adds to a metric */
         internal fun attributes(): Map<String, Any> = mapOf(
             "source" to source.value,
             "cached" to cached,
@@ -75,6 +85,7 @@ object UsageMetrics {
         )
     }
 
+    /** A screen was shown, by its navigation route's name */
     fun screenViewed(screen: String) {
         count("screen.viewed", null, mapOf("screen" to screen))
     }
@@ -106,37 +117,52 @@ object UsageMetrics {
         count("playlist.tabs_added", null, mapOf("from" to from, "tab_count" to tabCount.coerceAtMost(MAX_REPORTED_COUNT)))
     }
 
+    /** The user added a tab to Favorites ([added]) or removed it */
     fun favoriteToggled(added: Boolean) {
         count("favorite.toggled", null, mapOf("added" to added))
     }
 
+    /** The user changed a playlist's description */
     fun playlistDescriptionChanged(hasDescription: Boolean) {
         count("playlist.description_changed", null, mapOf("has_description" to hasDescription))
     }
 
+    /** The tab screen's display settings when a metric is recorded */
     data class TabDisplayState(
+        /** The tab's text size, in sp */
         val fontSizeSp: Float,
+        /** The default text size, used unless one is saved for the tab, in sp */
         val defaultFontSizeSp: Float,
+        /** Where the autoscroll speed slider is */
         val autoscrollSliderPosition: Float,
         /** Null with the slider at the bottom, where autoscroll doesn't move */
         val autoscrollDelayMs: Float?,
     )
 
+    /** What happened to zoom and autoscroll during one viewing of a tab */
     data class TabSessionFlags(
+        /** Whether the user zoomed */
         val zoomChanged: Boolean,
+        /** Whether the text size saved for the tab was restored */
         val zoomRestored: Boolean,
+        /** Whether autoscroll was started */
         val autoscrollUsed: Boolean,
+        /** Whether the user moved the autoscroll speed slider */
         val autoscrollChanged: Boolean,
+        /** Whether the autoscroll speed saved for the tab was restored */
         val autoscrollRestored: Boolean,
     )
 
+    /** Where samples go; the full edition sets it when the app starts */
     @Volatile
     var sink: MetricsSink = MetricsSink.None
 
+    /** The user finished zooming a tab */
     fun tabZoomFinished(state: TabDisplayState) {
         distribution("tab.zoom.font_size_sp", state.fontSizeSp.toDouble(), null, state)
     }
 
+    /** The user released the autoscroll speed slider; at the bottom, it's recorded as stopping autoscroll */
     fun tabAutoscrollSpeedChanged(state: TabDisplayState) {
         val delayMs = state.autoscrollDelayMs
         if (delayMs == null) {
@@ -146,14 +172,17 @@ object UsageMetrics {
         }
     }
 
+    /** The user started autoscroll */
     fun tabAutoscrollStarted(state: TabDisplayState, mode: AutoscrollMode) {
         count("tab.autoscroll.started", state, mapOf("mode" to mode.name))
     }
 
+    /** The user switched between timed autoscroll and following the chords */
     fun tabAutoscrollModeChanged(mode: AutoscrollMode) {
         count("tab.autoscroll.mode_changed", null, mapOf("mode" to mode.name))
     }
 
+    /** The user switched chords between sharps and flats, from [location] */
     fun tabUseFlatsToggled(useFlats: Boolean, location: String) {
         count(
             "tab.use_flats.toggled",
@@ -179,12 +208,17 @@ object UsageMetrics {
         )
     }
 
+    /** What the user did on a tab screen, beyond zoom and autoscroll */
     data class TabActivity(
+        /** Whether the tab could be rated */
         val canRate: Boolean = false,
+        /** Whether the user rated it on this screen */
         val rated: Boolean = false,
+        /** Whether they transposed it on this screen */
         val transposed: Boolean = false,
     )
 
+    /** A tab screen closed: the values the user ended up at, and [seconds] it was open if [opened] is known */
     fun tabSessionEnded(
         state: TabDisplayState,
         flags: TabSessionFlags,
@@ -250,6 +284,7 @@ object UsageMetrics {
         else -> "1000+"
     }
 
+    /** A rough length of time, so the attribute has few values */
     private fun secondsBucket(seconds: Double): String = when {
         seconds < 30 -> "<30s"
         seconds < 120 -> "30s-2m"
@@ -257,7 +292,11 @@ object UsageMetrics {
         else -> "10m+"
     }
 
-    enum class SearchOutcome(val value: String) {
+    /** How one search or search suggestions request turned out */
+    enum class SearchOutcome(
+        /** The `outcome` attribute's value */
+        val value: String,
+    ) {
         RESULTS("results"),
         NO_RESULTS("no_results"),
         DID_YOU_MEAN("did_you_mean"),
@@ -295,9 +334,14 @@ object UsageMetrics {
         )
     }
 
+    /** Longer queries' lengths are reported as this */
     private const val MAX_REPORTED_QUERY_LENGTH = 20
 
-    enum class SearchVia(val value: String) {
+    /** How the user started a search from a search bar */
+    enum class SearchVia(
+        /** The `via` attribute's value */
+        val value: String,
+    ) {
         TYPED("typed"),
         SUGGESTION("suggestion"),
     }
@@ -307,6 +351,7 @@ object UsageMetrics {
         count("search.submitted", null, mapOf("via" to via.value))
     }
 
+    /** The user picked a tab a search bar suggested; [playlistId] is the playlist the suggestion is from, if any */
     fun searchTabSuggestionOpened(playlistId: Int?) {
         count(
             "search.tab_suggestion.opened",
@@ -343,6 +388,7 @@ object UsageMetrics {
         )
     }
 
+    /** The tuner screen closed after it had started listening, [durationMs] after it started */
     fun tunerSessionEnded(durationMs: Long, stringsTuned: Int, instrument: String, mode: String) {
         val attributes = mapOf(
             "instrument" to instrument,
@@ -352,6 +398,7 @@ object UsageMetrics {
         distribution("tuner.session.strings_tuned", stringsTuned.coerceAtMost(MAX_REPORTED_STRINGS).toDouble(), null, state = null, extra = attributes)
     }
 
+    /** Whether the tuner was given the microphone permission */
     fun tunerPermissionResult(granted: Boolean) {
         count(
             "tuner.permission",
@@ -360,6 +407,7 @@ object UsageMetrics {
         )
     }
 
+    /** The user saved a custom tuning, a new one if [isNew] */
     fun tunerCustomTuningSaved(instrument: String, isNew: Boolean) {
         count(
             "tuner.custom_tuning.saved",
@@ -371,6 +419,7 @@ object UsageMetrics {
         )
     }
 
+    /** The user played a reference tone */
     fun tunerReferenceTonePlayed(instrument: String) {
         count(
             "tuner.reference_tone.played",
@@ -379,13 +428,17 @@ object UsageMetrics {
         )
     }
 
+    /** More strings tuned are reported as this */
     private const val MAX_REPORTED_STRINGS = 12
 
     /**
      * So failure rates can be compared with the number of attempts (Sentry issues only count the
      * failures)
      */
-    enum class Outcome(val value: String) {
+    enum class Outcome(
+        /** The `outcome` attribute's value */
+        val value: String,
+    ) {
         SUCCESS("success"),
         OFFLINE("offline"),
         /** the thing asked for doesn't exist or is blocked (e.g. a taken-down tab) */
@@ -396,10 +449,12 @@ object UsageMetrics {
         ERROR("error"),
     }
 
+    /** A tab finished loading, or failed to, after [durationMs] */
     fun tabLoaded(outcome: Outcome, durationMs: Double, opened: TabOpenContext? = null) {
         distribution("tab.load.duration_ms", durationMs, MetricsSink.UNIT_MILLISECOND, null, outcomeAttributes(outcome) + opened?.attributes().orEmpty())
     }
 
+    /** One run of playlist sync finished */
     fun playlistSyncFinished(outcome: Outcome) {
         count("playlist.sync", null, outcomeAttributes(outcome))
     }
@@ -412,6 +467,7 @@ object UsageMetrics {
         count("account.sign_in", null, outcomeAttributes(outcome) + ("method" to method))
     }
 
+    /** A Pro purchase flow finished */
     fun proPurchaseFinished(outcome: Outcome) {
         count("pro.purchase", null, outcomeAttributes(outcome))
     }
@@ -425,10 +481,12 @@ object UsageMetrics {
         )
     }
 
+    /** An import of a playlist backup file finished */
     fun playlistImportFinished(outcome: Outcome) {
         count("playlist.import", null, outcomeAttributes(outcome))
     }
 
+    /** A phone started casting to a TV, or failed to */
     fun castSessionStarted(outcome: Outcome) {
         count("cast.session", null, outcomeAttributes(outcome))
     }
@@ -450,14 +508,17 @@ object UsageMetrics {
         )
     }
 
+    /** The `outcome` attribute for [outcome] */
     private fun outcomeAttributes(outcome: Outcome) = mapOf("outcome" to outcome.value)
 
     /** Counts above this are reported as this, so attributes have few values */
     private const val MAX_REPORTED_COUNT = 50
 
+    /** Sends [value] of the metric [name] to [sink], with [state]'s attributes and [extra] */
     private fun distribution(name: String, value: Double, unit: String?, state: TabDisplayState?, extra: Map<String, Any> = emptyMap()) =
         record(name) { sink.distribution(name, value, unit, attributes(state, extra)) }
 
+    /** Sends a count of the metric [name] to [sink], with [state]'s attributes and [extra] */
     private fun count(name: String, state: TabDisplayState?, extra: Map<String, Any> = emptyMap()) =
         record(name) { sink.count(name, attributes(state, extra)) }
 
@@ -470,6 +531,7 @@ object UsageMetrics {
         }
     }
 
+    /** [state]'s display settings, rounded, and [extra] */
     private fun attributes(state: TabDisplayState?, extra: Map<String, Any>): Map<String, Any> {
         val stateAttributes = if (state == null) {
             emptyMap()
@@ -483,6 +545,7 @@ object UsageMetrics {
         return stateAttributes + extra
     }
 
+    /** This rounded to [decimals] decimal places */
     private fun Float.roundTo(decimals: Int): Double {
         var factor = 1.0
         repeat(decimals) { factor *= 10 }

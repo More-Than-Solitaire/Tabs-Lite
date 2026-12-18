@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 
 /** Ported to the web as `chordLookup.test.ts`; keep the cases the same */
 class ChordLookupTest {
+    /** Asserts that each chord in [expected] is looked up by the name paired with it */
     private fun assertLookups(vararg expected: Pair<String, String>) {
         assertEquals(expected.toMap(), expected.associate { (chord, _) -> chord to ChordLookup.lookupName(chord) })
     }

@@ -4,9 +4,13 @@ import com.gbros.tabslite.data.tuner.TuningName
 
 /** [notes] (`E A D G B E`) is also the tuning's collection under `chordVariations/{instrument}` in Firestore. */
 data class ChordTuning(
+    /** The instrument this tuning is for */
     val instrument: Instrument,
+    /** The open strings' note names separated by spaces, string 1 last */
     val notes: String,
+    /** Whether this tuning needs Tabs Lite Pro, apart from whether its [instrument] does */
     val isPlus: Boolean,
+    /** The tuning's name, if it has one */
     val name: TuningName? = null,
 ) {
     /** String 1 first, matching the chord data */
@@ -18,6 +22,7 @@ data class ChordTuning(
      */
     val stringLabels: List<String> get() = stringLabels(instrument, notes)
 
+    /** Whether chords in this tuning can be shown, [isPlus] being whether the user has Pro */
     fun isAvailable(isPlus: Boolean): Boolean = isPlus || (!this.isPlus && !instrument.isPlus)
 
     companion object {

@@ -2,12 +2,16 @@ package com.gbros.tabslite.audio
 
 import kotlin.math.sqrt
 
+/** The chroma a chord is expected to produce, for comparing with what [ChromaExtractor] hears */
 object ChordTemplate {
+    /** A template's weight for the chord's root and slash bass */
     private const val ROOT_WEIGHT = 1.0
+    /** A template's weight for the chord's other notes */
     private const val TONE_WEIGHT = 0.8
 
     /** Real strings also sound each note's 3rd harmonic (a fifth up) and 5th (a major third up) */
     private const val FIFTH_ABOVE_WEIGHT = 0.25
+    /** How much each note adds to the note a major third above it (its 5th harmonic) */
     private const val MAJOR_THIRD_ABOVE_WEIGHT = 0.1
 
     /**

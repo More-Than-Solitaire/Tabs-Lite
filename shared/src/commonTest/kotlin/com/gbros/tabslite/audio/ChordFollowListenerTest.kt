@@ -10,10 +10,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+/** Tests of [ChordFollowListener] */
 class ChordFollowListenerTest {
     /** Like iOS's, it only knows the rate it records at once it has started */
     private class StartedMicrophone(private val windowCount: Int) : AudioInput {
+        /** Whether [windows] is emitting, the only time [sampleRate] can be read */
         private var recording = false
+        /** The window size of the last [windows] flow collected, 0 until one is */
         var windowSizeAsked = 0
 
         override val sampleRate: Int

@@ -13,6 +13,7 @@ enum class TabTuning(val notes: String) {
 
     override fun toString(): String = notes
 
+    /** The note each string is tuned to, lowest string first */
     val strings: List<String> get() = notes.split(' ')
 
     companion object {

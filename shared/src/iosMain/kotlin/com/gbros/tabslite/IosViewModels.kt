@@ -25,7 +25,11 @@ import kotlinx.coroutines.IO
  * Kotlin default arguments aren't Swift defaults, so the defaults are filled in here rather than in
  * Swift.
  */
-class IosViewModels(private val app: AppContainer) {
+class IosViewModels(
+    /** The repositories and services the ViewModels are built with */
+    private val app: AppContainer,
+) {
+    /** The home screen's ViewModel */
     fun home(): HomeViewModel = HomeViewModel(
         tabs = app.tabs,
         playlists = app.playlists,
@@ -38,17 +42,23 @@ class IosViewModels(private val app: AppContainer) {
         documents = app.documents,
     )
 
+    /** The ViewModel of the search results for [query] */
     fun search(query: String): SearchViewModel = SearchViewModel(query, artistId = null, letUserChooseTypes = true, app.tabs, app.settings, app.account)
 
+    /** The search screen's ViewModel, listing the songs of the artist [artistId] */
     fun artistSongs(artistId: String): SearchViewModel = SearchViewModel("", artistId, letUserChooseTypes = true, app.tabs, app.settings, app.account)
 
 
+    /** The ViewModel of the versions of the song [songId], showing [type] first if it has any */
     fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, type)
 
+    /** The tab screen's ViewModel for the tab [tabId]; [openedWithInvite] says whether it was opened from an invite link */
     fun tab(tabId: String, openedWithInvite: Boolean): TabViewModel = tabViewModel(tabId = tabId, entryId = null, openedWithInvite = openedWithInvite)
 
+    /** The tab screen's ViewModel for the playlist entry [entryId] */
     fun playlistEntry(entryId: Int): TabViewModel = tabViewModel(tabId = null, entryId = entryId, openedWithInvite = false)
 
+    /** The tab screen's ViewModel, for the tab [tabId] or the playlist entry [entryId] */
     private fun tabViewModel(tabId: String?, entryId: Int?, openedWithInvite: Boolean) = TabViewModel(
         tabId = tabId,
         entryId = entryId,
@@ -66,10 +76,16 @@ class IosViewModels(private val app: AppContainer) {
         cast = app.cast,
     )
 
+    /** The playlist screen's ViewModel for the playlist [playlistId] */
     fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback)
 
+    /** The ViewModel of the playlist shared with the share ID [shareId] */
     fun sharedPlaylist(shareId: String): SharedPlaylistViewModel = SharedPlaylistViewModel(shareId, app.playlists, app.account)
 
+    /**
+     * The create screen's ViewModel. [tabId] is the tab a new version starts from, [importFile] a document
+     * whose text is imported, and [songQuery] the song search to start with when [songId] is null.
+     */
     fun createTab(songId: String?, tabId: String?, editTabId: String?, importFile: String?, editOwn: Boolean, songQuery: String?): CreateTabViewModel = CreateTabViewModel(
         selectedSongId = songId,
         startingContentTabId = tabId,
@@ -84,21 +100,28 @@ class IosViewModels(private val app: AppContainer) {
         initialSongQuery = songQuery,
     )
 
+    /** The tuner screen's ViewModel */
     fun tuner(): TunerViewModel = TunerViewModel(app.settings, app.account, app.newAudioInput(), app.newAudioOutput())
 
+    /** The tuning picker's ViewModel, showing [instrument]'s tunings, or the list of instruments if null */
     fun tuningPicker(instrument: TunerInstrument?): TuningPickerViewModel = TuningPickerViewModel(app.settings, app.account, instrument)
 
+    /** The advanced settings screen's ViewModel */
     fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account)
 
+    /** The account screen's ViewModel */
     fun account(): AccountViewModel = AccountViewModel(app.account)
 
+    /** Joining the private tab [id] with the invite [secret] from its link */
     fun joinTab(id: String, secret: String): JoinViewModel = JoinViewModel(SharingRules.Target.Tab, id, secret, app.tabs, app.playlists, app.account)
 
     /** [id] is the playlist's share ID. */
     fun joinPlaylist(id: String, secret: String): JoinViewModel = JoinViewModel(SharingRules.Target.Playlist, id, secret, app.tabs, app.playlists, app.account)
 
+    /** The sharing sheet of the private tab [tabId] */
     fun tabSharing(tabId: String): TabSharingViewModel = TabSharingViewModel(tabId, app.tabs, app.playlists, app.account)
 
+    /** The cast bar's ViewModel */
     fun castBar(): CastBarViewModel = CastBarViewModel(app.cast)
 
 

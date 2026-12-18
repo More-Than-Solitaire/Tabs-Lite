@@ -3,6 +3,7 @@ package com.gbros.tabslite.data.sync
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
+/** Tests of [SharedPlaylist] links */
 class SharedPlaylistTest {
     @Test
     fun linkOpensTheSharedPlaylistPage() {

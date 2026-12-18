@@ -9,19 +9,36 @@ import kotlin.math.sqrt
  * [windowSize] must be a power of two, and at least two periods of the lowest frequency to detect.
  */
 class PitchDetector(
+    /** The sample rate of the audio passed to [detect], in Hz */
     val sampleRate: Int,
+    /** How many samples each call to [detect] analyzes */
     val windowSize: Int,
+    /** The lowest frequency reported, in Hz */
     private val minHz: Double = 25.0,
+    /** The highest frequency reported, in Hz */
     private val maxHz: Double = 2100.0,
+    /** Blocks with a lower RMS level than this are treated as silence */
     private val minRms: Double = DEFAULT_MIN_RMS,
 ) {
     /** [clarity] is from 0 (noise) to 1 (a pure periodic tone). */
-    data class Result(val hz: Double, val clarity: Double, val rms: Double)
+    data class Result(
+        /** The fundamental frequency, in Hz */
+        val hz: Double,
+        /** How periodic the block is */
+        val clarity: Double,
+        /** The block's RMS level, with samples on a -1..1 scale */
+        val rms: Double,
+    )
 
+    /** Twice [windowSize], so the autocorrelation of the zero-padded window doesn't wrap around */
     private val fft = Fft(windowSize * 2)
+    /** The real parts the FFT works on */
     private val re = DoubleArray(windowSize * 2)
+    /** The imaginary parts the FFT works on */
     private val im = DoubleArray(windowSize * 2)
+    /** The normalized square difference function, by lag in samples */
     private val nsdf = DoubleArray(windowSize / 2)
+    /** The block with its mean removed */
     private val window = DoubleArray(windowSize)
 
     /** Null if the block is silent or not periodic enough */
@@ -97,6 +114,7 @@ class PitchDetector(
         return Result(hz = hz, clarity = refinedValue.coerceIn(0.0, 1.0), rms = rms)
     }
 
+    /** The lag and value of the [nsdf] peak at [tau], refined by parabolic interpolation */
     private fun interpolate(tau: Int): Pair<Double, Double> {
         if (tau <= 0 || tau >= nsdf.size - 1) return Pair(tau.toDouble(), nsdf[tau])
         val left = nsdf[tau - 1]
@@ -113,6 +131,7 @@ class PitchDetector(
         /** About -54 dBFS */
         const val DEFAULT_MIN_RMS = 0.002
 
+        /** The first peak at least this fraction of the highest one is chosen */
         private const val PEAK_THRESHOLD = 0.9
     }
 }

@@ -8,10 +8,15 @@ import kotlin.concurrent.atomics.incrementAndFetch
  * configuration change. [id] makes the same message posted twice in a row show twice.
  */
 data class UserMessage(
+    /** What to tell the user; the UI turns it into text */
     val message: Message,
+    /** Arguments for the format placeholders in [message]'s text */
     val formatArgs: List<String> = emptyList(),
+    /** Whether it reports a failure, which the UI styles as an error */
     val isError: Boolean = false,
+    /** The file the action saved, which the message offers to open; null if none */
     val file: SavedFile? = null,
+    /** Distinguishes otherwise-identical messages */
     val id: Long = nextId(),
 ) {
     /**
@@ -29,8 +34,10 @@ data class UserMessage(
     }
 
     private companion object {
+        /** The last [id] given out */
         private val lastId = AtomicLong(0)
 
+        /** A new [id], one more than the last */
         fun nextId(): Long = lastId.incrementAndFetch()
     }
 }

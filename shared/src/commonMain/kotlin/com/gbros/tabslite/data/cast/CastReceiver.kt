@@ -16,15 +16,19 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
 
+/** The TV's end of the Cast channel, carrying the JSON of [CastProtocol] as text */
 interface CastReceiverTransport {
+    /** Text the phone sent */
     val incomingCommands: Flow<String>
 
     /** Also when a phone restarts a session */
     val senderConnected: Flow<Unit>
 
+    /** Sends [message] to the phone */
     suspend fun send(message: String)
 }
 
+/** For builds without casting: nothing ever arrives */
 object NoCastReceiverTransport : CastReceiverTransport {
     override val incomingCommands: Flow<String> = emptyFlow()
     override val senderConnected: Flow<Unit> = emptyFlow()
@@ -36,15 +40,19 @@ object NoCastReceiverTransport : CastReceiverTransport {
  * far the tab is scrolled are sent at most every [stateIntervalMs]; every other change as soon as that allows.
  */
 class CastReceiver(
+    /** The channel to the phone */
     private val transport: CastReceiverTransport,
     scope: CoroutineScope,
+    /** The least time between states that only differ in how far the tab is scrolled, in milliseconds */
     private val stateIntervalMs: Long = 200,
 ) {
+    /** Backs [commands] */
     private val _commands = MutableSharedFlow<CastCommand>(extraBufferCapacity = 32)
 
     /** In order. Unknown commands (from a newer app) are left out. */
     val commands: SharedFlow<CastCommand> = _commands.asSharedFlow()
 
+    /** Backs [pendingOpen] */
     private val _pendingOpen = MutableStateFlow<CastCommand.OpenTab?>(null)
 
     /**
@@ -53,10 +61,12 @@ class CastReceiver(
      */
     val pendingOpen: StateFlow<CastCommand.OpenTab?> = _pendingOpen.asStateFlow()
 
+    /** The screen showing [open]'s tab has applied its settings; clears [pendingOpen] unless a newer one arrived */
     fun openApplied(open: CastCommand.OpenTab) {
         _pendingOpen.compareAndSet(open, null)
     }
 
+    /** What the TV shows now, as last published; null before any screen has said */
     private val latest = MutableStateFlow<CastTvMessage.State?>(null)
 
     init {
@@ -101,6 +111,7 @@ class CastReceiver(
         }
     }
 
+    /** The phone's cast session this TV's error reports are tagged with, or null */
     @Volatile var sessionId: String? = null
         private set
 
@@ -130,7 +141,9 @@ class CastReceiver(
      */
     fun screenOpened(): Screen = Screen().also { shownBy.value = it }
 
+    /** A tab screen on the TV, which may publish what it shows while it's the one opened last */
     inner class Screen internal constructor() {
+        /** Tells the phone [state] is what the TV shows, if this is the screen opened last */
         fun publish(state: CastTvMessage.State) {
             if (shownBy.value === this) latest.value = state
         }
@@ -141,9 +154,11 @@ class CastReceiver(
         }
     }
 
+    /** Asks the phone for the content of [tabId], which the TV couldn't load itself */
     suspend fun requestContent(tabId: String) {
         transport.send(CastProtocol.encode(CastTvMessage.NeedsContent(tabId)))
     }
 
+    /** This state with [CastTvMessage.State.progress] cleared, to compare states apart from scrolling */
     private fun CastTvMessage.State.withoutScroll() = copy(progress = 0f)
 }

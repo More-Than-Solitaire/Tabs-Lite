@@ -30,15 +30,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
+/** What the search results screen shows */
 data class SearchUiState(
     /** Empty when listing an artist's songs */
     val query: String = "",
+    /** The songs found so far, plus stored approved tabs of the searched types whose song is named exactly the query */
     val results: List<SongSearchResult> = emptyList(),
 
     /** Null if this search doesn't let the user choose (and the type filter isn't shown) */
     val selectedTypes: Set<TabType>? = null,
+    /** [LoadingState.Loading] while a page is being fetched, [LoadingState.Error] if the last fetch failed */
     val loadingState: LoadingState = LoadingState.Loading,
+    /** Whether every page has been fetched, so there's no point asking for more */
     val allResultsLoaded: Boolean = false,
+    /** Whether this edition has accounts */
     val accountsAvailable: Boolean = true,
 ) {
     /** Null for the app's own create screen */
@@ -47,20 +52,29 @@ data class SearchUiState(
 
 /** Without [letUserChooseTypes], every kind of tab the app can show is searched for. */
 class SearchViewModel(
+    /** What's searched for; empty when listing an artist's songs */
     private val query: String,
+    /** The artist whose songs are listed, or null for a search by query */
     private val artistId: String?,
+    /** Whether the user picks which kinds of tab to search for, saved in their settings */
     private val letUserChooseTypes: Boolean,
+    /** Runs the search and finds tabs named exactly the query */
     private val tabs: TabRepository,
+    /** Where the kinds of tab the user chose are saved */
     private val settings: SettingsRepository,
+    /** Says whether this edition has accounts */
     private val account: AccountRepository,
     /** Shown in the search bar when listing an artist's songs, since there is no query */
     artistName: String = "",
 ) : ViewModel() {
 
+    /** The results loaded so far and whether more are being fetched */
     private data class Pages(
         /** In ranked order */
         val tabs: List<Tab> = emptyList(),
+        /** [LoadingState.Loading] while a page is being fetched, [LoadingState.Error] if the last fetch failed */
         val loadingState: LoadingState = LoadingState.Loading,
+        /** Whether the search returned an empty page, so there are no more */
         val allLoaded: Boolean = false,
     )
 
@@ -70,12 +84,16 @@ class SearchViewModel(
     /** Null until the types are known */
     private var search: TabRepository.Search? = null
 
+    /** The results loaded so far, emptied when a new search starts */
     private val pages = MutableStateFlow(Pages())
 
+    /** The page being fetched, or null if none has been started */
     private var pageJob: Job? = null
 
+    /** Stored tabs whose song is named exactly the query, or none when there's no query */
     private val exactMatches = if (query.isBlank()) flowOf(emptyList()) else tabs.observeExactMatches(query, allowPending = false)
 
+    /** What the search results screen shows */
     val state: StateFlow<SearchUiState> = combine(pages, activeTypes, exactMatches) { pages, types, exactMatches ->
         val active = types ?: TabType.DEFAULT_SEARCH_TYPES
         SearchUiState(
@@ -89,6 +107,7 @@ class SearchViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query = query, accountsAvailable = account.accountsAvailable))
 
+    /** The search bar, starting with the query (or the artist's name when listing their songs) */
     val tabSearchBarViewModel = TabSearchBarViewModel(initialQuery = query.ifBlank { artistName }, tabs = tabs, scope = viewModelScope)
 
     /**
@@ -100,11 +119,13 @@ class SearchViewModel(
         loadNextPage()
     }
 
+    /** Tries again to fetch the page that failed; does nothing unless the last fetch failed */
     fun onRetry() {
         if (pages.value.loadingState !is LoadingState.Error) return
         loadNextPage()
     }
 
+    /** Fetches the next page, unless the types aren't known yet, a page is being fetched or there are no more */
     private fun loadNextPage() {
         val currentSearch = search ?: return  // the types aren't known yet
         if (pageJob?.isActive == true || pages.value.allLoaded) return
@@ -147,6 +168,7 @@ class SearchViewModel(
         viewModelScope.launch { settings.setSearchTabTypes(updated) }
     }
 
+    /** Replaces the shown results with a new search for [types] */
     private fun startSearch(types: Set<TabType>) {
         pageJob?.cancel()  // a page of the old search is no use
         search = tabs.search(query, artistId, types)
@@ -177,6 +199,7 @@ class SearchViewModel(
     }
 
     companion object {
+        /** How long a page may take before it's tried again once, then shown as timed out */
         private val PAGE_TIMEOUT = 15.seconds
     }
 }

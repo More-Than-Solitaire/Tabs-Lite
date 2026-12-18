@@ -6,6 +6,7 @@ import kotlin.math.abs
 /** [line] is a line of a staff section (one string of a staff) and [column] a character in it */
 data class StaffCursor(val line: Int, val column: Int)
 
+/** Lines after an edit, and where the cursor is then */
 data class StaffEdit(val lines: List<String>, val cursor: StaffCursor)
 
 /**
@@ -13,12 +14,15 @@ data class StaffEdit(val lines: List<String>, val cursor: StaffCursor)
  * strings: a staff has as many lines as its tuning has strings.
  */
 object TabStaff {
+    /** What an empty cell holds */
     private const val FILLER = '-'
+    /** A bar line */
     private const val BAR = '|'
 
     /** Hammer-on, pull-off, slides, bend, release, vibrato, muted */
     const val SYMBOLS = "hp/\\br~x"
 
+    /** Whether [line] is a string of a staff, and so editable as a grid */
     fun isStringLine(line: String): Boolean = TablatureTranspose.isStaffLine(line)
 
     /**
@@ -32,10 +36,13 @@ object TabStaff {
         return names.map { it.padEnd(width) }
     }
 
+    /** An empty staff for strings named [names] (see [stringNames]), [width] columns wide */
     fun emptyStaff(names: List<String>, width: Int = 24): List<String> = names.map { it + BAR + FILLER.toString().repeat(width) + BAR }
 
+    /** The first column of [line] that holds notes: just after its first bar, or 0 if it has none */
     fun firstColumn(line: String): Int = line.indexOf(BAR).let { if (it == -1) 0 else it + 1 }
 
+    /** The lines of the staff that [line] is a string of (the run of string lines around it), or just [line] if it isn't one */
     fun staffOf(lines: List<String>, line: Int): IntRange {
         if (line !in lines.indices || !isStringLine(lines[line])) return line..line
         var first = line
@@ -45,6 +52,7 @@ object TabStaff {
         return first..last
     }
 
+    /** [cursor] kept on a cell with notes: inside [lines], and between the first and last columns of its line */
     fun clamp(lines: List<String>, cursor: StaffCursor): StaffCursor {
         if (lines.isEmpty()) return StaffCursor(0, 0)
         val line = cursor.line.coerceIn(lines.indices)
@@ -59,15 +67,19 @@ object TabStaff {
      */
     fun writeFret(lines: List<String>, cursor: StaffCursor, fret: Int): StaffEdit = write(lines, cursor, fret.coerceAtLeast(0).toString())
 
+    /** Writes one of [SYMBOLS] (or any single character) at the cursor */
     fun writeSymbol(lines: List<String>, cursor: StaffCursor, symbol: Char): StaffEdit = write(lines, cursor, symbol.toString())
 
     /** Clears both digits of a two-digit fret */
     fun clear(lines: List<String>, cursor: StaffCursor): StaffEdit = write(lines, cursor, FILLER.toString())
 
+    /** Inserts an empty column at the cursor on every string of its staff */
     fun insertColumn(lines: List<String>, cursor: StaffCursor): StaffEdit = insert(lines, cursor, FILLER)
 
+    /** Inserts a bar line at the cursor on every string of its staff, and moves the cursor past it */
     fun addBar(lines: List<String>, cursor: StaffCursor): StaffEdit = insert(lines, cursor, BAR).let { it.copy(cursor = it.cursor.copy(column = it.cursor.column + 1)) }
 
+    /** Removes the column at the cursor from every string of its staff, unless it's the line's only column */
     fun deleteColumn(lines: List<String>, cursor: StaffCursor): StaffEdit {
         val at = clamp(lines, cursor)
         val staff = staffOf(lines, at.line)
@@ -99,11 +111,13 @@ object TabStaff {
         return StaffEdit(lines, clamp(lines, target))
     }
 
+    /** The last column that holds notes: before the closing bar, if the line has one */
     private fun lastColumn(line: String): Int {
         val trimmed = line.trimEnd()
         return if (trimmed.endsWith(BAR) && trimmed.length - 1 >= firstColumn(line)) trimmed.length - 2 else trimmed.length - 1
     }
 
+    /** Inserts [c] at the cursor on every string of its staff */
     private fun insert(lines: List<String>, cursor: StaffCursor, c: Char): StaffEdit {
         val at = clamp(lines, cursor).let { if (cursor.column > it.column) it.copy(column = cursor.column) else it }
         val staff = staffOf(lines, at.line)
@@ -113,6 +127,7 @@ object TabStaff {
         return StaffEdit(newLines, at)
     }
 
+    /** Writes [value] at the cursor, one character per cell, making room on every string when it needs it */
     private fun write(lines: List<String>, cursor: StaffCursor, value: String): StaffEdit {
         if (lines.isEmpty()) return StaffEdit(lines, StaffCursor(0, 0))
         var current = lines

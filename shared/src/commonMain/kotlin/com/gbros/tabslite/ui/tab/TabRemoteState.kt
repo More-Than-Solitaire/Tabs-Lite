@@ -4,6 +4,7 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.cast.CastTvMessage
 import com.gbros.tabslite.ui.common.Message
 
+/** What the TV tells the phone remote about this screen, with [progress] as from [scrollProgress] */
 fun TabUiState.toCastState(progress: Float): CastTvMessage.State = CastTvMessage.State(
     tabId = tab?.tabId,
     title = tab?.songName,
@@ -31,5 +32,6 @@ fun scrollProgress(firstVisibleIndex: Int, lastVisibleIndex: Int, totalItems: In
     return (firstVisibleIndex / lastStart).coerceIn(0f, 1f)
 }
 
+/** The index of the item to scroll to for [progress] (0 to 1) through [totalItems], the reverse of [scrollProgress] */
 fun itemForProgress(progress: Float, totalItems: Int): Int =
     if (totalItems <= 1) 0 else (progress.coerceIn(0f, 1f) * (totalItems - 1) + 0.5f).toInt().coerceIn(0, totalItems - 1)

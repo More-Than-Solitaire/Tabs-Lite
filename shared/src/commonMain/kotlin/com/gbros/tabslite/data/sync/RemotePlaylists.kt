@@ -8,9 +8,13 @@ import kotlin.uuid.Uuid
  * The web app has the same logic in `web/src/model/remotePlaylists.ts`, so keep them in step.
  */
 object RemotePlaylists {
+    /** The collection of synced playlist documents */
     const val COLLECTION = "playlists"
+    /** The collection of user documents, which hold [FAVORITES_ID_FIELD] */
     const val USERS_COLLECTION = "users"
+    /** The field of `users/{uid}` holding the document ID of the account's Favorites */
     const val FAVORITES_ID_FIELD = "favoritesPlaylistId"
+    /** The field of a playlist document holding its owner's uid */
     const val OWNER_FIELD = "ownerUid"
 
     /**
@@ -19,25 +23,35 @@ object RemotePlaylists {
      */
     const val MAX_PLAYLISTS = 1000
 
+    /** The field saying who can open a playlist: [PRIVATE] or [LINK] */
     const val VISIBILITY_FIELD = "visibility"
+    /** The field holding a playlist document's update time, which this app's merges set to the server's time */
     const val UPDATED_AT_FIELD = "updatedAt"
+    /** The field that's true on the tombstone of a deleted playlist */
     const val DELETED_FIELD = "deleted"
+    /** The field holding a playlist's title */
     private const val TITLE_FIELD = "title"
+    /** The field holding a playlist's description */
     private const val DESCRIPTION_FIELD = "description"
+    /** The field holding a playlist's entries */
     private const val ENTRIES_FIELD = "entries"
 
     /** A playlist without a visibility is private too. */
     const val PRIVATE = "private"
 
+    /** Anyone with the link can open the playlist */
     const val LINK = "link"
 
+    /** The shape of a playlist ID: 32 lowercase hex characters */
     private val ID_PATTERN = Regex("[0-9a-f]{32}")
 
+    /** Whether a playlist document is the tombstone of a deleted playlist */
     fun isDeleted(fields: Map<String, Any?>): Boolean = fields[DELETED_FIELD] == true
 
     /** 32 lowercase hex characters, the only shape the rules accept */
     fun newId(): String = Uuid.random().toHexString()
 
+    /** Whether [id] has the shape of a playlist ID */
     fun isId(id: String): Boolean = ID_PATTERN.matches(id)
 
     /**
@@ -55,8 +69,10 @@ object RemotePlaylists {
 
     /** Sync IDs on the device and document IDs in the account are the same except for Favorites. */
     data class Ids(val favoritesId: String) {
+        /** The account's document ID for the device's sync ID [syncId] */
         fun toRemote(syncId: String): String = if (syncId == PlaylistSync.FAVORITES_SYNC_ID) favoritesId else syncId
 
+        /** The device's sync ID for the account's document ID [documentId] */
         fun toLocal(documentId: String): String = if (documentId == favoritesId) PlaylistSync.FAVORITES_SYNC_ID else documentId
     }
 
@@ -131,6 +147,7 @@ object RemotePlaylists {
         return SharedPlaylist.Snapshot(fields[TITLE_FIELD] as? String ?: "", fields[DESCRIPTION_FIELD] as? String ?: "", entries, isMember = isMember && fields[VISIBILITY_FIELD] != LINK)
     }
 
+    /** Each entry's tab ID and its fields; items that aren't maps or have no text `tabId` are left out */
     private fun entriesOf(fields: Map<String, Any?>): List<Pair<String, Map<*, *>>> =
         (fields[ENTRIES_FIELD] as? List<*>).orEmpty().mapNotNull { item ->
             val entry = item as? Map<*, *> ?: return@mapNotNull null

@@ -14,7 +14,9 @@ import kotlin.test.assertTrue
 
 /** Ported from `web/test/sharing.test.ts`; keep the two in step */
 class SharingRulesTest {
+    /** One day, in ms */
     private val day = 24 * 60 * 60 * 1000L
+    /** A fixed current time, in epoch ms */
     private val now = 1_800_000_000_000L
 
     @Test
@@ -51,6 +53,7 @@ class SharingRulesTest {
         assertFalse(SharingRules.isSecret("a".repeat(42) + "+"))
     }
 
+    /** A fixed invite secret for the invite link tests */
     private val secret = SharingRules.newSecret(ByteArray(32) { 7 })
 
     @Test
@@ -142,6 +145,7 @@ class SharingRulesTest {
         assertFalse(SharingRules.isMember(mapOf("members" to listOf("b")), null))
     }
 
+    /** A tab with the given ID, status, readers, shared-via playlists and author; by default a private tab only its author `owner` reads */
     private fun tab(
         id: String = "t",
         status: String = Tab.STATUS_PRIVATE,

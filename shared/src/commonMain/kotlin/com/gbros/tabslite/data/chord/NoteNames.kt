@@ -2,8 +2,11 @@ package com.gbros.tabslite.data.chord
 
 /** Pitch classes are semitones above C. */
 internal object NoteNames {
+    /** The pitch class of each natural note letter, uppercase only */
     val NATURAL_PITCH_CLASSES = mapOf('C' to 0, 'D' to 2, 'E' to 4, 'F' to 5, 'G' to 7, 'A' to 9, 'B' to 11)
+    /** Each pitch class's name, with sharps for the black keys */
     private val SHARP_NAMES = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+    /** Each pitch class's name, with flats for the black keys */
     private val FLAT_NAMES = listOf("C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B")
 
     /** Whether [pitchClass] is a black key, which has a sharp name and a flat one */

@@ -8,6 +8,7 @@ import kotlin.test.Test
 
 /** Chord markers cached by app versions that used the chrynan chords library (written by Gson) must still read; the fixtures are what they stored */
 class ConvertersChordMarkerTest {
+    /** The [Converters] under test */
     private val converters = Converters()
 
     @Test

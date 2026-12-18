@@ -9,37 +9,60 @@ import com.gbros.tabslite.data.Converters
 /** Tabs found in search results are stored without their [content], which is downloaded when the tab is opened. */
 @Entity(tableName = "tabs")
 data class Tab(
+    /** The tab's ID; ones from ultimate-guitar.com start with [UG_ID_PREFIX] */
     @PrimaryKey @ColumnInfo(name = "id") val tabId: String,
+    /** The ID of the song this is a version of */
     @ColumnInfo(name = "song_id") val songId: String = "",
+    /** The song's name */
     @ColumnInfo(name = "song_name") val songName: String = "",
+    /** The song's genre, as text */
     @ColumnInfo(name = "song_genre") val songGenre: String = "",
 
     /** The author of the original song (not the person who wrote up these chords, that's [contributorUserName]) */
     @ColumnInfo(name = "artist_name") val artistName: String = "",
+    /** The ID of the song's artist */
     @ColumnInfo(name = "artist_id") val artistId: String = "",
+    /** The tab's kind as the servers name it, which [tabType] reads */
     @ColumnInfo(name = "type") val type: String = "",
+    /** Shown after the version's number in a song's list of versions, when it isn't blank */
     @ColumnInfo(name = "part") val part: String = "",
+    /** The version's number, shown as its title in a song's list of versions */
     @ColumnInfo(name = "version") val version: Int = 0,
+    /** How many ratings [rating] averages */
     @ColumnInfo(name = "votes") val votes: Int = 0,
+    /** The average star rating, as the server sent it */
     @ColumnInfo(name = "rating") val rating: Double = 0.0,
+    /** The tab's date; a tab created in the app gets its creation time, in epoch milliseconds */
     @ColumnInfo(name = "date") val date: Long = 0,
+    /** The tab's status, such as [STATUS_APPROVED] */
     @ColumnInfo(name = "status") val status: String = "",
+    /** The backend's `tab_access_type`, kept as it's sent */
     @ColumnInfo(name = "tab_access_type") val tabAccessType: String = "public",
 
     /** The key of the song (e.g. 'Am') */
     @ColumnInfo(name = "tonality_name") val tonalityName: String = "",
+    /** The description the author wrote for this version */
     @ColumnInfo(name = "version_description") val versionDescription: String = "",
+    /** Whether the backend's `verified` field is 1 */
     @ColumnInfo(name = "verified") val isVerified: Boolean = false,
+    /** The backend's `is_tab_ml` flag, kept as it's sent */
     @ColumnInfo(name = "is_tab_ml") val isTabMl: Boolean = false,
+    /** How many versions the song has, as last fetched (a search counts only those on its page), so it can be out of date */
     @ColumnInfo(name = "versions_count") val versionsCount: Int = 1,
+    /** Kept for its database column; tabs the app downloads leave it empty */
     @ColumnInfo(name = "recommended") val recommended: ArrayList<String> = ArrayList(0),
+    /** The tab's difficulty, normally a [TabDifficulty] name; can be blank */
     @ColumnInfo(name = "difficulty") val difficulty: String = TabDifficulty.novice.name,
+    /** The tuning's notes (`E A D G B E` for standard); blank when they aren't known ([hasUnknownDetails]) */
     @ColumnInfo(name = "tuning") val tuning: String = TabTuning.Standard.notes,
+    /** The fret the capo goes on, 0 for none */
     @ColumnInfo(name = "capo") val capo: Int = 0,
+    /** The uid of the chord sheet's author, or "0" when it has no signed-in author */
     @ColumnInfo(name = "contributor_user_id") val contributorUserId: String = "0",
 
     /** The author of the chord sheet (not the author of the song, that's [artistName]) */
     @ColumnInfo(name = "contributor_user_name") val contributorUserName: String = "Unregistered",
+    /** The tab's text in the app's markup ([TabMarkupSyntax]); empty until it's downloaded */
     @ColumnInfo(name = "content") val content: String = "",
 
     /**
@@ -56,6 +79,7 @@ data class Tab(
     /** Only its [readers] can see it: it's never in search, and can't go in a playlist shared with a link */
     val isPrivate: Boolean get() = status == STATUS_PRIVATE
 
+    /** Whether more than one person is in [readers], so it's shared beyond its author */
     val isSharedWithOthers: Boolean get() = readers.size > 1
 
     /**
@@ -64,6 +88,7 @@ data class Tab(
      */
     val hasUnknownDetails: Boolean get() = tuning.isBlank()
 
+    /** Whether the user with [uid] wrote this tab; false for a null [uid] */
     fun isWrittenBy(uid: String?): Boolean = uid != null && contributorUserId == uid
 
     /** Approved tabs only change through a suggested fix. */
@@ -94,6 +119,7 @@ data class Tab(
         /** The start of the IDs of tabs, songs and artists from ultimate-guitar.com, whose own IDs are plain numbers */
         const val UG_ID_PREFIX = "7567-"
 
+        /** The ID that the tab, song or artist with ultimate-guitar.com's [number] has here */
         fun ugId(number: Int): String = "$UG_ID_PREFIX$number"
 
         /** The status of a tab a moderator approved, which search and song pages list */
@@ -108,12 +134,15 @@ data class Tab(
         /** The status of a tab taken down for legal reasons, which only its signed-in author can see */
         const val STATUS_TAKEDOWN = "takedown"
 
+        /** Writes the list columns for [toBindArgs] */
         private val converters = Converters()
     }
 }
 
 /** [transpose] is null if none is saved */
 data class TabWithTranspose(
+    /** The tab */
     @Embedded val tab: Tab,
+    /** The saved transposition, or null if none is saved */
     @ColumnInfo(name = "transpose") val transpose: Int?,
 )

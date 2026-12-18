@@ -8,6 +8,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gbros.tabslite.utilities.TAG
 import java.io.File
 
+/** Copies what's saved in the app's database into another (in-memory) one, for when storage is too full to open it normally */
 internal object SavedDataCopy {
     /**
      * Tabs that aren't in a playlist are left out, since they're only a cache; so are sync state
@@ -59,6 +60,7 @@ internal object SavedDataCopy {
         }
     }
 
+    /** Copies [table]'s rows that match [filter] (all if null), in the columns both sides have; returns how many */
     private fun copyTable(source: SQLiteDatabase, destination: SupportSQLiteDatabase, table: String, filter: String?): Int {
         val sourceColumns = columns(source.rawQuery("PRAGMA table_info(`$table`)", null))
         val destinationColumns = columns(destination.query("PRAGMA table_info(`$table`)"))
@@ -87,6 +89,7 @@ internal object SavedDataCopy {
         return rows
     }
 
+    /** The column names in a `PRAGMA table_info` result, which it closes */
     private fun columns(tableInfo: Cursor): List<String> = tableInfo.use { cursor ->
         val name = cursor.getColumnIndexOrThrow("name")
         buildList { while (cursor.moveToNext()) add(cursor.getString(name)) }

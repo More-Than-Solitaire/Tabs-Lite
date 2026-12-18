@@ -22,23 +22,35 @@ object SharingRules {
     /** The most people a private tab can be shared with, counting its author */
     const val MAX_READERS = 50
 
+    /** The most people a playlist can be shared with, as the rules allow */
     const val MAX_MEMBERS = 50
 
+    /** The most playlists a private tab can be shared through, as the rules allow */
     const val MAX_SHARED_VIA = 20
 
+    /** The longest name someone can show the owner when they join, as the rules allow */
     const val MAX_NAME_LENGTH = 100
 
+    /** The field of `tabs/{id}` that lists who can read a private tab */
     const val READERS_FIELD = "readers"
+    /** The field of `playlists/{id}` that lists who a playlist is shared with */
     const val MEMBERS_FIELD = "members"
+    /** The field of `tabs/{id}` that lists the playlists a private tab is shared through */
     const val SHARED_VIA_FIELD = "shared_via"
 
+    /** The subcollection of a tab or playlist holding its invites */
     const val INVITES_COLLECTION = "invites"
+    /** The subcollection of a tab or playlist recording how each person got in */
     const val ACCESS_COLLECTION = "access"
 
 
+    /** How many random bytes an invite secret has */
     private const val SECRET_BYTES = 32
+    /** The shape of an invite secret: 32 bytes as base64url without padding */
     private val SECRET_PATTERN = Regex("[A-Za-z0-9_-]{43}")
+    /** A tab or playlist link with a query, on any origin: groups are the path's first part, the ID and the query */
     private val LINK_PATTERN = Regex("^[a-z]+://[^/?#]+/(tab|playlist)/([^/?#]+)/?\\?([^#]*)(#.*)?$")
+    /** Runs of whitespace, which names have collapsed to one space */
     private val WHITESPACE = Regex("\\s+")
 
     /** [path] is the first part of its link's path */
@@ -47,9 +59,11 @@ object SharingRules {
         Playlist("playlist"),
     }
 
+    /** A new invite secret: [bytes] (by default 32 random ones) as base64url without padding */
     fun newSecret(bytes: ByteArray = secureRandomBytes(SECRET_BYTES)): String =
         Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(bytes)
 
+    /** Whether [text] has the shape of an invite secret */
     fun isSecret(text: String): Boolean = SECRET_PATTERN.matches(text)
 
     /**
@@ -61,8 +75,10 @@ object SharingRules {
     /** Epoch milliseconds */
     fun inviteExpiry(nowMs: Long): Long = nowMs + INVITE_LIFETIME.inWholeMilliseconds - EXPIRY_MARGIN.inWholeMilliseconds
 
+    /** The link that opens [target] [id] with the invite [secret] */
     fun inviteLink(target: Target, id: String, secret: String): String = "$TABSLITE_ORIGIN/${target.path}/${encode(id)}?invite=${encode(secret)}"
 
+    /** The invite in a tab or playlist link */
     data class InviteLink(val target: Target, val id: String, val secret: String)
 
     /** Null if it isn't one. Any origin, so local builds work too. */
@@ -83,6 +99,7 @@ object SharingRules {
     /** [by] is the uid of whoever made it; [expiresAtMs] is epoch milliseconds */
     data class Invite(val by: String, val expiresAtMs: Long)
 
+    /** The invite made by [by] at [nowMs] (epoch milliseconds) */
     fun newInvite(by: String, nowMs: Long): Invite = Invite(by, inviteExpiry(nowMs))
 
     /** Expects `expiresAt` in epoch milliseconds */
@@ -92,27 +109,37 @@ object SharingRules {
         return Invite(by, expiresAt)
     }
 
+    /** Whether an invite can still be used to join */
     sealed interface InviteCheck {
+        /** The invite works; [by] is the uid of whoever made it */
         data class Live(val by: String) : InviteCheck
+        /** The invite has expired */
         data object Expired : InviteCheck
+        /** There's no such invite */
         data object Missing : InviteCheck
     }
 
+    /** Whether [invite] (null if there's no such invite) can still be used to join at [nowMs] */
     fun checkInvite(invite: Invite?, nowMs: Long): InviteCheck = when {
         invite == null -> InviteCheck.Missing
         invite.expiresAtMs > nowMs -> InviteCheck.Live(invite.by)
         else -> InviteCheck.Expired
     }
 
+    /** [name] tidied: trimmed, with single spaces, at most [MAX_NAME_LENGTH] characters */
     fun normalizeName(name: String): String = name.trim().replace(WHITESPACE, " ").take(MAX_NAME_LENGTH).trim()
 
+    /** Whether [name] can be used to join: it isn't blank */
     fun isValidName(name: String): Boolean = normalizeName(name).isNotEmpty()
 
+    /** The name to suggest when joining: the account's display name, tidied, or empty if it has none */
     fun suggestedName(displayName: String?): String = normalizeName(displayName.orEmpty())
 
     /** [Playlist] is only for a tab, through the playlist that shares it */
     sealed interface Via {
+        /** Joining with the invite [secret], made by [invitedBy] */
         data class Invite(val secret: String, val invitedBy: String) : Via
+        /** Joining a tab through the shared playlist [playlistId] */
         data class Playlist(val playlistId: String) : Via
     }
 
@@ -158,8 +185,10 @@ object SharingRules {
     fun tabsToJoin(tabIds: List<String>, loaded: Set<String>, alreadyTried: Set<String> = emptySet()): List<String> =
         tabIds.distinct().filter { it !in loaded && it !in alreadyTried }
 
+    /** The uids in a `members` or `readers` field value; empty if it isn't a list */
     fun uidsOf(value: Any?): List<String> = (value as? List<*>).orEmpty().filterIsInstance<String>()
 
+    /** Whether a playlist document's `members` isn't empty */
     fun hasMembers(fields: Map<String, Any?>?): Boolean = uidsOf(fields?.get(MEMBERS_FIELD)).isNotEmpty()
 
     /** False for a deleted playlist */
@@ -172,6 +201,7 @@ object SharingRules {
         return hasMembers(fields) || (invitedUntilMs ?: 0L) > nowMs
     }
 
+    /** [text] percent-encoded as UTF-8, leaving only ASCII letters, digits and `-_.~` as they are */
     private fun encode(text: String): String = buildString {
         for (byte in text.encodeToByteArray()) {
             val c = byte.toInt().toChar()
@@ -179,6 +209,7 @@ object SharingRules {
         }
     }
 
+    /** [text] with its percent-escapes decoded as UTF-8; a `%` that doesn't start an escape stays as it is */
     private fun decode(text: String): String {
         if ('%' !in text) return text
         val bytes = mutableListOf<Byte>()

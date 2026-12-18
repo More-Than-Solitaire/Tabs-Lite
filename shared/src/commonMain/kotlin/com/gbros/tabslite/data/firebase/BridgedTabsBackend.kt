@@ -32,8 +32,11 @@ import kotlin.time.Clock
  * queries and writes (the backend's rules compatibility test replays every client's calls).
  */
 class BridgedTabsBackend(
+    /** Runs the Firestore reads and writes */
     private val firestore: FirestoreBridge,
+    /** Calls the Cloud Functions */
     private val functions: FunctionsBridge,
+    /** The signed-in account's uid, or null if nobody is signed in */
     private val signedInUid: () -> String?,
 ) : TabsBackend {
 
@@ -223,8 +226,10 @@ class BridgedTabsBackend(
         throw ex
     }
 
+    /** The `id` fields of these tab documents */
     private fun List<FirestoreDocument>.tabIds(): Set<String> = mapNotNull { it.fields["id"] as? String }.toSet()
 
+    /** The approved and pending tabs among [tabIds], which anyone can read */
     private suspend fun fetchPublicTabs(tabIds: List<String>): List<FirestoreDocument> = serverDocuments(
         FirestoreQuery(
             TABS,
@@ -286,6 +291,7 @@ class BridgedTabsBackend(
         return fetchReadableTabsSeparately(tabIds, uid)
     }
 
+    /** [fetchReadableTabs] as two queries, public tabs then the private ones still missing; if the second fails, only the public ones */
     private suspend fun fetchReadableTabsSeparately(tabIds: List<String>, uid: String): List<FirestoreDocument> {
         val public = fetchPublicTabs(tabIds)
         val missing = tabIds - public.tabIds()
@@ -378,6 +384,7 @@ class BridgedTabsBackend(
         "by song name",
     )
 
+    /** The tabs [query] finds, leaving out ones that can't be parsed or have blank content; throws [TabFetchException] if the query fails */
     private suspend fun fetchTabsWithContent(query: FirestoreQuery, what: String): List<Tab> {
         val documents = try {
             firestore.get(query).documents
@@ -404,6 +411,7 @@ class BridgedTabsBackend(
         return (firestore.get("ratings/$uid/tabs/$tabId")?.fields?.get("stars") as? Number)?.toInt()
     }
 
+    /** The path of the signed-in user's note on [tabId]; throws [IllegalStateException] if nobody is signed in */
     private fun myNotePath(tabId: String): String {
         val uid = signedInUid() ?: throw IllegalStateException("Sign in to write notes")
         return "notes/$uid/tabs/$tabId"
@@ -424,6 +432,7 @@ class BridgedTabsBackend(
         }
     }
 
+    /** The path of the signed-in user's suggested fix to [tabId]; throws [IllegalStateException] if nobody is signed in */
     private fun myEditPath(tabId: String): String = "$TABS/$tabId/edits/${signedInUidForSubmitting()}"
 
     override suspend fun submitTabEdit(edit: TabEditRequestType) {
@@ -458,10 +467,13 @@ class BridgedTabsBackend(
         )
     }
 
+    /** The path of [tabId]'s invite with [secret] */
     private fun tabInvite(tabId: String, secret: String) = "$TABS/$tabId/${SharingRules.INVITES_COLLECTION}/$secret"
 
+    /** The path of [tabId]'s collection of access records */
     private fun tabAccess(tabId: String) = "$TABS/$tabId/${SharingRules.ACCESS_COLLECTION}"
 
+    /** The path of [tabId]'s collection of invites */
     private fun tabInvites(tabId: String) = "$TABS/$tabId/${SharingRules.INVITES_COLLECTION}"
 
     /** Batches of [DELETE_BATCH_SIZE] to stay under the rules' limit on document reads */
@@ -549,11 +561,15 @@ class BridgedTabsBackend(
     private fun signedInUidForSubmitting(): String =
         signedInUid() ?: throw IllegalStateException("Sign in to submit songs, tabs and edits")
 
+    /** The text field [name], or empty if it's missing or not text */
     private fun Map<String, Any?>.string(name: String): String = this[name] as? String ?: ""
 
     internal companion object {
+        /** The tabs collection */
         const val TABS = "tabs"
+        /** The songs collection */
         const val SONGS = "songs"
+        /** The artists collection */
         const val ARTISTS = "artists"
 
         /** Firestore rejects 'in' queries with more than 30 comparison values */
@@ -565,6 +581,7 @@ class BridgedTabsBackend(
         /** As the website's `cancelInvites` */
         const val INVITES_PER_QUERY = 100
 
+        /** Invites that haven't expired by [nowMs], in epoch milliseconds */
         fun liveInvites(nowMs: Long): FirestoreFilter = FirestoreFilter.GreaterThan("expiresAt", FirestoreFieldValue.Timestamp(nowMs))
 
         /** The rules make each access record have a `joinedAt` time, so this filters nothing out, but every query has a where clause */
@@ -573,11 +590,13 @@ class BridgedTabsBackend(
         /** Expired or not: the rules make each invite have an `expiresAt` time */
         val ALL_INVITES: FirestoreFilter = FirestoreFilter.GreaterThan("expiresAt", FirestoreFieldValue.Timestamp(0))
 
+        /** The statuses of tabs anyone can read */
         val PUBLIC_STATUSES = listOf(Tab.STATUS_APPROVED, Tab.STATUS_PENDING)
 
         /** Two disjunctions per tab (approved or pending) when nobody is signed in; Firestore allows 30 */
         const val SIGNED_OUT_TABS_PER_QUERY = 15
 
+        /** The fields written for a new `songs` document */
         fun songFields(song: SongRequestType): Map<String, Any?> = with(song) {
             mapOf(
                 "song_id" to song_id,

@@ -4,7 +4,9 @@ import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 
+/** Why inviting someone, or joining with an invite, didn't happen, so the screen can say so */
 enum class SharingProblem {
+    /** Nobody is signed in */
     SignInNeeded,
 
     /** Creating invites needs Tabs Lite Pro */
@@ -16,12 +18,14 @@ enum class SharingProblem {
     /** A playlist shared with a link can't also be shared with people */
     SharedWithLink,
 
+    /** The invite has expired */
     InviteExpired,
 
     /** Deleted, the link is wrong, or what it opens can't be joined any more */
     InviteNotWorking,
 }
 
+/** Inviting someone or joining with an invite didn't happen, for the reason [problem] */
 class SharingException(val problem: SharingProblem, message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
@@ -50,4 +54,5 @@ internal suspend fun <T> withQueuedWriteTimeout(write: suspend () -> T): T = try
     throw WriteQueuedException("The server didn't confirm the write in time; it's sent once the device is back online", ex)
 }
 
+/** How long a write waits for the server to answer before giving up, in milliseconds */
 internal const val SERVER_WRITE_TIMEOUT_MS = 15_000L

@@ -13,9 +13,12 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
+/** Tests of [PitchDetector] */
 class PitchDetectorTest {
+    /** Sample rate of the synthesized audio, in Hz */
     private val sampleRate = 48000
 
+    /** [size] samples of a sine wave at [hz] */
     private fun sine(hz: Double, size: Int, amplitude: Double = 0.5): FloatArray =
         FloatArray(size) { (amplitude * sin(2 * PI * hz * it / sampleRate)).toFloat() }
 
@@ -32,8 +35,10 @@ class PitchDetectorTest {
         }
     }
 
+    /** How far [detected] is from [expected], in cents either way */
     private fun centsOff(detected: Double, expected: Double) = abs(1200 * kotlin.math.log2(detected / expected))
 
+    /** Asserts that a [PitchDetector] with [windowSize] finds a pitch within [toleranceCents] of [expectedHz] in [samples] */
     private fun assertDetects(expectedHz: Double, samples: FloatArray, windowSize: Int, toleranceCents: Double = 1.0) {
         val result = PitchDetector(sampleRate, windowSize).detect(samples)
         assertNotNull(result, "No pitch detected for $expectedHz Hz")

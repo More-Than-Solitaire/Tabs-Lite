@@ -9,8 +9,10 @@ import kotlin.concurrent.Volatile
 // Opened without a SQLiteDriver, so Room keeps using the framework's SQLiteOpenHelper on the same
 // file as before the shared module, and copySavedData can use the open helper directly.
 
+/** The database [getInstance] opened, or null before it first runs */
 @Volatile private var instance: AppDatabase? = null
 
+/** The app's database, saved in the app's databases folder as [DATABASE_NAME]; one per process */
 fun AppDatabase.Companion.getInstance(context: Context): AppDatabase {
     return instance ?: synchronized(AppDatabase::class) {
         instance ?: Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME)

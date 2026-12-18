@@ -4,39 +4,54 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
+/** One stored value by name: a user setting (read through [Settings], saved through [SettingsRepository]) or something this install remembers */
 @Entity(tableName = "preferences")
 data class Preference(
+    /** One of the names in the companion object */
     @PrimaryKey @ColumnInfo(name = "name") val name: String,
+    /** The value as text (e.g. "true" or an enum constant's name) */
     @ColumnInfo(name = "value") val value: String = "",
 ) {
     companion object {
+        /** Stores [Settings.favoritesSort] */
         const val FAVORITES_SORT: String = "FAVORITES_SORT"
+        /** Stores [Settings.popularSort] */
         const val POPULAR_SORT: String = "POPULAR_SORT"
+        /** Stores [Settings.playlistSort] */
         const val PLAYLIST_SORT: String = "PLAYLIST_SORT"
 
         /** The autoscroll speed slider's position, from 0 to 1 (not a delay, despite the name) */
         const val AUTOSCROLL_DELAY: String = "AUTOSCROLL_DELAY"
 
+        /** Stores [Settings.instrument] */
         const val INSTRUMENT: String = "INSTRUMENT"
+        /** Stores [Settings.useFlats] */
         const val USE_FLATS: String = "USE_FLATS"
+        /** Stores [Settings.chordNotation] */
         const val CHORD_NOTATION: String = "CHORD_NOTATION"
+        /** Stores [Settings.appTheme] */
         const val APP_THEME: String = "APP_THEME"
 
         /** In portrait */
         const val PIN_CHORDS: String = "PIN_CHORDS"
 
+        /** Stores [Settings.pinChordsInLandscape] */
         const val PIN_CHORDS_LANDSCAPE: String = "PIN_CHORDS_LANDSCAPE"
 
         /** Missing until the user chooses */
         const val PINNED_CHORD_COLUMNS: String = "PINNED_CHORD_COLUMNS"
 
+        /** Stores [Settings.fontStyle] */
         const val FONT_STYLE: String = "FONT_STYLE"
+        /** Stores [Settings.pageTurnerMode] */
         const val PAGE_TURNER_MODE: String = "PAGE_TURNER_MODE"
+        /** Stores [Settings.autoscrollMode] */
         const val AUTOSCROLL_MODE: String = "AUTOSCROLL_MODE"
 
         /** 0 to 1 */
         const val AUTOSCROLL_BUTTON_OPACITY: String = "AUTOSCROLL_BUTTON_OPACITY"
 
+        /** Stores [Settings.autoscrollHideSystemBars] */
         const val AUTOSCROLL_HIDE_SYSTEM_BARS: String = "AUTOSCROLL_HIDE_SYSTEM_BARS"
 
         /**
@@ -60,12 +75,15 @@ data class Preference(
         /** A UTC day (`2026-12-31`). Not a user setting, so it isn't in [Settings]. */
         const val LAST_ACTIVE_REPORT_DAY: String = "LAST_ACTIVE_REPORT_DAY"
 
+        /** Stores [Settings.tunerTuningId] */
         const val TUNER_TUNING_ID: String = "TUNER_TUNING_ID"
+        /** Stores [Settings.tunerMode] */
         const val TUNER_MODE: String = "TUNER_MODE"
 
         /** In Hz */
         const val TUNER_A4: String = "TUNER_A4"
 
+        /** Stores [Settings.tunerHaptics] */
         const val TUNER_HAPTICS: String = "TUNER_HAPTICS"
 
         /** A JSON list of [com.gbros.tabslite.data.tuner.StoredCustomTuning] */
@@ -89,6 +107,7 @@ data class Preference(
          */
         const val CHORD_TUNINGS: String = "CHORD_TUNINGS"
 
+        /** Stores [Settings.importTabFormatsDismissed] */
         const val IMPORT_TAB_FORMATS_DISMISSED: String = "IMPORT_TAB_FORMATS_DISMISSED"
 
         /**

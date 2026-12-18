@@ -17,9 +17,12 @@ import com.gbros.tabslite.utilities.TAG
  */
 @Entity(tableName = "playlist_entry")
 data class PlaylistEntry(
+    /** Local row ID of this entry */
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "entry_id") val entryId: Int = 0,
 
+    /** The [Playlist.playlistId] of the playlist this entry is in */
     @ColumnInfo(name = "playlist_id") val playlistId: Int,
+    /** The [Tab.tabId] of the tab this entry holds; the tab may not be stored yet */
     @ColumnInfo(name = "tab_id") val tabId: String,
 
     /** Null for the last entry */
@@ -37,6 +40,7 @@ data class PlaylistEntry(
     /** In [COLUMNS] order, for writing entries with raw SQL ([com.gbros.tabslite.data.AppDatabase.replaceTopTabs]) */
     fun toBindArgs(): List<Any?> = listOf(entryId, playlistId, tabId, nextEntryId, prevEntryId, dateAdded, transpose)
 
+    /** What a synced playlist keeps of this entry */
     fun toSyncEntry() = PlaylistSync.Entry(tabId, transpose, dateAdded)
 
     companion object {
@@ -97,21 +101,28 @@ data class PlaylistEntry(
             return sorted
         }
 
+        /** The entries in playlist order, as the other [sortLinkedList] */
         fun sortLinkedList(entries: List<PlaylistEntry>): List<PlaylistEntry> = sortLinkedList(entries) { it }
     }
 }
 
+/** A playlist entry with its stored tab */
 data class PlaylistTab(
+    /** The entry's tab */
     @Embedded val tab: Tab,
+    /** The playlist entry */
     @Embedded val entry: PlaylistEntry,
 )
 
 /** [tab] is null if the tab isn't stored yet */
 data class PlaylistEntryWithTab(
+    /** The playlist entry */
     @Embedded val entry: PlaylistEntry,
+    /** The entry's tab, or null if it isn't stored yet */
     @Relation(parentColumn = "tab_id", entityColumn = "id") val tab: Tab?,
 )
 
+/** Thrown by [PlaylistEntry.sortLinkedList] when a playlist's links don't form one consistent list */
 class BrokenLinkedListException(
     message: String,
     /** The best order that could be found */
@@ -120,7 +131,10 @@ class BrokenLinkedListException(
 
 /** [entryId] and [playlistId] are null if the tab isn't in a playlist */
 data class TabSuggestion(
+    /** The suggested tab */
     @Embedded val tab: Tab,
+    /** An entry holding this tab, or null if the tab isn't in a playlist */
     @ColumnInfo(name = "entry_id") val entryId: Int?,
+    /** The playlist of [entryId], or null if the tab isn't in a playlist */
     @ColumnInfo(name = "playlist_id") val playlistId: Int?,
 )

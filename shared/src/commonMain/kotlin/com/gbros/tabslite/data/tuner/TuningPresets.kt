@@ -2,8 +2,10 @@ package com.gbros.tabslite.data.tuner
 
 /** Strings are MIDI note numbers (E2 = 40, A4 = 69). */
 object TuningPresets {
+    /** Standard tuning for 6-string guitar, which the tuner falls back to */
     val GUITAR_STANDARD = Tuning("guitar_standard", TunerInstrument.Guitar, listOf(40, 45, 50, 55, 59, 64), isPlus = false, name = TuningName.Standard)
 
+    /** Every built-in tuning, grouped by instrument */
     val all: List<Tuning> = listOf(
         GUITAR_STANDARD,
         Tuning("guitar_drop_d", TunerInstrument.Guitar, listOf(38, 45, 50, 55, 59, 64), isPlus = false, name = TuningName.DropD),
@@ -54,13 +56,22 @@ object TuningPresets {
     /** The first one is that instrument's standard tuning. */
     fun forInstrument(instrument: TunerInstrument): List<Tuning> = all.filter { it.instrument == instrument }
 
+    /** The built-in tuning with [id], or null if there's none */
     fun byId(id: String?): Tuning? = all.firstOrNull { it.id == id }
 
+    /**
+     * The tuning the tuner uses: the saved one (built-in or custom) if the user can use it, or else its
+     * [freeFallback]; 6-string guitar standard if the saved one isn't found
+     */
     fun current(savedId: String?, customTunings: List<Tuning>, isPlus: Boolean): Tuning {
         val saved = byId(savedId) ?: customTunings.firstOrNull { it.id == savedId } ?: GUITAR_STANDARD
         return if (saved.isAvailable(isPlus)) saved else freeFallback(saved)
     }
 
+    /**
+     * The tuning to use when [selected] needs Pro but the user doesn't have it: the first free tuning for
+     * the same instrument, or 6-string guitar standard if the instrument needs Pro
+     */
     fun freeFallback(selected: Tuning): Tuning {
         if (selected.instrument.isPlus) return GUITAR_STANDARD
         return forInstrument(selected.instrument).firstOrNull { !it.isPlus } ?: GUITAR_STANDARD

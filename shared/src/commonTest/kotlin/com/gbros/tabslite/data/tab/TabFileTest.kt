@@ -8,8 +8,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.Test
 
+/** Tests of [TabFile]'s export and import */
 class TabFileTest {
 
+    /** Markup with sections, lyrics with chords, a line of only chords, and tablature */
     private val sample = """
         [Verse 1]
         [tab]      {ch:Bb}Even if the {ch:F}sun refused to shine[/tab]
@@ -23,6 +25,7 @@ class TabFileTest {
         [tab]Outro: {ch:C}[/tab]
     """.trimIndent()
 
+    /** [content] as [TabMarkup] writes it after parsing it */
     private fun canonical(content: String) = TabMarkup.serialize(TabMarkup.parse(content))
 
     @Test

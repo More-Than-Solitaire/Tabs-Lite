@@ -30,15 +30,21 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/** Tests of the FOSS edition's backend ([ProxyTabsBackend], [ProxyRemotePlaylistStore]) against a mock HTTP engine */
 class ProxyBackendTest {
+    /** Each request's URL, in order */
     private val requests = mutableListOf<Url>()
 
+    /** How the server answers a request: its status and JSON body */
     private var answer: (Url) -> Pair<HttpStatusCode, String> = { HttpStatusCode.NotFound to """{"error":"not found"}""" }
 
+    /** Thrown instead of answering, if set */
     private var networkError: Exception? = null
 
+    /** The answers' Content-Type */
     private var contentType = "application/json; charset=utf-8"
 
+    /** An HTTP client whose requests [answer] answers, or [networkError] fails */
     private val client = HttpClient(
         MockEngine { request ->
             requests += request.url
@@ -49,24 +55,32 @@ class ProxyBackendTest {
     ) {
         install(HttpTimeout)
     }
+    /** The [TabsLiteApi] over [client] */
     private val api = TabsLiteApi(client)
+    /** The [ProxyTabsBackend] under test */
     private val backend = ProxyTabsBackend(api)
+    /** The [ProxyRemotePlaylistStore] under test */
     private val playlists = ProxyRemotePlaylistStore(api)
 
+    /** Sets [ErrorReports.reporter] back to [ErrorReporter.None] after each test */
     @AfterTest
     fun stopReporting() {
         ErrorReports.reporter = ErrorReporter.None
     }
 
+    /** A 200 OK answer with [body] */
     private fun ok(body: String) = HttpStatusCode.OK to body
 
+    /** JSON of an approved Chords tab [id] of [songName] with [content] */
     private fun tabJson(id: String, content: String = "[ch]G[/ch] Amazing grace", songName: String = "Amazing Grace") =
         """{"id":"$id","song_id":"song1","song_name":"$songName","artist_name":"Traditional","type":"Chords","version":1,""" +
             """"rating":4.5,"votes":12,"date":1733900000000,"status":"approved","capo":2,"contributor":{"user_id":"0","username":""},""" +
             """"content":"$content"}"""
 
+    /** Tab ID [number] as `t01`, `t02`, …, so IDs up to 99 sort in number order */
     private fun tabId(number: Int) = "t" + number.toString().padStart(2, '0')
 
+    /** A `tabs` answer with [tabJson] for each of [ids] */
     private fun tabsJson(vararg ids: String) = """{"tabs":[${ids.joinToString(",") { tabJson(it) }}]}"""
 
     @Test

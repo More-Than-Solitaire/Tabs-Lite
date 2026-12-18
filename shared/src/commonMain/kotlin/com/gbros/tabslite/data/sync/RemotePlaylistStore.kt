@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
  * its own. Server times are epoch milliseconds.
  */
 interface RemotePlaylistStore {
+    /** One playlist document, with its document [id] */
     data class Document(val id: String, val fields: Map<String, Any?>)
 
     /** From the device's cache ([isFromCache]), they may be stale or incomplete */
@@ -33,6 +34,7 @@ interface RemotePlaylistStore {
     /** Waits for the server to accept it */
     suspend fun update(id: String, field: String, value: Any)
 
+    /** Whether the playlist [id] exists, asking the server */
     suspend fun existsOnServer(id: String): Boolean
 
     /** Null if there's no such document or this user may not read it (only the owner can, unless it's shared) */

@@ -11,11 +11,15 @@ import kotlin.test.assertTrue
 import kotlin.test.Test
 import kotlin.math.pow
 
+/** Tests of [PitchTracker] */
 class PitchTrackerTest {
+    /** The MIDI notes of the strings in standard guitar tuning */
     private val guitar = TuningPresets.GUITAR_STANDARD.strings
 
+    /** A [PitchDetector] result at [hz] with high clarity (0.97) */
     private fun result(hz: Double) = PitchDetector.Result(hz = hz, clarity = 0.97, rms = 0.1)
 
+    /** The frequency [cents] away from MIDI note [midi], in Hz */
     private fun hzAt(midi: Int, cents: Double) = Note.frequency(midi) * 2.0.pow(cents / 1200)
 
     @Test
@@ -41,9 +45,14 @@ class PitchTrackerTest {
         }
     }
 
+    /** Plays [midi], [cents] off, for [durationMs] from [startMs], one frame every 40 ms, returning the readings in order */
     private fun PitchTracker.play(midi: Int, startMs: Long, durationMs: Long = 1000, cents: Double = 0.0): List<TunerReading> =
         (startMs until startMs + durationMs step 40).mapNotNull { process(result(hzAt(midi, cents)), it) }
 
+    /**
+     * Plucks each string of [tuning] in turn in Auto mode, letting it ring in tune and then fall silent;
+     * returns the indexes of the strings that got an in-tune reading
+     */
     private fun tuneEveryStringInAutoMode(tuning: List<Int>): Set<Int> {
         val tracker = PitchTracker().apply { strings = tuning; mode = TunerMode.Auto }
         val tunedOnScreen = mutableSetOf<Int>()

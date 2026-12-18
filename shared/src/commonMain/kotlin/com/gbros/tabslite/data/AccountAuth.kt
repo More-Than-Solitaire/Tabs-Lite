@@ -10,6 +10,7 @@ interface AccountAuth {
     /** Updated on every sign-in and sign-out, including a session restored at startup */
     val currentUser: StateFlow<AccountUser?>
 
+    /** Signs in with an ID token from [GoogleSignIn] */
     suspend fun signInWithGoogleIdToken(idToken: String)
 
     /**
@@ -28,6 +29,7 @@ interface AccountAuth {
         throw UnsupportedOperationException("Custom tokens aren't used on this platform")
     }
 
+    /** Whether [link] is an email sign-in link */
     fun isSignInWithEmailLink(link: String): Boolean
 
     /**
@@ -36,6 +38,7 @@ interface AccountAuth {
      */
     suspend fun signInWithEmailLink(email: String, link: String)
 
+    /** Signs out of the account on this device */
     fun signOut()
 
     /** An email sign-in link that has expired, was already used, or is broken */

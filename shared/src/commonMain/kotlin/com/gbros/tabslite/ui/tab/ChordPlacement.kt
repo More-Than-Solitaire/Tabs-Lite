@@ -1,7 +1,9 @@
 package com.gbros.tabslite.ui.tab
 
+/** Space in pixels kept between two chord names on the same line */
 internal const val CHORD_GAP_PX = 16
 
+/** A chord name to place above a line of text: the [line] and x position ([letterLeft]) of its letter, and its [width] */
 data class ChordSlot(val line: Int, val letterLeft: Int, val width: Int)
 
 /**

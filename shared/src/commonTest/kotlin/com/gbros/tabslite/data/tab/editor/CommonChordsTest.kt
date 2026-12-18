@@ -3,6 +3,7 @@ package com.gbros.tabslite.data.tab.editor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** Tests of [CommonChords] */
 class CommonChordsTest {
     @Test
     fun allIsEveryRootInEachKindInOrder() {

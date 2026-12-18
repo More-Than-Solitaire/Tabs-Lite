@@ -91,6 +91,7 @@ object TabRequestTypeFields {
         )
     }
 
+    /** Reads one fingering from a chord document's `variations` list */
     private fun variation(read: Reader): TabRequestType.ChordInfo.VarInfo = TabRequestType.ChordInfo.VarInfo(
         id = read.string("id", ""),
         listCapos = read.list("listCapos")?.map { item ->
@@ -109,51 +110,64 @@ object TabRequestTypeFields {
         fret = read.int("fret", 0),
     )
 
+    /** [value] as a map; throws [IllegalArgumentException] naming the field [name] if it isn't one */
     private fun asMap(value: Any?, name: String): Map<*, *> =
         value as? Map<*, *> ?: throw IllegalArgumentException("Expected a map in '$name', got ${value?.let { it::class.simpleName }}")
 
+    /** Reads typed values from document fields; each throws [IllegalArgumentException] if a field has the wrong type */
     private class Reader(private val fields: Map<*, *>) {
+        /** The text field [name], or [default] if it's missing or null */
         fun string(name: String, default: String): String = stringOrNull(name) ?: default
 
+        /** The text field [name], or null if it's missing or null */
         fun stringOrNull(name: String): String? = when (val value = fields[name]) {
             null -> null
             is String -> value
             else -> throw wrongType(name, value, "String")
         }
 
+        /** The boolean field [name], or [default] if it's missing or null */
         fun boolean(name: String, default: Boolean): Boolean = when (val value = fields[name]) {
             null -> default
             is Boolean -> value
             else -> throw wrongType(name, value, "Boolean")
         }
 
+        /** The number field [name] as an Int, or [default] if it's missing or null; a fraction is truncated */
         fun int(name: String, default: Int): Int = fields[name]?.let { toInt(name, it) } ?: default
 
+        /** The number field [name] as a Long, or [default] if it's missing or null */
         fun long(name: String, default: Long): Long = when (val value = fields[name]) {
             null -> default
             is Number -> value.toLong()
             else -> throw wrongType(name, value, "Long")
         }
 
+        /** The number field [name] as a Double, or [default] if it's missing or null */
         fun double(name: String, default: Double): Double = when (val value = fields[name]) {
             null -> default
             is Number -> value.toDouble()
             else -> throw wrongType(name, value, "Double")
         }
 
+        /** The map field [name], or null if it's missing or null */
         fun map(name: String): Map<*, *>? = fields[name]?.let { asMap(it, name) }
 
+        /** The list field [name], or null if it's missing or null */
         fun list(name: String): List<*>? = when (val value = fields[name]) {
             null -> null
             is List<*> -> value
             else -> throw wrongType(name, value, "List")
         }
 
+        /** The list of text [name], or empty if it's missing or null */
         fun stringList(name: String): List<String> =
             list(name)?.map { item -> item as? String ?: throw wrongType(name, item, "String") } ?: emptyList()
 
+        /** The list of numbers [name] as Ints, or empty if it's missing or null */
         fun intList(name: String): List<Int> = list(name)?.map { item -> toInt(name, item ?: throw wrongType(name, null, "Int")) } ?: emptyList()
 
+        /** [value] as an Int; throws if it isn't a number or is out of an Int's range */
         private fun toInt(name: String, value: Any): Int {
             if (value !is Number) throw wrongType(name, value, "Int")
             val asDouble = value.toDouble()
@@ -161,6 +175,7 @@ object TabRequestTypeFields {
             return value.toInt()
         }
 
+        /** The exception for field [name] holding [value] instead of an [expected] type */
         private fun wrongType(name: String, value: Any?, expected: String) =
             IllegalArgumentException("Expected $expected in '$name', got ${value?.let { it::class.simpleName }}")
     }

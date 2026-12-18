@@ -35,12 +35,18 @@ import kotlinx.coroutines.sync.withLock
  * write is awaited, so a playlist is only recorded as synced once the account has accepted it.
  */
 class PlaylistSyncer(
+    /** The local database */
     private val dataAccess: DataAccess,
+    /** Who is signed in, and whether they have Pro */
     private val account: AccountRepository,
+    /** The account's playlist documents */
     private val store: RemotePlaylistStore,
+    /** Where [start] runs syncing */
     private val scope: CoroutineScope,
 ) {
+    /** Keeps preparing the local playlists and reconciling from running at the same time */
     private val mutex = Mutex()
+    /** Whether [start] has run */
     private var started = false
 
     /** So refused content isn't written again until the playlist changes (see [PlaylistSync.plan]) */
@@ -87,6 +93,7 @@ class PlaylistSyncer(
         }
     }
 
+    /** Syncs [uid]'s playlists whenever the server's copy or the local playlists change; throws if the server's listener fails */
     @OptIn(FlowPreview::class)
     private suspend fun syncAccount(uid: String) = coroutineScope {
         rejectedHashes.store(emptyMap())
@@ -137,6 +144,7 @@ class PlaylistSyncer(
             }
     }
 
+    /** How syncing one playlist ended */
     private enum class Outcome {
         DONE,
 
@@ -153,6 +161,7 @@ class PlaylistSyncer(
         FAILED,
     }
 
+    /** The account being synced: its [uid], and how its document IDs map to sync IDs */
     private class Account(val uid: String, val ids: RemotePlaylists.Ids)
 
     /**
@@ -212,6 +221,7 @@ class PlaylistSyncer(
             .toMap()
     }
 
+    /** [documents] with this device's unconfirmed writes in place of the copies from before them */
     private fun withUnconfirmedWrites(documents: Map<String, Map<String, Any?>>): Map<String, Map<String, Any?>> {
         val unconfirmed = unconfirmedWrites.load()
         if (unconfirmed.isEmpty()) return documents
@@ -228,6 +238,7 @@ class PlaylistSyncer(
         return result
     }
 
+    /** This device's synced user playlists, plus Favorites */
     private suspend fun loadLocal(): List<PlaylistSync.LocalPlaylist> {
         val userPlaylists = dataAccess.getSyncedUserPlaylists()
             .map { playlist ->
@@ -248,6 +259,7 @@ class PlaylistSyncer(
         return userPlaylists + favorites
     }
 
+    /** The synced entries of [playlistId], in playlist order */
     private suspend fun loadEntries(playlistId: Int): List<PlaylistSync.Entry> =
         dataAccess.getOrderedEntriesInPlaylist(playlistId).map { it.toSyncEntry() }
 
@@ -304,10 +316,12 @@ class PlaylistSyncer(
         }
     }
 
+    /** Logs that [action] was skipped because the playlist changed while syncing */
     private fun skipped(action: Action) {
         AppLog.i(TAG, "Playlist ${action.syncId} changed while syncing; it's synced again from its changes")
     }
 
+    /** The fields to write for [account]'s playlist with [content], with its tabs' song and artist names */
     private suspend fun documentOf(account: Account, dateCreated: Long, content: PlaylistSync.Content): Map<String, Any> =
         RemotePlaylists.document(account.uid, dateCreated, content, dataAccess.loadTabNames(content.entries.map { it.tabId }))
 
@@ -345,10 +359,15 @@ class PlaylistSyncer(
         fields?.let { RemotePlaylists.parseRemote(syncId, it) }?.let { playlist -> "${playlist.deleted} ${playlist.content.hash}" }
 
     companion object {
+        /** How long local changes must settle before they start a sync, in milliseconds */
         private const val LOCAL_CHANGE_DEBOUNCE_MS = 1000L
+        /** The first wait before retrying the Favorites ID or a stopped sync, in milliseconds; it doubles each time */
         private const val FAVORITES_RETRY_MIN_MS = 5_000L
+        /** The longest wait between those retries, and between extra syncs, in milliseconds */
         private const val FAVORITES_RETRY_MAX_MS = 5 * 60_000L
+        /** The first wait before an extra sync after a conflict or going offline, in milliseconds; it doubles each time */
         private const val RETRY_MIN_MS = 5_000L
+        /** The most extra syncs in a row after conflicts or going offline */
         private const val MAX_RETRIES = 5
     }
 }

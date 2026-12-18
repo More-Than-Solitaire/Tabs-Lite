@@ -11,6 +11,7 @@ object DefaultData {
     /** Screens show their own, translated */
     const val FAVORITES_TITLE = "Favorites"
 
+    /** Creates the Favorites and Popular playlists if they don't exist */
     suspend fun insert(dataAccess: DataAccess) {
         dataAccess.insert(Playlist(
             playlistId = Playlist.TOP_TABS_PLAYLIST_ID,

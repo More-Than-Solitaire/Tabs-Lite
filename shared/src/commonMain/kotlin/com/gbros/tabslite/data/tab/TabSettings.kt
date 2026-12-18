@@ -10,8 +10,10 @@ import androidx.room.PrimaryKey
  */
 @Entity(tableName = "tab_settings")
 data class TabSettings(
+    /** The tab these settings are for */
     @PrimaryKey @ColumnInfo(name = "tab_id") val tabId: String,
 
+    /** The font size in sp the user last chose for this tab */
     @ColumnInfo(name = "font_size_sp") val fontSizeSp: Float? = null,
 
     /** 0..1 */

@@ -6,8 +6,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
+/** Tests of [EditorContent] */
 class EditorContentTest {
 
+    /** Markup mixing inline chords, a section header, lyrics with chords in `[tab]` blocks and tablature */
     private val sample = """
         Intro: {ch:Bb}-{ch:F}-{ch:Gm}-{ch:F}
 
@@ -20,10 +22,13 @@ class EditorContentTest {
         Outro: {ch:C}
     """.trimIndent()
 
+    /** The markup [content] serializes to */
     private fun markupOf(content: EditorContent) = TabMarkup.serialize(content.toDocument())
 
+    /** Editor content of [lines] in one `[tab]` block, with chords written as markup in the lines */
     private fun content(vararg lines: String) = EditorContent.fromMarkup("[tab]" + lines.joinToString("\n") + "[/tab]")
 
+    /** Line [index] as a [ChordLine], throwing `ClassCastException` if it isn't one */
     private fun EditorContent.chordLine(index: Int) = lines[index].line as ChordLine
 
     @Test

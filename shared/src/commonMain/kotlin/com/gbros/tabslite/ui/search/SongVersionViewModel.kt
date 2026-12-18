@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** What the song versions screen shows */
 data class SongVersionUiState(
     /** Empty until the versions load */
     val songName: String = "",
@@ -42,20 +43,24 @@ data class SongVersionUiState(
 /** [initialType] is shown first only if the song has any versions of it. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SongVersionViewModel(
+    /** The song whose versions are shown */
     private val songId: String,
+    /** The song's versions, and the search bar's suggestions */
     private val tabs: TabRepository,
     account: AccountRepository,
     initialType: TabType? = null,
 ) : ViewModel() {
 
-    // pending, private and taken-down tabs only if they're the signed-in user's own or saved in a playlist
+    /** The song's versions; pending, private and taken-down tabs only if they're the signed-in user's own or saved in a playlist */
     private val versions = account.signedInUid.flatMapLatest { uid -> tabs.observeVersions(songId, viewerUid = uid) }
 
     /** Null to show the song's first type */
     private val chosenType = MutableStateFlow(initialType)
 
+    /** Goes up each time this sets the search bar's text itself */
     private val searchQueryRevision = MutableStateFlow(0)
 
+    /** What the song versions screen shows */
     val state: StateFlow<SongVersionUiState> = combine(versions, chosenType, searchQueryRevision) { versions, chosen, searchQueryRevision ->
         val byType = versions.filter { it.tabType != null }.groupBy { it.tabType!! }
         val typeCounts = TabType.entries.filter { it in byType }.associateWith { byType.getValue(it).size }
@@ -69,8 +74,10 @@ class SongVersionViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongVersionUiState())
 
+    /** The search bar, which shows the song's name once it's known unless the user changed it first */
     val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, scope = viewModelScope)
 
+    /** Shows the versions of [type] */
     fun onTypeSelected(type: TabType) {
         chosenType.value = type
     }

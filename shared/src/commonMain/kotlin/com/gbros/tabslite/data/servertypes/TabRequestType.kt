@@ -7,42 +7,110 @@ import com.gbros.tabslite.data.chord.Finger
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabTuning
 
+/** A `tabs` document's fields ([TabRequestTypeFields] converts them); [toTab] makes it a [Tab] */
 class TabRequestType(
+    /** The tab's document ID, which becomes [Tab.tabId] */
     var id: String = "",
+    /** Becomes [Tab.songId] */
     var song_id: String = "",
+    /** Becomes [Tab.songName] */
     var song_name: String = "",
+    /** Becomes [Tab.artistId] */
     var artist_id: String = "",
+    /** Becomes [Tab.artistName] */
     var artist_name: String = "",
+    /** Becomes [Tab.type] */
     var type: String = "Chords",
+    /** Becomes [Tab.part] */
     var part: String = "",
+    /** Becomes [Tab.version] */
     var version: Int = 0,
+    /** Becomes [Tab.votes] */
     var votes: Int = 0,
+    /** Becomes [Tab.rating] */
     var rating: Double = 0.0,
+    /** Becomes [Tab.date]; for a tab it creates, the app sets it to the time in epoch milliseconds */
     var date: Long = 0,
+    /** Becomes [Tab.status], e.g. [Tab.STATUS_PENDING] */
     var status: String = "pending",
+    /** Becomes [Tab.tabAccessType] */
     var tab_access_type: String = "public",
+    /** Becomes [Tab.tonalityName] */
     var tonality_name: String = "",
+    /** Becomes [Tab.versionDescription]; null means empty */
     val version_description: String? = "",
+    /** 1 if verified, which becomes [Tab.isVerified] */
     var verified: Int = 0,
+    /** Read and written with the document, but not used by the app */
     var unique_chords: String = "",
+    /** Becomes [Tab.difficulty] */
     var difficulty: String = "",
+    /** Becomes [Tab.tuning], with standard tuning in place of a blank one */
     var tuning: String = TabTuning.Standard.notes,
+    /** Becomes [Tab.capo] */
     var capo: Int = 0,
+    /** Becomes [Tab.isTabMl] */
     var is_tab_ml: Boolean = false,
+    /** Becomes [Tab.songGenre] */
     var song_genre: String = "",
+    /** Read and written with the document, but not used by the app */
     var ug_difficulty: String = "",
+    /** Becomes [Tab.versionsCount] */
     var versions_count: Int = 0,
+    /** Who wrote the tab, which becomes [Tab.contributorUserId] and [Tab.contributorUserName] */
     var contributor: ContributorInfo = ContributorInfo(),
+    /** Becomes [Tab.content] */
     val content: String = "",
+    /** Becomes [Tab.readers] */
     var readers: List<String> = emptyList(),
+    /** Becomes [Tab.sharedVia] */
     var shared_via: List<String> = emptyList(),
 ) {
-    class ContributorInfo(var user_id: String = "0", var username: String = "Unregistered")
-    class ChordInfo(var chord: String = "", var variations: List<VarInfo> = emptyList()) {
-        class VarInfo(
-            var id: String = "", var listCapos: List<CapoInfo> = emptyList(), var noteIndex: Int = 0, var notes: List<Int> = emptyList(), var frets: List<Int> = emptyList(), var fingers: List<Int> = emptyList(), var fret: Int = 0) {
-            class CapoInfo(var fret: Int = 0, var startString: Int = 0, var lastString: Int = 0, var finger: Int = 0)
+    /** A tab's `contributor` field */
+    class ContributorInfo(
+        /** The author's uid, or "0" when there is none */
+        var user_id: String = "0",
+        /** The author's name; the app writes it empty */
+        var username: String = "Unregistered",
+    )
 
+    /** A chord's fingerings document in `chordVariations` */
+    class ChordInfo(
+        /** The chord this document holds fingerings of */
+        var chord: String = "",
+        /** The chord's fingerings */
+        var variations: List<VarInfo> = emptyList(),
+    ) {
+        /** One fingering of a chord; lists indexed by string hold string 1 first */
+        class VarInfo(
+            /** The fingering's ID, which becomes [ChordVariation.varId] in lower case */
+            var id: String = "",
+            /** The fingering's bars */
+            var listCapos: List<CapoInfo> = emptyList(),
+            /** Read from the document, but not used by the app */
+            var noteIndex: Int = 0,
+            /** Read from the document, but not used by the app */
+            var notes: List<Int> = emptyList(),
+            /** Each string's fret: 0 for open, negative for muted */
+            var frets: List<Int> = emptyList(),
+            /** Each string's finger number ([Finger.fromNumber]) */
+            var fingers: List<Int> = emptyList(),
+            /** Read from the document, but not used by the app */
+            var fret: Int = 0,
+        ) {
+            /** A bar across strings [startString] to [lastString], counted from 0 */
+            class CapoInfo(
+                /** The fret the bar is on */
+                var fret: Int = 0,
+                /** The first string the bar covers, counted from 0 */
+                var startString: Int = 0,
+                /** The last string the bar covers, counted from 0 */
+                var lastString: Int = 0,
+                /** The finger number ([Finger.fromNumber]) */
+                var finger: Int = 0,
+            )
+
+            /** This fingering of [chordName] in [tuning]; a fretted string with an unknown finger gets no note marker of its own; bars come from [listCapos] */
             fun toChordVariation(chordName: String, tuning: ChordTuning): ChordVariation {
                 val noteMarkerSet = ArrayList<ChordMarker.Note>()
                 val openMarkerSet = ArrayList<ChordMarker.Open>()
@@ -95,6 +163,7 @@ class TabRequestType(
         }
     }
 
+    /** This document as a [Tab] */
     fun toTab(): Tab = Tab(
         tabId = id,
         songId = song_id,

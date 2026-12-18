@@ -8,9 +8,11 @@ interface DocumentFiles {
     /** Null if [document] couldn't be opened. */
     fun readText(document: String): String?
 
+    /** Writes [bytes] to [document]; throws if it couldn't be written */
     @Throws(Exception::class)
     fun write(document: String, bytes: ByteArray)
 
+    /** Deletes [document]; throws if it couldn't be deleted */
     @Throws(Exception::class)
     fun delete(document: String)
 }

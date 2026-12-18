@@ -33,20 +33,29 @@ import kotlinx.coroutines.withTimeout
  */
 @OptIn(ExperimentalAtomicApi::class)
 class PlaylistSharing(
+    /** The local database */
     private val dataAccess: DataAccess,
+    /** Who is signed in, and whether they have Pro */
     private val account: AccountRepository,
+    /** The account's playlist documents, with their invites and access records */
     private val store: RemotePlaylistStore,
+    /** Shares private tabs through playlists */
     private val backend: TabsBackend,
+    /** Where watching the account's playlists and sharing tabs through them run */
     private val scope: CoroutineScope,
+    /** The time invites are made and checked at */
     private val clock: Clock = Clock.System,
 ) {
+    /** Whether [start] has run */
     private var started = false
 
+    /** Backs [shared] */
     private val _shared = MutableStateFlow<Set<String>>(emptySet())
 
     /** Shared with a link. Empty when signed out. */
     val shared: StateFlow<Set<String>> = _shared.asStateFlow()
 
+    /** Backs [members] */
     private val _members = MutableStateFlow<Map<String, List<String>>>(emptyMap())
 
     /** By sync ID, only for playlists with at least one member. Empty when signed out. */
@@ -58,6 +67,7 @@ class PlaylistSharing(
      */
     private val invitedUntil = AtomicReference<Map<String, Long>>(emptyMap())
 
+    /** The latest run sharing private tabs through playlists, cancelled when another starts */
     private var shareTabsJob: Job? = null
 
     /** Safe to call more than once. */
@@ -89,6 +99,7 @@ class PlaylistSharing(
         }
     }
 
+    /** Updates [shared] and [members] from [snapshot]; once it's from the server, shares private tabs through the playlists shared with people */
     private fun onOwnedPlaylists(uid: String, snapshot: RemotePlaylistStore.Snapshot) {
         val live = snapshot.documents.filterNot { RemotePlaylists.isDeleted(it.fields) }
         _shared.value = live.filter { it.fields[RemotePlaylists.VISIBILITY_FIELD] == RemotePlaylists.LINK }.map { it.id }.toSet()
@@ -105,8 +116,10 @@ class PlaylistSharing(
         }
     }
 
+    /** Whether the playlist [syncId] is shared with a link */
     fun isShared(syncId: String): Flow<Boolean> = shared.map { syncId in it }.distinctUntilChanged()
 
+    /** The uids of the playlist [syncId]'s members; empty if it has none */
     fun membersOf(syncId: String): Flow<List<String>> = members.map { it[syncId].orEmpty() }.distinctUntilChanged()
 
     /**
@@ -141,6 +154,7 @@ class PlaylistSharing(
         return link
     }
 
+    /** The fields to write for [uid]'s local playlist [playlistId] */
     private suspend fun documentOf(uid: String, playlistId: Int): Map<String, Any> {
         val playlist = dataAccess.getPlaylist(playlistId)
         val entries = dataAccess.getOrderedEntriesInPlaylist(playlistId).map { it.toSyncEntry() }
@@ -206,6 +220,7 @@ class PlaylistSharing(
         }
     }
 
+    /** The members of the playlist [playlistId], for its owner's list; empty if signed out or it has none */
     suspend fun peopleWithAccess(playlistId: Int): List<SharingRules.Access> {
         val uid = account.signedInUid.value ?: return emptyList()
         val syncId = dataAccess.getPlaylist(playlistId).syncId
@@ -214,6 +229,7 @@ class PlaylistSharing(
         return SharingRules.peopleWithAccess(members, store.readAccess(syncId), uid)
     }
 
+    /** Whether the playlist [syncId] has invites that haven't expired */
     suspend fun hasLiveInvites(syncId: String): Boolean = store.hasLiveInvites(syncId, clock.now().toEpochMilliseconds())
 
     /** People who joined stay. */
@@ -226,6 +242,7 @@ class PlaylistSharing(
         }
     }
 
+    /** Removes [memberUid] from the playlist [syncId]; throws [WriteQueuedException] if the server didn't confirm it in time */
     suspend fun removeMember(syncId: String, memberUid: String) {
         try {
             withQueuedWriteTimeout { store.removeMember(syncId, memberUid) }
@@ -259,6 +276,7 @@ class PlaylistSharing(
         }
     }
 
+    /** Whether the signed-in user owns the playlist [shareId] or may open it as a shared playlist */
     suspend fun hasAccess(shareId: String): Boolean {
         val uid = account.signedInUid.value ?: return false
         if (!RemotePlaylists.isId(shareId)) return false
@@ -284,7 +302,9 @@ class PlaylistSharing(
     }
 
     private companion object {
+        /** The first wait before watching the account's playlists again after a failure, in milliseconds; it doubles each time */
         const val OBSERVE_RETRY_MIN_MS = 5_000L
+        /** The longest of those waits, in milliseconds */
         const val OBSERVE_RETRY_MAX_MS = 5 * 60_000L
     }
 }
@@ -320,6 +340,7 @@ internal suspend fun DataAccess.loadTabNames(tabIds: Collection<String>): Map<St
         .flatMap { chunk -> getTabNames(chunk) }
         .associate { name -> name.tabId to (name.songName to name.artistName) }
 
+/** Why sharing a playlist with a link, or stopping, didn't happen, so the screen can say so */
 enum class ShareProblem {
     SignInNeeded,
 
@@ -344,4 +365,5 @@ open class ShareException(val problem: ShareProblem, message: String, cause: Thr
 /** Anyone with the link could see the private tabs */
 class PrivateTabsException : ShareException(ShareProblem.PrivateTabs, "The playlist has private tabs in it")
 
+/** The playlist is shared with people, so it can't also be shared with a link */
 class SharedWithPeopleException : ShareException(ShareProblem.SharedWithPeople, "The playlist is shared with people")

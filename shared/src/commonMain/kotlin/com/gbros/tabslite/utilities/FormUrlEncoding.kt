@@ -16,4 +16,5 @@ internal fun formUrlEncode(value: String): String = buildString {
     }
 }
 
+/** The uppercase hex digits, by value */
 private const val HEX = "0123456789ABCDEF"

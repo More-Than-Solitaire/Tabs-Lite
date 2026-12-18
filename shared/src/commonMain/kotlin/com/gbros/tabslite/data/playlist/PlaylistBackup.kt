@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonObject
 /** Reports why a backup can't be imported, so the user can be told instead of the import silently doing nothing. */
 object PlaylistBackup {
 
+    /** The outcome of [read]: the playlists to import, or why there are none */
     sealed interface ReadResult {
         /** [playlists] excludes the Top Tabs playlist, which is never imported. */
         data class Success(val playlists: List<SelfContainedPlaylist>) : ReadResult {
@@ -27,6 +28,7 @@ object PlaylistBackup {
         data object Unreadable : ReadResult
     }
 
+    /** Reads a backup file's text; null or blank text is [ReadResult.Empty] */
     fun read(fileContent: String?): ReadResult {
         if (fileContent.isNullOrBlank()) return ReadResult.Empty
 

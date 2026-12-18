@@ -3,6 +3,7 @@ package com.gbros.tabslite.data.tab
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
+/** Tests of [TabLink] */
 class TabLinkTest {
     @Test
     fun linkUsesTheWebsiteTabPath() {

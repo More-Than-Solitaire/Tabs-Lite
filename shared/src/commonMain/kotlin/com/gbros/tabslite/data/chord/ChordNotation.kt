@@ -15,6 +15,7 @@ enum class ChordNotation {
         return chord.split('/').joinToString("/") { displayPart(it) }
     }
 
+    /** One slash-separated part of a chord, with the note it starts with written in this notation */
     private fun displayPart(part: String): String {
         val letter = part.firstOrNull() ?: return part
         if (letter !in NATURALS) return part
@@ -37,7 +38,9 @@ enum class ChordNotation {
     }
 
     private companion object {
+        /** The pitch class of each natural note letter (C = 0) */
         val NATURALS = NoteNames.NATURAL_PITCH_CLASSES
+        /** The solfège name of each natural note letter */
         val SOLFEGE = mapOf('C' to "Do", 'D' to "Re", 'E' to "Mi", 'F' to "Fa", 'G' to "Sol", 'A' to "La", 'B' to "Si")
     }
 }

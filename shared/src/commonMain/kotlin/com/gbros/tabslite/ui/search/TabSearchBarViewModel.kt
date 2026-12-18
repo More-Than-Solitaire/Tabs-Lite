@@ -16,15 +16,19 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** What the search bar suggests for its query */
 data class SearchSuggestionsUiState(
     /** Up to 7 downloaded songs matching the query, with the playlist entry each is in, if any */
     val tabs: List<TabSuggestion> = emptyList(),
+    /** Searches to suggest: the stored suggestions that match the query */
     val searches: List<String> = emptyList(),
 )
 
+/** The search bar several screens share, as part of the screen's view model, running in its [scope] */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TabSearchBarViewModel(
     initialQuery: String = "",
+    /** Where the suggestions are read and fetched */
     private val tabs: TabRepository,
     /** The owning screen's scope, so fetches stop when it closes */
     private val scope: CoroutineScope,
@@ -32,8 +36,10 @@ class TabSearchBarViewModel(
     /** The screen keeps what the field shows itself, so typing never waits on this. */
     val query: String get() = queries.value
 
+    /** The query in the search bar */
     private val queries = MutableStateFlow(initialQuery)
 
+    /** What the search bar suggests for the current query */
     val suggestions: StateFlow<SearchSuggestionsUiState> = queries
         .flatMapLatest { query ->
             combine(tabs.tabSuggestions(query), tabs.searchSuggestions(query)) { tabSuggestions, searches -> SearchSuggestionsUiState(tabSuggestions, searches) }
@@ -44,11 +50,13 @@ class TabSearchBarViewModel(
     var userEdited: Boolean = false
         private set
 
+    /** The user changed the query to [newQuery]: shows it and fetches search suggestions for it */
     fun onQueryChange(newQuery: String) {
         userEdited = true
         showQuery(newQuery)
     }
 
+    /** Sets the query to [newQuery] without counting it as the user's change, and fetches search suggestions for it */
     fun showQuery(newQuery: String) {
         queries.value = newQuery
 

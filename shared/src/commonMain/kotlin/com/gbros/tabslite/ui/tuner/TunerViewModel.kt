@@ -39,58 +39,89 @@ import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 
+/** What the tuner screen shows */
 data class TunerUiState(
+    /** The note being played, or null if none is */
     val reading: TunerReading? = null,
 
     /** In cents off (null where nothing was played), oldest first */
     val trail: List<Float?> = emptyList(),
 
+    /** The tuning the tuner is using */
     val tuning: Tuning = TuningPresets.GUITAR_STANDARD,
+    /** What notes are measured against: the nearest string (Auto), the selected one (Manual) or the nearest note */
     val mode: TunerMode = Settings().tunerMode,
+    /** The index of the string being tuned in manual mode */
     val selectedString: Int = 0,
+    /** The indices of the strings that have been in tune since the tuning was chosen */
     val tunedStrings: Set<Int> = emptySet(),
 
+    /** The reference pitch of A4, in Hz (the default without Pro) */
     val a4Hz: Double = Note.DEFAULT_A4_HZ,
+    /** Whether there's haptic feedback when another string comes in tune */
     val hapticsEnabled: Boolean = Settings().tunerHaptics,
+    /** Whether note names are written with flats rather than sharps */
     val useFlats: Boolean = Settings().useFlats,
+    /** How note names are written */
     val notation: ChordNotation = Settings().chordNotation,
+    /** Whether the user has Tabs Lite Pro */
     val isPlus: Boolean = false,
     /** Without Pro in this edition, the Pro tunings, custom tunings and A4 pitch are hidden rather than locked. */
     val proAvailable: Boolean = true,
+    /** Whether the microphone stopped working */
     val microphoneError: Boolean = false,
 ) {
+    /** Whether the tuner settings show the reference pitch (A4, a Pro setting), locked or not */
     val showA4: Boolean get() = proAvailable
 }
 
+/** The tuner screen's ViewModel: listens to the microphone and plays reference tones */
 class TunerViewModel(
+    /** Where the tuner settings are read and saved */
     private val settings: SettingsRepository,
     account: AccountRepository,
+    /** The microphone */
     private val audioInput: AudioInput,
     audioOutput: AudioOutput,
+    /** Where pitch detection and the reference tones run */
     private val audioDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+    /** Whether Pro features are shown at all in this edition, locked or not */
     private val proAvailable = account.proAvailable
 
     /** As the settings apply right now: Pro tunings and A4 fall back without Pro */
     private data class Config(
+        /** The tuning in use: a Pro tuning falls back to a free one without Pro */
         val tuning: Tuning = TuningPresets.GUITAR_STANDARD,
+        /** The saved tuner mode */
         val mode: TunerMode = Settings().tunerMode,
+        /** The reference pitch of A4, in Hz: the saved one with Pro, else the default */
         val a4Hz: Double = Note.DEFAULT_A4_HZ,
+        /** Whether there's haptic feedback when another string comes in tune */
         val hapticsEnabled: Boolean = Settings().tunerHaptics,
+        /** Whether note names are written with flats rather than sharps */
         val useFlats: Boolean = Settings().useFlats,
+        /** How note names are written */
         val notation: ChordNotation = Settings().chordNotation,
+        /** Whether the user has Tabs Lite Pro */
         val isPlus: Boolean = false,
     )
 
+    /** What changes while listening */
     private data class Live(
+        /** The note being played, or null if none is */
         val reading: TunerReading? = null,
+        /** The last [TRAIL_LENGTH] readings, in cents off (null where nothing was played), oldest first */
         val trail: List<Float?> = emptyList(),
+        /** The index of the string being tuned in manual mode */
         val selectedString: Int = 0,
+        /** The indices of the strings that have been in tune since the tuning was chosen */
         val tunedStrings: Set<Int> = emptySet(),
+        /** Whether the microphone stopped working */
         val microphoneError: Boolean = false,
     )
 
-    // started eagerly: the tracker follows the settings even while the screen isn't collecting
+    /** The settings as they apply right now; started eagerly: the tracker follows them even while the screen isn't collecting */
     private val config: StateFlow<Config> = combine(settings.settings, account.isPlus) { settings, isPlus ->
         Config(
             tuning = TuningPresets.current(settings.tunerTuningId, settings.customTunings, isPlus),
@@ -103,8 +134,10 @@ class TunerViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Config())
 
+    /** What changes while listening */
     private val live = MutableStateFlow(Live())
 
+    /** What the tuner screen shows */
     val state: StateFlow<TunerUiState> = combine(config, live) { config, live ->
         TunerUiState(
             reading = live.reading,
@@ -123,22 +156,35 @@ class TunerViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TunerUiState(proAvailable = proAvailable))
 
+    /** Turns detected pitches into readings for the current tuning, mode and selected string */
     private val tracker = PitchTracker()
+    /** Plays the reference tones */
     private val tonePlayer = ReferenceTonePlayer(audioOutput, audioDispatcher)
+    /** Playing or stopping the reference tone, cancelled when another one starts */
     private var toneJob: Job? = null
+    /** The cents off of the last [TRAIL_LENGTH] frames, for [Live.trail] */
     private val trailBuffer = ArrayDeque<Float?>()
+    /** Listening to the microphone, or null when not listening */
     private var listenJob: Job? = null
+    /** The window size, in samples, that [listenJob] listens with */
     private var listeningWindowSize = 0
+    /** Whether the screen wants the tuner listening: between [startListening] and [stopListening] */
     private var shouldListen = false
 
+    /** When this ViewModel started, the origin of [nowMs] */
     private val started = TimeSource.Monotonic.markNow()
 
+    /** Milliseconds since this ViewModel started, on a monotonic clock */
     private fun nowMs(): Long = started.elapsedNow().inWholeMilliseconds
 
+    /** Frames before this [nowMs] count as no pitch, so a reference tone isn't measured */
     private var ignoreAudioUntilMs = 0L
+    /** A pending move to the next untuned string in manual mode */
     private var advanceJob: Job? = null
 
+    /** When this ViewModel first started listening, in [nowMs], or null if it hasn't */
     private var sessionStartMs: Long? = null
+    /** How many strings came in tune since then, for the session's usage metric */
     private var sessionStringsTuned = 0
 
     init {
@@ -205,10 +251,12 @@ class TunerViewModel(
         toneJob = viewModelScope.launch { tonePlayer.stop() }
     }
 
+    /** Saves the tuner mode */
     fun setMode(newMode: TunerMode) {
         save { setTunerMode(newMode) }
     }
 
+    /** The user tapped a string: switches to manual mode with that string selected */
     fun selectString(index: Int) {
         advanceJob?.cancel()
         live.update { it.copy(selectedString = index) }
@@ -235,19 +283,23 @@ class TunerViewModel(
         UsageMetrics.tunerReferenceTonePlayed(current.tuning.instrument.name)
     }
 
+    /** Saves the reference pitch of A4, in Hz; does nothing without Pro */
     fun setA4(hz: Double) {
         if (!config.value.isPlus) return
         save { setTunerA4Hz(hz) }
     }
 
+    /** Saves whether there's haptic feedback when a string comes in tune */
     fun setHapticsEnabled(enabled: Boolean) {
         save { setTunerHaptics(enabled) }
     }
 
+    /** Records whether the microphone permission was granted, in the usage metrics */
     fun onPermissionResult(granted: Boolean) {
         UsageMetrics.tunerPermissionResult(granted)
     }
 
+    /** Updates the reading, trail and tuned strings from one window's pitch ([result] is null if none was found) */
     private fun onFrame(result: PitchDetector.Result?) {
         val now = nowMs()
         val frameResult = if (now < ignoreAudioUntilMs) null else result
@@ -270,6 +322,7 @@ class TunerViewModel(
         }
     }
 
+    /** In manual mode, moves on to the next string that isn't tuned yet after a short pause */
     private fun advanceToNextUntunedString(fromIndex: Int) {
         val strings = config.value.tuning.strings
         val tuned = live.value.tunedStrings
@@ -282,6 +335,7 @@ class TunerViewModel(
         }
     }
 
+    /** Restarts listening if the current tuning needs a different window size */
     private fun restartListeningIfWindowChanged() {
         val windowSize = windowSizeFor(config.value.tuning)
         if (windowSize != listeningWindowSize && listenJob != null) {
@@ -291,11 +345,13 @@ class TunerViewModel(
         }
     }
 
+    /** Samples per window for [tuning]: [LARGE_WINDOW] if its lowest string is below [LOW_NOTE_HZ] */
     private fun windowSizeFor(tuning: Tuning): Int {
         val lowestHz = Note.frequency(tuning.strings.min())
         return if (lowestHz < LOW_NOTE_HZ) LARGE_WINDOW else SMALL_WINDOW
     }
 
+    /** Applies [change] to the settings in the background */
     private fun save(change: suspend SettingsRepository.() -> Unit) {
         viewModelScope.launch { settings.change() }
     }
@@ -315,16 +371,23 @@ class TunerViewModel(
     }
 
     companion object {
+        /** Samples per pitch detection window for most tunings */
         private const val SMALL_WINDOW = 4096
+        /** Samples per pitch detection window for tunings with a string below [LOW_NOTE_HZ] */
         private const val LARGE_WINDOW = 8192
+        /** Samples between the starts of one window and the next */
         private const val HOP_SIZE = 1024
+        /** The lowest string frequency, in Hz, that [SMALL_WINDOW] is used for */
         private const val LOW_NOTE_HZ = 50.0
 
         /** About 3 seconds of readings at 48 kHz with a 1024-sample hop */
         private const val TRAIL_LENGTH = 140
+        /** How long audio is ignored after a reference tone starts, in milliseconds */
         private const val TONE_IGNORE_MS = 2600L
+        /** The pause before manual mode moves on to the next untuned string, in milliseconds */
         private const val AUTO_ADVANCE_DELAY_MS = 800L
 
+        /** Readings kept for the screen if it falls behind; older ones are dropped */
         private const val READING_BUFFER = 4
     }
 }

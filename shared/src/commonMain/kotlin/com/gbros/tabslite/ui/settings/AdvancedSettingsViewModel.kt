@@ -16,8 +16,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** What the advanced settings screen shows */
 data class AdvancedSettingsUiState(
+    /** The app's theme */
     val appTheme: ThemeSelection = Settings().appTheme,
+    /** How autoscroll moves through a tab */
     val autoscrollMode: AutoscrollMode = Settings().autoscrollMode,
 
     /** From 0 to 1. A Tabs Lite Pro setting, so it's the default without Pro. */
@@ -28,19 +31,26 @@ data class AdvancedSettingsUiState(
 
     /** Page turners are a Tabs Lite Pro feature, so this is [PageTurnerMode.Off] without Pro. */
     val pageTurnerMode: PageTurnerMode = Settings().pageTurnerMode,
+    /** Whether the signed in account has Tabs Lite Pro now, which the Pro settings need */
     val isPlus: Boolean = false,
 
     /** Without Pro in this edition, the autoscroll and page turner settings are hidden rather than locked. */
     val proAvailable: Boolean = true,
+    /** How chord and note names are written */
     val chordNotation: ChordNotation = Settings().chordNotation,
 ) {
+    /** Whether the Pro settings (autoscroll button opacity, hiding the system bars and page turner) are shown, locked or not */
     val showProSettings: Boolean get() = proAvailable
 }
 
+/** The advanced settings screen: theme, autoscroll, the Pro settings and chord notation */
 class AdvancedSettingsViewModel(
+    /** Where the settings are read and saved */
     private val settings: SettingsRepository,
+    /** The signed in account, for its Pro status, and whether this edition has Pro */
     private val account: AccountRepository,
 ) : ViewModel() {
+    /** What the advanced settings screen shows */
     val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus) { settings, isPlus ->
         AdvancedSettingsUiState(
             appTheme = settings.appTheme,
@@ -54,10 +64,12 @@ class AdvancedSettingsViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(proAvailable = account.proAvailable))
 
+    /** Saves the app's theme */
     fun setAppTheme(theme: ThemeSelection) {
         viewModelScope.launch { settings.setAppTheme(theme) }
     }
 
+    /** Saves how autoscroll moves through a tab */
     fun setAutoscrollMode(mode: AutoscrollMode) {
         viewModelScope.launch { settings.setAutoscrollMode(mode) }
         UsageMetrics.tabAutoscrollModeChanged(mode)
@@ -81,6 +93,7 @@ class AdvancedSettingsViewModel(
         viewModelScope.launch { settings.setPageTurnerMode(mode) }
     }
 
+    /** Saves how chord and note names are written */
     fun setChordNotation(notation: ChordNotation) {
         viewModelScope.launch { settings.setChordNotation(notation) }
     }

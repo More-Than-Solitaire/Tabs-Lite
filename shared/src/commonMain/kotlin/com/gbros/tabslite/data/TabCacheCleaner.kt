@@ -9,11 +9,16 @@ import kotlin.time.Clock
  * [now] is in ms since the epoch.
  */
 class TabCacheCleaner(
+    /** Clears the content of the tabs that aren't in use */
     private val tabs: TabRepository,
+    /** Stores when the tabs were last cleared */
     private val dataAccess: DataAccess,
+    /** Called after content is cleared, to compact the database file (VACUUM on Android) */
     private val compactDatabase: () -> Unit,
+    /** The current time, in ms since the epoch */
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
+    /** Held while clearing, so two clears never overlap */
     private val running = Mutex()
 
     /** Returns how many tabs' content was cleared, or null if it wasn't due */
@@ -37,6 +42,7 @@ class TabCacheCleaner(
     }
 
     companion object {
+        /** The shortest time between two clears, in ms: one day */
         const val MIN_INTERVAL_MS = 24L * 60L * 60L * 1000L
     }
 }

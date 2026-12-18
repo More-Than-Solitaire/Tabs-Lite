@@ -5,8 +5,10 @@ import kotlin.test.Test
 
 /** These fixtures are what Gson wrote to `tabs.recommended` before kotlinx.serialization, so stored rows still read back and new rows are written as the same text */
 class ConvertersRecommendedTest {
+    /** The [Converters] under test */
     private val converters = Converters()
 
+    /** Each list paired with the stored JSON text it must read from and be written as */
     private val fixtures: List<Pair<ArrayList<String>, String>> = listOf(
         arrayListOf<String>() to "[]",
         arrayListOf("Am7", "C/G", "F#m") to """["Am7","C/G","F#m"]""",

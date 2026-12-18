@@ -18,40 +18,54 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+/** Told when the signed-in user changes */
 interface AuthStateListener {
+    /** Called with the newly signed-in user, or null once nobody is */
     fun onUserChanged(user: AccountUser?)
 }
 
+/** Told how an [AuthBridge] request ended */
 interface AuthCallback {
+    /** Called when the request succeeded */
     fun onDone()
 
+    /** Called if the request failed */
     fun onError(error: FirebaseBridgeError)
 }
 
+/** Firebase Auth, through the platform's SDK */
 interface AuthBridge {
+    /** The user signed in now, or null if nobody is */
     fun signedInUser(): AccountUser?
 
     /** For as long as the app runs */
     fun listen(listener: AuthStateListener)
 
+    /** Signs in with a Google ID token */
     fun signInWithGoogle(idToken: String, callback: AuthCallback)
 
+    /** Signs in with an Apple ID token and the nonce its request was made with */
     fun signInWithApple(idToken: String, rawNonce: String, callback: AuthCallback)
 
     /** The link opens in the app, continuing to [continueUrl] elsewhere */
     fun sendSignInLinkToEmail(email: String, continueUrl: String, callback: AuthCallback)
 
+    /** Whether [link] is a sign-in link from [sendSignInLinkToEmail] */
     fun isSignInWithEmailLink(link: String): Boolean
 
+    /** Signs in as [email] with the sign-in [link] it was sent */
     fun signInWithEmailLink(email: String, link: String, callback: AuthCallback)
 
+    /** Signs the user out */
     fun signOut()
 }
 
 /** Firebase Auth's codes for a sign-in link that has expired, and for one that's used or broken, as the iOS bridge names them */
 private val LINK_UNUSABLE_CODES = setOf("AUTH_17029", "AUTH_17030")
 
+/** [AccountAuth] over [AuthBridge] */
 class BridgedAccountAuth(private val bridge: AuthBridge) : AccountAuth {
+    /** The signed-in user, kept up to date by the bridge's listener */
     private val user = MutableStateFlow(bridge.signedInUser())
 
     init {
@@ -82,6 +96,7 @@ class BridgedAccountAuth(private val bridge: AuthBridge) : AccountAuth {
 
     override fun signOut() = bridge.signOut()
 
+    /** Runs [start] with a callback, returning once it succeeds; throws [FirebaseBridgeException] if it fails */
     private suspend fun await(start: (AuthCallback) -> Unit) = suspendCancellableCoroutine { continuation ->
         start(
             object : AuthCallback {
@@ -93,20 +108,27 @@ class BridgedAccountAuth(private val bridge: AuthBridge) : AccountAuth {
     }
 }
 
+/** Told how a Google sign-in ended */
 interface GoogleSignInCallback {
+    /** Called with the Google ID token once the user signed in */
     fun onToken(idToken: String)
 
+    /** Called if the user closed the sign-in sheet */
     fun onCancelled()
 
+    /** Called if the sign-in failed */
     fun onError(error: FirebaseBridgeError)
 }
 
+/** Google's sign-in sheet, through the platform's SDK */
 interface GoogleSignInBridge {
     /** Google sign-in needs an OAuth client ID, which a build may not have */
     val isAvailable: Boolean
 
+    /** Shows the sign-in sheet */
     fun signIn(callback: GoogleSignInCallback)
 
+    /** Signs out of Google, for [GoogleSignIn.clearCredentials] */
     fun signOut()
 }
 
@@ -152,6 +174,7 @@ class BridgedEntitlementSource(private val firestore: FirestoreBridge) : Entitle
     }
 }
 
+/** [AccountFunctions] over [FunctionsBridge] */
 class BridgedAccountFunctions(private val functions: FunctionsBridge) : AccountFunctions {
     override suspend fun linkPlayPurchase(purchaseToken: String, productId: String) {
         call("linkPlayPurchase", mapOf("purchaseToken" to purchaseToken, "productId" to productId))
@@ -165,6 +188,7 @@ class BridgedAccountFunctions(private val functions: FunctionsBridge) : AccountF
         call("deleteAccount", null)
     }
 
+    /** What the callable function [name] returned; throws [AccountFunctions.FunctionException] if it fails */
     private suspend fun call(name: String, data: Map<String, Any?>?): Any? = try {
         functions.call(name, data)
     } catch (ex: FirebaseBridgeException) {

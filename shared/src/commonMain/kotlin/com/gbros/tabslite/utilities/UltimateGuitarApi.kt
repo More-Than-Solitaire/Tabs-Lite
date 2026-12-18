@@ -18,10 +18,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 
+/** The name of the query parameter that holds what the user searched for, in [ugSearchUrl] */
 internal const val UG_SEARCH_QUERY_PARAMETER = "title"
 
+/** The name of the query parameter that holds what the user typed, in [ugSuggestionUrl] */
 internal const val UG_SUGGESTION_QUERY_PARAMETER = "q"
 
+/** The base URL of the ultimate-guitar.com API */
 private const val UG_API = "https://api.ultimate-guitar.com/api/v1"
 
 /** [page] is 1-indexed. */
@@ -36,18 +39,23 @@ internal fun ugSearchUrl(title: String, artistId: String?, page: Int, types: Set
         "&page=$page$artistQuery$typeQuery&official[]=0"
 }
 
+/** The ultimate-guitar.com search suggestions URL for [query], URL-encoded */
 internal fun ugSuggestionUrl(query: String): String =
     "$UG_API/tab/suggestion?$UG_SUGGESTION_QUERY_PARAMETER=${ugEncode(query)}"
 
 /** Spaces as `%20`: the suggestion endpoint returns nothing for a `+`. */
 private fun ugEncode(value: String): String = formUrlEncode(value).replace("+", "%20")
 
+/** The ultimate-guitar.com API: search, search suggestions and today's popular tabs, with an API key from the device ID */
 object UltimateGuitarApi {
+    /** The current API key, or null until one is fetched */
     @Volatile
     private var apiKey: String? = null
 
+    /** Held while the API key is fetched, so one request fetches it at a time */
     private val apiKeyFetchLock: Mutex = Mutex(locked = false)
 
+    /** Forgets the API key, as at the start of a run; for tests */
     internal fun forgetApiKeyForTesting() {
         apiKey = null
     }
@@ -119,6 +127,7 @@ object UltimateGuitarApi {
         }
     }
 
+    /** Today's most popular tabs */
     suspend fun fetchTopTabs(): List<Tab> = withContext(Dispatchers.IO) {
         // 'order=hits_daily' is the most popular tabs today; 'hits' would be the most popular overall
         val body = authenticatedGet("$UG_API/tab/explore?date=0&genre=0&level=0&order=hits_daily&page=1&type=0&official=0")
@@ -170,6 +179,7 @@ object UltimateGuitarApi {
         }
     }
 
+    /** GETs [url] with the client ID and [key]; throws [NoInternetException] if the request fails with an IO error */
     private suspend fun get(url: String, deviceId: String, key: String?): UgHttp.Response = try {
         http(
             url,
@@ -193,10 +203,12 @@ object UltimateGuitarApi {
         throw Exception("Unexpected exception during fetch of url $url", ex)
     }
 
+    /** Sets [apiKey] to the key for the server's current hour */
     private suspend fun updateApiKey() {
         apiKey = UgApiKey.apiKey(deviceIdSource.get(), fetchServerHour())
     }
 
+    /** The server's current hour, as [UgApiKey.apiKey] takes it */
     private suspend fun fetchServerHour(): String {
         val headers = mapOf(
             "Accept" to "application/json",
@@ -222,12 +234,15 @@ object UltimateGuitarApi {
         return serverHour
     }
 
+    /** Whether [status] means not found (404) or gone (410) */
     private fun isNotFound(status: Int): Boolean = status == 404 || status == 410
 
     /** The most characters the suggestion endpoint takes */
     private const val MAX_SUGGESTION_QUERY_LENGTH = 5
 
+    /** The status ultimate-guitar.com answers with when it refuses the API key */
     private const val STATUS_API_KEY_EXPIRED = 498
+    /** HTTP 451, Unavailable For Legal Reasons */
     private const val STATUS_UNAVAILABLE_FOR_LEGAL_REASONS = 451
 
     /**
@@ -241,6 +256,11 @@ object UltimateGuitarApi {
  * The server was reached, so unlike a network failure it isn't an expected offline error, and
  * [ErrorReports] reports it.
  */
-class UgHttpException(val status: Int, message: String) : Exception(message)
+class UgHttpException(
+    /** The HTTP status the server answered with */
+    val status: Int,
+    message: String,
+) : Exception(message)
 
+/** ultimate-guitar.com still refused the API key after it was refreshed (HTTP 498) */
 class UgAuthenticationException(message: String) : Exception(message)

@@ -18,6 +18,7 @@ object PlaylistSync {
     /** Order is the list order. */
     data class Entry(val tabId: String, val transpose: Int, val dateAdded: Long)
 
+    /** A playlist's synced content */
     data class Content(val title: String, val description: String, val entries: List<Entry>) {
         /**
          * Equal content gives an equal hash on every device. When entries were added isn't included,
@@ -40,6 +41,7 @@ object PlaylistSync {
     fun contentOf(syncId: String, title: String, description: String, entries: List<Entry>): Content =
         if (syncId == FAVORITES_SYNC_ID) Content("", "", entries) else Content(title, description, entries)
 
+    /** A playlist on this device */
     data class LocalPlaylist(val syncId: String, val dateCreated: Long, val content: Content)
 
     /**
@@ -48,9 +50,12 @@ object PlaylistSync {
      */
     data class RemotePlaylist(val syncId: String, val dateCreated: Long, val deleted: Boolean, val content: Content)
 
+    /** What to do to bring one playlist in sync */
     sealed class Action {
+        /** The sync ID of the playlist this is for */
         abstract val syncId: String
 
+        /** Write the local playlist to the account */
         data class Upload(override val syncId: String, val playlist: LocalPlaylist) : Action()
 
         /** Creates the local playlist if needed */
@@ -59,6 +64,7 @@ object PlaylistSync {
         /** Save the merged content locally and to the account */
         data class Merge(override val syncId: String, val dateCreated: Long, val merged: Content) : Action()
 
+        /** Delete the local playlist; it was deleted elsewhere */
         data class DeleteLocal(override val syncId: String) : Action()
 
         /**
@@ -181,6 +187,7 @@ object PlaylistSync {
     /** A tab that's in the playlist twice is two entries */
     private data class EntryKey(val tabId: String, val occurrence: Int)
 
+    /** Each entry of [content] by its [EntryKey] */
     private fun byKey(content: Content): Map<EntryKey, Entry> {
         val seen = mutableMapOf<String, Int>()
         return content.entries.associateBy { entry ->
@@ -190,12 +197,14 @@ object PlaylistSync {
         }
     }
 
+    /** Whether the entries [side] kept from [base] are in a different order than in [base] */
     private fun reordered(side: Set<EntryKey>, base: Set<EntryKey>): Boolean =
         side.filter { it in base } != base.filter { it in side }
 
     /** This device's value, unless only the account changed it since [base] */
     private fun <T> pick(base: T?, local: T, remote: T): T = if (base != null && local == base) remote else local
 
+    /** A playlist's sync state with one account: the [hash] and, if known, a copy of the [content] when they last matched */
     data class SyncedState(val syncId: String, val hash: String, val content: Content?)
 
     /**
@@ -239,14 +248,18 @@ object PlaylistSync {
         return AccountSwitch(renames, syncStates, saved)
     }
 
+    /** An entry as [encode] stores it */
     @Serializable
     private class StoredEntry(val tabId: String, val transpose: Int = 0, val dateAdded: Long = 0L)
 
+    /** Content as [encode] stores it */
     @Serializable
     private class StoredContent(val title: String, val description: String, val entries: List<StoredEntry>)
 
+    /** Reads and writes stored content, ignoring fields it doesn't know */
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** [content] as text, to store with a sync state */
     fun encode(content: Content): String = json.encodeToString(
         StoredContent.serializer(),
         StoredContent(content.title, content.description, content.entries.map { StoredEntry(it.tabId, it.transpose, it.dateAdded) }),
@@ -263,20 +276,28 @@ object PlaylistSync {
         }
     }
 
+    /** An entry already in a local playlist */
     data class ExistingEntry(val entryId: Int, val tabId: String, val transpose: Int)
 
     /** Keeps the IDs of entries that are still there, so an open playlist screen doesn't lose its place */
     data class EntryChanges(
+        /** The final order: an existing entry to keep, or a new entry to insert */
         val order: List<Slot>,
+        /** New transposes of kept entries whose transpose changed, by entry ID */
         val transposeUpdates: Map<Int, Int>,
+        /** Entries that are no longer in the playlist */
         val deleteEntryIds: List<Int>,
     ) {
+        /** One place in the final order */
         sealed class Slot {
+            /** Keep the existing entry [entryId] here */
             data class Keep(val entryId: Int) : Slot()
+            /** Insert a new entry for [entry] here */
             data class Insert(val entry: Entry) : Slot()
         }
     }
 
+    /** The changes that turn [existing] entries into [target], reusing an existing entry for each occurrence of the same tab */
     fun planEntryChanges(existing: List<ExistingEntry>, target: List<Entry>): EntryChanges {
         val unused = existing.groupBy { it.tabId }.mapValues { (_, entries) -> ArrayDeque(entries) }
         val transposeUpdates = mutableMapOf<Int, Int>()

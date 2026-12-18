@@ -9,6 +9,7 @@ import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_START
  * lines that shared a `[tab]` block each get their own.
  */
 object TabMarkup {
+    /** Lines that look like guitar tablature, e.g. `e|-----0---|` or `|--3--5--|` */
     private val TABLATURE = Regex("\\|.*-{2,}|-{2,}.*\\|")
 
     /**
@@ -17,6 +18,7 @@ object TabMarkup {
      */
     fun isTablatureLine(line: String): Boolean = TABLATURE.containsMatchIn(line)
 
+    /** [content] as a [TabDocument], or [TabDocument.empty] if it has nothing in it */
     fun parse(content: String): TabDocument {
         val normalized = content.replace("\r\n", "\n").replace('\r', '\n')
         val blocks = TabMarkupSyntax.segments(normalized, blankLinesInsideTabBlocksCount = true).map { segment ->
@@ -66,7 +68,9 @@ object TabMarkup {
         return pieces.joinToString("\n")
     }
 
+    /** Lines that get one `[tab]` wrapper, and whether a blank line comes before them */
     private class TabLineGroup(val blankBefore: Boolean) {
+        /** The lines, in order */
         val lines = mutableListOf<EditorLine>()
     }
 
@@ -119,6 +123,7 @@ object TabMarkup {
         return groups to blankLineBefore
     }
 
+    /** Whether this is a line of chords with no text */
     private fun EditorLine.isChordsOnly(): Boolean = this is ChordLine && text.isBlank() && chords.isNotEmpty()
 
     /** Tablature and a line with a chord tag that's never closed are kept as they are */
@@ -139,6 +144,7 @@ object TabMarkup {
         return ChordLine(text.append(rest).toString(), chords)
     }
 
+    /** [line] as markup, each chord written by [chordTag] */
     internal fun serializeLine(line: EditorLine, chordTag: (String) -> String = TabMarkupSyntax::chordTag): String = when (line) {
         is RawLine -> line.text
         is ChordLine -> {

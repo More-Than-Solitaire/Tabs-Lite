@@ -6,7 +6,9 @@ import com.gbros.tabslite.data.chord.ChordProfile
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
+/** Tests of the blocks [TabContent] splits content into */
 class TabContentTest {
+    /** The text, `[tab]` flag and monospace flag of each block [TabContent] makes of [content] */
     private fun blocks(content: String): List<Triple<String, Boolean, Boolean>> {
         return TabContent(content).contentBlocks.map { Triple(it.content.text, it.tab, it.monospace) }
     }
@@ -41,6 +43,7 @@ class TabContentTest {
         assertEquals(false, blocks(content).single().third)
     }
 
+    /** The text of each block [TabContent] makes of [content], and whether it has space before it */
     private fun paragraphs(content: String): List<Pair<String, Boolean>> {
         return TabContent(content).contentBlocks.map { it.content.text to it.spaceBefore }
     }
@@ -88,6 +91,7 @@ class TabContentTest {
     }
 }
 
+/** Tests of [TabContent.transpose] */
 class TabContentTransposeTest {
     @Test
     fun chordsMoveUpByHalfSteps() {
@@ -116,7 +120,9 @@ class TabContentTransposeTest {
     }
 }
 
+/** Tests of [TabContent.simplify] */
 class TabContentSimplifyTest {
+    /** The level 0 profile, which keeps only major chords */
     private val majorsOnly = ChordProfile.forLevel(0)
 
     @Test

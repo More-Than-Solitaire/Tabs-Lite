@@ -1,6 +1,8 @@
 package com.gbros.tabslite.data.tab
 
+/** One block of a tab's content to show */
 data class TabContentBlock(
+    /** The block's text, with its chords and links */
     val content: TabText,
 
     /** Whether the content was in a `[tab]` block */
