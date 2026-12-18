@@ -80,6 +80,42 @@ enum class CreateTabMode {
     EditOwn,
 }
 
+/**
+ * What a new tab is, as the create screen offers it: chords, or tablature for an instrument. Ukulele Chords is
+ * being retired, so it's not offered.
+ */
+enum class NewTabKind(val type: TabType) {
+    /** Chords above the lyrics */
+    Chords(TabType.Chords),
+
+    /** Guitar tablature */
+    GuitarTabs(TabType.Tabs),
+
+    /** Bass tablature */
+    BassTabs(TabType.Bass),
+
+    /** Drum tablature */
+    DrumTabs(TabType.Drums),
+
+    /** Tablature for another instrument, stored as plain Tabs until it has a type of its own */
+    OtherTabs(TabType.Tabs),
+    ;
+
+    /** Whether it's tablature, for which the Type picker also asks the instrument */
+    val isTabs: Boolean get() = this != Chords
+
+    /** Picks the kind from a tab's type */
+    companion object {
+        /** The kind a new tab starts as when it's based on a tab of [type]; Chords for Ukulele Chords or none */
+        fun of(type: TabType?): NewTabKind = when (type) {
+            TabType.Tabs -> GuitarTabs
+            TabType.Bass -> BassTabs
+            TabType.Drums -> DrumTabs
+            TabType.Chords, TabType.Ukulele, null -> Chords
+        }
+    }
+}
+
 /** Something that stops the tab from being submitted, which the review sheet lists */
 enum class SubmitProblem {
     /** The song's name and artist haven't loaded, or the song wasn't found */
@@ -122,9 +158,11 @@ data class CreateTabUiState(
     val canChangeSong: Boolean = false,
     /** What the song picker shows */
     val songPicker: SongPickerState = SongPickerState(),
-    /** The kind of tab; only a new tab or version can change it ([canChangeType]), to one of [TabType.CREATABLE] */
+    /** The type the tab is saved as: [kind]'s for a new tab or version, and the tab's own for a fix or a change to it */
     val type: TabType = TabType.Chords,
-    /** Whether [type] can be changed: not for a fix or the user's own tab, which keep theirs */
+    /** What the user picked a new tab or version to be, when [canChangeType] */
+    val kind: NewTabKind = NewTabKind.Chords,
+    /** Whether [kind] can be changed: a new tab or version, not a fix or a change to the user's own tab */
     val canChangeType: Boolean = false,
     /** The tab's difficulty, [TabDifficulty.NotSet] until one is chosen or filled in */
     val difficulty: TabDifficulty = TabDifficulty.NotSet,
@@ -213,8 +251,8 @@ interface CreateTabActions : IDocumentEditorActions {
     fun onUserMessageShown()
     /** Sets the tab's difficulty */
     fun difficultyUpdated(difficulty: TabDifficulty)
-    /** Sets the kind of a new tab, dropping a tuning that doesn't fit it; types not in [TabType.CREATABLE] are ignored */
-    fun typeUpdated(type: TabType)
+    /** Sets what a new tab or version is, dropping a tuning that doesn't fit it; ignored for a fix or a change to the user's own tab */
+    fun kindUpdated(kind: NewTabKind)
     /** Sets the capo fret */
     fun capoUpdated(capo: Int)
     /** Takes in the text editor's content and selection */
@@ -332,8 +370,10 @@ class CreateTabViewModel(
         val versionDescription: String = "",
         /** The summary of a fix */
         val summary: String = "",
-        /** The kind of tab */
+        /** The type the tab is saved as */
         val type: TabType = TabType.Chords,
+        /** What a new tab or version was picked to be */
+        val kind: NewTabKind = NewTabKind.Chords,
         /** The difficulty */
         val difficulty: TabDifficulty = TabDifficulty.NotSet,
         /** The tuning, or null if none is chosen */
@@ -399,6 +439,8 @@ class CreateTabViewModel(
         val newSongArtistId: String? = null,
         /** As [CreateTabUiState.type] */
         val type: TabType = TabType.Chords,
+        /** As [CreateTabUiState.kind] */
+        val kind: NewTabKind = NewTabKind.Chords,
         /** As [CreateTabUiState.difficulty] */
         val difficulty: TabDifficulty = TabDifficulty.NotSet,
         /** As [CreateTabUiState.tuning] */
@@ -473,6 +515,7 @@ class CreateTabViewModel(
         versionDescription = details.versionDescription,
         summary = details.summary,
         type = form.type,
+        kind = form.kind,
         difficulty = form.difficulty,
         tuning = form.tuning,
         capo = form.capo,
@@ -554,6 +597,7 @@ class CreateTabViewModel(
             canChangeSong = mode == CreateTabMode.NewTab,
             songPicker = picker,
             type = form.type,
+            kind = form.kind,
             canChangeType = canChangeType,
             difficulty = form.difficulty,
             tuning = form.tuning,
@@ -625,9 +669,9 @@ class CreateTabViewModel(
 
     override fun difficultyUpdated(difficulty: TabDifficulty) = form.update { it.copy(difficulty = difficulty) }
 
-    override fun typeUpdated(type: TabType) {
-        if (canChangeType && type in TabType.CREATABLE) {
-            form.update { it.copy(type = type, tuning = it.tuning?.takeIf { tuning -> tuning in TabTuning.forType(type) }) }
+    override fun kindUpdated(kind: NewTabKind) {
+        if (canChangeType) {
+            form.update { it.copy(kind = kind, type = kind.type, tuning = it.tuning?.takeIf { tuning -> tuning in TabTuning.forType(kind.type) }) }
         }
     }
 
@@ -1180,6 +1224,7 @@ class CreateTabViewModel(
         form.update {
             it.copy(
                 type = if (it.type == before.type) filled.type else it.type,
+                kind = if (it.kind == before.kind) filled.kind else it.kind,
                 difficulty = if (it.difficulty == before.difficulty) filled.difficulty else it.difficulty,
                 tuning = if (it.tuning == before.tuning) filled.tuning else it.tuning,
                 capo = if (it.capo == before.capo) filled.capo else it.capo,
@@ -1203,6 +1248,7 @@ class CreateTabViewModel(
             versionDescription = tab.versionDescription,
             summary = "",
             type = tab.tabType ?: TabType.Chords,
+            kind = NewTabKind.of(tab.tabType),
             difficulty = difficultyOf(tab.difficulty),
             tuning = tuningOf(tab.tabType ?: TabType.Chords, tab.tuning),
             capo = tab.capo,
@@ -1264,14 +1310,15 @@ class CreateTabViewModel(
                 prefillFix(tabs.loadLatest(editTabId))
             } else if (startingContentTabId != null) {
                 val startingTab = tabs.load(startingContentTabId)
-                val type = startingTab.tabType?.takeIf { it in TabType.CREATABLE } ?: TabType.Chords
+                val kind = NewTabKind.of(startingTab.tabType)
                 fillIn(
                     baseline.value.copy(
                         content = startingTab.content,
                         versionDescription = startingTab.versionDescription,
                         capo = startingTab.capo,
-                        tuning = TabTuning.fromStringOrNull(startingTab.tuning)?.takeIf { it in TabTuning.forType(type) },
-                        type = type,
+                        tuning = TabTuning.fromStringOrNull(startingTab.tuning)?.takeIf { it in TabTuning.forType(kind.type) },
+                        kind = kind,
+                        type = kind.type,
                     )
                 )
             }
@@ -1400,6 +1447,7 @@ class CreateTabViewModel(
             newSongGenre = editing.newSongGenre,
             newSongArtistId = draft.newSongArtistId,
             type = editing.type,
+            kind = editing.kind,
             difficulty = editing.difficulty,
             tuning = editing.tuning,
             capo = editing.capo,

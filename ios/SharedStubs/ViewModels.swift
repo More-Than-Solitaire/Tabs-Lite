@@ -208,8 +208,8 @@ public protocol DocumentEditorActions: AnyObject {
 public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     var state: CreateTabUiState { get }
     func difficultyUpdated(difficulty: TabDifficulty)
-    /// The kind of a new tab; types not in `TabType.creatable` are ignored
-    func typeUpdated(type: TabType)
+    /// What a new tab or version is; ignored for a fix or a change to the user's own tab
+    func kindUpdated(kind: NewTabKind)
     func capoUpdated(capo: Int)
     /// `contentUpdated(TextFieldValue)`, with the text and selection as plain values
     func contentUpdated(content: String, selectionStart: Int, selectionEnd: Int)

@@ -46,8 +46,8 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
             form.content = prefill.content
             form.capo = prefill.capo
             form.difficulty = TabDifficulty(rawValue: prefill.difficulty) ?? .notSet
-            let prefillType = prefill.tabType ?? .chords
-            form.type = editTabId != nil || TabType.creatable.contains(prefillType) ? prefillType : .chords
+            form.kind = NewTabKind.of(prefill.tabType)
+            form.type = editTabId != nil ? prefill.tabType ?? .chords : form.kind.type
             // a fix keeps a tuning that doesn't fit its type, for the review sheet to flag; a new version drops it
             let tuning = TabTuning.allCases.first { $0.notes == prefill.tuning }
             form.tuning = TabTuning.forType(form.type).isEmpty || (editTabId == nil && !TabTuning.forType(form.type).contains { $0 == tuning }) ? nil : tuning
@@ -87,10 +87,11 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     // MARK: CreateTabActions
 
     public func difficultyUpdated(difficulty: TabDifficulty) { form.difficulty = difficulty }
-    public func typeUpdated(type: TabType) {
-        guard form.canChangeType && TabType.creatable.contains(type) else { return }
-        form.type = type
-        if let tuning = form.tuning, !TabTuning.forType(type).contains(tuning) { form.tuning = nil }
+    public func kindUpdated(kind: NewTabKind) {
+        guard form.canChangeType else { return }
+        form.kind = kind
+        form.type = kind.type
+        if let tuning = form.tuning, !TabTuning.forType(kind.type).contains(tuning) { form.tuning = nil }
     }
     public func capoUpdated(capo: Int) { form.capo = capo }
 

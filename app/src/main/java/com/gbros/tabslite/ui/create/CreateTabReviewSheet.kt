@@ -152,7 +152,7 @@ private fun ReviewTabContent(
 
         HorizontalDivider()
         Column(modifier = Modifier.padding(vertical = 12.dp)) {
-            DetailText(stringResource(id = R.string.tab_type_detail, state.type.label()))
+            DetailText(stringResource(id = R.string.tab_type_detail, if (state.canChangeType) state.kind.label() else state.type.label()))
             if (state.difficulty != TabDifficulty.NotSet) {
                 DetailText(stringResource(id = R.string.tab_difficulty, state.difficulty.label()))
             }

@@ -113,7 +113,7 @@ export const tuningLabel = (tuning: string): string => [...TUNINGS, ...BASS_TUNI
  * of `type`. Returns a tuning the rules allow for some type, which may not fit this one (the review
  * then says so), or null if there isn't one. Drum tabs have none, whatever they were stored with.
  */
-export function tuningFromString(tuning: string, type: string = DEFAULT_TAB_TYPE): string | null {
+export function tuningFromString(tuning: string, type: string = 'Chords'): string | null {
   if (!hasTunings(type)) return NO_TUNING;
   const normalized = TUNING_ALIASES[tuning.trim()] ?? tuning.trim();
   const byName = tuningsForType(type).find((t) => t.label.replace(/ /g, '') === normalized);
@@ -131,27 +131,46 @@ export const MAX_DESCRIPTION_LENGTH = 10000;
 export const MAX_SUMMARY_LENGTH = 500;
 
 /**
- * The types a new tab can be created as (`TabType.CREATABLE`): the stored value and a label. Ukulele
- * Chords is being retired, so it isn't offered.
+ * What a new tab is (the app's `NewTabKind`): chords, or tablature for an instrument, with the type it's
+ * stored as. Ukulele Chords is being retired, so it isn't offered. Other tablature is plain Tabs for now.
  */
-export const NEW_TAB_TYPES = [
-  { value: 'Chords', label: 'Chords' },
-  { value: 'Tabs', label: 'Tabs' },
-  { value: 'Bass Tabs', label: 'Bass' },
-  { value: 'Drum Tabs', label: 'Drums' },
+export const NEW_TAB_KINDS = [
+  { value: 'chords', type: 'Chords', label: 'Chords', instrument: '' },
+  { value: 'guitarTabs', type: 'Tabs', label: 'Guitar tabs', instrument: 'Guitar' },
+  { value: 'bassTabs', type: 'Bass Tabs', label: 'Bass tabs', instrument: 'Bass' },
+  { value: 'drumTabs', type: 'Drum Tabs', label: 'Drum tabs', instrument: 'Drums' },
+  { value: 'otherTabs', type: 'Tabs', label: 'Other tabs', instrument: 'Other' },
 ] as const;
 
-export type NewTabType = (typeof NEW_TAB_TYPES)[number]['value'];
+/** One of `NEW_TAB_KINDS`' values */
+export type NewTabKind = (typeof NEW_TAB_KINDS)[number]['value'];
+/** A type a new tab can be stored as */
+export type NewTabType = (typeof NEW_TAB_KINDS)[number]['type'];
 
-export const DEFAULT_TAB_TYPE: NewTabType = 'Chords';
+/** What a new tab starts as */
+export const DEFAULT_TAB_KIND: NewTabKind = 'chords';
 
-/** The type a new tab starts as from a tab of type `type`: the same, if new tabs can have it */
-export function toNewTabType(type: unknown): NewTabType {
-  return NEW_TAB_TYPES.find((t) => t.value === type)?.value ?? DEFAULT_TAB_TYPE;
+/** The `NEW_TAB_KINDS` entry of `kind` */
+const kindInfo = (kind: NewTabKind) => NEW_TAB_KINDS.find((k) => k.value === kind) ?? NEW_TAB_KINDS[0];
+
+/** Whether `kind` is tablature, for which the picker also asks the instrument */
+export const isTabsKind = (kind: NewTabKind): boolean => kind !== 'chords';
+
+/** The type a tab of this kind is stored as */
+export const kindType = (kind: NewTabKind): NewTabType => kindInfo(kind).type;
+
+/** How a kind is shown, on its chip and the review */
+export const kindLabel = (kind: NewTabKind): string => kindInfo(kind).label;
+
+/** A kind read back from a draft, or the default if it isn't one */
+export function toNewTabKind(value: unknown): NewTabKind {
+  return NEW_TAB_KINDS.find((k) => k.value === value)?.value ?? DEFAULT_TAB_KIND;
 }
 
-/** How a tab type is shown, e.g. on the review */
-export const tabTypeLabel = (type: string): string => NEW_TAB_TYPES.find((t) => t.value === type)?.label ?? type;
+/** The kind a new version starts as from a tab of type `type` (`NewTabKind.of`) */
+export function kindOfType(type: string): NewTabKind {
+  return type === 'Tabs' ? 'guitarTabs' : type === 'Bass Tabs' ? 'bassTabs' : type === 'Drum Tabs' ? 'drumTabs' : DEFAULT_TAB_KIND;
+}
 
 export interface SongInfo {
   songId: string;
@@ -233,7 +252,7 @@ export interface SubmitCheck {
 }
 
 /** What stops a tab from being submitted (`CreateTabViewModel.problemsOf`), in the order the review lists it */
-export function submitProblems({ fields, summary, song, original, type = DEFAULT_TAB_TYPE }: SubmitCheck): SubmitProblem[] {
+export function submitProblems({ fields, summary, song, original, type = 'Chords' }: SubmitCheck): SubmitProblem[] {
   const changesExistingTab = original !== undefined;
   const problems: SubmitProblem[] = [];
   if (changesExistingTab) {
@@ -256,7 +275,7 @@ export function submitProblems({ fields, summary, song, original, type = DEFAULT
  * A private tab (`isPrivate`) is readable only by the uids in `readers`, which starts as just its
  * author; any other new tab is submitted for review (`pending`).
  */
-export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields, now: number, uid: string, isPrivate = false, type: NewTabType = DEFAULT_TAB_TYPE) {
+export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields, now: number, uid: string, isPrivate = false, type: NewTabType = 'Chords') {
   const tab = {
     id,
     song_id: song.songId,

@@ -7,6 +7,7 @@ import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.create.ArtistMatch
 import com.gbros.tabslite.ui.create.CreateTabMode
 import com.gbros.tabslite.ui.create.FretPadKey
+import com.gbros.tabslite.ui.create.NewTabKind
 import com.gbros.tabslite.ui.create.SongChoice
 import com.gbros.tabslite.ui.create.SubmitProblem
 import com.gbros.tabslite.data.tab.SongGenre
@@ -523,9 +524,8 @@ class CreateTest {
         assertEquals("Chords", backend.tabsOf("Wonderwall").last().type)
 
         val bass = newCreateTab(wonderwall.songId)
-        bass.typeUpdated(TabType.Bass)
-        // Ukulele Chords is being retired, so new tabs can't be it
-        bass.typeUpdated(TabType.Ukulele)
+        bass.kindUpdated(NewTabKind.BassTabs)
+        assertEquals(NewTabKind.BassTabs, bass.state.shown().kind)
         assertEquals(TabType.Bass, bass.state.shown().type)
         bass.typeContent("[tab]G|-----|\nD|--2--|\nA|-----|\nE|-----|[/tab]")
         bass.difficultyUpdated(TabDifficulty.novice)
@@ -536,14 +536,35 @@ class CreateTest {
     }
 
     @Test
+    fun guitarAndOtherTablatureAreBothSavedAsTabs() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        for (kind in listOf(NewTabKind.GuitarTabs, NewTabKind.OtherTabs, NewTabKind.DrumTabs)) {
+            val screen = newCreateTab(wonderwall.songId)
+            screen.kindUpdated(kind)
+            assertEquals(kind, screen.state.shown().kind)
+            screen.typeContent("[tab]e|--0--|[/tab]")
+            screen.difficultyUpdated(TabDifficulty.novice)
+            screen.tuningUpdated(TabTuning.Standard)
+            screen.submitTab()
+            assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
+            assertEquals(kind.type.serverName, backend.tabsOf("Wonderwall").last().type)
+        }
+        assertEquals(listOf("Chords", "Tabs", "Tabs", "Drum Tabs"), backend.tabsOf("Wonderwall").map { it.type })
+    }
+
+    @Test
     fun aNewVersionStartsAsTheTabItStartsFrom() = app.scenario {
         val drums = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Drum Tabs")
         val ukulele = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Ukulele Chords")
 
         val fromDrums = newCreateTab(drums.songId, startingTabId = drums.tabId)
-        assertEquals(TabType.Drums, fromDrums.state.shown().type)
+        assertEquals(NewTabKind.DrumTabs, fromDrums.state.shown().kind)
         assertTrue(fromDrums.state.shown().canChangeType)
-        assertEquals(TabType.Chords, newCreateTab(ukulele.songId, startingTabId = ukulele.tabId).state.shown().type)
+        // Ukulele Chords is being retired, so a version of one starts as Chords
+        val fromUkulele = newCreateTab(ukulele.songId, startingTabId = ukulele.tabId).state.shown()
+        assertEquals(NewTabKind.Chords, fromUkulele.kind)
+        assertEquals(TabType.Chords, fromUkulele.type)
     }
 
     @Test
@@ -551,7 +572,7 @@ class CreateTest {
         signIn("alice")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Tabs")
         val fix = newSuggestFix(wonderwall.songId, wonderwall.tabId)
-        fix.typeUpdated(TabType.Chords)
+        fix.kindUpdated(NewTabKind.Chords)
         val shown = fix.state.shown()
         assertEquals(TabType.Tabs, shown.type)
         assertFalse(shown.canChangeType)
@@ -568,7 +589,7 @@ class CreateTest {
         assertEquals(TabTuning.forType(TabType.Chords), screen.state.shown().tunings)
 
         // switching to bass drops the guitar tuning, and a guitar tuning can't be chosen for it
-        screen.typeUpdated(TabType.Bass)
+        screen.kindUpdated(NewTabKind.BassTabs)
         screen.tuningUpdated(TabTuning.Standard)
         var shown = screen.state.shown()
         assertNull(shown.tuning)
@@ -577,9 +598,9 @@ class CreateTest {
         assertTrue(SubmitProblem.NoTuning in shown.problems)
 
         screen.tuningUpdated(TabTuning.BassDropD)
-        screen.typeUpdated(TabType.Tabs)
+        screen.kindUpdated(NewTabKind.GuitarTabs)
         assertNull(screen.state.shown().tuning)
-        screen.typeUpdated(TabType.Bass)
+        screen.kindUpdated(NewTabKind.BassTabs)
         screen.tuningUpdated(TabTuning.BassDropD)
         screen.submitTab()
         shown = screen.state.shown()
@@ -595,7 +616,7 @@ class CreateTest {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val screen = newCreateTab(wonderwall.songId)
         screen.tuningUpdated(TabTuning.Standard)
-        screen.typeUpdated(TabType.Drums)
+        screen.kindUpdated(NewTabKind.DrumTabs)
         screen.difficultyUpdated(TabDifficulty.novice)
         var shown = screen.state.shown()
         assertNull(shown.tuning)

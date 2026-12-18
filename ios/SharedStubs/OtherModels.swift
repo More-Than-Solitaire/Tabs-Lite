@@ -155,6 +155,34 @@ public enum LinkState: Hashable, Sendable { case idle, linking, linked, failed, 
 /// `com.gbros.tabslite.ui.create.CreateTabMode`
 public enum CreateTabMode: String, Hashable, Sendable { case newTab, newVersion, suggestFix, editOwn }
 
+/// `com.gbros.tabslite.ui.create.NewTabKind`: chords, or tablature for an instrument (Ukulele Chords isn't offered)
+public enum NewTabKind: String, CaseIterable, Hashable, Sendable {
+    case chords, guitarTabs, bassTabs, drumTabs, otherTabs
+
+    /// `NewTabKind.type`: other tablature is stored as plain Tabs for now
+    public var type: TabType {
+        switch self {
+        case .chords: .chords
+        case .guitarTabs, .otherTabs: .tabs
+        case .bassTabs: .bass
+        case .drumTabs: .drums
+        }
+    }
+
+    /// Whether it's tablature, for which the form also asks the instrument
+    public var isTabs: Bool { self != .chords }
+
+    /// `NewTabKind.of`
+    public static func of(_ type: TabType?) -> NewTabKind {
+        switch type {
+        case .tabs: .guitarTabs
+        case .bass: .bassTabs
+        case .drums: .drumTabs
+        case .chords, .ukulele, nil: .chords
+        }
+    }
+}
+
 /// `com.gbros.tabslite.ui.create.SubmitProblem`
 public enum SubmitProblem: String, CaseIterable, Hashable, Sendable {
     case songNotLoaded, noContent, noDifficulty, noTuning, tuningDoesNotFitType, capoOutOfRange, descriptionTooLong, summaryTooLong, nothingChanged, tabNotLoaded, noSong

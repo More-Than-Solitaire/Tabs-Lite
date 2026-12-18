@@ -480,8 +480,11 @@ public struct CreateTabUiState: Hashable, Sendable {
     /// The song can be picked or changed with the song picker: a new tab, rather than a version or a fix
     public var canChangeSong = false
     public var songPicker = SongPickerState()
-    /// The kind of tab; only a new tab or version can change it (`canChangeType`), to one of `TabType.creatable`
+    /// The type the tab is saved as: `kind`'s for a new tab or version, the tab's own for a fix or a change to it
     public var type: TabType = .chords
+    /// What the user picked a new tab or version to be, when `canChangeType`
+    public var kind: NewTabKind = .chords
+    /// Whether `kind` can be changed: a new tab or version, not a fix or a change to the user's own tab
     public var canChangeType = false
     public var difficulty: TabDifficulty = .notSet
     public var tuning: TabTuning? = nil

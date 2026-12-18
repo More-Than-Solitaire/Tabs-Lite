@@ -24,7 +24,7 @@ final class CreateTabAdapter: CreateTabViewModeling {
     deinit { lifetime.clear() }
 
     func difficultyUpdated(difficulty: SharedStubs.TabDifficulty) { kotlin.difficultyUpdated(difficulty: difficulty.sameCase(in: Shared.TabDifficulty.self)) }
-    func typeUpdated(type: SharedStubs.TabType) { kotlin.typeUpdated(type: type.sameCase(in: Shared.TabType.self)) }
+    func kindUpdated(kind: SharedStubs.NewTabKind) { kotlin.kindUpdated(kind: kind.sameCase(in: Shared.NewTabKind.self)) }
     func capoUpdated(capo: Int) { kotlin.capoUpdated(capo: Int32(capo)) }
     func contentUpdated(content: String, selectionStart: Int, selectionEnd: Int) {
         kotlin.contentUpdated(content: content, selectionStart: Int32(selectionStart), selectionEnd: Int32(selectionEnd))
@@ -148,6 +148,7 @@ extension SharedStubs.CreateTabUiState {
         canChangeSong = state.canChangeSong
         songPicker = SharedStubs.SongPickerState(state.songPicker)
         type = state.type.sameCase(in: SharedStubs.TabType.self)
+        kind = state.kind.sameCase(in: SharedStubs.NewTabKind.self)
         canChangeType = state.canChangeType
         difficulty = state.difficulty.sameCase(in: SharedStubs.TabDifficulty.self)
         tuning = state.tuning.map { $0.sameCase(in: SharedStubs.TabTuning.self) }
