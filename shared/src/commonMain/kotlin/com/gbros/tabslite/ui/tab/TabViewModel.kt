@@ -1419,7 +1419,9 @@ class TabViewModel(
 
     /**
      * Send the problem the user reported with this tab from its menu, with [screenshot] of the tab
-     * if they kept it
+     * if they kept it. Sent from the remote while casting, it also says how casting stands and has
+     * the cast session's ID, which the TV's error reports are tagged with too
+     * ([CastRepository.SESSION_TAG]).
      */
     fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
         if (message.isBlank()) return
@@ -1427,11 +1429,28 @@ class TabViewModel(
             signedIn = account.signedInUid.value != null,
             pro = account.isPlus.value,
             "tab_id" to (source.value?.tab?.tabId ?: tabId),
+            *castFeedbackTags(),
         )
         viewModelScope.launch {
             val sent = withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
             screen.update { it.copy(userMessage = UserMessage(if (sent) Message.FeedbackSent else Message.FeedbackFailed)) }
         }
+    }
+
+    /** What feedback sent from the remote says about casting; nothing while not casting */
+    private fun castFeedbackTags(): Array<Pair<String, Any?>> {
+        val cast = cast ?: return emptyArray()
+        val castState = when (cast.uiState.value) {
+            is CastUiState.Connected -> "connected"
+            is CastUiState.Reconnecting -> "reconnecting"
+            else -> return emptyArray()
+        }
+        return arrayOf(
+            CastRepository.SESSION_TAG to cast.sessionId,
+            "cast_state" to castState,
+            "cast_tv_tab_id" to cast.tvState.value?.tabId,
+            "cast_problem" to castProblem.value?.name,
+        )
     }
 
     /**

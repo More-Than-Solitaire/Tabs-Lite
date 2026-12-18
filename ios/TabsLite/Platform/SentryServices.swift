@@ -72,6 +72,10 @@ final class SentryErrorReporter: NSObject, Shared.ErrorReporter {
         SentrySDK.configureScope { scope in scope.setTag(value: value, key: key) }
     }
 
+    func removeTag(key: String) {
+        SentrySDK.configureScope { scope in scope.removeTag(key: key) }
+    }
+
     func isExpected(error: KotlinThrowable) -> Bool { false }
 }
 

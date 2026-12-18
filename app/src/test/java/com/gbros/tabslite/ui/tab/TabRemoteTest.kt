@@ -86,12 +86,21 @@ class TabRemoteTest {
     }
 
     @Test
-    fun theMenuIsGoneWhileTheTvShowsAnotherTab() {
+    fun theMenuOnlySharesAndSendsFeedbackWhileTheTvShowsAnotherTab() {
         show(tv = CastTvMessage.State(tabId = "2", title = "Yesterday"), tab = Tab("1", songName = "Wonderwall", capo = 2))
-        compose.onNodeWithContentDescription("More").assertDoesNotExist()
-        // the one on the TV can still be shared
-        compose.onNodeWithContentDescription("Share").assertIsDisplayed()
+        compose.onNodeWithContentDescription("More").performClick()
+        // Favorites and playlists are for the phone's own tab; the one on the TV can still be shared
+        compose.onNodeWithText("Add to favorites").assertDoesNotExist()
+        compose.onNodeWithText("Share").assertIsDisplayed()
+        compose.onNodeWithText("Send feedback").assertIsDisplayed()
         compose.onNodeWithText("Capo: 2nd Fret").assertDoesNotExist()
+    }
+
+    @Test
+    fun feedbackCanBeSentWhileWaitingForTheTv() {
+        show(tv = null)
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Send feedback").assertIsDisplayed()
     }
 
     @Test

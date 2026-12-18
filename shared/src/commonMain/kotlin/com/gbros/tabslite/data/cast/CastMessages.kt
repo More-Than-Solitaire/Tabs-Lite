@@ -25,6 +25,12 @@ sealed interface CastCommand {
         /** How far to simplify, as in [Simplify] */
         val simplifyLevel: Int? = null,
         val simplifyCustomization: String? = null,
+        /**
+         * The phone's random ID for this cast session ([CastRepository.sessionId]), which both
+         * devices tag their error reports and feedback with so they can be found together; null
+         * from a phone app that doesn't say
+         */
+        val session: String? = null,
     ) : CastCommand
 
     @Serializable

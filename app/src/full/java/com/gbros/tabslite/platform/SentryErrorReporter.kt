@@ -22,6 +22,10 @@ object SentryErrorReporter : ErrorReporter {
         Sentry.configureScope { scope -> scope.setTag(key, value) }
     }
 
+    override fun removeTag(key: String) {
+        Sentry.configureScope { scope -> scope.removeTag(key) }
+    }
+
     override fun captureWarning(message: String, tags: Map<String, String>, fingerprint: List<String>) {
         Sentry.captureMessage(message, SentryLevel.WARNING) { scope ->
             tags.forEach { (key, value) -> scope.setTag(key, value) }

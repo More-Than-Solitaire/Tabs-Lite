@@ -447,6 +447,7 @@ private fun TabDestination(
                     onPlaylistSelected = viewModel::onAddPlaylistDialogPlaylistSelected,
                     onAddToPlaylist = viewModel::onAddToPlaylist,
                     onCreatePlaylist = viewModel::onCreatePlaylist,
+                    onSendFeedback = viewModel::sendFeedback,
                 )
             },
             onUserMessageShown = viewModel::onUserMessageShown,

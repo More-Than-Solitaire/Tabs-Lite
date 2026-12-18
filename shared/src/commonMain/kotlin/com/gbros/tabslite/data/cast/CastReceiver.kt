@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.cast
 
+import com.gbros.tabslite.utilities.ErrorReports
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 
 /**
  * The TV's end of the Cast channel: Google Cast Connect on the full edition (`app/src/full`),
@@ -74,6 +76,7 @@ class CastReceiver(
                     else -> {
                         if (command is CastCommand.OpenTab) _pendingOpen.value = command
                         else if (command == CastCommand.Stop) _pendingOpen.value = null
+                        tagSession(command)
                         _commands.emit(command)
                         // a tab that's already shown changes nothing, so say so: the phone may have missed it
                         if (command is CastCommand.OpenTab) {
@@ -103,6 +106,28 @@ class CastReceiver(
                     last = state
                     transport.send(CastProtocol.encode(state))
                 }
+            }
+        }
+    }
+
+    /** The phone's cast session this TV's error reports are tagged with, or null */
+    @Volatile var sessionId: String? = null
+        private set
+
+    /**
+     * Tag the TV's error reports with the phone's session ([CastRepository.SESSION_TAG]) until it
+     * stops, so they can be found with what the phone reported. A phone whose cast session ended
+     * without saying stop leaves it until the next session replaces it.
+     */
+    private fun tagSession(command: CastCommand) {
+        when {
+            command is CastCommand.OpenTab && command.session != null && command.session != sessionId -> {
+                sessionId = command.session
+                ErrorReports.setContextTag(CastRepository.SESSION_TAG, command.session)
+            }
+            command == CastCommand.Stop && sessionId != null -> {
+                sessionId = null
+                ErrorReports.removeContextTag(CastRepository.SESSION_TAG)
             }
         }
     }

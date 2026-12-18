@@ -727,6 +727,7 @@
     <string name="menu_description_send_feedback" translation_description="Small text under Send feedback in the main menu">Report a bug or suggest an idea</string>
     <string name="tab_action_report_problem" translation_description="Item in the tab screen's three-dot menu that opens the feedback form about this tab">Send feedback</string>
     <string name="feedback_title" translation_description="Title of the feedback form">Send feedback</string>
+    <string name="feedback_title_cast" translation_description="Title of the feedback form when it's opened from the remote shown on the phone while it casts a tab to a TV">Send feedback about casting</string>
     <string name="feedback_title_tab" translation_description="Title of the feedback form when it's opened from a tab, to report a problem with that tab">Send feedback about this tab</string>
     <string name="feedback_description" translation_description="Text under the feedback form's title">Tell us what went wrong or what you\'d like to see.</string>
     <string name="feedback_hint_message" translation_description="Label of the feedback form's main text field">What happened?</string>

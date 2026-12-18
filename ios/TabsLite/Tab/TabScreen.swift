@@ -145,7 +145,7 @@ struct TabScreen: View {
             NoteSheet(initial: state.myNote ?? "") { viewModel.onSaveNote(text: $0) }
         }
         .sheet(isPresented: $showingFeedback) {
-            FeedbackSheet(title: L.s("feedback_title_tab")) { viewModel.sendFeedback(message: $0, email: $1) }
+            FeedbackSheet(title: L.s(state.castRemote != nil ? "feedback_title_cast" : "feedback_title_tab")) { viewModel.sendFeedback(message: $0, email: $1) }
         }
         .sheet(isPresented: $showingShare) {
             if let tab = state.tab, let makeSharing {

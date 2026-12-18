@@ -15,6 +15,7 @@ import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -647,5 +648,36 @@ class CastToTvTest {
         // nor does it start again by itself afterwards
         castTransport.tvDisconnects()
         assertFalse(tab.state.shown().wantsMicrophone)
+    }
+
+    @Test
+    fun feedbackFromTheRemoteHasTheCastSessionTheTvTagsItsReportsWith() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = "other", title = "Karma Police"))
+
+        tab.reportProblem("The TV stopped scrolling")
+        settle()
+
+        val session = cast.sessionId
+        assertNotNull(session)
+        // the TV was told it with the tab, so its own reports have it too
+        assertEquals(session, castTransport.commands.filterIsInstance<CastCommand.OpenTab>().last().session)
+        val tags = sentFeedback.single().tags
+        assertEquals(session, tags["cast_session"])
+        assertEquals("connected", tags["cast_state"])
+        assertEquals("other", tags["cast_tv_tab_id"])
+        assertEquals(tabId, tags["tab_id"])
+    }
+
+    @Test
+    fun feedbackFromATabWhileNotCastingSaysNothingAboutCasting() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        newTabScreen(tabId).reportProblem("Wrong chords")
+        settle()
+        assertFalse(sentFeedback.single().tags.keys.any { it.startsWith("cast") })
     }
 }

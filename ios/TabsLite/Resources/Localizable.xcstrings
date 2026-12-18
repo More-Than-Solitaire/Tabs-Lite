@@ -2741,6 +2741,18 @@
         }
       }
     },
+    "feedback_title_cast": {
+      "comment": "Title of the feedback form when it's opened from the remote shown on the phone while it casts a tab to a TV",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send feedback about casting"
+          }
+        }
+      }
+    },
     "feedback_title_tab": {
       "comment": "Title of the feedback form when it's opened from a tab, to report a problem with that tab",
       "extractionState": "manual",

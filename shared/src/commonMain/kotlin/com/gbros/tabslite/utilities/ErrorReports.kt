@@ -71,6 +71,13 @@ object ErrorReports {
     }
 
     /**
+     * Stop tagging later reports with [key], which [setContextTag] set
+     */
+    fun removeContextTag(key: String) {
+        capture { reporter.removeTag(key) }
+    }
+
+    /**
      * Tags for a report, leaving out those whose value is null
      */
     fun tags(vararg tags: Pair<String, Any?>): Map<String, String> =
