@@ -1,20 +1,24 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.cast.CastReceiver
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -23,23 +27,54 @@ import kotlin.math.roundToInt
 class TvRemote(
     /** The phone's commands; [TvRemoteEffects] carries out the scrolling ones */
     val commands: Flow<CastCommand>,
-    /** Called with how far through the tab the screen is scrolled, 0 to 1 */
-    val onScrollProgress: (Float) -> Unit,
+    /** Called with how far through the tab the screen is scrolled, 0 to 1, and its content position ([contentPosition]) */
+    val onScroll: (progress: Float, position: Float?) -> Unit,
 )
 
-/** Scrolls [scrollState] as the phone asks ([lineHeightPx] per line), and reports how far through the tab it is */
+/** How long the TV takes to scroll where the phone asked: short, so the phone's paging feels immediate */
+private const val REMOTE_SCROLL_MS = 50
+
+/**
+ * Scrolls [scrollState] as the phone asks ([lineHeightPx] per line; content blocks start at the item
+ * [firstBlockItemIndex]), and reports where it is
+ */
 @Composable
-internal fun TvRemoteEffects(remote: TvRemote, scrollState: LazyListState, lineHeightPx: Float) {
+internal fun TvRemoteEffects(remote: TvRemote, scrollState: LazyListState, lineHeightPx: Float, firstBlockItemIndex: Int) {
     val lineHeight by rememberUpdatedState(lineHeightPx)
+    val firstBlock by rememberUpdatedState(firstBlockItemIndex)
     LaunchedEffect(remote, scrollState) {
+        // pages asked for while one is still scrolling add to it, rather than cutting it short
+        var pendingPx = 0f
+        var paging: Job? = null
+        var seeking: Job? = null
         remote.commands.collect { command ->
             when (command) {
-                is CastCommand.ScrollBy -> launch {
-                    val viewportHeight = scrollState.layoutInfo.viewportSize.height
-                    scrollState.animateScrollBy(command.pages * viewportHeight + command.lines * lineHeight)
+                is CastCommand.ScrollBy -> {
+                    pendingPx += command.pages * scrollState.layoutInfo.viewportSize.height + command.lines * lineHeight
+                    if (paging?.isActive != true) paging = launch {
+                        try {
+                            while (pendingPx != 0f) {
+                                val px = pendingPx
+                                pendingPx = 0f
+                                scrollState.animateScrollBy(px, tween(REMOTE_SCROLL_MS, easing = LinearEasing))
+                            }
+                        } finally {
+                            // a seek or the TV's own remote took over, and the pages left would land somewhere else now
+                            pendingPx = 0f
+                        }
+                    }
                 }
-                is CastCommand.SeekTo -> launch {
-                    scrollState.animateScrollToItem(itemForProgress(command.percent, scrollState.layoutInfo.totalItemsCount))
+                is CastCommand.SeekTo -> {
+                    // the newest seek wins: the phone sends them while its user scrolls
+                    seeking?.cancel()
+                    seeking = launch {
+                        val position = command.position
+                        if (position == null) {
+                            scrollState.animateScrollToItem(itemForProgress(command.percent, scrollState.layoutInfo.totalItemsCount))
+                        } else {
+                            scrollToPosition(scrollState, position, firstBlock)
+                        }
+                    }
                 }
                 else -> Unit
             }
@@ -53,12 +88,27 @@ internal fun TvRemoteEffects(remote: TvRemote, scrollState: LazyListState, lineH
                 lastVisibleIndex = layout.visibleItemsInfo.lastOrNull()?.index ?: 0,
                 totalItems = layout.totalItemsCount,
             )
-            // a hundredth of the tab is plenty for a progress bar
-            (progress * 100).roundToInt() / 100f
+            val position = contentPosition(layout.shownItems(), atPx = 0, firstBlockItemIndex = firstBlock)
+            // a hundredth of the tab is plenty for a progress bar, and of a block for the phone to follow
+            Pair((progress * 100).roundToInt() / 100f, position?.let { (it * 100).roundToInt() / 100f })
         }
             .distinctUntilChanged()
-            .collect(remote.onScrollProgress)
+            .collect { (progress, position) -> remote.onScroll(progress, position) }
     }
+}
+
+/** The items [LazyListLayoutInfo] shows, with their offsets from the top of the view */
+internal fun LazyListLayoutInfo.shownItems(): List<ShownItem> =
+    visibleItemsInfo.map { ShownItem(it.index, it.offset - viewportStartOffset, it.size) }
+
+/** Scrolls quickly to the content [position], first to its item if it isn't shown */
+private suspend fun scrollToPosition(scrollState: LazyListState, position: Float, firstBlockItemIndex: Int) {
+    var delta = scrollDeltaToPosition(position, scrollState.layoutInfo.shownItems(), 0, firstBlockItemIndex)
+    if (delta == null) {
+        scrollState.scrollToItem(itemIndexForPosition(position, firstBlockItemIndex))
+        delta = scrollDeltaToPosition(position, scrollState.layoutInfo.shownItems(), 0, firstBlockItemIndex) ?: return
+    }
+    scrollState.animateScrollBy(delta, tween(REMOTE_SCROLL_MS, easing = LinearEasing))
 }
 
 /**
@@ -67,7 +117,8 @@ internal fun TvRemoteEffects(remote: TvRemote, scrollState: LazyListState, lineH
  */
 @Composable
 internal fun rememberTvRemote(receiver: CastReceiver, tabId: String?, viewModel: TabViewModel, state: TabUiState): TvRemote {
-    var progress by remember { mutableFloatStateOf(0f) }
+    // kept out of composition: reading it there would redraw the whole tab screen as it scrolls
+    val scroll = remember { MutableStateFlow(0f to null as Float?) }
     LaunchedEffect(receiver, viewModel) { receiver.commands.collect(viewModel::onRemoteCommand) }
 
     // the screen may open after the command to open the tab arrived
@@ -90,10 +141,13 @@ internal fun rememberTvRemote(receiver: CastReceiver, tabId: String?, viewModel:
         }
     }
 
-    val castState = state.toCastState(progress)
     val screen = remember(receiver) { receiver.screenOpened() }
-    LaunchedEffect(screen, castState) { if (loadedTabId != null) screen.publish(castState) }
+    LaunchedEffect(screen, viewModel) {
+        combine(viewModel.state, scroll) { tabState, (progress, position) ->
+            tabState.takeIf { it.tab != null }?.toCastState(progress, position)
+        }.collect { if (it != null) screen.publish(it) }
+    }
     DisposableEffect(screen) { onDispose { screen.close() } }
 
-    return remember(receiver) { TvRemote(receiver.commands, onScrollProgress = { progress = it }) }
+    return remember(receiver) { TvRemote(receiver.commands, onScroll = { progress, position -> scroll.value = progress to position }) }
 }

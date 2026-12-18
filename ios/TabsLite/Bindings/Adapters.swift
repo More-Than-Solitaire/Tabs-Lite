@@ -220,7 +220,7 @@ final class TabAdapter: TabViewModeling {
     func onCastAutoscroll(running: Bool) { kotlin.onCastAutoscroll(running: running) }
     func onCastAutoscrollSpeed(speed: Double) { kotlin.onCastAutoscrollSpeed(speed: Float(speed)) }
     func onCastScrollPage(forward: Bool) { kotlin.onCastScrollPage(forward: forward) }
-    func onCastSeek(percent: Double) { kotlin.onCastSeek(percent: Float(percent)) }
+    func onCastScrolledTo(position: Double, percent: Double) { kotlin.onCastScrolledTo(position: Float(position), percent: Float(percent)) }
     func onCastTranspose(halfSteps: Int) { kotlin.onCastTranspose(halfSteps: Int32(halfSteps)) }
     func onCastSimplify(enabled: Bool) { kotlin.onCastSimplify(enabled: enabled) }
     func onCastZoom(bigger: Bool) { kotlin.onCastZoom(bigger: bigger) }

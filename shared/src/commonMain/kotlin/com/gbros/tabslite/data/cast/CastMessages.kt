@@ -63,9 +63,12 @@ sealed interface CastCommand {
     @Serializable
     data class ScrollBy(val pages: Float = 0f, val lines: Int = 0) : CastCommand
 
-    /** [percent] is 0..1 */
+    /**
+     * [percent] is 0..1; [position] is a content position (as [State.position]), which a TV that knows it goes to
+     * instead, since it lands on the same lines whatever the two screens' sizes
+     */
     @Serializable
-    data class SeekTo(val percent: Float) : CastCommand
+    data class SeekTo(val percent: Float, val position: Float? = null) : CastCommand
 
     /** Zoom so the tab's font size is [fontSizeSp], in sp */
     @Serializable
@@ -138,6 +141,8 @@ sealed interface CastTvMessage {
          * or from a TV app that doesn't say
          */
         val chords: List<String>? = null,
+        /** Where the top of the TV's view is in the tab's content, as from [com.gbros.tabslite.ui.tab.contentPosition]; null from a TV app that doesn't say */
+        val position: Float? = null,
     ) : CastTvMessage
 
     /** Sent by the receiver page Cast opens when the TV doesn't have the app (`web/public/cast.html`, which writes this name by hand) */

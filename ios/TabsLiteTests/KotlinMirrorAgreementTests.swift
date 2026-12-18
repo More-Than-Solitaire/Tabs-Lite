@@ -112,6 +112,36 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         }
     }
 
+    func testCastScrollFollowingIsKotlins() {
+        let kotlin = Shared.CastScrollFollower(graceMs: 1_000, caughtUpBlocks: 0.5, maxGuessMs: 400)
+        let swift = SharedStubs.CastScrollFollower(graceMs: 1_000, caughtUpBlocks: 0.5, maxGuessMs: 400)
+        // the TV autoscrolls, jumps, the user scrolls, the TV lags then catches up, and stops
+        let tv: [(position: Double, ms: Int, autoscrolling: Bool)] = [
+            (1, 0, true), (1.1, 100, true), (1.21, 210, true), (5, 300, true), (5.1, 400, true),
+        ]
+        func check(_ ms: Int, _ step: String) {
+            let expected = kotlin.target(nowMs: Int64(ms)).map { Double($0.floatValue) }
+            let actual = swift.target(nowMs: Double(ms))
+            XCTAssertEqual(actual == nil, expected == nil, step)
+            if let expected, let actual { XCTAssertEqual(actual, expected, accuracy: 0.001, step) }
+            XCTAssertEqual(swift.leading, kotlin.leading, step)
+        }
+        for update in tv {
+            kotlin.onTvPosition(position: Float(update.position), nowMs: Int64(update.ms), autoscrolling: update.autoscrolling)
+            swift.onTvPosition(update.position, nowMs: Double(update.ms), autoscrolling: update.autoscrolling)
+            check(update.ms + 50, "tv \(update.position)")
+            check(update.ms + 900, "tv \(update.position), later")
+        }
+        kotlin.onUserScrolled(position: 9, nowMs: 500)
+        swift.onUserScrolled(9, nowMs: 500)
+        check(500, "user")
+        for (position, ms) in [(5.2, 550), (9.1, 700), (9.2, 800)] {
+            kotlin.onTvPosition(position: Float(position), nowMs: Int64(ms), autoscrolling: false)
+            swift.onTvPosition(position, nowMs: Double(ms), autoscrolling: false)
+            check(ms, "after the user, \(position)")
+        }
+    }
+
     func testTabLinksAreKotlins() {
         for tabId in ["", "123", "7567-123", "abc", "12a", "aB3-_x"] {
             XCTAssertEqual(SharedStubs.TabLink.normalizeTabId(tabId), Shared.TabLink.shared.normalizeTabId(tabId: tabId), tabId)
