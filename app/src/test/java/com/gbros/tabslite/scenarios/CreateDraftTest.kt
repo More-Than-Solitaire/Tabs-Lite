@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.tab.TabDifficulty
+import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.EditorContent
 import com.gbros.tabslite.testing.FakeTabsBackend
@@ -197,6 +198,7 @@ class CreateDraftTest {
         screen.typeContent("[Intro]\n{ch:Em7} {ch:G} {ch:Dsus4}")
         screen.versionDescriptionUpdated("Played with a capo on 2, with the Dsus4")
         screen.difficultyUpdated(TabDifficulty.novice)
+        screen.typeUpdated(TabType.Tabs)
         screen.state.shown()
 
         val restoredState = stopProcess(screen, savedState)
@@ -208,6 +210,7 @@ class CreateDraftTest {
         assertEquals("[Intro]\n{ch:Em7} {ch:G} {ch:Dsus4}", restored.content)
         assertEquals("Played with a capo on 2, with the Dsus4", restored.description)
         assertEquals(TabDifficulty.novice, shown.difficulty)
+        assertEquals(TabType.Tabs, shown.type)
         assertEquals(2, shown.capo)
         assertEquals("Wonderwall", shown.songName)
         assertTrue(shown.hasUnsavedChanges)

@@ -22,6 +22,11 @@ enum class TabType(val ugId: Int, val serverName: String) {
         val DEFAULT_SEARCH_TYPES: Set<TabType> = setOf(Chords)
 
         /**
+         * The kinds a new tab can be created as, in the order they're offered. Ukulele Chords is being retired.
+         */
+        val CREATABLE: List<TabType> = listOf(Chords, Tabs, Bass, Drums)
+
+        /**
          * The kind of tab with this [Tab.type], or null for kinds the app can't show
          */
         fun fromServerName(serverName: String): TabType? =

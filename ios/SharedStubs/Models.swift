@@ -92,6 +92,9 @@ public enum TabType: String, CaseIterable, Hashable, Sendable {
 
     public static let defaultSearchTypes: Set<TabType> = [.chords]
 
+    /// `TabType.CREATABLE`: the kinds a new tab can be created as (Ukulele Chords is being retired)
+    public static let creatable: [TabType] = [.chords, .tabs, .bass, .drums]
+
     public static func fromServerName(_ serverName: String) -> TabType? {
         let trimmed = serverName.trimmingCharacters(in: .whitespaces)
         return allCases.first { $0.serverName.caseInsensitiveCompare(trimmed) == .orderedSame }

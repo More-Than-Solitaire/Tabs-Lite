@@ -87,8 +87,28 @@ export const MAX_DESCRIPTION_LENGTH = 10000;
 /** The longest "What did you change?" note on a suggested fix (the rules' limit). */
 export const MAX_SUMMARY_LENGTH = 500;
 
-/** The tab type the app gives every new tab (`TabRequestType.type` default). */
-export const NEW_TAB_TYPE = 'Chords';
+/**
+ * The types a new tab can be created as (`TabType.CREATABLE`): the stored value and a label. Ukulele
+ * Chords is being retired, so it isn't offered.
+ */
+export const NEW_TAB_TYPES = [
+  { value: 'Chords', label: 'Chords' },
+  { value: 'Tabs', label: 'Tabs' },
+  { value: 'Bass Tabs', label: 'Bass' },
+  { value: 'Drum Tabs', label: 'Drums' },
+] as const;
+
+export type NewTabType = (typeof NEW_TAB_TYPES)[number]['value'];
+
+export const DEFAULT_TAB_TYPE: NewTabType = 'Chords';
+
+/** The type a new tab starts as from a tab of type `type`: the same, if new tabs can have it */
+export function toNewTabType(type: unknown): NewTabType {
+  return NEW_TAB_TYPES.find((t) => t.value === type)?.value ?? DEFAULT_TAB_TYPE;
+}
+
+/** How a tab type is shown, e.g. on the review */
+export const tabTypeLabel = (type: string): string => NEW_TAB_TYPES.find((t) => t.value === type)?.label ?? type;
 
 export interface SongInfo {
   songId: string;
@@ -188,14 +208,14 @@ export function submitProblems({ fields, summary, song, original }: SubmitCheck)
  * A private tab (`isPrivate`) is readable only by the uids in `readers`, which starts as just its
  * author; any other new tab is submitted for review (`pending`).
  */
-export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields, now: number, uid: string, isPrivate = false) {
+export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields, now: number, uid: string, isPrivate = false, type: NewTabType = DEFAULT_TAB_TYPE) {
   const tab = {
     id,
     song_id: song.songId,
     song_name: song.songName,
     artist_id: song.artistId,
     artist_name: song.artistName,
-    type: NEW_TAB_TYPE,
+    type,
     part: '',
     version: 0,
     votes: 0,

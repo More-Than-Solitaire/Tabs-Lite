@@ -330,6 +330,8 @@ class FakeTabsBackend : TabsBackend {
 
     override suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab = respond {
         val uid = submitter()
+        // like isTabContent in firestore.rules
+        require(tab.type in listOf("Tabs", "Bass Tabs", "Chords", "Drum Tabs", "Ukulele Chords")) { "Type ${tab.type} not allowed" }
         tab.contributor = TabRequestType.ContributorInfo(user_id = uid, username = "")
         // like firestore.rules: a private tab starts readable by its author only; a pending one has no readers
         tab.status = if (isPrivate) Tab.STATUS_PRIVATE else Tab.STATUS_PENDING

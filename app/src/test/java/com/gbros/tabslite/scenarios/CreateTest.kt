@@ -12,6 +12,7 @@ import com.gbros.tabslite.ui.create.SubmitProblem
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
@@ -506,5 +507,53 @@ class CreateTest {
 
         disconnect()
         assertEquals("{ch:Em7}Today is gonna be", newSuggestFix(wonderwall.songId, wonderwall.tabId).also { it.state.shown() }.content)
+    }
+
+    @Test
+    fun aNewTabIsChordsUnlessTheUserPicksAnotherType() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val chords = newCreateTab(wonderwall.songId)
+        assertEquals(TabType.Chords, chords.state.shown().type)
+        assertTrue(chords.state.shown().canChangeType)
+        chords.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
+        chords.difficultyUpdated(TabDifficulty.novice)
+        chords.tuningUpdated(TabTuning.Standard)
+        chords.submitTab()
+        assertEquals("Chords", backend.tabsOf("Wonderwall").last().type)
+
+        val bass = newCreateTab(wonderwall.songId)
+        bass.typeUpdated(TabType.Bass)
+        // Ukulele Chords is being retired, so new tabs can't be it
+        bass.typeUpdated(TabType.Ukulele)
+        assertEquals(TabType.Bass, bass.state.shown().type)
+        bass.typeContent("[tab]G|-----|\nD|--2--|\nA|-----|\nE|-----|[/tab]")
+        bass.difficultyUpdated(TabDifficulty.novice)
+        bass.tuningUpdated(TabTuning.Standard)
+        bass.submitTab()
+        assertEquals(LoadingState.Success, bass.state.shown().submissionStatus)
+        assertEquals("Bass Tabs", backend.tabsOf("Wonderwall").last().type)
+    }
+
+    @Test
+    fun aNewVersionStartsAsTheTabItStartsFrom() = app.scenario {
+        val drums = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Drum Tabs")
+        val ukulele = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Ukulele Chords")
+
+        val fromDrums = newCreateTab(drums.songId, startingTabId = drums.tabId)
+        assertEquals(TabType.Drums, fromDrums.state.shown().type)
+        assertTrue(fromDrums.state.shown().canChangeType)
+        assertEquals(TabType.Chords, newCreateTab(ukulele.songId, startingTabId = ukulele.tabId).state.shown().type)
+    }
+
+    @Test
+    fun aFixKeepsTheTabsType() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Tabs")
+        val fix = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        fix.typeUpdated(TabType.Chords)
+        val shown = fix.state.shown()
+        assertEquals(TabType.Tabs, shown.type)
+        assertFalse(shown.canChangeType)
     }
 }

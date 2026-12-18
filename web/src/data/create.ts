@@ -9,6 +9,7 @@ import {
   newTabEditDocument,
   ownTabUpdate,
   type NewTabFields,
+  type NewTabType,
   type SongInfo,
   type TabFixFields,
 } from '../model/newTab';
@@ -94,14 +95,14 @@ export async function fetchSongInfo(songId: string): Promise<SongInfo | null> {
  * Creates a tab for a song and returns it: private (readable only by its author until they share
  * it) or submitted for review.
  */
-export async function createTab(songId: string, fields: NewTabFields, isPrivate: boolean): Promise<Tab> {
+export async function createTab(songId: string, fields: NewTabFields, isPrivate: boolean, type: NewTabType): Promise<Tab> {
   const uid = await submitterUid();
   // The rules compare the tab's song fields with the song document, so copy them from there.
   const song = await fetchSongInfo(songId);
   if (!song) throw new Error(`Song ${songId} not found in database`);
 
   const ref = doc(collection(db, 'tabs'));
-  const data = newTabDocument(ref.id, song, fields, Date.now(), uid, isPrivate);
+  const data = newTabDocument(ref.id, song, fields, Date.now(), uid, isPrivate, type);
   await setDoc(ref, data);
   const tab = toTab(data);
   cacheTab(tab);

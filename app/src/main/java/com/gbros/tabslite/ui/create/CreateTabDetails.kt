@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.ui.common.label
 import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.ui.tab.capoText
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -55,7 +57,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 /**
  * A detail of the tab being written that opens in its own bottom sheet
  */
-enum class TabDetail { Song, Summary, Difficulty, Tuning, Capo, Description }
+enum class TabDetail { Song, Summary, Type, Difficulty, Tuning, Capo, Description }
 
 @Composable
 fun TabDifficulty.label(): String = when (this) {
@@ -95,6 +97,8 @@ fun TabDetailChips(
     modifier: Modifier = Modifier,
     /** The song the tab is for, if it can be picked here (empty while none is); null hides the song chip */
     songName: String? = null,
+    /** The kind of tab, if it can be changed here; null hides the type chip */
+    type: TabType? = null,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -119,6 +123,9 @@ fun TabDetailChips(
                 label = { Text(stringResource(id = if (hasSummary) R.string.label_edit_summary else R.string.action_add_edit_summary)) },
                 leadingIcon = { Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
             )
+        }
+        if (type != null) {
+            AssistChip(onClick = { onOpen(TabDetail.Type) }, label = { Text(type.label()) })
         }
         DetailChip(label = difficulty.label(), needsAttention = difficulty == TabDifficulty.NotSet, onClick = { onOpen(TabDetail.Difficulty) })
         DetailChip(label = tuning?.label() ?: stringResource(id = R.string.action_set_tuning), needsAttention = tuning == null, onClick = { onOpen(TabDetail.Tuning) })
@@ -166,6 +173,7 @@ private fun DetailChip(label: String, needsAttention: Boolean, onClick: () -> Un
 @Composable
 fun TabDetailSheet(
     detail: TabDetail,
+    type: TabType,
     difficulty: TabDifficulty,
     tuning: TabTuning?,
     capo: Int,
@@ -188,6 +196,15 @@ fun TabDetailSheet(
         Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
             when (detail) {
                 TabDetail.Song -> {}  // the song picker is a sheet of its own, SongPickerSheet
+                TabDetail.Type -> {
+                    SheetTitle(stringResource(id = R.string.label_create_tab_type), stringResource(id = R.string.hint_create_tab_type))
+                    Choices(
+                        options = TabType.CREATABLE,
+                        selected = type,
+                        label = { it.label() },
+                        onSelect = { actions.typeUpdated(it); onDismiss() },
+                    )
+                }
                 TabDetail.Difficulty -> {
                     SheetTitle(stringResource(id = R.string.label_create_tab_difficulty), stringResource(id = R.string.hint_create_tab_difficulty))
                     Choices(
@@ -321,6 +338,7 @@ private fun TabDetailChipsPreview() {
             editorMode = EditorMode.Visual,
             onOpen = {},
             onEditorModeChange = {},
+            type = TabType.Chords,
         )
     }
 }

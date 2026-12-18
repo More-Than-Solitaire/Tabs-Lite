@@ -224,6 +224,11 @@ struct CreateTabContentScreen: View {
                     LabeledContent(L.s("label_create_tab_song_name"), value: state.songName)
                     LabeledContent(L.s("label_create_tab_artist_name"), value: state.artistName)
                 }
+                if state.canChangeType {
+                    Picker(L.s("label_create_tab_type"), selection: Binding(get: { state.type }, set: { viewModel.typeUpdated(type: $0) })) {
+                        ForEach(TabType.creatable, id: \.self) { Text($0.label).tag($0) }
+                    }
+                }
                 Picker(L.s("label_create_tab_difficulty"), selection: Binding(get: { state.difficulty }, set: { viewModel.difficultyUpdated(difficulty: $0) })) {
                     ForEach(TabDifficulty.allCases, id: \.self) { Text($0.label).tag($0) }
                 }

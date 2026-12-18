@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TUNINGS as CHORD_TUNINGS } from '../src/model/chordInstruments';
 import {
   ALLOWED_TUNINGS,
+  NEW_TAB_TYPES,
   newArtistDocument,
   newSongDocument,
   newTabDocument,
@@ -51,6 +52,16 @@ describe('newTabDocument', () => {
       capo: 2,
     });
     expect(Number.isInteger(tab.date)).toBe(true);
+  });
+
+  it('has the type the user picked, one the rules allow', () => {
+    // isTabContent in the backend's firestore.rules; Ukulele Chords is allowed there but being retired
+    const rulesTypes = ['Tabs', 'Bass Tabs', 'Chords', 'Drum Tabs', 'Ukulele Chords'];
+    expect(NEW_TAB_TYPES.map((t) => t.value)).not.toContain('Ukulele Chords');
+    for (const { value } of NEW_TAB_TYPES) {
+      expect(rulesTypes).toContain(value);
+      expect(newTabDocument('t1', song, fields, 1, 'alice', false, value).type).toBe(value);
+    }
   });
 });
 

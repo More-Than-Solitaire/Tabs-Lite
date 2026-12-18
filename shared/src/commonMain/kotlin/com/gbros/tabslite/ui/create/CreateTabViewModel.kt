@@ -49,6 +49,7 @@ import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.data.tab.SongSearchResult
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -143,6 +144,12 @@ data class CreateTabUiState(
      * What the song picker shows
      */
     val songPicker: SongPickerState = SongPickerState(),
+
+    /**
+     * The kind of tab. Only a new tab or version can change it ([canChangeType]), to one of [TabType.CREATABLE].
+     */
+    val type: TabType = TabType.Chords,
+    val canChangeType: Boolean = false,
 
     val difficulty: TabDifficulty = TabDifficulty.NotSet,
     /**
@@ -283,6 +290,11 @@ interface CreateTabActions : IDocumentEditorActions {
     fun sendFeedback(message: String, email: String?, screenshot: Screenshot?)
     fun onUserMessageShown()
     fun difficultyUpdated(difficulty: TabDifficulty)
+
+    /**
+     * The kind of a new tab; types not in [TabType.CREATABLE] are ignored
+     */
+    fun typeUpdated(type: TabType)
     fun capoUpdated(capo: Int)
     /**
      * The text editor's content or selection changed
@@ -432,6 +444,7 @@ class CreateTabViewModel(
         val content: String = "",
         val versionDescription: String = "",
         val summary: String = "",
+        val type: TabType = TabType.Chords,
         val difficulty: TabDifficulty = TabDifficulty.NotSet,
         val tuning: TabTuning? = null,
         val capo: Int = 0,
@@ -482,6 +495,7 @@ class CreateTabViewModel(
          * The ID of the new song's artist, once known: found by the song picker, or added on submitting
          */
         val newSongArtistId: String? = null,
+        val type: TabType = TabType.Chords,
         val difficulty: TabDifficulty = TabDifficulty.NotSet,
         val tuning: TabTuning? = null,
         val tuningRequest: TuningRequest? = null,
@@ -535,6 +549,7 @@ class CreateTabViewModel(
         content = markup.text,
         versionDescription = details.versionDescription,
         summary = details.summary,
+        type = form.type,
         difficulty = form.difficulty,
         tuning = form.tuning,
         capo = form.capo,
@@ -555,6 +570,9 @@ class CreateTabViewModel(
 
     /** A fix, or a change to the user's own tab: it keeps the tab's song, and doesn't send it */
     private val changesExistingTab = mode == CreateTabMode.SuggestFix || mode == CreateTabMode.EditOwn
+
+    /** Fixes and changes to the user's own tab keep its type: neither sends one */
+    private val canChangeType = !changesExistingTab
 
     private data class Editing(val form: Form, val markup: Markup, val details: Details, val baseline: Snapshot)
 
@@ -607,6 +625,8 @@ class CreateTabViewModel(
             songIsNew = form.newSongGenre != null,
             canChangeSong = mode == CreateTabMode.NewTab,
             songPicker = picker,
+            type = form.type,
+            canChangeType = canChangeType,
             difficulty = form.difficulty,
             tuning = form.tuning,
             capo = form.capo,
@@ -677,6 +697,10 @@ class CreateTabViewModel(
     //#region actions
 
     override fun difficultyUpdated(difficulty: TabDifficulty) = form.update { it.copy(difficulty = difficulty) }
+
+    override fun typeUpdated(type: TabType) {
+        if (canChangeType && type in TabType.CREATABLE) form.update { it.copy(type = type) }
+    }
 
     override fun capoUpdated(capo: Int) = form.update { it.copy(capo = capo) }
 
@@ -1102,6 +1126,7 @@ class CreateTabViewModel(
             val newTab = TabRequestType(
                 id = unanswered.id,
                 song_id = songId,
+                type = current.type.serverName,
                 content = content,
                 version_description = versionDescription,
                 difficulty = current.difficulty.name,
@@ -1252,6 +1277,7 @@ class CreateTabViewModel(
         }
         form.update {
             it.copy(
+                type = if (it.type == before.type) filled.type else it.type,
                 difficulty = if (it.difficulty == before.difficulty) filled.difficulty else it.difficulty,
                 tuning = if (it.tuning == before.tuning) filled.tuning else it.tuning,
                 capo = if (it.capo == before.capo) filled.capo else it.capo,
@@ -1277,6 +1303,7 @@ class CreateTabViewModel(
             content = tab.content,
             versionDescription = tab.versionDescription,
             summary = "",
+            type = tab.tabType ?: TabType.Chords,
             difficulty = difficultyOf(tab.difficulty),
             tuning = TabTuning.fromStringOrNull(tab.tuning),
             capo = tab.capo,
@@ -1337,6 +1364,7 @@ class CreateTabViewModel(
                         versionDescription = startingTab.versionDescription,
                         capo = startingTab.capo,
                         tuning = TabTuning.fromStringOrNull(startingTab.tuning),
+                        type = startingTab.tabType?.takeIf { it in TabType.CREATABLE } ?: TabType.Chords,
                     )
                 )
             }
@@ -1474,6 +1502,7 @@ class CreateTabViewModel(
             artistName = draft.artistName,
             newSongGenre = editing.newSongGenre,
             newSongArtistId = draft.newSongArtistId,
+            type = editing.type,
             difficulty = editing.difficulty,
             tuning = editing.tuning,
             capo = editing.capo,

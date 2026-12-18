@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.TabDifficulty
+import com.gbros.tabslite.ui.common.label
 import com.gbros.tabslite.ui.tab.capoText
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.AppLinks
@@ -150,6 +151,7 @@ private fun ReviewTabContent(
 
         HorizontalDivider()
         Column(modifier = Modifier.padding(vertical = 12.dp)) {
+            DetailText(stringResource(id = R.string.tab_type_detail, state.type.label()))
             if (state.difficulty != TabDifficulty.NotSet) {
                 DetailText(stringResource(id = R.string.tab_difficulty, state.difficulty.label()))
             }
