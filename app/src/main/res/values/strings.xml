@@ -352,6 +352,7 @@
     <string name="tab_key">Key: %s</string>
     <string name="tab_author">Tab Author: %s</string>
     <string name="tab_tv_settings" translation_description="Accessibility description of the button on the TV's tab screen that opens a panel of the tab's settings (key, text size, autoscroll speed, playlist, versions)">Settings</string>
+    <string name="tab_tv_artist_tabs" translation_description="Item in the TV's tab settings panel that opens the list of the artist's songs. %1$s is the artist's name">Other tabs by %1$s</string>
     <string name="tab_tv_versions" translation_description="Heading in the TV's tab settings panel above the song's other versions">Other versions</string>
     <string name="tab_your_rating" translation_description="Label before the stars the user taps to rate the tab they're viewing">Your rating:</string>
     <string name="tab_sign_in_to_rate" translation_description="Button on the tab screen, shown when signed out, that opens the account screen so the user can sign in and rate the tab">Sign in to rate</string>

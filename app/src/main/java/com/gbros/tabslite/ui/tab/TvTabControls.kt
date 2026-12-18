@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
@@ -198,17 +199,26 @@ internal class TvTabSettingsActions(
     val onReload: () -> Unit = {},
     /** Reports a problem with the tab */
     val onReportProblem: () -> Unit = {},
+    /** Rates the tab with this many stars */
+    val onRate: (stars: Int) -> Unit = {},
+    /** Opens the account screen, to sign in to rate the tab */
+    val onSignInToRate: () -> Unit = {},
+    /** Opens the list of the artist's songs */
+    val onArtist: () -> Unit = {},
 )
 
 /**
  * The tab screen's controls on a TV, in a panel at the end of the screen, so the tab itself shows only music: the key,
- * text size, autoscroll speed, chords, the playlist, other versions, and the rest of the phone's menu.
+ * text size, autoscroll speed, chords, the playlist, other versions, rating ([showRating]), the artist's other songs
+ * and the rest of the phone's menu.
  */
 @Composable
 internal fun TvTabSettingsPanel(
     state: TabUiState,
     actions: TvTabSettingsActions,
     onDismiss: () -> Unit,
+    /** Whether to offer rating the tab: it can be rated, and no phone is casting to the TV (its remote rates it) */
+    showRating: Boolean = state.showRating,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
@@ -217,7 +227,7 @@ internal fun TvTabSettingsPanel(
                 // the screen's focus ring doesn't reach a dialog, which is a window of its own
                 modifier = Modifier.fillMaxHeight().widthIn(max = 420.dp).focusRing(MaterialTheme.colorScheme.primary),
             ) {
-                TvTabSettings(state, actions)
+                TvTabSettings(state, actions, showRating)
             }
         }
     }
@@ -225,7 +235,7 @@ internal fun TvTabSettingsPanel(
 
 /** The rows of [TvTabSettingsPanel] */
 @Composable
-private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions) {
+private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, showRating: Boolean) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
     Column(
@@ -291,18 +301,32 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions) {
             }
         }
 
-        val otherVersions = state.songVersions.filter { it.tabId != state.tab?.tabId }
-        if (otherVersions.isNotEmpty()) {
-            Section(stringResource(R.string.tab_tv_versions))
-            for (version in otherVersions) VersionItem(version, onClick = { actions.onVersion(version.tabId) })
-        }
-
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        if (showRating) {
+            TabRating(
+                myRating = state.myRating,
+                canRate = state.canRate,
+                onRate = actions.onRate,
+                onSignInToRate = actions.onSignInToRate,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+        }
+        val tab = state.tab
+        if (tab != null && tab.artistId.isNotEmpty()) {
+            Item(Icons.Default.Person, stringResource(R.string.tab_tv_artist_tabs, tab.artistName), actions.onArtist)
+        }
         if (!state.isCopyFromPhone) {
             Item(Icons.Default.Add, stringResource(R.string.title_add_to_playlist_dialog), actions.onAddToPlaylist)
         }
         Item(Icons.Default.Refresh, stringResource(R.string.generic_action_reload), actions.onReload)
         Item(Icons.Default.Flag, stringResource(R.string.tab_action_report_problem), actions.onReportProblem)
+
+        // last, since a popular song has dozens
+        val otherVersions = state.songVersions.filter { it.tabId != state.tab?.tabId }
+        if (otherVersions.isNotEmpty()) {
+            Section(stringResource(R.string.tab_tv_versions))
+            for (version in otherVersions) VersionItem(version, onClick = { actions.onVersion(version.tabId) })
+        }
     }
 }
 
@@ -375,6 +399,7 @@ private fun TvTabSettingsPreview() {
                     tab = Tab(tabId = "1", version = 1),
                 ),
                 actions = TvTabSettingsActions(),
+                showRating = true,
             )
         }
     }

@@ -138,6 +138,8 @@ sealed interface CastTvMessage {
          * or from a TV app that doesn't say
          */
         val chords: List<String>? = null,
+        /** How far chords are simplified (as in [CastCommand.Simplify]) while [simplify]; null otherwise, or from a TV app that doesn't say */
+        val simplifyLevel: Int? = null,
     ) : CastTvMessage
 
     /** Sent by the receiver page Cast opens when the TV doesn't have the app (`web/public/cast.html`, which writes this name by hand) */

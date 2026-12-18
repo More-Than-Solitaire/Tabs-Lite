@@ -7696,6 +7696,18 @@
         }
       }
     },
+    "tab_tv_artist_tabs": {
+      "comment": "Item in the TV's tab settings panel that opens the list of the artist's songs. %1$@ is the artist's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other tabs by %1$@"
+          }
+        }
+      }
+    },
     "tab_tv_settings": {
       "comment": "Accessibility description of the button on the TV's tab screen that opens a panel of the tab's settings (key, text size, autoscroll speed, playlist, versions)",
       "extractionState": "manual",

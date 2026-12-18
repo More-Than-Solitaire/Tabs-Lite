@@ -1964,6 +1964,11 @@ class TabViewModel(
         sendToTv(if (enabled) CastCommand.Simplify(true, castSimplifyLevel(simplify), castSimplifyCustomization(simplify)) else CastCommand.Simplify(false))
     }
 
+    /** Simplifies the TV's chords to [level] as it is, without the phone's changes; [ChordProfile.ORIGINAL_LEVEL] shows them as written */
+    fun onCastSimplifyLevel(level: Int) {
+        sendToTv(if (level >= ChordProfile.ORIGINAL_LEVEL) CastCommand.Simplify(false) else CastCommand.Simplify(true, level.coerceAtLeast(0)))
+    }
+
     /** Starts or pauses autoscroll on the TV */
     fun onCastAutoscroll(running: Boolean) = sendToTv(CastCommand.Autoscroll(running = running))
 

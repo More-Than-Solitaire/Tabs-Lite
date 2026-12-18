@@ -151,6 +151,9 @@ private const val FALLBACK_FONT_SIZE_SP = 14f
 /** Approximate rendered line height as a multiple of the font size, for scrolling by lines */
 private const val LINE_HEIGHT_FACTOR = 1.5f
 
+/** How many columns of pinned chords a TV shows until the user picks */
+private const val TV_CHORD_COLUMNS = 2
+
 /** Room to leave at the end of controls below the tab so the autoscroll button's column (56dp wide, 16dp in) never covers them */
 private val AUTOSCROLL_BUTTON_CLEARANCE = 96.dp
 
@@ -413,6 +416,7 @@ private fun TabDestination(
                 onSeek = viewModel::onCastSeek,
                 onTranspose = viewModel::onCastTranspose,
                 onSimplify = viewModel::onCastSimplify,
+                onSimplifyLevel = viewModel::onCastSimplifyLevel,
                 onZoom = viewModel::onCastZoom,
                 onSpeed = viewModel::onCastAutoscrollSpeed,
                 onRetry = viewModel::onCastRetry,
@@ -694,8 +698,9 @@ fun TabScreen(
     var showTvAddToPlaylist by rememberSaveable { mutableStateOf(false) }
     val noPhone = remember { MutableStateFlow(false) }
     val phoneCasting by (tvRemote?.phoneConnected ?: noPhone).collectAsState()
-    // while a phone casts to the TV its remote has the rating, rather than the TV across the room
-    val showRating = state.showRating && !phoneCasting
+    // a TV has the rating in its settings panel, and leaves it to the remote while a phone casts to it
+    val showRating = state.showRating && !isTv
+    val showTvRating = state.showRating && !phoneCasting
     val onReportProblem = {
         if (!state.reportsProblemsByEmail) {
             showFeedbackSheet = true
@@ -1119,8 +1124,9 @@ fun TabScreen(
             notation = state.chords.chordNotation,
             // below the TV's top bar, which would cover the first chord when it slides in
             modifier = if (isTv) Modifier.padding(top = TV_TOP_BAR_HEIGHT) else Modifier,
-            maxColumns = TabPageLayout.maxChordRailColumns(smallestScreenWidthDp),
-            chosenColumns = state.chords.pinnedColumns,
+            // a TV has room for two columns, and the chords are readable from across the room
+            maxColumns = if (isTv) maxOf(TV_CHORD_COLUMNS, TabPageLayout.maxChordRailColumns(smallestScreenWidthDp)) else TabPageLayout.maxChordRailColumns(smallestScreenWidthDp),
+            chosenColumns = state.chords.pinnedColumns ?: if (isTv) TV_CHORD_COLUMNS else null,
             maxWidth = maxChordRailWidth,
             onColumnsChange = onPinnedChordColumnsChange,
             onChordClick = onTextClick
@@ -1191,8 +1197,18 @@ fun TabScreen(
                     showTvSettings = false
                     onReportProblem()
                 },
+                onRate = onRate,
+                onSignInToRate = {
+                    showTvSettings = false
+                    onSignInToRate()
+                },
+                onArtist = {
+                    showTvSettings = false
+                    if (!artistId.isNullOrEmpty()) onArtistClicked(artistId, artistName)
+                },
             ),
             onDismiss = { showTvSettings = false },
+            showRating = showTvRating,
         )
     }
     if (showTvAddToPlaylist) {
@@ -1250,8 +1266,7 @@ fun TabScreen(
 
     if (!chordDetailsDocked) chordSheet(false)
 
-    // a TV's remote starts and stops autoscroll with Select or Play, and sets its speed in the settings panel
-    if (!isTv) AutoscrollFloatingActionButton(
+    AutoscrollFloatingActionButton(
         sliderValue = state.autoscroll.sliderPosition,
         onButtonClick = onAutoscrollButtonClick,
         onValueChange = onAutoscrollSliderValueChange,
