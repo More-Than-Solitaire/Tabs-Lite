@@ -43,7 +43,7 @@ class TvStartPositionTest {
                         onAutoscrollSliderValueChange = {}, onAutoscrollButtonClick = {}, onAutoscrollSliderValueChangeFinished = {},
                         onReload = {}, onFavoriteButtonClick = {}, onAddPlaylistDialogPlaylistSelected = {}, onAddToPlaylist = {},
                         onCreatePlaylist = { _, _ -> }, onInstrumentSelected = {}, onTuningSelected = {},
-                        onUseFlatsToggled = { _, _ -> }, onChordsPinnedToggled = {}, onExport = { _, _ -> },
+                        onUseFlatsToggled = { _, _ -> }, onChordsPinnedToggled = { _, _ -> }, onExport = { _, _ -> },
                         onUserMessageShown = {}, onRate = {}, onSignInToRate = {},
                         onNewVersionClick = { _, _, _ -> }, onSuggestFixClick = { _, _, _ -> },
                     )

@@ -388,7 +388,8 @@ extension SharedStubs.TabUiState {
         chords.chordNotation = state.chords.chordNotation.sameCase(in: SharedStubs.ChordNotation.self)
         chords.isPlus = state.chords.isPlus
         chords.proAvailable = state.chords.proAvailable
-        chords.pinned = state.chords.pinned
+        chords.pinnedInPortrait = state.chords.pinnedInPortrait
+        chords.pinnedInLandscape = state.chords.pinnedInLandscape
         chords.pinnedColumns = state.chords.pinnedColumns.map { Int($0.intValue) }
         chords.pinnedVariations = state.chords.pinnedVariations.map(SharedStubs.ChordVariation.init)
         chords.pinnedPianoChords = state.chords.pinnedPianoChords.map(SharedStubs.PianoChordVoicing.init)

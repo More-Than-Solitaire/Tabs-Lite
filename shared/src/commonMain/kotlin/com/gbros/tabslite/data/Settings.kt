@@ -40,7 +40,18 @@ data class Settings(
      */
     val chordNotation: ChordNotation = ChordNotation.English,
     val appTheme: ThemeSelection = ThemeSelection.System,
+
+    /**
+     * Whether the chords are pinned to the tab in portrait. Landscape has its own setting,
+     * [pinChordsInLandscape], since the chords go down the side there rather than taking height
+     * from the tab.
+     */
     val pinChords: Boolean = false,
+
+    /**
+     * Whether the chords are pinned down the side of the tab in landscape (on a TV too)
+     */
+    val pinChordsInLandscape: Boolean = true,
 
     /**
      * How many chords wide the pinned chords are in landscape, in every tab, or null to fit the
@@ -149,6 +160,7 @@ data class Settings(
                 chordNotation = values[Preference.CHORD_NOTATION].toEnumOr(defaults.chordNotation),
                 appTheme = values[Preference.APP_THEME].toEnumOr(defaults.appTheme),
                 pinChords = values[Preference.PIN_CHORDS]?.toBooleanStrictOrNull() ?: defaults.pinChords,
+                pinChordsInLandscape = values[Preference.PIN_CHORDS_LANDSCAPE]?.toBooleanStrictOrNull() ?: defaults.pinChordsInLandscape,
                 pinnedChordColumns = values[Preference.PINNED_CHORD_COLUMNS]?.toIntOrNull()?.takeIf { it >= 1 },
                 fontStyle = values[Preference.FONT_STYLE].toEnumOr(defaults.fontStyle),
                 pageTurnerMode = values[Preference.PAGE_TURNER_MODE].toEnumOr(defaults.pageTurnerMode),
@@ -251,6 +263,7 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setChordNotation(notation: ChordNotation) = save(Preference.CHORD_NOTATION, notation.name)
     suspend fun setAppTheme(theme: ThemeSelection) = save(Preference.APP_THEME, theme.name)
     suspend fun setPinChords(pinChords: Boolean) = save(Preference.PIN_CHORDS, pinChords.toString())
+    suspend fun setPinChordsInLandscape(pinChords: Boolean) = save(Preference.PIN_CHORDS_LANDSCAPE, pinChords.toString())
     suspend fun setPinnedChordColumns(columns: Int) = save(Preference.PINNED_CHORD_COLUMNS, columns.coerceAtLeast(1).toString())
     suspend fun setFontStyle(style: FontStyle) = save(Preference.FONT_STYLE, style.name)
     suspend fun setPageTurnerMode(mode: PageTurnerMode) = save(Preference.PAGE_TURNER_MODE, mode.name)

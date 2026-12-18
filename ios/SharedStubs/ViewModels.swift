@@ -107,7 +107,8 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onTuningSelected(tuning: ChordTuning)
     func onUseFlatsToggled(useFlats: Bool, from: UseFlatsToggleLocation)
     func onChordNotationChange(notation: ChordNotation)
-    func onChordsPinnedToggled(pinChords: Bool)
+    /// Pin or unpin the chords in `landscape` or portrait, which each remember their own choice
+    func onChordsPinnedToggled(pinChords: Bool, landscape: Bool)
     func onPinnedChordColumnsChange(columns: Int)
     func onSimplifyOpened()
     func onSimplifyLevelChange(level: Int)

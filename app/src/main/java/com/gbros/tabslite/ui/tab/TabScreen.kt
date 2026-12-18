@@ -574,7 +574,7 @@ fun TabScreen(
     onInstrumentSelected: (instrument: Instrument) -> Unit,
     onTuningSelected: (tuning: ChordTuning) -> Unit,
     onUseFlatsToggled: (useFlats: Boolean, from: UseFlatsToggleLocation) -> Unit,
-    onChordsPinnedToggled: (pinChords: Boolean) -> Unit,
+    onChordsPinnedToggled: (pinChords: Boolean, landscape: Boolean) -> Unit,
     onPinnedChordColumnsChange: (columns: Int) -> Unit = {},
     onExport: (format: TabFileFormat, exportFile: String) -> Unit,
     onUserMessageShown: () -> Unit,
@@ -672,7 +672,6 @@ fun TabScreen(
     val playlist = state.playlist
     // tabs without chords (e.g. bass or drum tabs) have nothing to transpose or pin
     val hasChords = state.hasChords
-    val chordsPinned = state.chords.pinned && hasChords
 
     // chord following
     val followingChords = state.wantsMicrophone
@@ -708,6 +707,9 @@ fun TabScreen(
     BoxWithConstraints(modifier = Modifier.fillMaxSize().then(tvFocus)) {
     val smallestScreenWidthDp = LocalConfiguration.current.smallestScreenWidthDp.toFloat()
     val largeScreen = smallestScreenWidthDp >= TabPageLayout.LARGE_SCREEN_MIN_WIDTH_DP
+    // portrait and landscape each remember whether the chords are pinned
+    val landscape = TabPageLayout.isLandscape(maxWidth.value, maxHeight.value)
+    val chordsPinned = state.chords.isPinned(landscape) && hasChords
     // in landscape the pinned chords go down the side, rather than taking height from the tab
     val chordsInRail = chordsPinned && TabPageLayout.chordsInRail(maxWidth.value, maxHeight.value)
     val chordsInHeader = chordsPinned && !chordsInRail
@@ -871,7 +873,7 @@ fun TabScreen(
                 onPlaylistSelectionChange = onAddPlaylistDialogPlaylistSelected,
                 selectPlaylistConfirmButtonEnabled = state.addToPlaylist.selected != null,
                 onExport = onExport,
-                onChordsPinnedToggled = onChordsPinnedToggled,
+                onChordsPinnedToggled = { onChordsPinnedToggled(it, landscape) },
                 onEditTabClick = {
                     if (tab != null) {
                         importUri = null
@@ -1292,7 +1294,7 @@ private fun TabViewPreview() {
                 myNote = "Capo 2 when playing with Sam.",
                 canEditNote = true,
                 fontSizeSp = FALLBACK_FONT_SIZE_SP,
-                chords = TabChordsUiState(pinned = true),
+                chords = TabChordsUiState(pinnedInPortrait = true),
             ),
             onNavigateBack = { },
             onPlaylistNextSongClick = { },
@@ -1321,7 +1323,7 @@ private fun TabViewPreview() {
             onRate = { },
             onSignInToRate = { },
             onNavigateToTabByTabId = { _ -> },
-            onChordsPinnedToggled = { },
+            onChordsPinnedToggled = { _, _ -> },
             onNewVersionClick = { _, _, _ -> },
             onSuggestFixClick = { _, _, _ -> },
         )

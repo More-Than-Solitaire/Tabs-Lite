@@ -36,7 +36,10 @@ export interface Preferences {
   theme: Theme;
   fontStyle: FontStyle;
   pageTurnerMode: PageTurnerMode;
+  /** Whether the chord diagrams are pinned above the tab in portrait. */
   pinChords: boolean;
+  /** Whether the chord diagrams are pinned in a rail beside the tab in landscape: remembered apart from portrait. */
+  pinChordsLandscape: boolean;
   /** How many chords wide the pinned chords are in landscape, in every tab; null fits them to the screen until the user chooses. */
   pinnedChordColumns: number | null;
   favoritesSort: SortBy;
@@ -59,6 +62,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   fontStyle: 'mono',
   pageTurnerMode: 'autoscroll',
   pinChords: false,
+  pinChordsLandscape: true,
   pinnedChordColumns: null,
   favoritesSort: 'dateAdded',
   simplifyLevel: ORIGINAL_LEVEL,
@@ -100,6 +104,7 @@ export function parsePreferences(value: unknown): Preferences {
     fontStyle: oneOf(FONT_STYLES, stored.fontStyle, defaults.fontStyle),
     pageTurnerMode: oneOf(PAGE_TURNER_MODES, stored.pageTurnerMode, defaults.pageTurnerMode),
     pinChords: bool(stored.pinChords, defaults.pinChords),
+    pinChordsLandscape: bool(stored.pinChordsLandscape, defaults.pinChordsLandscape),
     pinnedChordColumns: typeof columns === 'number' && Number.isInteger(columns) && columns >= 1 ? columns : defaults.pinnedChordColumns,
     favoritesSort: oneOf(SORTS, stored.favoritesSort, defaults.favoritesSort),
     simplifyLevel: typeof level === 'number' && Number.isInteger(level) && level >= 0 && level <= ORIGINAL_LEVEL ? level : defaults.simplifyLevel,

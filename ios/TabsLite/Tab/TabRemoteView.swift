@@ -48,7 +48,9 @@ struct TabRemoteView: View {
     // MARK: - Parts
 
     private var hasChords: Bool { remote.hasChords ?? state.hasChords }
-    private var chordsPinned: Bool { state.chords.pinned && hasChords }
+    /// Portrait and landscape each remember whether the chords are pinned
+    private var landscape: Bool { TabPageLayout.isLandscape(width: space.width, height: space.height) }
+    private var chordsPinned: Bool { state.chords.isPinned(landscape: landscape) && hasChords }
     private var useFlats: Bool { remote.useFlats ?? state.chords.useFlats }
 
     /// Why the TV doesn't show the tab; one that took longer than expected may still have opened it
@@ -154,7 +156,10 @@ struct TabRemoteView: View {
                 Toggle(L.s("tab_use_flats"), isOn: Binding(get: { useFlats }, set: { viewModel.onUseFlatsToggled(useFlats: $0, from: .remote) }))
                     .disabled(!remote.isReady)
                 // the fingerings are on the phone, so they don't need the TV
-                Toggle(isOn: Binding(get: { state.chords.pinned }, set: { viewModel.onChordsPinnedToggled(pinChords: $0) })) {
+                Toggle(isOn: Binding(
+                    get: { state.chords.isPinned(landscape: landscape) },
+                    set: { viewModel.onChordsPinnedToggled(pinChords: $0, landscape: landscape) }
+                )) {
                     Label(L.s("tab_remote_chords"), systemImage: "pin")
                 }
             }

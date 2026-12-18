@@ -97,7 +97,8 @@ class TabRemoteActions(
     val onZoom: (bigger: Boolean) -> Unit,
     val onSpeed: (Float) -> Unit,
     val onRetry: () -> Unit,
-    val onPinChords: (pinned: Boolean) -> Unit,
+    /** Pin or unpin the chords on the phone, in [landscape] or portrait, which are remembered apart */
+    val onPinChords: (pinned: Boolean, landscape: Boolean) -> Unit,
     val onPinnedChordColumns: (columns: Int) -> Unit = {},
 )
 
@@ -126,8 +127,11 @@ fun TabRemote(
     KeepScreenOn()
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints {
-            val chordsPinned = state.chords.pinned && hasChords
+            val landscape = TabPageLayout.isLandscape(maxWidth.value, maxHeight.value)
+            val pinned = state.chords.isPinned(landscape)
+            val chordsPinned = pinned && hasChords
             val chordsInRail = chordsPinned && TabPageLayout.chordsInRail(maxWidth.value, maxHeight.value)
+            val onPinChords = { pin: Boolean -> actions.onPinChords(pin, landscape) }
             // a phone on its side has no room for everything in one column
             val sideBySide = maxWidth > maxHeight && maxHeight < 480.dp
             val maxRailWidth = maxWidth / 2
@@ -146,7 +150,7 @@ fun TabRemote(
                         Row(modifier = Modifier.weight(1f)) {
                             ScrollingColumn(Modifier.weight(1f)) { PlaybackControls(remote, actions) }
                             ScrollingColumn(Modifier.weight(1f)) {
-                                ViewControls(state, remote, hasChords, actions)
+                                ViewControls(state, remote, hasChords, pinned, onPinChords, actions)
                                 PlaylistControls(state, onPlaylistEntry)
                             }
                         }
@@ -155,7 +159,7 @@ fun TabRemote(
                             RemoteStatus(state, remote, actions)
                             CapoAndTuning(state, remote)
                             PlaybackControls(remote, actions)
-                            ViewControls(state, remote, hasChords, actions)
+                            ViewControls(state, remote, hasChords, pinned, onPinChords, actions)
                         }
                         PlaylistControls(state, onPlaylistEntry, Modifier.widthIn(max = CONTROLS_MAX_WIDTH).padding(horizontal = 16.dp))
                         if (chordsPinned && !chordsInRail) {
@@ -403,7 +407,14 @@ private fun PlaybackControls(remote: TabRemoteUiState, actions: TabRemoteActions
 
 /** The key, the text size, and how chords are shown */
 @Composable
-private fun ViewControls(state: TabUiState, remote: TabRemoteUiState, hasChords: Boolean, actions: TabRemoteActions) {
+private fun ViewControls(
+    state: TabUiState,
+    remote: TabRemoteUiState,
+    hasChords: Boolean,
+    pinned: Boolean,
+    onPinChords: (pinned: Boolean) -> Unit,
+    actions: TabRemoteActions,
+) {
     val tv = remote.tv
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Stepper(
@@ -445,8 +456,8 @@ private fun ViewControls(state: TabUiState, remote: TabRemoteUiState, hasChords:
             )
             // the fingerings are on the phone, so they don't need the TV
             FilterChip(
-                selected = state.chords.pinned,
-                onClick = { actions.onPinChords(!state.chords.pinned) },
+                selected = pinned,
+                onClick = { onPinChords(!pinned) },
                 label = { Text(stringResource(R.string.tab_remote_chords)) },
                 leadingIcon = { Icon(Icons.Default.PushPin, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
             )

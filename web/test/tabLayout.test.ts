@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chordRailColumns, chordRailWidth, defaultFontSize, draggedChordRailColumns, widestChordRail } from '../src/model/tabLayout';
+import { chordRailColumns, chordRailWidth, defaultFontSize, draggedChordRailColumns, isLandscape, widestChordRail } from '../src/model/tabLayout';
 
 describe('defaultFontSize', () => {
   it('is 1.3 times bigger when the shorter side is at least 600 px', () => {
@@ -11,6 +11,14 @@ describe('defaultFontSize', () => {
     expect(defaultFontSize(15, 390, 844)).toBe(15);
     expect(defaultFontSize(15, 844, 390)).toBe(15);
     expect(defaultFontSize(15, 960, 599)).toBe(15);
+  });
+});
+
+describe('isLandscape', () => {
+  it('is wider than high, so a square viewport is portrait', () => {
+    expect(isLandscape(844, 390)).toBe(true);
+    expect(isLandscape(390, 844)).toBe(false);
+    expect(isLandscape(800, 800)).toBe(false);
   });
 });
 

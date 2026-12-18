@@ -28,6 +28,7 @@ class SettingsTest {
         assertEquals(ChordNotation.English, settings.chordNotation)
         assertEquals(ThemeSelection.System, settings.appTheme)
         assertEquals(false, settings.pinChords)
+        assertEquals(true, settings.pinChordsInLandscape)
         assertEquals(null, settings.pinnedChordColumns)
         assertEquals(FontStyle.Modern, settings.fontStyle)
         assertEquals(PageTurnerMode.Autoscroll, settings.pageTurnerMode)
@@ -52,6 +53,8 @@ class SettingsTest {
             Preference.USE_FLATS to "true",
             Preference.CHORD_NOTATION to "Solfege",
             Preference.APP_THEME to "ForceDark",
+            Preference.PIN_CHORDS to "true",
+            Preference.PIN_CHORDS_LANDSCAPE to "false",
             Preference.PINNED_CHORD_COLUMNS to "3",
             Preference.PAGE_TURNER_MODE to "PageDown",
             Preference.AUTOSCROLL_MODE to "FollowChords",
@@ -70,6 +73,8 @@ class SettingsTest {
         assertEquals(true, settings.useFlats)
         assertEquals(ChordNotation.Solfege, settings.chordNotation)
         assertEquals(ThemeSelection.ForceDark, settings.appTheme)
+        assertEquals(true, settings.pinChords)
+        assertEquals(false, settings.pinChordsInLandscape)
         assertEquals(3, settings.pinnedChordColumns)
         assertEquals(PageTurnerMode.PageDown, settings.pageTurnerMode)
         assertEquals(AutoscrollMode.FollowChords, settings.autoscrollMode)

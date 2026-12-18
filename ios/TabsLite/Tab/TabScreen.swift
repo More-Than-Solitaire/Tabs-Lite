@@ -120,7 +120,7 @@ struct TabScreen: View {
         view
         .sheet(isPresented: Binding(get: { state.chordDetails != nil }, set: { if !$0 { viewModel.onChordDetailsDismiss() } })) {
             if let details = state.chordDetails {
-                ChordSheet(details: details, chords: state.chords, viewModel: viewModel) {
+                ChordSheet(details: details, chords: state.chords, landscape: landscape, viewModel: viewModel) {
                     viewModel.onChordDetailsDismiss()
                     router.push(.account)
                 }
@@ -187,7 +187,9 @@ struct TabScreen: View {
         .onChange(of: state.pageTurnerMode, initial: true) { _, mode in focused = mode != .off }
     }
 
-    private var chordsPinned: Bool { state.chords.pinned && state.hasChords }
+    /// Portrait and landscape each remember whether the chords are pinned
+    private var landscape: Bool { TabPageLayout.isLandscape(width: space.width, height: space.height) }
+    private var chordsPinned: Bool { state.chords.isPinned(landscape: landscape) && state.hasChords }
     private var chordsInRail: Bool { chordsPinned && TabPageLayout.chordsInRail(width: space.width, height: space.height) }
 
     private func content(_ tab: Tab) -> some View {
@@ -397,7 +399,7 @@ struct TabScreen: View {
                 Label(L.s("action_edit_tab"), systemImage: "square.and.pencil")
             }
             Divider()
-            ChordSettingsMenu(chords: state.chords, viewModel: viewModel, from: .menu) { router.push(.account) }
+            ChordSettingsMenu(chords: state.chords, landscape: landscape, viewModel: viewModel, from: .menu) { router.push(.account) }
             // only a tab with chords to follow can be followed; Android hides the switch otherwise
             if state.autoscroll.canFollowChords {
                 Picker(selection: Binding(get: { state.autoscroll.mode }, set: { viewModel.onAutoscrollModeChange(mode: $0) })) {

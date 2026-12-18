@@ -167,6 +167,8 @@ struct PianoKeyboardView: View {
 struct ChordSheet: View {
     let details: ChordDetailsUiState
     let chords: TabChordsUiState
+    /// Whether the tab behind the sheet is landscape, whose chords are pinned or not apart from portrait
+    let landscape: Bool
     let viewModel: any TabViewModeling
     /// Close the sheet and open the Tabs Lite Pro screen, for a Pro instrument or tuning picked without Pro
     let onGetPro: () -> Void
@@ -184,7 +186,7 @@ struct ChordSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    ChordSettingsMenu(chords: chords, viewModel: viewModel, from: .chordSheet, onGetPro: onGetPro)
+                    ChordSettingsMenu(chords: chords, landscape: landscape, viewModel: viewModel, from: .chordSheet, onGetPro: onGetPro)
                 }
                 if !details.variations.isEmpty, let missingNote {
                     ToolbarItem(placement: .principal) {
@@ -276,6 +278,8 @@ struct ChordSheet: View {
 /// an edition without Pro leaves them out (`instrumentOptions`, `tuningOptions`).
 struct ChordSettingsMenu: View {
     let chords: TabChordsUiState
+    /// Whether the tab is landscape, whose chords are pinned or not apart from portrait
+    let landscape: Bool
     let viewModel: any TabViewModeling
     let from: UseFlatsToggleLocation
     let onGetPro: () -> Void
@@ -302,7 +306,10 @@ struct ChordSettingsMenu: View {
                 .pickerStyle(.menu)
             }
             Toggle(L.s("tab_use_flats"), isOn: Binding(get: { chords.useFlats }, set: { viewModel.onUseFlatsToggled(useFlats: $0, from: from) }))
-            Toggle(L.s("ios_pin_chords"), isOn: Binding(get: { chords.pinned }, set: { viewModel.onChordsPinnedToggled(pinChords: $0) }))
+            Toggle(L.s("ios_pin_chords"), isOn: Binding(
+                get: { chords.isPinned(landscape: landscape) },
+                set: { viewModel.onChordsPinnedToggled(pinChords: $0, landscape: landscape) }
+            ))
             Picker(L.s("chord_notation_title"), selection: Binding(get: { chords.chordNotation }, set: { viewModel.onChordNotationChange(notation: $0) })) {
                 ForEach(ChordNotation.allCases, id: \.self) { Text($0.label).tag($0) }
             }

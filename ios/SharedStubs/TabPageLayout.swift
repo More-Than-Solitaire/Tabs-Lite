@@ -5,9 +5,12 @@ public enum TabPageLayout {
     /// The shortest side of the space for a tab from which it's treated as a tablet's
     public static let largeScreenMinWidth: Double = 600
 
+    /// Whether the space is landscape, which remembers whether the chords are pinned apart from portrait
+    public static func isLandscape(width: Double, height: Double) -> Bool { width > height }
+
     /// Whether pinned chords go down the side rather than in a row across the top, where they'd take height from
-    /// the tab: when the space is wider than it's high
-    public static func chordsInRail(width: Double, height: Double) -> Bool { width > height }
+    /// the tab: when the space is landscape
+    public static func chordsInRail(width: Double, height: Double) -> Bool { isLandscape(width: width, height: height) }
 
     /// The most chords across the rail can be until the user chooses its width
     public static func maxChordRailColumns(smallestWidth: Double) -> Int { smallestWidth >= largeScreenMinWidth ? 2 : 1 }

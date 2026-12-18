@@ -185,7 +185,9 @@ public struct TabChordsUiState: Hashable, Sendable {
     public var isPlus = false
     /// Whether Pro features are shown at all; without Pro in this edition, Pro instruments and tunings are hidden
     public var proAvailable = true
-    public var pinned = false
+    /// Whether the user wants the chords pinned in portrait, and in landscape, which each remember their own choice
+    public var pinnedInPortrait = false
+    public var pinnedInLandscape = true
     /// How many chords wide the user made the pinned chords in landscape, or nil until they choose
     public var pinnedColumns: Int?
     public var pinnedVariations: [ChordVariation] = []
@@ -197,6 +199,9 @@ public struct TabChordsUiState: Hashable, Sendable {
     /// Kotlin's: the tunings offered for `instrument`, with Pro ones left out as for `instrumentOptions`
     public var tuningOptions: [ChordTuning] = []
     public init() {}
+
+    /// Whether the user wants the chords pinned in a `landscape` space (`TabPageLayout.isLandscape`) or a portrait one
+    public func isPinned(landscape: Bool) -> Bool { landscape ? pinnedInLandscape : pinnedInPortrait }
 }
 
 /// `ui.tab.ChordDetailsUiState`: the chord sheet

@@ -34,7 +34,8 @@ class SettingsScenarioTest {
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         assertEquals(Instrument.Guitar, tab.state.shown().chords.instrument)
         assertEquals(false, tab.state.shown().chords.useFlats)
-        assertEquals(false, tab.state.shown().chords.pinned)
+        assertEquals(false, tab.state.shown().chords.isPinned(landscape = false))
+        assertEquals(true, tab.state.shown().chords.isPinned(landscape = true))
     }
 
     @Test
@@ -224,5 +225,20 @@ class SettingsScenarioTest {
 
         val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
         assertEquals(3, otherTab.state.shown().chords.pinnedColumns)
+    }
+
+    @Test
+    fun portraitAndLandscapeRememberPinnedChordsApart() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
+        tab.pinChords(pinned = false, landscape = true)
+        settle()
+        assertEquals(false, tab.state.shown().chords.isPinned(landscape = true))
+        assertEquals(false, tab.state.shown().chords.isPinned(landscape = false))
+
+        tab.pinChords(pinned = true, landscape = false)
+        settle()
+        val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
+        assertEquals(true, otherTab.state.shown().chords.isPinned(landscape = false))
+        assertEquals(false, otherTab.state.shown().chords.isPinned(landscape = true))
     }
 }
