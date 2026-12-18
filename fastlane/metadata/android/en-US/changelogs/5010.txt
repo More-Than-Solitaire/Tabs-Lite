@@ -1,0 +1,8 @@
+Tabs Lite 5.0.1: fixes and small improvements.
+- Chord diagrams for bass guitar
+- Search your playlists, and check off songs while adding them
+- Resize the pinned chords in landscape
+- Creating tabs: drafts, drag chords into place, and following chords no longer jumps to the end
+- Fixed Play Protect blocking installs
+- More reliable playlist sync
+- Fixes for tunings, links, landscape and right-to-left layouts
