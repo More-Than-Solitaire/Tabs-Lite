@@ -14,8 +14,6 @@ final class AutoscrollDriver: NSObject {
         }
     }
     var pointsPerSecond: Double = 30
-    /// Called when autoscroll reaches the end of the tab
-    var onReachedEnd: (() -> Void)?
     private var displayLink: CADisplayLink?
     private var lastTimestamp: CFTimeInterval?
     private var position: Double = 0
@@ -82,15 +80,9 @@ final class AutoscrollDriver: NSObject {
         // the tab may have moved some other way since the last frame (scrolling to the top)
         if abs(Double(scrollView.contentOffset.y) - position) > 2 { position = Double(scrollView.contentOffset.y) }
         position += pointsPerSecond * elapsed
-        let maxY = Double(Self.maxOffsetY(scrollView))
-        if position >= maxY {
-            position = maxY
-            scrollView.contentOffset.y = CGFloat(maxY)
-            stop()
-            onReachedEnd?()
-            return
-        }
-        scrollView.contentOffset.y = CGFloat(position)
+        // at the end it stays on, as on Android, so it carries on if the user scrolls back up
+        position = min(position, Double(Self.maxOffsetY(scrollView)))
+        if scrollView.contentOffset.y != CGFloat(position) { scrollView.contentOffset.y = CGFloat(position) }
     }
 }
 

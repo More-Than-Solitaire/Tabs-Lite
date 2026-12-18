@@ -9,8 +9,8 @@ class AutoscrollPacerTest {
     private fun ms(ms: Double) = (ms * 1_000_000).toLong()
 
     /** Total pixels scrolled over [durationMs] of frames [frameMs] apart */
-    private fun scrolledOver(durationMs: Double, frameMs: Double, delayMs: Float): Int {
-        val pacer = AutoscrollPacer()
+    private fun scrolledOver(durationMs: Double, frameMs: Double, delayMs: Float, pxPerReferencePx: Float = 1f): Int {
+        val pacer = AutoscrollPacer(pxPerReferencePx)
         var total = 0
         var t = 0.0
         while (t <= durationMs + 1e-9) {
@@ -56,10 +56,21 @@ class AutoscrollPacerTest {
     }
 
     @Test
-    fun skippedTimeIsNotScrolled() {
+    fun timeHeldIsNotScrolled() {
         val pacer = AutoscrollPacer()
         pacer.pixelsFor(ms(0.0), 10f)
-        pacer.skip(ms(50.0))
+        pacer.pixelsFor(ms(5.0), 10f)
+        pacer.reset()
+        assertEquals(0, pacer.pixelsFor(ms(50.0), 10f))
         assertEquals(1, pacer.pixelsFor(ms(60.0), 10f))
+    }
+
+    @Test
+    fun theSpeedIsTheSameDistanceInDpAtAnyDensity() {
+        val reference = scrolledOver(durationMs = 1500.0, frameMs = 10.0, delayMs = 15f)
+        val at2x = scrolledOver(durationMs = 1500.0, frameMs = 10.0, delayMs = 15f, pxPerReferencePx = 2f / AUTOSCROLL_REFERENCE_PX_PER_DP)
+        val at3_5x = scrolledOver(durationMs = 1500.0, frameMs = 10.0, delayMs = 15f, pxPerReferencePx = 3.5f / AUTOSCROLL_REFERENCE_PX_PER_DP)
+        assertEquals(reference / AUTOSCROLL_REFERENCE_PX_PER_DP, at2x / 2f, 1f)
+        assertEquals(reference / AUTOSCROLL_REFERENCE_PX_PER_DP, at3_5x / 3.5f, 1f)
     }
 }

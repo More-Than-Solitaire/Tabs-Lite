@@ -154,7 +154,7 @@ data class AutoscrollUiState(
 ) {
     /** Whether the status and navigation bars should be hidden now */
     val systemBarsHidden: Boolean get() = hideSystemBars && !paused
-    /** The delay between 1px scrolls for [sliderPosition], in ms, or null at the bottom of the slider, which stops scrolling without pausing */
+    /** The delay between scrolls of 1 reference pixel ([AUTOSCROLL_REFERENCE_PX_PER_DP] per dp) for [sliderPosition], in ms, or null at the bottom of the slider, which stops scrolling without pausing */
     val delayMs: Float? get() = autoscrollDelayMs(sliderPosition)
 }
 
