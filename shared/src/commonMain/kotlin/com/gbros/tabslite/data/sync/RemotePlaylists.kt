@@ -1,6 +1,5 @@
 package com.gbros.tabslite.data.sync
 
-import kotlin.time.Duration.Companion.days
 import org.kotlincrypto.hash.sha2.SHA256
 import kotlin.uuid.Uuid
 
@@ -22,22 +21,15 @@ object RemotePlaylists {
     const val OWNER_FIELD = "ownerUid"
 
     /**
-     * The most playlists an account's sync reads, as the website's `MAX_PLAYLISTS`. An account
-     * with this many stops syncing rather than treat the ones past it as missing.
+     * The most live (not deleted) playlists an account's sync reads, as the website's
+     * `MAX_PLAYLISTS`. An account with this many stops syncing rather than treat the ones past it
+     * as missing. Deleted ones (tombstones) aren't read, so they don't count.
      */
     const val MAX_PLAYLISTS = 1000
 
-    /**
-     * How long the tombstone of a deleted playlist is kept, so the account's other devices learn
-     * it was deleted. The backend's `purgePlaylistTombstones` deletes older ones (so they don't
-     * count toward [MAX_PLAYLISTS] or cost reads forever), and a device that hasn't synced for
-     * longer treats a playlist it synced, unchanged since, that's missing from the account as
-     * deleted ([PlaylistSync.decide]).
-     */
-    val TOMBSTONE_LIFETIME = 90.days
     const val VISIBILITY_FIELD = "visibility"
     const val UPDATED_AT_FIELD = "updatedAt"
-    private const val DELETED_FIELD = "deleted"
+    const val DELETED_FIELD = "deleted"
     private const val TITLE_FIELD = "title"
     private const val DESCRIPTION_FIELD = "description"
     private const val ENTRIES_FIELD = "entries"

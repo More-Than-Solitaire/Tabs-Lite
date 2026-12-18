@@ -244,9 +244,10 @@ class PlaylistSyncer(
      * hold up the others.
      */
     private suspend fun reconcile(account: Account, snapshot: RemotePlaylistStore.Snapshot): List<Outcome> = mutex.withLock {
-        val documents = withUnconfirmedWrites(snapshot.documents.associate { document -> account.ids.toLocal(document.id) to document.fields })
-        val remote = documents.map { (syncId, fields) -> RemotePlaylists.parseRemote(syncId, fields) }
         val local = loadLocal()
+        val listed = snapshot.documents.associate { document -> account.ids.toLocal(document.id) to document.fields }
+        val documents = withUnconfirmedWrites(listed + readUnlisted(account, local.map { it.syncId }.filter { it !in listed }))
+        val remote = documents.map { (syncId, fields) -> RemotePlaylists.parseRemote(syncId, fields) }
         val localHashes = local.associate { playlist -> playlist.syncId to playlist.content.hash }
         val syncStates = dataAccess.getSyncStates().associateBy { state -> state.syncId }
         val lastSyncedHashes = syncStates.mapValues { (_, state) -> state.lastSyncedHash }
@@ -256,6 +257,20 @@ class PlaylistSyncer(
         coroutineScope {
             actions.map { action -> async { perform(account, action, localHashes[action.syncId], documents[action.syncId]) } }.awaitAll()
         }
+    }
+
+    /**
+     * The account's copies of the playlists [syncIds] that this device has but the snapshot doesn't
+     * list, read from the server one by one. The snapshot only has live playlists, so each is a
+     * tombstone (deleted on another device), or has no document: not uploaded yet, which the plan
+     * then uploads. Usually there are none, or only a few: new playlists, and ones just deleted
+     * elsewhere, which are then deleted here.
+     */
+    private suspend fun readUnlisted(account: Account, syncIds: List<String>): Map<String, Map<String, Any?>> = coroutineScope {
+        syncIds.map { syncId -> async { store.read(account.ids.toRemote(syncId))?.let { fields -> syncId to fields } } }
+            .awaitAll()
+            .filterNotNull()
+            .toMap()
     }
 
     /**

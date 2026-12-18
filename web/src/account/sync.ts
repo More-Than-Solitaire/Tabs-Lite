@@ -1,4 +1,4 @@
-import { doc, runTransaction, serverTimestamp, type DocumentData } from 'firebase/firestore/lite';
+import { doc, getDoc, runTransaction, serverTimestamp, type DocumentData } from 'firebase/firestore/lite';
 import { db } from '../firebase';
 import { errorCode } from '../model/errors';
 import { FAVORITES_ID, newPlaylistId, type Playlist, type PlaylistLibrary } from '../model/playlists';
@@ -55,11 +55,6 @@ interface Session {
   stop: Promise<() => void>;
   /** The account's playlist documents as the server has them now, by ID, or null while that isn't known */
   docs: Map<string, DocumentData> | null;
-  /**
-   * Playlists this browser wrote that the listener hasn't shown yet. One missing from the account then isn't taken as
-   * deleted elsewhere: the snapshot may just be from before it was uploaded.
-   */
-  unconfirmed: Set<string>;
 }
 let session: Session | null = null;
 
@@ -126,7 +121,6 @@ function connect(uid: string) {
   const onDocs = (docs: Map<string, DocumentData> | null) => {
     if (session !== started) return;
     started.docs = docs;
-    docs?.forEach((_, id) => started.unconfirmed.delete(id));
     if (docs) void requestSync();
     else setStatus(NO_CONNECTION);
   };
@@ -138,7 +132,7 @@ function connect(uid: string) {
   };
   // the full Firestore SDK is large, so it's only downloaded by accounts that sync
   const stop = import('../data/livePlaylists').then(({ listenToPlaylists }) => listenToPlaylists(uid, onDocs, onError));
-  const started: Session = { uid, stop, docs: null, unconfirmed: new Set() };
+  const started: Session = { uid, stop, docs: null };
   session = started;
   stop.catch(onError);
 }
@@ -175,17 +169,19 @@ async function syncOnce(uid: string) {
     const serverDocs = current.docs;
     if (session !== current || !serverDocs) return; // signed out or offline meanwhile
     const remoteDocs = new Map([...serverDocs].map(([id, data]) => [toLocalId(favoritesId, id), data]));
+    const local = toLocal(getLibrary());
+    // the listener only has live playlists: read the ones here it doesn't list, which are tombstones (deleted on
+    // another device) or have no document (not uploaded yet, so they're uploaded)
+    const unlisted = await readUnlisted(local.map((p) => p.syncId).filter((id) => !remoteDocs.has(id)), favoritesId);
+    if (session !== current) return;
+    unlisted.forEach((data, id) => remoteDocs.set(id, data));
     const remote = [...remoteDocs].map(([id, data]) => parseRemote(id, data));
     if (rejected.uid !== uid) rejected = { uid, hashes: {} };
-    const local = toLocal(getLibrary());
-    const actions = plan(local, remote, state.hashes, rejected.hashes, state.contents).filter(
-      (action) => !(action.kind === 'deleteLocal' && !remoteDocs.has(action.syncId) && current.unconfirmed.has(action.syncId)),
-    );
+    const actions = plan(local, remote, state.hashes, rejected.hashes, state.contents);
 
     const { written, failure } = await carryOut(actions, local, uid, favoritesId, remoteDocs, state);
     state.lastSynced = Date.now();
     saveState(state);
-    written.forEach((_, id) => current.unconfirmed.add(id));
     // the listener may take a moment to show this browser's own writes
     if (current.docs === serverDocs) current.docs = new Map([...serverDocs, ...[...written].map(([id, data]) => [id, { ...serverDocs.get(id), ...data }] as const)]);
     // deleted playlists stop being shared, and tabs added to ones shared with people are shared too
@@ -199,6 +195,20 @@ async function syncOnce(uid: string) {
     console.warn('Playlist sync failed', e);
     setStatus(syncError(e));
   }
+}
+
+/**
+ * The account's documents of the playlists `syncIds` (local IDs), read one by one: those that exist, by local ID. Usually
+ * there are none or a few: new playlists, and ones just deleted elsewhere.
+ */
+async function readUnlisted(syncIds: string[], favoritesId: string): Promise<Map<string, DocumentData>> {
+  const found = await Promise.all(
+    syncIds.map(async (id) => {
+      const snapshot = await getDoc(doc(db, PLAYLISTS, toRemoteId(favoritesId, id)));
+      return snapshot.exists() ? ([id, snapshot.data()] as const) : null;
+    }),
+  );
+  return new Map(found.filter((entry) => entry !== null));
 }
 
 /** The account's copy of a playlist changed since the sync was planned, so it's merged by the next one. */

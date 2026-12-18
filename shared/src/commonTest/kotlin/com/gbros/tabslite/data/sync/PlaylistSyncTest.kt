@@ -83,9 +83,10 @@ class PlaylistSyncTest {
     }
 
     @Test
-    fun playlistSyncedBeforeAndUnchangedWhoseTombstoneWasCleanedUpIsDeletedHere() {
+    fun playlistSyncedBeforeAndUnchangedThatsMissingFromTheAccountIsUploaded() {
+        // tombstones are kept, so missing means not uploaded (or lost), never deleted
         val playlist = local(content("a"))
-        assertEquals(Action.DeleteLocal("p1"), PlaylistSync.decide("p1", playlist, null, playlist.content.hash))
+        assertEquals(Action.Upload("p1", playlist), PlaylistSync.decide("p1", playlist, null, playlist.content.hash))
     }
 
     @Test

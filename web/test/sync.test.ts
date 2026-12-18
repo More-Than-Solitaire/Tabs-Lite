@@ -11,6 +11,8 @@ const live = vi.hoisted(() => ({
   server: new Map<string, Record<string, unknown>>(),
   stop: vi.fn(),
   listen: vi.fn(),
+  /** Called with the ID of each playlist read by itself */
+  reads: vi.fn(),
 }));
 const account = vi.hoisted(() => ({ state: { user: { uid: 'me' } as { uid: string } | null, isPlus: true }, changed: (_: unknown) => {} }));
 
@@ -18,6 +20,11 @@ vi.mock('../src/firebase', () => ({ app: {}, db: {} }));
 vi.mock('firebase/firestore/lite', () => ({
   doc: (_: unknown, collection: string, id: string) => `${collection}/${id}`,
   serverTimestamp: () => 'now',
+  getDoc: async (path: string) => {
+    const data = live.server.get(path.slice('playlists/'.length));
+    live.reads(path.slice('playlists/'.length));
+    return { exists: () => data !== undefined, data: () => data };
+  },
   runTransaction: async (_: unknown, run: (t: unknown) => unknown) => {
     const writes: [string, Record<string, unknown>][] = [];
     const result = await run({
@@ -47,8 +54,8 @@ vi.mock('../src/data/livePlaylists', () => ({
 const [local, playlist] = createPlaylist(emptyLibrary(), 'Set list');
 const remoteDoc = (title: string) => ({ ownerUid: 'me', title, description: '', dateCreated: 1, deleted: false, entries: [{ tabId: 'a', transpose: 0, dateAdded: 1 }] });
 const docs = (entries: [string, Record<string, unknown>][]): Docs => new Map(entries);
-/** The listener showing what the server has */
-const echo = () => live.onDocs(new Map(live.server));
+/** The listener showing what the server has: its live playlists, as the real query (`deleted == false`) */
+const echo = () => live.onDocs(new Map([...live.server].filter(([, data]) => data.deleted === false)));
 let storage: Map<string, string>;
 let page: EventTarget;
 
@@ -71,6 +78,7 @@ beforeEach(() => {
   live.write.mockReset().mockResolvedValue(undefined);
   live.stop.mockReset();
   live.listen.mockReset();
+  live.reads.mockReset();
   live.server.clear();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -94,6 +102,24 @@ it('uploads what is only here, then downloads changes as they arrive', async () 
   echo();
   await vi.waitFor(() => expect(getLibrary().playlists[0]).toMatchObject({ title: 'Renamed on the phone', entries: [{ tabId: 'a' }] }));
   expect(live.write).not.toHaveBeenCalled();
+});
+
+it('deletes here a playlist deleted on another device, reading only the playlists the listener leaves out', async () => {
+  const { getLibrary, synced } = await start();
+  live.onDocs(docs([]));
+  await synced();
+  echo();
+  live.reads.mockClear();
+  await synced();
+  expect(live.reads).not.toHaveBeenCalledWith(playlist.id); // listed: not read again
+
+  // deleted on the phone: the tombstone stays, but the listener only has live playlists
+  live.server.set(playlist.id, { ownerUid: 'me', title: '', description: '', entries: [], deleted: true, visibility: 'private' });
+  live.write.mockClear();
+  echo();
+  await vi.waitFor(() => expect(getLibrary().playlists.map((p) => p.id)).not.toContain(playlist.id));
+  expect(live.reads).toHaveBeenCalledWith(playlist.id);
+  expect(live.write.mock.calls.map(([id]) => id)).not.toContain(playlist.id); // not uploaded again
 });
 
 it('waits for the connection rather than treating playlists as missing', async () => {

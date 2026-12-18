@@ -12,13 +12,14 @@ const db = getFirestore(app);
 if (useEmulators) connectFirestoreEmulator(db, EMULATOR.host, EMULATOR.firestorePort);
 
 /**
- * Calls `onDocs` with every playlist document of `uid` by ID, deleted ones too, now and whenever one
- * changes, or with null while there's no connection. `onError` means it has stopped. Returns a function
+ * Calls `onDocs` with the live (not deleted) playlist documents of `uid` by ID, now and whenever one
+ * changes, or with null while there's no connection. Tombstones are kept for good, so they aren't read here: the sync
+ * reads the ones it needs by ID. `onError` means it has stopped. Returns a function
  * that stops it.
  */
 export function listenToPlaylists(uid: string, onDocs: (docs: Map<string, DocumentData> | null) => void, onError: (e: unknown) => void): () => void {
   const stop = onSnapshot(
-    query(collection(db, PLAYLISTS), where('ownerUid', '==', uid), limit(MAX_PLAYLISTS)),
+    query(collection(db, PLAYLISTS), where('ownerUid', '==', uid), where('deleted', '==', false), limit(MAX_PLAYLISTS)),
     // so losing the connection and getting it back are noticed though no document changed
     { includeMetadataChanges: true },
     (snapshot) => {

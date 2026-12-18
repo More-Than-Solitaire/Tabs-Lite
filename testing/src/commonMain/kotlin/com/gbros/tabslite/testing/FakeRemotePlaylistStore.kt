@@ -107,6 +107,30 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
         write(id, RemotePlaylists.document(uid, dateCreated, PlaylistSync.contentOf(id, title, "", entries), emptyMap()))
     }
 
+    /**
+     * Another of [uid]'s devices deletes its playlist named [title], leaving a tombstone
+     */
+    fun deleteOnAnotherDevice(uid: String, title: String) = write(idOf(uid, title), RemotePlaylists.tombstone(uid))
+
+    /**
+     * The account loses the document of its playlist named [title], as if it had never been
+     * uploaded (e.g. deleted by hand on the server)
+     */
+    fun loseDocument(uid: String, title: String) {
+        val id = idOf(uid, title)
+        documents.value = documents.value - id
+    }
+
+    /**
+     * The playlists read by ID ([read]), in order
+     */
+    val reads: MutableList<String> = mutableListOf()
+
+    @Synchronized
+    private fun recordRead(id: String) {
+        reads += id
+    }
+
     private fun idOf(uid: String, title: String): String =
         ownedBy(uid).entries.single { (_, fields) -> fields["title"] == title && fields["deleted"] != true }.key
 
@@ -228,7 +252,8 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
                 all = held ?: documents.value
             }
             if (isOnline) {
-                val owned = all.filterValues { fields -> fields[RemotePlaylists.OWNER_FIELD] == uid }
+                // like the real query: live ones only (a document without the field isn't matched either)
+                val owned = all.filterValues { fields -> fields[RemotePlaylists.OWNER_FIELD] == uid && fields[RemotePlaylists.DELETED_FIELD] == false }
                 seen = owned
                 emit(snapshot(owned, isFromCache = false))
             } else {
@@ -333,6 +358,7 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
     }
 
     override suspend fun read(id: String): Map<String, Any?>? {
+        recordRead(id)
         val fields = documents.value[id] ?: return null
         // the rules only let others read a playlist while it's shared with a link, or with them
         val notDeleted = fields["deleted"] != true

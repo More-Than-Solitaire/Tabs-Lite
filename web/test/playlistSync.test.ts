@@ -74,10 +74,10 @@ describe('decide', () => {
     expect(decide('p1', p, undefined, 'old-hash')).toEqual({ kind: 'upload', syncId: 'p1', playlist: p });
   });
 
-  it('deletes a playlist synced before and unchanged since whose tombstone was cleaned up', () => {
+  it('uploads a playlist missing from the account even if it was synced before and is unchanged', () => {
+    // tombstones are kept, so missing means not uploaded (or lost), never deleted
     const p = local(content(['a']));
-    expect(decide('p1', p, undefined, contentHash(p.content))).toEqual({ kind: 'deleteLocal', syncId: 'p1' });
-    // but Favorites can't be deleted
+    expect(decide('p1', p, undefined, contentHash(p.content))).toEqual({ kind: 'upload', syncId: 'p1', playlist: p });
     const favorites = local(content(['a']), FAVORITES_ID);
     expect(decide(FAVORITES_ID, favorites, undefined, contentHash(favorites.content))).toEqual({ kind: 'upload', syncId: FAVORITES_ID, playlist: favorites });
   });
