@@ -248,6 +248,9 @@ fun AutoscrollFloatingActionButton(
  * How long the button stays revealed after scrolling by hand stops
  */
 private const val REVEAL_AFTER_SCROLL_MS = 1_000L
+
+/** The height of the autoscroll button and the gap under it, for things at the bottom of the screen to stay above it */
+internal val AUTOSCROLL_BUTTON_HEIGHT_CLEARANCE = 56.dp + 16.dp
 private const val FADE_IN_MS = 150
 private const val FADE_OUT_MS = 400
 

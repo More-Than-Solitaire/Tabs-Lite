@@ -67,9 +67,11 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
                 }
             } else {
                 // the chord goes on the character after its tag, or on a space if another tag or
-                // nothing follows it
+                // nothing follows it. That space doesn't break: the room made for the chord over it
+                // would otherwise hang off the end of a wrapped line (pulling every chord on the line
+                // left to stay on screen), rather than wrap along with the word before it.
                 val next = content.getOrNull(index)
-                val under = if (next == null || next == '{') ' ' else next.also { index++ }
+                val under = if (next == null || next == '{') CHORD_PLACEHOLDER else next.also { index++ }
                 chord(name, inline = false) { append(under) }
             }
         }
@@ -77,6 +79,9 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
     }
 
     companion object {
+        /** The character under a chord that has no character of its own: a space that doesn't break */
+        const val CHORD_PLACEHOLDER = '\u00A0'
+
         /**
          * Transpose [content] by [halfSteps]: its chords, and the fret numbers in its tablature.
          * Chords are written with flats if [useFlats], otherwise with sharps.

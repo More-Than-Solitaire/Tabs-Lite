@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
@@ -217,7 +218,7 @@ private inline fun <reified T : Any> NavController.navigateReplacingCurrent(rout
 fun NavGraphBuilder.tabScreen(
     onNavigateBack: () -> Unit,
     onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
-    onNavigateToTabVersionById: (id: String) -> Unit,
+    onNavigateToTabVersionById: (id: String, source: UsageMetrics.TabSource) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
@@ -287,7 +288,7 @@ fun tabPane(
         lifecycleOwner = LocalLifecycleOwner.current,
         onNavigateBack = controls.onClose,
         onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
-        onNavigateToTabVersionById = { controls.onOpen(TabTarget.Tab(it, UsageMetrics.TabSource.VERSION)) },
+        onNavigateToTabVersionById = { id, source -> controls.onOpen(TabTarget.Tab(id, source)) },
         onNavigateToPlaylistEntry = {
             controls.onOpen(TabTarget.PlaylistEntry(it, UsageMetrics.TabSource.PLAYLIST_NAVIGATION))
         },
@@ -331,7 +332,7 @@ private fun TabDestination(
     lifecycleOwner: LifecycleOwner,
     onNavigateBack: () -> Unit,
     onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
-    onNavigateToTabVersionById: (id: String) -> Unit,
+    onNavigateToTabVersionById: (id: String, source: UsageMetrics.TabSource) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
@@ -414,7 +415,18 @@ private fun TabDestination(
     var showJoinSheet by rememberSaveable { mutableStateOf(invite != null) }
 
     val uriHandler = LocalUriHandler.current
-    val safeUriHandler = remember(uriHandler) { SafeUriHandler(uriHandler) }
+    // a link to another tab replaces this one, as picking another version does, so Back doesn't
+    // come back to it
+    val openTab by rememberUpdatedState(onNavigateToTabVersionById)
+    val safeUriHandler = remember(uriHandler) {
+        val links = SafeUriHandler(uriHandler)
+        object : UriHandler {
+            override fun openUri(uri: String) {
+                val tabId = TabLink.tabIdFromLink(uri)
+                if (tabId != null) openTab(TabLink.normalizeTabId(tabId), UsageMetrics.TabSource.LINK) else links.openUri(uri)
+            }
+        }
+    }
     val remote = state.cast.remote
     if (remote != null) {
         val remoteActions = remember(viewModel) {
@@ -465,7 +477,7 @@ private fun TabDestination(
         TabScreen(
             state = state,
             onNavigateBack = onNavigateBack,
-            onNavigateToTabByTabId = onNavigateToTabVersionById,
+            onNavigateToTabByTabId = { onNavigateToTabVersionById(it, UsageMetrics.TabSource.VERSION) },
             onArtistClicked = onNavigateToArtistIdSongList,
             onPlaylistNextSongClick = { navigateToEntry(state.playlist?.nextEntryId) },
             onPlaylistPreviousSongClick = { navigateToEntry(state.playlist?.previousEntryId) },
@@ -1190,7 +1202,9 @@ fun TabScreen(
     // one-time messages to the user (e.g. PDF export result); drawn last so it's on top of the content
     UserMessageSnackbarHost(
         message = state.userMessage,
-        onMessageShown = onUserMessageShown
+        onMessageShown = onUserMessageShown,
+        // above the autoscroll button, which would otherwise be covered while the message shows
+        bottomClearance = AUTOSCROLL_BUTTON_HEIGHT_CLEARANCE,
     )
 
     // keep the chord being played in view while following chords

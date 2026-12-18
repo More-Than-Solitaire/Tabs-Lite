@@ -42,11 +42,11 @@ fun roomForChords(
     for ((i, column) in chordColumns.withIndex()) {
         var x = left(column)
         if (i > 0 && x < right + gap) {
-            val spaceBefore = text.lastIndexOf(' ', startIndex = column - 1)
+            val spaceBefore = text.lastIndexOfAny(SPACES, startIndex = column - 1)
             if (spaceBefore >= chordColumns[i - 1]) {
                 room[spaceBefore] = (room[spaceBefore] ?: 0) + right + gap - x
             } else {
-                val spaceAfter = text.indexOf(' ', startIndex = column)
+                val spaceAfter = text.indexOfAny(SPACES, startIndex = column)
                 if (spaceAfter >= 0 && left(spaceAfter) < right + gap) room[spaceAfter] = right + gap - left(spaceAfter)
             }
             x = right + gap
@@ -55,6 +55,9 @@ fun roomForChords(
     }
     return room
 }
+
+/** The spaces room can go in: plain ones, and the ones that don't break under chords with no letter of their own */
+private val SPACES = charArrayOf(' ', '\u00A0')
 
 /**
  * Picks the x position of each chord (in text order) so that chords on the same line don't overlap

@@ -3,17 +3,24 @@ package com.gbros.tabslite.platform
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.os.Build
 import android.os.Bundle
 import android.view.ContextThemeWrapper
+import android.view.View
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.mediarouter.app.MediaRouteButton
@@ -28,9 +35,12 @@ import com.google.android.gms.cast.framework.CastButtonFactory
  * The Cast button: its dialog lists the TVs on the network and starts the session
  * ([GoogleCastTransport] follows it). Android 17 only lets the app find them once the user allows it
  * to use the local network, so that's asked for first.
+ *
+ * @param tint The icon's color. The Cast library's own icon is white or black, so it's recolored to match the
+ * icons around it.
  */
 @Composable
-fun CastMediaRouteButton(modifier: Modifier = Modifier) {
+fun CastMediaRouteButton(modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
     // the button and its dialogs are views, which would follow the activity's theme rather than the app's
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val shown = remember { ShownButton() }
@@ -50,8 +60,14 @@ fun CastMediaRouteButton(modifier: Modifier = Modifier) {
                     CastButtonFactory.setUpMediaRouteButton(context.applicationContext, it)
                 }
             },
+            update = { it.tint(tint) },
         )
     }
+}
+
+/** Draws the button through a layer that paints everything (the icon, and the ripple when tapped) in [color] */
+private fun MediaRouteButton.tint(color: Color) {
+    setLayerType(View.LAYER_TYPE_HARDWARE, Paint().apply { colorFilter = PorterDuffColorFilter(color.toArgb(), PorterDuff.Mode.SRC_IN) })
 }
 
 private class ShownButton(var button: MediaRouteButton? = null)
