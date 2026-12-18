@@ -77,6 +77,36 @@ class PlaylistSyncTest {
     }
 
     @Test
+    fun aPlaylistDeletedOnAnotherDeviceIsDeletedHere() = app.scenario {
+        signInWithPro("pro-user")
+        newHome().createPlaylist("Road trip")
+        settle()
+        remotePlaylists.reads.clear()
+
+        remotePlaylists.deleteOnAnotherDevice("pro-user", "Road trip")
+
+        assertEquals(emptyList<String>(), newHome().state.shown().playlists.map { it.title })
+        // the listener only has live playlists: the deleted one is read by itself, and not uploaded again
+        assertEquals(1, remotePlaylists.reads.size)
+        assertEquals(emptySet<String>(), remotePlaylists.playlistTitles("pro-user"))
+    }
+
+    @Test
+    fun aPlaylistMissingFromTheAccountIsUploadedAgain() = app.scenario {
+        signInWithPro("pro-user")
+        newHome().createPlaylist("Road trip")
+        settle()
+
+        // gone from the account without a tombstone: taken as not uploaded yet, rather than deleted
+        remotePlaylists.loseDocument("pro-user", "Road trip")
+        newHome().createPlaylist("Practice")  // a local change, so it syncs again
+        settle()
+
+        assertEquals(setOf("Road trip", "Practice"), newHome().state.shown().playlists.map { it.title }.toSet())
+        assertEquals(setOf("Road trip", "Practice"), remotePlaylists.playlistTitles("pro-user"))
+    }
+
+    @Test
     fun aPlaylistDeletedWhileTheAccountRefusesItIsntDownloadedAgain() = app.scenario {
         signInWithPro("pro-user")
         remotePlaylists.createOnAnotherDevice("pro-user", "Road trip", emptyList())

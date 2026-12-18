@@ -36,7 +36,7 @@ class BridgedRemotePlaylistStoreTest {
         runCurrent()
 
         assertEquals(
-            FirestoreQuery(RemotePlaylists.COLLECTION, FirestoreFilter.EqualTo("ownerUid", "u1"), limit = RemotePlaylists.MAX_PLAYLISTS),
+            FirestoreQuery(RemotePlaylists.COLLECTION, FirestoreFilter.And(listOf(FirestoreFilter.EqualTo("ownerUid", "u1"), FirestoreFilter.EqualTo("deleted", false))), limit = RemotePlaylists.MAX_PLAYLISTS),
             firestore.queryListeners.single().first,
         )
         assertEquals(2, snapshots.single().documents.size)

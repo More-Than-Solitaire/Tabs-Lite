@@ -127,15 +127,8 @@ export function decide(
 ): Action | null {
   const liveRemote = remote && !remote.deleted ? remote : undefined;
 
-  // only here
-  if (local && !remote) {
-    // Synced before and unchanged since: deleted elsewhere, and its tombstone has since been cleaned up (the backend
-    // deletes them after 90 days), so it's deleted here too. New, or edited here since: uploading never loses anything.
-    if (lastSyncedHash !== undefined && contentHash(local.content) === lastSyncedHash && syncId !== FAVORITES_ID) {
-      return { kind: 'deleteLocal', syncId };
-    }
-    return { kind: 'upload', syncId, playlist: local };
-  }
+  // only here: not uploaded yet, or the account lost its copy. Uploading never loses anything.
+  if (local && !remote) return { kind: 'upload', syncId, playlist: local };
 
   // only in the account
   if (!local && liveRemote) {

@@ -18,7 +18,13 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
     override fun observeOwned(uid: String): Flow<RemotePlaylistStore.Snapshot> = callbackFlow {
         val query = FirestoreQuery(
             RemotePlaylists.COLLECTION,
-            FirestoreFilter.EqualTo(RemotePlaylists.OWNER_FIELD, uid),
+            FirestoreFilter.And(
+                listOf(
+                    FirestoreFilter.EqualTo(RemotePlaylists.OWNER_FIELD, uid),
+                    // tombstones stay in the account for good: the syncer reads the ones it needs by ID
+                    FirestoreFilter.EqualTo(RemotePlaylists.DELETED_FIELD, false),
+                )
+            ),
             limit = RemotePlaylists.MAX_PLAYLISTS,
         )
         var listener: FirestoreListener? = null

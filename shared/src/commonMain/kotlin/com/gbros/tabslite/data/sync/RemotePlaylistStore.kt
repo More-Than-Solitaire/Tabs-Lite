@@ -30,8 +30,10 @@ interface RemotePlaylistStore {
     data class Snapshot(val documents: List<Document>, val isFromCache: Boolean)
 
     /**
-     * The playlists owned by [uid], each time they change or switch between cached and server
-     * data. Failures are logged and nothing more is sent.
+     * The live playlists owned by [uid] (not deleted ones, the tombstones, which pile up and would
+     * be billed as reads on every start), each time they change or switch between cached and server
+     * data. Failures are logged and nothing more is sent. A playlist that isn't here may still be a
+     * tombstone, which [read] finds.
      */
     fun observeOwned(uid: String): Flow<Snapshot>
 

@@ -66,8 +66,8 @@ object PlaylistSync {
     /**
      * A playlist in the account's Firestore copy. [deleted] marks a playlist deleted on another
      * device (a tombstone), so this device deletes it too instead of uploading it again. Tombstones
-     * are kept for [RemotePlaylists.TOMBSTONE_LIFETIME]; after that, a playlist synced before that's
-     * missing from the account counts as deleted too.
+     * are kept for good, so a playlist missing from the account was never uploaded (or the account
+     * lost it), and is uploaded.
      */
     data class RemotePlaylist(val syncId: String, val dateCreated: Long, val deleted: Boolean, val content: Content)
 
@@ -150,18 +150,9 @@ object PlaylistSync {
     fun decide(syncId: String, local: LocalPlaylist?, remote: RemotePlaylist?, lastSyncedHash: String?, lastSynced: Content? = null): Action? {
         val liveRemote = remote?.takeUnless { it.deleted }
 
-        // only here
+        // only here: not uploaded yet, or the account lost its copy. Uploading never loses anything.
         if (local != null && remote == null) {
-            return when {
-                // Synced before and unchanged since: deleted elsewhere, and its tombstone has since
-                // been cleaned up (the backend deletes them after RemotePlaylists.TOMBSTONE_LIFETIME),
-                // so it's deleted here too, as it would have been if this device had synced sooner.
-                // (Writes this device made are planned from as written until the listener has them,
-                // so a playlist just uploaded doesn't look missing.)
-                lastSyncedHash != null && local.content.hash == lastSyncedHash && syncId != FAVORITES_SYNC_ID -> Action.DeleteLocal(syncId)
-                // new, or edited here since it was deleted elsewhere: uploading never loses anything
-                else -> Action.Upload(syncId, local)
-            }
+            return Action.Upload(syncId, local)
         }
 
         // only in the account
