@@ -39,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -133,6 +134,7 @@ import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.platform.EditionServices
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -1192,18 +1194,24 @@ fun TabScreen(
     if (!state.autoscroll.paused && state.autoscroll.mode == AutoscrollMode.Timed) {
         // read the latest speed each frame, so moving the slider doesn't restart the scrolling
         val autoscrollDelay by rememberUpdatedState(state.autoscroll.delayMs)
-        LaunchedEffect(Unit) {
+        val density = LocalDensity.current.density
+        LaunchedEffect(density) {
             // scroll by the time since the last frame, so the speed doesn't depend on the refresh rate
-            val pacer = AutoscrollPacer()
+            val pacer = AutoscrollPacer(pxPerReferencePx = density / AUTOSCROLL_REFERENCE_PX_PER_DP)
+            /** Whether it can move now: not with the slider at the bottom, while the user scrolls, or at the end (it carries on if they scroll back up) */
+            fun canScroll() = autoscrollDelay != null && !scrollState.isScrollInProgress && scrollState.canScrollForward
             while (isActive) {
-                val frameTimeNanos = withFrameNanos { it }
-                val delayMs = autoscrollDelay  // null with the slider at the bottom: stay on, but don't move
-                if (delayMs != null && !scrollState.isScrollInProgress && scrollState.canScrollForward) {  // pause autoscroll while user is manually scrolling
-                    val px = pacer.pixelsFor(frameTimeNanos, delayMs)
-                    if (px > 0) scrollState.scrollBy(px.toFloat())
-                } else {
-                    pacer.skip(frameTimeNanos)
+                if (!canScroll()) {
+                    // asking for frames while held would keep the display busy for nothing
+                    snapshotFlow { canScroll() }.first { it }
+                    pacer.reset()
                 }
+                val frameTimeNanos = withFrameNanos { it }
+                // checked again: the user may have started scrolling during the frame, and scrollBy would then throw
+                val delayMs = autoscrollDelay
+                if (delayMs == null || !canScroll()) continue
+                val px = pacer.pixelsFor(frameTimeNanos, delayMs)
+                if (px > 0) scrollState.scrollBy(px.toFloat())
             }
         }
     }

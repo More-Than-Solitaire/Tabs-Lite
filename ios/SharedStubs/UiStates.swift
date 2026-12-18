@@ -142,9 +142,8 @@ public struct AutoscrollUiState: Hashable, Sendable {
 }
 
 public enum Autoscroll {
-    /// How fast to scroll in points per second for an `AutoscrollUiState.delayMs`. The delay is between
-    /// Android pixels; a typical Android phone has about 2.75 pixels per dp, so one Android pixel is roughly
-    /// 0.36 iOS points.
+    /// How fast to scroll in points per second for an `AutoscrollUiState.delayMs`, which is per reference pixel:
+    /// 1/2.75 dp (`AUTOSCROLL_REFERENCE_PX_PER_DP`), so 1/2.75 of a point, as fast as on Android.
     public static func pointsPerSecond(delayMs: Double?) -> Double {
         guard let delayMs, delayMs > 0 else { return 0 }
         return 1000 / delayMs / 2.75

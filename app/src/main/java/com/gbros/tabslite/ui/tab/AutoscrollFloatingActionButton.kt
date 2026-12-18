@@ -73,28 +73,31 @@ import kotlinx.coroutines.flow.first
 /** Longest gap between frames, in ms, that autoscroll scrolls for; a longer one counts as this long, so the tab doesn't jump. */
 private const val MAX_AUTOSCROLL_FRAME_MS = 100f
 
-/** Turns the time between frames into whole pixels to scroll, so autoscroll's speed doesn't depend on the frame rate. */
-class AutoscrollPacer {
-    /** Time of the last frame measured, or null before the first one. */
+/**
+ * Turns the time between frames into whole pixels to scroll, so autoscroll's speed doesn't depend on the frame rate;
+ * [pxPerReferencePx] is the screen's pixels per [AUTOSCROLL_REFERENCE_PX_PER_DP]th of a dp, so it doesn't depend on density either.
+ */
+class AutoscrollPacer(private val pxPerReferencePx: Float = 1f) {
+    /** Time of the last frame measured, or null before the first one (or after [reset]). */
     private var lastFrameNanos: Long? = null
     /** Fraction of a pixel not yet scrolled, carried over to the next frame. */
     private var leftoverPx = 0f
 
-    /** Whole pixels to scroll for the frame at [frameTimeNanos] at [delayMs] per pixel; 0 for the first frame. */
+    /** Whole pixels to scroll for the frame at [frameTimeNanos] at [delayMs] per reference pixel; 0 for the first frame. */
     fun pixelsFor(frameTimeNanos: Long, delayMs: Float): Int {
         val last = lastFrameNanos
         lastFrameNanos = frameTimeNanos
         if (last == null) return 0
         val elapsedMs = ((frameTimeNanos - last) / 1_000_000f).coerceIn(0f, MAX_AUTOSCROLL_FRAME_MS)
-        val px = leftoverPx + elapsedMs / delayMs
+        val px = leftoverPx + elapsedMs / delayMs * pxPerReferencePx
         val wholePx = px.toInt()
         leftoverPx = px - wholePx
         return wholePx
     }
 
-    /** Drops the time up to [frameTimeNanos] (and any leftover fraction), for frames where autoscroll was held. */
-    fun skip(frameTimeNanos: Long) {
-        lastFrameNanos = frameTimeNanos
+    /** Forgets the last frame (and any leftover fraction), so the time autoscroll was held isn't scrolled. */
+    fun reset() {
+        lastFrameNanos = null
         leftoverPx = 0f
     }
 }

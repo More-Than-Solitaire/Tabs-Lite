@@ -437,9 +437,6 @@ struct TabScreen: View {
     private func updateAutoscroll() {
         let paused = state.autoscroll.paused
         autoscroll.pointsPerSecond = Autoscroll.pointsPerSecond(delayMs: state.autoscroll.delayMs)
-        autoscroll.onReachedEnd = { [viewModel] in
-            if !viewModel.state.autoscroll.paused { viewModel.onAutoscrollButtonClick() }
-        }
         // following chords moves the tab to the chord being played instead of at a set speed
         if !paused && state.autoscroll.mode == .timed {
             autoscroll.start()
