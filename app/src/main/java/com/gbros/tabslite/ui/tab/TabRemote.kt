@@ -623,7 +623,7 @@ private fun TabRemoteConnectingPreview() {
         TabRemote(
             state = TabUiState(),
             remote = TabRemoteUiState(tvName = "Living room TV", connecting = true),
-            actions = TabRemoteActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
+            actions = TabRemoteActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
             onNavigateBack = {},
             onChordClick = {},
         )

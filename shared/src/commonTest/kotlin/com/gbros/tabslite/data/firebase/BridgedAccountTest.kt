@@ -124,7 +124,7 @@ class BridgedAccountTest {
         val snapshot = BridgedRemotePlaylistStore(firestore).observeOwned("u1").first()
 
         assertEquals(RemotePlaylistStore.Snapshot(listOf(RemotePlaylistStore.Document("p1", mapOf("title" to "Gig"))), isFromCache = true), snapshot)
-        assertEquals(FirestoreQuery("playlists", FirestoreFilter.EqualTo("ownerUid", "u1"), limit = 1000) to true, firestore.queryListeners.single())
+        assertEquals(FirestoreQuery("playlists", FirestoreFilter.And(listOf(FirestoreFilter.EqualTo("ownerUid", "u1"), FirestoreFilter.EqualTo("deleted", false))), limit = 1000) to true, firestore.queryListeners.single())
     }
 
     @Test

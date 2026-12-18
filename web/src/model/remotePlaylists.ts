@@ -14,7 +14,7 @@ import { contentOf, type Content, type RemotePlaylist } from './playlistSync';
 import { entriesOf, parseSharedPlaylist, type SharedPlaylist } from './sharedPlaylist';
 
 export const PLAYLISTS = 'playlists';
-/** The most playlist documents of one account that are read, deleted ones included */
+/** The most live (not deleted) playlist documents of one account that are read. Tombstones are kept but not read. */
 export const MAX_PLAYLISTS = 1000;
 export const USERS = 'users';
 export const FAVORITES_ID_FIELD = 'favoritesPlaylistId';

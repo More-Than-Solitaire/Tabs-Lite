@@ -180,7 +180,8 @@ export async function updateShares(uid: string, docs: Map<string, DocumentData>)
 export async function refreshShares(): Promise<Map<string, PlaylistShare>> {
   const uid = getAccount().user?.uid;
   if (!uid) return new Map();
-  const snapshot = await getDocs(query(collection(db, PLAYLISTS), where('ownerUid', '==', uid), limit(MAX_PLAYLISTS)));
+  // deleted ones (tombstones, kept for good) are never shared
+  const snapshot = await getDocs(query(collection(db, PLAYLISTS), where('ownerUid', '==', uid), where('deleted', '==', false), limit(MAX_PLAYLISTS)));
   if (getAccount().user?.uid !== uid) return new Map();
   return setSharesFrom(
     uid,
