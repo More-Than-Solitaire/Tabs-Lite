@@ -16,7 +16,8 @@ export type ContentPageId = keyof typeof PAGES;
 /** Maps a path such as `/Privacy.html` or `/delete-account/` to its page, ignoring case. */
 export function contentPageFor(path: string): ContentPageId | null {
   const name = path.toLowerCase().replace(/^\/|\/$/g, '').replace(/\.html$/, '');
-  return Object.hasOwn(PAGES, name) ? (name as ContentPageId) : null;
+  // Not Object.hasOwn, which Chrome before 93 lacks (Sentry WEB-5); `in` would match `constructor`
+  return Object.prototype.hasOwnProperty.call(PAGES, name) ? (name as ContentPageId) : null;
 }
 
 export function ContentPage({ page }: { page: ContentPageId }) {
