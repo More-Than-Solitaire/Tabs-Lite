@@ -35,8 +35,8 @@ class BridgedCastTransportTest {
     @Test
     fun followsTheSession() {
         assertEquals(CastConnection.Disconnected, transport.connection.value)
-        bridge.listener.onConnecting()
-        assertEquals(CastConnection.Connecting, transport.connection.value)
+        bridge.listener.onConnecting("Den TV")
+        assertEquals(CastConnection.Connecting("Den TV"), transport.connection.value)
         bridge.listener.onConnected("Den TV")
         assertEquals(CastConnection.Connected("Den TV"), transport.connection.value)
         bridge.listener.onReconnecting("Den TV")

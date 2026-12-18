@@ -7165,6 +7165,18 @@
         }
       }
     },
+    "tab_remote_connecting": {
+      "comment": "Shown on the phone's remote right after picking a TV to cast to, while the TV app opens on it. %1$@ is the TV's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to %1$@…"
+          }
+        }
+      }
+    },
     "tab_remote_page_down": {
       "comment": "Accessibility description of the button that scrolls the tab on the TV down a page",
       "extractionState": "manual",

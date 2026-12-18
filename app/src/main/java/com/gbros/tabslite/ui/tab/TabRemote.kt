@@ -364,7 +364,7 @@ private fun RemoteStatus(state: TabUiState, remote: TabRemoteUiState, actions: T
     val tv = remote.tv
     // a TV that took longer than expected may still have opened it
     val problem = remote.problem.takeIf { tv?.tabId == null || tv.tabId != state.tab?.tabId }
-    val waiting = remote.reconnecting || (tv?.tabId == null && problem == null)
+    val waiting = remote.connecting || remote.reconnecting || (tv?.tabId == null && problem == null)
     if (!waiting && problem == null) return
     Card(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -373,6 +373,7 @@ private fun RemoteStatus(state: TabUiState, remote: TabRemoteUiState, actions: T
         ) {
             Text(
                 text = when {
+                    remote.connecting -> stringResource(R.string.tab_remote_connecting, remote.tvName)
                     remote.reconnecting -> stringResource(R.string.tab_remote_reconnecting, remote.tvName)
                     problem != null -> stringResource(problem.stringRes())
                     else -> stringResource(R.string.tab_remote_waiting)
@@ -597,6 +598,20 @@ private fun TabRemotePreview() {
                 tvName = "Living room TV",
                 tv = CastTvMessage.State(tabId = "1", title = "Wonderwall", transpose = 2, autoscroll = true, autoscrollSpeed = 0.4f, progress = 0.4f),
             ),
+            actions = TabRemoteActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
+            onNavigateBack = {},
+            onChordClick = {},
+        )
+    }
+}
+
+@Composable
+@PhoneAndTabletPreviews
+private fun TabRemoteConnectingPreview() {
+    AppTheme {
+        TabRemote(
+            state = TabUiState(),
+            remote = TabRemoteUiState(tvName = "Living room TV", connecting = true),
             actions = TabRemoteActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
             onNavigateBack = {},
             onChordClick = {},

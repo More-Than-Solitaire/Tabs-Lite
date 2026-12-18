@@ -312,6 +312,7 @@ extension SharedStubs.SongVersionUiState {
 extension SharedStubs.TabRemoteUiState {
     init(_ remote: Shared.TabRemoteUiState) {
         self.init(tvName: remote.tvName)
+        isConnecting = remote.connecting
         isReconnecting = remote.reconnecting
         problem = remote.problem.map { SharedStubs.MessageKey($0) }
         canRetry = remote.canRetry
@@ -334,6 +335,7 @@ extension SharedStubs.CastBarUiState {
         isVisible = state.visible
         tvName = state.tvName
         title = state.title
+        isConnecting = state.connecting
         isReconnecting = state.reconnecting
         tabId = state.tabId
         entryId = state.entryId.map { Int($0.int32Value) }

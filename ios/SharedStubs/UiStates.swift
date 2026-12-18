@@ -247,6 +247,8 @@ public struct TabRemoteUiState: Hashable, Sendable {
     public var useFlats: Bool? = nil
     /// Whether the tab the TV shows has chords; nil until it has loaded
     public var hasChords: Bool? = nil
+    /// Whether the session is still starting, while the TV app opens
+    public var isConnecting = false
     public var isReconnecting = false
     /// Why the TV doesn't show the tab, once waiting for it has been given up
     public var problem: MessageKey? = nil
@@ -263,6 +265,8 @@ public struct CastBarUiState: Hashable, Sendable {
     public var tvName = ""
     /// The song on the TV, or nil while it has none yet or the link is down
     public var title: String? = nil
+    /// Whether the session is still starting, while the TV app opens
+    public var isConnecting = false
     public var isReconnecting = false
     /// The tab a tap opens the remote of, from the playlist entry `entryId` if there's one
     public var tabId: String? = nil
