@@ -63,6 +63,8 @@ export const TUNINGS: Record<StringInstrument, ChordTuning[]> = {
     pro('B E A D F# B', 'B Standard'),
     pro('B F# B E G# C#', 'Drop B'),
     pro('Bb F Bb Eb G C', 'Drop Bb'),
+    pro('D A D G B D', 'Double Drop D'),
+    pro('C G C G C E', 'Open C'),
   ],
   bass: [free('E A D G', 'Standard'), pro('D A D G', 'Drop D'), pro('Eb Ab Db Gb', 'Half step down'), pro('C G C F', 'Drop C')],
   ukulele: [free('G C E A', 'Standard'), pro('D G B E', 'Baritone')],

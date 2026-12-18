@@ -14,6 +14,7 @@ import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
@@ -523,7 +524,7 @@ class CreateTest {
         chords.difficultyUpdated(TabDifficulty.novice)
         chords.tuningUpdated(TabTuning.Standard)
         chords.submitTab()
-        assertEquals("Chords", backend.tabsOf("Wonderwall").last().type)
+        assertEquals(TabType.Chords, backend.tabsOf("Wonderwall").last().tabType)
 
         val bass = newCreateTab(wonderwall.songId)
         bass.kindUpdated(NewTabKind.BassTabs)
@@ -534,7 +535,7 @@ class CreateTest {
         bass.tuningUpdated(TabTuning.BassStandard)
         bass.submitTab()
         assertEquals(LoadingState.Success, bass.state.shown().submissionStatus)
-        assertEquals("Bass Tabs", backend.tabsOf("Wonderwall").last().type)
+        assertEquals(TabType.Bass, backend.tabsOf("Wonderwall").last().tabType)
     }
 
     @Test
@@ -550,9 +551,9 @@ class CreateTest {
             screen.tuningUpdated(TabTuning.Standard)
             screen.submitTab()
             assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
-            assertEquals(kind.type.serverName, backend.tabsOf("Wonderwall").last().type)
+            assertEquals(kind.type, backend.tabsOf("Wonderwall").last().tabType)
         }
-        assertEquals(listOf("Chords", "Tabs", "Tabs", "Drum Tabs"), backend.tabsOf("Wonderwall").map { it.type })
+        assertEquals(listOf(TabType.Chords, TabType.Tabs, TabType.Tabs, TabType.Drums), backend.tabsOf("Wonderwall").map { it.tabType })
     }
 
     @Test
@@ -608,7 +609,7 @@ class CreateTest {
         shown = screen.state.shown()
         assertEquals(LoadingState.Success, shown.submissionStatus)
         val sent = backend.tabsOf("Wonderwall").last()
-        assertEquals("Bass Tabs", sent.type)
+        assertEquals(TabType.Bass, sent.tabType)
         assertEquals("D A D G", sent.tuning)
     }
 
@@ -633,7 +634,7 @@ class CreateTest {
 
         screen.submitTab()
         assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
-        assertEquals("Drum Tabs", backend.tabsOf("Wonderwall").last().type)
+        assertEquals(TabType.Drums, backend.tabsOf("Wonderwall").last().tabType)
     }
 
     @Test

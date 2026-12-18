@@ -3,8 +3,8 @@ package com.gbros.tabslite.data.tab
 import com.gbros.tabslite.data.chord.Instrument
 
 /**
- * [notes] (lowest string first) is what's stored and sent for a tab's tuning. Not URL safe (some contain `#`).
- * [instrument] decides which [TabType]s can have it ([forType]), as `tuningFitsType` in the backend's rules does.
+ * [notes] (lowest string first) is what's stored and sent for a tab's tuning. Not URL safe (some contain `#`). Each
+ * instrument's are the tunings it has chord shapes in ([com.gbros.tabslite.data.chord.ChordTuning]), as the backend's rules require.
  */
 enum class TabTuning(val notes: String, val instrument: Instrument = Instrument.Guitar) {
     Standard("E A D G B E"),
@@ -12,9 +12,16 @@ enum class TabTuning(val notes: String, val instrument: Instrument = Instrument.
     Celtic("D A D G A D"),
     OpenG("D G D G B D"),
     OpenD("D A D F# A D"),
-    HalfStepDown("D# G# C# F# A# D#"),
+    HalfStepDown("Eb Ab Db Gb Bb Eb"),
     DoubleDropD("D A D G B D"),
     OpenC("C G C G C E"),
+    OpenE("E B E G# B E"),
+    DropC("C G C F A D"),
+    CSharpStandard("C# F# B E G# C#"),
+    CStandard("C F Bb Eb G C"),
+    BStandard("B E A D F# B"),
+    DropB("B F# B E G# C#"),
+    DropBFlat("Bb F Bb Eb G C"),
 
     BassStandard("E A D G", Instrument.Bass),
     BassDropD("D A D G", Instrument.Bass),
@@ -50,7 +57,10 @@ enum class TabTuning(val notes: String, val instrument: Instrument = Instrument.
          * can have. The form then asks for a tuning instead of failing to open.
          */
         fun fromStringOrNull(tuning: String): TabTuning? =
-            entries.firstOrNull { it.name == tuning || it.notes == tuning }
+            entries.firstOrNull { it.name == tuning || it.notes == tuning } ?: HalfStepDown.takeIf { tuning == HALF_STEP_DOWN_SHARPS }
+
+        /** How older app versions wrote [HalfStepDown], which the rules refuse; tabs saved before then may have it */
+        private const val HALF_STEP_DOWN_SHARPS = "D# G# C# F# A# D#"
     }
 }
 

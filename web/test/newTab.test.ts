@@ -60,12 +60,10 @@ describe('newTabDocument', () => {
   });
 
   it('has the type of the kind the user picked, one the rules allow', () => {
-    // isTabContent in the backend's firestore.rules; Ukulele Chords is allowed there but being retired
-    const rulesTypes = ['Tabs', 'Bass Tabs', 'Chords', 'Drum Tabs', 'Ukulele Chords'];
+    // creatableTabTypes() in the backend's firestore.rules: the instrument goes in its own field
     expect(NEW_TAB_KINDS.map((k) => k.type)).not.toContain('Ukulele Chords');
     for (const { value } of NEW_TAB_KINDS) {
-      expect(rulesTypes).toContain(kindType(value));
-      expect(newTabDocument('t1', song, fields, 1, 'alice', false, kindType(value)).type).toBe(kindType(value));
+      expect(['Chords', 'Tabs']).toContain(newTabDocument('t1', song, fields, 1, 'alice', false, kindType(value)).type);
     }
     // guitar and other tablature are both plain Tabs for now
     expect(kindType('guitarTabs')).toBe('Tabs');
@@ -170,9 +168,11 @@ describe('tunings', () => {
       'Bb F Bb Eb G C',
       'C F Bb Eb G C',
       'C G C F A D',
+      'C G C G C E',
       'C# F# B E G# C#',
       'D A D F# A D',
       'D A D G A D',
+      'D A D G B D',
       'D A D G B E',
       'D G D G B D',
       'E A D G B E',
@@ -198,7 +198,7 @@ describe('tunings', () => {
     expect(tuningFromString('HalfStepDown')).toBe('Eb Ab Db Gb Bb Eb');
     expect(tuningFromString('D# G# C# F# A# D#')).toBe('Eb Ab Db Gb Bb Eb');
     expect(tuningFromString('Eb Ab Db Gb Bb Eb')).toBe('Eb Ab Db Gb Bb Eb');
-    expect(tuningFromString('C G C G C E')).toBeNull();
+    expect(tuningFromString('C G C G C E')).toBe('C G C G C E');
     expect(tuningFromString('nonsense')).toBeNull();
   });
 });
@@ -226,6 +226,15 @@ describe('tunings by tab type', () => {
     expect(problems(STANDARD_TUNING, 'Bass Tabs')).toEqual(['tuningDoesNotFitType']);
     expect(problems('', 'Bass Tabs')).toEqual(['noTuning']);
     expect(problems('', 'Drum Tabs')).toEqual([]);
+  });
+
+  it('stores bass and drum tabs as Tabs with an instrument, which the rules require of new tabs', () => {
+    const bass = newTabDocument('t1', song, { ...fields, tuning: 'E A D G' }, 1, 'u1', false, 'Bass Tabs');
+    expect(bass.type).toBe('Tabs');
+    expect((bass as { instrument?: string }).instrument).toBe('bass');
+    const drums = newTabDocument('t1', song, { ...fields, tuning: '' }, 1, 'u1', false, 'Drum Tabs');
+    expect([drums.type, (drums as { instrument?: string }).instrument]).toEqual(['Tabs', 'drums']);
+    expect('instrument' in newTabDocument('t1', song, fields, 1, 'u1', false, 'Tabs')).toBe(false);
   });
 
   it('sends no tuning for drums', () => {

@@ -140,6 +140,8 @@ public struct ChordTuning: Hashable, Sendable {
                 ChordTuning(instrument: .guitar, notes: "D A D G A D", isPlus: true, nameKey: "tuner_tuning_dadgad"),
                 ChordTuning(instrument: .guitar, notes: "D A D F# A D", isPlus: true, nameKey: "tuner_tuning_open_d"),
                 ChordTuning(instrument: .guitar, notes: "D G D G B D", isPlus: true, nameKey: "tuner_tuning_open_g"),
+                ChordTuning(instrument: .guitar, notes: "D A D G B D", isPlus: true, nameKey: "tuning_double_drop_d"),
+                ChordTuning(instrument: .guitar, notes: "C G C G C E", isPlus: true, nameKey: "tuning_open_c"),
             ]
         case .sevenStringGuitar: [ChordTuning(instrument: .sevenStringGuitar, notes: "B E A D G B E", isPlus: false, nameKey: "tuner_tuning_standard")]
         case .bass:

@@ -166,6 +166,7 @@ public enum TabDifficulty: String, CaseIterable, Hashable, Sendable {
 /// `com.gbros.tabslite.data.tab.TabTuning`
 public enum TabTuning: String, CaseIterable, Hashable, Sendable {
     case standard, dropD, celtic, openG, openD, halfStepDown, doubleDropD, openC
+    case openE, dropC, cSharpStandard, cStandard, bStandard, dropB, dropBFlat
     case bassStandard, bassDropD, bassHalfStepDown, bassDropC
     /// Only for existing Ukulele Chords tabs, since new tabs can't have that type
     case ukuleleStandard, ukuleleBaritone
@@ -181,9 +182,16 @@ public enum TabTuning: String, CaseIterable, Hashable, Sendable {
         case .celtic: "D A D G A D"
         case .openG: "D G D G B D"
         case .openD: "D A D F# A D"
-        case .halfStepDown: "D# G# C# F# A# D#"
+        case .halfStepDown: "Eb Ab Db Gb Bb Eb"
         case .doubleDropD: "D A D G B D"
         case .openC: "C G C G C E"
+        case .openE: "E B E G# B E"
+        case .dropC: "C G C F A D"
+        case .cSharpStandard: "C# F# B E G# C#"
+        case .cStandard: "C F Bb Eb G C"
+        case .bStandard: "B E A D F# B"
+        case .dropB: "B F# B E G# C#"
+        case .dropBFlat: "Bb F Bb Eb G C"
         case .bassStandard: "E A D G"
         case .bassDropD: "D A D G"
         case .bassHalfStepDown: "Eb Ab Db Gb"
@@ -196,7 +204,7 @@ public enum TabTuning: String, CaseIterable, Hashable, Sendable {
     /// `TabTuning.forType`: the tunings a tab of `type` can have, the standard one first; none for drums
     public static func forType(_ type: TabType) -> [TabTuning] {
         switch type {
-        case .chords, .tabs: [.standard, .dropD, .celtic, .openG, .openD, .halfStepDown, .doubleDropD, .openC]
+        case .chords, .tabs: [.standard, .dropD, .celtic, .openG, .openD, .halfStepDown, .doubleDropD, .openC, .openE, .dropC, .cSharpStandard, .cStandard, .bStandard, .dropB, .dropBFlat]
         case .bass: [.bassStandard, .bassDropD, .bassHalfStepDown, .bassDropC]
         case .ukulele: [.ukuleleStandard, .ukuleleBaritone]
         case .drums: []

@@ -1085,10 +1085,13 @@ class CreateTabViewModel(
             val unanswered = unansweredTab?.takeIf { it.songId == songId && it.isPrivate == current.keepPrivate }
                 ?: UnansweredTab(id = newTabId(), songId = songId, isPrivate = current.keepPrivate)
             unansweredTab = unanswered
+            // the rules refuse the combined names ("Bass Tabs") on new tabs: Tabs + bass instead
+            val (typeForm, instrument) = TabType.split(current.type.serverName)
             val newTab = TabRequestType(
                 id = unanswered.id,
                 song_id = songId,
-                type = current.type.serverName,
+                type = typeForm,
+                instrument = instrument.orEmpty(),
                 content = content,
                 version_description = versionDescription,
                 difficulty = current.difficulty.name,

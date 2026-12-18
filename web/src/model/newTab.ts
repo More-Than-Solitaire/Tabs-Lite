@@ -30,11 +30,8 @@ export const SONG_GENRES: { value: string; label: string }[] = [
 ];
 
 /**
- * The guitar tunings of `TabTuning`: stored value (its `toString()`) and the enum name the app shows.
- *
- * Three of the app's values aren't in the rules' allow-list, so the app can't save tabs with them:
- * Half Step Down (`D# G# C# F# A# D#`) is stored here as the allowed `Eb Ab Db Gb Bb Eb`, which is
- * the same tuning, and Double Drop D (`D A D G B D`) and Open C (`C G C G C E`) are left out.
+ * The guitar tunings of `TabTuning`: stored value (its `toString()`) and the name the app shows. They're
+ * the guitar tunings with chord shapes, the only ones the rules accept (`ALLOWED_TUNINGS`).
  */
 export const TUNINGS: { value: string; label: string }[] = [
   { value: 'E A D G B E', label: 'Standard' },
@@ -43,6 +40,15 @@ export const TUNINGS: { value: string; label: string }[] = [
   { value: 'D G D G B D', label: 'Open G' },
   { value: 'D A D F# A D', label: 'Open D' },
   { value: 'Eb Ab Db Gb Bb Eb', label: 'Half Step Down' },
+  { value: 'D A D G B D', label: 'Double Drop D' },
+  { value: 'C G C G C E', label: 'Open C' },
+  { value: 'E B E G# B E', label: 'Open E' },
+  { value: 'C G C F A D', label: 'Drop C' },
+  { value: 'C# F# B E G# C#', label: 'C# Standard' },
+  { value: 'C F Bb Eb G C', label: 'C Standard' },
+  { value: 'B E A D F# B', label: 'B Standard' },
+  { value: 'B F# B E G# C#', label: 'Drop B' },
+  { value: 'Bb F Bb Eb G C', label: 'Drop Bb' },
 ];
 
 /** The bass tunings of `TabTuning`, for Bass Tabs (the rules' `bassTunings()`) */
@@ -65,7 +71,7 @@ export const NO_TUNING = '';
 /** The lines of a new drum staff, lowest first like a tuning's strings: bass drum, snare, hi-hat, crash */
 export const DRUM_LINES = ['B', 'S', 'HH', 'C'];
 
-/** App tuning strings the rules reject, mapped to an allowed equivalent. */
+/** How older app versions wrote Half Step Down, which the rules refuse, mapped to how it's stored now. */
 const TUNING_ALIASES: Record<string, string> = { 'D# G# C# F# A# D#': 'Eb Ab Db Gb Bb Eb' };
 
 export const STANDARD_TUNING = TUNINGS[0].value;
@@ -77,9 +83,11 @@ export const ALLOWED_TUNINGS = [
   'Bb F Bb Eb G C',
   'C F Bb Eb G C',
   'C G C F A D',
+  'C G C G C E',
   'C# F# B E G# C#',
   'D A D F# A D',
   'D A D G A D',
+  'D A D G B D',
   'D A D G B E',
   'D G D G B D',
   'E A D G B E',
@@ -270,19 +278,32 @@ export function submitProblems({ fields, summary, song, original, type = 'Chords
 }
 
 /**
+ * A combined type as stored now (the app's `TabType.split`): the form ("Chords" or "Tabs") and the
+ * instrument, null for guitar, which documents leave out. The rules refuse the combined names on new tabs.
+ */
+export function splitTabType(type: string): [string, string | null] {
+  if (type === 'Bass Tabs') return ['Tabs', 'bass'];
+  if (type === 'Drum Tabs') return ['Tabs', 'drums'];
+  if (type === 'Ukulele Chords') return ['Chords', 'ukulele'];
+  return [type, null];
+}
+
+/**
  * The `tabs/{id}` document for a new tab, created by the signed-in user `uid`. Song fields are
  * copied from the song, as the rules require. Contributor names aren't shown, so only the uid is kept.
  * A private tab (`isPrivate`) is readable only by the uids in `readers`, which starts as just its
  * author; any other new tab is submitted for review (`pending`).
  */
 export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields, now: number, uid: string, isPrivate = false, type: NewTabType = 'Chords') {
+  const [form, instrument] = splitTabType(type);
   const tab = {
     id,
     song_id: song.songId,
     song_name: song.songName,
     artist_id: song.artistId,
     artist_name: song.artistName,
-    type,
+    type: form,
+    ...(instrument ? { instrument } : {}),
     part: '',
     version: 0,
     votes: 0,

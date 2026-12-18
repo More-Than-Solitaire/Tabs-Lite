@@ -20,7 +20,7 @@ class TabStaffTest {
         assertEquals(listOf("e", "B", "G", "D", "A", "E"), TabStaff.stringNames(TabTuning.Standard.strings))
         assertEquals(listOf("E", "B", "G", "D", "A", "D"), TabStaff.stringNames(TabTuning.DropD.strings))
         assertEquals(listOf("d", "A", "F#", "D", "A", "D").map { it.padEnd(2) }, TabStaff.stringNames(TabTuning.OpenD.strings))
-        assertEquals(listOf("D#", "A#", "F#", "C#", "G#", "D#").let { listOf("d#") + it.drop(1) }, TabStaff.stringNames(TabTuning.HalfStepDown.strings))
+        assertEquals(listOf("eb", "Bb", "Gb", "Db", "Ab", "Eb"), TabStaff.stringNames(TabTuning.HalfStepDown.strings))
     }
 
     @Test

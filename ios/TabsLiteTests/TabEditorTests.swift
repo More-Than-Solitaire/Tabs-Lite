@@ -26,7 +26,7 @@ final class TabStaffTests: XCTestCase {
         XCTAssertEqual(TabStaff.stringNames(TabTuning.standard.strings), ["e", "B", "G", "D", "A", "E"])
         XCTAssertEqual(TabStaff.stringNames(TabTuning.dropD.strings), ["E", "B", "G", "D", "A", "D"])
         XCTAssertEqual(TabStaff.stringNames(TabTuning.openD.strings), ["d ", "A ", "F#", "D ", "A ", "D "])
-        XCTAssertEqual(TabStaff.stringNames(TabTuning.halfStepDown.strings), ["d#", "A#", "F#", "C#", "G#", "D#"])
+        XCTAssertEqual(TabStaff.stringNames(TabTuning.halfStepDown.strings), ["eb", "Bb", "Gb", "Db", "Ab", "Eb"])
     }
 
     func testStaffsHaveAsManyStringsAsTheTuning() {

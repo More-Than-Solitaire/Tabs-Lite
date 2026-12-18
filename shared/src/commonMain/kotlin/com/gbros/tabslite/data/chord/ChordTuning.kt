@@ -45,6 +45,8 @@ data class ChordTuning(
                 ChordTuning(Instrument.Guitar, "B E A D F# B", isPlus = true, TuningName.BStandard),
                 ChordTuning(Instrument.Guitar, "B F# B E G# C#", isPlus = true, TuningName.DropB),
                 ChordTuning(Instrument.Guitar, "Bb F Bb Eb G C", isPlus = true, TuningName.DropBFlat),
+                ChordTuning(Instrument.Guitar, "D A D G B D", isPlus = true, TuningName.DoubleDropD),
+                ChordTuning(Instrument.Guitar, "C G C G C E", isPlus = true, TuningName.OpenC),
             ),
             Instrument.SevenStringGuitar to listOf(
                 ChordTuning(Instrument.SevenStringGuitar, "B E A D G B E", isPlus = false, TuningName.Standard),
