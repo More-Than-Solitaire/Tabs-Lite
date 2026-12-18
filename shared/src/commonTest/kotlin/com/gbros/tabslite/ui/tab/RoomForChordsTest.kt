@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.tab
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** Tests of [roomForChords] */
 class RoomForChordsTest {
     /** A monospace font: every character 10 wide; each chord 10 per letter of its name */
     private fun room(text: String, vararg chords: Pair<Int, String>) = roomForChords(
@@ -50,6 +51,12 @@ class RoomForChordsTest {
     fun eachChordOverSpacesGetsRoomInItsOwnSpaces() {
         // a chords-only line: Em7 needs 40 with its gap over two spaces (20)
         assertEquals(mapOf(1 to 20), room("    ", 0 to "Em7", 2 to "G"))
+    }
+
+    @Test
+    fun chordsAfterTheLastWordGetRoomInTheirSpacesThatDontBreak() {
+        // "sight" then a non-breaking space under each chord with no letter of its own: E7 starts at 50, A7 needs 80
+        assertEquals(mapOf(5 to 20), room("sight\u00A0\u00A0", 0 to "B7", 5 to "E7", 6 to "A7"))
     }
 
     @Test

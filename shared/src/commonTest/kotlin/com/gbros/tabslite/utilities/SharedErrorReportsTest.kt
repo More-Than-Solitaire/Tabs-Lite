@@ -6,6 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+/** Tests of which failures [ErrorReports.isExpected] counts as expected */
 class SharedErrorReportsTest {
     @Test
     fun firebaseBeingUnreachableOnIosIsExpected() {

@@ -3,16 +3,14 @@ package com.gbros.tabslite.audio
 import com.gbros.tabslite.data.tuner.Note
 import kotlin.random.Random
 
-/**
- * Synthesizes strummed guitar chords with Karplus-Strong plucked strings, for testing audio
- * analysis without recordings
- */
+/** Strummed guitar chords from Karplus-Strong plucked strings, for testing audio analysis without recordings */
 class SyntheticGuitar(private val sampleRate: Int, seed: Int = 1) {
+    /** Seeded random numbers for the noise each plucked string starts from */
     private val random = Random(seed)
 
     /**
-     * Strum [midiNotes] low to high, a few milliseconds apart, into [out] starting at sample
-     * [start]. The strings ring for [length] samples, until the next strum takes them over.
+     * Adds [midiNotes] strummed in the order given, 5 ms apart, into [out] from sample [start];
+     * they ring until [length] samples after [start], fading out over the last 5 ms
      */
     fun strum(out: FloatArray, start: Int, midiNotes: List<Int>, length: Int = out.size - start, amplitude: Double = 0.1) {
         val end = minOf(out.size, start + length)

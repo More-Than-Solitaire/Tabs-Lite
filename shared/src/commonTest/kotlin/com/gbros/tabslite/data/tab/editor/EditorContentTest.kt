@@ -6,8 +6,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
+/** Tests of [EditorContent] */
 class EditorContentTest {
 
+    /** Markup mixing inline chords, a section header, lyrics with chords in `[tab]` blocks and tablature */
     private val sample = """
         Intro: {ch:Bb}-{ch:F}-{ch:Gm}-{ch:F}
 
@@ -20,14 +22,14 @@ class EditorContentTest {
         Outro: {ch:C}
     """.trimIndent()
 
+    /** The markup [content] serializes to */
     private fun markupOf(content: EditorContent) = TabMarkup.serialize(content.toDocument())
 
-    /** Content in one `[tab]` block, from lines written with chords as markup */
+    /** Editor content of [lines] in one `[tab]` block, with chords written as markup in the lines */
     private fun content(vararg lines: String) = EditorContent.fromMarkup("[tab]" + lines.joinToString("\n") + "[/tab]")
 
+    /** Line [index] as a [ChordLine], throwing `ClassCastException` if it isn't one */
     private fun EditorContent.chordLine(index: Int) = lines[index].line as ChordLine
-
-    //#region converting
 
     @Test
     fun convertingToTheEditorAndBackGivesTheSameMarkup() {
@@ -67,10 +69,6 @@ class EditorContentTest {
         assertEquals(6, content.offsetIn(section, DocPosition(1, 2)))
         assertEquals(content.textOf(section).length, content.offsetIn(section, content.positionIn(section, 100)))
     }
-
-    //#endregion
-
-    //#region editing text
 
     @Test
     fun typingBeforeAChordMovesIt() {
@@ -152,10 +150,6 @@ class EditorContentTest {
         assertEquals("Intro: {ch:C}\n[tab]notes[/tab]\n[tab]{ch:G}lyrics[/tab]", markupOf(edited))
     }
 
-    //#endregion
-
-    //#region tablature
-
     @Test
     fun pastingTablatureStartsAStaff() {
         val edited = content("lyrics").editSection(0, "lyrics\ne|--0--3--|\nB|--1--0--|\nmore lyrics")
@@ -187,10 +181,6 @@ class EditorContentTest {
         assertEquals(DocPosition(1, 0), cursor)
         assertEquals("two", inserted.lines.last().line.text)
     }
-
-    //#endregion
-
-    //#region chords and headings
 
     @Test
     fun addMoveRenameAndRemoveAChord() {
@@ -235,10 +225,8 @@ class EditorContentTest {
     fun aChordDraggedOntoAnotherPushesItAlong() {
         var content = content("abcdefg", "hijk")
         for ((column, name) in listOf(1 to "A", 2 to "B", 3 to "C", 6 to "D")) content = content.addChord(0, column, name)
-        // back along its line
         content = content.moveChordTo(0, 3, DocPosition(0, 1))
         assertEquals(listOf(PlacedChord(1, "D"), PlacedChord(2, "A"), PlacedChord(3, "B"), PlacedChord(4, "C")), content.chordLine(0).chords)
-        // and to another line, past the end of its text
         content = content.moveChordTo(0, 0, DocPosition(1, 9))
         assertEquals(listOf(PlacedChord(2, "A"), PlacedChord(3, "B"), PlacedChord(4, "C")), content.chordLine(0).chords)
         assertEquals(listOf(PlacedChord(9, "D")), content.chordLine(1).chords)
@@ -266,6 +254,4 @@ class EditorContentTest {
         assertEquals(listOf("one", "[Verse]", ""), edited.lines.map { it.line.text })
         assertEquals(DocPosition(2, 0), cursor)
     }
-
-    //#endregion
 }

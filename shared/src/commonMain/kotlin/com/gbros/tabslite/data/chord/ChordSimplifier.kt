@@ -2,11 +2,10 @@ package com.gbros.tabslite.data.chord
 
 import kotlinx.serialization.Serializable
 
-/** How often a kind of chord shows up in songs, roughly */
+/** How common a [ChordQuality] is, which the app shows as a label */
 enum class ChordCommonness { VERY_COMMON, COMMON, UNCOMMON, RARE }
 
 /**
- * The kinds of chord that simplifying chords knows, each written with [suffix] after its root.
  * A chord whose kind isn't kept becomes its [fallback], and so on until it reaches a kept kind;
  * every chain ends at [MAJOR], which is always kept.
  */
@@ -31,28 +30,32 @@ enum class ChordQuality(val suffix: String, val fallback: ChordQuality?, val com
 }
 
 /**
- * Which chords simplifying keeps: chords of a kind not in [kept] become a simpler kind (see
- * [ChordQuality.fallback]), slash bass notes are dropped unless [keepBass], and extensions and
- * alterations (G9 → G7, C7#9 → C7) are dropped unless [keepExtras]. With [removeRepeats], a chord
- * that simplifies to the same chord as the one before it on its line is removed (A Am → A).
+ * Extensions and alterations (G9 → G7, C7#9 → C7) are dropped unless [keepExtras]. With [removeRepeats],
+ * a chord that simplifies to the same chord as the one before it on its line is removed (A Am → A).
  */
 data class ChordProfile(
+    /** The kinds of chord kept; the others become their [ChordQuality.fallback] */
     val kept: Set<ChordQuality>,
+    /** Whether slash chords keep their bass note */
     val keepBass: Boolean,
+    /** Whether extensions and alterations are kept */
     val keepExtras: Boolean = false,
+    /** Whether a chord that simplifies to the same chord as the one before it on its line is removed */
     val removeRepeats: Boolean = true,
 ) {
     companion object {
         /** Every chord as written */
         val ORIGINAL = ChordProfile(ChordQuality.entries.toSet(), keepBass = true, keepExtras = true, removeRepeats = false)
 
+        /** Major and minor chords */
         private val MAJORS_AND_MINORS = setOf(ChordQuality.MAJOR, ChordQuality.MINOR)
+        /** Majors, minors, 7, m7, sus4 and 7sus4 chords */
         private val UP_TO_SEVENTHS = MAJORS_AND_MINORS +
             setOf(ChordQuality.DOM7, ChordQuality.MIN7, ChordQuality.SUS4, ChordQuality.SEVEN_SUS4)
 
         /**
-         * What each level of the simplify slider keeps: majors only, then minors too, then 7, m7
-         * and sus chords, then slash bass notes, then everything
+         * What each level of the simplify slider keeps: majors only, then minors too, then 7, m7, sus4
+         * and 7sus4, then slash bass notes, then everything
          */
         private val LEVELS = listOf(
             ChordProfile(setOf(ChordQuality.MAJOR), keepBass = false),
@@ -62,18 +65,13 @@ data class ChordProfile(
             ORIGINAL,
         )
 
-        /** The last level of the simplify slider, which starts at 0 (beginner): every chord as written */
+        /** The last level of the simplify slider, which starts at 0 (beginner) */
         val ORIGINAL_LEVEL: Int = LEVELS.lastIndex
 
-        /**
-         * The chords a level of the simplify slider keeps. A level that doesn't exist keeps everything.
-         */
+        /** A level that doesn't exist keeps everything. */
         fun forLevel(level: Int): ChordProfile = LEVELS.getOrElse(level) { ORIGINAL }
 
-        /**
-         * The chords to show for a slider [level], with the user's [customization] on top if they
-         * have one (and may use it). Null means every chord as written.
-         */
+        /** Null means every chord as written. */
         fun effective(level: Int, customization: ChordCustomization?): ChordProfile? {
             val base = forLevel(level)
             val profile = customization?.applyTo(base) ?: base
@@ -82,28 +80,24 @@ data class ChordProfile(
     }
 }
 
-/**
- * A Tabs Lite Pro user's changes to the chords a level of the simplify slider keeps. Moving the
- * slider clears them, and [normalize] moves the slider to match them.
- */
+/** Changes to the chords a level of the simplify slider keeps. Moving the slider clears them. */
 @Serializable
 data class ChordCustomization(
+    /** Kinds kept on top of what the level keeps */
     val added: Set<ChordQuality> = emptySet(),
+    /** Kinds not kept even if the level keeps them ([ChordQuality.MAJOR] is always kept) */
     val removed: Set<ChordQuality> = emptySet(),
-    /** Whether to keep slash bass notes, or null to do what the slider level does */
+    /** Null to do what the slider level does */
     val keepBass: Boolean? = null,
-    /**
-     * Whether to keep a chord that's the same as the one before it, or null to do what the slider
-     * level does (only every chord as written keeps them)
-     */
+    /** Null to do what the slider level does (only every chord as written keeps them) */
     val keepRepeats: Boolean? = null,
     /**
-     * Whether to keep extensions like G9, or null to do what the slider level does (only every
-     * chord as written keeps them). Set when changes to every chord move the slider down, so
-     * G9 stays G9.
+     * Null to do what the slider level does. Set when changes to every chord move the slider down,
+     * so G9 stays G9.
      */
     val keepExtras: Boolean? = null,
 ) {
+    /** [base] with these changes, always keeping [ChordQuality.MAJOR] */
     fun applyTo(base: ChordProfile): ChordProfile {
         val kept = base.kept + added - removed + ChordQuality.MAJOR
         val keepBass = keepBass ?: base.keepBass
@@ -121,11 +115,8 @@ data class ChordCustomization(
         else copy(added = added - quality, removed = removed + quality)
 
     /**
-     * The slider level these changes to [level] amount to, and the changes to that level that keep
-     * the same chords. The slider moves to the highest level whose chords and bass notes are all
-     * still kept, and the changes become what's kept on top of it: adding minor chords to majors
-     * only moves it up to majors and minors with no changes left, and taking minor chords away
-     * moves it back down. Whether repeated chords are kept stays as it was.
+     * The slider moves to the highest level whose chords and bass notes are all still kept, and the
+     * changes become what's kept on top of it.
      */
     fun normalize(level: Int): Pair<Int, ChordCustomization> {
         val profile = applyTo(ChordProfile.forLevel(level))
@@ -145,20 +136,15 @@ data class ChordCustomization(
     }
 }
 
-/**
- * Rewrites chord names with simpler chords, e.g. D7/G → D
- */
+/** Rewrites chord names with simpler chords, e.g. D7/G → D */
 object ChordSimplifier {
     /**
-     * A chord name split into its parts. [exact] is false when the name has more than its
-     * [quality] says (extensions, alterations, added notes), which simplifying drops.
+     * [exact] is false when the name has more than its [quality] says (extensions, alterations,
+     * added notes), which simplifying drops.
      */
     data class ParsedChord(val root: String, val suffix: String, val quality: ChordQuality, val bass: String?, val exact: Boolean)
 
-    /**
-     * [chord] simplified to what [profile] keeps. Names that aren't chords (N.C., text) are
-     * returned as they are.
-     */
+    /** Names that aren't chords (N.C., text) are returned as they are. */
     fun simplify(chord: String, profile: ChordProfile): String {
         val parsed = parse(chord) ?: return chord
         var quality = parsed.quality
@@ -169,9 +155,7 @@ object ChordSimplifier {
         return parsed.root + (if (asWritten) parsed.suffix else quality.suffix) + (bass?.let { "/$it" } ?: "")
     }
 
-    /**
-     * The root, kind and bass note of [chord], or null if it isn't a chord name this understands
-     */
+    /** Null if [chord] isn't a chord name this understands */
     fun parse(chord: String): ParsedChord? {
         val name = chord.trim()
         val root = noteAt(name) ?: return null
@@ -192,11 +176,10 @@ object ChordSimplifier {
     /** The note name (C, F#, Bb) at the start of [text], or null if it doesn't start with one */
     private fun noteAt(text: String): String? = NoteNames.noteAt(text)?.let { (_, length) -> text.substring(0, length) }
 
+    /** The basic chord [classify] reads from a suffix ([Power] for a 5 chord) */
     private enum class Triad { Major, Minor, Dim, HalfDim, Aug, Power }
 
-    /**
-     * The kind of chord the [suffix] after a root describes, and whether it describes nothing more
-     */
+    /** The kind of chord [suffix] describes, and whether it describes nothing more */
     private fun classify(suffix: String): Pair<ChordQuality, Boolean>? {
         val s = suffix.filterNot { it == '(' || it == ')' || it == ' ' || it == ',' }
         var i = 0

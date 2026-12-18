@@ -30,12 +30,9 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * The FOSS edition's backend reads through tabslite.com/api/v1 with the requests the backend's
- * `publicApi` serves, and parses the answers like Firestore documents
- */
+/** Tests of the FOSS edition's backend ([ProxyTabsBackend], [ProxyRemotePlaylistStore]) against a mock HTTP engine */
 class ProxyBackendTest {
-    /** Each request's URL */
+    /** Each request's URL, in order */
     private val requests = mutableListOf<Url>()
 
     /** How the server answers a request: its status and JSON body */
@@ -47,6 +44,7 @@ class ProxyBackendTest {
     /** The answers' Content-Type */
     private var contentType = "application/json; charset=utf-8"
 
+    /** An HTTP client whose requests [answer] answers, or [networkError] fails */
     private val client = HttpClient(
         MockEngine { request ->
             requests += request.url
@@ -57,27 +55,33 @@ class ProxyBackendTest {
     ) {
         install(HttpTimeout)
     }
+    /** The [TabsLiteApi] over [client] */
     private val api = TabsLiteApi(client)
+    /** The [ProxyTabsBackend] under test */
     private val backend = ProxyTabsBackend(api)
+    /** The [ProxyRemotePlaylistStore] under test */
     private val playlists = ProxyRemotePlaylistStore(api)
 
+    /** Sets [ErrorReports.reporter] back to [ErrorReporter.None] after each test */
     @AfterTest
     fun stopReporting() {
         ErrorReports.reporter = ErrorReporter.None
     }
 
+    /** A 200 OK answer with [body] */
     private fun ok(body: String) = HttpStatusCode.OK to body
 
+    /** JSON of an approved Chords tab [id] of [songName] with [content] */
     private fun tabJson(id: String, content: String = "[ch]G[/ch] Amazing grace", songName: String = "Amazing Grace") =
         """{"id":"$id","song_id":"song1","song_name":"$songName","artist_name":"Traditional","type":"Chords","version":1,""" +
             """"rating":4.5,"votes":12,"date":1733900000000,"status":"approved","capo":2,"contributor":{"user_id":"0","username":""},""" +
             """"content":"$content"}"""
 
+    /** Tab ID [number] as `t01`, `t02`, …, so IDs up to 99 sort in number order */
     private fun tabId(number: Int) = "t" + number.toString().padStart(2, '0')
 
+    /** A `tabs` answer with [tabJson] for each of [ids] */
     private fun tabsJson(vararg ids: String) = """{"tabs":[${ids.joinToString(",") { tabJson(it) }}]}"""
-
-    //#region tabs
 
     @Test
     fun tabsAreFetchedInSortedChunksOf15() = runTest {
@@ -206,10 +210,6 @@ class ProxyBackendTest {
         assertEquals("0", requests[1].parameters["pending"])
     }
 
-    //#endregion
-
-    //#region songs
-
     @Test
     fun songDetailsAreRead() = runTest {
         answer = { ok("""{"song_id":"song1","song_name":"Amazing Grace","artist_name":"Traditional","artist_id":"a1","song_genre":"Gospel","total_votes":3,"versions_count":2,"status":"approved","created_by":"0"}""") }
@@ -239,10 +239,6 @@ class ProxyBackendTest {
         assertNull(backend.fetchSongDetails(" "))
         assertEquals(1, requests.size)
     }
-
-    //#endregion
-
-    //#region chords
 
     @Test
     fun chordsAreRequestedForTheInstrumentAndTuningEncoded() = runTest {
@@ -321,10 +317,6 @@ class ProxyBackendTest {
         assertTrue(backend.fetchChordVariations(listOf("Am"), ChordTuning.standard(Instrument.Guitar)!!).isEmpty())
     }
 
-    //#endregion
-
-    //#region accounts
-
     @Test
     fun theUsersOwnDataIsAlwaysEmpty() = runTest {
         assertNull(backend.fetchMyRating("t1"))
@@ -370,10 +362,6 @@ class ProxyBackendTest {
         assertTrue(requests.isEmpty())
     }
 
-    //#endregion
-
-    //#region playlists
-
     @Test
     fun aLinkSharedPlaylistIsRead() = runTest {
         val id = "0123456789abcdef0123456789abcdef"
@@ -414,6 +402,4 @@ class ProxyBackendTest {
         assertEquals(false, playlists.existsOnServer("p1"))
         assertTrue(requests.isEmpty())
     }
-
-    //#endregion
 }

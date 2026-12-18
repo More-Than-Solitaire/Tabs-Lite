@@ -1,24 +1,19 @@
 package com.gbros.tabslite.data.tab
 
-/**
- * One song in search results
- *
- * @property song a version of the song, for its name, artist and ID
- * @property typeCounts how many versions of each type the results so far include, in [TabType] order
- */
+/** [song] is one version of the song, for its name, artist and ID; [typeCounts] is in [TabType] order. */
 data class SongSearchResult(
+    /** One version of the song, for its name, artist and ID */
     val song: Tab,
+    /** How many of the song's versions are of each type, in [TabType] order */
     val typeCounts: Map<TabType, Int>,
 ) {
-    /**
-     * The type to open the song's versions at: the first type it has
-     */
+    /** The first type in [typeCounts], or null if there are none */
     val firstType: TabType? get() = typeCounts.keys.firstOrNull()
 
     companion object {
         /**
-         * Group search results by song, keeping the order songs first appear in. Tabs of types the
-         * app can't show are left out, and so is a song with none it can show.
+         * Keeps the order songs first appear in. Tabs of types the app can't show are left out, and
+         * so is a song with none it can show.
          */
         fun groupBySong(tabs: List<Tab>): List<SongSearchResult> = tabs
             .filter { it.tabType != null }

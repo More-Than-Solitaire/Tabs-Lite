@@ -1,5 +1,22 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,7 +61,13 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.currentWindowSize
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/**
+ * The shapes of a chord the user tapped, with the instrument and chord settings: a bottom sheet, or with [docked]
+ * a panel down the side of the screen that leaves the tab usable beside it, for a phone in landscape, where a
+ * sheet has too little height for the diagrams. Put a docked one at the end of the screen's row, in place of
+ * the pinned chords.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChordModalBottomSheet(
     title: String,
@@ -75,9 +98,40 @@ fun ChordModalBottomSheet(
      */
     simplerChord: String? = null,
     missingReported: Boolean = false,
+    docked: Boolean = false,
+    modifier: Modifier = Modifier,
 ){
-    // the English chord name, written in the chosen notation
-    val shownTitle = notation.display(title)
+    val content = @Composable { diagramHeight: Dp, headerEnd: (@Composable () -> Unit)? ->
+        ChordDetailsContent(
+            title = title,
+            chordVariations = chordVariations,
+            pianoVoicings = pianoVoicings,
+            instrument = instrument,
+            tuning = tuning,
+            isPlus = isPlus,
+            useFlats = useFlats,
+            loadingState = loadingState,
+            onInstrumentSelected = onInstrumentSelected,
+            onTuningSelected = onTuningSelected,
+            onNavigateToAccount = onNavigateToAccount,
+            onUseFlatsToggled = onUseFlatsToggled,
+            notation = notation,
+            onNotationChange = onNotationChange,
+            simplify = simplify,
+            onSimplifyClick = onSimplifyClick,
+            instrumentOptions = instrumentOptions,
+            tuningOptions = tuningOptions,
+            simplerChord = simplerChord,
+            missingReported = missingReported,
+            diagramHeight = diagramHeight,
+            headerEnd = headerEnd,
+        )
+    }
+    if (docked) {
+        ChordDetailsPanel(onDismiss = onDismiss, modifier = modifier, content = content)
+        return
+    }
+
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val windowSize = currentWindowSize()
@@ -93,75 +147,151 @@ fun ChordModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetMaxWidth = sheetWidth
     ) {
-        Column {
-            FlowRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                InstrumentSelector(
-                    instrument = instrument,
-                    tuning = tuning,
-                    isPlus = isPlus,
-                    onInstrumentSelected = onInstrumentSelected,
-                    onTuningSelected = onTuningSelected,
-                    onNavigateToAccount = onNavigateToAccount,
-                    instruments = instrumentOptions,
-                    tunings = tuningOptions,
-                )
-                ChordSettingsButton(
-                    useFlats = useFlats,
-                    onUseFlatsToggled = onUseFlatsToggled,
-                    simplify = simplify,
-                    onSimplifyClick = onSimplifyClick,
-                    notation = notation,
-                    onNotationChange = onNotationChange,
-                )
-            }
-            if (instrument == Instrument.Piano && pianoVoicings.isNotEmpty()) {
-                // piano chords are generated locally, so there's no loading state to wait for
-                PianoChordPager(
-                    title = shownTitle,
-                    voicings = pianoVoicings,
-                    useFlats = useFlats,
-                    notation = notation,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-            } else if (instrument != Instrument.Piano && loadingState is LoadingState.Success) {
-                val shownSimplerChord = simplerChord?.let(notation::display)
-                val missingNote = missingChordNote(shownTitle, chordVariations.isEmpty(), shownSimplerChord, missingReported)
-                ChordPager(
-                    // the chord the diagrams are of; the info icon says which one was tapped
-                    title = shownSimplerChord ?: shownTitle,
-                    chordVariations = chordVariations,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                    // with nothing to draw there's room to say why; otherwise the diagram needs it
-                    info = missingNote.takeIf { chordVariations.isNotEmpty() },
-                    note = missingNote.takeIf { chordVariations.isEmpty() },
-                )
-            } else {
-                // show loading progress indicator
-                Box(
-                    modifier = Modifier
-                        .height(344.dp)  // this is the size of the components above added together, minus the text
-                        .fillMaxWidth()
-                        .padding(all = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // a piano chord with no voicings means we couldn't understand the chord name
-                    if (loadingState is LoadingState.Error || instrument == Instrument.Piano) {
-                        ErrorCard(
-                            text = String.format(
-                                stringResource(id = R.string.message_chord_load_failed),
-                                shownTitle
-                            )
-                        )
-                    } else {
-                        CircularProgressIndicator()
+        content(DEFAULT_DIAGRAM_HEIGHT, null)
+    }
+}
+
+/**
+ * The chord sheet's content as a panel down the end of the screen, beside the tab (which stays scrollable), with
+ * an X to close it. Back closes it too. The diagrams take what height is left.
+ */
+@Composable
+private fun ChordDetailsPanel(
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (diagramHeight: Dp, headerEnd: (@Composable () -> Unit)?) -> Unit,
+) {
+    BackHandler(onBack = onDismiss)
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = modifier.fillMaxHeight(),
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                // clear of the status bar, and of the navigation buttons or a cutout at the end
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
+                .width(CHORD_PANEL_WIDTH),
+        ) {
+            // the header, chord name, dots and gaps around the diagram take about this much; measured before
+            // scrolling, which would leave the height unbounded. It scrolls if a note or a short window needs it.
+            val diagramHeight = (maxHeight - 156.dp).coerceIn(120.dp, DEFAULT_DIAGRAM_HEIGHT)
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
+                content(diagramHeight) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.generic_action_close))
                     }
+                }
+            }
+        }
+    }
+}
+
+private val CHORD_PANEL_WIDTH = 264.dp
+
+/**
+ * The instrument and chord settings above a pager of the chord's shapes, or what's loading or went wrong
+ *
+ * @param headerEnd Drawn after the settings button, such as a docked panel's close button
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChordDetailsContent(
+    title: String,
+    chordVariations: List<ChordVariation>,
+    pianoVoicings: List<PianoChordVoicing>,
+    instrument: Instrument,
+    tuning: ChordTuning?,
+    isPlus: Boolean,
+    useFlats: Boolean,
+    loadingState: LoadingState,
+    onInstrumentSelected: (Instrument) -> Unit,
+    onTuningSelected: (ChordTuning) -> Unit,
+    onNavigateToAccount: () -> Unit,
+    onUseFlatsToggled: (Boolean) -> Unit,
+    notation: ChordNotation,
+    onNotationChange: (ChordNotation) -> Unit,
+    simplify: SimplifyChordsUiState,
+    onSimplifyClick: (() -> Unit)?,
+    instrumentOptions: List<Instrument>,
+    tuningOptions: List<ChordTuning>,
+    simplerChord: String?,
+    missingReported: Boolean,
+    diagramHeight: Dp,
+    headerEnd: (@Composable () -> Unit)?,
+) {
+    // the English chord name, written in the chosen notation
+    val shownTitle = notation.display(title)
+    Column {
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            InstrumentSelector(
+                instrument = instrument,
+                tuning = tuning,
+                isPlus = isPlus,
+                onInstrumentSelected = onInstrumentSelected,
+                onTuningSelected = onTuningSelected,
+                onNavigateToAccount = onNavigateToAccount,
+                instruments = instrumentOptions,
+                tunings = tuningOptions,
+            )
+            ChordSettingsButton(
+                useFlats = useFlats,
+                onUseFlatsToggled = onUseFlatsToggled,
+                simplify = simplify,
+                onSimplifyClick = onSimplifyClick,
+                notation = notation,
+                onNotationChange = onNotationChange,
+            )
+            headerEnd?.invoke()
+        }
+        if (instrument == Instrument.Piano && pianoVoicings.isNotEmpty()) {
+            // piano chords are generated locally, so there's no loading state to wait for
+            PianoChordPager(
+                title = shownTitle,
+                voicings = pianoVoicings,
+                useFlats = useFlats,
+                notation = notation,
+                modifier = Modifier.padding(bottom = 8.dp),
+                diagramHeight = diagramHeight,
+            )
+        } else if (instrument != Instrument.Piano && loadingState is LoadingState.Success) {
+            val shownSimplerChord = simplerChord?.let(notation::display)
+            val missingNote = missingChordNote(shownTitle, chordVariations.isEmpty(), shownSimplerChord, missingReported)
+            ChordPager(
+                // the chord the diagrams are of; the info icon says which one was tapped
+                title = shownSimplerChord ?: shownTitle,
+                chordVariations = chordVariations,
+                modifier = Modifier.padding(bottom = 8.dp),
+                // with nothing to draw there's room to say why; otherwise the diagram needs it
+                info = missingNote.takeIf { chordVariations.isNotEmpty() },
+                note = missingNote.takeIf { chordVariations.isEmpty() },
+                diagramHeight = diagramHeight,
+            )
+        } else {
+            // show loading progress indicator
+            Box(
+                modifier = Modifier
+                    .height(diagramHeight + 104.dp)  // the size of the components above added together, minus the text
+                    .fillMaxWidth()
+                    .padding(all = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                // a piano chord with no voicings means we couldn't understand the chord name
+                if (loadingState is LoadingState.Error || instrument == Instrument.Piano) {
+                    ErrorCard(
+                        text = String.format(
+                            stringResource(id = R.string.message_chord_load_failed),
+                            shownTitle
+                        )
+                    )
+                } else {
+                    CircularProgressIndicator()
                 }
             }
         }

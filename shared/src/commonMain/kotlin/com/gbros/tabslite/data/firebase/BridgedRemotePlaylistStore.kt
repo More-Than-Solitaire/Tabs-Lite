@@ -9,10 +9,9 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
-/**
- * [RemotePlaylistStore] over [FirestoreBridge], for the full edition on Android and iOS.
- */
+/** [RemotePlaylistStore] over [FirestoreBridge], for the full edition on Android and iOS */
 class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : RemotePlaylistStore {
+    /** The path of the synced playlist [id] */
     private fun playlist(id: String) = "${RemotePlaylists.COLLECTION}/$id"
 
     override fun observeOwned(uid: String): Flow<RemotePlaylistStore.Snapshot> = callbackFlow {
@@ -29,8 +28,7 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
         )
         var listener: FirestoreListener? = null
         var stopped = false
-        // include metadata changes so the switch from cached to server data is seen even when the
-        // documents themselves didn't change
+        // so the switch from cached to server data is seen even when the documents didn't change
         listener = firestore.listenQuery(
             query,
             includeMetadataChanges = true,
@@ -102,14 +100,14 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
         if (ex.code == FirebaseBridgeException.PERMISSION_DENIED) null else throw ex
     }
 
-    //#region sharing with people (the same calls as FirestoreRemotePlaylistStore)
-
+    /** The path of playlist [id]'s invite with [secret] */
     private fun invite(id: String, secret: String) = "${playlist(id)}/${SharingRules.INVITES_COLLECTION}/$secret"
 
+    /** The path of playlist [id]'s collection of access records */
     private fun access(id: String) = "${playlist(id)}/${SharingRules.ACCESS_COLLECTION}"
 
+    /** The path of playlist [id]'s collection of invites */
     private fun invites(id: String) = "${playlist(id)}/${SharingRules.INVITES_COLLECTION}"
-
 
     override suspend fun readInvite(id: String, secret: String): SharingRules.Invite? = firestoreCall {
         SharingRules.parseInvite(firestore.get(invite(id, secret), serverOnly = true)?.fields)
@@ -157,13 +155,14 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
         firestore.get("${access(id)}/$uid", serverOnly = true)?.let { SharingRules.parseAccess(uid, it.fields) }
     }
 
-    //#endregion
-
+    /** These fields plus the server's time as [RemotePlaylists.UPDATED_AT_FIELD] */
     private fun Map<String, Any>.withServerUpdateTime(): Map<String, Any?> =
         this + (RemotePlaylists.UPDATED_AT_FIELD to FirestoreFieldValue.ServerTimestamp)
 
     private companion object {
+        /** The transaction result when [mergeIfUnchanged] wrote its fields */
         const val WRITTEN = "written"
+        /** The transaction result when [mergeIfUnchanged] found the playlist changed and wrote nothing */
         const val CONFLICT = "conflict"
     }
 }

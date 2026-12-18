@@ -19,48 +19,34 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-/**
- * What the shared playlist screen shows
- */
+/** What the shared playlist screen shows */
 data class SharedPlaylistUiState(
+    /** Whether the playlist is loading, loaded or couldn't be loaded */
     val status: Status = Status.Loading,
-
-    /**
-     * Whether a copy of the playlist is being saved
-     */
+    /** Whether a copy of the playlist is being saved */
     val isSaving: Boolean = false,
 
     /**
-     * Whether this edition has accounts. Without them only playlists shared with a link open: an
-     * invite link's `?invite=` is ignored (no sheet to join), and a playlist shared with people
-     * shows [Status.NotFound] (the backend doesn't let a signed-out reader load it), whose text says
-     * it may be private.
+     * Without accounts a playlist shared with people shows [Status.NotFound], since the backend
+     * doesn't let a signed-out reader load it.
      */
     val accountsAvailable: Boolean = true,
 
-    /**
-     * The user's new playlist, once a copy was saved, for the screen to open once; call
-     * [SharedPlaylistViewModel.onSavedCopyOpened] after opening it
-     */
+    /** For the screen to open once; call [SharedPlaylistViewModel.onSavedCopyOpened] after opening it */
     val savedCopyPlaylistId: Int? = null,
 
-    /**
-     * A message to show once; call [SharedPlaylistViewModel.onUserMessageShown] when it has been
-     */
+    /** Call [SharedPlaylistViewModel.onUserMessageShown] once it has been shown */
     val userMessage: UserMessage? = null,
 ) {
-    /**
-     * Whether the playlist says a Pro user shared it; without accounts there's no Pro to mention
-     */
+    /** Without accounts there's no Pro to mention */
     val showSharedByPro: Boolean get() = accountsAvailable
 
-    /**
-     * The not found message says the playlist may be private (shared with people, which an edition
-     * without accounts can't open)
-     */
+    /** A playlist shared with people can't be opened by an edition without accounts */
     val notFoundMayBePrivate: Boolean get() = !accountsAvailable
 
+    /** Where loading the shared playlist stands */
     sealed interface Status {
+        /** The playlist is being loaded */
         data object Loading : Status
 
         /** The link is wrong, the owner stopped sharing the playlist, or it isn't shared with the user (yet) */
@@ -69,36 +55,38 @@ data class SharedPlaylistUiState(
         /** The playlist couldn't be loaded, for example while offline */
         data object Error : Status
 
-        /**
-         * @property lockedTabIds The playlist's tabs the user can't open: private tabs its owner
-         * hasn't shared through it (yet). Only for playlists shared with the user as a member.
-         * @property isJoiningTabs Whether the owner's private tabs in it are being joined
-         */
+        /** The playlist was loaded */
         data class Loaded(
+            /** The shared playlist as it was loaded */
             val playlist: SharedPlaylist.Snapshot,
+            /** Private tabs its owner hasn't shared through it (yet); only for playlists shared with the user as a member */
             val lockedTabIds: Set<String> = emptySet(),
+            /** Whether the owner's private tabs in it are being joined; only for playlists shared with the user as a member */
             val isJoiningTabs: Boolean = false,
         ) : Status
     }
 }
 
-/**
- * A playlist someone shared: with a link, which anyone can open, signed in or not, or with the
- * signed-in user, who joined it with an invite. Opening a playlist shared with the user joins its
- * owner's private tabs in it that they can't read yet.
- */
+/** A playlist someone shared; for a member, loading it joins the owner's private tabs in it */
 class SharedPlaylistViewModel(
+    /** The ID the playlist is shared under */
     private val shareId: String,
+    /** Loads the shared playlist, joins its tabs and saves copies of it */
     private val playlists: PlaylistRepository,
+    /** Says whether this edition has accounts */
     private val account: AccountRepository,
 ) : ViewModel() {
 
+    /** Goes up on each [retry], which loads the playlist again */
     private val reloads = MutableStateFlow(0)
 
+    /** Whether a copy of the playlist is being saved */
     private val isSaving = MutableStateFlow(false)
 
+    /** The ID of the copy just saved, for the screen to open once, or null */
     private val savedCopy = MutableStateFlow<Int?>(null)
 
+    /** A message to show the user, or null once shown */
     private val userMessage = MutableStateFlow<UserMessage?>(null)
 
     /**
@@ -121,23 +109,18 @@ class SharedPlaylistViewModel(
         }
     }
 
+    /** What the shared playlist screen shows */
     val state: StateFlow<SharedPlaylistUiState> = combine(status, isSaving, savedCopy, userMessage) { status, isSaving, savedCopy, message ->
         SharedPlaylistUiState(status, isSaving, account.accountsAvailable, savedCopy, message)
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SharedPlaylistUiState(accountsAvailable = account.accountsAvailable))
 
-    /**
-     * Load the playlist again, e.g. after the user joined it
-     */
+    /** Loads the playlist again */
     fun retry() {
         reloads.value++
     }
 
-    /**
-     * Save the shared playlist as a new playlist of the user's own. Its tabs are downloaded in the
-     * background like any other playlist's. The new playlist's ID is then in
-     * [SharedPlaylistUiState.savedCopyPlaylistId]. It's saved even if the screen closes meanwhile.
-     */
+    /** It's saved even if the screen closes meanwhile. */
     fun saveCopy() {
         val playlist = (status.value as? SharedPlaylistUiState.Status.Loaded)?.playlist ?: return
         if (isSaving.value) return
@@ -156,17 +139,17 @@ class SharedPlaylistViewModel(
         }
     }
 
+    /** Called once the screen has shown the user message, so it isn't shown again */
     fun onUserMessageShown() {
         userMessage.value = null
     }
 
-    /**
-     * The screen opened [SharedPlaylistUiState.savedCopyPlaylistId]
-     */
+    /** The screen opened [SharedPlaylistUiState.savedCopyPlaylistId], so it isn't opened again */
     fun onSavedCopyOpened() {
         savedCopy.value = null
     }
 
+    /** Loads the playlist: [SharedPlaylistUiState.Status.NotFound] if there's no such shared playlist, Error if loading failed */
     private suspend fun load(): SharedPlaylistUiState.Status = try {
         playlists.loadShared(shareId)?.let { SharedPlaylistUiState.Status.Loaded(it) } ?: SharedPlaylistUiState.Status.NotFound
     } catch (ex: CancellationException) {
@@ -176,11 +159,7 @@ class SharedPlaylistViewModel(
         SharedPlaylistUiState.Status.Error
     }
 
-    /**
-     * Join the owner's private tabs in a playlist shared with the user
-     *
-     * @return the tabs the user still can't open
-     */
+    /** Returns the tabs the user still can't open */
     private suspend fun joinTabs(playlist: SharedPlaylist.Snapshot): Set<String> = try {
         playlists.joinTabsOf(shareId, playlist)
     } catch (ex: CancellationException) {

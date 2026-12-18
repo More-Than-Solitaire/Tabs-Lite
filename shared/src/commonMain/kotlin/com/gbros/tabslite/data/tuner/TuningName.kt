@@ -1,11 +1,6 @@
 package com.gbros.tabslite.data.tuner
 
-/**
- * The name of a built-in tuning, for the tuner's [Tuning]s and chord diagrams'
- * [com.gbros.tabslite.data.chord.ChordTuning]s. The UI turns it into text.
- *
- * @param key The name of the tuning's Android string resource, for platforms that look the text up by name
- */
+/** [key] is the name of the tuning's Android string resource, for platforms that look the text up by name */
 enum class TuningName(val key: String) {
     AStandard("tuner_tuning_a_standard"),
     BStandard("tuner_tuning_b_standard"),

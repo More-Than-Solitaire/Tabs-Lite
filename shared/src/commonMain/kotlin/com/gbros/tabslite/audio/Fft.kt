@@ -5,12 +5,18 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * In-place iterative radix-2 complex FFT for a fixed power-of-two size. Twiddle factors and the
- * bit-reversal table are computed once, so one instance can be reused for every audio frame.
+ * Twiddle factors and the bit-reversal table are computed once, so one instance can be reused for
+ * every audio frame.
  */
-class Fft(val size: Int) {
+class Fft(
+    /** How many points each transform has: a power of two, at least 2 */
+    val size: Int,
+) {
+    /** cos(2πk / [size]) for each k below [size] / 2 */
     private val cosTable: DoubleArray
+    /** sin(2πk / [size]) for each k below [size] / 2 */
     private val sinTable: DoubleArray
+    /** Each index with its bits reversed, for reordering the input */
     private val bitReversed: IntArray
 
     init {
@@ -22,8 +28,8 @@ class Fft(val size: Int) {
     }
 
     /**
-     * Transform [re] and [im] in place. With [inverse] the result is scaled by 1/size, so a
-     * forward and inverse transform round-trips the input.
+     * With [inverse] the result is scaled by 1/size, so a forward and inverse transform round-trips
+     * the input.
      */
     fun transform(re: DoubleArray, im: DoubleArray, inverse: Boolean = false) {
         for (i in 0 until size) {
@@ -68,6 +74,7 @@ class Fft(val size: Int) {
         }
     }
 
+    /** [value]'s lowest [bits] bits in reverse order */
     private fun reverseBits(value: Int, bits: Int): Int {
         var remaining = value
         var reversed = 0

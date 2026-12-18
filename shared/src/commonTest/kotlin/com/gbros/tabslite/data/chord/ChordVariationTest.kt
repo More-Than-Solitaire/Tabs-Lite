@@ -4,7 +4,9 @@ import com.gbros.tabslite.data.servertypes.TabRequestType
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
+/** Tests of [ChordVariation]: the frets its diagram shows, finger numbers, and shapes read from the server */
 class ChordVariationTest {
+    /** Standard guitar tuning */
     private val guitar = ChordTuning.standard(Instrument.Guitar)!!
 
     /** A guitar shape from frets listed string 1 (high e) first; -1 is muted, 0 open */

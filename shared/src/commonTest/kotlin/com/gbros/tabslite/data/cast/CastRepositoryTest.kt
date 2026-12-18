@@ -14,10 +14,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/** Tests of [CastRepository] */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CastRepositoryTest {
+    /** A fake transport whose TV is named Den TV */
     private val transport = FakeCastTransport("Den TV")
 
+    /** A [CastRepository] on [transport] in the test's background scope, sending seeks at most every 100 ms */
     private fun TestScope.repository() = CastRepository(transport, backgroundScope + UnconfinedTestDispatcher(testScheduler), seekIntervalMs = 100)
 
     @Test
@@ -194,6 +197,7 @@ class CastRepositoryTest {
     }
 }
 
+/** Launches collecting [cast]'s TV messages into [into] */
 private fun kotlinx.coroutines.CoroutineScope.launchCollect(cast: CastRepository, into: MutableList<CastTvMessage>) {
     this.launch(kotlinx.coroutines.Dispatchers.Unconfined) { cast.tvMessages.collect { into += it } }
 }

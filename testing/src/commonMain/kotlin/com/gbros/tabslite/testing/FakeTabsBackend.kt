@@ -388,9 +388,7 @@ class FakeTabsBackend : TabsBackend {
      *
      * @throws IllegalStateException as the rules deny anything else
      */
-    /**
-     * Like tuningFitsType in firestore.rules, with its lists of tunings
-     */
+    /** Whether [tuning] is one for [type]'s instrument, like `tuningFitsType` in firestore.rules */
     private fun tuningFits(type: String, tuning: String): Boolean = when (type) {
         "Chords", "Tabs" -> tuning in GUITAR_TUNINGS
         "Bass Tabs" -> tuning in BASS_TUNINGS
@@ -675,12 +673,14 @@ class FakeTabsBackend : TabsBackend {
         /** The status of a tab taken down after a copyright notice */
         private const val STATUS_TAKEDOWN = "takedown"
 
-        // the lists in firestore.rules (guitarTunings, bassTunings, ukuleleTunings)
+        /** firestore.rules' `guitarTunings()` */
         private val GUITAR_TUNINGS = setOf(
             "B E A D F# B", "B F# B E G# C#", "Bb F Bb Eb G C", "C F Bb Eb G C", "C G C F A D", "C# F# B E G# C#", "D A D F# A D",
             "D A D G A D", "D A D G B E", "D G D G B D", "E A D G B E", "E B E G# B E", "Eb Ab Db Gb Bb Eb",
         )
+        /** firestore.rules' `bassTunings()` */
         private val BASS_TUNINGS = setOf("C G C F", "D A D G", "E A D G", "Eb Ab Db Gb")
+        /** firestore.rules' `ukuleleTunings()` */
         private val UKULELE_TUNINGS = setOf("D G B E", "G C E A")
     }
 }

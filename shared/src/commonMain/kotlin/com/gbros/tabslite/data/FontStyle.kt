@@ -1,16 +1,7 @@
 package com.gbros.tabslite.data
 
-/**
- * Which font style to use for the tab view
- */
+/** Which font tab content is shown in: monospace ([Mono]) or the default font ([Modern]) */
 enum class FontStyle {
-    /**
-     * The original monospace font style
-     */
     Mono,
-
-    /**
-     * Use a modern, variable-spaced font
-     */
     Modern
 }

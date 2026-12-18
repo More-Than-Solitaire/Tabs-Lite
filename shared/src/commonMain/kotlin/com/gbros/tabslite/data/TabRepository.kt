@@ -35,40 +35,22 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/**
- * Tabs, songs, search and chord shapes: what's stored, and fetching what isn't. Everything fetched
- * is stored in the database, and screens show it from there.
- */
+/** Everything fetched is stored in the database, and screens show it from there. */
 class TabRepository(
+    /** Where tabs, drafts, search suggestions and chord shapes are stored */
     private val dataAccess: DataAccess,
+    /** Where tabs, search results, chord shapes and songs are fetched from and sent to */
     private val backend: TabsBackend,
-    /**
-     * The time invites are made and checked by
-     */
+    /** The time invites are made and checked by */
     private val clock: Clock = Clock.System,
 ) {
 
-    //#region tabs
-
-    /**
-     * Whether the tab with [tabId] has its content stored, so it opens without a download
-     */
+    /** Whether the tab with [tabId] is stored with its content */
     suspend fun isDownloaded(tabId: String): Boolean = dataAccess.existsWithContent(tabId)
 
     /**
-     * Make sure the full tab (not just the part shown in search results) is stored, downloading it
-     * if its content hasn't been downloaded yet, or if [forceDownload].
-     *
      * A stored private tab that [viewerUid] didn't write is downloaded again each time, since its
-     * author can stop sharing it: if the user can't read it any more, its stored content is
-     * forgotten. Offline, the stored copy is used.
-     *
-     * A stored tab whose tuning isn't known ([Tab.hasUnknownDetails]) is downloaded again too, or
-     * used as it is if it can't be.
-     *
-     * @param [viewerUid] the signed-in user, or null if nobody is signed in
-     * @return the stored tab
-     * @throws AccessLostException if the stored tab is private and the user can't read it any more
+     * author can stop sharing it: throws [AccessLostException] if the user can't read it any more.
      */
     suspend fun load(tabId: String, forceDownload: Boolean = false, viewerUid: String? = null): Tab {
         val stored = if (dataAccess.existsWithContent(tabId)) dataAccess.getTabInstance(tabId) else null
@@ -94,10 +76,8 @@ class TabRepository(
     }
 
     /**
-     * The tab as the server has it now, stored here too, or the stored copy if it can't be
-     * downloaded. For changing a tab, so the change doesn't undo newer ones.
-     *
-     * @throws AccessLostException if the stored tab is private and the user can't read it any more
+     * For changing a tab, so the change doesn't undo newer ones. Falls back to the stored copy if it
+     * can't be downloaded, except that [AccessLostException] is rethrown.
      */
     suspend fun loadLatest(tabId: String, viewerUid: String? = null): Tab = try {
         load(tabId, forceDownload = true, viewerUid = viewerUid)
@@ -111,26 +91,18 @@ class TabRepository(
         stored
     }
 
-    /**
-     * A private tab the user could read isn't shared with them any more
-     */
+    /** A private tab the user could read isn't shared with them any more */
     class AccessLostException(message: String, cause: Throwable? = null) : NotFoundException(message, cause)
 
-    /**
-     * How many open screens show each tab, so [clearUnusedContent] keeps their content
-     */
+    /** So [clearUnusedContent] keeps the content of tabs open screens show */
     private val openTabCounts = AtomicReference<Map<String, Int>>(emptyMap())
 
-    /**
-     * Keep the content of the tab with [tabId] while a screen shows it, until [releaseContent]
-     */
+    /** Until [releaseContent] */
     fun holdContent(tabId: String) {
         openTabCounts.update { counts -> counts + (tabId to (counts[tabId] ?: 0) + 1) }
     }
 
-    /**
-     * Undo one [holdContent]
-     */
+    /** Undoes one [holdContent] */
     fun releaseContent(tabId: String) {
         openTabCounts.update { counts ->
             val count = counts[tabId] ?: return@update counts
@@ -138,38 +110,27 @@ class TabRepository(
         }
     }
 
-    /**
-     * Forget the downloaded content of the tabs that aren't in a playlist (Favorites and Popular
-     * included) or open, to free space. They're downloaded again when next opened.
-     *
-     * @return how many tabs' content was forgotten
-     */
+    /** They're downloaded again when next opened. Returns how many tabs' content was forgotten. */
     suspend fun clearUnusedContent(): Int {
         val open = openTabCounts.load().keys.toList()
         return dataAccess.clearContentOfTabsNotInPlaylists(open)
     }
 
     /**
-     * Every stored version of a song that's listed with it. Anyone with a pending tab's link can
-     * open it, but pending, private and taken-down tabs are only listed among their song's versions
-     * if they're [includeTabId] (the tab that's open), written by [viewerUid] (the signed-in user)
-     * or saved in a playlist.
+     * Pending, private and taken-down tabs are only listed if they're [includeTabId] (the tab that's
+     * open), written by [viewerUid] or saved in a playlist.
      */
     fun observeVersions(songId: String, includeTabId: String? = null, viewerUid: String? = null): Flow<List<Tab>> =
         dataAccess.getTabsBySongId(songId, includeTabId, viewerUid)
 
-    /**
-     * Store every version of a song, including ones other users created, which search doesn't return
-     */
+    /** Including ones other users created, which search doesn't return */
     suspend fun refreshVersions(songId: String) {
         dataAccess.upsertAll(backend.fetchTabsBySongId(songId))
     }
 
     /**
-     * Store every version of [tab]'s song if no other version of its type is stored, or if [force].
-     * A tab opened without searching first (from a playlist, a link or Popular) may have none of its
-     * other versions stored. [Tab.versionsCount] can't tell whether some are missing: search sets it
-     * from one page of results, and Firestore's copy is often stale.
+     * [Tab.versionsCount] can't tell whether some are missing: search sets it from one page of
+     * results, and Firestore's copy is often stale.
      */
     suspend fun refreshVersionsIfMissing(tab: Tab, force: Boolean = false) {
         if (tab.songId.isBlank()) return
@@ -180,55 +141,30 @@ class TabRepository(
         refreshVersions(tab.songId)
     }
 
-    /**
-     * The stored tabs whose song is named exactly [songName], only approved ones unless [allowPending]
-     */
+    /** The stored tabs whose song is named exactly [songName]: only approved ones, unless [allowPending] */
     fun observeExactMatches(songName: String, allowPending: Boolean): Flow<List<Tab>> = dataAccess.getTabsBySongName(songName, allowPending)
 
-    /**
-     * Store the tabs whose song is named exactly [songName]
-     */
+    /** Fetches and stores the tabs whose song is named exactly [songName] */
     suspend fun refreshExactMatches(songName: String, allowPending: Boolean) {
         dataAccess.upsertAll(backend.fetchTabsBySongName(songName, allowPending))
     }
 
-    //#endregion
-
-    //#region ratings
-
-    /**
-     * Rate [tab] [stars] (1-5) as the signed in user, replacing their earlier rating of it, and
-     * store the tab's new shared rating and vote count
-     *
-     * @return The tab's new rating and vote count, and the user's stars
-     */
+    /** [stars] is 1-5; it replaces the user's earlier rating of the tab */
     suspend fun rateTab(tab: Tab, stars: Int): RatingResult {
         val result = backend.rateTab(tab.tabId, stars)
         dataAccess.upsert(tab.copy(rating = result.rating, votes = result.votes))
         return result
     }
 
-    /**
-     * How many stars the signed in user rated the tab with [tabId], or null if they haven't rated it
-     * or nobody is signed in
-     */
+    /** Null if they haven't rated it or nobody is signed in */
     suspend fun myRating(tabId: String): Int? = backend.fetchMyRating(tabId)
 
-    //#endregion
-
-    //#region notes
-
-    /**
-     * The signed in user's private note on the tab with [tabId], or null if they haven't written one
-     * or nobody is signed in
-     */
+    /** Null if they haven't written one or nobody is signed in */
     suspend fun myNote(tabId: String): String? = backend.fetchMyNote(tabId)
 
     /**
-     * Save [text] as the signed in user's private note on the tab with [tabId]. It's trimmed and
-     * capped at [MAX_NOTE_LENGTH] characters, and a blank note deletes it.
-     *
-     * @return The note as saved, or null if it was deleted
+     * It's trimmed and capped at [MAX_NOTE_LENGTH] characters, and a blank note deletes it. Returns
+     * the note as saved, or null if it was deleted.
      */
     suspend fun saveNote(tabId: String, text: String): String? {
         val note = normalizeNote(text)
@@ -236,64 +172,38 @@ class TabRepository(
         return note
     }
 
-    //#endregion
-
-    //#region drafts
-
-    /**
-     * The unfinished tab the user saved on this device for [editor] (see [TabDraft.editor]), if any
-     */
+    /** The unfinished tab saved on this device for [editor], or null if there's none */
     suspend fun draft(editor: String): String? = dataAccess.getTabDraft(editor)
 
-    /**
-     * Keep [draft] for [editor], replacing the one it had
-     */
+    /** Keeps [draft] for [editor], replacing the one it had */
     suspend fun saveDraft(editor: String, draft: String) = dataAccess.saveTabDraft(TabDraft(editor, draft))
 
+    /** Deletes the draft saved for [editor] */
     suspend fun deleteDraft(editor: String) = dataAccess.deleteTabDraft(editor)
 
-    //#endregion
-
-    //#region per-tab settings
-
-    /**
-     * The zoom level and autoscroll speed saved for the tab with [tabId], or null if neither was saved
-     */
+    /** The font size and autoscroll position saved for the tab, or null if it has none */
     suspend fun tabSettings(tabId: String): TabSettings? = dataAccess.getTabSettings(tabId)
 
+    /** Saves the tab's font size */
     suspend fun saveFontSize(tabId: String, fontSizeSp: Float) = dataAccess.setTabFontSize(tabId, fontSizeSp)
 
+    /** Saves the tab's autoscroll slider position */
     suspend fun saveAutoscrollPosition(tabId: String, sliderPosition: Float) = dataAccess.setTabAutoscrollPosition(tabId, sliderPosition)
 
-    //#endregion
-
-    //#region search
-
-    /**
-     * Start a search for [query] that returns tabs of [types], optionally only songs by [artistId]
-     * (pass an empty [query] to list an artist's songs). Get the results a page at a time with
-     * [Search.nextPage].
-     */
+    /** Pass an empty [query] to list an artist's songs */
     fun search(query: String, artistId: String?, types: Set<TabType> = TabType.DEFAULT_SEARCH_TYPES) = Search(query, artistId, types)
 
     /**
-     * One search, a page at a time. Each page's tabs are stored (without their content), so the
-     * song's versions can be shown without downloading each one.
+     * Each page's tabs are stored (without their content), so the song's versions can be shown
+     * without downloading each one.
      */
     inner class Search internal constructor(private var query: String, private val artistId: String?, private val types: Set<TabType>) {
-        /**
-         * The most recently fetched page
-         */
+        /** The last page that had results, or 0 before the first */
         private var currentPage = 0
 
         /**
-         * The next page of results. When there are no results but a "did you mean" query, searches
-         * for that instead.
-         *
-         * @return every tab on the next page, in ranked order (group them with
-         * [com.gbros.tabslite.data.tab.SongSearchResult.groupBySong]), or an empty list once there
-         * are no more results. If the page can't be fetched (it throws, or the caller gives up on
-         * it), the next call asks for the same page again.
+         * When there are no results but a "did you mean" query, searches for that instead. Returns an
+         * empty list once there are no more results.
          */
         suspend fun nextPage(): List<Tab> {
             var retriesLeft = 3
@@ -307,13 +217,11 @@ class TabRepository(
                     }
                     return results
                 } catch (ex: DidYouMeanException) {
-                    // no results, but a suggested alternate query available; automatically try that
                     currentPage = 0
                     query = ex.didYouMean
                 }
             }
 
-            // fallback to empty result list. Normally we shouldn't get here
             ErrorReports.problem(TAG, "Empty search result fallback after 3 Did You Mean tries. Shouldn't happen normally.", "search.did_you_mean_loop")
             return listOf()
         }
@@ -339,7 +247,7 @@ class TabRepository(
                 throw DidYouMeanException(searchResult.didYouMean!!)
             } else if (searchResult.getSongs().isEmpty()) {
                 UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.NO_RESULTS, resultCount = 0)
-                listOf()  // all search results have been fetched
+                listOf()
             } else {
                 UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.RESULTS, searchResult.getSongs().size)
                 // store every version, so the song's versions can be shown without loading each one
@@ -351,44 +259,28 @@ class TabRepository(
         }
     }
 
+    /** Thrown when a search has no results but [didYouMean] is a suggested query */
     private class DidYouMeanException(val didYouMean: String) : Exception()
 
-    //#endregion
-
-    //#region suggestions
-
-    /**
-     * Up to 7 downloaded songs matching [query], with the playlist entry each is in, if any
-     */
+    /** Up to 7 downloaded songs matching [query], with the playlist entry each is in, if any */
     fun tabSuggestions(query: String): Flow<List<TabSuggestion>> = dataAccess.findMatchingSongs(query)
 
-    /**
-     * The stored search suggestions for [query]. Fetch them with [refreshSearchSuggestions].
-     */
+    /** The stored search suggestions that match [query]; fetch them with [refreshSearchSuggestions] */
     fun searchSuggestions(query: String): Flow<List<String>> =
         dataAccess.getRawSearchSuggestions(suggestionKey(query)).map { stored -> matchingSuggestions(stored?.suggestedSearches, query) }
 
-    /**
-     * Fetch and store the search suggestions for [query]
-     */
+    /** Fetches and stores the search suggestions for [query] */
     suspend fun refreshSearchSuggestions(query: String) {
         backend.searchSuggest(query)?.let { suggestions -> dataAccess.upsert(suggestions) }
     }
 
-    //#endregion
-
-    //#region chords
-
-    /**
-     * The stored shapes in [tuning] of the chord with exactly this name (see [ChordShapes.name])
-     */
+    /** The stored shapes in [tuning] of the chord named exactly [chord] */
     fun observeChordVariations(chord: String, tuning: ChordTuning): Flow<List<ChordVariation>> =
         dataAccess.observeChordVariations(chord, tuning.instrument, tuning.notes)
 
     /**
-     * One stored shape for each of [chords] that has any, in [tuning], in the order of [chords]
-     * (the order a tab's chords are first played in), under the name it has there even if its
-     * shapes are stored under another spelling.
+     * In the order of [chords], each under the name it has there even if its shapes are stored
+     * under another spelling
      */
     fun observeFirstChordVariations(chords: List<String>, tuning: ChordTuning): Flow<List<ChordVariation>> {
         val names = chords.associateWith { ChordLookup.lookupName(it) }
@@ -402,9 +294,7 @@ class TabRepository(
         }
     }
 
-    /**
-     * What [downloadChords] found for a chord
-     */
+    /** What [downloadChords] found for a chord */
     sealed class ChordShapes {
         /** Its shapes are stored, under [name] */
         data class Found(val name: String) : ChordShapes()
@@ -419,16 +309,14 @@ class TabRepository(
         data object Failed : ChordShapes()
     }
 
-    /**
-     * The chords the server had no shapes for, so each is only asked for once until the app restarts
-     */
+    /** So each chord the server had no shapes for is only asked for once until the app restarts */
     private val missingChords = AtomicReference<Set<Pair<String, ChordTuning>>>(emptySet())
+    /** The missing chords already reported, so each is reported once until the app restarts */
     private val reportedChords = AtomicReference<Set<Pair<String, ChordTuning>>>(emptySet())
 
     /**
-     * Make sure the shapes for each of [chords] are stored for [tuning], downloading the ones that
-     * aren't. For a chord the server has none of, which is reported, those of a simpler chord are
-     * stored instead. [tabId] is the tab they're on, if any, which the reports name.
+     * For a chord the server has none of, which is reported, those of a simpler chord are stored
+     * instead. [tabId] is the tab they're on, if any, which the reports name.
      */
     suspend fun downloadChords(chords: List<String>, tuning: ChordTuning, tabId: String? = null): Map<String, ChordShapes> {
         val names = chords.associateWith { ChordLookup.lookupName(it) }
@@ -454,12 +342,7 @@ class TabRepository(
         }
     }
 
-    /**
-     * Store the shapes of the chords with exactly these [names] that aren't stored yet or known to
-     * be missing
-     *
-     * @return the ones that are stored now
-     */
+    /** Returns the ones that are stored now */
     private suspend fun storeChords(names: Collection<String>, tuning: ChordTuning, tabId: String?): Set<String> {
         val wanted = names.distinct()
         val stored = dataAccess.findAll(wanted, tuning.instrument, tuning.notes).toSet()
@@ -471,8 +354,10 @@ class TabRepository(
         return stored + found.map { it.key }
     }
 
+    /** Whether the server had no shapes for the chord in [tuning] when asked since the app started */
     private fun isMissing(name: String, tuning: ChordTuning): Boolean = (name to tuning) in missingChords.load()
 
+    /** Logs and reports that the server has no shapes for the chord, once per chord and tuning */
     private fun reportMissing(name: String, tuning: ChordTuning, tabId: String?) {
         val reported = reportedChords.fetchAndUpdate { it + (name to tuning) }
         if ((name to tuning) in reported) return
@@ -480,48 +365,26 @@ class TabRepository(
         ChordFetchReports.notFound(name, tuning, tabId)
     }
 
-    //#endregion
-
-    //#region creating songs and tabs
-
-    /**
-     * Submit a new song for review
-     *
-     * @return the new song's ID
-     */
+    /** Creates a song on the server, or finds the one with the same name, artist and genre, and returns its ID */
     suspend fun createSong(song: SongRequestType): String = withWriteTimeout { backend.createSong(song) }
 
-    /**
-     * The song's name and artist, or null if there's no song with that ID
-     */
+    /** The song with [songId] from the server, or null if there isn't one */
     suspend fun fetchSongDetails(songId: String): SongRequestType? = backend.fetchSongDetails(songId)
 
-    /**
-     * The ID of the artist with this name
-     *
-     * @throws com.gbros.tabslite.utilities.NotFoundException if there's no such artist
-     */
+    /** @throws com.gbros.tabslite.utilities.NotFoundException if there's no such artist */
     suspend fun findArtistId(artistName: String): String = backend.fetchArtistId(artistName)
 
-    /**
-     * @return the new artist's ID
-     */
+    /** Creates an artist named [artistName] on the server and returns its ID */
     suspend fun createArtist(artistName: String): String = withWriteTimeout { backend.createArtist(artistName) }
 
     /**
-     * Create a new tab as the signed-in user, private or submitted for review, and store it
-     *
-     * @param [isPrivate] keep it to the user instead of submitting it for review
-     * @return the stored tab
-     * @throws TabsBackend.NoInternetException if the server didn't answer in time. It may still get the tab later,
-     * so to try again, send the tab with the ID [tab] was given, which doesn't add it twice.
+     * @throws TabsBackend.NoInternetException if the server didn't answer in time. It may still get
+     * the tab later, so to try again, send the tab with the ID [tab] was given, which doesn't add it twice.
      */
     suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab =
         withWriteTimeout { backend.createTab(tab, isPrivate) }.also { dataAccess.upsert(it) }
 
-    /**
-     * Change the signed-in user's own private or pending tab in place, and store the change
-     */
+    /** Changes the signed in user's own tab on the server and stores the change */
     suspend fun updateOwnTab(update: TabEditRequestType) {
         withWriteTimeout { backend.updateOwnTab(update) }
         val stored = dataAccess.getTabInstance(update.tab_id)
@@ -537,32 +400,21 @@ class TabRepository(
         )
     }
 
-    /**
-     * Submit the signed-in user's own private [tab] for review, or take it back to private while
-     * it's waiting for review, and store the change
-     */
+    /** Changes the status of the user's own [tab] on the server and stores it; making it private adds its author to its readers */
     suspend fun setOwnTabStatus(tab: Tab, status: OwnTabStatus) {
         withWriteTimeout { backend.setOwnTabStatus(tab.tabId, status) }
         val readers = if (status == OwnTabStatus.Private) (tab.readers + tab.contributorUserId).distinct() else tab.readers
         dataAccess.upsert(dataAccess.getTabInstance(tab.tabId).copy(status = status.serverName, readers = readers))
     }
 
-    /**
-     * Delete the signed-in user's own private [tab] from the server and from here, playlists
-     * included. People it was shared with lose access; their copies go when they next open it.
-     */
+    /** People it was shared with lose access; their copies go when they next open it */
     suspend fun deleteOwnTab(tab: Tab) {
         withWriteTimeout { backend.deleteOwnTab(tab.tabId) }
         dataAccess.deleteTab(tab.tabId)
     }
 
-    //#region sharing private tabs with people
-
     /**
-     * A new invite link to the private [tab], made by [uid]: its author or someone it's shared
-     * with, with Tabs Lite Pro. Whoever opens it within [SharingRules.INVITE_LIFETIME] and signs in
-     * can read the tab.
-     *
+     * Whoever opens it within [SharingRules.INVITE_LIFETIME] and signs in can read the tab.
      * @throws SharingException if the user can't invite people to it
      */
     suspend fun invite(tab: Tab, uid: String?, isPro: Boolean): String {
@@ -580,10 +432,7 @@ class TabRepository(
     }
 
     /**
-     * Join a private tab with the invite [secret] from its link, as [uid], showing [name] to its
-     * author, and store it. Does nothing more than store it if the user can already read it.
-     *
-     * @return the stored tab
+     * Does nothing more than store it if the user can already read it.
      * @throws SharingException if the invite can't be used
      */
     suspend fun join(tabId: String, secret: String, name: String, uid: String?): Tab {
@@ -604,53 +453,35 @@ class TabRepository(
         return fetchReadable(tabId) ?: throw SharingException(SharingProblem.InviteNotWorking, "Tab $tabId isn't readable after joining")
     }
 
-    /**
-     * Whether the user can read the tab with [tabId] now, as the server says; stores it if so
-     */
+    /** As the server says; stores the tab if so */
     suspend fun canRead(tabId: String): Boolean = fetchReadable(tabId) != null
 
-    /**
-     * The tab with [tabId] from the server if the user can read it, stored; null if they can't
-     */
+    /** The tab from the server, stored, if the user can read it; null if they can't */
     private suspend fun fetchReadable(tabId: String): Tab? = try {
         backend.fetchTab(tabId).also { dataAccess.upsert(it) }
     } catch (ex: NotFoundException) {
         null
     }
 
-    /**
-     * Stop having access to the private [tab] someone shared with [uid]. Its content is forgotten.
-     */
+    /** Its content is forgotten */
     suspend fun leave(tab: Tab, uid: String) {
         withWriteTimeout { backend.removeTabReader(tab.tabId, uid) }
         dataAccess.upsert(dataAccess.getTabInstance(tab.tabId).copy(content = "", readers = tab.readers - uid, sharedVia = emptyList()))
     }
 
-    /**
-     * Who the author's private [tab] is shared with: everyone in its readers but them, with the
-     * name each chose, as the server has it now
-     */
+    /** Who [tab] is shared with, as the server has it now: its readers other than its author */
     suspend fun peopleWithAccess(tab: Tab): List<SharingRules.Access> {
         val fresh = backend.fetchTab(tab.tabId).also { dataAccess.upsert(it) }
         return SharingRules.peopleWithAccess(fresh.readers, backend.fetchTabAccess(tab.tabId), fresh.contributorUserId)
     }
 
-    /**
-     * Whether the author's private [tab] has invite links that still work, which someone removed
-     * could use to come back
-     */
+    /** Invite links that still work could let someone removed come back */
     suspend fun hasLiveInvites(tab: Tab): Boolean = backend.hasLiveTabInvites(tab.tabId, clock.now().toEpochMilliseconds())
 
-    /**
-     * Cancel the author's private [tab]'s invite links that still work, whoever made them, for
-     * everyone who hasn't joined yet
-     */
+    /** Cancels the tab's invite links that still work */
     suspend fun cancelInviteLinks(tab: Tab) = withWriteTimeout { backend.cancelTabInvites(tab.tabId, clock.now().toEpochMilliseconds()) }
 
-    /**
-     * Stop sharing the author's private [tab] with the person with [readerUid]. Invite links they
-     * made to it are cancelled first, so they can't use one to come back.
-     */
+    /** Invite links they made to it are cancelled first, so they can't use one to come back */
     suspend fun removeReader(tab: Tab, readerUid: String) {
         withWriteTimeout { backend.cancelTabInvitesBy(tab.tabId, readerUid) }
         withWriteTimeout { backend.removeTabReader(tab.tabId, readerUid) }
@@ -658,45 +489,27 @@ class TabRepository(
         dataAccess.upsert(stored.copy(readers = stored.readers - readerUid))
     }
 
-    //#endregion
-
-    /**
-     * Submit a suggested fix to a tab for review. Once a moderator approves it, it replaces the tab's content.
-     */
+    /** Submits [edit] as the signed in user's suggested fix to its tab */
     suspend fun submitEdit(edit: TabEditRequestType) = withWriteTimeout { backend.submitTabEdit(edit) }
 
-    /**
-     * The signed in user's suggested fix to the tab with [tabId] that's still waiting for review, if any
-     */
+    /** The signed in user's suggested fix to the tab, or null if there isn't one or nobody is signed in */
     suspend fun fetchMyEdit(tabId: String): TabEditRequestType? = backend.fetchMyTabEdit(tabId)
 
-    //#endregion
-
     companion object {
-        /**
-         * How many simpler chords to look for in place of one with no shapes
-         */
+        /** How many simpler chords to look for in place of one with no shapes */
         private const val MAX_SIMPLER_CHORDS = 3
 
-        /**
-         * Suggestions are stored by the first 5 characters of the query; longer queries filter them
-         */
+        /** Suggestions are stored by the first 5 characters of the query; longer queries filter them */
         fun suggestionKey(query: String) = query.take(5)
 
-        /**
-         * The suggestions stored for a query's [suggestionKey] that still match the whole [query]
-         */
+        /** Those of [stored] that contain [query], ignoring case; empty if there are none */
         fun matchingSuggestions(stored: List<String>?, query: String): List<String> =
             stored?.filter { suggestion -> suggestion.contains(other = query, ignoreCase = true) } ?: listOf()
 
-        /**
-         * The longest note the server accepts (firestore.rules in tabslite-backend; web/src/model/note.ts)
-         */
+        /** The longest note the server accepts (firestore.rules in tabslite-backend; web/src/model/note.ts) */
         const val MAX_NOTE_LENGTH = 2000
 
-        /**
-         * [text] trimmed and capped at [MAX_NOTE_LENGTH], or null if it's blank
-         */
+        /** [text] trimmed and capped at [MAX_NOTE_LENGTH] characters, or null if it's blank */
         fun normalizeNote(text: String): String? = text.trim().take(MAX_NOTE_LENGTH).trimEnd().ifEmpty { null }
     }
 }

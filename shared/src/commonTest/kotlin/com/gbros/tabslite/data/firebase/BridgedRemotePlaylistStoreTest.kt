@@ -12,18 +12,20 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/**
- * The full edition's synced playlists read at most as many documents as the website does
- */
+/** The full edition's synced playlists read at most as many documents as the website does */
 class BridgedRemotePlaylistStoreTest {
+    /** The fake Firestore under [store] */
     private val firestore = FakeFirestoreBridge()
+    /** The [BridgedRemotePlaylistStore] under test */
     private val store = BridgedRemotePlaylistStore(firestore)
 
+    /** Sets [ErrorReports.reporter] back to [ErrorReporter.None] after each test */
     @AfterTest
     fun stopReporting() {
         ErrorReports.reporter = ErrorReporter.None
     }
 
+    /** A query snapshot of [count] playlists, `p1` up to `p<count>`, owned by `u1` */
     private fun playlists(count: Int, isFromCache: Boolean = false) =
         FirestoreQuerySnapshot((1..count).map { FirestoreDocument("p$it", mapOf("ownerUid" to "u1")) }, isFromCache)
 

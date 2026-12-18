@@ -1,16 +1,7 @@
 package com.gbros.tabslite.data
 
-/**
- * How autoscroll moves through a tab
- */
+/** How autoscroll moves through a tab: at the slider's speed, or following the chords heard through the microphone */
 enum class AutoscrollMode {
-    /**
-     * Scroll at the speed set with the slider
-     */
     Timed,
-
-    /**
-     * Listen through the microphone and keep the chord being played in view
-     */
     FollowChords,
 }

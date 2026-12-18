@@ -13,6 +13,7 @@ import com.gbros.tabslite.ui.common.SortBy
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
+/** Tests of reading [Settings] from stored preferences ([Settings.fromPreferences]) */
 class SettingsTest {
     @Test
     fun aFreshInstallUsesTheDefaults() {

@@ -9,10 +9,7 @@ import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSUserDomainMask
 
-/**
- * The app's database, saved as [DATABASE_NAME] in the app's Documents directory, on the SQLite
- * that ships with the shared module (BundledSQLiteDriver)
- */
+/** The app's database, saved as [DATABASE_NAME] in the app's Documents directory, on the bundled SQLite (BundledSQLiteDriver) */
 fun AppDatabase.Companion.create(): AppDatabase =
     Room.databaseBuilder<AppDatabase>(name = "${documentsDirectory()}/$DATABASE_NAME")
         .setDriver(BundledSQLiteDriver())
@@ -20,6 +17,7 @@ fun AppDatabase.Companion.create(): AppDatabase =
         .addMigrations(*AppDatabase.MIGRATIONS)
         .build()
 
+/** The path of the app's Documents directory; throws if there isn't one */
 @OptIn(ExperimentalForeignApi::class)
 private fun documentsDirectory(): String {
     val url = NSFileManager.defaultManager.URLForDirectory(NSDocumentDirectory, NSUserDomainMask, null, true, null)

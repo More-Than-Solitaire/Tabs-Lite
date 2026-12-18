@@ -30,16 +30,7 @@ import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CoroutineScope
 
-/**
- * The iOS app's [AppContainer], with the database in the app's Documents directory. Call once, at
- * app start, with the Swift implementations of the platform interfaces.
- *
- * @param purchases StoreKit subscriptions, given the container's app-wide scope
- * @param errorReporter where [ErrorReports] sends what it records (e.g. Sentry Cocoa), or null to
- * only log
- * @param metrics where [UsageMetrics] sends what it records, or null to only log
- * @param castTransport Google Cast, to show tabs on a TV ([com.gbros.tabslite.data.cast.BridgedCastTransport])
- */
+/** Call once, at app start. A null [errorReporter] only logs. */
 fun createIosAppContainer(
     backend: TabsBackend,
     auth: AccountAuth,
@@ -81,17 +72,8 @@ fun createIosAppContainer(
 }
 
 /**
- * The iOS app's [AppContainer] for the edition without accounts ([Edition.FOSS], the `TabsLiteFoss`
- * target), with the database in the app's Documents directory. Call once, at app start, with the
- * Swift implementations of the platform interfaces it still needs.
- *
- * It reads tabs, songs, chord shapes and playlists shared with a link through the tabslite.com API
- * ([ProxyTabsBackend], [ProxyRemotePlaylistStore]) and searches ultimate-guitar.com, never Firebase.
- * Nobody signs in (the `No*` stand-ins in `data/NoAccounts.kt`), so there's no Pro, and nothing is
- * sent to an error reporter or metrics: [ErrorReports] and [UsageMetrics] only log.
- *
- * @param feedback where feedback written in the app goes; this edition's screens send feedback as
- * an email instead ([com.gbros.tabslite.ui.home.HomeUiState.sendsFeedbackByEmail])
+ * Call once, at app start. This edition's screens send feedback as an email instead of through
+ * [feedback] ([com.gbros.tabslite.ui.home.HomeUiState.sendsFeedbackByEmail]).
  */
 fun createIosFossAppContainer(
     documents: DocumentFiles,
@@ -117,17 +99,16 @@ fun createIosFossAppContainer(
     compactDatabase = {},
 )
 
-/**
- * Holds a Kotlin ViewModel for as long as the Swift screen that uses it. [clear] ends its
- * `viewModelScope` (and calls `onCleared`), as Android does when a screen is closed; `ViewModel`'s
- * own `clear` isn't public.
- */
+/** [clear] ends its `viewModelScope` (and calls `onCleared`); `ViewModel`'s own `clear` isn't public. */
 class ViewModelLifetime(viewModel: ViewModel) {
+    /** Holds the ViewModel, so [clear] can clear it */
     private val store = ViewModelStore().apply { put(KEY, viewModel) }
 
+    /** Ends the ViewModel's `viewModelScope` and calls its `onCleared` */
     fun clear() = store.clear()
 
     private companion object {
+        /** The key the ViewModel is stored under in [store] */
         const val KEY = "viewModel"
     }
 }

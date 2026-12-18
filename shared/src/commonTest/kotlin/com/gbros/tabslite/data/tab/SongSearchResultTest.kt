@@ -5,7 +5,9 @@ import com.gbros.tabslite.data.Preference
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
+/** Tests of [SongSearchResult.groupBySong] */
 class SongSearchResultTest {
+    /** A tab [id] of [type] for song [songId], named `Song <songId>` */
     private fun tab(id: String, songId: String, type: String) = Tab(tabId = id, songId = songId, songName = "Song $songId", type = type)
 
     @Test

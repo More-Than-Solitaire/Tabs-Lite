@@ -6,10 +6,9 @@ import com.gbros.tabslite.data.chord.ChordProfile
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
+/** Tests of the blocks [TabContent] splits content into */
 class TabContentTest {
-    /**
-     * The text, `[tab]` flag and monospace flag of each rendered block
-     */
+    /** The text, `[tab]` flag and monospace flag of each block [TabContent] makes of [content] */
     private fun blocks(content: String): List<Triple<String, Boolean, Boolean>> {
         return TabContent(content).contentBlocks.map { Triple(it.content.text, it.tab, it.monospace) }
     }
@@ -44,7 +43,7 @@ class TabContentTest {
         assertEquals(false, blocks(content).single().third)
     }
 
-    /** The text of each block, and whether it starts a new paragraph */
+    /** The text of each block [TabContent] makes of [content], and whether it has space before it */
     private fun paragraphs(content: String): List<Pair<String, Boolean>> {
         return TabContent(content).contentBlocks.map { it.content.text to it.spaceBefore }
     }
@@ -90,8 +89,18 @@ class TabContentTest {
         assertEquals("Intro: Sol   Sib  ", block.text)
         assertEquals(listOf("G" to true, "Bb" to true), block.chords.map { it.chord to it.inline })
     }
+
+    @Test
+    fun chordsWithNoLetterOfTheirOwnSitOnSpacesThatDontBreak() {
+        // a line can't wrap between the word and the chords after it, which would leave them hanging off its end
+        val block = TabContent("[tab]out of {ch:B7}sight{ch:E7}{ch:A7}[/tab]").contentBlocks.single().content
+        val nbsp = TabContent.CHORD_PLACEHOLDER
+        assertEquals("out of sight$nbsp$nbsp", block.text)
+        assertEquals(listOf(7, 12, 13), block.chords.map { it.start })
+    }
 }
 
+/** Tests of [TabContent.transpose] */
 class TabContentTransposeTest {
     @Test
     fun chordsMoveUpByHalfSteps() {
@@ -120,7 +129,9 @@ class TabContentTransposeTest {
     }
 }
 
+/** Tests of [TabContent.simplify] */
 class TabContentSimplifyTest {
+    /** The level 0 profile, which keeps only major chords */
     private val majorsOnly = ChordProfile.forLevel(0)
 
     @Test

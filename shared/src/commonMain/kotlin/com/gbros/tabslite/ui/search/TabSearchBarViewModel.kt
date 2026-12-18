@@ -16,67 +16,47 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/**
- * What the search bar suggests for its query
- */
+/** What the search bar suggests for its query */
 data class SearchSuggestionsUiState(
-    /**
-     * Up to 7 downloaded songs matching the query, with the playlist entry each is in, if any
-     */
+    /** Up to 7 downloaded songs matching the query, with the playlist entry each is in, if any */
     val tabs: List<TabSuggestion> = emptyList(),
-
-    /**
-     * Searches to suggest
-     */
+    /** Searches to suggest: the stored suggestions that match the query */
     val searches: List<String> = emptyList(),
 )
 
-/**
- * The search bar at the top of several screens. Part of the screen's view model,
- * running in its [scope].
- */
+/** The search bar several screens share, as part of the screen's view model, running in its [scope] */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TabSearchBarViewModel(
     initialQuery: String = "",
+    /** Where the suggestions are read and fetched */
     private val tabs: TabRepository,
-    /**
-     * Where suggestions are fetched: the owning screen's scope, so fetches stop when it closes
-     */
+    /** The owning screen's scope, so fetches stop when it closes */
     private val scope: CoroutineScope,
 ) {
-    /**
-     * The query in the search bar, as last reported with [onQueryChange]. The screen keeps what the field shows
-     * itself, so typing never waits on this.
-     */
+    /** The screen keeps what the field shows itself, so typing never waits on this. */
     val query: String get() = queries.value
 
+    /** The query in the search bar */
     private val queries = MutableStateFlow(initialQuery)
 
+    /** What the search bar suggests for the current query */
     val suggestions: StateFlow<SearchSuggestionsUiState> = queries
         .flatMapLatest { query ->
             combine(tabs.tabSuggestions(query), tabs.searchSuggestions(query)) { tabSuggestions, searches -> SearchSuggestionsUiState(tabSuggestions, searches) }
         }
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), SearchSuggestionsUiState())
 
-    /**
-     * Whether the user has changed the query (typed, cleared it, ...), rather than only the screen
-     * setting it with [showQuery]
-     */
+    /** The user changed the query, rather than only the screen setting it with [showQuery] */
     var userEdited: Boolean = false
         private set
 
-    /**
-     * The user changed the query to [newQuery]: show it and fetch search suggestions for it
-     */
+    /** The user changed the query to [newQuery]: shows it and fetches search suggestions for it */
     fun onQueryChange(newQuery: String) {
         userEdited = true
         showQuery(newQuery)
     }
 
-    /**
-     * The screen sets the query to [newQuery] itself (not the user): show it and fetch search
-     * suggestions for it
-     */
+    /** Sets the query to [newQuery] without counting it as the user's change, and fetches search suggestions for it */
     fun showQuery(newQuery: String) {
         queries.value = newQuery
 
@@ -94,6 +74,6 @@ class TabSearchBarViewModel(
     }
 
     init {
-        showQuery(initialQuery)  // preload search suggestions for the initial query
+        showQuery(initialQuery)
     }
 }

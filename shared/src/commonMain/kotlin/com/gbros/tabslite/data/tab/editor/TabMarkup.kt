@@ -5,28 +5,20 @@ import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_END
 import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_START
 
 /**
- * Converts between stored tab markup ([TabMarkupSyntax]) and [TabDocument]. A blank line between two blocks, which
- * the tab screen shows as a gap, is an empty line in the document.
- *
- * [serialize] of a parsed document shows the same lines, text and chords as the original content (line endings are
- * normalized to `\n`), though lyric lines that shared a `[tab]` block each get their own; see [serialize].
+ * [serialize] of a parsed document shows the same lines, text and chords as the original content, though lyric
+ * lines that shared a `[tab]` block each get their own.
  */
 object TabMarkup {
-    /**
-     * Lines that look like guitar tablature, e.g. `e|-----0---|` or `|--3--5--|`.
-     */
+    /** Lines that look like guitar tablature, e.g. `e|-----0---|` or `|--3--5--|` */
     private val TABLATURE = Regex("\\|.*-{2,}|-{2,}.*\\|")
 
     /**
-     * Whether [line] looks like guitar tablature. Such lines are kept as they are and written in a `[tab]` block
-     * with the lines around them, which the tab screen shows in a monospace font so they stay aligned.
-     *
-     * This is looser than what the staff editor can edit and transposing moves
-     * ([com.gbros.tabslite.data.tab.TablatureTranspose.isStaffLine]), which need to tell the frets apart: a line
-     * with words after its staff (`|--3--| play twice`) is still kept aligned here.
+     * Looser than [com.gbros.tabslite.data.tab.TablatureTranspose.isStaffLine], which needs to tell the frets apart:
+     * a line with words after its staff (`|--3--| play twice`) is still kept aligned here.
      */
     fun isTablatureLine(line: String): Boolean = TABLATURE.containsMatchIn(line)
 
+    /** [content] as a [TabDocument], or [TabDocument.empty] if it has nothing in it */
     fun parse(content: String): TabDocument {
         val normalized = content.replace("\r\n", "\n").replace('\r', '\n')
         val blocks = TabMarkupSyntax.segments(normalized, blankLinesInsideTabBlocksCount = true).map { segment ->
@@ -38,10 +30,8 @@ object TabMarkup {
     }
 
     /**
-     * Convert a document to markup. Inside `[tab]` each lyric line gets its own wrapper, while consecutive raw lines
-     * (tablature) share one: the tab screen shows a multi-line `[tab]` block in a monospace font to keep it aligned,
-     * which lyrics don't need. Blank lines between them are kept as one blank line between the blocks, which the tab
-     * screen shows as a gap (see [com.gbros.tabslite.data.tab.TabContentBlock.spaceBefore]).
+     * Inside `[tab]` each lyric line gets its own wrapper, while consecutive raw lines (tablature) share one: the tab
+     * screen shows a multi-line `[tab]` block in a monospace font to keep it aligned, which lyrics don't need.
      */
     fun serialize(document: TabDocument): String {
         val pieces = mutableListOf<String>()
@@ -78,20 +68,15 @@ object TabMarkup {
         return pieces.joinToString("\n")
     }
 
-    /** Lines that get one `[tab]` wrapper, and whether a blank line comes before them. */
+    /** Lines that get one `[tab]` wrapper, and whether a blank line comes before them */
     private class TabLineGroup(val blankBefore: Boolean) {
+        /** The lines, in order */
         val lines = mutableListOf<EditorLine>()
     }
 
     /**
-     * Split the lines of a `[tab]` block into the groups that get their own wrapper:
-     * - each lyric line on its own
-     * - a line of only chords together with the lyric line right below it, since chords positioned with spaces only
-     *   line up with the lyrics in a monospace font
-     * - each run of raw lines together, including blank lines between them (the gap between two staves)
-     *
-     * Other blank lines become a gap before the next group; the returned flag says whether blank lines are left over
-     * after the last group.
+     * A line of only chords shares a wrapper with the lyric line below it, since chords positioned with spaces only
+     * line up with the lyrics in a monospace font. The returned flag says if blank lines are left after the last group.
      */
     private fun groupTabLines(lines: List<EditorLine>): Pair<List<TabLineGroup>, Boolean> {
         val groups = mutableListOf<TabLineGroup>()
@@ -138,12 +123,10 @@ object TabMarkup {
         return groups to blankLineBefore
     }
 
+    /** Whether this is a line of chords with no text */
     private fun EditorLine.isChordsOnly(): Boolean = this is ChordLine && text.isBlank() && chords.isNotEmpty()
 
-    /**
-     * A line of markup as a line of text with its chords; tablature and a line with a chord tag that's never
-     * closed are kept as they are
-     */
+    /** Tablature and a line with a chord tag that's never closed are kept as they are */
     internal fun parseLine(line: String): EditorLine {
         if (isTablatureLine(line)) return RawLine(line)
 
@@ -161,11 +144,7 @@ object TabMarkup {
         return ChordLine(text.append(rest).toString(), chords)
     }
 
-    /**
-     * [line] as markup
-     *
-     * @param chordTag how a chord of that name is written
-     */
+    /** [line] as markup, each chord written by [chordTag] */
     internal fun serializeLine(line: EditorLine, chordTag: (String) -> String = TabMarkupSyntax::chordTag): String = when (line) {
         is RawLine -> line.text
         is ChordLine -> {

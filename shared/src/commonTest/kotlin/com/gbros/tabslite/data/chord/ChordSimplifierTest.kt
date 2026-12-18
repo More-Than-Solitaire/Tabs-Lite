@@ -4,9 +4,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.Test
 
+/** Tests of [ChordSimplifier] */
 class ChordSimplifierTest {
+    /** Chords of many kinds, some with a slash bass, for each level to simplify */
     private val chords = listOf("D7/G", "Am7", "Bdim", "Caug", "Dsus4/F#", "Dsus2", "Cmaj7", "Cmaj9", "Em7b5", "G9", "G13", "F#m11/C#", "C5", "Cadd9/G", "Bb6", "E7#9", "Am/G")
 
+    /** [chords] simplified at [level], in the same order */
     private fun atLevel(level: Int): List<String> = chords.map { ChordSimplifier.simplify(it, ChordProfile.forLevel(level)) }
 
     @Test
@@ -177,8 +180,6 @@ class ChordSimplifierTest {
 
         // repeated chords are still kept, as they were at every chord
         assertEquals(false, profile.removeRepeats)
-
-        // putting it back is every chord again
         assertEquals(ChordProfile.ORIGINAL_LEVEL to ChordCustomization(), changes.withQuality(ChordQuality.MAJ7, keep = true).normalize(level))
     }
 

@@ -1,50 +1,38 @@
 package com.gbros.tabslite.data.chord
 
 /**
- * One way to play a chord on the piano.
- *
- * @param chordId The chord name this voicing was generated for (e.g. G/B)
- * @param keys The keys to press, as semitone indexes from the C at the left edge of the keyboard,
- * in ascending order
- * @param bassKey The bass note for slash chords (e.g. the B in G/B), as a semitone index from the
- * same C. Always lower than every key in [keys]. Null when the chord has no separate bass note.
- * @param inversion 0 for root position, 1 for first inversion, etc.
+ * Keys are semitone indexes from the C at the left edge of the keyboard, [keys] in ascending order and
+ * [bassKey] (a slash chord's bass) lower than all of them. [inversion] is 0 for root position.
  */
 data class PianoChordVoicing(
+    /** The chord name this voicing was generated for (e.g. G/B) */
     val chordId: String,
+    /** The keys to press besides [bassKey] */
     val keys: List<Int>,
+    /** The key of a slash chord's bass note, or null if the name has no slash bass note */
     val bassKey: Int?,
+    /** 0 for root position, 1 for the first inversion, and so on */
     val inversion: Int,
 ) {
-    /**
-     * Every key pressed in this voicing, including the bass note
-     */
+    /** Every key pressed in this voicing, the bass note first */
     val allKeys: List<Int>
         get() = listOfNotNull(bassKey) + keys
 }
 
-/**
- * Works out piano voicings from chord names, so piano chords don't need any data from the backend.
- */
+/** Works out piano voicings from chord names, so piano chords don't need any data from the backend. */
 object PianoChord {
 
     /**
-     * Chords with more notes than this only get a root position voicing, since inversions of big
-     * extended chords get too wide to be useful
+     * Bigger chords only get a root position voicing, since inversions of big extended chords get
+     * too wide to be useful
      */
     private const val MAX_NOTES_FOR_INVERSIONS = 4
 
-    /**
-     * Generate the voicings (root position first, then inversions) for a chord name like Am7, G/B or
-     * F#m7b5.
-     *
-     * @return The voicings for this chord, or null if the chord name couldn't be understood
-     */
+    /** Null if the chord name couldn't be understood */
     fun voicings(chordName: String): List<PianoChordVoicing>? {
         val notes = notes(chordName) ?: return null
         val bassPitchClass = notes.bass
 
-        // with a separate bass note, play the chord in the octave above it
         val chordOffset = if (bassPitchClass != null) 12 else 0
         val rootPosition = notes.intervals.map { it + notes.root + chordOffset }.sorted()
 
@@ -52,7 +40,6 @@ object PianoChord {
         val voicings = (0 until inversionCount).map { inversion ->
             var keys = (rootPosition.drop(inversion) + rootPosition.take(inversion).map { it + 12 }).sorted()
             if (bassPitchClass == null) {
-                // move the voicing down so it starts in the first octave of the keyboard
                 val shift = (keys.first() / 12) * 12
                 keys = keys.map { it - shift }
             }
@@ -72,19 +59,15 @@ object PianoChord {
     }
 
     /**
-     * The notes of a chord, as pitch classes (C = 0)
-     *
-     * @param bass The bass note of a slash chord (the B in G/B), or null
-     * @param intervals The chord's notes in semitones above its [root], starting with 0 for the root
+     * [root] and [bass] (a slash chord's, or null) are pitch classes (C = 0); [intervals] are semitones
+     * above the root, starting with 0 for the root.
      */
     internal class Notes(val root: Int, val bass: Int?, val intervals: List<Int>) {
         /** Every pitch class in the chord, including the bass note */
         val pitchClasses: Set<Int> get() = (intervals.map { (root + it) % 12 } + listOfNotNull(bass)).toSet()
     }
 
-    /**
-     * The notes of a chord name like Am7, G/B or F#m7b5, or null if the name couldn't be understood
-     */
+    /** Null if the name couldn't be understood */
     internal fun notes(chordName: String): Notes? {
         val name = chordName.trim().replace("6/9", "69")
         val slashIndex = name.indexOf('/')
@@ -92,7 +75,7 @@ object PianoChord {
 
         val bassPitchClass = if (slashIndex >= 0) {
             val (pitchClass, length) = NoteNames.noteAt(name, slashIndex + 1) ?: return null
-            if (slashIndex + 1 + length != name.length) return null  // something other than a note after the slash
+            if (slashIndex + 1 + length != name.length) return null
             pitchClass
         } else {
             null
@@ -103,20 +86,10 @@ object PianoChord {
         return Notes(rootPitchClass, bassPitchClass, intervals)
     }
 
-    /**
-     * Get the name of the note for a key on the keyboard
-     *
-     * @param key The semitone index from the C at the left edge of the keyboard
-     * @param useFlats Whether to name black keys with flats (Bb) or sharps (A#)
-     */
+    /** [key] is a semitone index from the C at the left edge of the keyboard */
     fun noteName(key: Int, useFlats: Boolean): String = NoteNames.name(key.mod(12), useFlats)
 
-    /**
-     * Turn a chord suffix (everything after the root note, e.g. m7b5, maj9, 7sus4, add9) into the
-     * chord's intervals in semitones above the root.
-     *
-     * @return The intervals, starting with 0 for the root, or null if the suffix couldn't be understood
-     */
+    /** Semitones above the root, starting with 0 for the root, or null if the suffix couldn't be understood */
     private fun parseIntervals(rawSuffix: String): List<Int>? {
         val suffix = rawSuffix.filterNot { it == '(' || it == ')' || it == ' ' || it == ',' }
 
@@ -130,14 +103,12 @@ object PianoChord {
         var i = 0
         fun at(token: String) = suffix.startsWith(token, i)
 
-        // seventh interval for the current chord quality
         fun seventhInterval(major: Boolean) = when {
             major -> 11
             diminished -> 9
             else -> 10
         }
 
-        // apply an extension number like 7, maj9 or 13
         fun applyExtension(number: Int, major: Boolean): Boolean {
             when (number) {
                 2 -> extras.add(2)
@@ -155,8 +126,7 @@ object PianoChord {
             return true
         }
 
-        // read a number at the current position, or null if there's none. A number too long for an
-        // Int is returned as -1, which no chord uses, so it's rejected like any other unknown number
+        // A number too long for an Int is returned as -1, so it's rejected like any other unknown number
         // (as the web's port does) instead of looking like no number at all
         fun readNumber(): Int? {
             val digits = suffix.drop(i).takeWhile { it.isAsciiDigit() }
@@ -165,7 +135,6 @@ object PianoChord {
             return digits.toIntOrNull() ?: -1
         }
 
-        // chord quality, only at the start of the suffix
         val majorPrefixes = listOf("maj", "Maj", "MAJ", "M", "Δ", "^")
         when {
             majorPrefixes.any { at(it) } -> { /* major extension, handled in the loop */ }
@@ -176,7 +145,7 @@ object PianoChord {
             at("°") || at("o") -> { third = 3; fifth = 6; diminished = true; i += 1 }
             at("ø") -> { third = 3; fifth = 6; seventh = 10; i += 1 }
             at("aug") -> { fifth = 8; i += 3 }
-            // augmented, or an augmented seventh, ninth, ... (C+7 is Caug7). C+5 is read in the loop.
+            // C+7 is Caug7. C+5 is read in the loop.
             at("+") && suffix.drop(i + 1).takeWhile { it.isAsciiDigit() }.let { it.isEmpty() || it in AUGMENTED_EXTENSIONS } -> { fifth = 8; i += 1 }
         }
 
@@ -232,19 +201,15 @@ object PianoChord {
                     }
                 }
                 at("aug") -> { fifth = 8; i += 3 }
-                else -> return null  // something we don't understand
+                else -> return null
             }
         }
 
         val intervals = listOfNotNull(0, third, fifth, seventh) + extras
-        // drop doubled notes (e.g. add2 alongside a 9th), keeping the lowest
         return intervals.distinctBy { it % 12 }
     }
 
-    /**
-     * Only 0-9 are digits in chord names, as in the web's port, so other scripts' digits aren't read
-     * as numbers
-     */
+    /** Only 0-9 are digits in chord names, as in the web's port, so other scripts' digits aren't read as numbers */
     private fun Char.isAsciiDigit() = this in '0'..'9'
 
     /** The extensions an augmented chord's + can come right before, as in C+7 */

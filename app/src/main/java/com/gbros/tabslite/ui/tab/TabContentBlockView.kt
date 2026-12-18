@@ -243,10 +243,10 @@ private fun ChordAnnotatedText(
     val currentOnTextTap by rememberUpdatedState(onTextTap)
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val text = remember(content, makeRoomForChords, textStyle, chordFontFamily, chordFontSizeSp, notation, density) {
+    val shown = remember(content, makeRoomForChords, textStyle, chordFontFamily, chordFontSizeSp, notation, density) {
         val chordStyle = TextStyle(fontSize = TextUnit(chordFontSizeSp, TextUnitType.Sp), fontWeight = FontWeight.Bold, fontFamily = chordFontFamily)
-        if (makeRoomForChords) content.toAnnotatedStringWithRoomForChords(textMeasurer, textStyle, chordStyle, notation, density)
-        else content.toAnnotatedString()
+        if (makeRoomForChords) content.toShownTextWithRoomForChords(textMeasurer, textStyle, chordStyle, notation, density)
+        else ShownChordText(content.toAnnotatedString())
     }
     val chordAnnotations = content.chords
 
@@ -254,7 +254,7 @@ private fun ChordAnnotatedText(
         modifier = modifier,
         content = {
             Text(
-                text = text,
+                text = shown.text,
                 onTextLayout = {
                     textLayoutResult.value = it
                 },
@@ -262,7 +262,7 @@ private fun ChordAnnotatedText(
                 style = textStyle,
                 // the chords are drawn over the text and take their own taps
                 modifier = if (onTextTap == null) Modifier else Modifier.pointerInput(Unit) {
-                    detectTapGestures { tap -> textLayoutResult.value?.let { currentOnTextTap?.invoke(it.getOffsetForPosition(tap)) } }
+                    detectTapGestures { tap -> textLayoutResult.value?.let { currentOnTextTap?.invoke(shown.original(it.getOffsetForPosition(tap))) } }
                 },
             )
 
@@ -283,45 +283,80 @@ private fun ChordAnnotatedText(
             }
         }
     ) { measurables, constraints ->
-        placeChordButtons(chordAnnotations, textLayoutResult, measurables, constraints, softWrap)
+        placeChordButtons(chordAnnotations, shown::shown, textLayoutResult, measurables, constraints, softWrap)
     }
 }
 
 /**
+ * Text as drawn, and where the tab text's characters are in it ([ChordSpaceBreaks] adds breaks)
+ */
+private class ShownChordText(
+    val text: AnnotatedString,
+    private val breaks: ChordSpaceBreaks? = null,
+) {
+    /** Where the character at [index] of the tab text is drawn */
+    fun shown(index: Int): Int = breaks?.shown(index) ?: index
+
+    /** The character of the tab text at [shownIndex] of [text] */
+    fun original(shownIndex: Int): Int = breaks?.original(shownIndex) ?: shownIndex
+}
+
+/**
  * The text to draw, with spaces widened where a chord would otherwise run into the next one (see [roomForChords]),
- * so words are never split. Chords in the same word are still moved apart by [placeChords]. Only for single lines
+ * so words are never split, and chords over a space able to wrap without the word before them
+ * ([ChordSpaceBreaks]). Chords in the same word are still moved apart by [placeChords]. Only for single lines
  * that wrap: tablature and chord charts keep their columns.
  */
-private fun TabText.toAnnotatedStringWithRoomForChords(
+private fun TabText.toShownTextWithRoomForChords(
     measurer: TextMeasurer,
     textStyle: TextStyle,
     chordStyle: TextStyle,
     notation: ChordNotation,
     density: Density,
-): AnnotatedString {
-    val base = toAnnotatedString()
+): ShownChordText {
+    val plain = toAnnotatedString()
     val placed = chords.filter { !it.inline }
-    if (placed.isEmpty() || text.contains('\n')) return base
+    if (placed.isEmpty() || text.contains('\n')) return ShownChordText(plain)
 
-    val layout = measurer.measure(text, textStyle, softWrap = false)
+    val breaks = ChordSpaceBreaks.of(text, placed.map { it.start })
+    val base = plain.withBreaks(breaks)
+    val layout = measurer.measure(breaks.text, textStyle, softWrap = false)
     val padding = with(density) { CHORD_BUTTON_PADDING.roundToPx() } * 2
     val room = roomForChords(
-        text = text,
-        chordColumns = placed.map { it.start },
+        text = breaks.text,
+        chordColumns = placed.map { breaks.shown(it.start) },
         chordWidths = placed.map { measurer.measure(notation.display(it.chord), chordStyle).size.width + padding },
         letterLeft = { layout.getHorizontalPosition(it, true).roundToInt() },
     )
-    if (room.isEmpty()) return base
+    if (room.isEmpty()) return ShownChordText(base, breaks)
+    return ShownChordText(
+        buildAnnotatedString {
+            append(base)
+            for ((index, extra) in room) {
+                addStyle(SpanStyle(letterSpacing = with(density) { extra.toSp() }), index, index + 1)
+            }
+        },
+        breaks,
+    )
+}
+
+/** This text as [breaks] draws it: each space under a chord becomes a break and a space that doesn't break */
+private fun AnnotatedString.withBreaks(breaks: ChordSpaceBreaks): AnnotatedString {
+    if (breaks.breaksBefore.isEmpty()) return this
     return buildAnnotatedString {
-        append(base)
-        for ((index, extra) in room) {
-            addStyle(SpanStyle(letterSpacing = with(density) { extra.toSp() }), index, index + 1)
+        var from = 0
+        for (index in breaks.breaksBefore) {
+            append(this@withBreaks.subSequence(from, index))
+            append(breaks.text.substring(breaks.shown(index) - 1, breaks.shown(index) + 1))
+            from = index + 1
         }
+        append(this@withBreaks.subSequence(from, this@withBreaks.length))
     }
 }
 
 private fun MeasureScope.placeChordButtons(
     chordAnnotations: List<ChordSpan>,
+    shown: (index: Int) -> Int,
     textLayoutResult: MutableState<TextLayoutResult?>,
     measurables: List<Measurable>,
     constraints: Constraints,
@@ -335,10 +370,10 @@ private fun MeasureScope.placeChordButtons(
         textLayoutResult.value?.let { layoutResult ->
             val chordButtons = chordAnnotations.indices.map { i -> measurables[i + 1].measure(Constraints()) } // Unconstrained button size
             // the annotation tells us which chord goes above this place in the text
-            val boundingBoxes = chordAnnotations.map { layoutResult.getBoundingBox(it.start) }
+            val boundingBoxes = chordAnnotations.map { layoutResult.getBoundingBox(shown(it.start)) }
             val slots = chordAnnotations.indices.map { i ->
                 ChordSlot(
-                    line = layoutResult.getLineForOffset(chordAnnotations[i].start),
+                    line = layoutResult.getLineForOffset(shown(chordAnnotations[i].start)),
                     letterLeft = boundingBoxes[i].left.toInt(),
                     width = chordButtons[i].width
                 )
