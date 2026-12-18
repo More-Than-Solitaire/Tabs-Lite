@@ -220,81 +220,81 @@ private fun ChordDetailsContent(
 ) {
     // the English chord name, written in the chosen notation
     val shownTitle = notation.display(title)
-        Column {
-            FlowRow(
+    Column {
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            InstrumentSelector(
+                instrument = instrument,
+                tuning = tuning,
+                isPlus = isPlus,
+                onInstrumentSelected = onInstrumentSelected,
+                onTuningSelected = onTuningSelected,
+                onNavigateToAccount = onNavigateToAccount,
+                instruments = instrumentOptions,
+                tunings = tuningOptions,
+            )
+            ChordSettingsButton(
+                useFlats = useFlats,
+                onUseFlatsToggled = onUseFlatsToggled,
+                simplify = simplify,
+                onSimplifyClick = onSimplifyClick,
+                notation = notation,
+                onNotationChange = onNotationChange,
+            )
+            headerEnd?.invoke()
+        }
+        if (instrument == Instrument.Piano && pianoVoicings.isNotEmpty()) {
+            // piano chords are generated locally, so there's no loading state to wait for
+            PianoChordPager(
+                title = shownTitle,
+                voicings = pianoVoicings,
+                useFlats = useFlats,
+                notation = notation,
+                modifier = Modifier.padding(bottom = 8.dp),
+                diagramHeight = diagramHeight,
+            )
+        } else if (instrument != Instrument.Piano && loadingState is LoadingState.Success) {
+            val shownSimplerChord = simplerChord?.let(notation::display)
+            val missingNote = missingChordNote(shownTitle, chordVariations.isEmpty(), shownSimplerChord, missingReported)
+            ChordPager(
+                // the chord the diagrams are of; the info icon says which one was tapped
+                title = shownSimplerChord ?: shownTitle,
+                chordVariations = chordVariations,
+                modifier = Modifier.padding(bottom = 8.dp),
+                // with nothing to draw there's room to say why; otherwise the diagram needs it
+                info = missingNote.takeIf { chordVariations.isNotEmpty() },
+                note = missingNote.takeIf { chordVariations.isEmpty() },
+                diagramHeight = diagramHeight,
+            )
+        } else {
+            // show loading progress indicator
+            Box(
                 modifier = Modifier
+                    .height(diagramHeight + 104.dp)  // the size of the components above added together, minus the text
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
+                    .padding(all = 16.dp),
+                contentAlignment = Alignment.Center
             ) {
-                InstrumentSelector(
-                    instrument = instrument,
-                    tuning = tuning,
-                    isPlus = isPlus,
-                    onInstrumentSelected = onInstrumentSelected,
-                    onTuningSelected = onTuningSelected,
-                    onNavigateToAccount = onNavigateToAccount,
-                    instruments = instrumentOptions,
-                    tunings = tuningOptions,
-                )
-                ChordSettingsButton(
-                    useFlats = useFlats,
-                    onUseFlatsToggled = onUseFlatsToggled,
-                    simplify = simplify,
-                    onSimplifyClick = onSimplifyClick,
-                    notation = notation,
-                    onNotationChange = onNotationChange,
-                )
-                headerEnd?.invoke()
-            }
-            if (instrument == Instrument.Piano && pianoVoicings.isNotEmpty()) {
-                // piano chords are generated locally, so there's no loading state to wait for
-                PianoChordPager(
-                    title = shownTitle,
-                    voicings = pianoVoicings,
-                    useFlats = useFlats,
-                    notation = notation,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                    diagramHeight = diagramHeight,
-                )
-            } else if (instrument != Instrument.Piano && loadingState is LoadingState.Success) {
-                val shownSimplerChord = simplerChord?.let(notation::display)
-                val missingNote = missingChordNote(shownTitle, chordVariations.isEmpty(), shownSimplerChord, missingReported)
-                ChordPager(
-                    // the chord the diagrams are of; the info icon says which one was tapped
-                    title = shownSimplerChord ?: shownTitle,
-                    chordVariations = chordVariations,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                    // with nothing to draw there's room to say why; otherwise the diagram needs it
-                    info = missingNote.takeIf { chordVariations.isNotEmpty() },
-                    note = missingNote.takeIf { chordVariations.isEmpty() },
-                    diagramHeight = diagramHeight,
-                )
-            } else {
-                // show loading progress indicator
-                Box(
-                    modifier = Modifier
-                        .height(diagramHeight + 104.dp)  // the size of the components above added together, minus the text
-                        .fillMaxWidth()
-                        .padding(all = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // a piano chord with no voicings means we couldn't understand the chord name
-                    if (loadingState is LoadingState.Error || instrument == Instrument.Piano) {
-                        ErrorCard(
-                            text = String.format(
-                                stringResource(id = R.string.message_chord_load_failed),
-                                shownTitle
-                            )
+                // a piano chord with no voicings means we couldn't understand the chord name
+                if (loadingState is LoadingState.Error || instrument == Instrument.Piano) {
+                    ErrorCard(
+                        text = String.format(
+                            stringResource(id = R.string.message_chord_load_failed),
+                            shownTitle
                         )
-                    } else {
-                        CircularProgressIndicator()
-                    }
+                    )
+                } else {
+                    CircularProgressIndicator()
                 }
             }
         }
+    }
 }
 
 /**
