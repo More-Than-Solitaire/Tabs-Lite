@@ -372,6 +372,7 @@ fun CreateTabContentScreen(
             onEditorModeChange = actions::editorModeUpdated,
             songName = if (state.canChangeSong) state.songName else null,
             type = if (state.canChangeType) state.type else null,
+            hasTuning = state.tunings.isNotEmpty(),
         )
         HorizontalDivider()
 
@@ -433,6 +434,7 @@ fun CreateTabContentScreen(
             type = state.type,
             difficulty = state.difficulty,
             tuning = state.tuning,
+            tunings = state.tunings,
             capo = state.capo,
             versionDescription = state.versionDescription,
             summary = state.summary,

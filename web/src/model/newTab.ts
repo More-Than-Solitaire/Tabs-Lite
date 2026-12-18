@@ -30,7 +30,7 @@ export const SONG_GENRES: { value: string; label: string }[] = [
 ];
 
 /**
- * `TabTuning`: stored value (its `toString()`) and the enum name the app shows.
+ * The guitar tunings of `TabTuning`: stored value (its `toString()`) and the enum name the app shows.
  *
  * Three of the app's values aren't in the rules' allow-list, so the app can't save tabs with them:
  * Half Step Down (`D# G# C# F# A# D#`) is stored here as the allowed `Eb Ab Db Gb Bb Eb`, which is
@@ -45,12 +45,32 @@ export const TUNINGS: { value: string; label: string }[] = [
   { value: 'Eb Ab Db Gb Bb Eb', label: 'Half Step Down' },
 ];
 
+/** The bass tunings of `TabTuning`, for Bass Tabs (the rules' `bassTunings()`) */
+export const BASS_TUNINGS: { value: string; label: string }[] = [
+  { value: 'E A D G', label: 'Standard' },
+  { value: 'D A D G', label: 'Drop D' },
+  { value: 'Eb Ab Db Gb', label: 'Half Step Down' },
+  { value: 'C G C F', label: 'Drop C' },
+];
+
+/** The ukulele tunings of `TabTuning`, only for existing Ukulele Chords tabs, since new tabs can't have that type */
+const UKULELE_TUNINGS: { value: string; label: string }[] = [
+  { value: 'G C E A', label: 'Standard' },
+  { value: 'D G B E', label: 'Baritone' },
+];
+
+/** `TabTuning.NO_TUNING`: the tuning of a drum tab, which has none */
+export const NO_TUNING = '';
+
+/** The lines of a new drum staff, lowest first like a tuning's strings: bass drum, snare, hi-hat, crash */
+export const DRUM_LINES = ['B', 'S', 'HH', 'C'];
+
 /** App tuning strings the rules reject, mapped to an allowed equivalent. */
 const TUNING_ALIASES: Record<string, string> = { 'D# G# C# F# A# D#': 'Eb Ab Db Gb Bb Eb' };
 
 export const STANDARD_TUNING = TUNINGS[0].value;
 
-/** Tunings the Firestore rules accept on new tabs (a superset of `TUNINGS`). */
+/** Guitar tunings the Firestore rules accept (`guitarTunings()`, a superset of `TUNINGS`). */
 export const ALLOWED_TUNINGS = [
   'B E A D F# B',
   'B F# B E G# C#',
@@ -67,15 +87,38 @@ export const ALLOWED_TUNINGS = [
   'Eb Ab Db Gb Bb Eb',
 ];
 
+/** Whether a tab of `type` has a tuning: drum tabs don't */
+export const hasTunings = (type: string): boolean => type !== 'Drum Tabs';
+
+/** The tunings offered for a tab of `type` (`TabTuning.forType`): none for drums */
+export function tuningsForType(type: string): { value: string; label: string }[] {
+  if (type === 'Bass Tabs') return BASS_TUNINGS;
+  if (type === 'Ukulele Chords') return UKULELE_TUNINGS;
+  return hasTunings(type) ? TUNINGS : [];
+}
+
+/** Whether `tuning` is one the rules accept for a tab of `type` (`tuningFitsType` in firestore.rules) */
+export function tuningFits(type: string, tuning: string): boolean {
+  if (type === 'Bass Tabs') return BASS_TUNINGS.some((t) => t.value === tuning);
+  if (type === 'Drum Tabs') return tuning === NO_TUNING;
+  if (type === 'Ukulele Chords') return ALLOWED_TUNINGS.includes(tuning) || UKULELE_TUNINGS.some((t) => t.value === tuning);
+  return ALLOWED_TUNINGS.includes(tuning);
+}
+
+/** How a tuning is shown: its name, if it has one */
+export const tuningLabel = (tuning: string): string => [...TUNINGS, ...BASS_TUNINGS, ...UKULELE_TUNINGS].find((t) => t.value === tuning)?.label ?? tuning;
+
 /**
- * Like `TabTuning.fromString` (which also accepts enum names), for prefilling from an existing
- * tab. Returns a value the rules allow, or null if there isn't one.
+ * Like `TabTuning.fromString` (which also accepts enum names), for prefilling from an existing tab
+ * of `type`. Returns a tuning the rules allow for some type, which may not fit this one (the review
+ * then says so), or null if there isn't one. Drum tabs have none, whatever they were stored with.
  */
-export function tuningFromString(tuning: string): string | null {
+export function tuningFromString(tuning: string, type: string = DEFAULT_TAB_TYPE): string | null {
+  if (!hasTunings(type)) return NO_TUNING;
   const normalized = TUNING_ALIASES[tuning.trim()] ?? tuning.trim();
-  const byName = TUNINGS.find((t) => t.label.replace(/ /g, '') === normalized);
+  const byName = tuningsForType(type).find((t) => t.label.replace(/ /g, '') === normalized);
   if (byName) return byName.value;
-  return ALLOWED_TUNINGS.includes(normalized) ? normalized : null;
+  return [...ALLOWED_TUNINGS, ...BASS_TUNINGS.map((t) => t.value), ...UKULELE_TUNINGS.map((t) => t.value)].includes(normalized) ? normalized : null;
 }
 
 /** `TabDifficulty` without `NotSet`. */
@@ -151,6 +194,8 @@ export type SubmitProblem =
   | 'noDifficulty'
   /** No tuning the rules allow has been chosen */
   | 'noTuning'
+  /** The tuning is for another instrument than the tab's type, as a tab from elsewhere can have */
+  | 'tuningDoesNotFitType'
   | 'capoOutOfRange'
   | 'descriptionTooLong'
   | 'summaryTooLong'
@@ -164,6 +209,7 @@ export const PROBLEM_TEXT: Record<SubmitProblem, string> = {
   noContent: 'Write the tab’s chords and lyrics',
   noDifficulty: 'Choose a difficulty',
   noTuning: 'Choose a tuning',
+  tuningDoesNotFitType: 'Choose a tuning for this type of tab',
   capoOutOfRange: `The capo must be between fret 0 and ${MAX_CAPO}`,
   descriptionTooLong: 'Shorten the description',
   summaryTooLong: 'Shorten what you changed',
@@ -182,10 +228,12 @@ export interface SubmitCheck {
   song?: Pick<SongInfo, 'songName' | 'artistName'> | null;
   /** For a fix or an edit: the tab as it is, or null while it hasn't loaded */
   original?: NewTabFields | null;
+  /** The tab's type, whose instrument the tuning must be for */
+  type?: string;
 }
 
 /** What stops a tab from being submitted (`CreateTabViewModel.problemsOf`), in the order the review lists it */
-export function submitProblems({ fields, summary, song, original }: SubmitCheck): SubmitProblem[] {
+export function submitProblems({ fields, summary, song, original, type = DEFAULT_TAB_TYPE }: SubmitCheck): SubmitProblem[] {
   const changesExistingTab = original !== undefined;
   const problems: SubmitProblem[] = [];
   if (changesExistingTab) {
@@ -194,7 +242,7 @@ export function submitProblems({ fields, summary, song, original }: SubmitCheck)
   else if (!song.songName || !song.artistName) problems.push('songNotLoaded');
   if (!/\S/.test(fields.content)) problems.push('noContent');
   if (!fields.difficulty) problems.push('noDifficulty');
-  if (!ALLOWED_TUNINGS.includes(fields.tuning)) problems.push('noTuning');
+  if (!tuningFits(type, fields.tuning)) problems.push(fields.tuning && tuningFromString(fields.tuning) ? 'tuningDoesNotFitType' : 'noTuning');
   if (!Number.isInteger(fields.capo) || fields.capo < 0 || fields.capo > MAX_CAPO) problems.push('capoOutOfRange');
   if (fields.versionDescription.length > MAX_DESCRIPTION_LENGTH) problems.push('descriptionTooLong');
   if (summary.length > MAX_SUMMARY_LENGTH) problems.push('summaryTooLong');
@@ -228,7 +276,7 @@ export function newTabDocument(id: string, song: SongInfo, fields: NewTabFields,
     verified: 0,
     unique_chords: '',
     difficulty: fields.difficulty,
-    tuning: fields.tuning,
+    tuning: hasTunings(type) ? fields.tuning : NO_TUNING,
     capo: fields.capo,
     is_tab_ml: false,
     song_genre: song.songGenre,

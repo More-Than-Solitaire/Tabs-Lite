@@ -297,6 +297,7 @@
     <string name="problem_no_content" translation_description="Shown on the review sheet before submitting a tab while the tab is empty">Write the tab\'s chords and lyrics</string>
     <string name="problem_no_difficulty" translation_description="Shown on the review sheet before submitting a tab while no difficulty is chosen">Choose a difficulty</string>
     <string name="problem_no_tuning" translation_description="Listed when reviewing a new tab before submitting it, when no tuning has been chosen">Choose a tuning</string>
+    <string name="problem_tuning_does_not_fit_type" translation_description="Listed when reviewing a tab before submitting it, when its tuning is for another instrument than its type (a guitar tuning on a bass tab)">Choose a tuning for this type of tab</string>
     <string name="action_set_tuning" translation_description="The label of the tuning chip above the tab editor while no tuning has been chosen">Set tuning</string>
     <string name="message_fret_pad_hint" translation_description="Help text above the pad of keys for writing guitar tablature: tapping two digits quickly writes one two-digit fret number">Tap two digits quickly for frets 10 and up.</string>
     <string name="action_edit_as_text" translation_description="Menu item on a block of guitar tablature in the tab editor: edit it by typing instead of with the fret pad">Edit as text</string>

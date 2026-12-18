@@ -143,6 +143,12 @@ public enum TabDifficulty: String, CaseIterable, Hashable, Sendable {
 /// `com.gbros.tabslite.data.tab.TabTuning`
 public enum TabTuning: String, CaseIterable, Hashable, Sendable {
     case standard, dropD, celtic, openG, openD, halfStepDown, doubleDropD, openC
+    case bassStandard, bassDropD, bassHalfStepDown, bassDropC
+    /// Only for existing Ukulele Chords tabs, since new tabs can't have that type
+    case ukuleleStandard, ukuleleBaritone
+
+    /// `TabTuning.NO_TUNING`: what's sent as the tuning of a drum tab
+    public static let noTuning = ""
 
     /// `TabTuning.toString()`
     public var notes: String {
@@ -155,6 +161,22 @@ public enum TabTuning: String, CaseIterable, Hashable, Sendable {
         case .halfStepDown: "D# G# C# F# A# D#"
         case .doubleDropD: "D A D G B D"
         case .openC: "C G C G C E"
+        case .bassStandard: "E A D G"
+        case .bassDropD: "D A D G"
+        case .bassHalfStepDown: "Eb Ab Db Gb"
+        case .bassDropC: "C G C F"
+        case .ukuleleStandard: "G C E A"
+        case .ukuleleBaritone: "D G B E"
+        }
+    }
+
+    /// `TabTuning.forType`: the tunings a tab of `type` can have, the standard one first; none for drums
+    public static func forType(_ type: TabType) -> [TabTuning] {
+        switch type {
+        case .chords, .tabs: [.standard, .dropD, .celtic, .openG, .openD, .halfStepDown, .doubleDropD, .openC]
+        case .bass: [.bassStandard, .bassDropD, .bassHalfStepDown, .bassDropC]
+        case .ukulele: [.ukuleleStandard, .ukuleleBaritone]
+        case .drums: []
         }
     }
 

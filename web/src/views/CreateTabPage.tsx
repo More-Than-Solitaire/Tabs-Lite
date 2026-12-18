@@ -8,8 +8,8 @@ import { OfflineError } from '../model/errors';
 import { canEditDirectly } from '../model/sharing';
 import { PENDING } from '../model/tab';
 import {
-  ALLOWED_TUNINGS,
   DEFAULT_TAB_TYPE,
+  hasTunings,
   DIFFICULTIES,
   MAX_CAPO,
   MAX_DESCRIPTION_LENGTH,
@@ -19,8 +19,10 @@ import {
   submitProblems,
   tabTypeLabel,
   toNewTabType,
-  TUNINGS,
+  tuningFits,
   tuningFromString,
+  tuningLabel,
+  tuningsForType,
   type Difficulty,
   type NewTabFields,
   type NewTabType,
@@ -85,6 +87,7 @@ const PROBLEM_DETAIL: Record<SubmitProblem, Detail | null> = {
   noContent: null,
   noDifficulty: 'difficulty',
   noTuning: 'tuning',
+  tuningDoesNotFitType: 'tuning',
   capoOutOfRange: 'capo',
   descriptionTooLong: 'description',
   summaryTooLong: 'summary',
@@ -115,8 +118,6 @@ const toDifficulty = (value: string): Difficulty | '' => ((DIFFICULTIES as reado
 const toCapo = (capo: number) => Math.min(MAX_CAPO, Math.max(0, Math.trunc(capo)));
 
 const capoText = (capo: number) => (capo === 0 ? 'none' : String(capo));
-
-const tuningLabel = (tuning: string) => TUNINGS.find((t) => t.value === tuning)?.label ?? tuning;
 
 /**
  * Write a new tab, for `songId` or a song picked in the editor (the song picker starts with
@@ -180,6 +181,10 @@ export function CreateTabPage({
   });
   /** A new tab's type; a fix or an edit keeps the tab's, so it isn't shown for them */
   const [tabType, setTabType] = useState<NewTabType>(start?.type ?? DEFAULT_TAB_TYPE);
+  /** The type of the tab a fix or an edit is of, which it keeps */
+  const [baseTabType, setBaseTabType] = useState<string>(DEFAULT_TAB_TYPE);
+  /** The type whose instrument the tuning is for */
+  const type = creating ? tabType : baseTabType;
   /** When fixing a tab: what was changed, for the moderators */
   const [summary, setSummary] = useState(start?.summary ?? '');
   /** New tabs start private; their author can submit them for review later */
@@ -241,7 +246,7 @@ export function CreateTabPage({
     setDoc(next);
     if (next.content !== before.content) setMarkupState(contentToMarkup(next.content));
     // tablature needs a tuning, to name its strings
-    if (addedStaff(before, next) && !ALLOWED_TUNINGS.includes(tuning)) {
+    if (addedStaff(before, next) && !tuningFits(type, tuning)) {
       setTuningRequest('tablature');
       setOpenDetail('tuning');
     }
@@ -293,7 +298,10 @@ export function CreateTabPage({
             setPrefillError('That tab wasn’t found.');
             return;
           }
-          fillIn({ content: tab.content, versionDescription: '', difficulty: '', tuning: tuningFromString(tab.tuning) ?? '', capo: toCapo(tab.capo) }, '', toNewTabType(tab.type));
+          const newType = toNewTabType(tab.type);
+          // a tuning for another instrument (from a ukulele tab, now Chords) is dropped, as switching the type does
+          const tuning = tuningFromString(tab.tuning, newType) ?? '';
+          fillIn({ content: tab.content, versionDescription: '', difficulty: '', tuning: tuningFits(newType, tuning) ? tuning : '', capo: toCapo(tab.capo) }, '', newType);
         },
         (e) => {
           reportError(e, 'create_tab.load_source');
@@ -345,9 +353,10 @@ export function CreateTabPage({
           content: tab.content,
           versionDescription: tab.versionDescription,
           difficulty: toDifficulty(tab.difficulty),
-          tuning: tuningFromString(tab.tuning) ?? tab.tuning,
+          tuning: tuningFromString(tab.tuning, tab.type) ?? tab.tuning,
           capo: toCapo(tab.capo),
         };
+        setBaseTabType(tab.type);
         setOriginal(tabFields);
         setHasPendingFix(!!pending);
         const startFrom = pending ?? tabFields;
@@ -433,13 +442,13 @@ export function CreateTabPage({
   const fields: NewTabFields = { content: markup, ...details };
   const problems = submitProblems(
     mode === 'fix' || mode === 'edit'
-      ? { fields, summary, original: original && (mode === 'fix' || ownTab) ? original : null }
-      : { fields, summary: '', song: song ?? (songId && songState.kind !== 'notFound' ? { songName: '', artistName: '' } : null) },
+      ? { fields, summary, original: original && (mode === 'fix' || ownTab) ? original : null, type }
+      : { fields, summary: '', song: song ?? (songId && songState.kind !== 'notFound' ? { songName: '', artistName: '' } : null), type },
   );
 
   /** Add a staff of tablature at the cursor, asking for the tuning first if there's none */
   const addTablature = () => {
-    if (!ALLOWED_TUNINGS.includes(details.tuning)) {
+    if (!tuningFits(type, details.tuning)) {
       setTuningRequest('insertTablature');
       setOpenDetail('tuning');
       return;
@@ -598,9 +607,11 @@ export function CreateTabPage({
         <DetailChip needsAttention={!details.difficulty} onClick={() => setOpenDetail('difficulty')}>
           {details.difficulty ? capitalize(details.difficulty) : 'Set difficulty'}
         </DetailChip>
-        <DetailChip needsAttention={!ALLOWED_TUNINGS.includes(details.tuning)} onClick={() => setOpenDetail('tuning')}>
-          {details.tuning ? tuningLabel(details.tuning) : 'Set tuning'}
-        </DetailChip>
+        {hasTunings(type) && (
+          <DetailChip needsAttention={!tuningFits(type, details.tuning)} onClick={() => setOpenDetail('tuning')}>
+            {details.tuning ? tuningLabel(details.tuning) : 'Set tuning'}
+          </DetailChip>
+        )}
         <DetailChip onClick={() => setOpenDetail('capo')}>Capo: {capoText(details.capo)}</DetailChip>
         <DetailChip onClick={() => setOpenDetail('description')}>{details.versionDescription.trim() ? 'Description' : 'Add description'}</DetailChip>
         <button type="button" class="detail-chip" aria-pressed={editorMode === 'markup'} onClick={() => setEditorMode(editorMode === 'markup' ? 'visual' : 'markup')}>
@@ -667,8 +678,11 @@ export function CreateTabPage({
           detail={openDetail}
           details={details}
           tabType={tabType}
-          onTabType={(type) => {
-            setTabType(type);
+          tunings={tuningsForType(type)}
+          onTabType={(newType) => {
+            setTabType(newType);
+            // a tuning for the old type's instrument doesn't fit the new one
+            setDetails((d) => (tuningFits(newType, d.tuning) ? d : { ...d, tuning: '' }));
             setOpenDetail(null);
           }}
           summary={summary}
@@ -809,6 +823,7 @@ function DetailDialog({
   detail,
   details,
   tabType,
+  tunings: typeTunings,
   onTabType,
   summary,
   onDetailsChange,
@@ -819,6 +834,8 @@ function DetailDialog({
   detail: Exclude<Detail, 'song'>;
   details: Details;
   tabType: NewTabType;
+  /** The tunings the tab's type can have */
+  tunings: { value: string; label: string }[];
   onTabType: (type: NewTabType) => void;
   summary: string;
   onDetailsChange: (change: Partial<Details>) => void;
@@ -828,8 +845,8 @@ function DetailDialog({
 }) {
   const { title, hint } = DETAIL_TEXT[detail];
   const { tuning, capo } = details;
-  // a tuning the rules accept but the list doesn't (from an existing tab) stays selectable
-  const tunings = !tuning || TUNINGS.some((t) => t.value === tuning) ? TUNINGS : [...TUNINGS, { value: tuning, label: tuning }];
+  // a tuning the list doesn't have (from an existing tab) stays selectable
+  const tunings = !tuning || typeTunings.some((t) => t.value === tuning) ? typeTunings : [...typeTunings, { value: tuning, label: tuningLabel(tuning) }];
   const done = (
     <div class="actions">
       <button type="button" class="primary" onClick={onClose}>

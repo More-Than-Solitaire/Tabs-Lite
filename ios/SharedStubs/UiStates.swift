@@ -485,6 +485,8 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var canChangeType = false
     public var difficulty: TabDifficulty = .notSet
     public var tuning: TabTuning? = nil
+    /// The tunings `type` can have; empty for drums, which have no tuning to choose
+    public var tunings: [TabTuning] = TabTuning.forType(.chords)
     public var capo = 0
     public var askForTuning = false
     public var editorMode: EditorMode = .visual

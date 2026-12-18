@@ -98,6 +98,9 @@ enum class SubmitProblem {
 
     /** No tuning has been chosen */
     NoTuning,
+
+    /** The tuning isn't one for the tab type's instrument, as a tab from elsewhere can have */
+    TuningDoesNotFitType,
     CapoOutOfRange,
     DescriptionTooLong,
     SummaryTooLong,
@@ -156,6 +159,11 @@ data class CreateTabUiState(
      * The tuning the tab is written for, or null until one is chosen
      */
     val tuning: TabTuning? = null,
+
+    /**
+     * The tunings the tab's [type] can have; empty for drums, which have no tuning to choose
+     */
+    val tunings: List<TabTuning> = TabTuning.forType(TabType.Chords),
     val capo: Int = 0,
 
     /**
@@ -629,6 +637,7 @@ class CreateTabViewModel(
             canChangeType = canChangeType,
             difficulty = form.difficulty,
             tuning = form.tuning,
+            tunings = TabTuning.forType(form.type),
             capo = form.capo,
             askForTuning = form.tuningRequest != null,
             editorMode = form.editorMode,
@@ -684,7 +693,9 @@ class CreateTabViewModel(
         }
         if (markup.text.isBlank()) add(SubmitProblem.NoContent)
         if (form.difficulty == TabDifficulty.NotSet) add(SubmitProblem.NoDifficulty)
-        if (form.tuning == null) add(SubmitProblem.NoTuning)
+        val tunings = TabTuning.forType(form.type)
+        if (tunings.isNotEmpty() && form.tuning == null) add(SubmitProblem.NoTuning)
+        if (form.tuning != null && form.tuning !in tunings) add(SubmitProblem.TuningDoesNotFitType)
         if (form.capo !in CAPO_RANGE) add(SubmitProblem.CapoOutOfRange)
         if (details.versionDescription.length > MAX_DESCRIPTION_LENGTH) add(SubmitProblem.DescriptionTooLong)
         if (details.summary.length > MAX_SUMMARY_LENGTH) add(SubmitProblem.SummaryTooLong)
@@ -699,7 +710,9 @@ class CreateTabViewModel(
     override fun difficultyUpdated(difficulty: TabDifficulty) = form.update { it.copy(difficulty = difficulty) }
 
     override fun typeUpdated(type: TabType) {
-        if (canChangeType && type in TabType.CREATABLE) form.update { it.copy(type = type) }
+        if (canChangeType && type in TabType.CREATABLE) {
+            form.update { it.copy(type = type, tuning = it.tuning?.takeIf { tuning -> tuning in TabTuning.forType(type) }) }
+        }
     }
 
     override fun capoUpdated(capo: Int) = form.update { it.copy(capo = capo) }
@@ -733,6 +746,7 @@ class CreateTabViewModel(
     }
 
     override fun tuningUpdated(tuning: TabTuning) {
+        if (tuning !in TabTuning.forType(form.value.type)) return
         val request = form.value.tuningRequest
         form.update { it.copy(tuning = tuning, tuningRequest = null) }
         if (request == TuningRequest.InsertTablature) insertTablature()
@@ -931,7 +945,7 @@ class CreateTabViewModel(
             writeEditorContent()
             val stavesBefore = before.content.sections.count { it.kind == EditorSection.Kind.Staff }
             val stavesAfter = content.sections.count { it.kind == EditorSection.Kind.Staff }
-            if (stavesAfter > stavesBefore && form.value.tuning == null) {
+            if (stavesAfter > stavesBefore && form.value.tuning == null && TabTuning.forType(form.value.type).isNotEmpty()) {
                 form.update { if (it.tuningRequest == null) it.copy(tuningRequest = TuningRequest.Tablature) else it }
             }
         }
@@ -1050,9 +1064,13 @@ class CreateTabViewModel(
     }
 
     override fun insertTablature() {
-        // the staff's strings are named after the tuning, so choose that first
-        val tuning = form.value.tuning ?: return form.update { it.copy(tuningRequest = TuningRequest.InsertTablature) }
-        val staff = TabStaff.emptyStaff(TabStaff.stringNames(tuning.strings))
+        // the staff's strings are named after the tuning, so choose that first; drums have none, so their lines are the kit's
+        val lines = if (TabTuning.forType(form.value.type).isEmpty()) {
+            DRUM_LINES
+        } else {
+            (form.value.tuning ?: return form.update { it.copy(tuningRequest = TuningRequest.InsertTablature) }).strings
+        }
+        val staff = TabStaff.emptyStaff(TabStaff.stringNames(lines))
         val (newContent, cursor) = editor.insertStaff(cursorOrEnd().line, staff)
         val firstCell = cursor.copy(column = TabStaff.firstColumn(staff.first()))
         updateEditor { it.withCursorMovedTo(firstCell, newContent).copy(staffAsText = false, fretPadOpen = true) }
@@ -1130,7 +1148,7 @@ class CreateTabViewModel(
                 content = content,
                 version_description = versionDescription,
                 difficulty = current.difficulty.name,
-                tuning = requireNotNull(current.tuning).toString(),
+                tuning = tuningToSend(current),
                 capo = current.capo,
             )
             try {
@@ -1223,7 +1241,7 @@ class CreateTabViewModel(
             content = content,
             version_description = versionDescription,
             difficulty = current.difficulty.name,
-            tuning = requireNotNull(current.tuning).toString(),
+            tuning = tuningToSend(current),
             capo = current.capo,
             // only a suggested fix has a summary, which is for the moderator
             summary = if (editOwn) "" else summary,
@@ -1305,7 +1323,7 @@ class CreateTabViewModel(
             summary = "",
             type = tab.tabType ?: TabType.Chords,
             difficulty = difficultyOf(tab.difficulty),
-            tuning = TabTuning.fromStringOrNull(tab.tuning),
+            tuning = tuningOf(tab.tabType ?: TabType.Chords, tab.tuning),
             capo = tab.capo,
         )
         val asTheFixIs = pendingFix?.let {
@@ -1314,13 +1332,23 @@ class CreateTabViewModel(
                 versionDescription = it.version_description,
                 summary = it.summary,
                 difficulty = difficultyOf(it.difficulty),
-                tuning = TabTuning.fromStringOrNull(it.tuning),
+                tuning = tuningOf(asTheTabIs.type, it.tuning),
                 capo = it.capo,
             )
         }
         form.update { it.copy(original = asTheTabIs.toOriginal(), hasPendingFix = pendingFix != null) }
         fillIn(asTheFixIs ?: asTheTabIs)
     }
+
+    /**
+     * The tuning stored as [notes] on a tab of [type]: kept if it doesn't fit the type, so the review sheet says
+     * so, but never one for drums, which have none (stored tabs say `E A D G B E` when the server gave none)
+     */
+    private fun tuningOf(type: TabType, notes: String): TabTuning? =
+        if (TabTuning.forType(type).isEmpty()) null else TabTuning.fromStringOrNull(notes)
+
+    private fun tuningToSend(current: Form): String =
+        if (TabTuning.forType(current.type).isEmpty()) TabTuning.NO_TUNING else requireNotNull(current.tuning).notes
 
     private fun difficultyOf(name: String) = TabDifficulty.entries.firstOrNull { it != TabDifficulty.NotSet && it.name == name } ?: TabDifficulty.NotSet
 
@@ -1358,13 +1386,14 @@ class CreateTabViewModel(
                 prefillFix(tabs.loadLatest(editTabId))
             } else if (startingContentTabId != null) {
                 val startingTab = tabs.load(startingContentTabId)
+                val type = startingTab.tabType?.takeIf { it in TabType.CREATABLE } ?: TabType.Chords
                 fillIn(
                     baseline.value.copy(
                         content = startingTab.content,
                         versionDescription = startingTab.versionDescription,
                         capo = startingTab.capo,
-                        tuning = TabTuning.fromStringOrNull(startingTab.tuning),
-                        type = startingTab.tabType?.takeIf { it in TabType.CREATABLE } ?: TabType.Chords,
+                        tuning = TabTuning.fromStringOrNull(startingTab.tuning)?.takeIf { it in TabTuning.forType(type) },
+                        type = type,
                     )
                 )
             }
@@ -1594,6 +1623,11 @@ class CreateTabViewModel(
 
         /** How soon a second digit has to follow the first to make a two-digit fret */
         private const val TWO_DIGIT_WINDOW_MS = 1000L
+
+        /**
+         * The lines of a new drum staff, lowest first like a tuning's strings: bass drum, snare, hi-hat, crash
+         */
+        private val DRUM_LINES = listOf("B", "S", "HH", "C")
 
         /** Song names shorter than this aren't searched for */
         private const val MIN_SONG_QUERY_LENGTH = 2

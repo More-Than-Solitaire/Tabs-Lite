@@ -50,6 +50,11 @@ describe('document editor', () => {
     expect(addedStaff(documentEditorState('[tab]Words[/tab]'), state)).toBe(true);
   });
 
+  it('adds a staff of the drum kit’s lines for a drum tab, which has no tuning', () => {
+    const state = insertTablature(documentEditorState('[tab]Words[/tab]'), '');
+    expect(staffText(state, 1).split('\n').map((line) => line.slice(0, 4))).toEqual(['C |-', 'HH|-', 'S |-', 'B |-']);
+  });
+
   it('writes frets with the fret pad, two digits pressed quickly making one fret', () => {
     let state = insertTablature(documentEditorState(''), STANDARD_TUNING);
     const staff = state.content.sections.findIndex((s) => s.kind === 'staff');

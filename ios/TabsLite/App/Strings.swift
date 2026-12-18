@@ -148,6 +148,11 @@ extension TabTuning {
         case .halfStepDown: L.s("tuner_tuning_half_step_down")
         case .doubleDropD: L.s("tuning_double_drop_d")
         case .openC: L.s("tuning_open_c")
+        case .bassStandard, .ukuleleStandard: L.s("tuner_tuning_standard")
+        case .bassDropD: L.s("tuner_tuning_drop_d")
+        case .bassHalfStepDown: L.s("tuner_tuning_half_step_down")
+        case .bassDropC: L.s("tuner_tuning_drop_c")
+        case .ukuleleBaritone: L.s("tuner_tuning_baritone")
         }
     }
 }

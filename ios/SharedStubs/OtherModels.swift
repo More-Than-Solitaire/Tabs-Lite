@@ -157,7 +157,7 @@ public enum CreateTabMode: String, Hashable, Sendable { case newTab, newVersion,
 
 /// `com.gbros.tabslite.ui.create.SubmitProblem`
 public enum SubmitProblem: String, CaseIterable, Hashable, Sendable {
-    case songNotLoaded, noContent, noDifficulty, noTuning, capoOutOfRange, descriptionTooLong, summaryTooLong, nothingChanged, tabNotLoaded, noSong
+    case songNotLoaded, noContent, noDifficulty, noTuning, tuningDoesNotFitType, capoOutOfRange, descriptionTooLong, summaryTooLong, nothingChanged, tabNotLoaded, noSong
 
     /// The Android string resource name describing the problem
     public var messageKey: String {
@@ -166,6 +166,7 @@ public enum SubmitProblem: String, CaseIterable, Hashable, Sendable {
         case .noContent: "problem_no_content"
         case .noDifficulty: "problem_no_difficulty"
         case .noTuning: "problem_no_tuning"
+        case .tuningDoesNotFitType: "problem_tuning_does_not_fit_type"
         case .capoOutOfRange: "problem_capo_out_of_range"
         case .descriptionTooLong: "problem_description_too_long"
         case .summaryTooLong: "problem_summary_too_long"

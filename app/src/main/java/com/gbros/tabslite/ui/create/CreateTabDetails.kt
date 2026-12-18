@@ -77,6 +77,11 @@ fun TabTuning.label(): String = when (this) {
     TabTuning.HalfStepDown -> stringResource(id = R.string.tuner_tuning_half_step_down)
     TabTuning.DoubleDropD -> stringResource(id = R.string.tuning_double_drop_d)
     TabTuning.OpenC -> stringResource(id = R.string.tuning_open_c)
+    TabTuning.BassStandard, TabTuning.UkuleleStandard -> stringResource(id = R.string.tuner_tuning_standard)
+    TabTuning.BassDropD -> stringResource(id = R.string.tuner_tuning_drop_d)
+    TabTuning.BassHalfStepDown -> stringResource(id = R.string.tuner_tuning_half_step_down)
+    TabTuning.BassDropC -> stringResource(id = R.string.tuner_tuning_drop_c)
+    TabTuning.UkuleleBaritone -> stringResource(id = R.string.tuner_tuning_baritone)
 }
 
 /**
@@ -99,6 +104,8 @@ fun TabDetailChips(
     songName: String? = null,
     /** The kind of tab, if it can be changed here; null hides the type chip */
     type: TabType? = null,
+    /** False hides the tuning chip, for drums, which have no tuning */
+    hasTuning: Boolean = true,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -128,7 +135,9 @@ fun TabDetailChips(
             AssistChip(onClick = { onOpen(TabDetail.Type) }, label = { Text(type.label()) })
         }
         DetailChip(label = difficulty.label(), needsAttention = difficulty == TabDifficulty.NotSet, onClick = { onOpen(TabDetail.Difficulty) })
-        DetailChip(label = tuning?.label() ?: stringResource(id = R.string.action_set_tuning), needsAttention = tuning == null, onClick = { onOpen(TabDetail.Tuning) })
+        if (hasTuning) {
+            DetailChip(label = tuning?.label() ?: stringResource(id = R.string.action_set_tuning), needsAttention = tuning == null, onClick = { onOpen(TabDetail.Tuning) })
+        }
         AssistChip(onClick = { onOpen(TabDetail.Capo) }, label = { Text(stringResource(id = R.string.tab_capo, capoText(capo))) })
         AssistChip(
             onClick = { onOpen(TabDetail.Description) },
@@ -176,6 +185,8 @@ fun TabDetailSheet(
     type: TabType,
     difficulty: TabDifficulty,
     tuning: TabTuning?,
+    /** The tunings [type] can have */
+    tunings: List<TabTuning>,
     capo: Int,
     versionDescription: String,
     summary: String,
@@ -217,7 +228,7 @@ fun TabDetailSheet(
                 TabDetail.Tuning -> {
                     SheetTitle(stringResource(id = R.string.label_create_tab_tuning), stringResource(id = R.string.hint_create_tab_tuning))
                     Choices(
-                        options = TabTuning.entries,
+                        options = tunings,
                         selected = tuning,
                         label = { it.label() },
                         supportingText = { it.toString() },

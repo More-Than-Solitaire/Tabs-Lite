@@ -11,6 +11,7 @@ import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabSettings
+import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.OwnTabStatus
@@ -529,7 +530,8 @@ class TabRepository(
                 content = update.content,
                 versionDescription = update.version_description,
                 difficulty = update.difficulty,
-                tuning = update.tuning,
+                // a blank tuning marks a stored tab whose details aren't known (Tab.hasUnknownDetails), as TabRequestType.toTab avoids too
+                tuning = update.tuning.ifBlank { TabTuning.Standard.notes },
                 capo = update.capo,
             )
         )

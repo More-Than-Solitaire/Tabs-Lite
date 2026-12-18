@@ -6059,6 +6059,18 @@
         }
       }
     },
+    "problem_tuning_does_not_fit_type": {
+      "comment": "Listed when reviewing a tab before submitting it, when its tuning is for another instrument than its type (a guitar tuning on a bass tab)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a tuning for this type of tab"
+          }
+        }
+      }
+    },
     "remove_person_check_failed": {
       "comment": "In the dialog that asks before removing someone, when checking for invite links failed",
       "extractionState": "manual",

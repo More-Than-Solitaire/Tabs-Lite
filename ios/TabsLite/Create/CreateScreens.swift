@@ -144,7 +144,7 @@ struct CreateTabContentScreen: View {
             if LaunchArguments.current.sheet == .songPicker && state.canChangeSong { pickingSong = true }
         }
         .sheet(isPresented: Binding(get: { state.askForTuning }, set: { if !$0 { viewModel.tuningSheetClosed() } })) {
-            TuningChoiceSheet(selected: state.tuning) { viewModel.tuningUpdated(tuning: $0) }
+            TuningChoiceSheet(tunings: state.tunings, selected: state.tuning) { viewModel.tuningUpdated(tuning: $0) }
         }
         .sheet(isPresented: $pickingSong) {
             SongPickerSheet(state: state, viewModel: viewModel)
@@ -173,7 +173,7 @@ struct CreateTabContentScreen: View {
         switch problem {
         case .noSong:
             if state.canChangeSong { pickingSong = true }
-        case .noDifficulty, .noTuning, .capoOutOfRange:
+        case .noDifficulty, .noTuning, .tuningDoesNotFitType, .capoOutOfRange:
             withAnimation { detailsExpanded = true }
         case .descriptionTooLong:
             withAnimation { detailsExpanded = true }
@@ -232,9 +232,14 @@ struct CreateTabContentScreen: View {
                 Picker(L.s("label_create_tab_difficulty"), selection: Binding(get: { state.difficulty }, set: { viewModel.difficultyUpdated(difficulty: $0) })) {
                     ForEach(TabDifficulty.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
-                Picker(L.s("label_create_tab_tuning"), selection: Binding(get: { state.tuning }, set: { if let t = $0 { viewModel.tuningUpdated(tuning: t) } })) {
-                    if state.tuning == nil { Text(L.s("action_set_tuning")).tag(TabTuning?.none) }
-                    ForEach(TabTuning.allCases, id: \.self) { Text($0.label).tag(TabTuning?.some($0)) }
+                // drums have no tuning
+                if !state.tunings.isEmpty {
+                    Picker(L.s("label_create_tab_tuning"), selection: Binding(get: { state.tuning }, set: { if let t = $0 { viewModel.tuningUpdated(tuning: t) } })) {
+                        if state.tuning == nil { Text(L.s("action_set_tuning")).tag(TabTuning?.none) }
+                        // a tuning that doesn't fit the type stays listed while it's chosen, so the picker shows it
+                        if let tuning = state.tuning, !state.tunings.contains(tuning) { Text(tuning.label).tag(TabTuning?.some(tuning)) }
+                        ForEach(state.tunings, id: \.self) { Text($0.label).tag(TabTuning?.some($0)) }
+                    }
                 }
                 Stepper(value: Binding(get: { state.capo }, set: { viewModel.capoUpdated(capo: $0) }), in: CreateTabUiState.capoRange) {
                     LabeledContent(L.s("label_create_tab_capo"), value: L.capo(state.capo))
@@ -362,13 +367,14 @@ struct ChordPickerSheet: View {
 
 /// Asked for before inserting tablature, whose staff lines are named after the strings
 private struct TuningChoiceSheet: View {
+    let tunings: [TabTuning]
     let selected: TabTuning?
     let onPick: (TabTuning) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            List(TabTuning.allCases, id: \.self) { tuning in
+            List(tunings, id: \.self) { tuning in
                 Button {
                     onPick(tuning)
                     dismiss()
@@ -513,7 +519,7 @@ private extension SubmitProblem {
     /// Whether the review sheet offers to show where to fix it (`SubmitProblem.detail()` isn't null)
     var canBeFixed: Bool {
         switch self {
-        case .noSong, .noDifficulty, .noTuning, .capoOutOfRange, .descriptionTooLong, .summaryTooLong: true
+        case .noSong, .noDifficulty, .noTuning, .tuningDoesNotFitType, .capoOutOfRange, .descriptionTooLong, .summaryTooLong: true
         case .songNotLoaded, .noContent, .nothingChanged, .tabNotLoaded: false
         }
     }

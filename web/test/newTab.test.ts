@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TUNINGS as CHORD_TUNINGS } from '../src/model/chordInstruments';
 import {
   ALLOWED_TUNINGS,
+  BASS_TUNINGS,
   NEW_TAB_TYPES,
   newArtistDocument,
   newSongDocument,
@@ -11,7 +12,9 @@ import {
   STANDARD_TUNING,
   submitProblems,
   TUNINGS,
+  tuningFits,
   tuningFromString,
+  tuningsForType,
   tuningStrings,
   type NewTabFields,
 } from '../src/model/newTab';
@@ -94,7 +97,8 @@ describe('submitProblems for a new tab', () => {
     expect(problems({ ...fields, difficulty: '' })).toEqual(['noDifficulty']);
     expect(problems({ ...fields, capo: 31 })).toEqual(['capoOutOfRange']);
     expect(problems({ ...fields, capo: 1.5 })).toEqual(['capoOutOfRange']);
-    expect(problems({ ...fields, tuning: 'E A D G' })).toEqual(['noTuning']);
+    expect(problems({ ...fields, tuning: 'E A D G' })).toEqual(['tuningDoesNotFitType']);
+    expect(problems({ ...fields, tuning: 'X' })).toEqual(['noTuning']);
     expect(problems({ ...fields, tuning: '' })).toEqual(['noTuning']);
     expect(problems({ ...fields, versionDescription: 'x'.repeat(10001) })).toEqual(['descriptionTooLong']);
     expect(problems(fields, { songName: '', artistName: 'a' })).toEqual(['songNotLoaded']);
@@ -136,7 +140,7 @@ describe('suggested fixes', () => {
     expect(problems({ ...fix, content: '' })).toEqual(['noContent']);
     expect(problems({ ...fix, difficulty: '' })).toEqual(['noDifficulty']);
     expect(problems({ ...fix, capo: 31 })).toEqual(['capoOutOfRange']);
-    expect(problems({ ...fix, tuning: 'E A D G' })).toEqual(['noTuning']);
+    expect(problems({ ...fix, tuning: 'E A D G' })).toEqual(['tuningDoesNotFitType']);
     expect(problems({ ...fix, summary: 'x'.repeat(501) })).toEqual(['summaryTooLong']);
   });
 });
@@ -146,7 +150,7 @@ describe('tunings', () => {
     for (const t of TUNINGS) expect(ALLOWED_TUNINGS).toContain(t.value);
   });
 
-  // The list in `isTuning()` of the backend's firestore.rules, which refuses any other tuning: change both together.
+  // The list in `guitarTunings()` of the backend's firestore.rules, which refuses any other tuning: change both together.
   it('allows the tunings the Firestore rules do', () => {
     expect(ALLOWED_TUNINGS).toEqual([
       'B E A D F# B',
@@ -184,6 +188,44 @@ describe('tunings', () => {
     expect(tuningFromString('Eb Ab Db Gb Bb Eb')).toBe('Eb Ab Db Gb Bb Eb');
     expect(tuningFromString('C G C G C E')).toBeNull();
     expect(tuningFromString('nonsense')).toBeNull();
+  });
+});
+
+describe('tunings by tab type', () => {
+  const problems = (tuning: string, type: string) => submitProblems({ fields: { ...fields, tuning }, summary: '', song, type });
+
+  // The rules' `bassTunings()`, the bass tunings with chord shapes: change both together.
+  it('offers each type its instrument’s tunings, and drums none', () => {
+    expect(tuningsForType('Chords')).toEqual(TUNINGS);
+    expect(tuningsForType('Tabs')).toEqual(TUNINGS);
+    expect(BASS_TUNINGS.map((t) => t.value).sort()).toEqual(['C G C F', 'D A D G', 'E A D G', 'Eb Ab Db Gb']);
+    expect(BASS_TUNINGS.map((t) => t.value).sort()).toEqual(CHORD_TUNINGS.bass.map((t) => t.notes).sort());
+    expect(tuningsForType('Bass Tabs')).toEqual(BASS_TUNINGS);
+    expect(tuningsForType('Drum Tabs')).toEqual([]);
+  });
+
+  it('only accepts a tuning for the type’s instrument, like tuningFitsType in firestore.rules', () => {
+    expect(tuningFits('Bass Tabs', 'E A D G')).toBe(true);
+    expect(tuningFits('Bass Tabs', STANDARD_TUNING)).toBe(false);
+    expect(tuningFits('Drum Tabs', '')).toBe(true);
+    expect(tuningFits('Drum Tabs', STANDARD_TUNING)).toBe(false);
+    expect(tuningFits('Ukulele Chords', 'G C E A')).toBe(true);
+    expect(problems('E A D G', 'Bass Tabs')).toEqual([]);
+    expect(problems(STANDARD_TUNING, 'Bass Tabs')).toEqual(['tuningDoesNotFitType']);
+    expect(problems('', 'Bass Tabs')).toEqual(['noTuning']);
+    expect(problems('', 'Drum Tabs')).toEqual([]);
+  });
+
+  it('sends no tuning for drums', () => {
+    expect(newTabDocument('t1', song, { ...fields, tuning: STANDARD_TUNING }, 1, 'u1', false, 'Drum Tabs').tuning).toBe('');
+    expect(newTabDocument('t1', song, { ...fields, tuning: 'E A D G' }, 1, 'u1', false, 'Bass Tabs').tuning).toBe('E A D G');
+  });
+
+  it('reads a stored tuning for the tab’s type', () => {
+    expect(tuningFromString('E A D G', 'Bass Tabs')).toBe('E A D G');
+    expect(tuningFromString('E A D G B E', 'Drum Tabs')).toBe('');
+    expect(tuningFromString('G C E A', 'Ukulele Chords')).toBe('G C E A');
+    expect(tuningFits('Chords', tuningFromString('G C E A', 'Chords') ?? '')).toBe(false);
   });
 });
 

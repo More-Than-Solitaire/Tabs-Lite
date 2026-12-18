@@ -529,7 +529,7 @@ class CreateTest {
         assertEquals(TabType.Bass, bass.state.shown().type)
         bass.typeContent("[tab]G|-----|\nD|--2--|\nA|-----|\nE|-----|[/tab]")
         bass.difficultyUpdated(TabDifficulty.novice)
-        bass.tuningUpdated(TabTuning.Standard)
+        bass.tuningUpdated(TabTuning.BassStandard)
         bass.submitTab()
         assertEquals(LoadingState.Success, bass.state.shown().submissionStatus)
         assertEquals("Bass Tabs", backend.tabsOf("Wonderwall").last().type)
@@ -555,5 +555,102 @@ class CreateTest {
         val shown = fix.state.shown()
         assertEquals(TabType.Tabs, shown.type)
         assertFalse(shown.canChangeType)
+    }
+
+    @Test
+    fun eachTypeOffersOnlyItsInstrumentsTunings() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        screen.typeContent("[tab]G|-----|\nD|--2--|\nA|-----|\nE|-----|[/tab]")
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.DropD)
+        assertEquals(TabTuning.forType(TabType.Chords), screen.state.shown().tunings)
+
+        // switching to bass drops the guitar tuning, and a guitar tuning can't be chosen for it
+        screen.typeUpdated(TabType.Bass)
+        screen.tuningUpdated(TabTuning.Standard)
+        var shown = screen.state.shown()
+        assertNull(shown.tuning)
+        assertTrue(TabTuning.BassStandard in shown.tunings)
+        assertFalse(TabTuning.Standard in shown.tunings)
+        assertTrue(SubmitProblem.NoTuning in shown.problems)
+
+        screen.tuningUpdated(TabTuning.BassDropD)
+        screen.typeUpdated(TabType.Tabs)
+        assertNull(screen.state.shown().tuning)
+        screen.typeUpdated(TabType.Bass)
+        screen.tuningUpdated(TabTuning.BassDropD)
+        screen.submitTab()
+        shown = screen.state.shown()
+        assertEquals(LoadingState.Success, shown.submissionStatus)
+        val sent = backend.tabsOf("Wonderwall").last()
+        assertEquals("Bass Tabs", sent.type)
+        assertEquals("D A D G", sent.tuning)
+    }
+
+    @Test
+    fun drumTabsHaveNoTuning() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        screen.tuningUpdated(TabTuning.Standard)
+        screen.typeUpdated(TabType.Drums)
+        screen.difficultyUpdated(TabDifficulty.novice)
+        var shown = screen.state.shown()
+        assertNull(shown.tuning)
+        assertTrue(shown.tunings.isEmpty())
+
+        // tablature for drums doesn't wait for a tuning: its lines are the kit's
+        screen.insertTablature()
+        shown = screen.state.shown()
+        assertFalse(shown.askForTuning)
+        assertTrue(shown.content.contains("HH|"))
+        assertFalse(SubmitProblem.NoTuning in shown.problems)
+
+        screen.submitTab()
+        assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
+        assertEquals("Drum Tabs", backend.tabsOf("Wonderwall").last().type)
+    }
+
+    @Test
+    fun aFixOffersTheTabTypesTuningsAndFlagsOneThatDoesNotFit() = app.scenario {
+        signIn("alice")
+        val bass = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Bass Tabs", tuning = "E A D G")
+        val fix = newSuggestFix(bass.songId, bass.tabId)
+        var shown = fix.state.shown()
+        assertEquals(TabTuning.BassStandard, shown.tuning)
+        assertEquals(TabTuning.forType(TabType.Bass), shown.tunings)
+        fix.tuningUpdated(TabTuning.BassDropD)
+        assertEquals(emptyList<SubmitProblem>(), fix.state.shown().problems)
+        fix.submitTab()
+        assertEquals(LoadingState.Success, fix.state.shown().submissionStatus)
+        assertEquals("D A D G", backend.editsOf(bass.tabId).values.single().tuning)
+
+        val mismatched = backend.addTab(songName = "Live Forever", artistName = "Oasis", type = "Bass Tabs", tuning = "D A D G B E")
+        val mismatchedFix = newSuggestFix(mismatched.songId, mismatched.tabId)
+        shown = mismatchedFix.state.shown()
+        assertEquals(TabTuning.DropD, shown.tuning)
+        assertTrue(SubmitProblem.TuningDoesNotFitType in shown.problems)
+        mismatchedFix.tuningUpdated(TabTuning.BassDropD)
+        assertFalse(SubmitProblem.TuningDoesNotFitType in mismatchedFix.state.shown().problems)
+
+        // a fix to a drum tab sends no tuning
+        val drums = backend.addTab(songName = "Supersonic", artistName = "Oasis", type = "Drum Tabs")
+        val drumFix = newSuggestFix(drums.songId, drums.tabId)
+        assertNull(drumFix.state.shown().tuning)
+        drumFix.typeContent("[tab]HH|x-x-x-x-|\nS |----o---|[/tab]")
+        assertEquals(emptyList<SubmitProblem>(), drumFix.state.shown().problems)
+        drumFix.submitTab()
+        assertEquals(LoadingState.Success, drumFix.state.shown().submissionStatus)
+        assertEquals("", backend.editsOf(drums.tabId).values.single().tuning)
+    }
+
+    @Test
+    fun aNewVersionKeepsOnlyATuningThatFitsItsType() = app.scenario {
+        val ukulele = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Ukulele Chords", tuning = "G C E A")
+        val bass = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Bass Tabs", tuning = "D A D G")
+        assertNull(newCreateTab(ukulele.songId, startingTabId = ukulele.tabId).state.shown().tuning)
+        assertEquals(TabTuning.BassDropD, newCreateTab(bass.songId, startingTabId = bass.tabId).state.shown().tuning)
     }
 }
