@@ -12,16 +12,26 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+/** Tests of how [UltimateGuitarApi] gets and refreshes its API key */
 class UltimateGuitarApiKeyTest {
+    /** The real [UltimateGuitarApi.http], put back after each test */
     private val originalHttp = UltimateGuitarApi.http
+    /** Guards the fake server's counters and lists against concurrent requests */
     private val lock = Mutex()
+    /** The time the fake server's `/common/hello` answers with, in epoch seconds */
     private var serverEpochSeconds = 0L
+    /** How many `/common/hello` requests the fake server has had */
     private var helloCalls = 0
+    /** How many requests have arrived with [staleKey] */
     private var staleArrivals = 0
+    /** The key the fake server refuses with status 498, or null to accept every key */
     private var staleKey: String? = null
+    /** The API key of each request other than `/common/hello`, in order */
     private val keysSent = mutableListOf<String>()
+    /** Completes once two requests with [staleKey] have arrived, releasing their refusals */
     private val bothRefused = CompletableDeferred<Unit>()
 
+    /** Forgets the API key and puts the fake server in place of [UltimateGuitarApi.http] */
     @BeforeTest
     fun setUp() {
         UltimateGuitarApi.forgetApiKeyForTesting()
@@ -44,6 +54,7 @@ class UltimateGuitarApiKeyTest {
         }
     }
 
+    /** Puts back the real [UltimateGuitarApi.http] and forgets the API key the fake server gave */
     @AfterTest
     fun tearDown() {
         UltimateGuitarApi.http = originalHttp

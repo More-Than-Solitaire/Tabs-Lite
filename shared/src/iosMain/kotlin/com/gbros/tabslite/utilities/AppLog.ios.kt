@@ -2,9 +2,6 @@ package com.gbros.tabslite.utilities
 
 import platform.Foundation.NSLog
 
-/**
- * Writes to the unified log (visible in Xcode and Console.app) through NSLog
- */
 actual object AppLog {
     actual fun v(tag: String, message: String, throwable: Throwable?) = log("V", tag, message, throwable)
 
@@ -16,10 +13,10 @@ actual object AppLog {
 
     actual fun e(tag: String, message: String, throwable: Throwable?) = log("E", tag, message, throwable)
 
+    /** Writes [message], and [throwable]'s stack trace if given, to NSLog as `level/tag: message` */
     private fun log(level: String, tag: String, message: String, throwable: Throwable?) {
         val text = if (throwable == null) message else "$message\n${throwable.stackTraceToString()}"
-        // one format string with no arguments (passing Kotlin strings through NSLog's varargs crashes),
-        // so any % in the text is escaped
+        // passing Kotlin strings through NSLog's varargs crashes, so it's one format string with % escaped
         NSLog("$level/$tag: $text".replace("%", "%%"))
     }
 }

@@ -7,7 +7,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/** Tests of [BridgedProPurchases] */
 class BridgedProPurchasesTest {
+    /** A [StoreBridge] that keeps the listener it was started with and the last account token a purchase was made with */
     private val store = object : StoreBridge {
         var listener: StoreListener? = null
         var accountToken: String? = null
@@ -21,6 +23,7 @@ class BridgedProPurchasesTest {
             return true
         }
     }
+    /** The [BridgedProPurchases] under test, over [store] */
     private val purchases = BridgedProPurchases(store)
 
     @Test

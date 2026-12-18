@@ -10,9 +10,14 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,9 +29,10 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.viewFile
 
 /**
- * Shows [message] (if any) as a snackbar at the bottom of the screen, styled as an error, with an X
- * to close it, if [UserMessage.isError].
+ * Shows [message] (if any) as a snackbar at the bottom of the screen, styled as an error if
+ * [UserMessage.isError], with an X to close it.
  * If it has a [UserMessage.file], a View button opens it in another app.
+ * Swiping it sideways dismisses it early too.
  * Calls [onMessageShown] once the snackbar has been dismissed, so the caller can clear the message.
  *
  * Place this as an overlay on top of the screen content; it fills the available space and aligns the snackbar itself.
@@ -50,8 +56,9 @@ fun UserMessageSnackbarHost(
                 message = text,
                 actionLabel = if (file != null) resources.getString(R.string.generic_action_view) else null,
                 duration = if (file != null) SnackbarDuration.Long else SnackbarDuration.Short,
-                // an error can be closed before it times out, e.g. that the microphone couldn't be used
-                withDismissAction = message.isError,
+                // can be closed before it times out, e.g. an error that the microphone couldn't be used, or one
+                // over a button such as the tab's autoscroll button
+                withDismissAction = true,
             )
             if (file != null && result == SnackbarResult.ActionPerformed && !context.viewFile(file.document, file.mimeType)) {
                 snackbarHostState.showSnackbar(resources.getString(R.string.message_no_app_for_file))
@@ -67,18 +74,33 @@ fun UserMessageSnackbarHost(
         contentAlignment = Alignment.BottomCenter,
     ) {
         SnackbarHost(hostState = snackbarHostState) { data ->
-            if (message?.isError == true) {
-                Snackbar(
-                    snackbarData = data,
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    // the X, which is otherwise light, for a dark snackbar
-                    dismissActionContentColor = MaterialTheme.colorScheme.onErrorContainer,
-                )
-            } else {
-                Snackbar(snackbarData = data)
+            SwipeToDismissSnackbar(data) {
+                if (message?.isError == true) {
+                    Snackbar(
+                        snackbarData = data,
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        // the X, which is otherwise light, for a dark snackbar
+                        dismissActionContentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                } else {
+                    Snackbar(snackbarData = data)
+                }
             }
         }
+    }
+}
+
+/** Dismisses [data] when the snackbar is swiped away in either direction */
+@Composable
+private fun SwipeToDismissSnackbar(data: SnackbarData, snackbar: @Composable () -> Unit) {
+    // a new state for each snackbar, so the next one doesn't start swiped away
+    key(data) {
+        val state = rememberSwipeToDismissBoxState()
+        LaunchedEffect(state.currentValue) {
+            if (state.currentValue != SwipeToDismissBoxValue.Settled) data.dismiss()
+        }
+        SwipeToDismissBox(state = state, backgroundContent = { }) { snackbar() }
     }
 }
 

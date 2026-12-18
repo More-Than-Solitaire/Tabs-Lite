@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.chord.ChordMarker
@@ -122,6 +123,9 @@ private fun InfoTooltipButton(text: String) {
     }
 }
 
+/** The height of a chord diagram where there's room for it, as in the chord sheet */
+internal val DEFAULT_DIAGRAM_HEIGHT = 240.dp
+
 /**
  * Pager of piano keyboard diagrams for one chord: root position first, then its inversions
  */
@@ -132,13 +136,14 @@ fun PianoChordPager(
     useFlats: Boolean,
     modifier: Modifier = Modifier,
     notation: ChordNotation = ChordNotation.English,
+    diagramHeight: Dp = DEFAULT_DIAGRAM_HEIGHT,
 ) {
     TitledChordPager(title = title, pageCount = voicings.size, modifier = modifier) { page ->
         val voicing = voicings[page]
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(240.dp)
+                .height(diagramHeight)
                 .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -179,13 +184,14 @@ fun ChordPager(
     chordVariations: List<ChordVariation>,
     info: String? = null,
     note: String? = null,
+    diagramHeight: Dp = DEFAULT_DIAGRAM_HEIGHT,
 ) {
     TitledChordPager(title = title, pageCount = chordVariations.size, modifier = modifier, info = info, note = note) { page ->
         ChordDiagram(
             variation = chordVariations[page],
             modifier = Modifier
                 .fillMaxWidth()
-                .height(240.dp),
+                .height(diagramHeight),
         )
     }
 }

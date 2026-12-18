@@ -99,13 +99,18 @@ export const NEW_TAB_KINDS = [
   { value: 'otherTabs', type: 'Tabs', label: 'Other tabs', instrument: 'Other' },
 ] as const;
 
+/** One of `NEW_TAB_KINDS`' values */
 export type NewTabKind = (typeof NEW_TAB_KINDS)[number]['value'];
+/** A type a new tab can be stored as */
 export type NewTabType = (typeof NEW_TAB_KINDS)[number]['type'];
 
+/** What a new tab starts as */
 export const DEFAULT_TAB_KIND: NewTabKind = 'chords';
 
+/** The `NEW_TAB_KINDS` entry of `kind` */
 const kindInfo = (kind: NewTabKind) => NEW_TAB_KINDS.find((k) => k.value === kind) ?? NEW_TAB_KINDS[0];
 
+/** Whether `kind` is tablature, for which the picker also asks the instrument */
 export const isTabsKind = (kind: NewTabKind): boolean => kind !== 'chords';
 
 /** The type a tab of this kind is stored as */

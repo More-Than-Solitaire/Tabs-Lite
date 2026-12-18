@@ -11,11 +11,15 @@ import kotlin.test.assertTrue
 import kotlin.test.Test
 import kotlin.math.pow
 
+/** Tests of [PitchTracker] */
 class PitchTrackerTest {
+    /** The MIDI notes of the strings in standard guitar tuning */
     private val guitar = TuningPresets.GUITAR_STANDARD.strings
 
+    /** A [PitchDetector] result at [hz] with high clarity (0.97) */
     private fun result(hz: Double) = PitchDetector.Result(hz = hz, clarity = 0.97, rms = 0.1)
 
+    /** The frequency [cents] away from MIDI note [midi], in Hz */
     private fun hzAt(midi: Int, cents: Double) = Note.frequency(midi) * 2.0.pow(cents / 1200)
 
     @Test
@@ -41,19 +45,13 @@ class PitchTrackerTest {
         }
     }
 
-    /**
-     * Play [midi] at [cents] off for [durationMs] from [startMs], one frame every 40 ms
-     *
-     * @return The readings, in order
-     */
+    /** Plays [midi], [cents] off, for [durationMs] from [startMs], one frame every 40 ms, returning the readings in order */
     private fun PitchTracker.play(midi: Int, startMs: Long, durationMs: Long = 1000, cents: Double = 0.0): List<TunerReading> =
         (startMs until startMs + durationMs step 40).mapNotNull { process(result(hzAt(midi, cents)), it) }
 
     /**
-     * Pluck each string of [tuning] in turn in Auto mode, letting it ring in tune and then fall
-     * silent, as the tuner screen sees it
-     *
-     * @return The strings the screen marks tuned (those with an in-tune reading)
+     * Plucks each string of [tuning] in turn in Auto mode, letting it ring in tune and then fall silent;
+     * returns the indexes of the strings that got an in-tune reading
      */
     private fun tuneEveryStringInAutoMode(tuning: List<Int>): Set<Int> {
         val tracker = PitchTracker().apply { strings = tuning; mode = TunerMode.Auto }
@@ -109,7 +107,6 @@ class PitchTrackerTest {
     fun secondStringOfUnisonPairIsPickedUpOnceFirstIsTuned() {
         val twelveString = TuningPresets.all.first { it.id == "guitar12_standard" }.strings
         val tracker = PitchTracker().apply { strings = twelveString; mode = TunerMode.Auto }
-        // the first B3 string, in tune
         val first = tracker.play(59, 0)
         assertTrue(first.all { it.stringIndex == 8 })
         assertTrue(first.last().inTune)
@@ -120,7 +117,6 @@ class PitchTrackerTest {
         assertEquals(9, second.last().stringIndex)
         assertTrue(second.filter { it.stringIndex == 9 }.none { it.inTune })
         assertEquals(setOf(8), tracker.tunedStrings)
-        // tuned up to pitch
         assertTrue(tracker.play(59, 2000, durationMs = 1500).last().let { it.inTune && it.stringIndex == 9 })
         assertEquals(setOf(8, 9), tracker.tunedStrings)
     }
@@ -129,7 +125,6 @@ class PitchTrackerTest {
     fun ringingStringDoesNotMarkItsUnisonPartnerTuned() {
         val twelveString = TuningPresets.all.first { it.id == "guitar12_standard" }.strings
         val tracker = PitchTracker().apply { strings = twelveString; mode = TunerMode.Auto }
-        // one E4 string held in tune: only that string is tuned
         val held = tracker.play(64, 0, durationMs = 2000)
         assertTrue(held.all { it.stringIndex == 10 })
         assertTrue(held.last().inTune)

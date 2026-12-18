@@ -4,17 +4,14 @@ import com.gbros.tabslite.data.playlist.Playlist
 import kotlin.time.Clock
 
 /**
- * The rows every install needs: the Favorites and Popular playlists. Inserted on every launch;
- * rows that already exist are left alone. (Settings need no rows: a missing one means its default,
- * see [Settings].)
+ * Inserted on every launch; rows that already exist are left alone. Settings need no rows: a missing
+ * one means its default.
  */
 object DefaultData {
-    /** The title Favorites is stored and backed up with (screens show their own, translated) */
+    /** Screens show their own, translated */
     const val FAVORITES_TITLE = "Favorites"
 
-    /**
-     * Create the Favorites and Popular playlists if they don't exist
-     */
+    /** Creates the Favorites and Popular playlists if they don't exist */
     suspend fun insert(dataAccess: DataAccess) {
         dataAccess.insert(Playlist(
             playlistId = Playlist.TOP_TABS_PLAYLIST_ID,

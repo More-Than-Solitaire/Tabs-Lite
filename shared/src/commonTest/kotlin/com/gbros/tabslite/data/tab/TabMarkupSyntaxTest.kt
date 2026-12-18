@@ -8,7 +8,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
+/** Tests of [TabMarkupSyntax] */
 class TabMarkupSyntaxTest {
+    /** The text, in-tab flag and blank-line-before flag of each segment [TabMarkupSyntax] finds in [content] */
     private fun segments(content: String) = TabMarkupSyntax.segments(content).map { Triple(it.text, it.inTab, it.blankLineBefore) }
 
     @Test

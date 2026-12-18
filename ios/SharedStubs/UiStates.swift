@@ -484,6 +484,7 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var type: TabType = .chords
     /// What the user picked a new tab or version to be, when `canChangeType`
     public var kind: NewTabKind = .chords
+    /// Whether `kind` can be changed: a new tab or version, not a fix or a change to the user's own tab
     public var canChangeType = false
     public var difficulty: TabDifficulty = .notSet
     public var tuning: TabTuning? = nil

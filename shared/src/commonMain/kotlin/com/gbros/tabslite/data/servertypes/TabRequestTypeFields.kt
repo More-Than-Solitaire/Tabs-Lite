@@ -1,19 +1,12 @@
 package com.gbros.tabslite.data.servertypes
 
 /**
- * Converts [TabRequestType] and its chord types to and from the fields of their Firestore documents
- * (`tabs/{id}` and `chordVariations/{instrument}/{tuning}/{chord}`), as plain maps, so the types
- * themselves don't depend on Firestore. Reads behave like Firestore's own object mapping did: a
- * missing field keeps its default, unknown fields are ignored, numbers convert between integer and
- * floating point types, and a field of the wrong type throws.
+ * Plain maps, so the types don't depend on Firestore. On reads a missing field keeps its default,
+ * unknown fields are ignored, numbers convert between integer and floating point, and a wrong type throws.
  */
 object TabRequestTypeFields {
 
-    /**
-     * The fields to write for a new tab: every property, under its own name. [TabRequestType.readers]
-     * and [TabRequestType.shared_via] are left out while they're empty, since the rules only allow
-     * them on private tabs.
-     */
+    /** [TabRequestType.readers] and [TabRequestType.shared_via] are left out while empty, since the rules refuse them empty on a new tab. */
     fun toFields(tab: TabRequestType): Map<String, Any?> = with(tab) {
         val sharing = buildMap {
             if (readers.isNotEmpty()) put("readers", readers)
@@ -49,11 +42,7 @@ object TabRequestTypeFields {
         )
     }
 
-    /**
-     * Read a tab document
-     *
-     * @throws IllegalArgumentException if a field has the wrong type
-     */
+    /** @throws IllegalArgumentException if a field has the wrong type */
     fun tab(fields: Map<String, Any?>): TabRequestType {
         val default = TabRequestType()
         val read = Reader(fields)
@@ -93,11 +82,7 @@ object TabRequestTypeFields {
         )
     }
 
-    /**
-     * Read a chord's fingerings document
-     *
-     * @throws IllegalArgumentException if a field has the wrong type
-     */
+    /** @throws IllegalArgumentException if a field has the wrong type */
     fun chord(fields: Map<String, Any?>): TabRequestType.ChordInfo {
         val read = Reader(fields)
         return TabRequestType.ChordInfo(
@@ -106,6 +91,7 @@ object TabRequestTypeFields {
         )
     }
 
+    /** Reads one fingering from a chord document's `variations` list */
     private fun variation(read: Reader): TabRequestType.ChordInfo.VarInfo = TabRequestType.ChordInfo.VarInfo(
         id = read.string("id", ""),
         listCapos = read.list("listCapos")?.map { item ->
@@ -124,54 +110,64 @@ object TabRequestTypeFields {
         fret = read.int("fret", 0),
     )
 
+    /** [value] as a map; throws [IllegalArgumentException] naming the field [name] if it isn't one */
     private fun asMap(value: Any?, name: String): Map<*, *> =
         value as? Map<*, *> ?: throw IllegalArgumentException("Expected a map in '$name', got ${value?.let { it::class.simpleName }}")
 
-    /**
-     * Reads typed values from document fields; a missing or null field gives the default
-     */
+    /** Reads typed values from document fields; each throws [IllegalArgumentException] if a field has the wrong type */
     private class Reader(private val fields: Map<*, *>) {
+        /** The text field [name], or [default] if it's missing or null */
         fun string(name: String, default: String): String = stringOrNull(name) ?: default
 
+        /** The text field [name], or null if it's missing or null */
         fun stringOrNull(name: String): String? = when (val value = fields[name]) {
             null -> null
             is String -> value
             else -> throw wrongType(name, value, "String")
         }
 
+        /** The boolean field [name], or [default] if it's missing or null */
         fun boolean(name: String, default: Boolean): Boolean = when (val value = fields[name]) {
             null -> default
             is Boolean -> value
             else -> throw wrongType(name, value, "Boolean")
         }
 
+        /** The number field [name] as an Int, or [default] if it's missing or null; a fraction is truncated */
         fun int(name: String, default: Int): Int = fields[name]?.let { toInt(name, it) } ?: default
 
+        /** The number field [name] as a Long, or [default] if it's missing or null */
         fun long(name: String, default: Long): Long = when (val value = fields[name]) {
             null -> default
             is Number -> value.toLong()
             else -> throw wrongType(name, value, "Long")
         }
 
+        /** The number field [name] as a Double, or [default] if it's missing or null */
         fun double(name: String, default: Double): Double = when (val value = fields[name]) {
             null -> default
             is Number -> value.toDouble()
             else -> throw wrongType(name, value, "Double")
         }
 
+        /** The map field [name], or null if it's missing or null */
         fun map(name: String): Map<*, *>? = fields[name]?.let { asMap(it, name) }
 
+        /** The list field [name], or null if it's missing or null */
         fun list(name: String): List<*>? = when (val value = fields[name]) {
             null -> null
             is List<*> -> value
             else -> throw wrongType(name, value, "List")
         }
 
+        /** The list of text [name], or empty if it's missing or null */
         fun stringList(name: String): List<String> =
             list(name)?.map { item -> item as? String ?: throw wrongType(name, item, "String") } ?: emptyList()
 
+        /** The list of numbers [name] as Ints, or empty if it's missing or null */
         fun intList(name: String): List<Int> = list(name)?.map { item -> toInt(name, item ?: throw wrongType(name, null, "Int")) } ?: emptyList()
 
+        /** [value] as an Int; throws if it isn't a number or is out of an Int's range */
         private fun toInt(name: String, value: Any): Int {
             if (value !is Number) throw wrongType(name, value, "Int")
             val asDouble = value.toDouble()
@@ -179,6 +175,7 @@ object TabRequestTypeFields {
             return value.toInt()
         }
 
+        /** The exception for field [name] holding [value] instead of an [expected] type */
         private fun wrongType(name: String, value: Any?, expected: String) =
             IllegalArgumentException("Expected $expected in '$name', got ${value?.let { it::class.simpleName }}")
     }

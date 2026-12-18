@@ -15,27 +15,23 @@ import kotlin.math.roundToInt
 import kotlin.time.Clock
 
 /**
- * Reports, at most once a day, that the app was used, with the user's settings, and once a month
- * how many playlists and tabs they keep (see [UsageMetrics.appActive]). Only counts and setting
- * values are sent, never names, descriptions or IDs.
- *
- * Days and months are in UTC, the same as Sentry's, so a month's count of `app.active` with
- * `period:month` is the number of installs that used the app that month.
+ * Only counts and setting values are sent, never names, descriptions or IDs. Days and months are in
+ * UTC, the same as Sentry's, so a month's count of `app.active` with `period:month` is the installs that used the app.
  */
 class UsageReporter(
+    /** Returns the DAO the last report day is kept in and the library is read from */
     private val dataAccess: () -> DataAccess,
+    /** The settings sent with each `app.active` report */
     private val settings: SettingsRepository,
-    /**
-     * Whether someone is signed in, and whether they have Tabs Lite Pro
-     */
+    /** Whether someone is signed in, and whether they have Tabs Lite Pro */
     private val accountState: () -> Pair<Boolean, Boolean>,
+    /** Today's date in UTC */
     private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.UTC) },
 ) {
+    /** Keeps two reports from running at once */
     private val mutex = Mutex()
 
-    /**
-     * Report that the app is being used, unless it was already reported today
-     */
+    /** Reports that the app was used, unless it already was today; the first report of a month also reports the library */
     suspend fun reportIfDue() = mutex.withLock {
         try {
             val day = today()
@@ -57,6 +53,7 @@ class UsageReporter(
         }
     }
 
+    /** Reports how many playlists and tabs are kept, and the size of each playlist (at most [MAX_REPORTED_PLAYLISTS]) */
     private suspend fun reportLibrary() {
         val playlists = dataAccess().getPlaylistSizes()
         val userPlaylists = playlists.filter { !it.isFavorites }
@@ -73,10 +70,7 @@ class UsageReporter(
         AppLog.d(TAG, "Reported monthly usage for ${playlists.size} playlists")
     }
 
-    /**
-     * The account state and the settings, as metric attributes. Each has few values, so the share
-     * of users on each can be counted.
-     */
+    /** Each has few values, so the share of users on each can be counted */
     internal fun attributes(settings: Settings): Map<String, Any> {
         val (signedIn, pro) = accountState()
         return mapOf(
@@ -109,10 +103,13 @@ class UsageReporter(
         )
     }
 
+    /** This rounded to the nearest multiple of [step], to two decimal places */
     private fun Float.roundToStep(step: Float): Double = ((this / step).roundToInt() * step * 100).roundToInt() / 100.0
 
     private companion object {
+        /** The most playlists whose sizes are reported, Favorites first */
         const val MAX_REPORTED_PLAYLISTS = 100
+        /** The highest number of custom tunings reported; more are reported as this */
         const val MAX_REPORTED_COUNT = 10
     }
 }

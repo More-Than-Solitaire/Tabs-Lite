@@ -7,9 +7,10 @@ import com.gbros.tabslite.ui.common.UserMessage
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
+/** Tests of the messages a playlist import shows ([nothingImportedMessage] and [toUserMessage]) */
 class PlaylistImportMessagesTest {
 
-    /** The parts of a message the user sees */
+    /** This message's text, format arguments and whether it's an error */
     private fun UserMessage.shown() = Triple(message, formatArgs, isError)
 
     @Test

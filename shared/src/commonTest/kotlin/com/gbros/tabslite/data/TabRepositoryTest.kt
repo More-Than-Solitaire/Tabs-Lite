@@ -3,6 +3,7 @@ package com.gbros.tabslite.data
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
+/** Tests of [TabRepository]'s search suggestion helpers */
 class TabRepositoryTest {
     @Test
     fun suggestionsAreStoredByTheFirstFiveCharacters() {

@@ -4,10 +4,13 @@ import kotlin.test.assertEquals
 import kotlin.test.fail
 import kotlin.test.Test
 
+/** Tests of [PlaylistEntry.sortLinkedList] */
 class PlaylistEntryTest {
+    /** Entry [id] of playlist 1, for tab `tab<id>`, linked to [prev] and [next] */
     private fun entry(id: Int, prev: Int?, next: Int?) =
         PlaylistEntry(entryId = id, playlistId = 1, tabId = "tab$id", nextEntryId = next, prevEntryId = prev, dateAdded = 0, transpose = 0)
 
+    /** The entry IDs in the [BrokenLinkedListException] sorting [entries] throws; fails the test if it doesn't throw */
     private fun brokenOrder(entries: List<PlaylistEntry>): List<Int> {
         try {
             PlaylistEntry.sortLinkedList(entries)

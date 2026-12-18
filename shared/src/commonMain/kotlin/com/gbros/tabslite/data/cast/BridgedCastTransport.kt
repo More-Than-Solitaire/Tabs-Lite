@@ -15,39 +15,38 @@ interface CastBridgeListener {
     /** A session started, or one whose link dropped has it back */
     fun onConnected(tvName: String)
 
-    /** The link dropped, and the SDK is trying to get it back */
+    /** The session with [tvName] was suspended and may come back */
     fun onReconnecting(tvName: String)
 
+    /** A session failed to start; [message] describes the error */
     fun onFailed(message: String)
 
+    /** The session ended */
     fun onDisconnected()
 
-    /** Text from the TV, on [CastProtocol.NAMESPACE] */
+    /** On [CastProtocol.NAMESPACE] */
     fun onMessage(text: String)
 }
 
-/**
- * Google Cast through the platform's SDK, for the iOS app (`ios/TabsLite/Platform/GoogleCast.swift`).
- * The SDK's own button lists the TVs and starts the session.
- */
+/** For the iOS app (`ios/TabsLite/Platform/GoogleCast.swift`). The SDK's own button lists the TVs and starts the session. */
 interface CastBridge {
     /** Report to [listener] from now on, for as long as the app runs */
     fun start(listener: CastBridgeListener)
 
-    /** Send [message] to the TV on [CastProtocol.NAMESPACE] */
+    /** On [CastProtocol.NAMESPACE] */
     fun send(message: String)
 
-    /** End the session, and close the TV app if [stopTvApp] */
+    /** Ends the session, and closes the TV app if [stopTvApp] */
     fun disconnect(stopTvApp: Boolean)
 }
 
-/**
- * [CastTransport] over a [CastBridge], as Android's `GoogleCastTransport` is over the Android SDK
- */
+/** [CastTransport] over a [CastBridge] */
 class BridgedCastTransport(private val bridge: CastBridge) : CastTransport {
+    /** Backs [connection], set from the bridge's listener */
     private val _connection = MutableStateFlow<CastConnection>(CastConnection.Disconnected)
     override val connection: StateFlow<CastConnection> = _connection.asStateFlow()
 
+    /** Backs [incoming] */
     private val _incoming = MutableSharedFlow<String>(extraBufferCapacity = 64)
     override val incoming: Flow<String> = _incoming.asSharedFlow()
 

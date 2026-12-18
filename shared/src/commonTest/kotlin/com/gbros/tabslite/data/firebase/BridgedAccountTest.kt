@@ -18,10 +18,9 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * The iOS account and sync services make the calls the Android app's Firebase classes do
- */
+/** Tests of the bridged account services ([BridgedAccountAuth], [BridgedEntitlementSource] and the like) over fake bridges */
 class BridgedAccountTest {
+    /** The fake Firestore the services under test use */
     private val firestore = FakeFirestoreBridge()
 
     @Test
@@ -135,8 +134,11 @@ class BridgedAccountTest {
     }
 }
 
+/** An [AuthBridge] that records each sign-in call and finishes it with [error], or successfully if that's null */
 private class FakeAuthBridge(private val error: FirebaseBridgeError? = null) : AuthBridge {
+    /** The listener [listen] was given, null until then */
     var listener: AuthStateListener? = null
+    /** Each sign-in call made, as a short description, in order */
     val calls = mutableListOf<String>()
 
     override fun signedInUser(): AccountUser? = null
@@ -145,6 +147,7 @@ private class FakeAuthBridge(private val error: FirebaseBridgeError? = null) : A
         this.listener = listener
     }
 
+    /** Records [call] and finishes [callback] with [error], or as done if there's none */
     private fun finish(call: String, callback: AuthCallback) {
         calls += call
         error?.let { callback.onError(it) } ?: callback.onDone()

@@ -169,6 +169,7 @@ public enum NewTabKind: String, CaseIterable, Hashable, Sendable {
         }
     }
 
+    /// Whether it's tablature, for which the form also asks the instrument
     public var isTabs: Bool { self != .chords }
 
     /// `NewTabKind.of`

@@ -3,6 +3,7 @@ package com.gbros.tabslite.audio
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** Tests of [SlidingWindows] */
 class SlidingWindowsTest {
     @Test
     fun windowsOverlapByTheHopWhateverTheChunkSizes() {

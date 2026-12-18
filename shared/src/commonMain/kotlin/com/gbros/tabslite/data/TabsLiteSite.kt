@@ -1,7 +1,4 @@
 package com.gbros.tabslite.data
 
-/**
- * Where the Tabs Lite website and its API are served. Every link the app shares or opens as its
- * own starts with it.
- */
+/** Where the Tabs Lite website and its API are served; the app's tab, playlist and invite links start with it */
 const val TABSLITE_ORIGIN = "https://tabslite.com"

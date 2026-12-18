@@ -112,7 +112,7 @@ class TabPdfTest {
     fun aLongLineIsWrappedBetweenWordsWithItsChords() {
         val pieces = wrapped("[tab]{ch:C}Hello darkness my {ch:G}old friend{ch:Am}[/tab]", width = 12)
 
-        assertEquals(listOf("Hello ", "darkness my ", "old friend "), pieces.map { it.text })
+        assertEquals(listOf("Hello ", "darkness my ", "old friend\u00A0"), pieces.map { it.text })
         assertEquals(listOf(listOf("C" to 0), emptyList(), listOf("G" to 0, "Am" to 10)), pieces.map { piece -> piece.chords.map { it.chord to it.start } })
     }
 

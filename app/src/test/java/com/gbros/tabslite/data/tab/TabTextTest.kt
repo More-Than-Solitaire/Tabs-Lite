@@ -19,16 +19,16 @@ class TabTextTest {
     }
 
     @Test
-    fun chordAtTheEndOfATabBlockSitsOnASpace() {
+    fun chordAtTheEndOfATabBlockSitsOnASpaceThatDoesntBreak() {
         val text = block("[tab]Hey {ch:G}[/tab]")
-        assertEquals("Hey  ", text.text)
+        assertEquals("Hey \u00A0", text.text)
         assertEquals(listOf(ChordSpan(4, 5, "G", inline = false)), text.chords)
     }
 
     @Test
-    fun chordFollowedByAnotherChordSitsOnASpace() {
+    fun chordFollowedByAnotherChordSitsOnASpaceThatDoesntBreak() {
         val text = block("[tab]{ch:G}{ch:D}ok[/tab]")
-        assertEquals(" ok", text.text)
+        assertEquals("\u00A0ok", text.text)
         assertEquals(listOf(ChordSpan(0, 1, "G", false), ChordSpan(1, 2, "D", false)), text.chords)
     }
 

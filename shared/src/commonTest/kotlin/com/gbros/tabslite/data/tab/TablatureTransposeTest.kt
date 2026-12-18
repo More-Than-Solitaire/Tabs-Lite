@@ -3,7 +3,9 @@ package com.gbros.tabslite.data.tab
 import kotlin.test.assertEquals
 import kotlin.test.Test
 
+/** Tests of [TablatureTranspose] */
 class TablatureTransposeTest {
+    /** [lines] transposed by [halfSteps] with [TablatureTranspose], split back into lines */
     private fun transpose(vararg lines: String, halfSteps: Int) = TablatureTranspose.transpose(lines.joinToString("\n"), halfSteps).split('\n')
 
     @Test

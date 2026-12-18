@@ -7,6 +7,7 @@ import kotlin.test.assertEquals
  * What the editor writes for a tab that was opened and saved without being changed
  */
 class TabMarkupRoundTripTest {
+    /** [content] as [TabMarkup] writes it after parsing it */
     private fun saved(content: String) = TabMarkup.serialize(TabMarkup.parse(content))
 
     @Test

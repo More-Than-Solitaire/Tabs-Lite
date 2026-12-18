@@ -6,7 +6,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
+/** Tests of [ChordTuning] */
 class ChordTuningTest {
+    /** How many strings each stringed instrument has */
     private val stringCounts = mapOf(
         Instrument.Guitar to 6,
         Instrument.SevenStringGuitar to 7,

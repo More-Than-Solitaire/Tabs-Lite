@@ -10,10 +10,14 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
+/** Tests of [ReferenceTonePlayer] */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReferenceTonePlayerTest {
+    /** An [AudioOutput] that records what it's asked to play and how often it's stopped */
     private class Speaker : AudioOutput {
+        /** The samples of each [play] call, in order */
         val played = mutableListOf<FloatArray>()
+        /** How many times [stop] was called */
         var stops = 0
 
         override fun play(samples: FloatArray, sampleRate: Int) {

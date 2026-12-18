@@ -5,7 +5,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
+/** Tests of [ChordSequence] */
 class ChordSequenceTest {
+    /** The chord sequence of the tab [content] */
     private fun sequence(content: String): ChordSequence =
         ChordSequence.from(TabContent(content).contentBlocks)
 
@@ -31,7 +33,6 @@ class ChordSequenceTest {
 
     @Test
     fun inlineChordsLoseTheirPrefix() {
-        // chords outside [tab] blocks are inline, annotated with an {il} prefix
         val events = sequence("{ch:G} {ch:D/F#}").events
         assertEquals(listOf("G", "D/F#"), events.map { it.name })
     }

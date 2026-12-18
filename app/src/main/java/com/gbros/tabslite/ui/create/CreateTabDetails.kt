@@ -66,6 +66,7 @@ fun TabDifficulty.label(): String = when (this) {
     TabDifficulty.advanced -> stringResource(id = R.string.difficulty_advanced)
 }
 
+/** What a new tab is, as its chip and the review sheet show it */
 @Composable
 fun NewTabKind.label(): String = stringResource(
     when (this) {
