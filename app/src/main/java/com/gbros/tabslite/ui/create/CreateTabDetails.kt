@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.create
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,8 +49,6 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
-import com.gbros.tabslite.data.tab.TabType
-import com.gbros.tabslite.ui.common.label
 import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.ui.tab.capoText
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -66,6 +65,28 @@ fun TabDifficulty.label(): String = when (this) {
     TabDifficulty.intermediate -> stringResource(id = R.string.difficulty_intermediate)
     TabDifficulty.advanced -> stringResource(id = R.string.difficulty_advanced)
 }
+
+@Composable
+fun NewTabKind.label(): String = stringResource(
+    when (this) {
+        NewTabKind.Chords -> R.string.tab_type_chords
+        NewTabKind.GuitarTabs -> R.string.create_tab_kind_guitar_tabs
+        NewTabKind.BassTabs -> R.string.create_tab_kind_bass_tabs
+        NewTabKind.DrumTabs -> R.string.create_tab_kind_drum_tabs
+        NewTabKind.OtherTabs -> R.string.create_tab_kind_other_tabs
+    }
+)
+
+/** The instrument a kind of tablature is for, as the Type sheet lists them under Tabs */
+@Composable
+private fun NewTabKind.instrumentLabel(): String = stringResource(
+    when (this) {
+        NewTabKind.Chords, NewTabKind.GuitarTabs -> R.string.create_tab_instrument_guitar
+        NewTabKind.BassTabs -> R.string.create_tab_instrument_bass
+        NewTabKind.DrumTabs -> R.string.create_tab_instrument_drums
+        NewTabKind.OtherTabs -> R.string.create_tab_instrument_other
+    }
+)
 
 @Composable
 fun TabTuning.label(): String = when (this) {
@@ -97,8 +118,8 @@ fun TabDetailChips(
     modifier: Modifier = Modifier,
     /** The song the tab is for, if it can be picked here (empty while none is); null hides the song chip */
     songName: String? = null,
-    /** The kind of tab, if it can be changed here; null hides the type chip */
-    type: TabType? = null,
+    /** What the tab is, if it can be changed here; null hides the type chip */
+    kind: NewTabKind? = null,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -124,8 +145,8 @@ fun TabDetailChips(
                 leadingIcon = { Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
             )
         }
-        if (type != null) {
-            AssistChip(onClick = { onOpen(TabDetail.Type) }, label = { Text(type.label()) })
+        if (kind != null) {
+            AssistChip(onClick = { onOpen(TabDetail.Type) }, label = { Text(kind.label()) })
         }
         DetailChip(label = difficulty.label(), needsAttention = difficulty == TabDifficulty.NotSet, onClick = { onOpen(TabDetail.Difficulty) })
         DetailChip(label = tuning?.label() ?: stringResource(id = R.string.action_set_tuning), needsAttention = tuning == null, onClick = { onOpen(TabDetail.Tuning) })
@@ -173,7 +194,7 @@ private fun DetailChip(label: String, needsAttention: Boolean, onClick: () -> Un
 @Composable
 fun TabDetailSheet(
     detail: TabDetail,
-    type: TabType,
+    kind: NewTabKind,
     difficulty: TabDifficulty,
     tuning: TabTuning?,
     capo: Int,
@@ -199,11 +220,34 @@ fun TabDetailSheet(
                 TabDetail.Type -> {
                     SheetTitle(stringResource(id = R.string.label_create_tab_type), stringResource(id = R.string.hint_create_tab_type))
                     Choices(
-                        options = TabType.CREATABLE,
-                        selected = type,
-                        label = { it.label() },
-                        onSelect = { actions.typeUpdated(it); onDismiss() },
+                        options = listOf(NewTabKind.Chords, NewTabKind.GuitarTabs),
+                        selected = if (kind.isTabs) NewTabKind.GuitarTabs else NewTabKind.Chords,
+                        label = { stringResource(if (it.isTabs) R.string.tab_type_tabs else R.string.tab_type_chords) },
+                        onSelect = {
+                            if (!it.isTabs) {
+                                actions.kindUpdated(it)
+                                onDismiss()
+                            } else if (!kind.isTabs) {
+                                // stays open to pick the instrument
+                                actions.kindUpdated(NewTabKind.GuitarTabs)
+                            }
+                        },
                     )
+                    if (kind.isTabs) {
+                        Text(
+                            text = stringResource(id = R.string.label_create_tab_instrument),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(start = 40.dp, top = 8.dp, bottom = 4.dp),
+                        )
+                        Box(modifier = Modifier.padding(start = 40.dp)) {
+                            Choices(
+                                options = NewTabKind.entries.filter { it.isTabs },
+                                selected = kind,
+                                label = { it.instrumentLabel() },
+                                onSelect = { actions.kindUpdated(it); onDismiss() },
+                            )
+                        }
+                    }
                 }
                 TabDetail.Difficulty -> {
                     SheetTitle(stringResource(id = R.string.label_create_tab_difficulty), stringResource(id = R.string.hint_create_tab_difficulty))
@@ -338,7 +382,7 @@ private fun TabDetailChipsPreview() {
             editorMode = EditorMode.Visual,
             onOpen = {},
             onEditorModeChange = {},
-            type = TabType.Chords,
+            kind = NewTabKind.BassTabs,
         )
     }
 }

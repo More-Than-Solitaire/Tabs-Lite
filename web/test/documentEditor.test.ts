@@ -92,7 +92,7 @@ describe('document editor', () => {
 describe('tab drafts', () => {
   const draft: TabDraft = {
     fields: { content: '[tab]hi[/tab]', versionDescription: '', difficulty: 'novice', tuning: STANDARD_TUNING, capo: 0 },
-    type: 'Bass Tabs',
+    kind: 'otherTabs',
     summary: '',
     picked: { kind: 'existing', songId: 's1', songName: 'Song', artistName: 'Artist' },
     keepPrivate: false,
@@ -112,15 +112,15 @@ describe('tab drafts', () => {
     expect(parseDraft(null)).toBeNull();
     expect(parseDraft({ fields: { content: 1 } })).toBeNull();
     expect(parseDraft({ ...draft, fields: { ...draft.fields, difficulty: 'impossible' } })).toBeNull();
-    // drafts saved before tabs had a type are Chords
-    expect(parseDraft({ fields: draft.fields })).toEqual({ ...draft, type: 'Chords', picked: { kind: 'none' }, keepPrivate: true, editorMode: 'visual' });
-    expect(parseDraft({ ...draft, type: 'Ukulele Chords' })?.type).toBe('Chords');
+    // drafts saved before tabs had a kind are Chords
+    expect(parseDraft({ fields: draft.fields })).toEqual({ ...draft, kind: 'chords', picked: { kind: 'none' }, keepPrivate: true, editorMode: 'visual' });
+    expect(parseDraft({ ...draft, kind: 'ukulele' })?.kind).toBe('chords');
   });
 
   it('are the same whatever editor or privacy they were left with', () => {
     expect(sameDraft(draft, { ...draft, keepPrivate: true, editorMode: 'visual' })).toBe(true);
     expect(sameDraft(draft, { ...draft, summary: 'x' })).toBe(false);
-    expect(sameDraft(draft, { ...draft, type: 'Chords' })).toBe(false);
+    expect(sameDraft(draft, { ...draft, kind: 'guitarTabs' })).toBe(false);
     expect(sameDraft(draft, { ...draft, fields: { ...draft.fields, capo: 1 } })).toBe(false);
     expect(sameDraft(draft, { ...draft, picked: { kind: 'none' } })).toBe(false);
   });

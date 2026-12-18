@@ -9,21 +9,23 @@ import { canEditDirectly } from '../model/sharing';
 import { PENDING } from '../model/tab';
 import {
   ALLOWED_TUNINGS,
-  DEFAULT_TAB_TYPE,
+  DEFAULT_TAB_KIND,
   DIFFICULTIES,
   MAX_CAPO,
   MAX_DESCRIPTION_LENGTH,
   MAX_SUMMARY_LENGTH,
-  NEW_TAB_TYPES,
+  isTabsKind,
+  kindLabel,
+  kindOfType,
+  kindType,
+  NEW_TAB_KINDS,
   PROBLEM_TEXT,
   submitProblems,
-  tabTypeLabel,
-  toNewTabType,
   TUNINGS,
   tuningFromString,
   type Difficulty,
   type NewTabFields,
-  type NewTabType,
+  type NewTabKind,
   type SongInfo,
   type SubmitProblem,
 } from '../model/newTab';
@@ -178,8 +180,8 @@ export function CreateTabPage({
     const { content: _, ...fields } = start?.fields ?? { content: '', versionDescription: '', difficulty: '', tuning: '', capo: 0 };
     return fields;
   });
-  /** A new tab's type; a fix or an edit keeps the tab's, so it isn't shown for them */
-  const [tabType, setTabType] = useState<NewTabType>(start?.type ?? DEFAULT_TAB_TYPE);
+  /** What a new tab is; a fix or an edit keeps the tab's type, so it isn't shown for them */
+  const [tabKind, setTabKind] = useState<NewTabKind>(start?.kind ?? DEFAULT_TAB_KIND);
   /** When fixing a tab: what was changed, for the moderators */
   const [summary, setSummary] = useState(start?.summary ?? '');
   /** New tabs start private; their author can submit them for review later */
@@ -219,7 +221,7 @@ export function CreateTabPage({
 
   useTitle(text.title);
 
-  const fieldsNow = (): TabDraft => ({ fields: { content: markup, ...details }, type: tabType, summary, picked, keepPrivate, editorMode });
+  const fieldsNow = (): TabDraft => ({ fields: { content: markup, ...details }, kind: tabKind, summary, picked, keepPrivate, editorMode });
   const snapshot = fieldsNow();
 
   const setDoc = (next: DocumentEditorState) => {
@@ -254,14 +256,14 @@ export function CreateTabPage({
   };
 
   /** Fill in the page from a tab (or the fields of a fix waiting for review), which counts as no change */
-  const fillIn = (fields: NewTabFields, fixSummary = '', type: NewTabType = DEFAULT_TAB_TYPE) => {
+  const fillIn = (fields: NewTabFields, fixSummary = '', kind: NewTabKind = DEFAULT_TAB_KIND) => {
     setContent(fields.content);
     startedWith.current = { content: fields.content, capo: fields.capo };
     const { content: _, ...rest } = fields;
     setDetails(rest);
-    setTabType(type);
+    setTabKind(kind);
     setSummary(fixSummary);
-    setBaseline({ fields, type, summary: fixSummary, picked: pickedRef.current, keepPrivate, editorMode });
+    setBaseline({ fields, kind, summary: fixSummary, picked: pickedRef.current, keepPrivate, editorMode });
   };
 
   useEffect(() => {
@@ -293,7 +295,7 @@ export function CreateTabPage({
             setPrefillError('That tab wasn’t found.');
             return;
           }
-          fillIn({ content: tab.content, versionDescription: '', difficulty: '', tuning: tuningFromString(tab.tuning) ?? '', capo: toCapo(tab.capo) }, '', toNewTabType(tab.type));
+          fillIn({ content: tab.content, versionDescription: '', difficulty: '', tuning: tuningFromString(tab.tuning) ?? '', capo: toCapo(tab.capo) }, '', kindOfType(tab.type));
         },
         (e) => {
           reportError(e, 'create_tab.load_source');
@@ -310,7 +312,7 @@ export function CreateTabPage({
   // started with, which only a fix or an edit loads.
   useEffect(() => {
     if (mode === 'new' || (mode === 'version' && restored)) {
-      setBaseline({ fields: { content: '', versionDescription: '', difficulty: '', tuning: '', capo: 0 }, type: DEFAULT_TAB_TYPE, summary: '', picked: NO_SONG, keepPrivate, editorMode });
+      setBaseline({ fields: { content: '', versionDescription: '', difficulty: '', tuning: '', capo: 0 }, kind: DEFAULT_TAB_KIND, summary: '', picked: NO_SONG, keepPrivate, editorMode });
     }
   }, []);
 
@@ -353,7 +355,7 @@ export function CreateTabPage({
         const startFrom = pending ?? tabFields;
         if (restored) {
           // carry on from the draft, compared with the tab as it would have been filled in
-          setBaseline({ fields: startFrom, type: DEFAULT_TAB_TYPE, summary: pending?.summary ?? '', picked: NO_SONG, keepPrivate, editorMode });
+          setBaseline({ fields: startFrom, kind: DEFAULT_TAB_KIND, summary: pending?.summary ?? '', picked: NO_SONG, keepPrivate, editorMode });
         } else {
           fillIn({ ...startFrom, tuning: startFrom.tuning || '' }, pending?.summary ?? '');
         }
@@ -380,7 +382,7 @@ export function CreateTabPage({
   useEffect(() => {
     if (mayLeave.current) return;
     keepWorkingDraft(key, changed && submission.kind !== 'done' ? { draft: snapshot, isSavedDraft } : null);
-  }, [key, markup, details, tabType, summary, picked, keepPrivate, editorMode, changed, isSavedDraft, submission.kind]);
+  }, [key, markup, details, tabKind, summary, picked, keepPrivate, editorMode, changed, isSavedDraft, submission.kind]);
 
   // Ask before leaving the page (a link, Back) with changes, offering to save them as a draft; the
   // browser asks before reloading or closing it.
@@ -525,7 +527,7 @@ export function CreateTabPage({
         });
         addingSong = false;
       }
-      const tab = await createTab(tabSongId, fields, keepPrivate, tabType);
+      const tab = await createTab(tabSongId, fields, keepPrivate, kindType(tabKind));
       // Private and pending tabs don't show up in search, so keep the new one in Favorites.
       updateLibrary((lib) => (isFavorite(lib, tab.id) ? lib : toggleFavorite(lib, tab.id, 0)));
       deleteSavedDraft(key);
@@ -593,7 +595,7 @@ export function CreateTabPage({
             {song ? `♪ ${song.songName}` : 'Pick song'}
           </DetailChip>
         )}
-        {creating && <DetailChip onClick={() => setOpenDetail('type')}>{tabTypeLabel(tabType)}</DetailChip>}
+        {creating && <DetailChip onClick={() => setOpenDetail('type')}>{kindLabel(tabKind)}</DetailChip>}
         {mode === 'fix' && <DetailChip onClick={() => setOpenDetail('summary')}>{summary.trim() ? 'What did you change?' : 'Describe your fix'}</DetailChip>}
         <DetailChip needsAttention={!details.difficulty} onClick={() => setOpenDetail('difficulty')}>
           {details.difficulty ? capitalize(details.difficulty) : 'Set difficulty'}
@@ -666,10 +668,10 @@ export function CreateTabPage({
         <DetailDialog
           detail={openDetail}
           details={details}
-          tabType={tabType}
-          onTabType={(type) => {
-            setTabType(type);
-            setOpenDetail(null);
+          tabKind={tabKind}
+          onTabKind={(kind, done) => {
+            setTabKind(kind);
+            if (done) setOpenDetail(null);
           }}
           summary={summary}
           onDetailsChange={(change) => setDetails((d) => ({ ...d, ...change }))}
@@ -689,7 +691,7 @@ export function CreateTabPage({
           songIsNew={picked.kind === 'new'}
           problems={problems}
           details={details}
-          tabType={creating ? tabType : null}
+          tabKind={creating ? tabKind : null}
           keepPrivate={keepPrivate}
           onKeepPrivateChange={creating ? setKeepPrivate : undefined}
           hint={reviewHint(mode, ownTab)}
@@ -796,7 +798,7 @@ function DetailChip({ needsAttention = false, onClick, children }: { needsAttent
 }
 
 const DETAIL_TEXT: Record<Exclude<Detail, 'song'>, { title: string; hint: string }> = {
-  type: { title: 'Type', hint: 'What this version is: chords above the lyrics, or tablature for guitar, bass or drums.' },
+  type: { title: 'Type', hint: 'Chords above the lyrics, or tablature. For tablature, also pick the instrument it’s for.' },
   difficulty: { title: 'Difficulty', hint: 'How hard this version is to play, so players can find one at their level.' },
   tuning: { title: 'Tuning', hint: 'How the strings are tuned for this version, from the lowest string to the highest.' },
   capo: { title: 'Capo', hint: 'The fret the capo goes on. Write the chord shapes you play with the capo on.' },
@@ -808,8 +810,8 @@ const DETAIL_TEXT: Record<Exclude<Detail, 'song'>, { title: string; hint: string
 function DetailDialog({
   detail,
   details,
-  tabType,
-  onTabType,
+  tabKind,
+  onTabKind,
   summary,
   onDetailsChange,
   onSummaryChange,
@@ -818,8 +820,9 @@ function DetailDialog({
 }: {
   detail: Exclude<Detail, 'song'>;
   details: Details;
-  tabType: NewTabType;
-  onTabType: (type: NewTabType) => void;
+  tabKind: NewTabKind;
+  /** `done` once the choice is complete: picking Tabs still needs an instrument */
+  onTabKind: (kind: NewTabKind, done: boolean) => void;
   summary: string;
   onDetailsChange: (change: Partial<Details>) => void;
   onSummaryChange: (summary: string) => void;
@@ -840,7 +843,31 @@ function DetailDialog({
   return (
     <Modal title={title} onClose={onClose}>
       <p class="hint">{hint}</p>
-      {detail === 'type' && <Choices options={[...NEW_TAB_TYPES]} selected={tabType} onSelect={(type) => onTabType(toNewTabType(type))} />}
+      {detail === 'type' && (
+        <>
+          <Choices
+            options={[
+              { value: 'chords', label: 'Chords' },
+              { value: 'tabs', label: 'Tabs' },
+            ]}
+            selected={isTabsKind(tabKind) ? 'tabs' : 'chords'}
+            onSelect={(choice) => {
+              if (choice === 'chords') onTabKind('chords', true);
+              else if (!isTabsKind(tabKind)) onTabKind('guitarTabs', false);
+            }}
+          />
+          {isTabsKind(tabKind) && (
+            <div class="sub-choices">
+              <h3>Instrument</h3>
+              <Choices
+                options={NEW_TAB_KINDS.filter((k) => isTabsKind(k.value)).map((k) => ({ value: k.value, label: k.instrument }))}
+                selected={tabKind}
+                onSelect={(kind) => onTabKind(kind as NewTabKind, true)}
+              />
+            </div>
+          )}
+        </>
+      )}
       {detail === 'difficulty' && (
         <Choices
           options={DIFFICULTIES.map((d) => ({ value: d, label: capitalize(d) }))}
@@ -924,7 +951,7 @@ function ReviewDialog({
   songIsNew,
   problems,
   details,
-  tabType,
+  tabKind,
   keepPrivate,
   onKeepPrivateChange,
   hint,
@@ -941,8 +968,8 @@ function ReviewDialog({
   songIsNew: boolean;
   problems: SubmitProblem[];
   details: Details;
-  /** A new tab's type; null for a fix or an edit, which keep the tab's */
-  tabType: NewTabType | null;
+  /** What a new tab is; null for a fix or an edit, which keep the tab's type */
+  tabKind: NewTabKind | null;
   keepPrivate: boolean;
   /** Set for a new tab, which can be kept private */
   onKeepPrivateChange?: (keepPrivate: boolean) => void;
@@ -984,10 +1011,10 @@ function ReviewDialog({
         ))}
       </ul>
       <dl class="review-details">
-        {tabType && (
+        {tabKind && (
           <>
             <dt>Type</dt>
-            <dd>{tabTypeLabel(tabType)}</dd>
+            <dd>{kindLabel(tabKind)}</dd>
           </>
         )}
         {details.difficulty && (

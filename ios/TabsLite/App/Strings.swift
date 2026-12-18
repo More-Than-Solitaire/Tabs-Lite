@@ -133,6 +133,18 @@ extension TabType {
     var label: String { L.s("tab_type_" + rawValue) }
 }
 
+extension NewTabKind {
+    /// The instrument a kind of tablature is for, in the create form's Instrument picker
+    var instrumentLabel: String {
+        switch self {
+        case .chords, .guitarTabs: L.s("create_tab_instrument_guitar")
+        case .bassTabs: L.s("create_tab_instrument_bass")
+        case .drumTabs: L.s("create_tab_instrument_drums")
+        case .otherTabs: L.s("create_tab_instrument_other")
+        }
+    }
+}
+
 extension TabDifficulty {
     var label: String { self == .notSet ? L.s("action_set_difficulty") : L.s("difficulty_" + rawValue) }
 }

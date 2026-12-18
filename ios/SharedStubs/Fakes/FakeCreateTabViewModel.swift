@@ -47,8 +47,8 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
             form.capo = prefill.capo
             form.difficulty = TabDifficulty(rawValue: prefill.difficulty) ?? .notSet
             form.tuning = TabTuning.allCases.first { $0.notes == prefill.tuning }
-            let prefillType = prefill.tabType ?? .chords
-            form.type = editTabId != nil || TabType.creatable.contains(prefillType) ? prefillType : .chords
+            form.kind = NewTabKind.of(prefill.tabType)
+            form.type = editTabId != nil ? prefill.tabType ?? .chords : form.kind.type
             if editTabId != nil { form.versionDescription = prefill.versionDescription }
         }
         original = form.content
@@ -82,7 +82,11 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     // MARK: CreateTabActions
 
     public func difficultyUpdated(difficulty: TabDifficulty) { form.difficulty = difficulty }
-    public func typeUpdated(type: TabType) { if form.canChangeType && TabType.creatable.contains(type) { form.type = type } }
+    public func kindUpdated(kind: NewTabKind) {
+        guard form.canChangeType else { return }
+        form.kind = kind
+        form.type = kind.type
+    }
     public func capoUpdated(capo: Int) { form.capo = capo }
 
     public func contentUpdated(content: String, selectionStart: Int, selectionEnd: Int) {

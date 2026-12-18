@@ -371,7 +371,7 @@ fun CreateTabContentScreen(
             onOpen = { keyboardController?.hide(); openDetail = it },
             onEditorModeChange = actions::editorModeUpdated,
             songName = if (state.canChangeSong) state.songName else null,
-            type = if (state.canChangeType) state.type else null,
+            kind = if (state.canChangeType) state.kind else null,
         )
         HorizontalDivider()
 
@@ -430,7 +430,7 @@ fun CreateTabContentScreen(
     } else openDetail?.let { detail ->
         TabDetailSheet(
             detail = detail,
-            type = state.type,
+            kind = state.kind,
             difficulty = state.difficulty,
             tuning = state.tuning,
             capo = state.capo,
