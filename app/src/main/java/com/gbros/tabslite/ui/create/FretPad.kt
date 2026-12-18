@@ -80,7 +80,6 @@ fun TabStaffGrid(
     val currentOnCellTapped by rememberUpdatedState(onCellTapped)
     var menuExpanded by remember { mutableStateOf(false) }
 
-    // keep the cursor in view as it moves along the staff
     LaunchedEffect(cursor?.column, scroll.viewportSize) {
         val column = cursor?.column ?: return@LaunchedEffect
         val left = column * charWidthPx
@@ -195,11 +194,13 @@ fun FretPad(onKey: (FretPadKey) -> Unit, onDone: () -> Unit, modifier: Modifier 
     }
 }
 
+/** A row of the fret pad, its keys sharing the width */
 @Composable
 private fun KeyRow(content: @Composable RowScope.() -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth(), content = content)
 }
 
+/** A key of the fret pad, showing [icon] if given or else [label]; [description] is what screen readers say */
 @Composable
 private fun RowScope.PadKey(onClick: () -> Unit, label: String? = null, icon: ImageVector? = null, description: String? = null) {
     FilledTonalButton(
@@ -219,6 +220,7 @@ private fun RowScope.PadKey(onClick: () -> Unit, label: String? = null, icon: Im
     }
 }
 
+/** Preview of [FretPad] */
 @Preview(showBackground = true)
 @Composable
 private fun FretPadPreview() {

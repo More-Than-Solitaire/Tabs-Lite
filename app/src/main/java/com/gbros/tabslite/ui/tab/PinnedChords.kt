@@ -84,12 +84,8 @@ import com.gbros.tabslite.utilities.LocalIsTv
 import kotlin.math.roundToInt
 
 /**
- * Displays a pinned list of all chords used in the tab with chord diagrams.
- *
- * The bar is opaque and flat. [stuckFraction] is how far it is from being stuck to the top of the
- * screen: 0 while it sits in the list below the top bar, rising to 1 as it reaches the status bar.
- * It grows a status bar's worth of space on top as it gets there, and once it's stuck, it takes the
- * scrolled top app bar's color and a divider separates it from the tab scrolling under it.
+ * A scrolling row of [chords]' diagrams (or [pianoChords] on piano). As [stuckFraction] goes from 0 to 1 (stuck
+ * to the top of the screen) it grows the status bar's height on top and changes color; at 1 a divider shows below.
  */
 @Composable
 fun PinnedChords(
@@ -145,13 +141,8 @@ fun PinnedChords(
 
 
 /**
- * The chords used in the tab, down the side of the screen in landscape, where a pinned row would
- * take height away from the tab, in the order the song plays them. If they don't fit, it scrolls. It
- * leaves [bottomClearance] at the bottom, for the autoscroll button.
- *
- * It's [chosenColumns] chords across, if the user chose that by dragging the handle on its edge, as
- * far as that fits in [maxWidth]. Until then it's up to [maxColumns] (two on a tablet), but only as
- * many as it takes to fit them all on the screen.
+ * A scrolling column of chords down the side, [chosenColumns] across (dragged with a handle, capped by [maxWidth])
+ * or, if null, up to [maxColumns] as needed to fit them all; it leaves [bottomClearance] for the autoscroll button.
  */
 @Composable
 fun ChordRail(
@@ -247,9 +238,8 @@ fun ChordRail(
 }
 
 /**
- * The handle on the edge of [ChordRail], which makes it wider or narrower by whole chords as it's
- * dragged. [onDrag] gets the width during a drag (null if it ends where it started), and
- * [onColumnsChange] the one the user chose.
+ * The handle on [ChordRail]'s edge that changes its width by whole chords: [onDrag] gets the width during a drag
+ * (null if it ends where it started), and [onColumnsChange] the one chosen.
  */
 @Composable
 private fun ChordRailHandle(
@@ -333,9 +323,8 @@ private fun ChordRailHandle(
 }
 
 /**
- * Lays chords out in rows of [columns] (in order, across then down), or if that's null, in one
- * column, or rows of up to [maxColumns] when one column would be taller than [availableHeight].
- * [onLaidOut] gets how many columns there are.
+ * Lays chords out across then down in [columns] columns or, if null, as many up to [maxColumns] as fit them in
+ * [availableHeight]; [onLaidOut] gets the number of columns.
  */
 @Composable
 private fun ChordRailGrid(
@@ -371,37 +360,29 @@ private fun ChordRailGrid(
     }
 }
 
-/**
- * The space between chords in [ChordRail]
- */
+/** The space between chords in [ChordRail] */
 private val RAIL_GAP = 8.dp
 
-/**
- * The space between the edge of [ChordRail] and its chords
- */
+/** The space between the edge of [ChordRail] and its chords */
 private val RAIL_START_PADDING = 8.dp
 
+/** The width of a pinned chord diagram's card */
 private val CHORD_DIAGRAM_WIDTH = 90.dp
+/** The width of a pinned piano chord's card */
 private val PIANO_CHORD_WIDTH = 114.dp
 
-/**
- * The part of [ChordRail]'s edge that can be dragged. It reaches over the tab and the edge of the
- * chords, so it's only as big as a finger needs.
- */
+/** The width of the drag handle on [ChordRail]'s edge, which reaches over the tab and the chords, so it's only as big as a finger needs */
 private val HANDLE_TOUCH_WIDTH = 32.dp
+/** The height of the drag handle on [ChordRail]'s edge */
 private val HANDLE_TOUCH_HEIGHT = 72.dp
 
-/**
- * Room left below the last chord in [ChordRail], so it can scroll clear of the autoscroll button
- */
+/** Room left below the last chord in [ChordRail], so it can scroll clear of the autoscroll button */
 private val RAIL_BOTTOM_CLEARANCE = 96.dp
 
+/** How wide [fadingEdges] fades each edge */
 private val FADE_WIDTH = 24.dp
 
-/**
- * Fades out the start and end of a scrolling row when there's more to scroll to that way, so it's
- * clear the chords go on past the edge of the screen.
- */
+/** Fades out the start or end of a scrolling row while there's more to scroll to that way, so it's clear the chords go on */
 private fun Modifier.fadingEdges(scrollState: ScrollState): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
@@ -421,9 +402,7 @@ private fun Modifier.fadingEdges(scrollState: ScrollState): Modifier = this
         }
     }
 
-/**
- * The rounded card a pinned chord is drawn on
- */
+/** The rounded card a pinned chord is drawn on, with its [title] above */
 @Composable
 private fun ChordCard(
     title: String,
@@ -455,9 +434,7 @@ private fun ChordCard(
     }
 }
 
-/**
- * Individual piano chord chip, showing the chord's root position on a small keyboard
- */
+/** A pinned piano chord: [voicing] on a small keyboard */
 @Composable
 private fun PianoChordChip(
     voicing: PianoChordVoicing,
@@ -475,9 +452,7 @@ private fun PianoChordChip(
     }
 }
 
-/**
- * Individual chord diagram chip
- */
+/** A pinned chord's small fretboard diagram, without finger numbers or string labels */
 @Composable
 private fun ChordDiagramChip(
     chord: ChordVariation,
@@ -501,6 +476,7 @@ private fun ChordDiagramChip(
 }
 
 
+/** Preview of pinned guitar chords. */
 @Preview
 @Composable
 private fun PinnedChordsPreview() {
@@ -554,6 +530,7 @@ private fun PinnedChordsPreview() {
     }
 }
 
+/** Preview of pinned 7-string guitar chords. */
 @Preview
 @Composable
 private fun PinnedSevenStringChordsPreview() {
@@ -582,6 +559,7 @@ private fun PinnedSevenStringChordsPreview() {
     }
 }
 
+/** Preview of pinned piano chords. */
 @Preview
 @Composable
 private fun PinnedPianoChordsPreview() {

@@ -9,8 +9,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Filtering search results and a song's versions by tab type (chords, tabs, bass, ...). */
 @RunWith(RobolectricTestRunner::class)
 class SearchByTypeTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 

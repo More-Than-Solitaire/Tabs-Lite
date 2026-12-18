@@ -43,9 +43,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.AppLinks
 import com.gbros.tabslite.utilities.openWebPage
 
-/**
- * Where to go to fix a [SubmitProblem]: a detail sheet, or null for the editor itself
- */
+/** Where to go to fix a [SubmitProblem]: a detail sheet, or null for the editor itself */
 fun SubmitProblem.detail(): TabDetail? = when (this) {
     SubmitProblem.NoDifficulty -> TabDetail.Difficulty
     SubmitProblem.NoTuning -> TabDetail.Tuning
@@ -56,6 +54,7 @@ fun SubmitProblem.detail(): TabDetail? = when (this) {
     SubmitProblem.SongNotLoaded, SubmitProblem.NoContent, SubmitProblem.NothingChanged, SubmitProblem.TabNotLoaded -> null
 }
 
+/** What the review sheet says about this problem */
 @Composable
 private fun SubmitProblem.message(): String = stringResource(
     id = when (this) {
@@ -72,10 +71,7 @@ private fun SubmitProblem.message(): String = stringResource(
     }
 )
 
-/**
- * Shown before submitting: what's still missing, with a way to fix each, the tab's details, and the
- * submit button
- */
+/** Shown before submitting: what's still missing (most with a way to fix it), the tab's details, and the submit button */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewTabSheet(
@@ -101,6 +97,7 @@ fun ReviewTabSheet(
     }
 }
 
+/** What [ReviewTabSheet] shows */
 @Composable
 private fun ReviewTabContent(
     state: CreateTabUiState,
@@ -203,6 +200,7 @@ private fun ReviewTabContent(
     }
 }
 
+/** A line of the review with an icon, and an optional [action] button at its end */
 @Composable
 private fun ReviewRow(icon: ImageVector, tint: Color, text: String, action: @Composable () -> Unit = {}) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -212,9 +210,7 @@ private fun ReviewRow(icon: ImageVector, tint: Color, text: String, action: @Com
     }
 }
 
-/**
- * Asks for only tabs the user may share, with a link to the website's copyright policy
- */
+/** Asks for only tabs the user may share, with a link to the website's copyright policy */
 @Composable
 private fun RightsNotice() {
     val context = LocalContext.current
@@ -231,11 +227,13 @@ private fun RightsNotice() {
     }
 }
 
+/** One of the tab's details in the review */
 @Composable
 private fun DetailText(text: String) {
     Text(text = text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp))
 }
 
+/** Preview of the review with one problem left */
 @Preview(showBackground = true)
 @Composable
 private fun ReviewTabContentPreview() {
@@ -257,9 +255,7 @@ private fun ReviewTabContentPreview() {
     }
 }
 
-/**
- * Whether a new tab is kept to the user, or submitted for review so everyone can find it
- */
+/** Whether a new tab is kept to the user, or submitted for review so everyone can find it */
 @Composable
 private fun KeepPrivateSwitch(keepPrivate: Boolean, onChange: (Boolean) -> Unit) {
     Row(

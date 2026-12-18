@@ -19,21 +19,13 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.RatingPicker
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/**
- * Stars to give the tab your own rating (or a prompt to sign in to rate). Shown after the tab's
- * content, once the user has seen the whole tab. If the label and stars don't fit on one line, the
- * stars wrap below the label.
- */
+/** Stars to give the tab your own rating, or if not [canRate] a button to sign in; the stars wrap below the label if needed. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TabRating(
-    /**
-     * The signed in user's rating of this tab, or null if they haven't rated it
-     */
+    /** The signed in user's rating of this tab, or null if they haven't rated it */
     myRating: Int?,
-    /**
-     * Whether the user can rate the tab (they're signed in)
-     */
+    /** Whether the user can rate the tab, rather than being asked to sign in */
     canRate: Boolean,
     onRate: (stars: Int) -> Unit,
     onSignInToRate: () -> Unit,
@@ -59,6 +51,7 @@ fun TabRating(
     }
 }
 
+/** Preview of rated, unrated and signed out. */
 @Composable @Preview(showBackground = true)
 private fun TabRatingPreview() {
     AppTheme {
@@ -71,6 +64,7 @@ private fun TabRatingPreview() {
     }
 }
 
+/** Preview of the stars wrapping on a narrow screen. */
 @Composable @Preview(showBackground = true, widthDp = 240)
 private fun TabRatingNarrowPreview() {
     AppTheme {

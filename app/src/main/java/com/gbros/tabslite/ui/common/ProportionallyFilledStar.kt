@@ -18,20 +18,19 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.gbros.tabslite.ui.theme.AppTheme
 
+/** A star in the primary color across the left [fillPercentage] (0 to 1) of its width, the rest in the background color */
 @Composable
 fun ProportionallyFilledStar(
     fillPercentage: Float,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier) {
-        // Unfilled star (background)
         Icon(
             imageVector = Icons.Default.Star,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.background,
         )
 
-        // Filled portion of the star
         Icon(
             imageVector = Icons.Default.Star,
             contentDescription = null,
@@ -42,6 +41,7 @@ fun ProportionallyFilledStar(
     }
 }
 
+/** Clips to the left [fillPercentage] (0 to 1) of the shape's width */
 private class RectShape(private val fillPercentage: Float) : Shape {
     override fun createOutline(
         size: Size,
@@ -59,6 +59,7 @@ private class RectShape(private val fillPercentage: Float) : Shape {
     }
 }
 
+/** Preview of [ProportionallyFilledStar] at several fills */
 @Composable @Preview
 private fun ProportionallyFilledStarPreview(){
     AppTheme {

@@ -19,6 +19,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 /** Space on each side of a chord button's name */
 internal val CHORD_BUTTON_PADDING = 3.dp
 
+/** A tappable chord name, filled in while [highlighted] (the chord being played while following chords). */
 @Composable
 fun ChordButton(
     modifier: Modifier = Modifier,
@@ -32,7 +33,6 @@ fun ChordButton(
         text = text,
         modifier = modifier
             .then(
-                // the chord being played, while following chords
                 if (highlighted) Modifier.background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.extraSmall)
                 else Modifier
             )
@@ -47,6 +47,7 @@ fun ChordButton(
     )
 }
 
+/** Preview of a chord button. */
 @Preview
 @Composable
 private fun ChordButtonPreview() {

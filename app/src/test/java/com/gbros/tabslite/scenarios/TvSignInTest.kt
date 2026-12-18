@@ -23,9 +23,11 @@ import org.robolectric.RobolectricTestRunner
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class TvSignInTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** Every TV sign-in state the TV's account screen has shown, in order. */
     private val statesShown = mutableListOf<TvSignInState>()
 
     /** The TV's account screen, for as long as the returned job runs */
@@ -36,6 +38,7 @@ class TvSignInTest {
         return viewModel to job
     }
 
+    /** Lets [seconds] of the app's time pass, running what's due. */
     private fun TestApp.pass(seconds: Long) {
         dispatcher.scheduler.advanceTimeBy(seconds * 1000)
         dispatcher.scheduler.runCurrent()
@@ -101,6 +104,7 @@ class TvSignInTest {
         screen.cancel()
     }
 
+    /** Opens and closes the TV's account screen; returns the code it was given. */
     private fun TestApp.waitingTv(): String {
         val (_, screen) = showOnTv()
         screen.cancel()

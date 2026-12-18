@@ -8,11 +8,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Simplifying the chords a tab shows, by level or, with Pro, by kind of chord. */
 @RunWith(RobolectricTestRunner::class)
 class ChordSimplifyTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** Tab content with slash, seventh and ninth chords to simplify. */
     private val content = "[Verse]\n[tab]{ch:D7/G}Today is {ch:Am7}gonna be {ch:A}the day[/tab]\n[tab]{ch:G9}That they're gonna[/tab]"
 
     @Test

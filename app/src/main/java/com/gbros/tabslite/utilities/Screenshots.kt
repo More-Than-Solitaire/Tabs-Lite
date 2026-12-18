@@ -22,7 +22,7 @@ class BitmapScreenshot(private val bitmap: Bitmap) : Screenshot {
     override fun jpeg(): ByteArray = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }.toByteArray()
 
     private companion object {
-        /** Sharp enough to read a tab's chords, at a fraction of a PNG's size */
+        /** The JPEG quality (0 to 100) the screenshot is compressed at */
         const val JPEG_QUALITY = 85
     }
 }

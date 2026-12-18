@@ -75,16 +75,16 @@ import com.gbros.tabslite.utilities.openWebPage
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
-/**
- * The advanced settings screen
- */
+/** The advanced settings screen */
 @Serializable
 data object AdvancedSettingsRoute
 
+/** Opens the advanced settings screen */
 fun NavController.navigateToAdvancedSettings() {
     navigate(AdvancedSettingsRoute)
 }
 
+/** Registers the advanced settings screen */
 fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigateToAccount: () -> Unit) {
     composable<AdvancedSettingsRoute> {
         val appContainer = LocalContext.current.appContainer
@@ -107,9 +107,7 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
     }
 }
 
-/**
- * Settings most people won't need to change
- */
+/** Settings most people won't need to change */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdvancedSettingsScreen(
@@ -187,9 +185,7 @@ fun AdvancedSettingsScreen(
     }
 }
 
-/**
- * Whether the app is light or dark, or follows the device
- */
+/** Whether the app is light or dark, or follows the device */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThemeSetting(
@@ -229,9 +225,7 @@ private fun ThemeSetting(
     }
 }
 
-/**
- * The string resource that names this theme in the settings dropdown
- */
+/** The string resource that names this theme in the settings dropdown */
 private fun ThemeSelection.labelResId(): Int = when (this) {
     ThemeSelection.System -> R.string.theme_selection_system
     ThemeSelection.ForceLight -> R.string.theme_selection_light
@@ -274,9 +268,7 @@ private fun SmartScrollSetting(
     }
 }
 
-/**
- * Opens the website's copyright policy, which says how to send a DMCA notice
- */
+/** Opens the website's copyright policy, which says how to send a DMCA notice */
 @Composable
 private fun CopyrightPolicyLink(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -296,9 +288,7 @@ private fun CopyrightPolicyLink(modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * How chord and note names are shown: English (B), German (H), or Do Re Mi
- */
+/** How chord and note names are shown: English (B), German (H), or Do Re Mi */
 @Composable
 private fun ChordNotationSetting(
     notation: ChordNotation,
@@ -330,9 +320,8 @@ private fun ChordNotationSetting(
 }
 
 /**
- * What a Bluetooth page turner or foot pedal press does on the tab screen. A Tabs Lite Pro setting:
- * without Pro the dropdown shows Off, its other modes are marked Pro and disabled, and a button
- * gets Pro.
+ * What a Bluetooth page turner or foot pedal press does on the tab screen; a Pro setting, so without Pro
+ * the dropdown shows Off, its other modes are marked Pro and disabled, and a button gets Pro.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -349,7 +338,6 @@ private fun PageTurnerSetting(
             description = stringResource(id = R.string.page_turner_setting_description),
             isPro = isPro,
         )
-        // without Pro the dropdown shows Off, and opens to show the modes, marked Pro and disabled
         var expanded by remember { mutableStateOf(false) }
         ExposedDropdownMenuBox(
             expanded = expanded,
@@ -387,9 +375,7 @@ private fun PageTurnerSetting(
     }
 }
 
-/**
- * The string resource that names this page turner mode in the settings dropdown
- */
+/** The string resource that names this page turner mode in the settings dropdown */
 private fun PageTurnerMode.labelResId(): Int = when (this) {
     PageTurnerMode.Off -> R.string.page_turner_selection_off
     PageTurnerMode.Autoscroll -> R.string.page_turner_selection_autoscroll
@@ -398,8 +384,8 @@ private fun PageTurnerMode.labelResId(): Int = when (this) {
 }
 
 /**
- * How opaque the autoscroll button is while autoscroll runs. A Tabs Lite Pro setting: without Pro
- * the slider is disabled at the default opacity, and a button gets Pro.
+ * How opaque the autoscroll button is while autoscroll runs; a Pro setting, so without Pro the slider is
+ * disabled at the default opacity, and a button gets Pro.
  */
 @Composable
 private fun AutoscrollButtonOpacitySetting(
@@ -517,9 +503,7 @@ private fun ProSettingHeader(title: String, description: String, isPro: Boolean)
     )
 }
 
-/**
- * Opens the Pro account screen, under a setting that needs Pro; nothing with Pro
- */
+/** Opens the Pro account screen, under a setting that needs Pro; nothing with Pro */
 @Composable
 private fun GetProButton(isPro: Boolean, onNavigateToAccount: () -> Unit) {
     if (!isPro) {
@@ -529,6 +513,7 @@ private fun GetProButton(isPro: Boolean, onNavigateToAccount: () -> Unit) {
     }
 }
 
+/** Preview of [AdvancedSettingsScreen] without Pro */
 @Composable @PhoneAndTabletPreviews
 private fun AdvancedSettingsScreenPreview() {
     AppTheme {
@@ -547,6 +532,7 @@ private fun AdvancedSettingsScreenPreview() {
     }
 }
 
+/** Preview of [AdvancedSettingsScreen] with Pro and German chord names */
 @Composable @Preview
 private fun AdvancedSettingsScreenWithProPreview() {
     AppTheme {

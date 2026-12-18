@@ -5,8 +5,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** When [LowStorage] considers the device low on storage */
 class LowStorageTest {
+    /** A megabyte, in bytes */
     private val mb = 1024L * 1024L
+
+    /** A gigabyte, in bytes */
     private val gb = 1024L * mb
 
     @Test

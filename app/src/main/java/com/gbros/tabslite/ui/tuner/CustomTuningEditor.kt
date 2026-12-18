@@ -40,16 +40,14 @@ import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.data.tuner.TuningPresets
 import com.gbros.tabslite.ui.theme.AppTheme
 
-private const val LOWEST_MIDI = 21 // A0
-private const val HIGHEST_MIDI = 88 // E6
+/** The lowest note a string can be set to, as a MIDI number (A0) */
+private const val LOWEST_MIDI = 21
+/** The highest note a string can be set to, as a MIDI number (E6) */
+private const val HIGHEST_MIDI = 88
 
 /**
- * Dialog for creating or editing a custom tuning. Each string's note is raised or lowered a
- * semitone at a time.
- *
- * @param existing The tuning being edited, or null to create a new one
- * @param initialInstrument The instrument a new tuning starts from
- * @param onSave Called with the edited tuning. New tunings have a blank id.
+ * Dialog for creating a custom tuning (from [initialInstrument]), or editing [existing] if it isn't null. [onSave]
+ * gets the tuning, with a blank id if it's new.
  */
 @Composable
 fun CustomTuningEditor(
@@ -136,6 +134,7 @@ fun CustomTuningEditor(
     )
 }
 
+/** Preview of [CustomTuningEditor] for a new tuning */
 @Preview
 @Composable
 private fun CustomTuningEditorPreview() {

@@ -26,10 +26,8 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * Single list item representing one playlist
- *
- * @param isShared Whether the playlist is shared with a link, which shows a link icon
- * @param isSharedWithPeople Whether the playlist is shared with people, which shows a people icon
+ * One playlist in a list, with a link icon if [isShared] (shared with a link) and a people icon if
+ * [isSharedWithPeople]
  */
 @Composable
 fun PlaylistListItem(playlist: Playlist, isShared: Boolean = false, isSharedWithPeople: Boolean = false, onClick: () -> Unit) {
@@ -81,6 +79,7 @@ fun PlaylistListItem(playlist: Playlist, isShared: Boolean = false, isSharedWith
     }
 }
 
+/** Preview of [PlaylistListItem] */
 @Composable
 @Preview
 fun PlaylistListItemPreview(){

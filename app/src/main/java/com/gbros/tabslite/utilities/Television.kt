@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 fun Context.isTelevision(): Boolean =
     getSystemService(UiModeManager::class.java)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
 
-/** Whether the device has a microphone, which most TVs don't: without one there's no tuner, and no following the chords */
+/** Whether the device has a microphone: without one there's no tuner, and no following the chords */
 fun Context.hasMicrophone(): Boolean = packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
 
 /**
@@ -57,12 +57,12 @@ val LocalIsTv = compositionLocalOf { false }
 
 
 /**
- * Draw a ring around whichever control inside this has focus, so it can be seen from across a room
- * which one the TV remote is on. Put it on the whole screen; dialogs are windows of their own, which
- * it doesn't reach (they have the theme's stronger focus tint).
+ * Draws a ring around whichever control inside this has focus, to show from across a room which one the TV
+ * remote is on. Put it on the whole screen; it doesn't reach dialogs, which are windows of their own.
  */
 fun Modifier.focusRing(color: Color): Modifier = this then FocusRingElement(color)
 
+/** The element that creates and updates [focusRing]'s node */
 private data class FocusRingElement(private val color: Color) : ModifierNodeElement<FocusRingNode>() {
     override fun create() = FocusRingNode(color)
 
@@ -72,6 +72,7 @@ private data class FocusRingElement(private val color: Color) : ModifierNodeElem
     }
 }
 
+/** Draws [focusRing]'s ring of [color] around the focused control inside it */
 private class FocusRingNode(var color: Color) : DelegatingNode(), DrawModifierNode, KeyInputModifierNode, TraversableNode {
     override val traverseKey: Any = FocusRingNode
 
@@ -82,12 +83,14 @@ private class FocusRingNode(var color: Color) : DelegatingNode(), DrawModifierNo
             invalidateDraw()
         }
 
-    // never takes focus itself; it's here to ask where the focus inside it is
+    /** Asks where the focus inside is; never takes focus itself */
     private val focusTarget = delegate(FocusTargetModifierNode(Focusability.Never))
+    /** Where the focused control was last seen, or null if nothing inside had focus */
     private var bounds: Rect? = null
 
-    // Compose doesn't report when the focused control changes or moves (as it scrolls), so look where it
-    // is before each frame that's drawn
+    /**
+     * Updates [bounds] before each frame: Compose doesn't report when the focused control changes or moves (as it scrolls)
+     */
     private val beforeDraw = ViewTreeObserver.OnPreDrawListener {
         val focused = focusTarget.getFocusedRect()
         if (focused != bounds) {
@@ -96,6 +99,7 @@ private class FocusRingNode(var color: Color) : DelegatingNode(), DrawModifierNo
         }
         true
     }
+    /** The view [beforeDraw] watches, while this is attached */
     private var observedView: View? = null
 
     override fun onAttach() {
@@ -140,13 +144,16 @@ private class FocusRingNode(var color: Color) : DelegatingNode(), DrawModifierNo
  */
 fun Modifier.noFocusRing(): Modifier = this then NoFocusRingElement
 
+/** The element that creates [noFocusRing]'s node */
 private data object NoFocusRingElement : ModifierNodeElement<NoFocusRingNode>() {
     override fun create() = NoFocusRingNode()
 
     override fun update(node: NoFocusRingNode) {}
 }
 
+/** Hides the nearest [focusRing] while the focus target after it has focus */
 private class NoFocusRingNode : Modifier.Node(), FocusEventModifierNode {
+    /** The ring this hid, or null if it hasn't */
     private var hiddenRing: FocusRingNode? = null
 
     override fun onFocusEvent(focusState: FocusState) {
@@ -159,6 +166,7 @@ private class NoFocusRingNode : Modifier.Node(), FocusEventModifierNode {
 
     override fun onDetach() = showRing()
 
+    /** Shows the ring this hid again */
     private fun showRing() {
         hiddenRing?.hidden = false
         hiddenRing = null
@@ -166,12 +174,8 @@ private class NoFocusRingNode : Modifier.Node(), FocusEventModifierNode {
 }
 
 /**
- * Make a text field, or the read-only one a dropdown opens from, work with a TV remote. A text field keeps
- * the D-pad to itself, to move its cursor, so the remote may not be able to leave it; here the D-pad moves
- * on to the next control. While the on-screen keyboard is open it has the remote, so this doesn't affect
- * typing. Elsewhere than on a TV this changes nothing.
- *
- * @param onSelect What Select does: opens the dropdown, or shows the keyboard again
+ * On a TV, the D-pad moves from this text field (or a dropdown's read-only one) to the next control instead of
+ * moving its cursor, and Select calls [onSelect] (open the dropdown, or show the keyboard again)
  */
 @Composable
 fun Modifier.tvFieldKeys(onSelect: () -> Unit): Modifier {

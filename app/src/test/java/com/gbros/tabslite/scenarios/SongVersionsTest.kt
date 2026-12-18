@@ -17,11 +17,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** A song's versions, on the song versions screen and in a tab's version picker. */
 @RunWith(RobolectricTestRunner::class)
 class SongVersionsTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** Draws the song versions screen, to check its search field. */
     @get:Rule
     val compose = createComposeRule()
 

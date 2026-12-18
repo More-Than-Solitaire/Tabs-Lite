@@ -32,12 +32,8 @@ import androidx.mediarouter.app.MediaRouteDialogFactory
 import com.google.android.gms.cast.framework.CastButtonFactory
 
 /**
- * The Cast button: its dialog lists the TVs on the network and starts the session
- * ([GoogleCastTransport] follows it). Android 17 only lets the app find them once the user allows it
- * to use the local network, so that's asked for first.
- *
- * @param tint The icon's color. The Cast library's own icon is white or black, so it's recolored to match the
- * icons around it.
+ * The Cast button, whose dialog starts the session [GoogleCastTransport] follows; on Android 17+ it first asks for the
+ * local network permission, needed to find TVs. [tint] recolors the Cast library's white or black icon.
  */
 @Composable
 fun CastMediaRouteButton(modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
@@ -70,24 +66,26 @@ private fun MediaRouteButton.tint(color: Color) {
     setLayerType(View.LAYER_TYPE_HARDWARE, Paint().apply { colorFilter = PorterDuffColorFilter(color.toArgb(), PorterDuff.Mode.SRC_IN) })
 }
 
+/** The button on screen, so its dialog can open once the permission is answered */
 private class ShownButton(var button: MediaRouteButton? = null)
 
-/**
- * @param interceptClick Called when the button is tapped; true if it dealt with the tap, so the dialog doesn't open yet
- */
+/** A [MediaRouteButton] whose taps go to [interceptClick] first, which returns true to keep the dialog closed for now */
 private class CastRouteButton(context: Context, private val interceptClick: () -> Boolean) : MediaRouteButton(context) {
     override fun performClick(): Boolean = interceptClick() || super.performClick()
 }
 
+/** Whether this is Android 17 or later and the local network permission isn't granted */
 private fun needsLocalNetworkPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT >= 37 &&
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
 
+/** The AppCompat theme, dark or light, for the button and its dialogs */
 private fun themeFor(dark: Boolean): Int =
     if (dark) androidx.appcompat.R.style.Theme_AppCompat else androidx.appcompat.R.style.Theme_AppCompat_Light
 
 /** The Cast dialogs, light or dark like the app */
 private class ThemedDialogFactory(private val dark: Boolean) : MediaRouteDialogFactory() {
+    /** The dialog fragments' arguments, holding whether they're dark */
     private val arguments get() = Bundle().apply { putBoolean(ARG_DARK, dark) }
 
     override fun onCreateChooserDialogFragment() = ThemedChooserDialogFragment().also { it.arguments = arguments }
@@ -95,17 +93,19 @@ private class ThemedDialogFactory(private val dark: Boolean) : MediaRouteDialogF
     override fun onCreateControllerDialogFragment() = ThemedControllerDialogFragment().also { it.arguments = arguments }
 }
 
+/** The dialog fragments' argument holding whether they're dark */
 private const val ARG_DARK = "dark"
 
+/** This context in the dialog theme a fragment's [arguments] ask for */
 private fun Context.themed(arguments: Bundle?): Context = ContextThemeWrapper(this, themeFor(arguments?.getBoolean(ARG_DARK) == true))
 
-/** Public, with no constructor arguments, so that Android can recreate it after the phone rotates */
+/** The Cast dialog listing TVs, in the app's light or dark theme; public with no constructor arguments, so Android can recreate it */
 class ThemedChooserDialogFragment : MediaRouteChooserDialogFragment() {
     override fun onCreateChooserDialog(context: Context, savedInstanceState: Bundle?): MediaRouteChooserDialog =
         super.onCreateChooserDialog(context.themed(arguments), savedInstanceState)
 }
 
-/** Public, with no constructor arguments, so that Android can recreate it after the phone rotates */
+/** The Cast dialog of a session, in the app's light or dark theme; public with no constructor arguments, so Android can recreate it */
 class ThemedControllerDialogFragment : MediaRouteControllerDialogFragment() {
     override fun onCreateControllerDialog(context: Context, savedInstanceState: Bundle?): MediaRouteControllerDialog =
         super.onCreateControllerDialog(context.themed(arguments), savedInstanceState)

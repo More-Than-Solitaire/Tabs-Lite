@@ -24,6 +24,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.TabTypeBadge
 import com.gbros.tabslite.ui.common.label
 
+/** A song in the search results, with how many of its versions of each type the results include */
 @Composable
 fun SearchResultCard(result: SongSearchResult, onClick: () -> Unit){
     Card(
@@ -59,6 +60,7 @@ fun SearchResultCard(result: SongSearchResult, onClick: () -> Unit){
     }
 }
 
+/** Preview of [SearchResultCard] */
 @Composable @Preview
 private fun SearchResultCardPreview() {
     val tabForTest = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")

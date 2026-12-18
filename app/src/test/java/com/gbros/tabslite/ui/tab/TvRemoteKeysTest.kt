@@ -10,14 +10,22 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** What the tab screen does with a TV remote's and a page turner's keys */
 @RunWith(RobolectricTestRunner::class)
 class TvRemoteKeysTest {
+    /** Every scroll asked for, in pixels, oldest first */
     private val scrolls = mutableListOf<Float>()
+
+    /** How many times autoscroll was toggled */
     private var toggles = 0
 
+    /** How many times focus went to the buttons above the tab */
     private var wentToTop = 0
+
+    /** How many times focus went to the buttons below the tab */
     private var wentToEnd = 0
 
+    /** Handles a press of [keyCode] in a 1000 px tall viewport with 10 px lines; returns whether it was consumed */
     private fun press(keyCode: Int, atTop: Boolean = false, atEnd: Boolean = false, onControl: Boolean = false, action: Int = AndroidKeyEvent.ACTION_DOWN, repeat: Int = 0): Boolean =
         handleTvRemoteKeyEvent(
             event = KeyEvent(AndroidKeyEvent(0, 0, action, keyCode, repeat)),

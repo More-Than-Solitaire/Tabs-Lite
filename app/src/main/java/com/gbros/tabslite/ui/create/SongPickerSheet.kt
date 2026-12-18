@@ -74,6 +74,7 @@ fun SongPickerSheet(
     }
 }
 
+/** What [SongPickerSheet] shows; [onPicked] is called once a song is picked */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SongPickerContent(
@@ -183,6 +184,7 @@ private fun SongPickerContent(
     }
 }
 
+/** A line about the search: an error, or that nothing was found */
 @Composable
 private fun StatusText(text: String) {
     Text(
@@ -193,6 +195,7 @@ private fun StatusText(text: String) {
     )
 }
 
+/** A song found by the search, with a check if it's the one picked */
 @Composable
 private fun SongRow(title: String, subtitle: String, picked: Boolean, onClick: () -> Unit) {
     Row(
@@ -210,9 +213,7 @@ private fun SongRow(title: String, subtitle: String, picked: Boolean, onClick: (
     }
 }
 
-/**
- * Describing a song that isn't on Tabs Lite yet: its name, artist and (optionally) genre
- */
+/** Describing a song that isn't on Tabs Lite yet: its name, artist and (optionally) genre */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NewSongForm(
@@ -281,9 +282,7 @@ private fun NewSongForm(
     }
 }
 
-/**
- * The genre as the song picker shows it. Genre names are stored in English, so they're shown as they are.
- */
+/** The genre as the song picker shows it. Genre names are stored in English, so they're shown as they are. */
 @Composable
 private fun SongGenre.label(): String =
     if (this == SongGenre.Other) stringResource(id = R.string.label_song_genre_not_set) else toString().replaceFirstChar { it.uppercase() }

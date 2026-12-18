@@ -14,6 +14,7 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class PlaylistShareErrorTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 

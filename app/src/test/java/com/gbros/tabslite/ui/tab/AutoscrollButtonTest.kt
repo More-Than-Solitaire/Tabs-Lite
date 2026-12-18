@@ -14,8 +14,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+/** The size of [AutoscrollFloatingActionButton] */
 @RunWith(RobolectricTestRunner::class)
 class AutoscrollButtonTest {
+    /** Shows the button */
     @get:Rule
     val compose = createComposeRule()
 

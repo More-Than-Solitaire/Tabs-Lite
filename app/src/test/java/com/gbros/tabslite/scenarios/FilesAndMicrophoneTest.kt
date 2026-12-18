@@ -23,15 +23,16 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class FilesAndMicrophoneTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** Draws the snackbar with the microphone error. */
     @get:Rule
     val compose = createComposeRule()
 
+    /** Tab content with two chords. */
     private val chordTab = "[Verse]\n[tab]{ch:C}Hey there {ch:G}Delilah[/tab]"
-
-    //#region playlist backups
 
     @Test
     fun exportedPlaylistsCanBeImportedAgain() = app.scenario {
@@ -81,10 +82,6 @@ class FilesAndMicrophoneTest {
         assertEquals(Message.PlaylistImportNotABackup, home.state.shown().userMessage?.message)
     }
 
-    //#endregion
-
-    //#region tab export
-
     @Test
     fun aTabIsExportedToPdfAsShown() = app.scenario {
         val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
@@ -126,10 +123,6 @@ class FilesAndMicrophoneTest {
         assertEquals(true, message?.isError)
         assertFalse(documents.exists(file))
     }
-
-    //#endregion
-
-    //#region microphone
 
     @Test
     fun followingChordsListensToTheMicrophone() = app.scenario {
@@ -209,6 +202,4 @@ class FilesAndMicrophoneTest {
         // closing it doesn't bring chord following back until the user picks it again
         assertEquals(AutoscrollMode.Timed, tab.state.shown().autoscroll.mode)
     }
-
-    //#endregion
 }

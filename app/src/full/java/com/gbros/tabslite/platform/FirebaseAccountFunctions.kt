@@ -48,6 +48,7 @@ class FirebaseAccountFunctions : AccountFunctions {
         call { Firebase.functions.getHttpsCallable("approveTvSignIn").call(mapOf("userCode" to userCode)).await() }
     }
 
+    /** The function's result, as the map of fields it returns */
     private fun HttpsCallableResult.fields(): Map<*, *> = data as Map<*, *>
 
     /**

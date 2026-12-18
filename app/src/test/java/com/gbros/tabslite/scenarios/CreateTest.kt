@@ -25,8 +25,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Creating tabs and songs, changing your own tab, and suggesting fixes to someone else's. */
 @RunWith(RobolectricTestRunner::class)
 class CreateTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 

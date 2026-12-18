@@ -10,6 +10,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
+/** Card showing [text] with an info icon, and an optional [action] at the end */
 @Composable
 fun InfoCard(text: String, action: (@Composable () -> Unit)? = null) {
     GenericInformationCard(
@@ -21,6 +22,7 @@ fun InfoCard(text: String, action: (@Composable () -> Unit)? = null) {
     )
 }
 
+/** Preview of [InfoCard] */
 @Composable @Preview
 private fun InfoCardPreview() {
     AppTheme {

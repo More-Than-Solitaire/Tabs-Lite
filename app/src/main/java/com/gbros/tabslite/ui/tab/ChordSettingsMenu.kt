@@ -39,10 +39,7 @@ import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.ui.common.labelResId
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/**
- * A gear button that opens a small menu of the settings for how chords are written: flats or
- * sharps, how far they're simplified, and the chord names (English, German or Do Re Mi)
- */
+/** A gear button opening a menu of how chords are written: flats or sharps, simplifying, and the notation (English, German or Do Re Mi) */
 @Composable
 fun ChordSettingsButton(
     useFlats: Boolean,
@@ -107,9 +104,7 @@ fun ChordSettingsButton(
     }
 }
 
-/**
- * A "Use flats" menu item with a switch, and an italic "b" in the icon's place
- */
+/** A "Use flats" menu item with a switch, and an italic "b" in the icon's place */
 @Composable
 fun UseFlatsMenuItem(useFlats: Boolean, onClick: () -> Unit) {
     DropdownMenuItem(
@@ -137,6 +132,7 @@ fun UseFlatsMenuItem(useFlats: Boolean, onClick: () -> Unit) {
     )
 }
 
+/** Preview of the chord settings menu open. */
 @Preview
 @Composable
 private fun ChordSettingsButtonPreview() {

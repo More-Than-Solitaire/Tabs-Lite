@@ -20,14 +20,15 @@ import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
+/** Which failures [ErrorReports] treats as expected, and what it scrubs from reports */
 class ErrorReportsTest {
-    // Firebase's offline errors are known to the app's reporter, not to the shared code
+    /** Reports through [SentryErrorReporter], which knows Firebase's offline errors, unlike the shared code */
     @Before
     fun useTheAppsReporter() {
         ErrorReports.reporter = SentryErrorReporter
     }
 
-    // the reporter is global, so later tests in this JVM must not report through it
+    /** Puts back [ErrorReporter.None]: the reporter is global, so later tests in this JVM must not report through it */
     @After
     fun resetTheReporter() {
         ErrorReports.reporter = ErrorReporter.None

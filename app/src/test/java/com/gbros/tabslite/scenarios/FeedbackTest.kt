@@ -10,8 +10,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Sending feedback and problem reports from several screens, and the tags sent with them. */
 @RunWith(RobolectricTestRunner::class)
 class FeedbackTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 

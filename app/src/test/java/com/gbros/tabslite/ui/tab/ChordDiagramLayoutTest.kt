@@ -4,7 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Where [chordDiagramLayout] puts the strings, frets, notes and labels of a chord diagram */
 class ChordDiagramLayoutTest {
+    /** The layout of a 6-string, 3-fret diagram in a [width] by [height] box, in pixels */
     private fun guitar(width: Float = 1080f, height: Float = 630f, bottomLabels: Boolean = true) = chordDiagramLayout(
         width = width,
         height = height,

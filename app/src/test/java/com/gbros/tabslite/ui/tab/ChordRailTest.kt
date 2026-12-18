@@ -32,13 +32,16 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w891dp-h411dp-land")
 class ChordRailTest {
+    /** Shows the pinned chords */
     @get:Rule
     val compose = createComposeRule()
 
     /** The saved width, as the settings would keep it */
     private var saved by mutableStateOf<Int?>(null)
+    /** Every width saved, in chords, oldest first */
     private val saves = mutableListOf<Int>()
 
+    /** Shows the pinned piano [chords] at the right of the screen, at most [maxWidth] wide */
     private fun show(maxWidth: Dp = 445.dp, chords: List<String> = listOf("C", "D", "E", "F", "G", "A")) {
         compose.setContent {
             AppTheme {
@@ -60,6 +63,7 @@ class ChordRailTest {
         }
     }
 
+    /** The drag handle on the pinned chords' edge */
     private fun handle() = compose.onNodeWithContentDescription("Width of the pinned chords")
 
     /** Drags the handle sideways in small steps, as a finger does; left (negative) makes the chords wider */

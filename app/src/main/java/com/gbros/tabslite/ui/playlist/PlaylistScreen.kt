@@ -49,16 +49,16 @@ import com.gbros.tabslite.ui.common.sendLink
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.serialization.Serializable
 
-/**
- * One of the user's playlists
- */
+/** One of the user's playlists */
 @Serializable
 data class PlaylistRoute(val playlistId: Int)
 
+/** Opens the user's playlist with [playlistId] */
 fun NavController.navigateToPlaylist(playlistId: Int) {
     navigate(PlaylistRoute(playlistId))
 }
 
+/** Registers the playlist screen's destination */
 fun NavGraphBuilder.playlistScreen(
     onNavigateToTabByPlaylistEntryId: (Int) -> Unit,
     onNavigateToAccount: () -> Unit,
@@ -126,36 +126,45 @@ fun NavGraphBuilder.playlistScreen(
     }
 }
 
-/**
- * Edits to a playlist and its songs
- */
+/** Edits to a playlist and its songs */
 class PlaylistActions(
+    /** Saves the playlist's new title */
     val onTitleChange: (newTitle: String) -> Unit = {},
+    /** Saves the playlist's new description */
     val onDescriptionChange: (newDescription: String) -> Unit = {},
     /** Move the song in an entry to just after (if `after`) or before the one in `targetEntryId` */
     val onMoveEntry: (entryId: Int, targetEntryId: Int, after: Boolean) -> Unit = { _, _, _ -> },
+    /** Removes a song from the playlist */
     val onRemoveEntry: (entry: PlaylistEntry) -> Unit = {},
+    /** Deletes the playlist and its entries */
     val onDeletePlaylist: () -> Unit = {},
+    /** The snackbar finished showing [PlaylistUiState.userMessage] */
     val onUserMessageShown: () -> Unit = {},
+    /** Sends feedback from the feedback form; the email is null if the user left it out */
     val onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
 )
 
-/**
- * Sharing a playlist, with a link or with people
- */
+/** Sharing a playlist, with a link or with people */
 class PlaylistSharingActions(
+    /** Shares the playlist with a link (or gets the link it already has), to send */
     val onShareWithLink: () -> Unit = {},
+    /** Stops sharing the playlist, so its link stops working */
     val onStopSharing: () -> Unit = {},
+    /** Makes a new invite link to the playlist (Pro), to send */
     val onInvite: () -> Unit = {},
     /** Read who the playlist is shared with, for the share dialog */
     val onLoadPeople: () -> Unit = {},
     /** Asks before removing someone ([PlaylistUiState.confirmingRemoval]) */
     val onRemoveMember: (uid: String) -> Unit = {},
+    /** Removes the person [onRemoveMember] asked about, doing what the user chose with the invite links that still work */
     val onConfirmRemoveMember: (links: InviteLinksChoice) -> Unit = {},
+    /** Doesn't remove the person [onRemoveMember] asked about */
     val onDismissRemoveMember: () -> Unit = {},
+    /** The user closed the sharing error */
     val onDismissError: () -> Unit = {},
 )
 
+/** One of the user's playlists: its editable title and description, its songs, and sharing */
 @Composable
 fun PlaylistScreen(
     state: PlaylistUiState,
@@ -205,7 +214,6 @@ fun PlaylistScreen(
                 isSharedWithPeople = state.memberCount > 0,
             )
 
-            // while songs are picked, a bar to add them to another playlist covers the title bar
             if (state.selection.isSelecting) {
                 SongSelectionTopBar(selection = state.selection, actions = selectionActions, onAddToPlaylistClick = { showAddSongsDialog = true })
             }
@@ -304,6 +312,7 @@ fun PlaylistScreen(
     }
 }
 
+/** Preview of [PlaylistScreen] for a playlist shared with a link */
 @Composable @PhoneAndTabletPreviews
 private fun PlaylistScreenPreview() {
     AppTheme {

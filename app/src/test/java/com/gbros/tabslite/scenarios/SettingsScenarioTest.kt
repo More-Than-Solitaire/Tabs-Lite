@@ -14,8 +14,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Settings: their defaults, that changes are remembered and reach every tab, and which need Pro. */
 @RunWith(RobolectricTestRunner::class)
 class SettingsScenarioTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 

@@ -45,13 +45,14 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** The activity that hosts [TabsLiteNavGraph] and handles the links that open the app */
 class HomeActivity : FragmentActivity() {
     /**
-     * Links that open the app while it's running, for the navigation graph to handle. A channel, so
-     * they wait for the graph: after Android stopped the process in the background, the link arrives
-     * before anything is composed.
+     * Links that open the app while it's running, for the navigation graph; a channel, so a link
+     * that arrives before the graph is composed waits for it
      */
     private val newIntents = Channel<Intent>(Channel.BUFFERED)
+    /** [newIntents], as [TabsLiteNavGraph] collects them */
     private val newIntentsFlow = newIntents.receiveAsFlow()
 
     private companion object {
@@ -65,8 +66,9 @@ class HomeActivity : FragmentActivity() {
         @Volatile
         var lastTheme: ThemeSelection? = null
 
-        /** The navigation bar's scrims behind 3-button navigation, as [enableEdgeToEdge] uses by default */
+        /** The light theme's navigation bar scrim behind 3-button navigation, as [enableEdgeToEdge] uses by default */
         val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+        /** The dark theme's navigation bar scrim behind 3-button navigation, as [enableEdgeToEdge] uses by default */
         val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 
@@ -77,9 +79,8 @@ class HomeActivity : FragmentActivity() {
         enableEdgeToEdge()
 
         appContainer.startBackgroundWork()
-        // a recreated activity (after rotating, a theme change, or the process being restored)
-        // still has the intent it was first opened with, whose link was handled then, as was one
-        // reopened from Recents
+        // a recreated activity (rotation, a theme change, a restored process) or one reopened from
+        // Recents still has the intent it was first opened with, whose link was handled then
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
             handleEmailSignInLink(intent)
             openOnWebsiteWithoutAccounts(intent)
@@ -89,9 +90,8 @@ class HomeActivity : FragmentActivity() {
 
         val composeView = ComposeView(this).apply {
             setContent {
-                // nothing is drawn until the setting has loaded (only on the first start: after that the last
-                // theme is used straight away), so the screens never show a frame in the system's theme
-                // when the app's is forced the other way
+                // nothing is drawn until the setting has loaded (only on the first start), so the screens
+                // never show a frame in the system's theme when the app's is forced the other way
                 val theme = appTheme.collectAsState<ThemeSelection, ThemeSelection?>(lastTheme).value
                     ?: return@setContent
                 lastTheme = theme
@@ -129,9 +129,8 @@ class HomeActivity : FragmentActivity() {
             }
         }
 
-        // wrap the content so Bluetooth page turner presses can be intercepted before Android's
-        // touch mode handling swallows the first one. Its focus also stops Android 8.1 and older
-        // from focusing (and so opening) the search bar by itself; see HardwareKeyInterceptingLayout
+        // so a page turner's first press isn't swallowed by leaving touch mode, and (with its focus) Android
+        // 8.1 and older don't open the search bar by themselves; see HardwareKeyInterceptingLayout
         val rootLayout = HardwareKeyInterceptingLayout(this, holdsFocus = !isTv).apply {
             addView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }

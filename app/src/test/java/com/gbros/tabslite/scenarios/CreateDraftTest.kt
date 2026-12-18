@@ -37,9 +37,11 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class CreateDraftTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** Draws the create tab screen in an activity, so a test can press Back. */
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 

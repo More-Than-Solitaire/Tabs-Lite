@@ -51,17 +51,18 @@ import com.gbros.tabslite.ui.common.label
 import kotlinx.serialization.Serializable
 
 /**
- * Every version of the song with this ID
- *
- * @property type the [TabType] name to show first, or null for the song's first type
+ * Every version of the song with [songId], showing first the [TabType] named [type] (or the song's first type, if
+ * it's null or the song has none of that type)
  */
 @Serializable
 data class SongVersionRoute(val songId: String, val type: String? = null)
 
+/** Opens every version of the song with [songId], showing [type] first if given */
 fun NavController.navigateToSongVersion(songId: String, type: TabType? = null) {
     navigate(SongVersionRoute(songId, type?.name))
 }
 
+/** Registers the song versions' destination */
 fun NavGraphBuilder.songVersionScreen(
     onNavigateToTabByTabId: (String) -> Unit,
     onNavigateToTabByPlaylistEntryId: (Int) -> Unit,
@@ -87,10 +88,7 @@ fun NavGraphBuilder.songVersionScreen(
     }
 }
 
-/**
- * The song versions destination: [SongVersionScreen] with [viewModel]'s state, and the search
- * field's text
- */
+/** The song versions destination: [SongVersionScreen] with [viewModel]'s state, and the search field's text */
 @Composable
 internal fun SongVersionDestination(
     viewModel: SongVersionViewModel,
@@ -101,8 +99,7 @@ internal fun SongVersionDestination(
     onNavigateBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    // the search field takes the ViewModel's text again when the ViewModel sets it (the song's
-    // name, once it's known)
+    // the search field takes the ViewModel's text again when the ViewModel sets it (the song's name, once it's known)
     val searchBar = rememberTabsSearchBarState(viewModel.tabSearchBarViewModel, queryRevision = state.searchQueryRevision)
     TabListDetail(tabPane) { openTab ->
         SongVersionScreen(
@@ -117,6 +114,7 @@ internal fun SongVersionDestination(
     }
 }
 
+/** A song's versions of the selected type, most voted first, with tabs to switch type if it has more than one */
 @Composable
 fun SongVersionScreen(
     state: SongVersionUiState,
@@ -182,6 +180,7 @@ fun SongVersionScreen(
     }
 }
 
+/** One version: its number and part, what sets it apart, its rating and its number of votes */
 @Composable
 private fun SongVersionListItem(version: Tab, onClick: () -> Unit) {
     Card(
@@ -228,9 +227,7 @@ private fun SongVersionListItem(version: Tab, onClick: () -> Unit) {
     }
 }
 
-/**
- * What tells this version apart from the others: whichever of its capo, key and difficulty it has
- */
+/** What tells this version apart from the others: whichever of its capo, key and difficulty it has */
 @Composable
 private fun versionDetails(version: Tab): String = listOfNotNull(
     if (version.capo > 0) stringResource(R.string.song_version_capo, version.capo) else null,
@@ -238,6 +235,7 @@ private fun versionDetails(version: Tab): String = listOfNotNull(
     version.difficulty.ifBlank { null }?.replaceFirstChar { it.uppercase() },
 ).joinToString(" · ")
 
+/** Preview of [SongVersionScreen] with two types of versions */
 @Composable @Preview
 private fun SongVersionScreenPreview() {
     val version = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")

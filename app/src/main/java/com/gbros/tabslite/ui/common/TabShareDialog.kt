@@ -34,11 +34,8 @@ import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * The share dialog of a private tab, connected to its [TabSharingViewModel]
- *
- * @param title The tab's title, for the share sheet
- * @param onLeft Called once the user stopped having access to the tab
- * @param onNavigateToAccount Opens the account screen, to get Tabs Lite Pro
+ * The share dialog of a private tab, connected to its [TabSharingViewModel]; [title] is for the share sheet,
+ * and [onLeft] is called once the user stopped having access to the tab.
  */
 @Composable
 fun TabShareDialogHost(
@@ -137,10 +134,7 @@ fun TabShareDialog(
     )
 }
 
-/**
- * Making an invite link (Pro), and the link once it's made. [showProBadge] is false without Pro in
- * this edition.
- */
+/** Making an invite link (Pro), and the link once it's made; [showProBadge] is false in an edition without Pro */
 @Composable
 fun InviteSection(
     isPro: Boolean,
@@ -176,6 +170,7 @@ fun InviteSection(
     }
 }
 
+/** Preview of [TabShareDialog] for the tab's author, with Pro */
 @Composable @Preview
 private fun TabShareDialogAuthorPreview() {
     AppTheme {
@@ -191,6 +186,7 @@ private fun TabShareDialogAuthorPreview() {
     }
 }
 
+/** Preview of [TabShareDialog] for someone it's shared with, without Pro */
 @Composable @Preview
 private fun TabShareDialogReaderPreview() {
     AppTheme {

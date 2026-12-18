@@ -8,8 +8,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** Adding tabs to and removing them from Favorites, and the key each favorite remembers. */
 @RunWith(RobolectricTestRunner::class)
 class FavoritesTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 

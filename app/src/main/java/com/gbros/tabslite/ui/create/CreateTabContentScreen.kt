@@ -77,19 +77,20 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlinx.serialization.Serializable
 
-/**
- * Writing a new tab for the song with [songId] (or, if that's null, one picked in the editor, starting with a search
- * for [songQuery]), starting from the content of [tabId] if given, or suggesting a fix to the tab with [editTabId]
- * (or changing it in place, if [editOwn]: the user's own private or pending tab). If [importUri] is given, the
- * content (and capo) is read from that file (ChordPro or Ultimate Guitar) instead.
- */
+/** The tab editor's route: writing a new tab or version, suggesting a fix, or changing the user's own tab */
 @Serializable
 data class CreateTabContentRoute(
+    /** The song the tab is for, or null to pick it in the editor */
     val songId: String? = null,
+    /** The tab whose content a new version starts from, or null */
     val tabId: String? = null,
+    /** The tab to suggest a fix to (or change in place, with [editOwn]), or null for a new tab or version */
     val editTabId: String? = null,
+    /** A tab file whose content (and capo, if it names one) fills in the editor, or null */
     val importUri: String? = null,
+    /** Whether [editTabId] is the user's own private or pending tab, changed in place instead of as a fix */
     val editOwn: Boolean = false,
+    /** What the song picker searches for to start with, when [songId] is null */
     val songQuery: String? = null,
 )
 
@@ -101,42 +102,37 @@ fun NavController.navigateToCreateTab(importUri: String? = null, songQuery: Stri
     navigate(CreateTabContentRoute(importUri = importUri, songQuery = songQuery))
 }
 
+/** Write a new tab for the song with [songId], filled in from the tab file at [importUri] if given */
 fun NavController.navigateToCreateTabContent(songId: String, importUri: String? = null) {
     navigate(CreateTabContentRoute(songId, importUri = importUri))
 }
 
+/** Write a new version of [songId] starting from the content of [tabId] (or of the file at [importUri]) */
 fun NavController.navigateToPrefilledCreateTabContent(songId: String, tabId: String, importUri: String? = null) {
     navigate(CreateTabContentRoute(songId, tabId, importUri = importUri))
 }
 
+/** Suggest a fix to the tab with [tabId], filled in from the file at [importUri] if given */
 fun NavController.navigateToSuggestTabFix(songId: String, tabId: String, importUri: String? = null) {
     navigate(CreateTabContentRoute(songId, editTabId = tabId, importUri = importUri))
 }
 
-/**
- * Change the user's own private or pending tab in place
- */
+/** Change the user's own private or pending tab in place */
 fun NavController.navigateToEditOwnTab(songId: String, tabId: String, importUri: String? = null) {
     navigate(CreateTabContentRoute(songId, editTabId = tabId, importUri = importUri, editOwn = true))
 }
 
-/**
- * Open the tab that was just created, replacing the editor (which can no longer submit) in the back stack
- */
+/** Open the tab that was just created, replacing the editor (which can no longer submit) in the back stack */
 fun NavController.navigateToCreatedTab(tabId: String) {
     navigate(TabRoute(tabId, source = UsageMetrics.TabSource.CREATED.value)) {
         popUpTo<CreateTabContentRoute> { inclusive = true }
     }
 }
 
-/**
- * The most of an imported file that's read: tabs are a few kilobytes, so anything bigger isn't one
- */
+/** The most of an imported file that's read: tabs are a few kilobytes, so anything bigger isn't one */
 private const val MAX_IMPORT_BYTES = 1_000_000
 
-/**
- * Read the tab file at [uri] that the user picked to import, as text
- */
+/** Reads the tab file at [uri] that the user picked to import, as text; throws IOException if it can't be opened or is too big */
 internal suspend fun readImportedFile(contentResolver: ContentResolver, uri: String): String = withContext(Dispatchers.IO) {
     val input = contentResolver.openInputStream(Uri.parse(uri)) ?: throw IOException("Couldn't open $uri")
     val bytes = ByteArrayOutputStream()
@@ -152,6 +148,7 @@ internal suspend fun readImportedFile(contentResolver: ContentResolver, uri: Str
     bytes.toString(Charsets.UTF_8.name())
 }
 
+/** Registers the tab editor's destination */
 fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigateToTabByTabId: (String) -> Unit, onNavigateToAccount: () -> Unit) {
     composable<CreateTabContentRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<CreateTabContentRoute>()
@@ -227,7 +224,6 @@ fun CreateTabContentScreen(
     if (askToDiscardDraft) DiscardDraftDialog(onDiscard = discardAndLeave, onKeepEditing = { askToDiscardDraft = false })
     LaunchedEffect(state.draftSaved) { if (state.draftSaved) navigateBack() }
 
-    // success dialog
     var successDialogSuppressed by rememberSaveable { mutableStateOf(false) }
     // tablature needs a tuning, to name its strings
     LaunchedEffect(state.askForTuning) {
@@ -274,7 +270,6 @@ fun CreateTabContentScreen(
         }
     }
 
-    // error dialog
     // saved, so a dismissed error doesn't come back when the screen is rotated
     var errorDialogSuppressed by rememberSaveable(state.submissionStatus) { mutableStateOf(false) }
     if (state.submissionStatus is LoadingState.Error && !errorDialogSuppressed) {
@@ -478,9 +473,7 @@ fun CreateTabContentScreen(
     UserMessageSnackbarHost(message = state.userMessage, onMessageShown = actions::onUserMessageShown)
 }
 
-/**
- * Asks before throwing away the draft the user saved earlier
- */
+/** Asks before throwing away the draft the user saved earlier */
 @Composable
 private fun DiscardDraftDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
     AlertDialog(
@@ -500,9 +493,7 @@ private fun DiscardDraftDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit)
     )
 }
 
-/**
- * Asks before leaving the screen would lose what the user changed, offering to save it as a draft
- */
+/** Asks before leaving the screen would lose what the user changed, offering to save it as a draft */
 @Composable
 private fun SaveDraftDialog(onSaveDraft: () -> Unit, onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
     AlertDialog(
@@ -527,6 +518,7 @@ private fun SaveDraftDialog(onSaveDraft: () -> Unit, onDiscard: () -> Unit, onKe
     )
 }
 
+/** Preview of [SaveDraftDialog] */
 @Preview
 @Composable
 private fun SaveDraftDialogPreview() {
@@ -535,9 +527,7 @@ private fun SaveDraftDialogPreview() {
     }
 }
 
-/**
- * Editing the tab's raw markup, with a field for inserting chords at the cursor
- */
+/** Editing the tab's raw markup, with a field for inserting chords at the cursor */
 @Composable
 private fun MarkupEditor(content: String, selection: TextSelection, revision: Int, actions: CreateTabActions, modifier: Modifier = Modifier) {
     var chordToInsert by remember { mutableStateOf("") }

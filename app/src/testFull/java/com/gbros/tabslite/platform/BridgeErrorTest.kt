@@ -5,6 +5,7 @@ import java.net.UnknownHostException
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+/** The code [toBridgeError] gives an SDK failure */
 class BridgeErrorTest {
     @Test
     fun aCallThatCouldntReachTheServerIsUnavailable() {

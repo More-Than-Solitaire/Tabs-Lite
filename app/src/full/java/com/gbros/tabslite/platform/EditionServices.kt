@@ -34,29 +34,37 @@ import io.sentry.android.core.SentryAndroid
 import kotlinx.coroutines.CoroutineScope
 
 /**
- * What the full (Google Play) edition is built with: Firestore and the backend's functions,
- * Firebase accounts, Google sign-in, Play Billing and Sentry. The foss flavor has a file of the same
- * name with the same API, so the code in `main` builds with either.
+ * What the full edition is built with: Firestore and the backend's functions, Firebase accounts, Google sign-in,
+ * Play Billing and Sentry. The foss flavor's file of the same name has the same API, so `main` builds with either.
  */
 object EditionServices {
+    /** This build's edition */
     val edition = Edition.FULL
 
-    // the shared Kotlin code builds the queries; these run them with the Firebase SDK
+    /** Runs the Firestore queries and writes the shared code builds, with the Firebase SDK */
     private val firestore = FirebaseFirestoreBridge()
+    /** Calls the backend's functions for the shared code, with the Firebase SDK */
     private val functions = FirebaseFunctionsBridge()
 
+    /** The [TabsBackend], on Firestore, the backend's functions and ultimate-guitar.com */
     val backend: TabsBackend by lazy { BridgedTabsBackend(firestore, functions, signedInUid = { Firebase.auth.currentUser?.uid }) }
 
+    /** Accounts on Firebase Auth */
     fun auth(context: Context): AccountAuth = FirebaseAccountAuth(context)
 
+    /** Google sign-in through Credential Manager */
     fun googleSignIn(context: Context): GoogleSignIn = CredentialManagerGoogleSignIn(context)
 
+    /** The account's Pro status, from Firestore */
     fun entitlements(): EntitlementSource = FirestoreEntitlementSource()
 
+    /** The backend's account functions (linking purchases, deleting the account, TV sign-in) */
     fun accountFunctions(): AccountFunctions = FirebaseAccountFunctions()
 
+    /** Pro purchases through Play Billing, whose work runs in [scope] */
     fun purchases(context: Context, scope: CoroutineScope): ProPurchases = PlayBillingPurchases(context, scope)
 
+    /** Synced and shared playlists, in Firestore */
     fun remotePlaylists(): RemotePlaylistStore = BridgedRemotePlaylistStore(firestore)
 
     /**
@@ -144,8 +152,8 @@ object EditionServices {
                 breadcrumb.apply { message = message?.let(ErrorReports::scrub) }
             }
 
-            // the account screen shows the user's email address, and the sharing dialogs and the
-            // feedback form show other people's names and email addresses
+            // the account screen shows the user's email address, the sharing dialogs other people's names
+            // and email addresses, and the feedback form has an email field
             options.setBeforeScreenshotCaptureCallback { event, _, _ -> !SentryScreens.isPrivate(event.getTag(SentryScreens.TAG)) }
             options.setBeforeViewHierarchyCaptureCallback { event, _, _ -> !SentryScreens.isPrivate(event.getTag(SentryScreens.TAG)) }
         }

@@ -24,14 +24,11 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class SharingTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
-    /**
-     * Alice (with Pro) writes a private tab, opens it, and makes an invite link to it
-     *
-     * @return the tab and the link
-     */
+    /** Alice (with Pro) opens a private tab of hers and makes an invite link to it; returns the tab and the link. */
     private fun TestApp.alicesInviteToAPrivateTab(): Pair<Tab, String> {
         signInWithPro("alice")
         val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
@@ -45,9 +42,7 @@ class SharingTest {
 
     /**
      * Alice (with Pro) makes a playlist holding her private tab [privateTab] and a public tab, and an
-     * invite link to it
-     *
-     * @return the playlist and the link
+     * invite link to it; returns the playlist and the link.
      */
     private fun TestApp.alicesInviteToAPlaylist(privateTab: Tab): Pair<Playlist, String> {
         signInWithPro("alice")
@@ -66,9 +61,7 @@ class SharingTest {
         return playlist to link!!
     }
 
-    /**
-     * Join with [link] as the signed in user, showing [name]
-     */
+    /** Joins through [link] as the signed-in account, typing [name] if given; returns the join status. */
     private fun TestApp.join(link: String, name: String? = null): JoinStatus {
         val sheet = newJoin(link)
         sheet.state.shown()

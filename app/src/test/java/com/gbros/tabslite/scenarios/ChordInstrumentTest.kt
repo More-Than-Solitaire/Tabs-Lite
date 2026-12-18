@@ -10,22 +10,32 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+/** The chord shapes shown for each instrument and tuning, and which of those need Pro. */
 @RunWith(RobolectricTestRunner::class)
 class ChordInstrumentTest {
+    /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
 
+    /** Standard guitar tuning. */
     private val guitar = ChordTuning.standard(Instrument.Guitar)!!
+    /** DADGAD guitar tuning, a Pro one. */
     private val dadgad = ChordTuning.find(Instrument.Guitar, "D A D G A D")!!
+    /** Standard bass tuning. */
     private val bass = ChordTuning.standard(Instrument.Bass)!!
+    /** Standard five-string banjo tuning. */
     private val banjo = ChordTuning.standard(Instrument.Banjo)!!
+    /** Standard tenor banjo tuning. */
     private val tenorBanjo = ChordTuning.standard(Instrument.TenorBanjo)!!
+    /** Standard seven-string guitar tuning. */
     private val sevenString = ChordTuning.standard(Instrument.SevenStringGuitar)!!
 
     private companion object {
+        /** Song content whose only chord is G. */
         const val G_SONG = "{ch:G}Some lyrics"
     }
 
+    /** Adds a G shape for standard guitar, DADGAD, banjo and tenor banjo to the backend. */
     private fun TestApp.addGChords() {
         backend.addChord("G", listOf(3, 0, 0, 0, 2, 3), guitar)
         backend.addChord("G", listOf(0, 0, 0, 0, 5, 5), dadgad)

@@ -27,30 +27,34 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 
 /**
- * The phone's end of the Cast channel, over the Google Cast sender SDK. The Cast dialog (a
- * `MediaRouteButton`, see [CastMediaRouteButton]) does the discovery and starts the session, which launches
- * the TV app on the TV (Cast Connect); this follows the session and carries the messages.
+ * The phone's end of the Cast channel, over the Cast sender SDK: follows the session the Cast dialog
+ * ([CastMediaRouteButton]) starts, which launches the TV app (Cast Connect), and carries the messages
  */
 class GoogleCastTransport(private val context: Context) : CastTransport {
     override val available: Boolean by lazy {
         GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
     }
 
+    /** The connection to the TV */
     private val _connection = MutableStateFlow<CastConnection>(CastConnection.Disconnected)
     override val connection: StateFlow<CastConnection> = _connection.asStateFlow()
 
+    /** The TV's messages, as they arrive */
     private val _incoming = MutableSharedFlow<String>(extraBufferCapacity = 64)
     override val incoming: Flow<String> = _incoming.asSharedFlow()
 
+    /** The Cast SDK's session manager, once [start] has it */
     @Volatile
     private var sessionManager: SessionManager? = null
 
+    /** The session messages are sent on, or null if there's none */
     @Volatile
     private var session: CastSession? = null
 
+    /** Follows the Cast SDK's sessions into [connection] */
     private val listener = object : SessionManagerListener<CastSession> {
         override fun onSessionStarting(session: CastSession) {
-            // the TV app is launched next, which can take a few seconds after the Cast button stops animating
+            // the TV app is launched next
             _connection.value = CastConnection.Connecting(session.startingTvName)
         }
 
@@ -89,18 +93,21 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
         }
     }
 
+    /** Makes [session] the one messages go on, and the connection Connected */
     private fun attach(session: CastSession) {
         this.session = session
         session.setMessageReceivedCallbacks(CastProtocol.NAMESPACE) { _, _, text -> _incoming.tryEmit(text) }
         _connection.value = CastConnection.Connected(session.tvName)
     }
 
+    /** The TV's name, or "TV" if it isn't known */
     private val CastSession.tvName: String get() = castDevice?.friendlyName ?: "TV"
 
     /** Before the session has started its device may not be known yet, but the route picked in the Cast dialog is */
     private val CastSession.startingTvName: String
         get() = castDevice?.friendlyName ?: MediaRouter.getInstance(context).selectedRoute.name.takeIf { it.isNotBlank() } ?: "TV"
 
+    /** Forgets [ended] if it's the current session, and makes the connection Disconnected */
     private fun detach(ended: CastSession) {
         if (session === ended) {
             try {
@@ -113,6 +120,7 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
         _connection.value = CastConnection.Disconnected
     }
 
+    /** Makes the connection Failed with the Cast SDK's [error] code */
     private fun fail(error: Int) {
         AppLog.w(TAG, "Cast session failed to start (code $error)")
         _connection.value = CastConnection.Failed("Cast error $error")

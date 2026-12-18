@@ -64,11 +64,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.AddToPlaylistDialog
 import com.gbros.tabslite.utilities.LocalIsTv
 
-/**
- * Shares a link to the tab with another app
- *
- * @param onShareClick Replaces sharing [shareUrl], e.g. for a private tab, which is shared with people instead
- */
+/** Shares [shareUrl] with another app, or calls [onShareClick] instead if it isn't null (as for a private tab) */
 @Composable
 internal fun ShareTabButton(title: String, shareUrl: String, onShareClick: (() -> Unit)? = null) {
     val context = LocalContext.current
@@ -91,27 +87,22 @@ internal fun Context.shareTabLink(title: String, shareUrl: String) {
     startActivity(Intent.createChooser(sendIntent, null))
 }
 
+/** The tab screen's top bar: Back, Cast, pin chords, Favorite, Share and a menu of the rest, with their dialogs. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabTopAppBar(isFavorite: Boolean,
                  title: String,
                  shareUrl: String,
-                 /**
-                  * Replaces sharing [shareUrl], e.g. for a private tab, which is shared with people instead
-                  */
+                 /** Replaces sharing [shareUrl], e.g. for a private tab, which is shared with people instead */
                  onShareClick: (() -> Unit)? = null,
                  allPlaylists: List<Playlist>,
                  selectedPlaylistTitle: String?,
                  selectPlaylistConfirmButtonEnabled: Boolean,
                  chordsPinned: Boolean,
                  onNavigateBack: () -> Unit,
-                 /**
-                  * The Cast button, when the tab can be shown on a TV
-                  */
+                 /** The Cast button, when the tab can be shown on a TV */
                  castButton: (@Composable () -> Unit)? = null,
-                 /**
-                  * Whether the tab can go in Favorites: not one a phone sent to this TV, which isn't stored
-                  */
+                 /** Whether the tab can go in Favorites: not one a phone sent to this TV, which isn't stored */
                  canFavorite: Boolean = true,
                  onReloadClick: () -> Unit,
                  onAddToPlaylist: () -> Unit,
@@ -121,72 +112,49 @@ fun TabTopAppBar(isFavorite: Boolean,
                  onChordsPinnedToggled: (pinChords: Boolean) -> Unit = {},
                  onExport: (format: TabFileFormat, exportFile: String) -> Unit,
                  onEditTabClick: () -> Unit,
-                 /**
-                  * The user picked a file to import into a fix or a new version of this tab
-                  */
+                 /** The user picked a file to import into a fix or a new version of this tab */
                  onImportFile: (file: Uri) -> Unit = {},
-                 /**
-                  * Whether the Import / export dialog offers importing a file, which needs the create
-                  * screen (not in an edition without accounts)
-                  */
+                 /** Whether the Import / export dialog offers importing, which needs the create screen (not without accounts) */
                  showImport: Boolean = true,
-                 /**
-                  * Whether the user has a note on this tab, and whether they can write one (they're signed in)
-                  */
+                 /** Whether the user has a note on this tab */
                  hasNote: Boolean = false,
+                 /** Whether the user can write a note (they're signed in), rather than being asked to sign in */
                  canEditNote: Boolean = false,
-                 /**
-                  * Whether the user's note has loaded: until it has, the menu doesn't offer writing one
-                  */
+                 /** Whether the user's note is loading, loaded or failed: the note item is disabled while loading, and reloads after a failure */
                  noteState: NoteState = NoteState.Loaded,
-                 /**
-                  * Whether the menu has notes at all (an edition without accounts has none)
-                  */
+                 /** Whether the menu has notes at all (an edition without accounts has none) */
                  showNote: Boolean = true,
                  onNoteClick: () -> Unit = {},
-                 /**
-                  * Whether the menu offers writing chords with flats (tabs without chords have none to write)
-                  */
+                 /** Whether the menu offers writing chords with flats (tabs without chords have none to write) */
                  showUseFlats: Boolean = true,
                  useFlats: Boolean = false,
                  onUseFlatsToggled: (useFlats: Boolean) -> Unit = {},
-                 /**
-                  * Whether tabs are shown in a monospace font, and what switches it
-                  */
+                 /** Whether tabs are shown in a monospace font, which [onMonospaceToggled] switches */
                  monospace: Boolean = false,
                  onMonospaceToggled: (monospace: Boolean) -> Unit = {},
-                 /**
-                  * Opens the feedback form, to report a problem with this tab
-                  */
+                 /** Report a problem with this tab */
                  onReportProblemClick: () -> Unit = {},
-                 /**
-                  * Replaces the Back button, e.g. with the button that hides the list beside the tab
-                  */
+                 /** Replaces the Back button, e.g. with the button that hides the list beside the tab */
                  navigationIcon: (@Composable () -> Unit)? = null,
 ) {
     val currentContext = LocalContext.current
-    // a TV has no apps to share with or files to pick, and the editor needs a touchscreen
     val isTv = LocalIsTv.current
 
-    // remember whether three-dot menu is shown currently
     var showMenu by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
-    // remember whether the Add To Playlist dialog is shown currently
     var showAddToPlaylistDialog by rememberSaveable { mutableStateOf(false) }
 
-    // remember whether the Import / export dialog is shown currently
     var showImportExportDialog by remember { mutableStateOf(false) }
 
-    // handle export: the user picks where to save the file in the format they chose
     var exportFormat by rememberSaveable { mutableStateOf(TabFileFormat.Pdf) }
     val exportDataFilePickerActivityLauncher = rememberLauncherForActivityResult(contract = ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK && result.data?.data != null) {
             onExport(exportFormat, result.data!!.data!!.toString())
-        } // else: user cancelled the action
+        }
     }
 
-    // handle import. ChordPro files rarely have a MIME type the picker knows, so any file can be picked.
+    // ChordPro files rarely have a MIME type the picker knows, so any file can be picked
     val importFilePickerLauncher = rememberLauncherForActivityResult(contract = ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onImportFile(uri)
     }
@@ -342,7 +310,6 @@ fun TabTopAppBar(isFavorite: Boolean,
                             },
                             onClick = {
                                 showMenu = false
-                                // navigate to tab edit screen
                                 onEditTabClick()
                             }
                         )
@@ -402,6 +369,7 @@ fun TabTopAppBar(isFavorite: Boolean,
     }
 }
 
+/** Preview of the top bar of a favorite tab. */
 @Composable @Preview
 private fun TabTopAppBarPreview() {
     val playlistForTest = Playlist(1, true, "My amazing playlist 1.0.1", 12345, 12345, "The playlist that I'm going to use to test this playlist entry item thing with lots of text.")

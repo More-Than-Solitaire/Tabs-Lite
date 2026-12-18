@@ -13,11 +13,8 @@ import com.google.android.gms.cast.tv.ReceiverOptionsProvider
 private const val CAST_APPLICATION_ID = "57B97574"
 
 /**
- * Phone side: Cast sessions launch the Android TV app (Cast Connect) and talk on
- * [CastProtocol.NAMESPACE]. Named in the manifest.
- *
- * Don't list the namespace here (`setSupportedNamespaces`): the Cast dialog then only shows TVs that are
- * already running something that speaks it, so never one where Tabs Lite isn't open yet.
+ * Phone side, named in the manifest: Cast sessions launch the Android TV app (Cast Connect). Don't `setSupportedNamespaces`:
+ * the Cast dialog would then only show TVs already running something that speaks it, so none where Tabs Lite isn't open.
  */
 class TabsLiteCastOptionsProvider : OptionsProvider {
     override fun getCastOptions(context: Context): CastOptions = CastOptions.Builder()

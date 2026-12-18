@@ -27,10 +27,8 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * The tab's description (background on the song and notes on this version), shown as one line that
- * expands to all of it when tapped. Shows nothing when [text] is blank.
- *
- * @param key resets the description to one line when it changes (pass the tab ID)
+ * The tab's description as one line that expands to all of it when tapped, or nothing if [text] is blank; it goes
+ * back to one line when [key] (the tab ID) changes.
  */
 @Composable
 fun TabDescription(text: String, key: String, modifier: Modifier = Modifier) {
@@ -65,6 +63,7 @@ fun TabDescription(text: String, key: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** Preview of a description. */
 @Composable @Preview
 private fun TabDescriptionPreview() {
     AppTheme {

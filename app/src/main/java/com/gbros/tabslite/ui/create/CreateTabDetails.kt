@@ -53,11 +53,10 @@ import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.ui.tab.capoText
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/**
- * A detail of the tab being written that opens in its own bottom sheet
- */
+/** A detail of the tab being written that opens in its own bottom sheet */
 enum class TabDetail { Song, Summary, Type, Difficulty, Tuning, Capo, Description }
 
+/** This difficulty's name, or "Set difficulty" if it's [TabDifficulty.NotSet] */
 @Composable
 fun TabDifficulty.label(): String = when (this) {
     TabDifficulty.NotSet -> stringResource(id = R.string.action_set_difficulty)
@@ -89,6 +88,7 @@ private fun NewTabKind.instrumentLabel(): String = stringResource(
     }
 )
 
+/** This tuning's name */
 @Composable
 fun TabTuning.label(): String = when (this) {
     TabTuning.Standard -> stringResource(id = R.string.tuner_tuning_standard)
@@ -166,9 +166,7 @@ fun TabDetailChips(
     }
 }
 
-/**
- * A chip for a detail, highlighted with a warning while [needsAttention] (the detail has to be set before submitting)
- */
+/** A chip for a detail, highlighted with a warning while [needsAttention] (the detail has to be set before submitting) */
 @Composable
 private fun DetailChip(label: String, needsAttention: Boolean, onClick: () -> Unit) {
     if (needsAttention) {
@@ -188,9 +186,7 @@ private fun DetailChip(label: String, needsAttention: Boolean, onClick: () -> Un
     }
 }
 
-/**
- * The bottom sheet for changing one [TabDetail]
- */
+/** The bottom sheet for changing one [TabDetail] (except [TabDetail.Song], which has [SongPickerSheet]) */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabDetailSheet(
@@ -307,6 +303,7 @@ fun TabDetailSheet(
     }
 }
 
+/** A detail sheet's title, with a description under it */
 @Composable
 private fun SheetTitle(text: String, description: String) {
     Text(text = text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 4.dp))
@@ -318,6 +315,7 @@ private fun SheetTitle(text: String, description: String) {
     )
 }
 
+/** Radio buttons for [options], with [selected] checked; [onSelect] is called when one is tapped */
 @Composable
 private fun <T> Choices(
     options: List<T>,
@@ -347,6 +345,7 @@ private fun <T> Choices(
     }
 }
 
+/** The capo fret, with buttons that lower and raise it within [CreateTabViewModel.CAPO_RANGE] */
 @Composable
 private fun CapoStepper(capo: Int, onCapoChange: (Int) -> Unit) {
     val range = CreateTabViewModel.CAPO_RANGE
@@ -369,6 +368,7 @@ private fun CapoStepper(capo: Int, onCapoChange: (Int) -> Unit) {
     }
 }
 
+/** Preview of [TabDetailChips] for a new tab */
 @Preview(showBackground = true)
 @Composable
 private fun TabDetailChipsPreview() {

@@ -40,9 +40,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/**
- * The user's private note on the tab, shown above the tab's content. Tapping it opens the editor.
- */
+/** The user's private note on the tab, shown above the tab's content; tapping calls [onClick] */
 @Composable
 fun TabNote(note: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val editLabel = stringResource(R.string.tab_edit_note)
@@ -67,9 +65,7 @@ fun TabNote(note: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * In place of the user's note on the tab, when it couldn't be loaded, with a button to try again
- */
+/** In place of the user's note on the tab, when it couldn't be loaded, with a button to try again */
 @Composable
 fun NoteLoadFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Card(
@@ -92,9 +88,7 @@ fun NoteLoadFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * Write or change the user's private note on a tab. Saving an empty note deletes it.
- */
+/** Write or change the user's private [note] (null if there's none) on a tab; saving an empty note deletes it. */
 @Composable
 fun NoteDialog(note: String?, onSave: (text: String) -> Unit, onDismiss: () -> Unit) {
     // the cursor starts at the end, to add to the note
@@ -140,6 +134,7 @@ fun NoteDialog(note: String?, onSave: (text: String) -> Unit, onDismiss: () -> U
     )
 }
 
+/** Preview of a note. */
 @Composable @Preview(showBackground = true)
 private fun TabNotePreview() {
     AppTheme {
@@ -147,6 +142,7 @@ private fun TabNotePreview() {
     }
 }
 
+/** Preview of the note dialog. */
 @Composable @Preview
 private fun NoteDialogPreview() {
     AppTheme {

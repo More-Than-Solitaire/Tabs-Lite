@@ -17,20 +17,8 @@ import java.io.FileOutputStream
 import java.io.IOException
 
 /**
- * Auto Backup for the app (`fullBackupOnly`). The backup holds only a snapshot of the database,
- * which has the playlists, favorites, settings and downloaded tabs; `res/xml/data_extraction_rules.xml`
- * and `backup_rules.xml` include just the snapshot's folder, so caches (Firestore's, Sentry's) and
- * what belongs to this install (Firebase Auth's session, install IDs, the microphone permission
- * state) stay out, and the backup stays under Auto Backup's 25 MB limit.
- *
- * Android may run this in the app's own process while the database is open, so the database and its
- * write-ahead log are copied together while holding the write lock ([snapshotDatabase]); copying
- * the live files one after the other could pair a log with a database from a different moment.
- * A restore moves the snapshot's files to where the database goes ([moveRestoredDatabaseFile]),
- * writes the database itself from backups made before snapshots ([writeRestoredFile]), and
- * leaves a marker, so the app forgets the old install's rows when it starts
- * ([forgetOldInstallIfRestored]). (Android doesn't call [onRestoreFinished] after a full-data
- * restore, so that can't be used.)
+ * Auto Backup (`fullBackupOnly`) of just a snapshot of the database ([snapshotDatabase]); a restore moves it
+ * into place and leaves a marker, so the app forgets the old install's rows when it starts ([forgetOldInstallIfRestored]).
  */
 class TabsLiteBackupAgent : BackupAgent() {
     // key/value backup isn't used (fullBackupOnly)
@@ -43,7 +31,7 @@ class TabsLiteBackupAgent : BackupAgent() {
         // instead of being replaced with an empty one
         snapshotDatabase(this)
         try {
-            super.onFullBackup(data) // backs up the snapshot, following the XML rules
+            super.onFullBackup(data)
         } finally {
             snapshotDir(this).deleteRecursively()
         }
@@ -81,8 +69,7 @@ internal fun snapshotDatabase(context: Context): Boolean {
     if (!dir.mkdirs()) throw IOException("Couldn't create $dir")
     try {
         SQLiteDatabase.openDatabase(database.path, null, SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING).use { db ->
-            // BEGIN IMMEDIATE: the app's writes wait until the copy is done (a local copy, well
-            // within SQLite's busy timeout), and the log can't be checkpointed or restarted
+            // BEGIN IMMEDIATE, so the app can't write between copying the database and its log
             db.beginTransactionNonExclusive()
             try {
                 for (name in DATABASE_FILES) {
@@ -111,9 +98,8 @@ internal fun isOldLayoutDatabaseFile(context: Context, destination: File): Boole
 }
 
 /**
- * Writes the next [size] bytes of the restore stream [data] to [destination], as BackupAgent does
- * for the files the rules include. The stream goes on to the next file, so it isn't closed, and
- * all [size] bytes are read even if writing fails.
+ * Writes the next [size] bytes of the restore stream [data] to [destination]. Reads all [size] bytes even if
+ * writing fails, and doesn't close [data], since the stream goes on to the next file.
  */
 internal fun writeRestoredFile(data: ParcelFileDescriptor, size: Long, destination: File) {
     val input = FileInputStream(data.fileDescriptor)
@@ -146,9 +132,8 @@ internal fun writeRestoredFile(data: ParcelFileDescriptor, size: Long, destinati
 }
 
 /**
- * Moves a file restored into the snapshot folder to where the database goes (Android clears the
- * app's data before a restore, so nothing has the database open). Anything else (from a backup made
- * before snapshots) stays where it was restored. Returns where the file is now.
+ * Moves a database file restored into the snapshot folder to where the database goes, replacing what's
+ * there; anything else stays where it was restored. Returns where the file is now.
  */
 internal fun moveRestoredDatabaseFile(context: Context, restored: File): File {
     // canonical: Android names the destination under /data/data, while filesDir is under /data/user/0
@@ -164,6 +149,7 @@ internal fun moveRestoredDatabaseFile(context: Context, restored: File): File {
     return target
 }
 
+/** The file that exists while a restored backup awaits [forgetOldInstallIfRestored] */
 private fun restoredMarker(context: Context) = File(context.noBackupFilesDir, RESTORED_MARKER)
 
 /**
@@ -178,9 +164,8 @@ internal fun markRestored(context: Context) {
 }
 
 /**
- * If a backup was restored since the app last ran, forgets the rows that belonged to the install it
- * came from ([Preference.DEVICE_SPECIFIC]). Call when the app starts, before anything opens the
- * database.
+ * If a backup was restored since the app last ran, forgets the old install's rows ([Preference.DEVICE_SPECIFIC]).
+ * Call when the app starts, before anything opens the database.
  */
 fun forgetOldInstallIfRestored(context: Context) {
     val marker = restoredMarker(context)
@@ -211,7 +196,11 @@ internal fun forgetDeviceSpecificData(context: Context): Int {
     }
 }
 
+/** The database's files a backup holds: the database and its write-ahead log */
 private val DATABASE_FILES = listOf(DATABASE_NAME, "$DATABASE_NAME-wal")
+/** The folder in `files/` the snapshot is made in, which the backup rules include */
 private const val SNAPSHOT_DIR = "database-backup"
+/** The name of [restoredMarker]'s file, in the no-backup files folder */
 private const val RESTORED_MARKER = "restored-from-backup"
+/** The log tag */
 private const val TAG = "tabslite.BackupAgent"
