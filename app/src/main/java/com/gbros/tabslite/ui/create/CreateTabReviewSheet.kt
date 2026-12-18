@@ -46,7 +46,7 @@ import com.gbros.tabslite.utilities.openWebPage
 /** Where to go to fix a [SubmitProblem]: a detail sheet, or null for the editor itself */
 fun SubmitProblem.detail(): TabDetail? = when (this) {
     SubmitProblem.NoDifficulty -> TabDetail.Difficulty
-    SubmitProblem.NoTuning -> TabDetail.Tuning
+    SubmitProblem.NoTuning, SubmitProblem.TuningDoesNotFitType -> TabDetail.Tuning
     SubmitProblem.CapoOutOfRange -> TabDetail.Capo
     SubmitProblem.DescriptionTooLong -> TabDetail.Description
     SubmitProblem.SummaryTooLong -> TabDetail.Summary
@@ -62,6 +62,7 @@ private fun SubmitProblem.message(): String = stringResource(
         SubmitProblem.NoContent -> R.string.problem_no_content
         SubmitProblem.NoDifficulty -> R.string.problem_no_difficulty
         SubmitProblem.NoTuning -> R.string.problem_no_tuning
+        SubmitProblem.TuningDoesNotFitType -> R.string.problem_tuning_does_not_fit_type
         SubmitProblem.CapoOutOfRange -> R.string.problem_capo_out_of_range
         SubmitProblem.DescriptionTooLong -> R.string.problem_description_too_long
         SubmitProblem.SummaryTooLong -> R.string.problem_summary_too_long

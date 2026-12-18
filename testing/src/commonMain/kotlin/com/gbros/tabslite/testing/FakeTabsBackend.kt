@@ -15,6 +15,7 @@ import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.utilities.OwnTabStatus
@@ -335,8 +336,9 @@ class FakeTabsBackend : TabsBackend {
 
     override suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab = respond {
         val uid = submitter()
-        // like isTabContent in firestore.rules
-        require(tab.type in listOf("Tabs", "Bass Tabs", "Chords", "Drum Tabs", "Ukulele Chords")) { "Type ${tab.type} not allowed" }
+        // like creatableTabTypes and tuningFits in firestore.rules
+        require(tab.type in listOf("Chords", "Tabs")) { "Type ${tab.type} not allowed" }
+        require(tuningFits(tab.type, tab.instrument, tab.tuning)) { "Tuning ${tab.tuning} doesn't fit ${tab.type} ${tab.instrument}" }
         tab.contributor = TabRequestType.ContributorInfo(user_id = uid, username = "")
         // like firestore.rules: a private tab starts readable by its author only; a pending one has no readers
         tab.status = if (isPrivate) Tab.STATUS_PRIVATE else Tab.STATUS_PENDING
@@ -358,11 +360,12 @@ class FakeTabsBackend : TabsBackend {
         // like firestore.rules: only the author, while the tab is private or pending
         val tab = ownEditableTab(update.tab_id)
         if (update.content.isEmpty()) throw IllegalStateException("Fake server: permission-denied")
+        if (!tuningFits(tab.type, tab.instrument, update.tuning) && update.tuning != tab.tuning) throw IllegalStateException("Fake server: permission-denied")
         tabs[tab.tabId] = tab.copy(
             content = update.content,
             versionDescription = update.version_description,
             difficulty = update.difficulty,
-            tuning = update.tuning,
+            tuning = update.tuning.ifBlank { TabTuning.Standard.notes },
             capo = update.capo,
         )
         Unit
@@ -390,6 +393,15 @@ class FakeTabsBackend : TabsBackend {
      *
      * @throws IllegalStateException as the rules deny anything else
      */
+    /** Whether [tuning] is one for the instrument of a tab of [type] and [instrument] (either shape), like `tuningFits` in firestore.rules */
+    private fun tuningFits(type: String, instrument: String, tuning: String): Boolean = when (TabType.split(type, instrument).second) {
+        null -> tuning in GUITAR_TUNINGS
+        "bass" -> tuning in BASS_TUNINGS
+        "drums", "piano" -> tuning == ""
+        "ukulele" -> tuning in UKULELE_TUNINGS || (type == "Ukulele Chords" && tuning in GUITAR_TUNINGS)
+        else -> true
+    }
+
     private fun ownEditableTab(tabId: String): Tab {
         val tab = tabs[tabId] ?: throw IllegalStateException("Fake server: permission-denied")
         if (!tab.isEditableBy(submitter())) throw IllegalStateException("Fake server: permission-denied")
@@ -469,6 +481,7 @@ class FakeTabsBackend : TabsBackend {
         val tab = tabs[edit.tab_id] ?: throw IllegalStateException("Fake server: permission-denied")
         if (tab.status !in setOf("approved", "pending")) throw IllegalStateException("Fake server: permission-denied")
         if (edit.content.isEmpty() || edit.summary.length > 500) throw IllegalStateException("Fake server: permission-denied")
+        if (!tuningFits(tab.type, tab.instrument, edit.tuning) && edit.tuning != tab.tuning) throw IllegalStateException("Fake server: permission-denied")
         edits[uid to edit.tab_id] = edit
         Unit
     }
@@ -664,5 +677,15 @@ class FakeTabsBackend : TabsBackend {
 
         /** The status of a tab taken down after a copyright notice */
         private const val STATUS_TAKEDOWN = "takedown"
+
+        /** firestore.rules' `guitarTunings()` */
+        private val GUITAR_TUNINGS = setOf(
+            "B E A D F# B", "B F# B E G# C#", "Bb F Bb Eb G C", "C F Bb Eb G C", "C G C F A D", "C G C G C E", "C# F# B E G# C#",
+            "D A D F# A D", "D A D G A D", "D A D G B D", "D A D G B E", "D G D G B D", "E A D G B E", "E B E G# B E", "Eb Ab Db Gb Bb Eb",
+        )
+        /** firestore.rules' `bassTunings()` */
+        private val BASS_TUNINGS = setOf("C G C F", "D A D G", "E A D G", "Eb Ab Db Gb")
+        /** firestore.rules' `ukuleleTunings()` */
+        private val UKULELE_TUNINGS = setOf("D G B E", "G C E A")
     }
 }

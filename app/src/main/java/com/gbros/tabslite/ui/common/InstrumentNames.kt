@@ -49,6 +49,7 @@ val TuningName.nameRes: Int
         TuningName.CStandard -> R.string.tuner_tuning_c_standard
         TuningName.Dadgad -> R.string.tuner_tuning_dadgad
         TuningName.DoubleC -> R.string.tuner_tuning_double_c
+        TuningName.DoubleDropD -> R.string.tuning_double_drop_d
         TuningName.DropA -> R.string.tuner_tuning_drop_a
         TuningName.DropB -> R.string.tuner_tuning_drop_b
         TuningName.DropBFlat -> R.string.tuner_tuning_drop_b_flat
@@ -59,6 +60,7 @@ val TuningName.nameRes: Int
         TuningName.LowC -> R.string.tuner_tuning_low_c
         TuningName.LowG -> R.string.tuner_tuning_low_g
         TuningName.OpenD -> R.string.tuner_tuning_open_d
+        TuningName.OpenC -> R.string.tuning_open_c
         TuningName.OpenE -> R.string.tuner_tuning_open_e
         TuningName.OpenG -> R.string.tuner_tuning_open_g
         TuningName.RussianOpenG -> R.string.tuner_tuning_russian_open_g

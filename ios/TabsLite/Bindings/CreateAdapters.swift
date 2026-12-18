@@ -152,6 +152,7 @@ extension SharedStubs.CreateTabUiState {
         canChangeType = state.canChangeType
         difficulty = state.difficulty.sameCase(in: SharedStubs.TabDifficulty.self)
         tuning = state.tuning.map { $0.sameCase(in: SharedStubs.TabTuning.self) }
+        tunings = state.tunings.map { $0.sameCase(in: SharedStubs.TabTuning.self) }
         capo = Int(state.capo)
         askForTuning = state.askForTuning
         editorMode = state.editorMode.sameCase(in: SharedStubs.EditorMode.self)

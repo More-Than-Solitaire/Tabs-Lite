@@ -18,7 +18,7 @@ import {
   type EditorContent,
   type EditorSection,
 } from './editorContent';
-import { tuningStrings } from './newTab';
+import { DRUM_LINES, NO_TUNING, tuningStrings } from './newTab';
 import {
   addBar,
   clampCursor,
@@ -213,7 +213,8 @@ export function addSectionHeader(state: DocumentEditorState, name: string): Docu
 
 /** Add an empty staff of tablature below the line with the cursor, its strings named after `tuning` */
 export function insertTablature(state: DocumentEditorState, tuning: string): DocumentEditorState {
-  const staff = emptyStaff(stringNames(tuningStrings(tuning)));
+  // drums have no tuning, so their lines are the kit's
+  const staff = emptyStaff(stringNames(tuning === NO_TUNING ? DRUM_LINES : tuningStrings(tuning)));
   const [content, cursor] = insertStaff(state.content, cursorOrEnd(state).line, staff);
   return { ...movedTo(state, content, { ...cursor, column: firstColumn(staff[0]) }), staffAsText: false, fretPadOpen: true };
 }
