@@ -81,7 +81,7 @@ final class GoogleCastTests: XCTestCase {
     @MainActor
     func testTheBarAppearsWhenCastingStarts() async throws {
         let bridge = TestCastBridge()
-        let cast = Shared.CastRepository(transport: BridgedCastTransport(bridge: bridge), scope: Shared.GlobalScope.shared, seekIntervalMs: 100)
+        let cast = Shared.CastRepository(transport: BridgedCastTransport(bridge: bridge), scope: Shared.GlobalScope.shared, seekIntervalMs: 100, newSessionId: { "test-session" })
         let bar = CastBarAdapter(Shared.CastBarViewModel(cast: cast))
         // let the adapter take the first state, so what's observed below is the change
         try await Task.sleep(for: .milliseconds(500))
