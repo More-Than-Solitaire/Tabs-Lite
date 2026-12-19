@@ -15,6 +15,8 @@ import androidx.compose.runtime.snapshotFlow
 import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.cast.CastReceiver
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -25,6 +27,8 @@ class TvRemote(
     val commands: Flow<CastCommand>,
     /** Called with how far through the tab the screen is scrolled, 0 to 1 */
     val onScrollProgress: (Float) -> Unit,
+    /** Whether a phone is casting to this TV now, so its remote shows what the TV leaves out (rating the tab) */
+    val phoneConnected: StateFlow<Boolean> = MutableStateFlow(false),
 )
 
 /** Scrolls [scrollState] as the phone asks ([lineHeightPx] per line), and reports how far through the tab it is */
@@ -95,5 +99,5 @@ internal fun rememberTvRemote(receiver: CastReceiver, tabId: String?, viewModel:
     LaunchedEffect(screen, castState) { if (loadedTabId != null) screen.publish(castState) }
     DisposableEffect(screen) { onDispose { screen.close() } }
 
-    return remember(receiver) { TvRemote(receiver.commands, onScrollProgress = { progress = it }) }
+    return remember(receiver) { TvRemote(receiver.commands, onScrollProgress = { progress = it }, phoneConnected = receiver.phoneConnected) }
 }

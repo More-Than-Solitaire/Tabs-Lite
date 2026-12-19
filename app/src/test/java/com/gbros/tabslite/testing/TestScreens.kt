@@ -663,6 +663,9 @@ class TestTabScreen internal constructor(
     /** Transpose the tab on the TV by [halfSteps] with the remote */
     fun remoteTranspose(halfSteps: Int) = viewModel.onCastTranspose(halfSteps)
 
+    /** Pick how far the TV simplifies chords with the remote's menu; the last level shows them as written */
+    fun remoteSimplifyLevel(level: Int) = viewModel.onCastSimplifyLevel(level)
+
     /** Start or stop the TV's autoscroll with the remote */
     fun remotePlayPause(running: Boolean) = viewModel.onCastAutoscroll(running)
 

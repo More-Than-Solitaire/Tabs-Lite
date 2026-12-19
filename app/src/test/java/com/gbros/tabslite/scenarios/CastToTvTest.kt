@@ -4,6 +4,7 @@ import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.cast.CastTvMessage
+import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.common.Message
@@ -451,6 +452,32 @@ class CastToTvTest {
         val open = castTransport.commands.filterIsInstance<CastCommand.OpenTab>().first()
         assertTrue(open.simplify)
         assertEquals(0, open.simplifyLevel)
+    }
+
+    @Test
+    fun theRemotePicksHowFarTheTvSimplifies() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        castTransport.sent.clear()
+
+        tab.remoteSimplifyLevel(1)
+        tab.remoteSimplifyLevel(ChordProfile.ORIGINAL_LEVEL)
+        settle()
+        assertEquals(listOf(CastCommand.Simplify(true, level = 1), CastCommand.Simplify(false)), castTransport.commands)
+    }
+
+    @Test
+    fun theTvSaysHowFarItSimplifies() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:Gm7}When {ch:B}you").tabId
+        val onTv = newTabScreen(tabId, from = TabSource.REMOTE)
+        onTv.phoneSends(CastCommand.Simplify(true, level = 1))
+        settle()
+        assertEquals(1, onTv.state.shown().toCastState(0f).simplifyLevel)
+        onTv.phoneSends(CastCommand.Simplify(false))
+        settle()
+        assertNull(onTv.state.shown().toCastState(0f).simplifyLevel)
     }
 
     @Test
