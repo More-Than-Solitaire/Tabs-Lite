@@ -150,7 +150,10 @@ interface TabsBackend {
      */
     suspend fun shareTabVia(tabId: String, playlistId: String)
 
-    /** Uploads what a chord following calibration found, to improve the defaults; does nothing without a backend to send it to */
+    /**
+     * Adds what a chord following calibration found as a new report, to improve the defaults; needs a signed-in user,
+     * and does nothing without a backend to send it to
+     */
     suspend fun addChordFollowCalibration(report: ChordFollowCalibrationReport)
 
     /** Also when the server couldn't be reached */

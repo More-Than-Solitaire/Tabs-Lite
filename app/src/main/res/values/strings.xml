@@ -396,7 +396,9 @@
     <string name="tab_remote_retry" translation_description="Button on the phone's remote that asks the TV again to open the tab">Try again</string>
     <string name="tab_remote_speed" translation_description="Accessibility description of the slider that sets how fast the tab on the TV autoscrolls">Autoscroll speed on the TV</string>
     <string name="tab_remote_stop" translation_description="Button that stops showing the tab on the TV and goes back to the tab on the phone">Stop</string>
-    <string name="tab_remote_progress" translation_description="Accessibility description of the bar that shows and sets how far through the tab the TV has scrolled">Position in the tab</string>
+    <string name="tab_remote_progress" translation_description="Accessibility description of the thin line that shows how far through the tab the TV has scrolled">Position in the tab</string>
+    <string name="tab_remote_expand" translation_description="Accessibility description of what tapping the bar of the phone's remote for a TV does, while it's pulled down to just that bar at the bottom of the tab: it pulls up all the remote's controls">Show the remote</string>
+    <string name="tab_remote_collapse" translation_description="Accessibility description of what tapping the top of the phone's remote for a TV does, while all its controls are pulled up over the tab: it pulls it back down to a bar at the bottom of the tab">Hide the remote</string>
     <string name="tab_remote_page_up" translation_description="Accessibility description of the button that scrolls the tab on the TV up a page">Page up</string>
     <string name="tab_remote_page_down" translation_description="Accessibility description of the button that scrolls the tab on the TV down a page">Page down</string>
     <string name="tab_remote_play" translation_description="Accessibility description of the button that starts autoscroll on the TV">Start autoscroll</string>
@@ -408,7 +410,6 @@
     <string name="tab_remote_speed_label" translation_description="Label in front of the slider on the phone's remote that sets how fast the tab on the TV autoscrolls. Keep it short.">Speed</string>
     <string name="tab_remote_transpose_label" translation_description="Label on the phone's remote above how many half steps the tab on the TV is transposed, between the buttons that transpose it. Keep it short.">Transpose</string>
     <string name="tab_remote_text_size" translation_description="Label on the phone's remote between the buttons that make the tab's text on the TV smaller and bigger. Keep it short.">Text size</string>
-    <string name="tab_remote_chords" translation_description="Button on the phone's remote that shows or hides the fingerings of the chords in the tab. Keep it short.">Chords</string>
     <string name="tab_simplify" translation_description="Button under a tab's version picker that opens the simplify chords options, shown while chords aren't simplified">Simplify</string>
     <string name="simplify_short_0" translation_description="Very short label on the simplify button while chords are simplified to major chords only">Majors only</string>
     <string name="simplify_short_1" translation_description="Very short label on the simplify button while chords are simplified to major and minor chords">Majors &amp; minors</string>

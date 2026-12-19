@@ -240,6 +240,11 @@ public final class FakeTabViewModel: TabViewModeling {
     public func onAutoscrollSliderValueChange(newValue: Double) { autoscroll.sliderPosition = min(max(newValue, 0), 1) }
     public func onAutoscrollSliderValueChangeFinished() {}
     public func onAutoscrollButtonClick() {
+        // while casting it's the TV's autoscroll, which the phone follows
+        if state.castRemote != nil {
+            castAutoscrolling.toggle()
+            return
+        }
         autoscroll.paused.toggle()
         if store.settings.autoscrollMode == .followChords { currentChordIndex = autoscroll.paused ? nil : (currentChordIndex ?? 0) }
     }
@@ -254,7 +259,7 @@ public final class FakeTabViewModel: TabViewModeling {
     public func onCastAutoscroll(running: Bool) { castAutoscrolling = running }
     public func onCastAutoscrollSpeed(speed: Double) { autoscroll.sliderPosition = speed }
     public func onCastScrollPage(forward: Bool) { castProgress = min(max(castProgress + (forward ? 0.1 : -0.1), 0), 1) }
-    public func onCastSeek(percent: Double) { castProgress = percent }
+    public func onCastScrolledTo(position: Double, percent: Double) { castProgress = percent }
     public func onCastTranspose(halfSteps: Int) { if halfSteps > 0 { onTransposeUpClick() } else { onTransposeDownClick() } }
     public func onCastSimplify(enabled: Bool) { castSimplified = enabled }
     public func onCastZoom(bigger: Bool) {}

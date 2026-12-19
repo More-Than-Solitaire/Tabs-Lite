@@ -3,6 +3,7 @@ package com.gbros.tabslite.scenarios
 import com.gbros.tabslite.audio.ChordFollowCalibration
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.testing.TestTabScreen
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.UserMessage
 import org.junit.Assert.assertEquals
@@ -143,8 +144,40 @@ class ChordFollowingTest {
         assertTrue(backend.chordFollowCalibrations.isEmpty())
     }
 
+    /** Calibrates [tab] from its first chord with noise for each, tapping Next chord 7 times, and taps Done */
+    private fun TestApp.calibrateWithNoise(tab: TestTabScreen) {
+        tab.tapMessageAction(UserMessage.Action.CalibrateChordFollowing)
+        settle()
+        tab.setFollowPosition(0)
+        repeat(7) {
+            microphone.hearNoise(4.0)
+            settle()
+            tab.nextChordWhileCalibrating()
+        }
+        tab.finishCalibrating()
+        settle()
+    }
+
+    @Test
+    fun eachCalibrationIsUploadedWhenSignedIn() = app.scenario {
+        signIn("player")
+        val tab = followChordsIn(longChordTab)
+        calibrateWithNoise(tab)
+        calibrateWithNoise(tab)
+        assertEquals(2, backend.chordFollowCalibrations.size)
+    }
+
+    @Test
+    fun calibrationsAreNotUploadedWhenSignedOut() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        calibrateWithNoise(tab)
+        assertNull(tab.state.shown().calibration)
+        assertTrue(backend.chordFollowCalibrations.isEmpty())
+    }
+
     @Test
     fun finishingACalibrationUploadsWhatItFound() = app.scenario {
+        signIn("player")
         val tab = followChordsIn(longChordTab)
         tab.tapMessageAction(UserMessage.Action.CalibrateChordFollowing)
         settle()

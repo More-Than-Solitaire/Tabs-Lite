@@ -8,7 +8,7 @@ struct LaunchArguments {
     static let current = LaunchArguments(ProcessInfo.processInfo.arguments)
 
     enum Sheet: String {
-        case simplify, tunerSettings, sharePlaylist, shareTab, songPicker
+        case simplify, tunerSettings, sharePlaylist, shareTab, songPicker, remote
     }
 
     private let arguments: [String]
@@ -21,7 +21,7 @@ struct LaunchArguments {
     /// `-pro`: start with a Tabs Lite Pro account instead of a free one
     var pro: Bool { has("-pro") }
 
-    /// `-casting`: the fakes are connected to a TV, so a tab opens as its remote (with `-pro`)
+    /// `-casting`: the fakes are connected to a TV, so a tab opens with the remote's bar under it (with `-pro`)
     var casting: Bool { has("-casting") }
 
     /// `-pinChords`: the fakes start with the chords pinned
@@ -46,8 +46,8 @@ struct LaunchArguments {
     /// `-fretPad`: put the cursor in the first staff of tablature when the tab editor opens, which opens the fret pad
     var openFretPad: Bool { has("-fretPad") }
 
-    /// `-openSheet <name>`: open this sheet when its screen appears (the tab screen's simplify sheet, the
-    /// tuner's settings, a private tab's or playlist's share sheet, a new tab's song picker)
+    /// `-openSheet <name>`: open this sheet when its screen appears (the tab screen's simplify sheet or, casting,
+    /// its remote pulled up, the tuner's settings, a private tab's or playlist's share sheet, a new tab's song picker)
     var sheet: Sheet? { value(after: "-openSheet").flatMap(Sheet.init(rawValue:)) }
 
     private func has(_ flag: String) -> Bool { arguments.contains(flag) }

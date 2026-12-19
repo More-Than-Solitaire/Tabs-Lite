@@ -203,6 +203,9 @@ final class Router {
 
     func showTab(_ tab: AppTab) { selectedTab = tab }
 
+    /// The cast bar asked for the remote, which the tab screen showing next pulls up (and clears)
+    var openRemote = false
+
     /// ⌘F asked for the search field, which the search field showing next takes (and clears)
     var searchRequested = false
 

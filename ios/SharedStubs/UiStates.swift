@@ -268,6 +268,9 @@ public struct TabRemoteUiState: Hashable, Sendable {
     public var autoscrollSpeed: Double? = nil
     /// How far through the tab the TV is scrolled, 0...1
     public var progress: Double = 0
+    /// Where the top of the TV's view is in the tab's content: the block's index plus how far through it (-1...0 in
+    /// the header); nil from a TV app that doesn't say
+    public var position: Double? = nil
     /// Whether the TV writes chords with flats; nil from a TV app that doesn't say
     public var useFlats: Bool? = nil
     /// Whether the tab the TV shows has chords; nil until it has loaded
@@ -281,6 +284,8 @@ public struct TabRemoteUiState: Hashable, Sendable {
     public var canRetry = false
     /// Whether the TV shows a tab and can be told what to do with it
     public var isReady: Bool { shownTabId != nil && !isReconnecting }
+    /// Whether the TV shows `tabId`, this screen's, and can be told what to do: the two then scroll together
+    public func scrollsWith(tabId: String?) -> Bool { isReady && tabId != nil && shownTabId == tabId }
     public init(tvName: String) { self.tvName = tvName }
 }
 

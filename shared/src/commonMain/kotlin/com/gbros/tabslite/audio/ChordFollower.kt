@@ -5,6 +5,21 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
 
+/** What [ChordFollower.process] did with a frame */
+enum class FrameUse {
+    /** Quieter than the calibration's quietest sound, so ignored */
+    Silent,
+
+    /** Too flat a spectrum to be notes */
+    Noise,
+
+    /** Nothing in the song matched it well enough */
+    NoMatch,
+
+    /** Weighed in working out the position */
+    Used,
+}
+
 /** How sure chord following is of where the player is */
 enum class ChordFollowStatus {
     /** Still working out which key the player is in (capo or tuning), or nothing heard yet */
@@ -146,13 +161,19 @@ class ChordFollower(
         state = state.copy(eventIndex = committed, confidence = 1.0)
     }
 
+    /** What the last call to [process] did with its frame, for measuring how well the calibration suits the player */
+    var lastFrameUse: FrameUse = FrameUse.Silent
+        private set
+
     /** [timeMs] is when the block was heard, from any fixed starting point. */
     fun process(frame: ChromaFrame, timeMs: Long): ChordFollowState {
         val dt = (lastTimeMs?.let { (timeMs - it) / 1000.0 } ?: DEFAULT_FRAME_SECONDS).coerceIn(0.0, MAX_FRAME_SECONDS)
         lastTimeMs = timeMs
 
         // hold the position through silence and noise
+        lastFrameUse = FrameUse.Silent
         if (frame.isSilent || frame.rms < calibration.minRms) return state
+        lastFrameUse = FrameUse.Noise
         val decay = exp(-dt / STRUGGLE_WINDOW_SECONDS)
         heardSeconds = heardSeconds * decay + dt
         unplacedSeconds *= decay
@@ -169,7 +190,11 @@ class ChordFollower(
             }
         }
         // nothing in the song sounds like this: someone talking, or noodling between songs
-        if (best < calibration.minMatch) return unplaced(dt)
+        if (best < calibration.minMatch) {
+            lastFrameUse = FrameUse.NoMatch
+            return unplaced(dt)
+        }
+        lastFrameUse = FrameUse.Used
 
         val onset = detectOnset(frame.flux, timeMs)
         val advance = advanceProbability(dt, onset, timeMs)

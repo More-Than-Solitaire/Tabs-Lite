@@ -92,7 +92,7 @@ class CastRepository(
     val tvMessages: SharedFlow<CastTvMessage> = _tvMessages.asSharedFlow()
 
     /** Seeks waiting to be sent; a newer one replaces the one waiting */
-    private val seeks = MutableSharedFlow<Float>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val seeks = MutableSharedFlow<CastCommand.SeekTo>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     init {
         scope.launch {
@@ -145,7 +145,7 @@ class CastRepository(
         }
         scope.launch {
             seeks.collect {
-                send(CastCommand.SeekTo(it))
+                send(it)
                 delay(seekIntervalMs)
             }
         }
@@ -189,9 +189,9 @@ class CastRepository(
         return true
     }
 
-    /** [percent] is 0..1 */
-    fun seekTo(percent: Float) {
-        seeks.tryEmit(percent.coerceIn(0f, 1f))
+    /** [percent] is 0..1, for TVs that don't know [position] (a content position, as [CastTvMessage.State.position]) */
+    fun seekTo(percent: Float, position: Float? = null) {
+        seeks.tryEmit(CastCommand.SeekTo(percent.coerceIn(0f, 1f), position))
     }
 
     companion object {
