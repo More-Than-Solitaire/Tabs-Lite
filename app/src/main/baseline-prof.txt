@@ -1,0 +1,5 @@
+# Baseline profile for Tabs Lite's own code (this app and :shared, which share the package), so
+# installs compile it ahead of time instead of running it interpreted/JIT until background dexopt.
+# The libraries (Compose, AndroidX) ship their own. Wildcards match whatever each flavor contains.
+HSPLcom/gbros/tabslite/**->**(**)**
+Lcom/gbros/tabslite/**;
