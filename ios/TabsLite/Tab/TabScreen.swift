@@ -190,7 +190,7 @@ struct TabScreen: View {
 
     private func keyboardHandling(_ view: some View) -> some View {
         view
-        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown)
+        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
         .focusable(state.pageTurnerMode != .off)
         .focused($focused)
         .focusEffectDisabled()
@@ -304,9 +304,23 @@ struct TabScreen: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            // while casting, the remote's play button runs the TV's autoscroll, which this tab follows
-            if state.castRemote == nil { autoscrollControls }
+            // while casting, the remote's play button runs the TV's autoscroll, which this tab follows; while
+            // calibrating, the calibration panel takes its place
+            if state.castRemote == nil && state.calibration == nil { autoscrollControls }
         }
+        .overlay(alignment: .bottom) {
+            if let calibration = state.calibration {
+                ChordCalibrationPanel(
+                    state: calibration,
+                    onNext: { viewModel.onCalibrationNext() },
+                    onDone: { viewModel.onCalibrationDone() },
+                    onCancel: { viewModel.onCalibrationCancel() }
+                )
+                .padding()
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: state.calibration == nil)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if state.castRemote != nil {
                 // the remote's bar covers this much; its playlist buttons replace the bar here

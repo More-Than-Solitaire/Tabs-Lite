@@ -61,6 +61,7 @@ tablet_shots() {
   shoot tablet-05-search -fakes -route tabslite://search/amazing%20grace
   shoot tablet-06-settings -fakes -tab settings
   shoot tablet-07-cast-remote -fakes -pro -casting -route tabslite://tab/sample-amazing-grace -openSheet remote
+  shoot tablet-08-chord-calibration -fakes -chordCalibration calibrating -route tabslite://tab/sample-amazing-grace
 }
 
 if [ "$EDITION" = tablet ]; then
@@ -123,3 +124,6 @@ shoot 20-share-playlist-pro -fakes -pro -tab playlists -route tabslite://myplayl
 shoot 24-private-tab-share-pro -fakes -pro -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
 shoot 25-playlist-share-pro -fakes -pro -tab playlists -route tabslite://myplaylist/2 -openSheet sharePlaylist
 shoot 26-private-tab-share-free -fakes -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
+# calibrating chord following: the message offering it while following, and the panel
+shoot 27-chord-calibration-offered -fakes -chordCalibration offered -route tabslite://tab/sample-amazing-grace
+shoot 28-chord-calibration -fakes -chordCalibration calibrating -route tabslite://tab/sample-amazing-grace
