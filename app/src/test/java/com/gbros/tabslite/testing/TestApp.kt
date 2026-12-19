@@ -657,7 +657,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             .setQueryExecutor(inline)
             .setTransactionExecutor(inline)
             .build()
-        tabs = TabRepository(dataAccess, backend, clock)
+        tabs = TabRepository(dataAccess, backend, clock, scope = TestScope(dispatcher))
         account = if (edition.accountsAvailable) {
             AccountRepository(
                 dataAccess = dataAccess,

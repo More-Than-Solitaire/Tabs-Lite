@@ -514,14 +514,10 @@ object ChordFollowCalibrator {
 
     /** What range [frames] were in */
     private fun pitchRange(frames: List<Labelled>): ChordFollowCalibrationReport.PitchRange =
-        ChordFollowCalibrationReport.PitchRange(
-            octaveEnergy = List(ChromaExtractor.OCTAVE_BANDS) { b -> round3(frames.sumOf { it.frame.octaveEnergy[b] } / frames.size) },
-            lowestHzPercentiles = percentiles(frames.map { it.frame.lowestHz }.filter { it > 0 }.sorted()).map(::round1),
-            highestHzPercentiles = percentiles(frames.map { it.frame.highestHz }.filter { it > 0 }.sorted()).map(::round1),
-        )
+        PitchRangeAccumulator().apply { frames.forEach { add(it.frame) } }.result()
 
     /** [value] rounded to one decimal place */
-    private fun round1(value: Double): Double = (value * 10).roundToInt() / 10.0
+    internal fun round1(value: Double): Double = (value * 10).roundToInt() / 10.0
 
     /** The chord the player said they were on, every [TRACE_MS] of [recording], as in [ChordFollowCalibrationReport.tappedPositions] */
     private fun tappedTrace(recording: ChordCalibrationRecording): List<Int> {
@@ -542,15 +538,42 @@ object ChordFollowCalibrator {
     private fun changedAtMs(tappedMs: Long): Long = if (tappedMs == Long.MIN_VALUE) tappedMs else tappedMs - TAP_LATENCY_MS
 
     /** [count] out of [total], rounded to three decimal places; 0 when there's no total */
-    private fun share(count: Int, total: Int): Double = if (total == 0) 0.0 else round3(count.toDouble() / total)
+    internal fun share(count: Int, total: Int): Double = if (total == 0) 0.0 else round3(count.toDouble() / total)
 
     /** The 10th, 50th and 90th percentiles of [sorted], to three decimal places */
-    private fun percentiles(sorted: List<Double>): List<Double> = listOf(0.1, 0.5, 0.9).map { round3(percentile(sorted, it)) }
+    internal fun percentiles(sorted: List<Double>): List<Double> = listOf(0.1, 0.5, 0.9).map { round3(percentile(sorted, it)) }
 
     /** The [fraction] percentile of [sorted] (nearest rank); 0 if it's empty */
     private fun percentile(sorted: List<Double>, fraction: Double): Double =
         if (sorted.isEmpty()) 0.0 else sorted[((sorted.size - 1) * fraction).roundToInt()]
 
     /** [value] rounded to three decimal places, so uploads stay small */
-    private fun round3(value: Double): Double = (value * 1000).roundToInt() / 1000.0
+    internal fun round3(value: Double): Double = (value * 1000).roundToInt() / 1000.0
+}
+
+/** Adds up what range sound frames were in, for a [ChordFollowCalibrationReport.PitchRange] */
+internal class PitchRangeAccumulator {
+    /** The sum of the frames' [ChromaFrame.octaveEnergy] */
+    private val octaveEnergy = DoubleArray(ChromaExtractor.OCTAVE_BANDS)
+    /** How many frames were added */
+    private var frames = 0
+    /** Each frame's lowest strong note, in Hz, where it had one */
+    private val lowestHz = mutableListOf<Double>()
+    /** Each frame's highest strong note, in Hz, where it had one */
+    private val highestHz = mutableListOf<Double>()
+
+    /** Counts [frame], which should be sound rather than silence */
+    fun add(frame: ChromaFrame) {
+        frames++
+        for (b in octaveEnergy.indices) octaveEnergy[b] += frame.octaveEnergy[b]
+        if (frame.lowestHz > 0) lowestHz.add(frame.lowestHz)
+        if (frame.highestHz > 0) highestHz.add(frame.highestHz)
+    }
+
+    /** The range of the frames added; all zeros if there were none */
+    fun result(): ChordFollowCalibrationReport.PitchRange = ChordFollowCalibrationReport.PitchRange(
+        octaveEnergy = List(octaveEnergy.size) { b -> if (frames == 0) 0.0 else ChordFollowCalibrator.round3(octaveEnergy[b] / frames) },
+        lowestHzPercentiles = ChordFollowCalibrator.percentiles(lowestHz.sorted()).map(ChordFollowCalibrator::round1),
+        highestHzPercentiles = ChordFollowCalibrator.percentiles(highestHz.sorted()).map(ChordFollowCalibrator::round1),
+    )
 }

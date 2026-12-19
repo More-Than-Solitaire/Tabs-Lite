@@ -7,6 +7,7 @@ import kotlinx.coroutines.sync.withLock
 
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.audio.ChordFollowCalibrationReport
+import com.gbros.tabslite.audio.ChordFollowSessionReport
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -582,6 +583,14 @@ class FakeTabsBackend : TabsBackend {
 
     override suspend fun addChordFollowCalibration(report: ChordFollowCalibrationReport): Unit = respond {
         chordFollowCalibrations.add(report)
+        Unit
+    }
+
+    /** Every chord following session report uploaded, in order */
+    val chordFollowSessions = mutableListOf<ChordFollowSessionReport>()
+
+    override suspend fun addChordFollowSession(report: ChordFollowSessionReport): Unit = respond {
+        chordFollowSessions.add(report)
         Unit
     }
 

@@ -202,4 +202,87 @@ class ChordFollowingTest {
         // back to following
         assertNotNull(tab.state.shown().autoscroll.followStatus)
     }
+
+    @Test
+    fun howFollowingWentIsUploadedWhenItStopsWhileSignedIn() = app.scenario {
+        signIn("player")
+        val tab = followChordsIn(longChordTab)
+        microphone.hearNoise(40.0)
+        settle()
+        assertTrue(backend.chordFollowSessions.isEmpty())
+
+        tab.stopListening()
+        settle()
+        val report = backend.chordFollowSessions.single()
+        assertEquals(40.0, report.soundSeconds, 0.5)
+        // white noise is nothing like the song's chords
+        assertTrue("${report.droppedNoise}", report.droppedNoise > 0.9)
+        assertNull(report.keyFoundSeconds)
+        assertEquals(8, report.tabChords)
+        assertEquals(48_000, report.sampleRate)
+        assertEquals(ChordFollowCalibration.DEFAULTS_VERSION, report.defaultsVersion)
+        assertTrue(report.struggled)
+        assertTrue(report.calibrationOffered)
+    }
+
+    @Test
+    fun closingTheTabUploadsHowFollowingWent() = app.scenario {
+        signIn("player")
+        val tab = followChordsIn(longChordTab)
+        microphone.hearNoise(40.0)
+        settle()
+        close(tab)
+        assertEquals(1, backend.chordFollowSessions.size)
+    }
+
+    @Test
+    fun followingIsNotReportedWhenSignedOut() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        microphone.hearNoise(40.0)
+        settle()
+        tab.stopListening()
+        settle()
+        assertTrue(backend.chordFollowSessions.isEmpty())
+    }
+
+    @Test
+    fun followingForUnderHalfAMinuteIsNotReported() = app.scenario {
+        signIn("player")
+        val tab = followChordsIn(longChordTab)
+        microphone.hearNoise(20.0)
+        settle()
+        tab.stopListening()
+        settle()
+        assertTrue(backend.chordFollowSessions.isEmpty())
+    }
+
+    @Test
+    fun thePlayersCorrectionsAreReported() = app.scenario {
+        signIn("player")
+        val tab = followChordsIn(longChordTab)
+        microphone.hearNoise(10.0)
+        settle()
+        tab.setFollowPosition(3)
+        microphone.hearNoise(30.0)
+        settle()
+        tab.stopListening()
+        settle()
+        val correction = backend.chordFollowSessions.single().corrections.single()
+        assertEquals(0, correction.from)
+        assertEquals(3, correction.to)
+        assertEquals(10.0, correction.atSeconds, 0.5)
+    }
+
+    @Test
+    fun startingToCalibrateEndsTheSessionReport() = app.scenario {
+        signIn("player")
+        val tab = followChordsIn(longChordTab)
+        microphone.hearNoise(40.0)
+        settle()
+        tab.tapMessageAction(UserMessage.Action.CalibrateChordFollowing)
+        settle()
+        val report = backend.chordFollowSessions.single()
+        assertTrue(report.calibrationOffered)
+        assertTrue(report.calibrationStarted)
+    }
 }
