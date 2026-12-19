@@ -106,8 +106,8 @@ data class ChordFollowCalibrationResult(
     /** What's uploaded to improve the defaults: numbers about the recording, never the audio */
     val report: ChordFollowCalibrationReport,
 ) {
-    /** Whether [calibration] follows the recording at least as well as the one in use before */
-    val improved: Boolean get() = accuracyAfter >= accuracyBefore
+    /** Whether [calibration] follows the recording better than the one in use before; a tie (say both never follow) isn't */
+    val improved: Boolean get() = accuracyAfter > accuracyBefore
 }
 
 /** What a calibration found, uploaded so the defaults can be improved; it holds no audio and nothing about the user */
@@ -248,7 +248,7 @@ object ChordFollowCalibrator {
         val report = ChordFollowCalibrationReport(
             defaultsVersion = ChordFollowCalibration.DEFAULTS_VERSION,
             calibration = calibration,
-            applied = accuracyAfter >= accuracyBefore,
+            applied = accuracyAfter > accuracyBefore,
             accuracyBefore = accuracyBefore,
             accuracyDefault = accuracyDefault,
             accuracyAfter = accuracyAfter,
