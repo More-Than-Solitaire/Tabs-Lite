@@ -67,6 +67,7 @@ import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import androidx.compose.material.icons.filled.Feedback
 import com.gbros.tabslite.ui.tab.TabContentBlockView
+import com.gbros.tabslite.ui.tab.rememberTabTextMeasurer
 import com.gbros.tabslite.ui.tab.TabRoute
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -379,11 +380,13 @@ fun CreateTabContentScreen(
                         .verticalScroll(rememberScrollState())
                         .padding(16.dp)
                 ) {
+                    val textMeasurer = rememberTabTextMeasurer()
                     state.preview.forEach { block ->
                         TabContentBlockView(
                             block = block,
                             fontSizeSp = 14f,
                             fontStyle = state.fontStyle,
+                            textMeasurer = textMeasurer,
                             onChordClick = {}
                         )
                     }

@@ -47,7 +47,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import kotlin.math.roundToInt
 import com.gbros.tabslite.R
@@ -61,9 +60,17 @@ import com.gbros.tabslite.ui.theme.AppTheme
 /** The smallest fraction of the user's font size a monospace block shrinks to to fit the width; wider ones scroll */
 private const val MIN_MONOSPACE_SCALE = 0.6f
 
+/** How many layouts a [rememberTabTextMeasurer] keeps: enough for a tab's chord names and the lines on screen */
+private const val TAB_TEXT_CACHE_SIZE = 64
+
+/** A [TextMeasurer] to share between a tab's [TabContentBlockView]s, so each chord name is only laid out once */
+@Composable
+fun rememberTabTextMeasurer(): TextMeasurer = rememberTextMeasurer(cacheSize = TAB_TEXT_CACHE_SIZE)
+
 /**
  * One [block] of the tab with its chords placed over the text, always left to right, since the chords' places are measured
- * from the left. [onTextTap] gets the character tapped off a chord (null leaves taps alone).
+ * from the left. [onTextTap] gets the character tapped off a chord (null leaves taps alone). [textMeasurer] lays out
+ * chord names; one shared by all of a tab's blocks ([rememberTabTextMeasurer]) saves laying them out again in each.
  */
 @Composable
 fun TabContentBlockView(
@@ -75,10 +82,11 @@ fun TabContentBlockView(
     highlightedChordOffset: Int? = null,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
     onTextTap: ((charOffset: Int) -> Unit)? = null,
+    textMeasurer: TextMeasurer = rememberTabTextMeasurer(),
     onChordClick: (chord: String) -> Unit
 ) = CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     // as wide as there is room for, so every block starts at the left there too
-    BlockView(modifier.fillMaxWidth(), block, fontSizeSp, fontStyle, notation, highlightedChordOffset, onHighlightedChordPositioned, onTextTap, onChordClick)
+    BlockView(modifier.fillMaxWidth(), block, fontSizeSp, fontStyle, notation, highlightedChordOffset, onHighlightedChordPositioned, onTextTap, textMeasurer, onChordClick)
 }
 
 /** [TabContentBlockView]'s content: a [MonospaceBlockView], or text that wraps with its chords. */
@@ -92,6 +100,7 @@ private fun BlockView(
     highlightedChordOffset: Int?,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit,
     onTextTap: ((charOffset: Int) -> Unit)?,
+    textMeasurer: TextMeasurer,
     onChordClick: (chord: String) -> Unit
 ) {
     if (block.monospace) {
@@ -103,6 +112,7 @@ private fun BlockView(
             highlightedChordOffset = highlightedChordOffset,
             onHighlightedChordPositioned = onHighlightedChordPositioned,
             onTextTap = onTextTap,
+            textMeasurer = textMeasurer,
             onChordClick = onChordClick
         )
         return
@@ -135,6 +145,7 @@ private fun BlockView(
             highlightedChordOffset = highlightedChordOffset,
             onHighlightedChordPositioned = onHighlightedChordPositioned,
             onTextTap = onTextTap,
+            textMeasurer = textMeasurer,
             onChordClick = onChordClick
         )
     }
@@ -153,11 +164,12 @@ private fun MonospaceBlockView(
     highlightedChordOffset: Int? = null,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
     onTextTap: ((charOffset: Int) -> Unit)? = null,
+    textMeasurer: TextMeasurer,
     onChordClick: (chord: String) -> Unit
 ) {
     val contentFontFamily = remember { Font(R.font.roboto_mono_regular).toFontFamily() }
     val chordFontFamily = remember { Font(R.font.roboto_mono_bold).toFontFamily() }
-    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
     val longestLineLength = remember(block.content) {
         block.content.text.lines().maxOfOrNull { it.trimEnd().length } ?: 0
     }
@@ -173,7 +185,9 @@ private fun MonospaceBlockView(
                 // every character in a monospace font is the same width, so a line of zeros measures the longest line
                 val lineWidthPx = textMeasurer.measure(
                     text = "0".repeat(longestLineLength),
-                    style = TextStyle(fontFamily = contentFontFamily, fontSize = TextUnit(fontSizeSp, TextUnitType.Sp))
+                    style = TextStyle(fontFamily = contentFontFamily, fontSize = TextUnit(fontSizeSp, TextUnitType.Sp)),
+                    layoutDirection = LayoutDirection.Ltr,
+                    density = density,
                 ).size.width
                 if (lineWidthPx <= availableWidthPx) {
                     fontSizeSp
@@ -206,6 +220,7 @@ private fun MonospaceBlockView(
                     highlightedChordOffset = highlightedChordOffset,
                     onHighlightedChordPositioned = onHighlightedChordPositioned,
                     onTextTap = onTextTap,
+                    textMeasurer = textMeasurer,
                     onChordClick = onChordClick
                 )
             }
@@ -227,18 +242,23 @@ private fun ChordAnnotatedText(
     highlightedChordOffset: Int? = null,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
     onTextTap: ((charOffset: Int) -> Unit)? = null,
+    textMeasurer: TextMeasurer,
     onChordClick: (chord: String) -> Unit
 ) {
     val textLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
     val currentOnTextTap by rememberUpdatedState(onTextTap)
-    val textMeasurer = rememberTextMeasurer()
+    val currentOnChordClick by rememberUpdatedState(onChordClick)
     val density = LocalDensity.current
-    val shown = remember(content, makeRoomForChords, textStyle, chordFontFamily, chordFontSizeSp, notation, density) {
-        val chordStyle = TextStyle(fontSize = TextUnit(chordFontSizeSp, TextUnitType.Sp), fontWeight = FontWeight.Bold, fontFamily = chordFontFamily)
-        if (makeRoomForChords) content.toShownTextWithRoomForChords(textMeasurer, textStyle, chordStyle, notation, density)
+    val chordAnnotations = content.chords
+    val chordNames = remember(chordAnnotations, chordFontFamily, chordFontSizeSp, notation, density, textMeasurer) {
+        val chordStyle = chordNameStyle(chordFontSizeSp, chordFontFamily)
+        // shown in the chosen notation, but clicks and lookups use the English name
+        chordAnnotations.map { textMeasurer.measure(notation.display(it.chord), chordStyle, layoutDirection = LayoutDirection.Ltr, density = density) }
+    }
+    val shown = remember(content, makeRoomForChords, textStyle, chordNames, density) {
+        if (makeRoomForChords) content.toShownTextWithRoomForChords(textMeasurer, textStyle, chordNames, density)
         else ShownChordText(content.toAnnotatedString())
     }
-    val chordAnnotations = content.chords
 
     Layout(
         modifier = modifier,
@@ -256,19 +276,16 @@ private fun ChordAnnotatedText(
                 },
             )
 
-            for (annotation in chordAnnotations) {
+            for ((i, annotation) in chordAnnotations.withIndex()) {
                 val chord = annotation.chord
                 val highlighted = annotation.start == highlightedChordOffset
                 ChordButton(
-                    // shown in the chosen notation, but clicks and lookups use the English name
-                    text = notation.display(chord),
-                    fontFamily = chordFontFamily,
-                    fontSizeSp = chordFontSizeSp,
+                    name = chordNames[i],
                     highlighted = highlighted,
                     // report where the chord being played is, so the tab can scroll to keep it in view
                     modifier = if (highlighted) Modifier.onGloballyPositioned { onHighlightedChordPositioned(it.positionInWindow().y) } else Modifier,
                 ) {
-                    onChordClick(chord)
+                    currentOnChordClick(chord)
                 }
             }
         }
@@ -298,22 +315,21 @@ private class ShownChordText(
 private fun TabText.toShownTextWithRoomForChords(
     measurer: TextMeasurer,
     textStyle: TextStyle,
-    chordStyle: TextStyle,
-    notation: ChordNotation,
+    chordNames: List<TextLayoutResult>,
     density: Density,
 ): ShownChordText {
     val plain = toAnnotatedString()
-    val placed = chords.filter { !it.inline }
+    val placed = chords.indices.filter { !chords[it].inline }
     if (placed.isEmpty() || text.contains('\n')) return ShownChordText(plain)
 
-    val breaks = ChordSpaceBreaks.of(text, placed.map { it.start })
+    val breaks = ChordSpaceBreaks.of(text, placed.map { chords[it].start })
     val base = plain.withBreaks(breaks)
-    val layout = measurer.measure(breaks.text, textStyle, softWrap = false)
+    val layout = measurer.measure(breaks.text, textStyle, softWrap = false, layoutDirection = LayoutDirection.Ltr, density = density)
     val padding = with(density) { CHORD_BUTTON_PADDING.roundToPx() } * 2
     val room = roomForChords(
         text = breaks.text,
-        chordColumns = placed.map { breaks.shown(it.start) },
-        chordWidths = placed.map { measurer.measure(notation.display(it.chord), chordStyle).size.width + padding },
+        chordColumns = placed.map { breaks.shown(chords[it].start) },
+        chordWidths = placed.map { chordNames[it].size.width + padding },
         letterLeft = { layout.getHorizontalPosition(it, true).roundToInt() },
     )
     if (room.isEmpty()) return ShownChordText(base, breaks)
