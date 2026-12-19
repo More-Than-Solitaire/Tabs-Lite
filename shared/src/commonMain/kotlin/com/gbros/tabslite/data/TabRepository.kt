@@ -497,7 +497,7 @@ class TabRepository(
     /** The signed in user's suggested fix to the tab, or null if there isn't one or nobody is signed in */
     suspend fun fetchMyEdit(tabId: String): TabEditRequestType? = backend.fetchMyTabEdit(tabId)
 
-    /** Uploads what a chord following calibration found, so the defaults can be improved; nothing in the foss edition */
+    /** Uploads what a chord following calibration found as a new report, to improve the defaults; signed in only, and nothing in foss */
     suspend fun reportChordFollowCalibration(report: ChordFollowCalibrationReport) =
         withWriteTimeout { backend.addChordFollowCalibration(report) }
 

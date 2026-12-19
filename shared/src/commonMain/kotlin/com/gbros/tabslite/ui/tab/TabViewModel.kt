@@ -1555,8 +1555,12 @@ class TabViewModel(
         }
     }
 
-    /** Uploads what [result] found, so the defaults can be improved; a failure only means it's not sent */
+    /**
+     * Uploads what [result] found, as a new report, so the defaults can be improved; only when signed in, which the
+     * server requires. A failure only means it's not sent.
+     */
     private suspend fun uploadCalibration(result: ChordFollowCalibrationResult) {
+        if (account.signedInUid.value == null) return
         try {
             tabs.reportChordFollowCalibration(result.report)
         } catch (ex: CancellationException) {
