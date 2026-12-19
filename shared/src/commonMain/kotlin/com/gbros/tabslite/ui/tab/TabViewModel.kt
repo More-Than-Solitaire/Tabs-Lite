@@ -134,6 +134,10 @@ private val Tab?.isRated: Boolean get() = this?.isPrivate != true
 data class ChordCalibrationUiState(
     /** The index in [TabUiState.chordSequence] of the chord the player says they're on */
     val eventIndex: Int = 0,
+    /** The name of that chord, as the tab shows it */
+    val chord: String = "",
+    /** The name of the next different chord, which Next chord moves to, or null on the last one */
+    val nextChord: String? = null,
     /** How many times they moved to the next chord */
     val chordChanges: Int = 0,
     /** How many moves to the next chord a calibration needs */
@@ -1477,7 +1481,7 @@ class TabViewModel(
         stopListening()
         val recording = ChordCalibrationRecording(sequence, followIndex.coerceIn(0, sequence.events.size - 1))
         calibrationRecording = recording
-        screen.update { it.copy(calibration = ChordCalibrationUiState(eventIndex = recording.eventIndex), calibrationOffered = true) }
+        screen.update { it.copy(calibration = ChordCalibrationUiState().showing(recording), calibrationOffered = true) }
         // the microphone is already allowed: calibrating is offered while following
         startListening()
     }
@@ -1494,13 +1498,21 @@ class TabViewModel(
     private fun showCalibrationProgress(recording: ChordCalibrationRecording) {
         screen.update { s ->
             s.copy(
-                calibration = s.calibration?.copy(
-                    eventIndex = recording.eventIndex,
-                    chordChanges = recording.chordChanges,
-                    canFinish = recording.canFinish,
-                )
+                calibration = s.calibration?.showing(recording)
             )
         }
+    }
+
+    /** This state with where [recording] is */
+    private fun ChordCalibrationUiState.showing(recording: ChordCalibrationRecording): ChordCalibrationUiState {
+        val events = recording.sequence.events
+        return copy(
+            eventIndex = recording.eventIndex,
+            chord = events[recording.eventIndex].name,
+            nextChord = recording.nextDifferentChord(recording.eventIndex)?.let { events[it].name },
+            chordChanges = recording.chordChanges,
+            canFinish = recording.canFinish,
+        )
     }
 
     /** Stops calibrating without changing anything, going back to following if it was */

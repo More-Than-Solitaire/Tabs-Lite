@@ -571,6 +571,7 @@ class BridgedTabsBackend(
                     "sharpness" to calibration.sharpness,
                     "rootWeight" to calibration.rootWeight,
                     "toneWeight" to calibration.toneWeight,
+                    "extensionWeight" to calibration.extensionWeight,
                     "fifthAboveWeight" to calibration.fifthAboveWeight,
                     "majorThirdAboveWeight" to calibration.majorThirdAboveWeight,
                 ),
@@ -604,6 +605,11 @@ class BridgedTabsBackend(
                 "distinctChords" to report.distinctChords,
                 "sampleRate" to report.sampleRate,
                 "instrument" to report.instrument,
+                "pitchRange" to mapOf(
+                    "octaveEnergy" to report.pitchRange.octaveEnergy,
+                    "lowestHzPercentiles" to report.pitchRange.lowestHzPercentiles,
+                    "highestHzPercentiles" to report.pitchRange.highestHzPercentiles,
+                ),
                 "createdAt" to FirestoreFieldValue.ServerTimestamp,
             ),
         )

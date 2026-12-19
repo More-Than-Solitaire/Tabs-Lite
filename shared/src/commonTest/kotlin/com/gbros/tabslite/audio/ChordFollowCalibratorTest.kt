@@ -163,5 +163,21 @@ class ChordFollowCalibratorTest {
         assertEquals(4, report.distinctChords)
         assertEquals(44_100, report.sampleRate)
         assertEquals("Ukulele", report.instrument)
+        assertEquals(ChromaExtractor.OCTAVE_BANDS, report.pitchRange.octaveEnergy.size)
+        assertEquals(3, report.pitchRange.lowestHzPercentiles.size)
+    }
+
+    @Test
+    fun nextSkipsAChordWrittenSeveralTimesInARow() {
+        val repeats = ChordSequence.from(TabContent("{ch:G} {ch:G} {ch:G} {ch:C} {ch:C} {ch:D}").contentBlocks)
+        val recording = ChordCalibrationRecording(repeats, 0)
+        recording.next()
+        assertEquals(3, recording.eventIndex)
+        recording.next()
+        assertEquals(5, recording.eventIndex)
+        assertNull(recording.nextDifferentChord(5))
+        recording.next()
+        assertEquals(5, recording.eventIndex)
+        assertEquals(2, recording.chordChanges)
     }
 }

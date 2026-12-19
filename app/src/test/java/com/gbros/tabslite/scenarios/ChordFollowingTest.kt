@@ -125,6 +125,8 @@ class ChordFollowingTest {
         settle()
         assertEquals(0, tab.state.shown().calibration?.eventIndex)
         assertEquals("C", tab.state.shown().currentChord?.name)
+        assertEquals("C", tab.state.shown().calibration?.chord)
+        assertEquals("G", tab.state.shown().calibration?.nextChord)
         assertEquals(true, tab.state.shown().wantsMicrophone)
 
         tab.nextChordWhileCalibrating()

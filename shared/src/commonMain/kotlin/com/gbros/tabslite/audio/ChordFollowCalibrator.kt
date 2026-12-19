@@ -6,7 +6,6 @@ import com.gbros.tabslite.data.chord.ChordSequence
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -61,11 +60,20 @@ class ChordCalibrationRecording(
         lastTimeMs = timeMs
     }
 
-    /** The player moved on to the next chord just now; does nothing on the last chord */
+    /**
+     * The player moved on to the next chord just now: the next one with a different name, since a chord written
+     * several times in a row (G G G G) is one chord to play. Does nothing on the last chord.
+     */
     fun next() {
-        if (eventIndex >= sequence.events.size - 1) return
-        moveTo(eventIndex + 1)
+        val next = nextDifferentChord(eventIndex) ?: return
+        moveTo(next)
         chordChanges++
+    }
+
+    /** The index in [sequence] of the first chord after [index] with a different name, or null if there's none */
+    fun nextDifferentChord(index: Int): Int? {
+        val events = sequence.events
+        return (index + 1 until events.size).firstOrNull { events[it].name != events[index].name }
     }
 
     /** The player says they're on the chord at [index] (they tapped it or scrolled to it) */
@@ -160,7 +168,19 @@ data class ChordFollowCalibrationReport(
     val sampleRate: Int,
     /** The instrument the user picked in the settings ([com.gbros.tabslite.data.chord.Instrument] name) */
     val instrument: String,
+    /** What range the instrument being played sounds in, to check it against [instrument] */
+    val pitchRange: PitchRange,
 ) {
+    /** The range of what was heard while playing: a ukulele has nothing below middle C, a bass or 7-string a lot below low E */
+    data class PitchRange(
+        /** The share of the sound in each octave from 30 Hz ([ChromaExtractor.OCTAVE_BANDS], to 3840 Hz), averaged over the frames */
+        val octaveEnergy: List<Double>,
+        /** The 10th, 50th and 90th percentiles of each frame's lowest strong note, in Hz (75 Hz up) */
+        val lowestHzPercentiles: List<Double>,
+        /** The same for each frame's highest strong note (up to 2200 Hz) */
+        val highestHzPercentiles: List<Double>,
+    )
+
     /** How following a replay of the recording went with one calibration: how to tell whether accuracy measures the right thing */
     data class Replay(
         /** The share of labelled sound frames, 0..1, on which it was on the chord the player was on */
@@ -222,8 +242,10 @@ object ChordFollowCalibrator {
     /** The fewest usable frames to fit to, about ten seconds */
     private const val MIN_FRAMES = 200
 
-    /** Template weights for the chord's other notes tried, relative to the root's */
+    /** Template weights for the chord's third and fifth tried, relative to the root's */
     private val TONE_WEIGHTS = doubleArrayOf(0.5, 0.65, 0.8, 1.0)
+    /** Template weights for notes added to the triad tried, relative to the root's */
+    private val EXTENSION_WEIGHTS = doubleArrayOf(0.2, 0.35, 0.5, 0.8)
     /** Weights for the fifth above each note tried */
     private val FIFTH_WEIGHTS = doubleArrayOf(0.0, 0.1, 0.25, 0.4, 0.6)
     /** Weights for the major third above each note tried */
@@ -269,8 +291,14 @@ object ChordFollowCalibrator {
         val defaultScores = classify(usable, sequence, chordOf, keyOffset, default)
         var templates = default
         var bestScore = defaultScores
-        for (tone in TONE_WEIGHTS) for (fifth in FIFTH_WEIGHTS) for (third in THIRD_WEIGHTS) {
-            val candidate = default.copy(rootWeight = 1.0, toneWeight = tone, fifthAboveWeight = fifth, majorThirdAboveWeight = third)
+        for (tone in TONE_WEIGHTS) for (extension in EXTENSION_WEIGHTS) for (fifth in FIFTH_WEIGHTS) for (third in THIRD_WEIGHTS) {
+            val candidate = default.copy(
+                rootWeight = 1.0,
+                toneWeight = tone,
+                extensionWeight = extension,
+                fifthAboveWeight = fifth,
+                majorThirdAboveWeight = third,
+            )
             val score = classify(usable, sequence, chordOf, keyOffset, candidate)
             if (score > bestScore) {
                 bestScore = score
@@ -333,6 +361,7 @@ object ChordFollowCalibrator {
             distinctChords = distinct.size,
             sampleRate = sampleRate,
             instrument = instrument,
+            pitchRange = pitchRange(usable),
         )
         return ChordFollowCalibrationResult(calibration, keyOffset, accuracyBefore, accuracyDefault, accuracyAfter, report)
     }
@@ -406,7 +435,7 @@ object ChordFollowCalibrator {
 
     /**
      * Follows [recording] with [calibration] as the app would (searching for the key) and reports how it went. A frame
-     * counts as right when following is on the chord the player was on, or the same chord a step or two away.
+     * counts as right when following is on the chord the player was on, anywhere in a run of it written several times.
      */
     private fun replay(
         recording: ChordCalibrationRecording,
@@ -431,7 +460,10 @@ object ChordFollowCalibrator {
         val landings = mutableListOf<Double>()
         var missed = 0
         var lastMs: Long? = null
-        fun onChord(at: Int, target: Int) = at == target || (events[at].name == events[target].name && abs(at - target) <= 2)
+        // the player taps once for a chord written several times in a row, so anywhere in that run counts
+        val runStart = IntArray(events.size)
+        for (i in 1 until events.size) runStart[i] = if (events[i].name == events[i - 1].name) runStart[i - 1] else i
+        fun onChord(at: Int, target: Int) = runStart[at] == runStart[target]
 
         for ((f, frameAndTime) in recording.frames.withIndex()) {
             val (frame, timeMs) = frameAndTime
@@ -479,6 +511,17 @@ object ChordFollowCalibrator {
             positions = positions,
         )
     }
+
+    /** What range [frames] were in */
+    private fun pitchRange(frames: List<Labelled>): ChordFollowCalibrationReport.PitchRange =
+        ChordFollowCalibrationReport.PitchRange(
+            octaveEnergy = List(ChromaExtractor.OCTAVE_BANDS) { b -> round3(frames.sumOf { it.frame.octaveEnergy[b] } / frames.size) },
+            lowestHzPercentiles = percentiles(frames.map { it.frame.lowestHz }.filter { it > 0 }.sorted()).map(::round1),
+            highestHzPercentiles = percentiles(frames.map { it.frame.highestHz }.filter { it > 0 }.sorted()).map(::round1),
+        )
+
+    /** [value] rounded to one decimal place */
+    private fun round1(value: Double): Double = (value * 10).roundToInt() / 10.0
 
     /** The chord the player said they were on, every [TRACE_MS] of [recording], as in [ChordFollowCalibrationReport.tappedPositions] */
     private fun tappedTrace(recording: ChordCalibrationRecording): List<Int> {
