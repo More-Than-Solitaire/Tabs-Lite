@@ -18,8 +18,10 @@ data class ChordFollowCalibration(
     val sharpness: Double = 5.0,
     /** A chord template's weight for the chord's root and slash bass */
     val rootWeight: Double = 1.0,
-    /** A chord template's weight for the chord's other notes */
+    /** A chord template's weight for the chord's third and fifth (or a sus chord's 2nd or 4th) */
     val toneWeight: Double = 0.8,
+    /** A chord template's weight for notes added to the triad (6ths, 7ths, 9ths, 11ths, 13ths), which players often leave out */
+    val extensionWeight: Double = 0.5,
     /** How much each note adds to the note a fifth above it (its 3rd harmonic) */
     val fifthAboveWeight: Double = 0.25,
     /** How much each note adds to the note a major third above it (its 5th harmonic) */

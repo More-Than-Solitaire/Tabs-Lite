@@ -1704,6 +1704,18 @@
         }
       }
     },
+    "chord_follow_calibration_last_chord": {
+      "comment": "On the calibration panel, instead of the next chord, when the user is on the last chord of the tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last chord"
+          }
+        }
+      }
+    },
     "chord_follow_calibration_next": {
       "comment": "Big button on the calibration panel the user taps each time they move on to the next chord",
       "extractionState": "manual",
@@ -1712,6 +1724,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Next chord"
+          }
+        }
+      }
+    },
+    "chord_follow_calibration_now": {
+      "comment": "On the calibration panel, the chord the user should be playing now. %s is the chord's name, e.g. G",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now: %@"
           }
         }
       }
@@ -1740,6 +1764,18 @@
         }
       }
     },
+    "chord_follow_calibration_tips": {
+      "comment": "Tips on the calibration panel for calibrating chord following well",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play the way you usually do, strumming or picking, with the phone where it sits when you play and the room as quiet as you can. Tap right as you change chord, and play through every chord in the song if you can."
+          }
+        }
+      }
+    },
     "chord_follow_calibration_title": {
       "comment": "Title of the panel shown while the user calibrates chord following by playing the tab",
       "extractionState": "manual",
@@ -1748,6 +1784,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Calibrating chord following"
+          }
+        }
+      }
+    },
+    "chord_follow_calibration_up_next": {
+      "comment": "On the calibration panel, the chord that the Next chord button moves to. %s is the chord's name, e.g. C",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next: %@"
           }
         }
       }

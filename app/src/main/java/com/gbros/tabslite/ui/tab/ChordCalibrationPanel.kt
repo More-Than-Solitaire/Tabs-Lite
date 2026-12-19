@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
@@ -68,7 +69,35 @@ fun ChordCalibrationPanel(state: ChordCalibrationUiState, actions: ChordCalibrat
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     return@Column
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Text(
+                        text = stringResource(R.string.chord_follow_calibration_now, state.chord),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = state.nextChord?.let { stringResource(R.string.chord_follow_calibration_up_next, it) }
+                            ?: stringResource(R.string.chord_follow_calibration_last_chord),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.chord_follow_calibration_instructions), style = MaterialTheme.typography.bodyMedium)
+                // only until the player starts, so the panel then covers less of the tab
+                if (state.chordChanges == 0) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.chord_follow_calibration_tips),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = if (state.canFinish) {
@@ -80,7 +109,7 @@ fun ChordCalibrationPanel(state: ChordCalibrationUiState, actions: ChordCalibrat
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = actions.onNext, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                Button(onClick = actions.onNext, enabled = state.nextChord != null, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                     Text(stringResource(R.string.chord_follow_calibration_next), style = MaterialTheme.typography.titleMedium)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -99,7 +128,7 @@ fun ChordCalibrationPanel(state: ChordCalibrationUiState, actions: ChordCalibrat
 @Composable
 private fun ChordCalibrationPanelPreview() {
     AppTheme {
-        ChordCalibrationPanel(ChordCalibrationUiState(chordChanges = 2), ChordCalibrationActions())
+        ChordCalibrationPanel(ChordCalibrationUiState(chord = "G", nextChord = "Cadd9"), ChordCalibrationActions())
     }
 }
 
@@ -108,7 +137,7 @@ private fun ChordCalibrationPanelPreview() {
 @Composable
 private fun ChordCalibrationPanelReadyPreview() {
     AppTheme {
-        ChordCalibrationPanel(ChordCalibrationUiState(chordChanges = 7, canFinish = true), ChordCalibrationActions())
+        ChordCalibrationPanel(ChordCalibrationUiState(chord = "Em7", nextChord = "D", chordChanges = 7, canFinish = true), ChordCalibrationActions())
     }
 }
 
