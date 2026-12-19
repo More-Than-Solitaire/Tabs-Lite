@@ -67,6 +67,8 @@ extension SharedStubs.ChordCalibrationUiState {
     init(_ state: Shared.ChordCalibrationUiState) {
         self.init(
             eventIndex: Int(state.eventIndex),
+            chord: state.chord,
+            nextChord: state.nextChord,
             chordChanges: Int(state.chordChanges),
             minChordChanges: Int(state.minChordChanges),
             canFinish: state.canFinish,

@@ -274,7 +274,7 @@ public final class FakeTabViewModel: TabViewModeling {
         }
     }
     public func onFollowPositionSet(eventIndex: Int) {
-        if calibration != nil { calibration?.eventIndex = eventIndex } else { currentChordIndex = eventIndex }
+        if calibration != nil { moveCalibration(to: eventIndex) } else { currentChordIndex = eventIndex }
     }
 
     public func onUserMessageAction(action: UserMessage.Action) {
@@ -285,13 +285,30 @@ public final class FakeTabViewModel: TabViewModeling {
 
     private func startCalibration() {
         guard calibration == nil, !sequence.events.isEmpty else { return }
-        calibration = ChordCalibrationUiState(eventIndex: min(currentChordIndex ?? 0, sequence.events.count - 1))
+        calibration = ChordCalibrationUiState()
+        moveCalibration(to: min(currentChordIndex ?? 0, sequence.events.count - 1))
+    }
+
+    /// Puts the calibration on the chord at `index`, naming it and the next different one
+    private func moveCalibration(to index: Int) {
+        let events = sequence.events
+        guard events.indices.contains(index) else { return }
+        calibration?.eventIndex = index
+        calibration?.chord = events[index].name
+        calibration?.nextChord = nextDifferentChord(after: index).map { events[$0].name }
+    }
+
+    /// The index of the next chord with another name than the one at `index`, or nil if there's none
+    private func nextDifferentChord(after index: Int) -> Int? {
+        let events = sequence.events
+        return events.indices.first { $0 > index && events[$0].name != events[index].name }
     }
 
     /// Unlike the Kotlin one, finishing needs only enough chord changes, not 20 seconds of sound
     public func onCalibrationNext() {
-        guard var c = calibration, !c.fitting else { return }
-        c.eventIndex = min(c.eventIndex + 1, max(sequence.events.count - 1, 0))
+        guard let current = calibration, !current.fitting, let next = nextDifferentChord(after: current.eventIndex) else { return }
+        moveCalibration(to: next)
+        guard var c = calibration else { return }
         c.chordChanges += 1
         c.canFinish = c.chordChanges >= c.minChordChanges
         calibration = c

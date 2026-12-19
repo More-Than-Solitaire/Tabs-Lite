@@ -2,7 +2,8 @@ import SharedStubs
 import SwiftUI
 
 /// The panel at the bottom of the tab while calibrating chord following, in place of the autoscroll button
-/// (`ChordCalibrationPanel.kt`): how to calibrate, how far along it is, and the Next chord button
+/// (`ChordCalibrationPanel.kt`): the chord to play now and the next one, how to calibrate, how far along it is,
+/// and the Next chord button
 struct ChordCalibrationPanel: View {
     let state: ChordCalibrationUiState
     let onNext: () -> Void
@@ -20,9 +21,25 @@ struct ChordCalibrationPanel: View {
                     .progressViewStyle(.linear)
                     .padding(.top, 4)
             } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(L.s("chord_follow_calibration_now", state.chord))
+                        .font(.title2.bold())
+                        .foregroundStyle(.tint)
+                    Spacer()
+                    Text(state.nextChord.map { L.s("chord_follow_calibration_up_next", $0) } ?? L.s("chord_follow_calibration_last_chord"))
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                }
                 Text(L.s("chord_follow_calibration_instructions"))
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
+                // only until the player starts, so the panel then covers less of the tab
+                if state.chordChanges == 0 {
+                    Text(L.s("chord_follow_calibration_tips"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Text(progress)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -32,6 +49,7 @@ struct ChordCalibrationPanel: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
+                .disabled(state.nextChord == nil)
                 .padding(.top, 4)
                 HStack {
                     Spacer()
@@ -57,16 +75,16 @@ struct ChordCalibrationPanel: View {
 }
 
 #Preview("Calibrating") {
-    ChordCalibrationPanel(state: ChordCalibrationUiState(chordChanges: 2), onNext: {}, onDone: {}, onCancel: {})
+    ChordCalibrationPanel(state: ChordCalibrationUiState(chord: "G", nextChord: "C"), onNext: {}, onDone: {}, onCancel: {})
         .padding()
 }
 
 #Preview("Ready") {
-    ChordCalibrationPanel(state: ChordCalibrationUiState(chordChanges: 7, canFinish: true), onNext: {}, onDone: {}, onCancel: {})
+    ChordCalibrationPanel(state: ChordCalibrationUiState(chord: "Em", nextChord: nil, chordChanges: 7, canFinish: true), onNext: {}, onDone: {}, onCancel: {})
         .padding()
 }
 
 #Preview("Fitting") {
-    ChordCalibrationPanel(state: ChordCalibrationUiState(chordChanges: 7, canFinish: true, fitting: true), onNext: {}, onDone: {}, onCancel: {})
+    ChordCalibrationPanel(state: ChordCalibrationUiState(chord: "G", chordChanges: 7, canFinish: true, fitting: true), onNext: {}, onDone: {}, onCancel: {})
         .padding()
 }

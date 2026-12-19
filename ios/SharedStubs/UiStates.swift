@@ -179,6 +179,10 @@ public struct SimplifyChordsUiState: Hashable, Sendable {
 public struct ChordCalibrationUiState: Hashable, Sendable {
     /// The index in `TabUiState.chordSequence` of the chord the player says they're on
     public var eventIndex = 0
+    /// The name of that chord, as the tab shows it
+    public var chord = ""
+    /// The name of the next different chord, which Next chord moves to, or nil on the last one
+    public var nextChord: String? = nil
     /// How many times they moved to the next chord
     public var chordChanges = 0
     /// How many moves to the next chord a calibration needs (`ChordCalibrationRecording.MIN_CHORD_CHANGES`)
@@ -187,8 +191,10 @@ public struct ChordCalibrationUiState: Hashable, Sendable {
     public var canFinish = false
     /// Whether the calibration is being worked out, after the player said they're done
     public var fitting = false
-    public init(eventIndex: Int = 0, chordChanges: Int = 0, minChordChanges: Int = 6, canFinish: Bool = false, fitting: Bool = false) {
+    public init(eventIndex: Int = 0, chord: String = "", nextChord: String? = nil, chordChanges: Int = 0, minChordChanges: Int = 6, canFinish: Bool = false, fitting: Bool = false) {
         self.eventIndex = eventIndex
+        self.chord = chord
+        self.nextChord = nextChord
         self.chordChanges = chordChanges
         self.minChordChanges = minChordChanges
         self.canFinish = canFinish
