@@ -53,7 +53,25 @@ extension SharedStubs.UserMessage {
         let id = withUnsafeBytes(of: message.id.bigEndian) { bytes in
             UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7]))
         }
-        self.init(SharedStubs.MessageKey(message.message), formatArgs: message.formatArgs, isError: message.isError, id: id)
+        self.init(
+            SharedStubs.MessageKey(message.message),
+            formatArgs: message.formatArgs,
+            isError: message.isError,
+            action: message.action?.sameCase(in: SharedStubs.UserMessage.Action.self),
+            id: id
+        )
+    }
+}
+
+extension SharedStubs.ChordCalibrationUiState {
+    init(_ state: Shared.ChordCalibrationUiState) {
+        self.init(
+            eventIndex: Int(state.eventIndex),
+            chordChanges: Int(state.chordChanges),
+            minChordChanges: Int(state.minChordChanges),
+            canFinish: state.canFinish,
+            fitting: state.fitting
+        )
     }
 }
 
@@ -426,6 +444,7 @@ extension SharedStubs.TabUiState {
         )
         chordSequence = SharedStubs.ChordSequence(state.chordSequence)
         currentChord = state.currentChord.map(SharedStubs.ChordEvent.init)
+        calibration = state.calibration.map(SharedStubs.ChordCalibrationUiState.init)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
         accountsAvailable = state.accountsAvailable
         wantsMicrophone = state.wantsMicrophone

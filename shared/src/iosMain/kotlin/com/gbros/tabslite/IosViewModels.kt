@@ -74,8 +74,6 @@ class IosViewModels(
         pdfWriter = app.tabPdfWriter,
         openedWithInvite = openedWithInvite,
         cast = app.cast,
-        // the iOS tab screen has no calibration panel yet
-        offersCalibration = false,
     )
 
     /** The playlist screen's ViewModel for the playlist [playlistId] */

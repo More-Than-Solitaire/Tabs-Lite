@@ -33,8 +33,18 @@ public struct FakeSettings: Hashable {
     public init() {}
 }
 
+/// Where a tab the fakes open starts with calibrating chord following, for screenshots and UI tests
+public enum FakeChordCalibration: String, Sendable {
+    /// Following chords (paused), with the message offering to calibrate
+    case offered
+    /// Calibrating, a couple of chord changes in
+    case calibrating
+}
+
 @Observable
 public final class FakeStore {
+    /// Where tabs opened from now on start with calibrating chord following; nil to start without it
+    public var chordCalibration: FakeChordCalibration? = nil
     public var tabs: [String: Tab]
     public var playlists: [Playlist]
     /// Every playlist entry, in playlist order

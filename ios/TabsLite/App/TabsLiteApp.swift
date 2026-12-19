@@ -16,6 +16,7 @@ struct TabsLiteApp: App {
             FakeStore.shared.tvTabId = LaunchArguments.current.tvTab
         }
         if LaunchArguments.current.pinChords { FakeStore.shared.settings.pinChords = true }
+        FakeStore.shared.chordCalibration = LaunchArguments.current.chordCalibration
         #if FOSS
         // the edition without accounts, on the fakes too
         FakeStore.shared.accountsAvailable = false

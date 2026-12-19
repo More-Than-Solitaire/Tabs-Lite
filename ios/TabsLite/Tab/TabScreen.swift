@@ -177,7 +177,7 @@ struct TabScreen: View {
 
     private func keyboardHandling(_ view: some View) -> some View {
         view
-        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown)
+        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
         .focusable(state.pageTurnerMode != .off)
         .focused($focused)
         .focusEffectDisabled()
@@ -281,14 +281,29 @@ struct TabScreen: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            AutoscrollControls(
-                autoscroll: state.autoscroll,
-                onToggle: { viewModel.onAutoscrollButtonClick() },
-                onSpeedChange: { viewModel.onAutoscrollSliderValueChange(newValue: $0) },
-                onSpeedChangeFinished: { viewModel.onAutoscrollSliderValueChangeFinished() }
-            )
-            .padding()
+            if state.calibration == nil {
+                AutoscrollControls(
+                    autoscroll: state.autoscroll,
+                    onToggle: { viewModel.onAutoscrollButtonClick() },
+                    onSpeedChange: { viewModel.onAutoscrollSliderValueChange(newValue: $0) },
+                    onSpeedChangeFinished: { viewModel.onAutoscrollSliderValueChangeFinished() }
+                )
+                .padding()
+            }
         }
+        .overlay(alignment: .bottom) {
+            if let calibration = state.calibration {
+                ChordCalibrationPanel(
+                    state: calibration,
+                    onNext: { viewModel.onCalibrationNext() },
+                    onDone: { viewModel.onCalibrationDone() },
+                    onCancel: { viewModel.onCalibrationCancel() }
+                )
+                .padding()
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: state.calibration == nil)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let playlist = state.playlist {
                 PlaylistNavigationBar(playlist: playlist) { router.openPlaylistEntry(entryId: $0) }

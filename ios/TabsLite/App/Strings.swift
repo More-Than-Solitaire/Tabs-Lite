@@ -53,6 +53,13 @@ enum L {
         String(format: s(message.message.rawValue), locale: Locale.current, arguments: message.formatArgs.map { $0 as CVarArg })
     }
 
+    /// The text of a message's button
+    static func actionLabel(_ action: UserMessage.Action) -> String {
+        switch action {
+        case .calibrateChordFollowing: s("chord_follow_calibrate")
+        }
+    }
+
     /// The text for a failed `LoadingState`, or nil if it didn't fail
     static func error(_ state: LoadingState) -> String? {
         guard case .error(let message, let details) = state else { return nil }

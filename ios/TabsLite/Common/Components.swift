@@ -180,28 +180,39 @@ struct SortMenu<Option: Hashable>: View {
 
 // MARK: - User messages
 
-/// Shows `UserMessage`s as a banner at the bottom for a few seconds, then reports them shown, as Android's
-/// snackbar host does
+/// Shows `UserMessage`s as a banner at the bottom for a few seconds (longer with a button for its
+/// `UserMessage.action`, which calls `onAction`), then reports them shown, as Android's snackbar host does
 struct UserMessageModifier: ViewModifier {
     let message: UserMessage?
     let onShown: () -> Void
+    var onAction: (UserMessage.Action) -> Void = { _ in }
     @State private var shown: UserMessage?
 
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .bottom) {
                 if let shown {
-                    Label(L.message(shown), systemImage: shown.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                        .font(.subheadline)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .background(.regularMaterial, in: Capsule())
-                        .foregroundStyle(shown.isError ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
-                        .padding(.bottom, 12)
-                        .padding(.horizontal)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                        .onTapGesture { withAnimation { self.shown = nil } }
-                        .accessibilityAddTraits(.isStaticText)
+                    HStack(spacing: 12) {
+                        Label(L.message(shown), systemImage: shown.isError ? "exclamationmark.triangle.fill" : (shown.action != nil ? "info.circle.fill" : "checkmark.circle.fill"))
+                        if let action = shown.action {
+                            Button(L.actionLabel(action)) {
+                                withAnimation { self.shown = nil }
+                                onAction(action)
+                            }
+                            .bold()
+                            .foregroundStyle(.tint)
+                        }
+                    }
+                    .font(.subheadline)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .background(.regularMaterial, in: Capsule())
+                    .foregroundStyle(shown.isError ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+                    .padding(.bottom, 12)
+                    .padding(.horizontal)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .onTapGesture { withAnimation { self.shown = nil } }
+                    .accessibilityAddTraits(.isStaticText)
                 }
             }
             // a new message shows at once and is reported shown, which clears the ViewModel's message; the
@@ -217,7 +228,8 @@ struct UserMessageModifier: ViewModifier {
             .task(id: shown?.id) {
                 guard let current = shown else { return }
                 do {
-                    try await Task.sleep(nanoseconds: 3_500_000_000)
+                    // as Android's long snackbar, to give time to tap the button
+                    try await Task.sleep(nanoseconds: current.action != nil ? 10_000_000_000 : 3_500_000_000)
                 } catch {
                     return
                 }
@@ -227,8 +239,8 @@ struct UserMessageModifier: ViewModifier {
 }
 
 extension View {
-    func userMessage(_ message: UserMessage?, onShown: @escaping () -> Void) -> some View {
-        modifier(UserMessageModifier(message: message, onShown: onShown))
+    func userMessage(_ message: UserMessage?, onShown: @escaping () -> Void, onAction: @escaping (UserMessage.Action) -> Void = { _ in }) -> some View {
+        modifier(UserMessageModifier(message: message, onShown: onShown, onAction: onAction))
     }
 }
 

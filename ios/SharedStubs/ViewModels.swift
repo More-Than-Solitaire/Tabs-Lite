@@ -93,6 +93,14 @@ public protocol TabViewModeling: AnyObject, Observable {
     func startListening()
     func stopListening()
     func onFollowPositionSet(eventIndex: Int)
+    /// The user tapped the button of a message that had `UserMessage.action`
+    func onUserMessageAction(action: UserMessage.Action)
+    /// While calibrating chord following: the player moved on to the next chord
+    func onCalibrationNext()
+    /// The player has played enough: works out the calibration, then reports how it went in a message
+    func onCalibrationDone()
+    /// Stops calibrating without changing anything
+    func onCalibrationCancel()
     func onFavoriteButtonClick()
     func onRate(stars: Int)
     func onSaveNote(text: String)

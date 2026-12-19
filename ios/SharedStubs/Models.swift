@@ -485,11 +485,20 @@ public struct UserMessage: Hashable, Sendable, Identifiable {
     public var message: MessageKey
     public var formatArgs: [String]
     public var isError: Bool
+    /// What the message's button does, or nil if it has none
+    public var action: Action?
     public var id: UUID
-    public init(_ message: MessageKey, formatArgs: [String] = [], isError: Bool = false, id: UUID = UUID()) {
+    public init(_ message: MessageKey, formatArgs: [String] = [], isError: Bool = false, action: Action? = nil, id: UUID = UUID()) {
         self.message = message
         self.formatArgs = formatArgs
         self.isError = isError
+        self.action = action
         self.id = id
+    }
+
+    /// `UserMessage.Action`: a button a message can have; the ViewModel that posted it is told when it's tapped
+    public enum Action: CaseIterable, Hashable, Sendable {
+        /// Starts calibrating chord following
+        case calibrateChordFollowing
     }
 }

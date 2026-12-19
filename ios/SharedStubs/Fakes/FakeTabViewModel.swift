@@ -20,6 +20,7 @@ public final class FakeTabViewModel: TabViewModeling {
     private var castProgress = 0.35
     private var castAutoscrolling = false
     private var castSimplified = false
+    private var calibration: ChordCalibrationUiState?
 
     /// Whether the tab was opened from an invite link, so a private tab the account can't read says to join it
     private var openedWithInvite = false
@@ -45,6 +46,19 @@ public final class FakeTabViewModel: TabViewModeling {
         self.fontSize = store.settings.fontSizeSp
         autoscroll.canFollowChords = true
         refreshContent()
+        switch store.chordCalibration {
+        case .offered:
+            // paused, so the UI tests' simulator doesn't ask for the microphone before the message can be tapped
+            store.settings.autoscrollMode = .followChords
+            currentChordIndex = 0
+            userMessage = UserMessage(.messageChordFollowStruggling, action: .calibrateChordFollowing)
+        case .calibrating:
+            store.settings.autoscrollMode = .followChords
+            startCalibration()
+            for _ in 0..<2 { onCalibrationNext() }
+        case nil:
+            break
+        }
     }
 
     private var tab: Tab? { store.tabs[tabId] }
@@ -135,7 +149,8 @@ public final class FakeTabViewModel: TabViewModeling {
         state.chordDetails = chordDetails
         state.addToPlaylist = AddToPlaylistUiState(playlists: store.playlists, selected: store.playlists.first { $0.playlistId == selectedPlaylistId } ?? store.playlists.first)
         state.chordSequence = sequence
-        state.currentChord = currentChordIndex.flatMap { i in sequence.events.indices.contains(i) ? sequence.events[i] : nil }
+        state.calibration = calibration
+        state.currentChord = (calibration?.eventIndex ?? currentChordIndex).flatMap { i in sequence.events.indices.contains(i) ? sequence.events[i] : nil }
         state.userMessage = userMessage
         state.fillDerivedValues()
         return state
@@ -253,7 +268,41 @@ public final class FakeTabViewModel: TabViewModeling {
             userMessage = UserMessage(.messageChordFollowNeedsMicrophone, isError: true)
         }
     }
-    public func onFollowPositionSet(eventIndex: Int) { currentChordIndex = eventIndex }
+    public func onFollowPositionSet(eventIndex: Int) {
+        if calibration != nil { calibration?.eventIndex = eventIndex } else { currentChordIndex = eventIndex }
+    }
+
+    public func onUserMessageAction(action: UserMessage.Action) {
+        switch action {
+        case .calibrateChordFollowing: startCalibration()
+        }
+    }
+
+    private func startCalibration() {
+        guard calibration == nil, !sequence.events.isEmpty else { return }
+        calibration = ChordCalibrationUiState(eventIndex: min(currentChordIndex ?? 0, sequence.events.count - 1))
+    }
+
+    /// Unlike the Kotlin one, finishing needs only enough chord changes, not 20 seconds of sound
+    public func onCalibrationNext() {
+        guard var c = calibration, !c.fitting else { return }
+        c.eventIndex = min(c.eventIndex + 1, max(sequence.events.count - 1, 0))
+        c.chordChanges += 1
+        c.canFinish = c.chordChanges >= c.minChordChanges
+        calibration = c
+    }
+
+    public func onCalibrationDone() {
+        guard let c = calibration, c.canFinish else { return }
+        currentChordIndex = c.eventIndex
+        calibration = nil
+        userMessage = UserMessage(.messageChordFollowCalibrated)
+    }
+
+    public func onCalibrationCancel() {
+        guard calibration?.fitting == false else { return }
+        calibration = nil
+    }
 
     public func onFavoriteButtonClick() {
         guard let tab else { return }

@@ -36,7 +36,7 @@ extension TabUiState {
         chords.simplify.active = simplifies || (customizing && (!customization.removed.isEmpty || !customization.keepsRepeats(level: simplify.level)))
         chords.simplify.showCustomize = simplify.proAvailable
 
-        wantsMicrophone = autoscroll.mode == .followChords && !autoscroll.paused
+        wantsMicrophone = calibration != nil || (autoscroll.mode == .followChords && !autoscroll.paused)
         showRating = accountsAvailable && tab?.isPrivate != true
         showNote = accountsAvailable
         sharesPrivateTab = accountsAvailable && tab?.isPrivate == true

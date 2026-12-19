@@ -1,4 +1,5 @@
 import Foundation
+import SharedStubs
 
 /// The launch arguments the app reads. They're all for CI: the UI tests and `ios/scripts/screenshots.sh` pass
 /// them to start on a screen, with a sheet open, on the fakes.
@@ -25,6 +26,10 @@ struct LaunchArguments {
 
     /// `-pinChords`: the fakes start with the chords pinned
     var pinChords: Bool { has("-pinChords") }
+
+    /// `-chordCalibration offered|calibrating`: tabs the fakes open start in follow chords mode with the message
+    /// offering to calibrate, or calibrating
+    var chordCalibration: FakeChordCalibration? { value(after: "-chordCalibration").flatMap(FakeChordCalibration.init(rawValue:)) }
 
     /// `-tvTab <tab ID>`: with `-casting`, the TV shows this tab instead of the one open on the phone
     var tvTab: String? { value(after: "-tvTab") }

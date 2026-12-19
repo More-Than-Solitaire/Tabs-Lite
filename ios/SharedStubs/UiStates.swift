@@ -175,6 +175,27 @@ public struct SimplifyChordsUiState: Hashable, Sendable {
     public static let originalLevel = 4
 }
 
+/// `ui.tab.ChordCalibrationUiState`: calibrating chord following, by playing and tapping Next chord at each change
+public struct ChordCalibrationUiState: Hashable, Sendable {
+    /// The index in `TabUiState.chordSequence` of the chord the player says they're on
+    public var eventIndex = 0
+    /// How many times they moved to the next chord
+    public var chordChanges = 0
+    /// How many moves to the next chord a calibration needs (`ChordCalibrationRecording.MIN_CHORD_CHANGES`)
+    public var minChordChanges = 6
+    /// Whether there's enough to work out a calibration from
+    public var canFinish = false
+    /// Whether the calibration is being worked out, after the player said they're done
+    public var fitting = false
+    public init(eventIndex: Int = 0, chordChanges: Int = 0, minChordChanges: Int = 6, canFinish: Bool = false, fitting: Bool = false) {
+        self.eventIndex = eventIndex
+        self.chordChanges = chordChanges
+        self.minChordChanges = minChordChanges
+        self.canFinish = canFinish
+        self.fitting = fitting
+    }
+}
+
 /// `ui.tab.TabChordsUiState`
 public struct TabChordsUiState: Hashable, Sendable {
     public var instrument: Instrument = .guitar
@@ -305,11 +326,13 @@ public struct TabUiState: Hashable, Sendable {
     public var addToPlaylist = AddToPlaylistUiState()
     public var chordSequence: ChordSequence = .empty
     public var currentChord: ChordEvent? = nil
+    /// Calibrating chord following, which shows its panel in place of the autoscroll button; nil when not
+    public var calibration: ChordCalibrationUiState? = nil
     public var userMessage: UserMessage? = nil
     /// Whether this edition has accounts. Without them there's no rating row or notes, Edit tab opens the
     /// website, and problems are reported by email.
     public var accountsAvailable = true
-    /// Kotlin's: whether the microphone is needed now (following chords, and playing)
+    /// Kotlin's: whether the microphone is needed now (following chords and playing, or calibrating)
     public var wantsMicrophone = false
     /// Kotlin's: whether the "your rating" row is shown under the tab: not for private tabs, and not without
     /// accounts, where nothing is rated

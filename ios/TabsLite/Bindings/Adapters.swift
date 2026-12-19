@@ -229,6 +229,12 @@ final class TabAdapter: TabViewModeling {
     func startListening() { kotlin.startListening() }
     func stopListening() { kotlin.stopListening() }
     func onFollowPositionSet(eventIndex: Int) { kotlin.onFollowPositionSet(eventIndex: Int32(eventIndex)) }
+    func onUserMessageAction(action: SharedStubs.UserMessage.Action) {
+        kotlin.onUserMessageAction(action: action.sameCase(in: Shared.UserMessage.Action.self))
+    }
+    func onCalibrationNext() { kotlin.onCalibrationNext() }
+    func onCalibrationDone() { kotlin.onCalibrationDone() }
+    func onCalibrationCancel() { kotlin.onCalibrationCancel() }
     func onFavoriteButtonClick() { kotlin.onFavoriteButtonClick() }
     func onRate(stars: Int) { kotlin.onRate(stars: Int32(stars)) }
     func onSaveNote(text: String) { kotlin.onSaveNote(text: text) }

@@ -33,6 +33,7 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         assertSameCases(Shared.ThemeSelection.self, SharedStubs.ThemeSelection.self)
         assertSameCases(Shared.TunerInstrument.self, SharedStubs.TunerInstrument.self)
         assertSameCases(Shared.TunerMode.self, SharedStubs.TunerMode.self)
+        assertSameCases(Shared.UserMessage.Action.self, SharedStubs.UserMessage.Action.self)
     }
 
     /// A Kotlin `Message` without a `MessageKey` would be shown as "couldn't load tab"
@@ -78,6 +79,10 @@ final class KotlinMirrorAgreementTests: XCTestCase {
             let kept = Set(kotlin.map { $0.sameCase(in: SharedStubs.ChordQuality.self) })
             XCTAssertEqual(SharedStubs.ChordCustomization.keptQualities(level: level), kept, "level \(level)")
         }
+    }
+
+    func testCalibrationNeedsKotlinsChordChanges() {
+        XCTAssertEqual(SharedStubs.ChordCalibrationUiState().minChordChanges, Int(Shared.ChordCalibrationRecording.companion.MIN_CHORD_CHANGES))
     }
 
     func testPinnedChordLayoutIsKotlins() {
