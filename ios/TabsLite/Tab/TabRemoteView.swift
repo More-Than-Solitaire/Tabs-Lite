@@ -1,56 +1,58 @@
 import SharedStubs
 import SwiftUI
 
-/// The tab screen while the phone controls a TV that shows the tab (`TabRemote.kt`): the tab itself is on the TV,
-/// so this has what you reach for while playing. It shows what the TV says it shows.
-struct TabRemoteView: View {
+/// The remote for the TV showing the tab (`TabRemote.kt`), as a panel over the bottom of the tab screen: a bar with
+/// what the TV shows, autoscroll's play/pause and a line of how far through the tab it is, which pulls up into all the
+/// controls, with paging and autoscroll at the bottom, nearest the thumb. Leave `barHeight` clear under the tab.
+struct TabRemotePanel: View {
     let state: TabUiState
     let remote: TabRemoteUiState
     let viewModel: any TabViewModeling
     let onPlaylistEntry: (Int) -> Void
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @State private var space = CGSize.zero
+    /// Whether it shows all its controls, or only its bar
+    @Binding var expanded: Bool
+    /// How far the panel is being dragged, down positive
+    @GestureState private var drag: CGFloat = 0
+    /// The height of the controls under the bar, which it takes up to the most it's given
+    @State private var controlsHeight: CGFloat = 0
+
+    /// How much of the bottom of the tab the collapsed panel covers, above the home indicator
+    static let barHeight: CGFloat = 16 + 64 + 3
 
     var body: some View {
-        ScrollView {
-            // a phone on its side has no room for everything in one column
-            let layout = verticalSizeClass == .compact
-                ? AnyLayout(HStackLayout(alignment: .top, spacing: 32))
-                : AnyLayout(VStackLayout(spacing: 24))
-            layout {
-                VStack(spacing: 24) {
-                    status
-                    playback
-                }
-                VStack(spacing: 24) { viewControls }
-            }
-            .padding()
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if chordsPinned && verticalSizeClass != .compact {
-                PinnedChordsStrip(chords: state.chords) { viewModel.onChordClick(chord: $0) }
-            }
-        }
-        // on a phone on its side they'd cover the controls, so they go down the side
-        .safeAreaInset(edge: .trailing, spacing: 0) {
-            if chordsPinned && verticalSizeClass == .compact {
-                ChordRail(chords: state.chords, space: space) {
-                    viewModel.onChordClick(chord: $0)
-                } onColumnsChange: {
-                    viewModel.onPinnedChordColumnsChange(columns: $0)
+        GeometryReader { space in
+            VStack(spacing: 0) {
+                header
+                if expanded {
+                    ScrollView {
+                        VStack(spacing: 20) {
+                            status
+                            if let capoAndTuning { Text(capoAndTuning).font(.subheadline) }
+                            viewControls
+                            playlist
+                            playback
+                        }
+                        .padding()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { controlsHeight = $0 }
+                    }
+                    // the tab's top stays in view, so it's clear the panel is over it
+                    .frame(height: min(controlsHeight, max(space.size.height - Self.barHeight - 48, 0)))
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .frame(maxWidth: 640)
+            // down under the home indicator too, so the tab doesn't show below it
+            .background {
+                UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20).fill(.regularMaterial).ignoresSafeArea(edges: .bottom)
+            }
+            .offset(y: expanded ? max(drag, 0) : min(drag, 0) / 3)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
-        .background { SpaceReader(space: $space) }
-        .barsStayOpaque(chordsPinned && verticalSizeClass == .compact)
     }
 
     // MARK: - Parts
 
     private var hasChords: Bool { remote.hasChords ?? state.hasChords }
-    /// Portrait and landscape each remember whether the chords are pinned
-    private var landscape: Bool { TabPageLayout.isLandscape(width: space.width, height: space.height) }
-    private var chordsPinned: Bool { state.chords.isPinned(landscape: landscape) && hasChords }
     private var useFlats: Bool { remote.useFlats ?? state.chords.useFlats }
 
     /// Why the TV doesn't show the tab; one that took longer than expected may still have opened it
@@ -65,18 +67,52 @@ struct TabRemoteView: View {
         return isWaiting ? L.s("tab_remote_waiting") : L.s("tab_remote_casting_to", remote.tvName)
     }
 
-    /// Which TV shows the tab, or a card with what it's waiting for or went wrong
-    @ViewBuilder private var status: some View {
-        if isWaiting || problem != nil {
-            statusCard
-        } else {
-            Text(statusText).font(.subheadline).foregroundStyle(.secondary)
-            if let capoAndTuning { Text(capoAndTuning).font(.subheadline) }
+    /// The handle, the bar and the line of how far through the tab the TV is; dragging or tapping it pulls the
+    /// controls up or down
+    private var header: some View {
+        VStack(spacing: 0) {
+            Capsule().fill(.secondary.opacity(0.5)).frame(width: 36, height: 5).padding(.top, 6).padding(.bottom, 5)
+            HStack(spacing: 16) {
+                Image(systemName: "tv").foregroundStyle(.tint).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(state.castTitle).font(.headline).lineLimit(1)
+                    Text(statusText).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if expanded {
+                    Button { setExpanded(false) } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }
+                        .accessibilityLabel(L.s("tab_remote_collapse"))
+                } else {
+                    playPauseButton(large: false)
+                }
+            }
+            .padding(.horizontal)
+            .frame(height: 64)
+            // only shows how far the TV is: the tab on the phone is the way to move it
+            ProgressView(value: min(max(remote.progress, 0), 1))
+                .progressViewStyle(.linear)
+                .frame(height: 3)
+                .accessibilityLabel(L.s("tab_remote_progress"))
         }
+        .contentShape(Rectangle())
+        .onTapGesture { setExpanded(!expanded) }
+        .gesture(
+            DragGesture(minimumDistance: 8)
+                .updating($drag) { value, drag, _ in drag = value.translation.height }
+                .onEnded { value in
+                    let moved = value.predictedEndTranslation.height
+                    if moved < -60 { setExpanded(true) } else if moved > 60 { setExpanded(false) }
+                }
+        )
+        .accessibilityAction(named: L.s(expanded ? "tab_remote_collapse" : "tab_remote_expand")) { setExpanded(!expanded) }
     }
 
-    /// How to play the tab that isn't in its chords: the TV starts below the header that says it. Nothing without a
-    /// capo in standard tuning, or for another tab picked on the TV.
+    private func setExpanded(_ open: Bool) {
+        withAnimation(.spring(duration: 0.3)) { expanded = open }
+    }
+
+    /// The capo and tuning, which the TV starts scrolled past. Nothing without a capo in standard tuning, or for
+    /// another tab picked on the TV.
     private var capoAndTuning: String? {
         guard let tab = state.tab, state.castRemoteOnOtherTab == nil else { return nil }
         let parts = [
@@ -86,35 +122,24 @@ struct TabRemoteView: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    private var statusCard: some View {
-        HStack {
-            if isWaiting { ProgressView() }
-            Text(statusText).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
-            if problem != nil && remote.canRetry {
-                Button(L.s("tab_remote_retry")) { viewModel.onCastRetry() }
+    /// While the TV doesn't show the tab: what it's waiting for or what went wrong, with Stop (and Try again)
+    @ViewBuilder private var status: some View {
+        if isWaiting || problem != nil {
+            HStack {
+                if isWaiting { ProgressView() }
+                Text(statusText).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                if problem != nil && remote.canRetry {
+                    Button(L.s("tab_remote_retry")) { viewModel.onCastRetry() }
+                }
+                Button(L.s("tab_remote_stop")) { viewModel.onCastStop() }
             }
-            Button(L.s("tab_remote_stop")) { viewModel.onCastStop() }
+            .padding()
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
         }
-        .padding()
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
     }
 
+    /// Autoscroll's speed, then paging and play/pause, at the bottom where the thumb is
     @ViewBuilder private var playback: some View {
-        RemoteSlider(tvValue: remote.progress, label: L.s("tab_remote_progress"), onChange: { viewModel.onCastSeek(percent: $0) }) {
-            viewModel.onCastSeek(percent: $0)
-        }
-        .disabled(!remote.isReady)
-        HStack(spacing: 28) {
-            pageButton(forward: false)
-            Button { viewModel.onCastAutoscroll(running: !remote.isAutoscrolling) } label: {
-                Image(systemName: remote.isAutoscrolling ? "pause.fill" : "play.fill").font(.largeTitle).frame(width: 64, height: 64)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.circle)
-            .accessibilityLabel(L.s(remote.isAutoscrolling ? "tab_remote_pause" : "tab_remote_play"))
-            pageButton(forward: true)
-        }
-        .disabled(!remote.isReady)
         if let speed = remote.autoscrollSpeed {
             HStack(spacing: 12) {
                 Text(L.s("tab_remote_speed_label")).font(.subheadline).accessibilityHidden(true)
@@ -122,6 +147,24 @@ struct TabRemoteView: View {
             }
             .disabled(!remote.isReady)
         }
+        HStack(spacing: 28) {
+            pageButton(forward: false)
+            playPauseButton(large: true)
+            pageButton(forward: true)
+        }
+        .disabled(!remote.isReady)
+    }
+
+    private func playPauseButton(large: Bool) -> some View {
+        Button { viewModel.onCastAutoscroll(running: !remote.isAutoscrolling) } label: {
+            Image(systemName: remote.isAutoscrolling ? "pause.fill" : "play.fill")
+                .font(large ? .largeTitle : .title2)
+                .frame(width: large ? 64 : 44, height: large ? 64 : 44)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.circle)
+        .disabled(!remote.isReady)
+        .accessibilityLabel(L.s(remote.isAutoscrolling ? "tab_remote_pause" : "tab_remote_play"))
     }
 
     private func pageButton(forward: Bool) -> some View {
@@ -133,6 +176,7 @@ struct TabRemoteView: View {
         .accessibilityLabel(L.s(forward ? "tab_remote_page_down" : "tab_remote_page_up"))
     }
 
+    /// The TV's key and text size, and how it shows chords
     @ViewBuilder private var viewControls: some View {
         HStack(spacing: 8) {
             stepper(
@@ -153,20 +197,16 @@ struct TabRemoteView: View {
         if hasChords {
             HStack(spacing: 8) {
                 Toggle(L.s("tab_simplify"), isOn: Binding(get: { remote.isSimplified }, set: { viewModel.onCastSimplify(enabled: $0) }))
-                    .disabled(!remote.isReady)
                 Toggle(L.s("tab_use_flats"), isOn: Binding(get: { useFlats }, set: { viewModel.onUseFlatsToggled(useFlats: $0, from: .remote) }))
-                    .disabled(!remote.isReady)
-                // the fingerings are on the phone, so they don't need the TV
-                Toggle(isOn: Binding(
-                    get: { state.chords.isPinned(landscape: landscape) },
-                    set: { viewModel.onChordsPinnedToggled(pinChords: $0, landscape: landscape) }
-                )) {
-                    Label(L.s("tab_remote_chords"), systemImage: "pin")
-                }
             }
             .toggleStyle(.button)
             .buttonStyle(.bordered)
+            .disabled(!remote.isReady)
         }
+    }
+
+    /// The playlist the tab was opened from, with its previous and next songs
+    @ViewBuilder private var playlist: some View {
         if let playlist = state.playlist {
             HStack(spacing: 24) {
                 Text(playlist.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)

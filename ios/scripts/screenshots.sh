@@ -60,6 +60,7 @@ tablet_shots() {
   shoot tablet-04-tab -fakes -route tabslite://tab/sample-amazing-grace
   shoot tablet-05-search -fakes -route tabslite://search/amazing%20grace
   shoot tablet-06-settings -fakes -tab settings
+  shoot tablet-07-cast-remote -fakes -pro -casting -route tabslite://tab/sample-amazing-grace -openSheet remote
 }
 
 if [ "$EDITION" = tablet ]; then
@@ -98,7 +99,8 @@ shoot 16-visual-editor -fakes -route tabslite://create/song-amazing-grace/sample
 shoot 17-fret-pad -fakes -route tabslite://create/song-greensleeves/sample-greensleeves -fretPad
 shoot 18-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
 # a longer title than the others', which has to fit beside the toolbar's buttons
-shoot 18b-cast-remote -fakes -pro -casting -route tabslite://tab/sample-home-range
+shoot 18b-cast-remote -fakes -pro -casting -route tabslite://tab/sample-home-range -openSheet remote
+shoot 18e-cast-remote-bar -fakes -pro -casting -route tabslite://tab/sample-home-range
 shoot 18c-cast-remote-other-tab -fakes -pro -casting -tvTab sample-greensleeves -route tabslite://tab/sample-amazing-grace
 shoot 18d-cast-bar -fakes -pro -casting -tvTab sample-greensleeves -tab favorites
 shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings

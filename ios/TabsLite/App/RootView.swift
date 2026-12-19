@@ -48,6 +48,7 @@ struct RootView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if castBar.state.isVisible {
                     CastBar(state: castBar.state) {
+                        router.openRemote = true
                         if let entryId = castBar.state.entryId {
                             router.openPlaylistEntry(entryId: entryId)
                         } else if let tabId = castBar.state.tabId {

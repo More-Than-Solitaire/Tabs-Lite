@@ -19,6 +19,11 @@ struct TabScreen: View {
     @Environment(\.openURL) private var openURL
     @State private var autoscroll = AutoscrollDriver()
     @State private var followChords = FollowChordsScroller()
+    /// Keeps the tab in step with the TV's while casting
+    @State private var castSync = CastScrollSyncer()
+    /// Whether the remote shows all its controls, rather than just its bar: pulled up when casting starts, and when
+    /// the tab was opened from the cast bar
+    @State private var remoteExpanded = false
     @State private var showingSimplify = false
     @State private var showingAddToPlaylist = false
     @State private var showingNote = false
@@ -44,9 +49,7 @@ struct TabScreen: View {
 
     private var screen: some View {
         Group {
-            if let remote = state.castRemote, state.tab != nil {
-                TabRemoteView(state: state, remote: remote, viewModel: viewModel) { router.openPlaylistEntry(entryId: $0) }
-            } else if let tab = state.tab {
+            if let tab = state.tab {
                 content(tab)
             } else if let error = L.error(state.loadingState) {
                 ContentUnavailableView {
@@ -65,7 +68,7 @@ struct TabScreen: View {
                 ProgressView()
             }
         }
-        // the tab's own header names the song, but the remote has none
+        // while casting it names the song on the TV, which somebody may have picked there
         .navigationTitle(state.castRemote == nil ? "" : state.castTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarItems }
@@ -79,14 +82,24 @@ struct TabScreen: View {
         .onAppear {
             showing = true
             viewModel.onScreenShown()
+            if router.openRemote {
+                router.openRemote = false
+                remoteExpanded = true
+            }
+            syncWithTv()
             if let chord = LaunchArguments.current.openChord { viewModel.onChordClick(chord: chord) }
             if LaunchArguments.current.sheet == .simplify { showingSimplify = true }
+            if LaunchArguments.current.sheet == .remote { remoteExpanded = true }
             if LaunchArguments.current.sheet == .shareTab && state.sharesPrivateTab { showingShare = true }
         }
         .onDisappear {
             showing = false
             pause()
+            castSync.stop()
         }
+        .onChange(of: state.castRemote?.isConnecting == true) { _, connecting in if connecting { remoteExpanded = true } }
+        .onChange(of: state.castRemote) { _, _ in syncWithTv() }
+        .onChange(of: state.tab?.tabId) { _, _ in syncWithTv() }
         .keepsScreenOn()
         // in the background, pause as Android does on ON_STOP; timed autoscroll stays paused on coming back
         .onChange(of: scenePhase) { old, phase in
@@ -187,6 +200,13 @@ struct TabScreen: View {
         .onChange(of: state.pageTurnerMode, initial: true) { _, mode in focused = mode != .off }
     }
 
+    /// Scrolls the tab along with the TV's while it shows this tab, and the TV with it
+    private func syncWithTv() {
+        castSync.driver = autoscroll
+        castSync.onScrolledTo = { [viewModel] in viewModel.onCastScrolledTo(position: $0, percent: $1) }
+        castSync.update(remote: showing ? state.castRemote : nil, tabId: state.tab?.tabId)
+    }
+
     /// Portrait and landscape each remember whether the chords are pinned
     private var landscape: Bool { TabPageLayout.isLandscape(width: space.width, height: space.height) }
     private var chordsPinned: Bool { state.chords.isPinned(landscape: landscape) && state.hasChords }
@@ -249,7 +269,10 @@ struct TabScreen: View {
                     fontStyle: state.fontStyle,
                     notation: state.chords.chordNotation,
                     onChordClick: { viewModel.onChordClick(chord: $0) },
-                    onBlockFrames: { [followChords] in followChords.blockFrames = $0 }
+                    onBlockFrames: { [followChords, castSync] in
+                        followChords.blockFrames = $0
+                        castSync.blockFrames = $0
+                    }
                 )
                 Spacer(minLength: 96)
             }
@@ -281,19 +304,33 @@ struct TabScreen: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            AutoscrollControls(
-                autoscroll: state.autoscroll,
-                onToggle: { viewModel.onAutoscrollButtonClick() },
-                onSpeedChange: { viewModel.onAutoscrollSliderValueChange(newValue: $0) },
-                onSpeedChangeFinished: { viewModel.onAutoscrollSliderValueChangeFinished() }
-            )
-            .padding()
+            // while casting, the remote's play button runs the TV's autoscroll, which this tab follows
+            if state.castRemote == nil { autoscrollControls }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let playlist = state.playlist {
+            if state.castRemote != nil {
+                // the remote's bar covers this much; its playlist buttons replace the bar here
+                Color.clear.frame(height: TabRemotePanel.barHeight)
+            } else if let playlist = state.playlist {
                 PlaylistNavigationBar(playlist: playlist) { router.openPlaylistEntry(entryId: $0) }
             }
         }
+        .overlay {
+            if let remote = state.castRemote {
+                TabRemotePanel(state: state, remote: remote, viewModel: viewModel, onPlaylistEntry: { router.openPlaylistEntry(entryId: $0) }, expanded: $remoteExpanded)
+            }
+        }
+    }
+
+    /// The autoscroll button and its speed slider
+    private var autoscrollControls: some View {
+        AutoscrollControls(
+            autoscroll: state.autoscroll,
+            onToggle: { viewModel.onAutoscrollButtonClick() },
+            onSpeedChange: { viewModel.onAutoscrollSliderValueChange(newValue: $0) },
+            onSpeedChangeFinished: { viewModel.onAutoscrollSliderValueChangeFinished() }
+        )
+        .padding()
     }
 
     @ToolbarContentBuilder private var toolbarItems: some ToolbarContent {

@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -151,6 +153,9 @@ private const val FALLBACK_FONT_SIZE_SP = 14f
 /** Approximate rendered line height as a multiple of the font size, for scrolling by lines */
 private const val LINE_HEIGHT_FACTOR = 1.5f
 
+/** How much of the tab a TV keeps laid out beyond what it shows: a screen ahead, and half one behind */
+@OptIn(ExperimentalFoundationApi::class)
+private val TV_CACHE_WINDOW = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f)
 /** How many columns of pinned chords a TV shows until the user picks */
 private const val TV_CHORD_COLUMNS = 2
 
@@ -303,6 +308,7 @@ private fun ToggleListButton(listShown: Boolean, onClick: () -> Unit) {
 }
 
 /** Connects a [TabViewModel] to the [TabScreen] for a tab opened by its ID ([tabId]) or from a playlist entry ([entryId]) */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TabDestination(
     tabId: String?,
@@ -405,58 +411,26 @@ private fun TabDestination(
         }
     }
     val remote = state.cast.remote
-    // kept while the tab is cast, when the phone shows the remote instead, so it's back where it was
-    val tabScrollState = rememberLazyListState()
-    if (remote != null) {
-        val remoteActions = remember(viewModel) {
-            TabRemoteActions(
-                onStop = viewModel::onCastStop,
-                onPlayPause = viewModel::onCastAutoscroll,
-                onPage = viewModel::onCastScrollPage,
-                onSeek = viewModel::onCastSeek,
-                onTranspose = viewModel::onCastTranspose,
-                onSimplify = viewModel::onCastSimplify,
-                onSimplifyLevel = viewModel::onCastSimplifyLevel,
-                onZoom = viewModel::onCastZoom,
-                onSpeed = viewModel::onCastAutoscrollSpeed,
-                onRetry = viewModel::onCastRetry,
-                onUseFlats = { viewModel.onUseFlatsToggled(it, UseFlatsToggleLocation.Remote) },
-                onPinChords = viewModel::onChordsPinnedToggled,
-                onPinnedChordColumns = viewModel::onPinnedChordColumnsChange,
-            )
-        }
-        TabRemote(
-            state = state,
-            remote = remote,
-            actions = remoteActions,
-            onNavigateBack = onNavigateBack,
-            onChordClick = viewModel::onChordClick,
-            onPlaylistEntry = ::navigateToEntry,
-            onSharePrivateTab = { showShareDialog = true },
-            menu = remember(viewModel) {
-                TabRemoteMenuActions(
-                    onFavorite = viewModel::onFavoriteButtonClick,
-                    onPlaylistSelected = viewModel::onAddPlaylistDialogPlaylistSelected,
-                    onAddToPlaylist = viewModel::onAddToPlaylist,
-                    onCreatePlaylist = viewModel::onCreatePlaylist,
-                    onSendFeedback = viewModel::sendFeedback,
-                    onRate = viewModel::onRate,
-                    onSignInToRate = onNavigateToAccount,
-                )
-            },
-            onUserMessageShown = viewModel::onUserMessageShown,
-        )
-        TabChordSheet(
-            state = state,
-            useFlats = remote.tv?.useFlats ?: state.chords.useFlats,
-            onDismiss = viewModel::onChordDetailsDismiss,
-            onInstrumentSelected = viewModel::onInstrumentSelected,
-            onTuningSelected = viewModel::onTuningSelected,
+    // a TV is slow to lay out a screen of the tab, which made paging from the phone stutter, so it keeps the next one
+    // ready while it's idle
+    val tabScrollState = if (LocalIsTv.current) rememberLazyListState(cacheWindow = TV_CACHE_WINDOW) else rememberLazyListState()
+    // pulled up when casting starts, and when the tab is opened from the cast bar, which is how the remote is reached
+    var remoteExpanded by rememberSaveable { mutableStateOf(source == UsageMetrics.TabSource.CAST_BAR) }
+    val castConnecting = remote?.connecting == true
+    LaunchedEffect(castConnecting) { if (castConnecting) remoteExpanded = true }
+    val simplifyActions = remember(viewModel, onNavigateToAccount) {
+        SimplifyChordsActions(
+            onOpened = viewModel::onSimplifyOpened,
+            onLevelChange = viewModel::onSimplifyLevelChange,
+            onCustomizeToggled = viewModel::onSimplifyCustomizeToggled,
+            onQualityToggled = viewModel::onSimplifyQualityToggled,
+            onKeepBassToggled = viewModel::onSimplifyKeepBassToggled,
+            onKeepRepeatsToggled = viewModel::onSimplifyKeepRepeatsToggled,
             onNavigateToAccount = onNavigateToAccount,
-            onUseFlatsToggled = { viewModel.onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) },
-            onNotationChange = viewModel::onChordNotationChange,
         )
-    } else CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
         TabScreen(
             state = state,
             scrollState = tabScrollState,
@@ -500,15 +474,7 @@ private fun TabDestination(
             onDeleteTab = viewModel::onDeleteTab,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
             onFollowPositionSet = viewModel::onFollowPositionSet,
-            simplifyActions = SimplifyChordsActions(
-                onOpened = viewModel::onSimplifyOpened,
-                onLevelChange = viewModel::onSimplifyLevelChange,
-                onCustomizeToggled = viewModel::onSimplifyCustomizeToggled,
-                onQualityToggled = viewModel::onSimplifyQualityToggled,
-                onKeepBassToggled = viewModel::onSimplifyKeepBassToggled,
-                onKeepRepeatsToggled = viewModel::onSimplifyKeepRepeatsToggled,
-                onNavigateToAccount = onNavigateToAccount,
-            ),
+            simplifyActions = simplifyActions,
             onChordNotationChange = viewModel::onChordNotationChange,
             onFontStyleChange = viewModel::onFontStyleChange,
             onSharePrivateTab = { showShareDialog = true },
@@ -516,7 +482,45 @@ private fun TabDestination(
             navigationIcon = navigationIcon,
             tvRemote = tvRemote,
             startAtContent = tvRemote != null && source == UsageMetrics.TabSource.REMOTE,
+            castSync = remote?.let {
+                CastScrollSync(tv = it.tv, together = it.scrollsWith(state.tab?.tabId), onScrolledTo = viewModel::onCastScrolledTo)
+            },
+            bottomClearance = if (remote != null) REMOTE_BAR_HEIGHT else 0.dp,
         )
+    }
+    if (remote != null) {
+        TabRemoteSheet(
+            state = state,
+            remote = remote,
+            actions = remember(viewModel) {
+                TabRemoteActions(
+                    onStop = viewModel::onCastStop,
+                    onPlayPause = viewModel::onCastAutoscroll,
+                    onPage = viewModel::onCastScrollPage,
+                    onTranspose = viewModel::onCastTranspose,
+                    onSimplify = viewModel::onCastSimplify,
+                    onSimplifyLevel = viewModel::onCastSimplifyLevel,
+                    onZoom = viewModel::onCastZoom,
+                    onSpeed = viewModel::onCastAutoscrollSpeed,
+                    onRetry = viewModel::onCastRetry,
+                    onUseFlats = { viewModel.onUseFlatsToggled(it, UseFlatsToggleLocation.Remote) },
+                )
+            },
+            expanded = remoteExpanded,
+            onExpandedChange = { remoteExpanded = it },
+            onPlaylistEntry = ::navigateToEntry,
+            onSharePrivateTab = { showShareDialog = true },
+            menu = remember(viewModel) {
+                TabRemoteMenuActions(
+                    onFavorite = viewModel::onFavoriteButtonClick,
+                    onPlaylistSelected = viewModel::onAddPlaylistDialogPlaylistSelected,
+                    onAddToPlaylist = viewModel::onAddToPlaylist,
+                    onCreatePlaylist = viewModel::onCreatePlaylist,
+                    onSendFeedback = viewModel::sendFeedback,
+                )
+            },
+        )
+    }
     }
     if (invite != null && tabId != null) {
         JoinWithInvite(
@@ -606,6 +610,10 @@ fun TabScreen(
     tvRemote: TvRemote? = null,
     /** Whether to start scrolled past the header, at the music: on a TV, for a tab a phone opened */
     startAtContent: Boolean = false,
+    /** Set while this phone casts to a TV: the tab then scrolls along with the TV's, which autoscrolls in its place */
+    castSync: CastScrollSync? = null,
+    /** Room to leave below the end of the tab and the snackbar, for what's laid over the bottom of the screen (the remote's bar) */
+    bottomClearance: Dp = 0.dp,
 ) {
     // the user deleted their private tab from here, so there's nothing left to show
     LaunchedEffect(state.isTabDeleted) {
@@ -774,7 +782,8 @@ fun TabScreen(
 
     val lineHeightPx = with(LocalDensity.current) { state.fontSizeSp.sp.toPx() } * LINE_HEIGHT_FACTOR
     val coroutineScope = rememberCoroutineScope()
-    if (tvRemote != null) TvRemoteEffects(tvRemote, scrollState, lineHeightPx)
+    if (tvRemote != null) TvRemoteEffects(tvRemote, scrollState, lineHeightPx, firstBlockItemIndex)
+    if (castSync != null) CastScrollSyncEffects(castSync, scrollState, firstBlockItemIndex, stickyHeaderItemIndex)
     OnKeyboardShortcut { event ->
         // handled at the root layout level rather than through Compose focus, so presses work
         // without the user tapping first and never activate whichever button has focus
@@ -1089,7 +1098,7 @@ fun TabScreen(
                                 WindowInsets.safeDrawing.asPaddingValues()
                                     .calculateBottomPadding() + 16.dp,
                                 WindowInsets.safeContent.asPaddingValues().calculateBottomPadding()
-                            )
+                            ) + bottomClearance
                         )
                     )
                 )
@@ -1268,7 +1277,8 @@ fun TabScreen(
 
     if (!chordDetailsDocked) chordSheet(false)
 
-    AutoscrollFloatingActionButton(
+    // while casting, the remote's play button runs the TV's autoscroll, which this tab follows
+    if (castSync == null) AutoscrollFloatingActionButton(
         sliderValue = state.autoscroll.sliderPosition,
         onButtonClick = onAutoscrollButtonClick,
         onValueChange = onAutoscrollSliderValueChange,
@@ -1308,6 +1318,7 @@ fun TabScreen(
     UserMessageSnackbarHost(
         message = state.userMessage,
         onMessageShown = onUserMessageShown,
+        modifier = Modifier.padding(bottom = bottomClearance),
     )
 
     FollowChordsScroll(
@@ -1321,7 +1332,7 @@ fun TabScreen(
         onFollowPositionSet = onFollowPositionSet,
     )
 
-    if (!state.autoscroll.paused && state.autoscroll.mode == AutoscrollMode.Timed) {
+    if (!state.autoscroll.paused && state.autoscroll.mode == AutoscrollMode.Timed && castSync == null) {
         // read the latest speed each frame, so moving the slider doesn't restart the scrolling
         val autoscrollDelay by rememberUpdatedState(state.autoscroll.delayMs)
         val density = LocalDensity.current.density

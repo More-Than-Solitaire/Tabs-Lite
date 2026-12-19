@@ -24,6 +24,9 @@ final class AutoscrollDriver: NSObject {
 
     var isRunning: Bool { displayLink != nil }
 
+    /// Whether a page turner's animated scroll is moving the tab, which counts as the user's scrolling
+    var isAnimatingPage: Bool { CACurrentMediaTime() < animatingUntil }
+
     /// Whether the user is dragging the tab, or it's still moving from their fling
     var userIsScrolling: Bool {
         guard let scrollView else { return false }

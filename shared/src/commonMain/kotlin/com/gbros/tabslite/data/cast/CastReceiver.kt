@@ -51,8 +51,8 @@ class CastReceiver(
     /** The channel to the phone */
     private val transport: CastReceiverTransport,
     scope: CoroutineScope,
-    /** The least time between states that only differ in how far the tab is scrolled, in milliseconds */
-    private val stateIntervalMs: Long = 200,
+    /** The least time between states that only differ in how far the tab is scrolled, in milliseconds; the phone follows the TV's scrolling with these */
+    private val stateIntervalMs: Long = 100,
 ) {
     /** Backs [commands] */
     private val _commands = MutableSharedFlow<CastCommand>(extraBufferCapacity = 32)
@@ -183,6 +183,6 @@ class CastReceiver(
         transport.send(CastProtocol.encode(CastTvMessage.NeedsContent(tabId)))
     }
 
-    /** This state with [CastTvMessage.State.progress] cleared, to compare states apart from scrolling */
-    private fun CastTvMessage.State.withoutScroll() = copy(progress = 0f)
+    /** This state with [CastTvMessage.State.progress] and [CastTvMessage.State.position] cleared, to compare states apart from scrolling */
+    private fun CastTvMessage.State.withoutScroll() = copy(progress = 0f, position = null)
 }

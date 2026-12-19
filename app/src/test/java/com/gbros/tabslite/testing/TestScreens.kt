@@ -671,8 +671,8 @@ class TestTabScreen internal constructor(
     /** Scroll the tab on the TV a page down ([forward]) or up with the remote */
     fun remotePage(forward: Boolean) = viewModel.onCastScrollPage(forward)
 
-    /** Move the TV to [percent] (0..1) of the way through the tab with the remote */
-    fun remoteSeek(percent: Float) = viewModel.onCastSeek(percent)
+    /** Scroll the phone's tab by hand to the content [position], [percent] (0..1) of the way through, which the TV follows */
+    fun remoteScrolledTo(position: Float, percent: Float) = viewModel.onCastScrolledTo(position, percent)
 
     /**
      * Pick which tuning chord diagrams are shown in (this also picks its instrument)

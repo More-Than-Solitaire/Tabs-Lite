@@ -7333,14 +7333,14 @@
         }
       }
     },
-    "tab_remote_chords": {
-      "comment": "Button on the phone's remote that shows or hides the fingerings of the chords in the tab. Keep it short.",
+    "tab_remote_collapse": {
+      "comment": "Accessibility description of what tapping the top of the phone's remote for a TV does, while all its controls are pulled up over the tab: it pulls it back down to a bar at the bottom of the tab",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chords"
+            "value": "Hide the remote"
           }
         }
       }
@@ -7353,6 +7353,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Connecting to %1$@…"
+          }
+        }
+      }
+    },
+    "tab_remote_expand": {
+      "comment": "Accessibility description of what tapping the bar of the phone's remote for a TV does, while it's pulled down to just that bar at the bottom of the tab: it pulls up all the remote's controls",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the remote"
           }
         }
       }
@@ -7406,7 +7418,7 @@
       }
     },
     "tab_remote_progress": {
-      "comment": "Accessibility description of the bar that shows and sets how far through the tab the TV has scrolled",
+      "comment": "Accessibility description of the thin line that shows how far through the tab the TV has scrolled",
       "extractionState": "manual",
       "localizations": {
         "en": {
