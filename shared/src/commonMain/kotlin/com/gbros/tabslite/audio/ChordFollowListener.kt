@@ -23,6 +23,8 @@ class ChordFollowListener(
     private val calibration: ChordFollowCalibration = ChordFollowCalibration.DEFAULT,
     /** The key offset, if calibrating on this tab found it */
     private val knownKeyOffset: Int? = null,
+    /** Summarizes how following goes, for a session report, or null */
+    private val recorder: ChordFollowSessionRecorder? = null,
 ) {
     /** The event index from [seek] not yet applied, or null */
     private val pendingSeek = AtomicReference<Int?>(null)
@@ -36,7 +38,9 @@ class ChordFollowListener(
         emit(follower.state)
         chromaFrames(audioInput, calibration.minRms).collect { (frame, timeMs) ->
             pendingSeek.exchange(null)?.let { follower.seek(it) }
-            emit(follower.process(frame, timeMs))
+            val state = follower.process(frame, timeMs)
+            recorder?.add(frame, timeMs, state, follower.lastFrameUse)
+            emit(state)
         }
     }.distinctUntilChangedBy { listOf(it.eventIndex, it.status, it.keyOffset, it.struggling) }
 

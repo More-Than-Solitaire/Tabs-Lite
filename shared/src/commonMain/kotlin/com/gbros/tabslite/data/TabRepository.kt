@@ -2,6 +2,7 @@ package com.gbros.tabslite.data
 
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.audio.ChordFollowCalibrationReport
+import com.gbros.tabslite.audio.ChordFollowSessionReport
 import com.gbros.tabslite.data.chord.ChordLookup
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.ChordTuning
@@ -33,7 +34,9 @@ import kotlin.time.Clock
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.fetchAndUpdate
 import kotlin.concurrent.atomics.update
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -45,6 +48,8 @@ class TabRepository(
     private val backend: TabsBackend,
     /** The time invites are made and checked by */
     private val clock: Clock = Clock.System,
+    /** For uploads that must finish after the screen that started them closes */
+    private val scope: CoroutineScope,
 ) {
 
     /** Whether the tab with [tabId] is stored with its content */
@@ -500,6 +505,23 @@ class TabRepository(
     /** Uploads what a chord following calibration found as a new report, to improve the defaults; signed in only, and nothing in foss */
     suspend fun reportChordFollowCalibration(report: ChordFollowCalibrationReport) =
         withWriteTimeout { backend.addChordFollowCalibration(report) }
+
+    /**
+     * Uploads how a stretch of chord following went, in the app's scope so closing the tab doesn't cancel it: [build]
+     * returns the report, or null if there's nothing worth sending. Signed in only; a failure only means it's not sent.
+     */
+    fun reportChordFollowSession(build: suspend () -> ChordFollowSessionReport?) {
+        scope.launch {
+            try {
+                val report = build() ?: return@launch
+                withWriteTimeout { backend.addChordFollowSession(report) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't upload a chord following session", ex, what = "tab.chord_follow.session_upload")
+            }
+        }
+    }
 
     companion object {
         /** How many simpler chords to look for in place of one with no shapes */

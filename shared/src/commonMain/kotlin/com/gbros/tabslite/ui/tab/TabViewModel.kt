@@ -15,6 +15,7 @@ import com.gbros.tabslite.audio.ChordCalibrationRecording
 import com.gbros.tabslite.audio.ChordFollowCalibrationResult
 import com.gbros.tabslite.audio.ChordFollowCalibrator
 import com.gbros.tabslite.audio.ChordFollowListener
+import com.gbros.tabslite.audio.ChordFollowSessionRecorder
 import com.gbros.tabslite.audio.ChordFollowState
 import com.gbros.tabslite.audio.ChordFollowStatus
 import com.gbros.tabslite.data.AccountRepository
@@ -905,6 +906,8 @@ class TabViewModel(
     private var listener: ChordFollowListener? = null
     /** Listening to the microphone, or null when not listening */
     private var listenJob: Job? = null
+    /** Summarizes how following goes while listening, for a session report, or null when not following */
+    @Volatile private var sessionRecorder: ChordFollowSessionRecorder? = null
     /** The index in the chord sequence of the chord the player was last at */
     @Volatile private var followIndex = 0
     /** When listening started, for usage metrics, or null when not listening */
@@ -1399,7 +1402,9 @@ class TabViewModel(
             try {
                 val calibration = settings.current().chordFollowCalibration
                 val knownKey = calibratedKey?.takeIf { it.first === sequence }?.second
-                val newListener = ChordFollowListener(input, sequence, capo, startIndex, calibration, knownKey)
+                val recorder = ChordFollowSessionRecorder(sequence, capo, calibration, keyFromCalibration = knownKey != null)
+                sessionRecorder = recorder
+                val newListener = ChordFollowListener(input, sequence, capo, startIndex, calibration, knownKey, recorder)
                 listener = newListener
                 newListener.states().collect { followState ->
                     if (followState.eventIndex != followIndex) chordsFollowed++
@@ -1419,9 +1424,12 @@ class TabViewModel(
 
     /** Stops listening to the microphone */
     fun stopListening() {
-        listenJob?.cancel()
+        val job = listenJob
+        job?.cancel()
         listenJob = null
         listener = null
+        sessionRecorder?.let { reportSession(it, job) }
+        sessionRecorder = null
         screen.update { it.copy(listening = false, followState = null) }
         followStarted?.let { started ->
             UsageMetrics.tabChordFollowEnded(started.elapsedNow().toDouble(DurationUnit.SECONDS), chordsFollowed, keyOffsetFound)
@@ -1429,6 +1437,19 @@ class TabViewModel(
         followStarted = null
         chordsFollowed = 0
         keyOffsetFound = false
+    }
+
+    /**
+     * Uploads how following went while [recorder] recorded, once [job] (the listening) has stopped adding to it;
+     * signed in only, which the server requires. Sessions too short to say anything aren't sent.
+     */
+    private fun reportSession(recorder: ChordFollowSessionRecorder, job: Job?) {
+        if (account.signedInUid.value == null) return
+        val sampleRate = audioInput?.sampleRate ?: 0
+        tabs.reportChordFollowSession {
+            job?.join()
+            recorder.report(sampleRate, settings.current().instrument.name)
+        }
     }
 
     /** Tells chord following the player is at the chord at [eventIndex] in the sequence, e.g. after they scrolled by hand */
@@ -1442,6 +1463,7 @@ class TabViewModel(
         followIndex = eventIndex
         listener?.seek(eventIndex)
         noteCorrection()
+        sessionRecorder?.correction(eventIndex)
         // show it at once rather than when the next audio arrives, so the tab doesn't scroll back
         // to the position it had before
         screen.update { s -> s.copy(followState = s.followState?.copy(eventIndex = eventIndex)) }
@@ -1471,13 +1493,17 @@ class TabViewModel(
                 userMessage = UserMessage(Message.ChordFollowStruggling, action = UserMessage.Action.CalibrateChordFollowing),
             )
         }
-        if (offered) UsageMetrics.tabChordFollowCalibrationOffered()
+        if (offered) {
+            sessionRecorder?.calibrationOffered = true
+            UsageMetrics.tabChordFollowCalibrationOffered()
+        }
     }
 
     /** Starts calibrating chord following from the chord the player is on */
     fun startCalibration() {
         val sequence = chordSequence.value
         if (audioInput == null || sequence.events.isEmpty() || calibrationRecording != null) return
+        sessionRecorder?.calibrationStarted = true
         stopListening()
         val recording = ChordCalibrationRecording(sequence, followIndex.coerceIn(0, sequence.events.size - 1))
         calibrationRecording = recording

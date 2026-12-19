@@ -1,6 +1,8 @@
 package com.gbros.tabslite.data.firebase
 
+import com.gbros.tabslite.audio.ChordFollowCalibration
 import com.gbros.tabslite.audio.ChordFollowCalibrationReport
+import com.gbros.tabslite.audio.ChordFollowSessionReport
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -559,22 +561,11 @@ class BridgedTabsBackend(
     }
 
     override suspend fun addChordFollowCalibration(report: ChordFollowCalibrationReport) {
-        val calibration = report.calibration
         firestore.set(
             "$CHORD_FOLLOW_CALIBRATIONS/${firestore.autoId(CHORD_FOLLOW_CALIBRATIONS)}",
             mapOf(
                 "defaultsVersion" to report.defaultsVersion,
-                "calibration" to mapOf(
-                    "minRms" to calibration.minRms,
-                    "maxFlatness" to calibration.maxFlatness,
-                    "minMatch" to calibration.minMatch,
-                    "sharpness" to calibration.sharpness,
-                    "rootWeight" to calibration.rootWeight,
-                    "toneWeight" to calibration.toneWeight,
-                    "extensionWeight" to calibration.extensionWeight,
-                    "fifthAboveWeight" to calibration.fifthAboveWeight,
-                    "majorThirdAboveWeight" to calibration.majorThirdAboveWeight,
-                ),
+                "calibration" to report.calibration.toFields(),
                 "applied" to report.applied,
                 "accuracyBefore" to report.accuracyBefore,
                 "accuracyDefault" to report.accuracyDefault,
@@ -605,15 +596,67 @@ class BridgedTabsBackend(
                 "distinctChords" to report.distinctChords,
                 "sampleRate" to report.sampleRate,
                 "instrument" to report.instrument,
-                "pitchRange" to mapOf(
-                    "octaveEnergy" to report.pitchRange.octaveEnergy,
-                    "lowestHzPercentiles" to report.pitchRange.lowestHzPercentiles,
-                    "highestHzPercentiles" to report.pitchRange.highestHzPercentiles,
-                ),
+                "pitchRange" to report.pitchRange.toFields(),
                 "createdAt" to FirestoreFieldValue.ServerTimestamp,
             ),
         )
     }
+
+    override suspend fun addChordFollowSession(report: ChordFollowSessionReport) {
+        firestore.set(
+            "$CHORD_FOLLOW_SESSIONS/${firestore.autoId(CHORD_FOLLOW_SESSIONS)}",
+            mapOf(
+                "defaultsVersion" to report.defaultsVersion,
+                "calibration" to report.calibration.toFields(),
+                "calibrated" to report.calibrated,
+                "capo" to report.capo,
+                "keyOffset" to report.keyOffset,
+                "keyFromCalibration" to report.keyFromCalibration,
+                "sampleRate" to report.sampleRate,
+                "instrument" to report.instrument,
+                "tabChords" to report.tabChords,
+                "distinctChords" to report.distinctChords,
+                "chordChanges" to report.chordChanges,
+                "durationSeconds" to report.durationSeconds,
+                "soundSeconds" to report.soundSeconds,
+                "droppedSilent" to report.droppedSilent,
+                "droppedNoise" to report.droppedNoise,
+                "droppedNoMatch" to report.droppedNoMatch,
+                "keyFoundSeconds" to report.keyFoundSeconds,
+                "listeningSeconds" to report.listeningSeconds,
+                "followingSeconds" to report.followingSeconds,
+                "lostSeconds" to report.lostSeconds,
+                "struggled" to report.struggled,
+                "strugglingSeconds" to report.strugglingSeconds,
+                "corrections" to report.corrections.map { mapOf("atSeconds" to it.atSeconds, "from" to it.from, "to" to it.to) },
+                "calibrationOffered" to report.calibrationOffered,
+                "calibrationStarted" to report.calibrationStarted,
+                "positions" to report.positions,
+                "pitchRange" to report.pitchRange.toFields(),
+                "createdAt" to FirestoreFieldValue.ServerTimestamp,
+            ),
+        )
+    }
+
+    /** This calibration as Firestore fields, as firestore.rules' `isChordFollowCalibration` expects */
+    private fun ChordFollowCalibration.toFields(): Map<String, Any?> = mapOf(
+        "minRms" to minRms,
+        "maxFlatness" to maxFlatness,
+        "minMatch" to minMatch,
+        "sharpness" to sharpness,
+        "rootWeight" to rootWeight,
+        "toneWeight" to toneWeight,
+        "extensionWeight" to extensionWeight,
+        "fifthAboveWeight" to fifthAboveWeight,
+        "majorThirdAboveWeight" to majorThirdAboveWeight,
+    )
+
+    /** This pitch range as Firestore fields */
+    private fun ChordFollowCalibrationReport.PitchRange.toFields(): Map<String, Any?> = mapOf(
+        "octaveEnergy" to octaveEnergy,
+        "lowestHzPercentiles" to lowestHzPercentiles,
+        "highestHzPercentiles" to highestHzPercentiles,
+    )
 
     /** This replay as Firestore fields, as firestore.rules' `isChordFollowReplay` expects */
     private fun ChordFollowCalibrationReport.Replay.toFields(): Map<String, Any?> = mapOf(
@@ -643,6 +686,8 @@ class BridgedTabsBackend(
         const val ARTISTS = "artists"
         /** Chord following calibrations, which only the backend's maintainers read */
         const val CHORD_FOLLOW_CALIBRATIONS = "chordFollowCalibrations"
+        /** How chord following went in real use, which only the backend's maintainers read */
+        const val CHORD_FOLLOW_SESSIONS = "chordFollowSessions"
 
         /** Firestore rejects 'in' queries with more than 30 comparison values */
         const val FIRESTORE_MAX_IN_VALUES = 30
