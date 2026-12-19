@@ -855,6 +855,7 @@ fun TabScreen(
     )
     // the chord rail is at the end, and keeps clear of the system bars itself
     val railOnRight = layoutDirection == LayoutDirection.Ltr
+    val blockTextMeasurer = rememberTabTextMeasurer()
     Row(modifier = Modifier.fillMaxSize()) {
     LazyColumn (
         state = scrollState,
@@ -1055,6 +1056,7 @@ fun TabScreen(
                         onTextTap = if (followingChords) {
                             { charOffset -> state.chordSequence.eventAt(blockIndex, charOffset)?.let { onFollowPositionSet(it.index) } }
                         } else null,
+                        textMeasurer = blockTextMeasurer,
                         onChordClick = onTextClick
                     )
                 }
