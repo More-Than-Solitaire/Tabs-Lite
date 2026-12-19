@@ -1532,9 +1532,10 @@ class TabViewModel(
         viewModelScope.launch(ioDispatcher) {
             // the recording mustn't change while it's fitted to
             recordingJob?.join()
-            val current = settings.current().chordFollowCalibration
+            val currentSettings = settings.current()
+            val current = currentSettings.chordFollowCalibration
             val result = try {
-                ChordFollowCalibrator.fit(recording, capo, current)
+                ChordFollowCalibrator.fit(recording, capo, current, audioInput?.sampleRate ?: 0, currentSettings.instrument.name)
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Couldn't calibrate chord following", ex, what = "tab.chord_follow.calibrate")
                 null

@@ -121,4 +121,47 @@ class ChordFollowCalibratorTest {
         assertEquals(5, recording.eventIndex)
         assertEquals(1, recording.chordChanges)
     }
+
+    @Test
+    fun reportsWhyTheDefaultsFailedAndHowTheFitFollowed() {
+        val result = assertNotNull(
+            ChordFollowCalibrator.fit(record(3.0, flatness = 0.42), 0, ChordFollowCalibration.DEFAULT, sampleRate = 48_000, instrument = "Guitar")
+        )
+        val report = result.report
+        // the defaults threw nearly every frame away as noise, so never found the key or reached a chord change
+        assertTrue(report.defaultReplay.droppedNoise > 0.9, "default noise ${report.defaultReplay.droppedNoise}")
+        assertNull(report.defaultReplay.keyFoundSeconds)
+        assertTrue(report.defaultReplay.missedChanges > 0.9, "default missed ${report.defaultReplay.missedChanges}")
+        // the fit used them, found the key quickly and landed on most changes within a second or so
+        assertTrue(report.fittedReplay.droppedNoise < 0.1, "fitted noise ${report.fittedReplay.droppedNoise}")
+        assertTrue(assertNotNull(report.fittedReplay.keyFoundSeconds) < 10.0)
+        assertTrue(report.fittedReplay.missedChanges < 0.3, "fitted missed ${report.fittedReplay.missedChanges}")
+        assertTrue(report.fittedReplay.landingSecondsPercentiles[0] < 1.5, "landing ${report.fittedReplay.landingSecondsPercentiles}")
+        assertEquals(result.accuracyAfter, report.fittedReplay.accuracy)
+        assertEquals(result.accuracyDefault, report.defaultReplay.accuracy)
+    }
+
+    @Test
+    fun tracesWhereThePlayerWasAndWhereFollowingWas() {
+        val report = assertNotNull(ChordFollowCalibrator.fit(record(3.0, flatness = 0.05), 0, ChordFollowCalibration.DEFAULT)).report
+        // 8 chords of 3 seconds, every half second
+        assertTrue(report.tappedPositions.size in 46..49, "${report.tappedPositions.size} steps")
+        assertEquals(0, report.tappedPositions.first())
+        assertEquals(7, report.tappedPositions.last())
+        assertEquals(report.tappedPositions.size, report.fittedReplay.positions.size)
+        val agreeing = report.tappedPositions.zip(report.fittedReplay.positions).count { (tapped, followed) -> tapped == followed }
+        assertTrue(agreeing > report.tappedPositions.size / 2, "$agreeing steps agree")
+        assertEquals(3.0, report.chordSecondsPercentiles[1], 0.1)
+    }
+
+    @Test
+    fun reportsTheSetup() {
+        val report = assertNotNull(
+            ChordFollowCalibrator.fit(record(3.0, flatness = 0.05), 0, ChordFollowCalibration.DEFAULT, sampleRate = 44_100, instrument = "Ukulele")
+        ).report
+        assertEquals(8, report.tabChords)
+        assertEquals(4, report.distinctChords)
+        assertEquals(44_100, report.sampleRate)
+        assertEquals("Ukulele", report.instrument)
+    }
 }

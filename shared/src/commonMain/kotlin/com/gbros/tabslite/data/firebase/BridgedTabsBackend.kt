@@ -596,10 +596,30 @@ class BridgedTabsBackend(
                         "fittedAccuracy" to it.fittedAccuracy,
                     )
                 },
+                "defaultReplay" to report.defaultReplay.toFields(),
+                "fittedReplay" to report.fittedReplay.toFields(),
+                "tappedPositions" to report.tappedPositions,
+                "chordSecondsPercentiles" to report.chordSecondsPercentiles,
+                "tabChords" to report.tabChords,
+                "distinctChords" to report.distinctChords,
+                "sampleRate" to report.sampleRate,
+                "instrument" to report.instrument,
                 "createdAt" to FirestoreFieldValue.ServerTimestamp,
             ),
         )
     }
+
+    /** This replay as Firestore fields, as firestore.rules' `isChordFollowReplay` expects */
+    private fun ChordFollowCalibrationReport.Replay.toFields(): Map<String, Any?> = mapOf(
+        "accuracy" to accuracy,
+        "droppedSilent" to droppedSilent,
+        "droppedNoise" to droppedNoise,
+        "droppedNoMatch" to droppedNoMatch,
+        "keyFoundSeconds" to keyFoundSeconds,
+        "landingSecondsPercentiles" to landingSecondsPercentiles,
+        "missedChanges" to missedChanges,
+        "positions" to positions,
+    )
 
     /** @throws IllegalStateException if nobody is signed in */
     private fun signedInUidForSubmitting(): String =

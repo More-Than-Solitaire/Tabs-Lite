@@ -144,7 +144,43 @@ data class ChordFollowCalibrationReport(
     val playedMatchPercentiles: List<Double>,
     /** For each chord played (at most [ChordFollowCalibrator.MAX_REPORTED_CHORDS]), what was heard */
     val chords: List<Chord>,
+    /** How following went replaying the recording with [ChordFollowCalibration.DEFAULT] */
+    val defaultReplay: Replay,
+    /** The same with [calibration] */
+    val fittedReplay: Replay,
+    /** The chord the player said they were on, every [ChordFollowCalibrator.TRACE_MS], to compare with [Replay.positions] */
+    val tappedPositions: List<Int>,
+    /** The 10th, 50th and 90th percentiles of the seconds between the player's moves to the next chord */
+    val chordSecondsPercentiles: List<Double>,
+    /** How many chords the tab has, repeats included */
+    val tabChords: Int,
+    /** How many different chords the tab has */
+    val distinctChords: Int,
+    /** The microphone's sample rate, in Hz */
+    val sampleRate: Int,
+    /** The instrument the user picked in the settings ([com.gbros.tabslite.data.chord.Instrument] name) */
+    val instrument: String,
 ) {
+    /** How following a replay of the recording went with one calibration: how to tell whether accuracy measures the right thing */
+    data class Replay(
+        /** The share of labelled sound frames, 0..1, on which it was on the chord the player was on */
+        val accuracy: Double,
+        /** Of the sound frames, the share 0..1 dropped as quieter than the calibration's quietest sound */
+        val droppedSilent: Double,
+        /** Of the sound frames, the share 0..1 dropped as noise */
+        val droppedNoise: Double,
+        /** Of the sound frames, the share 0..1 dropped as matching none of the song's chords */
+        val droppedNoMatch: Double,
+        /** Seconds of sound until it worked out the key, or null if it never did */
+        val keyFoundSeconds: Double?,
+        /** The 50th and 90th percentiles of seconds from each chord change to following being on that chord, over those it reached */
+        val landingSecondsPercentiles: List<Double>,
+        /** The share 0..1 of chord changes it never reached before the next one */
+        val missedChanges: Double,
+        /** Where following was, every [ChordFollowCalibrator.TRACE_MS] (indexes into the tab's chords) */
+        val positions: List<Int>,
+    )
+
     /** What was heard while the player was on [name] */
     data class Chord(
         /** The chord's name as the tab shows it */
@@ -167,6 +203,12 @@ object ChordFollowCalibrator {
 
     /** At most this many chords are reported, so the upload stays small */
     const val MAX_REPORTED_CHORDS = 24
+
+    /** The step of the position traces in a report, in ms */
+    const val TRACE_MS = 500L
+
+    /** Traces stop after this many steps (10 minutes), so the upload stays well under Firestore's document size limit */
+    const val MAX_TRACE_STEPS = 1200
 
     /**
      * A frame is on the chord the player tapped for up to this many ms after it: they tap about 200 ms after
@@ -199,9 +241,15 @@ object ChordFollowCalibrator {
 
     /**
      * Fits a calibration to [recording] of the tab with [capo], comparing it with [current] (the one in use);
-     * null if too little of it can be used.
+     * null if too little of it can be used. [sampleRate] (Hz) and [instrument] only go into the report.
      */
-    fun fit(recording: ChordCalibrationRecording, capo: Int, current: ChordFollowCalibration): ChordFollowCalibrationResult? {
+    fun fit(
+        recording: ChordCalibrationRecording,
+        capo: Int,
+        current: ChordFollowCalibration,
+        sampleRate: Int = 0,
+        instrument: String = "",
+    ): ChordFollowCalibrationResult? {
         val sequence = recording.sequence
         val distinct = sequence.distinctChords
         val chordOf = IntArray(sequence.events.size) { i -> distinct.indexOfFirst { it.name == sequence.events[i].name } }
@@ -240,10 +288,14 @@ object ChordFollowCalibrator {
 
         val labels = labels(recording)
         val calibration = SHARPNESSES.map { fitted.copy(sharpness = it) }
-            .maxBy { replay(recording, labels, capo, it) }
-        val accuracyAfter = replay(recording, labels, capo, calibration)
-        val accuracyDefault = replay(recording, labels, capo, default)
-        val accuracyBefore = if (current == default) accuracyDefault else replay(recording, labels, capo, current)
+            .maxBy { replay(recording, labels, capo, it).accuracy }
+        val fittedReplay = replay(recording, labels, capo, calibration)
+        val defaultReplay = replay(recording, labels, capo, default)
+        val accuracyAfter = fittedReplay.accuracy
+        val accuracyDefault = defaultReplay.accuracy
+        val accuracyBefore = if (current == default) accuracyDefault else replay(recording, labels, capo, current).accuracy
+        val changeTimes = recording.changes.drop(1).map { it.first }.filter { it != Long.MIN_VALUE }
+        val chordSeconds = changeTimes.zipWithNext { a, b -> (b - a) / 1000.0 }.sorted()
 
         val report = ChordFollowCalibrationReport(
             defaultsVersion = ChordFollowCalibration.DEFAULTS_VERSION,
@@ -273,6 +325,14 @@ object ChordFollowCalibrator {
                         fittedAccuracy = round3(fittedScores.correctByChord[d] / frames.size.toDouble()),
                     )
                 },
+            defaultReplay = defaultReplay,
+            fittedReplay = fittedReplay,
+            tappedPositions = tappedTrace(recording),
+            chordSecondsPercentiles = percentiles(chordSeconds),
+            tabChords = sequence.events.size,
+            distinctChords = distinct.size,
+            sampleRate = sampleRate,
+            instrument = instrument,
         )
         return ChordFollowCalibrationResult(calibration, keyOffset, accuracyBefore, accuracyDefault, accuracyAfter, report)
     }
@@ -345,25 +405,101 @@ object ChordFollowCalibrator {
     }
 
     /**
-     * Follows [recording] with [calibration] as the app would (searching for the key) and returns the share of
-     * labelled sound frames on which it was on the chord the player was on, or the same chord a step or two away.
+     * Follows [recording] with [calibration] as the app would (searching for the key) and reports how it went. A frame
+     * counts as right when following is on the chord the player was on, or the same chord a step or two away.
      */
-    private fun replay(recording: ChordCalibrationRecording, labels: IntArray, capo: Int, calibration: ChordFollowCalibration): Double {
+    private fun replay(
+        recording: ChordCalibrationRecording,
+        labels: IntArray,
+        capo: Int,
+        calibration: ChordFollowCalibration,
+    ): ChordFollowCalibrationReport.Replay {
         val events = recording.sequence.events
-        val follower = ChordFollower(recording.sequence, capo, recording.changes.first().second, calibration)
+        val changes = recording.changes
+        val follower = ChordFollower(recording.sequence, capo, changes.first().second, calibration)
+        val uses = IntArray(FrameUse.entries.size)
+        var sound = 0
         var counted = 0
         var right = 0
+        var soundSeconds = 0.0
+        var keyFoundSeconds: Double? = null
+        val positions = mutableListOf<Int>()
+        var nextTraceMs = recording.frames.firstOrNull()?.second ?: 0L
+        // chord changes after the start: when the chord really changed, and whether following has reached it yet
+        var change = 0
+        var reached = true
+        val landings = mutableListOf<Double>()
+        var missed = 0
+        var lastMs: Long? = null
+        fun onChord(at: Int, target: Int) = at == target || (events[at].name == events[target].name && abs(at - target) <= 2)
+
         for ((f, frameAndTime) in recording.frames.withIndex()) {
             val (frame, timeMs) = frameAndTime
             val state = follower.process(frame, timeMs)
+            val isSound = !frame.isSilent && frame.rms >= QUIETEST_RMS
+            if (isSound) {
+                sound++
+                uses[follower.lastFrameUse.ordinal]++
+                soundSeconds += lastMs?.let { (timeMs - it).coerceIn(0, 500) / 1000.0 } ?: 0.0
+                if (keyFoundSeconds == null && state.keyOffset != null) keyFoundSeconds = soundSeconds
+            }
+            lastMs = timeMs
+
+            while (change + 1 < changes.size && changedAtMs(changes[change + 1].first) <= timeMs) {
+                change++
+                if (!reached) missed++
+                reached = false
+            }
+            if (!reached && change > 0 && onChord(state.eventIndex, changes[change].second)) {
+                reached = true
+                landings.add((timeMs - changedAtMs(changes[change].first)).coerceIn(0, Long.MAX_VALUE / 2) / 1000.0)
+            }
+
+            if (timeMs >= nextTraceMs && positions.size < MAX_TRACE_STEPS) {
+                positions.add(state.eventIndex)
+                nextTraceMs += TRACE_MS
+            }
+
             val label = labels[f]
-            if (label < 0 || frame.isSilent || frame.rms < QUIETEST_RMS) continue
+            if (label < 0 || !isSound) continue
             counted++
-            val at = state.eventIndex
-            if (at == label || (events[at].name == events[label].name && abs(at - label) <= 2)) right++
+            if (onChord(state.eventIndex, label)) right++
         }
-        return if (counted == 0) 0.0 else right.toDouble() / counted
+        if (!reached && change > 0) missed++
+        val changeCount = changes.size - 1
+        val sortedLandings = landings.sorted()
+        return ChordFollowCalibrationReport.Replay(
+            accuracy = if (counted == 0) 0.0 else right.toDouble() / counted,
+            droppedSilent = share(uses[FrameUse.Silent.ordinal], sound),
+            droppedNoise = share(uses[FrameUse.Noise.ordinal], sound),
+            droppedNoMatch = share(uses[FrameUse.NoMatch.ordinal], sound),
+            keyFoundSeconds = keyFoundSeconds?.let(::round3),
+            landingSecondsPercentiles = listOf(0.5, 0.9).map { round3(percentile(sortedLandings, it)) },
+            missedChanges = share(missed, changeCount),
+            positions = positions,
+        )
     }
+
+    /** The chord the player said they were on, every [TRACE_MS] of [recording], as in [ChordFollowCalibrationReport.tappedPositions] */
+    private fun tappedTrace(recording: ChordCalibrationRecording): List<Int> {
+        val changes = recording.changes
+        val trace = mutableListOf<Int>()
+        var nextTraceMs = recording.frames.firstOrNull()?.second ?: return trace
+        var c = 0
+        for ((_, timeMs) in recording.frames) {
+            if (timeMs < nextTraceMs || trace.size >= MAX_TRACE_STEPS) continue
+            while (c + 1 < changes.size && changedAtMs(changes[c + 1].first) <= timeMs) c++
+            trace.add(changes[c].second)
+            nextTraceMs += TRACE_MS
+        }
+        return trace
+    }
+
+    /** When the chord really changed, for a move the player tapped at [tappedMs]; a tap before any audio stays at the start */
+    private fun changedAtMs(tappedMs: Long): Long = if (tappedMs == Long.MIN_VALUE) tappedMs else tappedMs - TAP_LATENCY_MS
+
+    /** [count] out of [total], rounded to three decimal places; 0 when there's no total */
+    private fun share(count: Int, total: Int): Double = if (total == 0) 0.0 else round3(count.toDouble() / total)
 
     /** The 10th, 50th and 90th percentiles of [sorted], to three decimal places */
     private fun percentiles(sorted: List<Double>): List<Double> = listOf(0.1, 0.5, 0.9).map { round3(percentile(sorted, it)) }

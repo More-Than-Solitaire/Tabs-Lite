@@ -276,4 +276,15 @@ class ChordFollowerTest {
         loose.hear(10.0, noisy)
         assertEquals(ChordFollowStatus.Following, loose.state.status)
     }
+
+    @Test
+    fun saysWhatItDidWithEachFrame() {
+        val follower = ChordFollower(sequence(song))
+        follower.process(silence, 0)
+        assertEquals(FrameUse.Silent, follower.lastFrameUse)
+        follower.process(noise(), 43)
+        assertEquals(FrameUse.Noise, follower.lastFrameUse)
+        follower.process(heard("C"), 86)
+        assertEquals(FrameUse.Used, follower.lastFrameUse)
+    }
 }
