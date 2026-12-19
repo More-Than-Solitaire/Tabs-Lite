@@ -164,20 +164,29 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Add to favorites"].waitForExistence(timeout: Self.wait))
     }
 
-    /// The message offering to calibrate chord following opens the panel, whose Done finishes once there are enough
-    /// chord changes
-    func testCalibratingChordFollowingFromTheMessage() {
+    /// The message offering to calibrate chord following opens the calibration panel
+    func testMessageOffersToCalibrateChordFollowing() throws {
+        // the message hides after 10 seconds, which can pass before the CI iPad simulator answers a query
+        try XCTSkipIf(isPad)
         launch("-chordCalibration", "offered", "-route", "tabslite://tab/sample-amazing-grace")
         let calibrate = app.buttons["Calibrate"]
         XCTAssertTrue(calibrate.waitForExistence(timeout: Self.wait), "the message doesn't offer to calibrate")
-        allowMicrophoneIfAsked()
         calibrate.tap()
+        allowMicrophoneIfAsked()
+        XCTAssertTrue(app.buttons["Next chord"].waitForExistence(timeout: Self.wait), "the calibration panel didn't open")
+    }
+
+    /// The calibration panel's Done finishes once there are enough chord changes
+    func testCalibratingChordFollowing() {
+        launch("-chordCalibration", "calibrating", "-route", "tabslite://tab/sample-amazing-grace")
+        allowMicrophoneIfAsked()
         let next = app.buttons["Next chord"]
-        XCTAssertTrue(next.waitForExistence(timeout: Self.wait), "the calibration panel didn't open")
+        XCTAssertTrue(next.waitForExistence(timeout: Self.wait), "the calibration panel isn't shown")
         keepScreenshot("chord-calibration")
         let done = app.buttons["Done"]
         XCTAssertFalse(done.isEnabled, "Done is enabled before there's enough to calibrate from")
-        for _ in 0..<6 { next.tap() }
+        // the fakes start two chord changes in, and need six
+        for _ in 0..<4 { next.tap() }
         XCTAssertTrue(text(containing: "Tap Done").waitForExistence(timeout: Self.wait))
         XCTAssertTrue(done.isEnabled)
         done.tap()
