@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.common
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +19,9 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -29,34 +32,47 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.viewFile
 
 /**
- * Shows [message] as a snackbar at the bottom (error-styled for [UserMessage.isError], with an X, and a View button
- * for a [UserMessage.file]), then calls [onMessageShown] once it's dismissed; place it as an overlay filling the screen.
+ * Shows [message] as a snackbar at the bottom (error-styled for [UserMessage.isError], with an X, a View button
+ * for a [UserMessage.file], and a button calling [onAction] for a [UserMessage.action]), then calls [onMessageShown]
+ * once it's dismissed; place it as an overlay filling the screen.
  */
 @Composable
 fun UserMessageSnackbarHost(
     message: UserMessage?,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier,
+    onAction: (UserMessage.Action) -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val context = LocalContext.current
+    val currentOnAction by rememberUpdatedState(onAction)
 
     LaunchedEffect(message) {
         if (message != null) {
             val text = resources.getString(message.message.stringRes(), *message.formatArgs.toTypedArray())
             val file = message.file
+            val action = message.action
+            val actionLabel = when {
+                action != null -> resources.getString(action.labelRes())
+                file != null -> resources.getString(R.string.generic_action_view)
+                else -> null
+            }
             // suspends until the snackbar is dismissed; longer with a button, to give time to tap it
             val result = snackbarHostState.showSnackbar(
                 message = text,
-                actionLabel = if (file != null) resources.getString(R.string.generic_action_view) else null,
-                duration = if (file != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                actionLabel = actionLabel,
+                duration = if (actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short,
                 // can be closed before it times out, e.g. an error that the microphone couldn't be used, or one
                 // over a button such as the tab's autoscroll button
                 withDismissAction = true,
             )
-            if (file != null && result == SnackbarResult.ActionPerformed && !context.viewFile(file.document, file.mimeType)) {
-                snackbarHostState.showSnackbar(resources.getString(R.string.message_no_app_for_file))
+            if (result == SnackbarResult.ActionPerformed) {
+                if (action != null) {
+                    currentOnAction(action)
+                } else if (file != null && !context.viewFile(file.document, file.mimeType)) {
+                    snackbarHostState.showSnackbar(resources.getString(R.string.message_no_app_for_file))
+                }
             }
             onMessageShown()
         }
@@ -84,6 +100,12 @@ fun UserMessageSnackbarHost(
             }
         }
     }
+}
+
+/** The text of this action's button */
+@StringRes
+private fun UserMessage.Action.labelRes(): Int = when (this) {
+    UserMessage.Action.CalibrateChordFollowing -> R.string.chord_follow_calibrate
 }
 
 /** Dismisses [data] when the snackbar is swiped away in either direction */

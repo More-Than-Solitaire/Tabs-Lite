@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data
 
 import com.gbros.tabslite.utilities.AppLog
+import com.gbros.tabslite.audio.ChordFollowCalibrationReport
 import com.gbros.tabslite.data.chord.ChordLookup
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.ChordTuning
@@ -495,6 +496,10 @@ class TabRepository(
 
     /** The signed in user's suggested fix to the tab, or null if there isn't one or nobody is signed in */
     suspend fun fetchMyEdit(tabId: String): TabEditRequestType? = backend.fetchMyTabEdit(tabId)
+
+    /** Uploads what a chord following calibration found as a new report, to improve the defaults; signed in only, and nothing in foss */
+    suspend fun reportChordFollowCalibration(report: ChordFollowCalibrationReport) =
+        withWriteTimeout { backend.addChordFollowCalibration(report) }
 
     companion object {
         /** How many simpler chords to look for in place of one with no shapes */

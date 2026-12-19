@@ -16,6 +16,8 @@ data class UserMessage(
     val isError: Boolean = false,
     /** The file the action saved, which the message offers to open; null if none */
     val file: SavedFile? = null,
+    /** What the message's button does, if it has one other than opening [file] */
+    val action: Action? = null,
     /** Distinguishes otherwise-identical messages */
     val id: Long = nextId(),
 ) {
@@ -31,6 +33,12 @@ data class UserMessage(
              */
             const val TEXT = "text/plain"
         }
+    }
+
+    /** A button a message can have; the ViewModel that posted it is told when it's tapped */
+    enum class Action {
+        /** Starts calibrating chord following */
+        CalibrateChordFollowing,
     }
 
     private companion object {

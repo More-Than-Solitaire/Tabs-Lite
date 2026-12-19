@@ -5,6 +5,21 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
 
+/** What [ChordFollower.process] did with a frame */
+enum class FrameUse {
+    /** Quieter than the calibration's quietest sound, so ignored */
+    Silent,
+
+    /** Too flat a spectrum to be notes */
+    Noise,
+
+    /** Nothing in the song matched it well enough */
+    NoMatch,
+
+    /** Weighed in working out the position */
+    Used,
+}
+
 /** How sure chord following is of where the player is */
 enum class ChordFollowStatus {
     /** Still working out which key the player is in (capo or tuning), or nothing heard yet */
@@ -29,6 +44,8 @@ data class ChordFollowState(
     val status: ChordFollowStatus,
     /** The key offset worked out, or null while still working it out */
     val keyOffset: Int?,
+    /** Whether, over the last half minute or so of playing, it mostly couldn't tell where the player was */
+    val struggling: Boolean = false,
 )
 
 /**
@@ -41,6 +58,10 @@ class ChordFollower(
     /** The tab's capo fret, the most likely key offset */
     private val capo: Int = 0,
     startIndex: Int = 0,
+    /** How to read the audio: the defaults, or fitted to the player */
+    private val calibration: ChordFollowCalibration = ChordFollowCalibration.DEFAULT,
+    /** The key offset, if it's already known (from calibrating on this tab), so it isn't searched for; 0..11 */
+    knownKeyOffset: Int? = null,
 ) {
     /** [sequence]'s chords, in order */
     private val events = sequence.events
@@ -58,7 +79,7 @@ class ChordFollower(
 
     /** templates[offset][distinct chord] */
     private val templates = Array(12) { offset ->
-        Array(distinct.size) { d -> ChordTemplate.of(distinct[d].pitchClasses, distinct[d].root, distinct[d].bass, offset) }
+        Array(distinct.size) { d -> ChordTemplate.of(distinct[d].pitchClasses, distinct[d].root, distinct[d].bass, offset, calibration) }
     }
 
     /** For each position, the section starts at least two chords before it (places to jump back to) */
@@ -73,7 +94,7 @@ class ChordFollower(
     /** For each key offset and [distinct] chord, how well the latest frame matches it, from -1 to 1 */
     private val scores = Array(12) { DoubleArray(distinct.size) }
     /** The key offset worked out, or null while still searching for it */
-    private var lockedOffset: Int? = null
+    private var lockedOffset: Int? = knownKeyOffset?.let { ((it % 12) + 12) % 12 }
     /** Seconds of audio heard while searching for the key offset */
     private var searchSeconds = 0.0
 
@@ -108,8 +129,20 @@ class ChordFollower(
     /** The times of recent onsets, trimmed to the last [ONSET_RATE_WINDOW_MS] */
     private val recentOnsets = ArrayDeque<Long>()
 
+    /** Seconds of sound heard, decaying with [STRUGGLE_WINDOW_SECONDS] */
+    private var heardSeconds = 0.0
+    /** Of [heardSeconds], those it couldn't place: noise, nothing like the song's chords, or not following */
+    private var unplacedSeconds = 0.0
+    /** Seconds of sound heard since the start, not decayed */
+    private var totalHeardSeconds = 0.0
+
     /** The latest position and status */
-    var state: ChordFollowState = ChordFollowState(committed, 1.0, ChordFollowStatus.Listening, null)
+    var state: ChordFollowState = ChordFollowState(
+        committed,
+        1.0,
+        if (lockedOffset == null) ChordFollowStatus.Listening else ChordFollowStatus.Following,
+        lockedOffset,
+    )
         private set
 
     init {
@@ -128,13 +161,24 @@ class ChordFollower(
         state = state.copy(eventIndex = committed, confidence = 1.0)
     }
 
+    /** What the last call to [process] did with its frame, for measuring how well the calibration suits the player */
+    var lastFrameUse: FrameUse = FrameUse.Silent
+        private set
+
     /** [timeMs] is when the block was heard, from any fixed starting point. */
     fun process(frame: ChromaFrame, timeMs: Long): ChordFollowState {
         val dt = (lastTimeMs?.let { (timeMs - it) / 1000.0 } ?: DEFAULT_FRAME_SECONDS).coerceIn(0.0, MAX_FRAME_SECONDS)
         lastTimeMs = timeMs
 
         // hold the position through silence and noise
-        if (frame.isSilent || frame.flatness > MAX_FLATNESS) return state
+        lastFrameUse = FrameUse.Silent
+        if (frame.isSilent || frame.rms < calibration.minRms) return state
+        lastFrameUse = FrameUse.Noise
+        val decay = exp(-dt / STRUGGLE_WINDOW_SECONDS)
+        heardSeconds = heardSeconds * decay + dt
+        unplacedSeconds *= decay
+        totalHeardSeconds += dt
+        if (frame.flatness > calibration.maxFlatness) return unplaced(dt)
 
         val offsets = lockedOffset?.let { it..it } ?: 0..11
         var best = Double.NEGATIVE_INFINITY
@@ -146,7 +190,11 @@ class ChordFollower(
             }
         }
         // nothing in the song sounds like this: someone talking, or noodling between songs
-        if (best < MIN_MATCH) return state
+        if (best < calibration.minMatch) {
+            lastFrameUse = FrameUse.NoMatch
+            return unplaced(dt)
+        }
+        lastFrameUse = FrameUse.Used
 
         val onset = detectOnset(frame.flux, timeMs)
         val advance = advanceProbability(dt, onset, timeMs)
@@ -158,14 +206,30 @@ class ChordFollower(
         if (locked == null) {
             searchSeconds += dt
             tryLock()
-            state = state.copy(status = ChordFollowStatus.Listening)
-            return state
+            if (lockedOffset == null) {
+                state = state.copy(status = ChordFollowStatus.Listening)
+                return unplaced(dt)
+            }
+            return withStruggling()
         }
 
         val belief = beliefs[locked]
         updateCommitted(belief, timeMs)
         updateStatus(scores[locked], dt, timeMs)
         state = ChordFollowState(committed, belief[committed], state.status, locked)
+        return if (state.status == ChordFollowStatus.Following) withStruggling() else unplaced(dt)
+    }
+
+    /** Counts [dt] seconds of sound it couldn't place, and returns the state */
+    private fun unplaced(dt: Double): ChordFollowState {
+        unplacedSeconds += dt
+        return withStruggling()
+    }
+
+    /** [state] with [ChordFollowState.struggling] brought up to date */
+    private fun withStruggling(): ChordFollowState {
+        val struggling = totalHeardSeconds >= MIN_STRUGGLE_SECONDS && unplacedSeconds >= heardSeconds * STRUGGLE_SHARE
+        if (struggling != state.struggling) state = state.copy(struggling = struggling)
         return state
     }
 
@@ -193,7 +257,7 @@ class ChordFollower(
         var sum = 0.0
         for (i in 0 until n) {
             val prior = (1 - RECOVERY) * scratch[i] + RECOVERY / n
-            val value = prior * exp(SHARPNESS * (chordScores[chordOf[i]] - best))
+            val value = prior * exp(calibration.sharpness * (chordScores[chordOf[i]] - best))
             belief[i] = value
             sum += value
         }
@@ -331,14 +395,12 @@ class ChordFollower(
     }
 
     companion object {
-        /** Frames flatter than this are noise, not notes */
-        const val MAX_FLATNESS = 0.3
-
-        /** Frames that match no chord in the song better than this are ignored */
-        private const val MIN_MATCH = 0.45
-
-        /** How sharply the chord match separates positions */
-        private const val SHARPNESS = 5.0
+        /** The time constant, in seconds of sound, over which struggling is judged */
+        private const val STRUGGLE_WINDOW_SECONDS = 30.0
+        /** It can't be struggling before hearing this many seconds of sound */
+        private const val MIN_STRUGGLE_SECONDS = 20.0
+        /** The share of recent sound it couldn't place from which it's struggling */
+        private const val STRUGGLE_SHARE = 0.6
 
         /** Relative chance of moving on by 1, 2 or 3 chords */
         private val SKIP_WEIGHTS = doubleArrayOf(0.85, 0.12, 0.03)

@@ -11,6 +11,9 @@ import com.gbros.tabslite.ui.common.CreateOnWeb
 import com.gbros.tabslite.ui.common.createUserPlaylist
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.audio.AudioInput
+import com.gbros.tabslite.audio.ChordCalibrationRecording
+import com.gbros.tabslite.audio.ChordFollowCalibrationResult
+import com.gbros.tabslite.audio.ChordFollowCalibrator
 import com.gbros.tabslite.audio.ChordFollowListener
 import com.gbros.tabslite.audio.ChordFollowState
 import com.gbros.tabslite.audio.ChordFollowStatus
@@ -105,6 +108,13 @@ private const val MAX_FONT_SIZE_SP = 42f
 /** Tabs with fewer chords than this aren't worth following along with */
 private const val MIN_CHORDS_TO_FOLLOW = 4
 
+/** Putting the position right in the first ms of following isn't a correction: the screen sets it as following starts */
+private const val CORRECTIONS_IGNORED_MS = 5_000L
+/** Corrections are counted over this many ms */
+private const val CORRECTIONS_WINDOW_MS = 60_000L
+/** This many corrections in [CORRECTIONS_WINDOW_MS] mean following isn't working well */
+private const val CORRECTIONS_TO_OFFER_CALIBRATION = 3
+
 /** The level chords are simplified to when simplifying starts from every chord as written: majors and minors */
 private const val SIMPLIFY_START_LEVEL = 1
 
@@ -119,6 +129,24 @@ private fun shownTranspose(local: Int?, saved: Int?): Int = local ?: saved ?: 0
 
 /** Whether the tab is one people rate: private tabs aren't */
 private val Tab?.isRated: Boolean get() = this?.isPrivate != true
+
+/** Calibrating chord following: the player plays the tab and says each time they move to the next chord */
+data class ChordCalibrationUiState(
+    /** The index in [TabUiState.chordSequence] of the chord the player says they're on */
+    val eventIndex: Int = 0,
+    /** The name of that chord, as the tab shows it */
+    val chord: String = "",
+    /** The name of the next different chord, which Next chord moves to, or null on the last one */
+    val nextChord: String? = null,
+    /** How many times they moved to the next chord */
+    val chordChanges: Int = 0,
+    /** How many moves to the next chord a calibration needs */
+    val minChordChanges: Int = ChordCalibrationRecording.MIN_CHORD_CHANGES,
+    /** Whether there's enough to work out a calibration from */
+    val canFinish: Boolean = false,
+    /** Whether the calibration is being worked out, after the player said they're done */
+    val fitting: Boolean = false,
+)
 
 /** The user playlist a tab was opened from (not Favorites or Popular) */
 data class TabPlaylistUiState(
@@ -373,8 +401,10 @@ data class TabUiState(
     val addToPlaylist: AddToPlaylistUiState = AddToPlaylistUiState(),
     /** The chords in this tab in playing order, for following along */
     val chordSequence: ChordSequence = ChordSequence.EMPTY,
-    /** The chord being played while following chords, or null */
+    /** The chord being played while following chords or calibrating, or null */
     val currentChord: ChordEvent? = null,
+    /** Calibrating chord following, or null when not */
+    val calibration: ChordCalibrationUiState? = null,
     /** A message to show the user once (e.g. the result of a PDF export), cleared once shown */
     val userMessage: UserMessage? = null,
 
@@ -388,8 +418,9 @@ data class TabUiState(
     /** The signed-in account's email address, which the feedback form starts with, or null */
     val accountEmail: String? = null,
 ) {
-    /** Whether the screen should be listening to the microphone: chord following is on and playing */
-    val wantsMicrophone: Boolean get() = autoscroll.mode == AutoscrollMode.FollowChords && !autoscroll.paused
+    /** Whether the screen should be listening to the microphone: chord following is on and playing, or calibrating */
+    val wantsMicrophone: Boolean get() =
+        calibration != null || (autoscroll.mode == AutoscrollMode.FollowChords && !autoscroll.paused)
     /** Whether the rating row is shown: not for private tabs, and not without accounts */
     val showRating: Boolean get() = accountsAvailable && tab.isRated
     /** Whether the menu offers a note; there are none without accounts */
@@ -450,6 +481,8 @@ class TabViewModel(
      * after the app's process was stopped (Popular replaces its entries at every launch)
      */
     private val savedState: SavedStateHandle = SavedStateHandle(),
+    /** Whether the screen can calibrate chord following, so offering to when it isn't working well is worth it */
+    private val offersCalibration: Boolean = true,
 ) : ViewModel() {
 
     /** This screen's own state, kept here rather than stored */
@@ -496,6 +529,10 @@ class TabViewModel(
         val listening: Boolean = false,
         /** Where chord following is in the tab, or null */
         val followState: ChordFollowState? = null,
+        /** Calibrating chord following, or null when not */
+        val calibration: ChordCalibrationUiState? = null,
+        /** Whether calibrating was offered on this screen, which it is only once */
+        val calibrationOffered: Boolean = false,
         /** Whether the user's own tab is being submitted for review, taken back to private or deleted */
         val changingStatus: Boolean = false,
         /** Whether the shown tab is being downloaded again because the user asked */
@@ -876,6 +913,13 @@ class TabViewModel(
     @Volatile private var chordsFollowed = 0
     /** Whether chord following found a key offset while listening, for usage metrics */
     @Volatile private var keyOffsetFound = false
+    /** When listening, the times (since [followStarted]) the user put the position right by hand, for offering to calibrate */
+    private val corrections = ArrayDeque<Long>()
+
+    /** What's heard while calibrating, or null when not calibrating */
+    private var calibrationRecording: ChordCalibrationRecording? = null
+    /** The key offset the last calibration on this screen found, and the chords it was found for (it's only right for those) */
+    private var calibratedKey: Pair<ChordSequence, Int>? = null
 
     /** What the screen shows, but for casting */
     private val baseState: StateFlow<TabUiState> = combine(tabPart, chordsPart, userPart, followPart, screen) { tabPart, chordsPart, user, follow, screen ->
@@ -913,7 +957,8 @@ class TabViewModel(
             chordDetails = chordsPart.details,
             addToPlaylist = AddToPlaylistUiState(user.playlists, screen.selectedPlaylist ?: user.playlists.firstOrNull()),
             chordSequence = follow.sequence,
-            currentChord = followState?.let { follow.sequence.events.getOrNull(it.eventIndex) },
+            currentChord = (screen.calibration?.eventIndex ?: followState?.eventIndex)?.let { follow.sequence.events.getOrNull(it) },
+            calibration = screen.calibration,
             userMessage = screen.userMessage,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable))
@@ -1213,6 +1258,13 @@ class TabViewModel(
         screen.update { it.copy(userMessage = null) }
     }
 
+    /** The user tapped the button of a message that had [UserMessage.action] */
+    fun onUserMessageAction(action: UserMessage.Action) {
+        when (action) {
+            UserMessage.Action.CalibrateChordFollowing -> startCalibration()
+        }
+    }
+
     /**
      * A TV doesn't [save] for a tab a phone opened: it doesn't know the playlist entry, so it would
      * change the tab's key in Favorites instead. The phone saves it.
@@ -1330,20 +1382,31 @@ class TabViewModel(
         val sequence = chordSequence.value
         if (sequence.events.isEmpty()) return
         stopListening()
+        calibrationRecording?.let { recording ->
+            if (recording.sequence === sequence) return startRecordingCalibration(input, recording)
+            // the chords changed (the tab was transposed): what was recorded doesn't match them any more
+            cancelCalibration(restartListening = false)
+        }
 
-        val newListener = ChordFollowListener(input, sequence, source.value?.tab?.capo ?: 0, followIndex.coerceIn(0, sequence.events.size - 1))
-        listener = newListener
+        val capo = source.value?.tab?.capo ?: 0
+        val startIndex = followIndex.coerceIn(0, sequence.events.size - 1)
         // drop the position from the last time it listened: it's where the player was then, and
         // showing it first would scroll the tab there before the new one is known
         screen.update { it.copy(listening = true, followState = null) }
         followStarted = TimeSource.Monotonic.markNow()
+        corrections.clear()
         listenJob = viewModelScope.launch(ioDispatcher) {
             try {
+                val calibration = settings.current().chordFollowCalibration
+                val knownKey = calibratedKey?.takeIf { it.first === sequence }?.second
+                val newListener = ChordFollowListener(input, sequence, capo, startIndex, calibration, knownKey)
+                listener = newListener
                 newListener.states().collect { followState ->
                     if (followState.eventIndex != followIndex) chordsFollowed++
                     if (followState.keyOffset != null) keyOffsetFound = true
                     followIndex = followState.eventIndex
                     screen.update { it.copy(followState = followState) }
+                    if (followState.struggling) offerCalibration()
                 }
             } catch (ex: CancellationException) {
                 throw ex
@@ -1370,11 +1433,189 @@ class TabViewModel(
 
     /** Tells chord following the player is at the chord at [eventIndex] in the sequence, e.g. after they scrolled by hand */
     fun onFollowPositionSet(eventIndex: Int) {
+        calibrationRecording?.let { recording ->
+            recording.setPosition(eventIndex)
+            followIndex = recording.eventIndex
+            showCalibrationProgress(recording)
+            return
+        }
         followIndex = eventIndex
         listener?.seek(eventIndex)
+        noteCorrection()
         // show it at once rather than when the next audio arrives, so the tab doesn't scroll back
         // to the position it had before
         screen.update { s -> s.copy(followState = s.followState?.copy(eventIndex = eventIndex)) }
+    }
+
+    /**
+     * Counts the user putting the position right by hand while following, offering to calibrate after several in a
+     * short time. Not in the first seconds, when the screen sets the position itself as following starts.
+     */
+    private fun noteCorrection() {
+        val sinceStart = followStarted?.elapsedNow()?.inWholeMilliseconds ?: return
+        if (sinceStart < CORRECTIONS_IGNORED_MS) return
+        corrections.addLast(sinceStart)
+        while (sinceStart - corrections.first() > CORRECTIONS_WINDOW_MS) corrections.removeFirst()
+        if (corrections.size >= CORRECTIONS_TO_OFFER_CALIBRATION) offerCalibration()
+    }
+
+    /** Asks the user, once per screen, whether to calibrate chord following, which isn't working well */
+    private fun offerCalibration() {
+        if (!offersCalibration) return
+        var offered = false
+        screen.update {
+            if (it.calibrationOffered || it.calibration != null) return@update it
+            offered = true
+            it.copy(
+                calibrationOffered = true,
+                userMessage = UserMessage(Message.ChordFollowStruggling, action = UserMessage.Action.CalibrateChordFollowing),
+            )
+        }
+        if (offered) UsageMetrics.tabChordFollowCalibrationOffered()
+    }
+
+    /** Starts calibrating chord following from the chord the player is on */
+    fun startCalibration() {
+        val sequence = chordSequence.value
+        if (audioInput == null || sequence.events.isEmpty() || calibrationRecording != null) return
+        stopListening()
+        val recording = ChordCalibrationRecording(sequence, followIndex.coerceIn(0, sequence.events.size - 1))
+        calibrationRecording = recording
+        screen.update { it.copy(calibration = ChordCalibrationUiState().showing(recording), calibrationOffered = true) }
+        // the microphone is already allowed: calibrating is offered while following
+        startListening()
+    }
+
+    /** The player moved on to the next chord while calibrating */
+    fun onCalibrationNext() {
+        val recording = calibrationRecording ?: return
+        recording.next()
+        followIndex = recording.eventIndex
+        showCalibrationProgress(recording)
+    }
+
+    /** Shows where [recording] is */
+    private fun showCalibrationProgress(recording: ChordCalibrationRecording) {
+        screen.update { s ->
+            s.copy(
+                calibration = s.calibration?.showing(recording)
+            )
+        }
+    }
+
+    /** This state with where [recording] is */
+    private fun ChordCalibrationUiState.showing(recording: ChordCalibrationRecording): ChordCalibrationUiState {
+        val events = recording.sequence.events
+        return copy(
+            eventIndex = recording.eventIndex,
+            chord = events[recording.eventIndex].name,
+            nextChord = recording.nextDifferentChord(recording.eventIndex)?.let { events[it].name },
+            chordChanges = recording.chordChanges,
+            canFinish = recording.canFinish,
+        )
+    }
+
+    /** Stops calibrating without changing anything, going back to following if it was */
+    fun onCalibrationCancel() {
+        if (calibrationRecording == null || screen.value.calibration?.fitting == true) return
+        UsageMetrics.tabChordFollowCalibrated("cancelled")
+        cancelCalibration(restartListening = true)
+    }
+
+    /** Forgets the calibration recording; listens to follow the chords again if [restartListening] and following is on */
+    private fun cancelCalibration(restartListening: Boolean) {
+        stopListening()
+        calibrationRecording = null
+        screen.update { it.copy(calibration = null) }
+        if (restartListening && baseState.value.wantsMicrophone) startListening()
+    }
+
+    /**
+     * The player has played enough: works out a calibration from what was heard, uses it if it follows what they
+     * played better than the one in use, uploads what it found, and goes back to following.
+     */
+    fun onCalibrationDone() {
+        val recording = calibrationRecording ?: return
+        if (!recording.canFinish || screen.value.calibration?.fitting == true) return
+        val recordingJob = listenJob
+        stopListening()
+        screen.update { it.copy(calibration = it.calibration?.copy(fitting = true)) }
+        val capo = source.value?.tab?.capo ?: 0
+        viewModelScope.launch(ioDispatcher) {
+            // the recording mustn't change while it's fitted to
+            recordingJob?.join()
+            val currentSettings = settings.current()
+            val current = currentSettings.chordFollowCalibration
+            val result = try {
+                ChordFollowCalibrator.fit(recording, capo, current, audioInput?.sampleRate ?: 0, currentSettings.instrument.name)
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't calibrate chord following", ex, what = "tab.chord_follow.calibrate")
+                null
+            }
+            val message = when {
+                result == null -> Message.ChordFollowCalibrationTooShort
+                result.improved -> Message.ChordFollowCalibrated
+                else -> Message.ChordFollowCalibrationNotBetter
+            }
+            if (result != null && result.improved) {
+                settings.setChordFollowCalibration(result.calibration)
+                calibratedKey = recording.sequence to result.keyOffset
+            }
+            UsageMetrics.tabChordFollowCalibrated(
+                when (message) {
+                    Message.ChordFollowCalibrated -> "improved"
+                    Message.ChordFollowCalibrationNotBetter -> "not_better"
+                    else -> "too_short"
+                },
+                result,
+            )
+            calibrationRecording = null
+            screen.update { it.copy(calibration = null, userMessage = UserMessage(message)) }
+            if (baseState.value.wantsMicrophone) startListening()
+            if (result != null) uploadCalibration(result)
+        }
+    }
+
+    /**
+     * Uploads what [result] found, as a new report, so the defaults can be improved; only when signed in, which the
+     * server requires. A failure only means it's not sent.
+     */
+    private suspend fun uploadCalibration(result: ChordFollowCalibrationResult) {
+        if (account.signedInUid.value == null) return
+        try {
+            tabs.reportChordFollowCalibration(result.report)
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            ErrorReports.unexpected(TAG, "Couldn't upload a chord following calibration", ex, what = "tab.chord_follow.calibration_upload")
+        }
+    }
+
+    /** Records what the microphone hears into [recording], continuing its clock after any earlier recording */
+    private fun startRecordingCalibration(input: AudioInput, recording: ChordCalibrationRecording) {
+        screen.update { it.copy(listening = true) }
+        listenJob = viewModelScope.launch(ioDispatcher) {
+            try {
+                // listening stops while the screen is away; carry on the clock so the chord changes stay in order
+                val startMs = (recording.lastTimeMs ?: 0L) + 1
+                ChordFollowListener.chromaFrames(input, ChordFollowCalibrator.QUIETEST_RMS).collect { (frame, timeMs) ->
+                    recording.add(frame, startMs + timeMs)
+                    if (recording.canFinish != screen.value.calibration?.canFinish) showCalibrationProgress(recording)
+                }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                AppLog.w(TAG, "Couldn't listen to calibrate chord following", ex)
+                calibrationRecording = null
+                screen.update {
+                    it.copy(
+                        calibration = null,
+                        microphoneUnavailable = true,
+                        userMessage = UserMessage(Message.ChordFollowMicrophoneError, isError = true),
+                    )
+                }
+            }
+        }
     }
 
     /** Adds the tab to Favorites or removes it; ignored while the last change is being saved */

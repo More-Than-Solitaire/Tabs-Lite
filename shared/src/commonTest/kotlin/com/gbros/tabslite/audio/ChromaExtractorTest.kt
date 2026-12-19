@@ -94,8 +94,8 @@ class ChromaExtractorTest {
         val noise = FloatArray(size) { random.nextDouble(-0.2, 0.2).toFloat() }
         val noiseFlatness = ChromaExtractor(sampleRate).process(noise).flatness
         val chordFlatness = ChromaExtractor(sampleRate).process(strum(listOf(43, 47, 50, 55, 59, 67))).flatness
-        assertTrue(noiseFlatness > ChordFollower.MAX_FLATNESS, "noise flatness $noiseFlatness")
-        assertTrue(chordFlatness < ChordFollower.MAX_FLATNESS / 2, "chord flatness $chordFlatness")
+        assertTrue(noiseFlatness > ChordFollowCalibration.DEFAULT.maxFlatness, "noise flatness $noiseFlatness")
+        assertTrue(chordFlatness < ChordFollowCalibration.DEFAULT.maxFlatness / 2, "chord flatness $chordFlatness")
     }
 
     @Test
@@ -113,5 +113,22 @@ class ChromaExtractorTest {
         val c = ChordTemplate.of(setOf(0, 4, 7), 0, null)
         val d = ChordTemplate.of(setOf(0, 4, 7), 0, null, offset = 2)
         for (i in 0 until 12) assertEquals(c[i], d[(i + 2) % 12], 0.0)
+    }
+
+    @Test
+    fun measuresTheRangeAnInstrumentPlaysIn() {
+        val extractor = ChromaExtractor(sampleRate)
+        // a ukulele's C chord (G4 C4 E4 C5): nothing below middle C
+        val uke = extractor.process(tones(listOf(67, 60, 64, 72)))
+        assertTrue(uke.octaveEnergy.take(3).sum() < 0.05, "uke below 240 Hz: ${uke.octaveEnergy.toList()}")
+        assertEquals(261.6, uke.lowestHz, 3.0)
+        // a guitar's low E (82 Hz) with the E an octave up
+        val guitar = extractor.process(tones(listOf(40, 52)))
+        assertEquals(82.4, guitar.lowestHz, 3.0)
+        assertTrue(guitar.octaveEnergy[1] > 0.2, "guitar 60-120 Hz: ${guitar.octaveEnergy.toList()}")
+        // a bass's low E (41 Hz) is below the notes the chroma counts, but shows in the lowest octave
+        val bass = extractor.process(tones(listOf(28)))
+        assertTrue(bass.octaveEnergy[0] > 0.2, "bass 30-60 Hz: ${bass.octaveEnergy.toList()}")
+        assertEquals(1.0, bass.octaveEnergy.sum(), 1e-9)
     }
 }

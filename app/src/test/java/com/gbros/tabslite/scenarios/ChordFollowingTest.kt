@@ -1,9 +1,15 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.audio.ChordFollowCalibration
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.testing.TestTabScreen
+import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.common.UserMessage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,6 +24,19 @@ class ChordFollowingTest {
 
     /** Tab content with four chords, enough for autoscroll to follow. */
     private val chordTab = "[Verse]\n[tab]{ch:C}Hey there {ch:G}Delilah[/tab]\n[tab]{ch:Am}What's it {ch:F}like[/tab]"
+
+    /** Tab content with eight chords, enough to calibrate on */
+    private val longChordTab = "[Verse]\n{ch:C} {ch:G} {ch:Am} {ch:F}\n{ch:C} {ch:G} {ch:F} {ch:C}"
+
+    /** Opens [content] following its chords, listening */
+    private fun TestApp.followChordsIn(content: String) =
+        newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = content).tabId).also {
+            it.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+            settle()
+            it.tapAutoscroll()
+            it.startListening()
+            settle()
+        }
 
     @Test
     fun autoscrollStartsTimed() = app.scenario {
@@ -80,5 +99,107 @@ class ChordFollowingTest {
         val bassTab = newTabScreen(backend.addTab(songName = "Seven Nation Army", artistName = "The White Stripes", content = "[tab]G|-----------|\nD|-7-7-10-7-5-3-2-|[/tab]").tabId)
         assertEquals(false, bassTab.state.shown().autoscroll.canFollowChords)
         assertEquals(AutoscrollMode.Timed, bassTab.state.shown().autoscroll.mode)
+    }
+
+    @Test
+    fun offersToCalibrateWhenItCantTellWhereThePlayerIs() = app.scenario {
+        val tab = followChordsIn(chordTab)
+        assertNull(tab.state.shown().userMessage)
+        microphone.hearNoise(40.0)
+        settle()
+        val message = tab.state.shown().userMessage
+        assertEquals(Message.ChordFollowStruggling, message?.message)
+        assertEquals(UserMessage.Action.CalibrateChordFollowing, message?.action)
+
+        // only once per screen
+        tab.dismissMessage()
+        microphone.hearNoise(40.0)
+        settle()
+        assertNull(tab.state.shown().userMessage)
+    }
+
+    @Test
+    fun calibratingShowsTheChordThePlayerSaysTheyreOn() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        tab.tapMessageAction(UserMessage.Action.CalibrateChordFollowing)
+        settle()
+        assertEquals(0, tab.state.shown().calibration?.eventIndex)
+        assertEquals("C", tab.state.shown().currentChord?.name)
+        assertEquals("C", tab.state.shown().calibration?.chord)
+        assertEquals("G", tab.state.shown().calibration?.nextChord)
+        assertEquals(true, tab.state.shown().wantsMicrophone)
+
+        tab.nextChordWhileCalibrating()
+        tab.nextChordWhileCalibrating()
+        assertEquals(2, tab.state.shown().calibration?.chordChanges)
+        assertEquals("Am", tab.state.shown().currentChord?.name)
+        assertEquals(false, tab.state.shown().calibration?.canFinish)
+
+        // tapping a chord in the tab says that's where they are
+        tab.setFollowPosition(5)
+        assertEquals("G", tab.state.shown().currentChord?.name)
+
+        tab.cancelCalibrating()
+        settle()
+        assertNull(tab.state.shown().calibration)
+        assertEquals(true, tab.state.shown().wantsMicrophone)
+        assertTrue(backend.chordFollowCalibrations.isEmpty())
+    }
+
+    /** Calibrates [tab] from its first chord with noise for each, tapping Next chord 7 times, and taps Done */
+    private fun TestApp.calibrateWithNoise(tab: TestTabScreen) {
+        tab.tapMessageAction(UserMessage.Action.CalibrateChordFollowing)
+        settle()
+        tab.setFollowPosition(0)
+        repeat(7) {
+            microphone.hearNoise(4.0)
+            settle()
+            tab.nextChordWhileCalibrating()
+        }
+        tab.finishCalibrating()
+        settle()
+    }
+
+    @Test
+    fun eachCalibrationIsUploadedWhenSignedIn() = app.scenario {
+        signIn("player")
+        val tab = followChordsIn(longChordTab)
+        calibrateWithNoise(tab)
+        calibrateWithNoise(tab)
+        assertEquals(2, backend.chordFollowCalibrations.size)
+    }
+
+    @Test
+    fun calibrationsAreNotUploadedWhenSignedOut() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        calibrateWithNoise(tab)
+        assertNull(tab.state.shown().calibration)
+        assertTrue(backend.chordFollowCalibrations.isEmpty())
+    }
+
+    @Test
+    fun finishingACalibrationUploadsWhatItFound() = app.scenario {
+        signIn("player")
+        val tab = followChordsIn(longChordTab)
+        tab.tapMessageAction(UserMessage.Action.CalibrateChordFollowing)
+        settle()
+        repeat(7) {
+            microphone.hearNoise(4.0)
+            settle()
+            tab.nextChordWhileCalibrating()
+        }
+        assertEquals(true, tab.state.shown().calibration?.canFinish)
+
+        tab.finishCalibrating()
+        settle()
+        assertNull(tab.state.shown().calibration)
+        val message = tab.state.shown().userMessage?.message
+        assertTrue("$message", message == Message.ChordFollowCalibrated || message == Message.ChordFollowCalibrationNotBetter)
+        val report = backend.chordFollowCalibrations.single()
+        assertEquals(ChordFollowCalibration.DEFAULTS_VERSION, report.defaultsVersion)
+        assertEquals(7, report.chordChanges)
+        assertEquals(message == Message.ChordFollowCalibrated, report.applied)
+        // back to following
+        assertNotNull(tab.state.shown().autoscroll.followStatus)
     }
 }

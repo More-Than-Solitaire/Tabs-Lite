@@ -1,5 +1,6 @@
 package com.gbros.tabslite.utilities
 
+import com.gbros.tabslite.audio.ChordFollowCalibrationResult
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.playlist.Playlist
 import kotlin.concurrent.Volatile
@@ -206,6 +207,25 @@ object UsageMetrics {
                 "key_found" to keyOffsetFound,
             )
         )
+    }
+
+    /** Chord following wasn't working well, so the user was offered to calibrate it */
+    fun tabChordFollowCalibrationOffered() {
+        count("tab.chord_follow.calibration_offered", null)
+    }
+
+    /**
+     * The user finished calibrating chord following with [outcome]: improved, not_better, too_short or cancelled.
+     * [result] gives the accuracies, as percentages, when there is one.
+     */
+    fun tabChordFollowCalibrated(outcome: String, result: ChordFollowCalibrationResult? = null) {
+        val accuracies = result?.let {
+            mapOf(
+                "accuracy_before" to (it.accuracyBefore * 100).roundToInt(),
+                "accuracy_after" to (it.accuracyAfter * 100).roundToInt(),
+            )
+        } ?: emptyMap()
+        count("tab.chord_follow.calibrated", null, mapOf("outcome" to outcome) + accuracies)
     }
 
     /** What the user did on a tab screen, beyond zoom and autoscroll */

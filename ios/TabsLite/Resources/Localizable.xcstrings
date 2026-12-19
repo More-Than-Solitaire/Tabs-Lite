@@ -1656,6 +1656,150 @@
         }
       }
     },
+    "chord_follow_calibrate": {
+      "comment": "Button on the message shown when chord following isn't working well: starts tuning chord following to how the user plays",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calibrate"
+          }
+        }
+      }
+    },
+    "chord_follow_calibration_done": {
+      "comment": "Button on the calibration panel that finishes calibrating chord following",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "chord_follow_calibration_fitting": {
+      "comment": "Shown on the calibration panel while the app works out the calibration from what the user played",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tuning to your playing…"
+          }
+        }
+      }
+    },
+    "chord_follow_calibration_instructions": {
+      "comment": "Instructions on the panel shown while calibrating chord following. The highlighted chord is the one the user should be playing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play from the highlighted chord. Tap Next chord each time you move on to the next one."
+          }
+        }
+      }
+    },
+    "chord_follow_calibration_last_chord": {
+      "comment": "On the calibration panel, instead of the next chord, when the user is on the last chord of the tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last chord"
+          }
+        }
+      }
+    },
+    "chord_follow_calibration_next": {
+      "comment": "Big button on the calibration panel the user taps each time they move on to the next chord",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next chord"
+          }
+        }
+      }
+    },
+    "chord_follow_calibration_now": {
+      "comment": "On the calibration panel, the chord the user should be playing now. %s is the chord's name, e.g. G",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now: %@"
+          }
+        }
+      }
+    },
+    "chord_follow_calibration_progress": {
+      "comment": "Progress on the calibration panel: how many times the user moved to the next chord, out of how many are needed. %1$lld is the count so far, %2$lld the number needed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chord changes: %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "chord_follow_calibration_ready": {
+      "comment": "Shown on the calibration panel once the user has played enough to finish calibrating",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap Done when you're ready, or keep playing to tune it more."
+          }
+        }
+      }
+    },
+    "chord_follow_calibration_tips": {
+      "comment": "Tips on the calibration panel for calibrating chord following well",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play the way you usually do, strumming or picking, with the phone where it sits when you play and the room as quiet as you can. Tap right as you change chord, and play through every chord in the song if you can."
+          }
+        }
+      }
+    },
+    "chord_follow_calibration_title": {
+      "comment": "Title of the panel shown while the user calibrates chord following by playing the tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calibrating chord following"
+          }
+        }
+      }
+    },
+    "chord_follow_calibration_up_next": {
+      "comment": "On the calibration panel, the chord that the Next chord button moves to. %s is the chord's name, e.g. C",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next: %@"
+          }
+        }
+      }
+    },
     "chord_follow_permission_body": {
       "comment": "Shown after the user refused the microphone once and picks follow chords autoscroll again, before Android asks for the permission",
       "extractionState": "manual",
@@ -4193,6 +4337,42 @@
         }
       }
     },
+    "message_chord_follow_calibrated": {
+      "comment": "Message shown after calibrating chord following made it follow the user's playing better",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chord following is now tuned to your playing."
+          }
+        }
+      }
+    },
+    "message_chord_follow_calibration_not_better": {
+      "comment": "Message shown after calibrating chord following when the new settings did no better than the ones in use, so nothing changed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calibrating didn't improve chord following, so nothing changed."
+          }
+        }
+      }
+    },
+    "message_chord_follow_calibration_too_short": {
+      "comment": "Message shown when the user finished calibrating chord following without enough playing to use",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not enough playing was heard to calibrate. Try again, playing a bit longer."
+          }
+        }
+      }
+    },
     "message_chord_follow_microphone_error": {
       "comment": "Error message shown when the microphone could not be opened to follow the chords being played",
       "extractionState": "manual",
@@ -4213,6 +4393,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "To follow the chords you play, allow Tabs Lite to use the microphone."
+          }
+        }
+      }
+    },
+    "message_chord_follow_struggling": {
+      "comment": "Message shown while following the chords the user plays when it can't tell where they are; its button starts calibrating",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chord following not working well?"
           }
         }
       }

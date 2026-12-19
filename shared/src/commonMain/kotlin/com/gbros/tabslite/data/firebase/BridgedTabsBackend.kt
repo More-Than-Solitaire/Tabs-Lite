@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.firebase
 
+import com.gbros.tabslite.audio.ChordFollowCalibrationReport
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -557,6 +558,75 @@ class BridgedTabsBackend(
         AppLog.v(TAG, "Shared tab $tabId through playlist $playlistId")
     }
 
+    override suspend fun addChordFollowCalibration(report: ChordFollowCalibrationReport) {
+        val calibration = report.calibration
+        firestore.set(
+            "$CHORD_FOLLOW_CALIBRATIONS/${firestore.autoId(CHORD_FOLLOW_CALIBRATIONS)}",
+            mapOf(
+                "defaultsVersion" to report.defaultsVersion,
+                "calibration" to mapOf(
+                    "minRms" to calibration.minRms,
+                    "maxFlatness" to calibration.maxFlatness,
+                    "minMatch" to calibration.minMatch,
+                    "sharpness" to calibration.sharpness,
+                    "rootWeight" to calibration.rootWeight,
+                    "toneWeight" to calibration.toneWeight,
+                    "extensionWeight" to calibration.extensionWeight,
+                    "fifthAboveWeight" to calibration.fifthAboveWeight,
+                    "majorThirdAboveWeight" to calibration.majorThirdAboveWeight,
+                ),
+                "applied" to report.applied,
+                "accuracyBefore" to report.accuracyBefore,
+                "accuracyDefault" to report.accuracyDefault,
+                "accuracyAfter" to report.accuracyAfter,
+                "capo" to report.capo,
+                "keyOffset" to report.keyOffset,
+                "soundSeconds" to report.soundSeconds,
+                "frames" to report.frames,
+                "chordChanges" to report.chordChanges,
+                "rmsPercentiles" to report.rmsPercentiles,
+                "flatnessPercentiles" to report.flatnessPercentiles,
+                "bestMatchPercentiles" to report.bestMatchPercentiles,
+                "playedMatchPercentiles" to report.playedMatchPercentiles,
+                "chords" to report.chords.map {
+                    mapOf(
+                        "name" to it.name,
+                        "frames" to it.frames,
+                        "chroma" to it.chroma,
+                        "defaultAccuracy" to it.defaultAccuracy,
+                        "fittedAccuracy" to it.fittedAccuracy,
+                    )
+                },
+                "defaultReplay" to report.defaultReplay.toFields(),
+                "fittedReplay" to report.fittedReplay.toFields(),
+                "tappedPositions" to report.tappedPositions,
+                "chordSecondsPercentiles" to report.chordSecondsPercentiles,
+                "tabChords" to report.tabChords,
+                "distinctChords" to report.distinctChords,
+                "sampleRate" to report.sampleRate,
+                "instrument" to report.instrument,
+                "pitchRange" to mapOf(
+                    "octaveEnergy" to report.pitchRange.octaveEnergy,
+                    "lowestHzPercentiles" to report.pitchRange.lowestHzPercentiles,
+                    "highestHzPercentiles" to report.pitchRange.highestHzPercentiles,
+                ),
+                "createdAt" to FirestoreFieldValue.ServerTimestamp,
+            ),
+        )
+    }
+
+    /** This replay as Firestore fields, as firestore.rules' `isChordFollowReplay` expects */
+    private fun ChordFollowCalibrationReport.Replay.toFields(): Map<String, Any?> = mapOf(
+        "accuracy" to accuracy,
+        "droppedSilent" to droppedSilent,
+        "droppedNoise" to droppedNoise,
+        "droppedNoMatch" to droppedNoMatch,
+        "keyFoundSeconds" to keyFoundSeconds,
+        "landingSecondsPercentiles" to landingSecondsPercentiles,
+        "missedChanges" to missedChanges,
+        "positions" to positions,
+    )
+
     /** @throws IllegalStateException if nobody is signed in */
     private fun signedInUidForSubmitting(): String =
         signedInUid() ?: throw IllegalStateException("Sign in to submit songs, tabs and edits")
@@ -571,6 +641,8 @@ class BridgedTabsBackend(
         const val SONGS = "songs"
         /** The artists collection */
         const val ARTISTS = "artists"
+        /** Chord following calibrations, which only the backend's maintainers read */
+        const val CHORD_FOLLOW_CALIBRATIONS = "chordFollowCalibrations"
 
         /** Firestore rejects 'in' queries with more than 30 comparison values */
         const val FIRESTORE_MAX_IN_VALUES = 30

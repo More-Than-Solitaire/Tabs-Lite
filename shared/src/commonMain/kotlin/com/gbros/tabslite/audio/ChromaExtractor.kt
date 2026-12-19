@@ -19,6 +19,12 @@ class ChromaFrame(
     val flux: Double,
     /** Spectral flatness, low for clear notes and high for noise; 1 for silence */
     val flatness: Double,
+    /** The lowest strong note heard, in Hz (75 Hz up), or 0 for silence or none */
+    val lowestHz: Double = 0.0,
+    /** The highest strong note heard, in Hz (up to 2200 Hz), or 0 for silence or none */
+    val highestHz: Double = 0.0,
+    /** The share of the sound in each of [ChromaExtractor.OCTAVE_BANDS] octaves from 30 Hz, summing to 1; all zeros for silence */
+    val octaveEnergy: DoubleArray = DoubleArray(ChromaExtractor.OCTAVE_BANDS),
 ) {
     /** Whether [chroma] is all zeros, as it is for silence */
     val isSilent: Boolean get() = chroma.all { it == 0.0 }
@@ -60,6 +66,10 @@ class ChromaExtractor(
     private val peakLevel = DoubleArray(MAX_PEAKS)
     /** How many of [peakHz] and [peakLevel] this block filled */
     private var peakCount = 0
+    /** The first FFT bin counted in [ChromaFrame.octaveEnergy] */
+    private val octaveFirstBin = maxOf(1, (LOWEST_OCTAVE_HZ * windowSize / sampleRate).toInt())
+    /** The FFT bin after the last one counted in [ChromaFrame.octaveEnergy] */
+    private val octaveEndBin = minOf(windowSize / 2, (LOWEST_OCTAVE_HZ * (1 shl OCTAVE_BANDS) * windowSize / sampleRate).toInt())
 
     /** Analyzes the [windowSize] samples of [samples] starting at [offset] */
     fun process(samples: FloatArray, offset: Int = 0): ChromaFrame {
@@ -133,7 +143,26 @@ class ChromaExtractor(
 
         val length = sqrt(chroma.sumOf { it * it })
         if (length > 0) for (i in 0 until 12) chroma[i] /= length
-        return ChromaFrame(chroma, rms, flux, flatness)
+
+        // the notes that stand out, for what range the instrument plays in (a ukulele's, a bass's)
+        var strongest = 0.0
+        for (p in 0 until peakCount) if (peakLevel[p] > strongest) strongest = peakLevel[p]
+        var lowestHz = 0.0
+        var highestHz = 0.0
+        for (p in 0 until peakCount) {
+            if (peakLevel[p] < strongest * STRONG_PEAK || isOvertone(p)) continue
+            if (lowestHz == 0.0 || peakHz[p] < lowestHz) lowestHz = peakHz[p]
+            if (peakHz[p] > highestHz) highestHz = peakHz[p]
+        }
+
+        val octaveEnergy = DoubleArray(OCTAVE_BANDS)
+        for (k in octaveFirstBin until octaveEndBin) {
+            val band = log2(k.toDouble() * sampleRate / windowSize / LOWEST_OCTAVE_HZ).toInt()
+            if (band in 0 until OCTAVE_BANDS) octaveEnergy[band] += re[k] * re[k] + im[k] * im[k]
+        }
+        val total = octaveEnergy.sum()
+        if (total > 0) for (b in 0 until OCTAVE_BANDS) octaveEnergy[b] /= total
+        return ChromaFrame(chroma, rms, flux, flatness, lowestHz, highestHz, octaveEnergy)
     }
 
     /**
@@ -164,6 +193,15 @@ class ChromaExtractor(
 
         /** About 170 ms at 48 kHz */
         const val DEFAULT_WINDOW_SIZE = 8192
+
+        /** [ChromaFrame.octaveEnergy] has this many octaves, from [LOWEST_OCTAVE_HZ] (30 Hz to 3840 Hz) */
+        const val OCTAVE_BANDS = 7
+
+        /** Just under a 5-string bass's low B (30.9 Hz), so every instrument's lowest note is counted */
+        const val LOWEST_OCTAVE_HZ = 30.0
+
+        /** Peaks at least this fraction of the strongest one's level count as strong notes */
+        private const val STRONG_PEAK = 0.5
 
         /** Each level is ln(1 + COMPRESSION × magnitude): higher boosts quiet peaks more relative to loud ones */
         private const val COMPRESSION = 10.0

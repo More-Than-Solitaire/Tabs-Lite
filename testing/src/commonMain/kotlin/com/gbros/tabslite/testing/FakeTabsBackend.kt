@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 import com.gbros.tabslite.utilities.NotFoundException
+import com.gbros.tabslite.audio.ChordFollowCalibrationReport
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -573,6 +574,14 @@ class FakeTabsBackend : TabsBackend {
         val sharedVia = (tab.sharedVia + playlistId).distinct()
         if (sharedVia.size > SharingRules.MAX_SHARED_VIA) deny()
         tabs[tabId] = tab.copy(sharedVia = sharedVia)
+        Unit
+    }
+
+    /** Every chord following calibration uploaded, in order */
+    val chordFollowCalibrations = mutableListOf<ChordFollowCalibrationReport>()
+
+    override suspend fun addChordFollowCalibration(report: ChordFollowCalibrationReport): Unit = respond {
+        chordFollowCalibrations.add(report)
         Unit
     }
 

@@ -5,8 +5,12 @@ package com.gbros.tabslite.ui.common
  * other platforms can look the text up by it.
  */
 enum class Message(val key: String) {
+    ChordFollowCalibrated("message_chord_follow_calibrated"),
+    ChordFollowCalibrationNotBetter("message_chord_follow_calibration_not_better"),
+    ChordFollowCalibrationTooShort("message_chord_follow_calibration_too_short"),
     ChordFollowMicrophoneError("message_chord_follow_microphone_error"),
     ChordFollowNeedsMicrophone("message_chord_follow_needs_microphone"),
+    ChordFollowStruggling("message_chord_follow_struggling"),
     ChordLoadFailed("message_chord_load_failed"),
     ErrorCreatingSong("message_error_creating_song"),
     ExportFailed("message_export_failed"),

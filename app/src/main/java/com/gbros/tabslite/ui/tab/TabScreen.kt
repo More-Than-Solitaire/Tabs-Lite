@@ -138,6 +138,7 @@ import com.gbros.tabslite.ui.common.AddToPlaylistDialog
 import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
+import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.platform.EditionServices
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -474,6 +475,12 @@ private fun TabDestination(
             onDeleteTab = viewModel::onDeleteTab,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
             onFollowPositionSet = viewModel::onFollowPositionSet,
+            onUserMessageAction = viewModel::onUserMessageAction,
+            calibrationActions = ChordCalibrationActions(
+                onNext = viewModel::onCalibrationNext,
+                onDone = viewModel::onCalibrationDone,
+                onCancel = viewModel::onCalibrationCancel,
+            ),
             simplifyActions = simplifyActions,
             onChordNotationChange = viewModel::onChordNotationChange,
             onFontStyleChange = viewModel::onFontStyleChange,
@@ -591,6 +598,8 @@ fun TabScreen(
     onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
+    onUserMessageAction: (UserMessage.Action) -> Unit = {},
+    calibrationActions: ChordCalibrationActions = ChordCalibrationActions(),
     simplifyActions: SimplifyChordsActions = SimplifyChordsActions(),
     onChordNotationChange: (ChordNotation) -> Unit = {},
     onFontStyleChange: (FontStyle) -> Unit = {},
@@ -1277,20 +1286,25 @@ fun TabScreen(
 
     if (!chordDetailsDocked) chordSheet(false)
 
-    // while casting, the remote's play button runs the TV's autoscroll, which this tab follows
-    if (castSync == null) AutoscrollFloatingActionButton(
-        sliderValue = state.autoscroll.sliderPosition,
-        onButtonClick = onAutoscrollButtonClick,
-        onValueChange = onAutoscrollSliderValueChange,
-        paused = state.autoscroll.paused,
-        onValueChangeFinished = onAutoscrollSliderValueChangeFinished,
-        mode = state.autoscroll.mode,
-        canFollowChords = state.autoscroll.canFollowChords,
-        followStatus = state.autoscroll.followStatus,
-        onModeChange = onAutoscrollModeChange,
-        runningOpacity = state.autoscroll.buttonOpacity,
-        revealed = rememberRevealOnManualScroll(scrollState, enabled = !state.autoscroll.paused),
-    )
+    val calibration = state.calibration
+    if (calibration != null) {
+        ChordCalibrationPanel(calibration, calibrationActions)
+    } else if (castSync == null) {
+        // while casting, the remote's play button runs the TV's autoscroll, which this tab follows
+        AutoscrollFloatingActionButton(
+            sliderValue = state.autoscroll.sliderPosition,
+            onButtonClick = onAutoscrollButtonClick,
+            onValueChange = onAutoscrollSliderValueChange,
+            paused = state.autoscroll.paused,
+            onValueChangeFinished = onAutoscrollSliderValueChangeFinished,
+            mode = state.autoscroll.mode,
+            canFollowChords = state.autoscroll.canFollowChords,
+            followStatus = state.autoscroll.followStatus,
+            onModeChange = onAutoscrollModeChange,
+            runningOpacity = state.autoscroll.buttonOpacity,
+            revealed = rememberRevealOnManualScroll(scrollState, enabled = !state.autoscroll.paused),
+        )
+    }
 
     if (showFeedbackSheet) {
         FeedbackSheet(
@@ -1319,6 +1333,7 @@ fun TabScreen(
         message = state.userMessage,
         onMessageShown = onUserMessageShown,
         modifier = Modifier.padding(bottom = bottomClearance),
+        onAction = onUserMessageAction,
     )
 
     FollowChordsScroll(
