@@ -6,11 +6,13 @@ import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.ui.tab.TabPdfWriter
 import com.gbros.tabslite.utilities.DocumentFiles
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.io.IOException
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlin.random.Random
 
 /**
  * The files on the device that the user can pick to import from or export to, by name
@@ -71,7 +73,7 @@ class FakeTabPdfWriter : TabPdfWriter {
 }
 
 /**
- * The microphone. It hears silence (or [toneHz]) until the test stops it with [failing].
+ * The microphone. It hears silence (or [toneHz], or what [hearNoise] queues) until the test stops it with [failing].
  */
 class FakeMicrophone : AudioInput {
     /**
@@ -93,12 +95,28 @@ class FakeMicrophone : AudioInput {
 
     override val sampleRate: Int = 48_000
 
+    /** Seconds of noise queued by [hearNoise] that no listener has heard yet */
+    private val noise = Channel<Double>(Channel.UNLIMITED)
+
+    /** Makes whoever is listening (or listens next) hear [seconds] of loud white noise, then silence again */
+    fun hearNoise(seconds: Double) {
+        noise.trySend(seconds)
+    }
+
+    /** Makes the noise the same in every test run */
+    private val random = Random(7)
+
     override fun windows(windowSize: Int, hopSize: Int): Flow<FloatArray> = flow {
         timesOpened++
         if (failing) throw IllegalStateException("Fake microphone couldn't be opened")
         toneHz?.let { hz ->
             repeat(TONE_WINDOWS) { window ->
                 emit(FloatArray(windowSize) { i -> (0.5 * sin(2 * PI * hz * (window * hopSize + i) / sampleRate)).toFloat() })
+            }
+        }
+        for (seconds in noise) {
+            repeat((seconds * sampleRate / hopSize).toInt()) {
+                emit(FloatArray(windowSize) { random.nextFloat() - 0.5f })
             }
         }
         awaitCancellation()

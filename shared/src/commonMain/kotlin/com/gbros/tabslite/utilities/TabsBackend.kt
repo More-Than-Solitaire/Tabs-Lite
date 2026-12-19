@@ -1,5 +1,6 @@
 package com.gbros.tabslite.utilities
 
+import com.gbros.tabslite.audio.ChordFollowCalibrationReport
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.ChordTuning
@@ -148,6 +149,9 @@ interface TabsBackend {
      * refuses.
      */
     suspend fun shareTabVia(tabId: String, playlistId: String)
+
+    /** Uploads what a chord following calibration found, to improve the defaults; does nothing without a backend to send it to */
+    suspend fun addChordFollowCalibration(report: ChordFollowCalibrationReport)
 
     /** Also when the server couldn't be reached */
     class NoInternetException : Exception {

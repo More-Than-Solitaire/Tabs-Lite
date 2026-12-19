@@ -1,0 +1,377 @@
+@file:OptIn(ExperimentalAtomicApi::class)
+
+package com.gbros.tabslite.audio
+
+import com.gbros.tabslite.data.chord.ChordSequence
+import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * What was heard while the player calibrated chord following, and when they said they moved to each chord.
+ * [add] is called from the thread listening and the rest from any one other; read [frames] only once [add] has stopped.
+ * [startIndex] is the chord in [sequence] they start on.
+ */
+class ChordCalibrationRecording(
+    /** The chords being played */
+    val sequence: ChordSequence,
+    startIndex: Int,
+) {
+    /** Each frame heard, in order, with when it was heard in ms */
+    internal val frames = mutableListOf<Pair<ChromaFrame, Long>>()
+
+    /**
+     * When the player moved to each chord, in ms on the frames' clock, with its index in [sequence]; replaced
+     * rather than changed, since it's read while listening and written from the UI
+     */
+    private val changeList = AtomicReference(listOf(Long.MIN_VALUE to startIndex.coerceIn(0, sequence.events.size - 1)))
+
+    /** As in [changeList] */
+    internal val changes: List<Pair<Long, Int>> get() = changeList.load()
+
+    /** When the latest frame was heard, or null before the first */
+    @Volatile
+    var lastTimeMs: Long? = null
+        private set
+
+    /** The chord the player said they're on */
+    val eventIndex: Int get() = changes.last().second
+
+    /** How many times the player moved to the next chord */
+    @Volatile
+    var chordChanges: Int = 0
+        private set
+
+    /** Seconds of sound heard: louder than the quietest a calibration accepts */
+    @Volatile
+    var soundSeconds: Double = 0.0
+        private set
+
+    /** Whether there's enough to fit a calibration to */
+    val canFinish: Boolean get() = chordChanges >= MIN_CHORD_CHANGES && soundSeconds >= MIN_SOUND_SECONDS
+
+    /** Records a frame heard at [timeMs] */
+    fun add(frame: ChromaFrame, timeMs: Long) {
+        frames.lastOrNull()?.let { (last, lastMs) ->
+            if (last.rms >= ChordFollowCalibrator.QUIETEST_RMS) soundSeconds += (timeMs - lastMs).coerceIn(0, 500) / 1000.0
+        }
+        frames.add(frame to timeMs)
+        lastTimeMs = timeMs
+    }
+
+    /** The player moved on to the next chord just now; does nothing on the last chord */
+    fun next() {
+        if (eventIndex >= sequence.events.size - 1) return
+        moveTo(eventIndex + 1)
+        chordChanges++
+    }
+
+    /** The player says they're on the chord at [index] (they tapped it or scrolled to it) */
+    fun setPosition(index: Int) = moveTo(index.coerceIn(0, sequence.events.size - 1))
+
+    /** Records the move to [index] as happening at the latest frame */
+    private fun moveTo(index: Int) {
+        val now = lastTimeMs ?: Long.MIN_VALUE
+        // a move before any new audio replaces the last one, so its frames aren't labelled twice
+        val kept = changes.let { if (it.size > 1 && it.last().first == now) it.dropLast(1) else it }
+        changeList.store(kept + (now to index))
+    }
+
+    companion object {
+        /** The fewest moves to the next chord a calibration needs */
+        const val MIN_CHORD_CHANGES = 6
+
+        /** The fewest seconds of sound a calibration needs */
+        const val MIN_SOUND_SECONDS = 20.0
+    }
+}
+
+/**
+ * The result of calibrating: [calibration] is worth using only if [improved]. Accuracies are the share of
+ * frames, from 0 to 1, on which following the recording ends up on the chord the player said they were on.
+ */
+data class ChordFollowCalibrationResult(
+    /** The calibration fitted to the recording */
+    val calibration: ChordFollowCalibration,
+    /** Semitones between the chords as shown and as played, 0..11 */
+    val keyOffset: Int,
+    /** How well the calibration in use before followed the recording */
+    val accuracyBefore: Double,
+    /** How well [ChordFollowCalibration.DEFAULT] followed it */
+    val accuracyDefault: Double,
+    /** How well [calibration] followed it */
+    val accuracyAfter: Double,
+    /** What's uploaded to improve the defaults: numbers about the recording, never the audio */
+    val report: ChordFollowCalibrationReport,
+) {
+    /** Whether [calibration] follows the recording at least as well as the one in use before */
+    val improved: Boolean get() = accuracyAfter >= accuracyBefore
+}
+
+/** What a calibration found, uploaded so the defaults can be improved; it holds no audio and nothing about the user */
+data class ChordFollowCalibrationReport(
+    /** [ChordFollowCalibration.DEFAULTS_VERSION] when it was made */
+    val defaultsVersion: Int,
+    /** The fitted calibration */
+    val calibration: ChordFollowCalibration,
+    /** Whether the app started using it */
+    val applied: Boolean,
+    /** As in [ChordFollowCalibrationResult] */
+    val accuracyBefore: Double,
+    /** As in [ChordFollowCalibrationResult] */
+    val accuracyDefault: Double,
+    /** As in [ChordFollowCalibrationResult] */
+    val accuracyAfter: Double,
+    /** The tab's capo fret */
+    val capo: Int,
+    /** Semitones between the chords as shown and as played, 0..11 */
+    val keyOffset: Int,
+    /** Seconds of sound heard */
+    val soundSeconds: Double,
+    /** Frames used to fit it */
+    val frames: Int,
+    /** How many times the player moved to the next chord */
+    val chordChanges: Int,
+    /** The 10th, 50th and 90th percentiles of the frames' RMS level */
+    val rmsPercentiles: List<Double>,
+    /** The 10th, 50th and 90th percentiles of the frames' spectral flatness */
+    val flatnessPercentiles: List<Double>,
+    /** The 10th, 50th and 90th percentiles of each frame's best match with the song's chords, with the default templates */
+    val bestMatchPercentiles: List<Double>,
+    /** The same for the chord being played */
+    val playedMatchPercentiles: List<Double>,
+    /** For each chord played (at most [ChordFollowCalibrator.MAX_REPORTED_CHORDS]), what was heard */
+    val chords: List<Chord>,
+) {
+    /** What was heard while the player was on [name] */
+    data class Chord(
+        /** The chord's name as the tab shows it */
+        val name: String,
+        /** How many frames were heard */
+        val frames: Int,
+        /** Their average chroma, C = 0, as heard (so shifted by the key offset) */
+        val chroma: List<Double>,
+        /** The share of them, 0..1, that the default templates took for this chord */
+        val defaultAccuracy: Double,
+        /** The same with the fitted templates */
+        val fittedAccuracy: Double,
+    )
+}
+
+/** Fits a [ChordFollowCalibration] to what the player played while calibrating */
+object ChordFollowCalibrator {
+    /** Frames quieter than this aren't counted as the player playing, whatever the calibration */
+    const val QUIETEST_RMS = 0.0005
+
+    /** At most this many chords are reported, so the upload stays small */
+    const val MAX_REPORTED_CHORDS = 24
+
+    /**
+     * A frame is on the chord the player tapped for up to this many ms after it: they tap about 200 ms after
+     * changing chord, and frames are timed at the end of their 170 ms window, 85 ms after its middle.
+     */
+    private const val TAP_LATENCY_MS = 115L
+
+    /** Frames this close to a chord change, in ms, could be either chord, so they aren't used */
+    private const val GUARD_MS = 250L
+
+    /** The fewest usable frames to fit to, about ten seconds */
+    private const val MIN_FRAMES = 200
+
+    /** Template weights for the chord's other notes tried, relative to the root's */
+    private val TONE_WEIGHTS = doubleArrayOf(0.5, 0.65, 0.8, 1.0)
+    /** Weights for the fifth above each note tried */
+    private val FIFTH_WEIGHTS = doubleArrayOf(0.0, 0.1, 0.25, 0.4, 0.6)
+    /** Weights for the major third above each note tried */
+    private val THIRD_WEIGHTS = doubleArrayOf(0.0, 0.1, 0.2, 0.35)
+    /** [ChordFollowCalibration.sharpness] values tried */
+    private val SHARPNESSES = doubleArrayOf(3.0, 5.0, 8.0)
+
+    /** The loosest [ChordFollowCalibration.maxFlatness] fitted: flatter than this is noise for anyone */
+    private const val MAX_FITTED_FLATNESS = 0.6
+    /** The loosest [ChordFollowCalibration.minMatch] fitted */
+    private const val MIN_FITTED_MATCH = 0.2
+
+    /** A frame the player labelled: its chroma and level, and the index in the sequence of the chord they were on */
+    private class Labelled(val frame: ChromaFrame, val eventIndex: Int)
+
+    /**
+     * Fits a calibration to [recording] of the tab with [capo], comparing it with [current] (the one in use);
+     * null if too little of it can be used.
+     */
+    fun fit(recording: ChordCalibrationRecording, capo: Int, current: ChordFollowCalibration): ChordFollowCalibrationResult? {
+        val sequence = recording.sequence
+        val distinct = sequence.distinctChords
+        val chordOf = IntArray(sequence.events.size) { i -> distinct.indexOfFirst { it.name == sequence.events[i].name } }
+        val usable = usableFrames(recording)
+        if (usable.size < MIN_FRAMES || usable.map { chordOf[it.eventIndex] }.distinct().size < 2) return null
+
+        val default = ChordFollowCalibration.DEFAULT
+        val keyOffset = (0 until 12).maxBy { offset ->
+            val prior = when (offset) {
+                ((capo % 12) + 12) % 12 -> 0.02
+                0 -> 0.01
+                else -> 0.0
+            }
+            classify(usable, sequence, chordOf, offset, default).accuracy + prior
+        }
+
+        val defaultScores = classify(usable, sequence, chordOf, keyOffset, default)
+        var templates = default
+        var bestScore = defaultScores
+        for (tone in TONE_WEIGHTS) for (fifth in FIFTH_WEIGHTS) for (third in THIRD_WEIGHTS) {
+            val candidate = default.copy(rootWeight = 1.0, toneWeight = tone, fifthAboveWeight = fifth, majorThirdAboveWeight = third)
+            val score = classify(usable, sequence, chordOf, keyOffset, candidate)
+            if (score > bestScore) {
+                bestScore = score
+                templates = candidate
+            }
+        }
+
+        val rms = usable.map { it.frame.rms }.sorted()
+        val minRms = (percentile(rms, 0.1) * 0.5).coerceIn(QUIETEST_RMS, default.minRms)
+        val flatness = usable.filter { it.frame.rms >= minRms }.map { it.frame.flatness }.sorted()
+        val maxFlatness = (percentile(flatness, 0.9) * 1.1).coerceIn(default.maxFlatness, MAX_FITTED_FLATNESS)
+        val fittedScores = classify(usable, sequence, chordOf, keyOffset, templates)
+        val minMatch = (percentile(fittedScores.bestMatches.sorted(), 0.1) - 0.05).coerceIn(MIN_FITTED_MATCH, default.minMatch)
+        val fitted = templates.copy(minRms = minRms, maxFlatness = maxFlatness, minMatch = minMatch)
+
+        val labels = labels(recording)
+        val calibration = SHARPNESSES.map { fitted.copy(sharpness = it) }
+            .maxBy { replay(recording, labels, capo, it) }
+        val accuracyAfter = replay(recording, labels, capo, calibration)
+        val accuracyDefault = replay(recording, labels, capo, default)
+        val accuracyBefore = if (current == default) accuracyDefault else replay(recording, labels, capo, current)
+
+        val report = ChordFollowCalibrationReport(
+            defaultsVersion = ChordFollowCalibration.DEFAULTS_VERSION,
+            calibration = calibration,
+            applied = accuracyAfter >= accuracyBefore,
+            accuracyBefore = accuracyBefore,
+            accuracyDefault = accuracyDefault,
+            accuracyAfter = accuracyAfter,
+            capo = capo,
+            keyOffset = keyOffset,
+            soundSeconds = recording.soundSeconds,
+            frames = usable.size,
+            chordChanges = recording.chordChanges,
+            rmsPercentiles = percentiles(rms),
+            flatnessPercentiles = percentiles(usable.map { it.frame.flatness }.sorted()),
+            bestMatchPercentiles = percentiles(defaultScores.bestMatches.sorted()),
+            playedMatchPercentiles = percentiles(defaultScores.playedMatches.sorted()),
+            chords = usable.groupBy { chordOf[it.eventIndex] }.entries
+                .sortedByDescending { it.value.size }
+                .take(MAX_REPORTED_CHORDS)
+                .map { (d, frames) ->
+                    ChordFollowCalibrationReport.Chord(
+                        name = distinct[d].name,
+                        frames = frames.size,
+                        chroma = List(12) { pc -> round3(frames.sumOf { it.frame.chroma[pc] } / frames.size) },
+                        defaultAccuracy = round3(defaultScores.correctByChord[d] / frames.size.toDouble()),
+                        fittedAccuracy = round3(fittedScores.correctByChord[d] / frames.size.toDouble()),
+                    )
+                },
+        )
+        return ChordFollowCalibrationResult(calibration, keyOffset, accuracyBefore, accuracyDefault, accuracyAfter, report)
+    }
+
+    /** For each frame of [recording], the index of the chord the player was on, or -1 if it's too close to a change to tell */
+    private fun labels(recording: ChordCalibrationRecording): IntArray {
+        val changes = recording.changes
+        var c = 0
+        return IntArray(recording.frames.size) { f ->
+            val heardMs = recording.frames[f].second + TAP_LATENCY_MS
+            while (c + 1 < changes.size && changes[c + 1].first <= heardMs) c++
+            val nearPrevious = c > 0 && heardMs - changes[c].first < GUARD_MS
+            val nearNext = c + 1 < changes.size && changes[c + 1].first - heardMs < GUARD_MS
+            if (nearPrevious || nearNext) -1 else changes[c].second
+        }
+    }
+
+    /** The frames that are sound (not silence) and clearly on one chord */
+    private fun usableFrames(recording: ChordCalibrationRecording): List<Labelled> {
+        val labels = labels(recording)
+        return recording.frames.indices
+            .filter { labels[it] >= 0 && !recording.frames[it].first.isSilent && recording.frames[it].first.rms >= QUIETEST_RMS }
+            .map { Labelled(recording.frames[it].first, labels[it]) }
+    }
+
+    /** How chord templates fared on frames one at a time; compared by [accuracy], then by [meanMargin] */
+    private class Scores(
+        /** The share of frames whose likeliest chord in the song was the one played */
+        val accuracy: Double,
+        /** The played chord's match minus the best other chord's, averaged over the frames */
+        val meanMargin: Double,
+        /** Each frame's best match with any of the song's chords */
+        val bestMatches: List<Double>,
+        /** Each frame's match with the chord played */
+        val playedMatches: List<Double>,
+        /** For each distinct chord, how many of its frames it was the likeliest for */
+        val correctByChord: IntArray,
+    ) {
+        /** Whether these templates did better than [other]'s */
+        operator fun compareTo(other: Scores): Int =
+            if (accuracy != other.accuracy) accuracy.compareTo(other.accuracy) else meanMargin.compareTo(other.meanMargin)
+    }
+
+    /** How well [calibration]'s templates, shifted by [offset], tell each frame's chord from the song's others */
+    private fun classify(frames: List<Labelled>, sequence: ChordSequence, chordOf: IntArray, offset: Int, calibration: ChordFollowCalibration): Scores {
+        val distinct = sequence.distinctChords
+        val templates = distinct.map { ChordTemplate.of(it.pitchClasses, it.root, it.bass, offset, calibration) }
+        val correctByChord = IntArray(distinct.size)
+        val bestMatches = ArrayList<Double>(frames.size)
+        val playedMatches = ArrayList<Double>(frames.size)
+        var correct = 0
+        var margin = 0.0
+        for (labelled in frames) {
+            val played = chordOf[labelled.eventIndex]
+            var bestOther = Double.NEGATIVE_INFINITY
+            var playedScore = 0.0
+            for (d in templates.indices) {
+                val score = ChordTemplate.match(labelled.frame.chroma, templates[d])
+                if (d == played) playedScore = score else if (score > bestOther) bestOther = score
+            }
+            if (playedScore > bestOther) {
+                correct++
+                correctByChord[played]++
+            }
+            margin += playedScore - bestOther
+            bestMatches.add(maxOf(playedScore, bestOther))
+            playedMatches.add(playedScore)
+        }
+        return Scores(correct.toDouble() / frames.size, margin / frames.size, bestMatches, playedMatches, correctByChord)
+    }
+
+    /**
+     * Follows [recording] with [calibration] as the app would (searching for the key) and returns the share of
+     * labelled sound frames on which it was on the chord the player was on, or the same chord a step or two away.
+     */
+    private fun replay(recording: ChordCalibrationRecording, labels: IntArray, capo: Int, calibration: ChordFollowCalibration): Double {
+        val events = recording.sequence.events
+        val follower = ChordFollower(recording.sequence, capo, recording.changes.first().second, calibration)
+        var counted = 0
+        var right = 0
+        for ((f, frameAndTime) in recording.frames.withIndex()) {
+            val (frame, timeMs) = frameAndTime
+            val state = follower.process(frame, timeMs)
+            val label = labels[f]
+            if (label < 0 || frame.isSilent || frame.rms < QUIETEST_RMS) continue
+            counted++
+            val at = state.eventIndex
+            if (at == label || (events[at].name == events[label].name && abs(at - label) <= 2)) right++
+        }
+        return if (counted == 0) 0.0 else right.toDouble() / counted
+    }
+
+    /** The 10th, 50th and 90th percentiles of [sorted], to three decimal places */
+    private fun percentiles(sorted: List<Double>): List<Double> = listOf(0.1, 0.5, 0.9).map { round3(percentile(sorted, it)) }
+
+    /** The [fraction] percentile of [sorted] (nearest rank); 0 if it's empty */
+    private fun percentile(sorted: List<Double>, fraction: Double): Double =
+        if (sorted.isEmpty()) 0.0 else sorted[((sorted.size - 1) * fraction).roundToInt()]
+
+    /** [value] rounded to three decimal places, so uploads stay small */
+    private fun round3(value: Double): Double = (value * 1000).roundToInt() / 1000.0
+}

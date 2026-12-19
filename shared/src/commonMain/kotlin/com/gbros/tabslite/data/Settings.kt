@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data
 
 import com.gbros.tabslite.utilities.AppLog
+import com.gbros.tabslite.audio.ChordFollowCalibration
 import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
@@ -85,6 +86,8 @@ data class Settings(
 
     /** By the tuning's notes. An instrument that isn't in it uses its standard tuning. */
     val chordTunings: Map<Instrument, String> = emptyMap(),
+    /** How chord following reads this device's microphone, from the last calibration that helped */
+    val chordFollowCalibration: ChordFollowCalibration = ChordFollowCalibration.DEFAULT,
     /** Whether the user asked not to be shown again which formats Import tab reads */
     val importTabFormatsDismissed: Boolean = false,
 ) {
@@ -144,6 +147,7 @@ data class Settings(
                 chordSimplifyCustom = values[Preference.CHORD_SIMPLIFY_CUSTOM]?.toBooleanStrictOrNull() ?: defaults.chordSimplifyCustom,
                 chordCustomization = parseChordCustomization(values[Preference.CHORD_SIMPLIFY_CUSTOMIZATION]),
                 chordTunings = parseChordTunings(values[Preference.CHORD_TUNINGS]),
+                chordFollowCalibration = parseChordFollowCalibration(values[Preference.CHORD_FOLLOW_CALIBRATION]),
                 importTabFormatsDismissed = values[Preference.IMPORT_TAB_FORMATS_DISMISSED]?.toBooleanStrictOrNull()
                     ?: defaults.importTabFormatsDismissed,
             )
@@ -184,6 +188,20 @@ data class Settings(
                 emptyList()
             }
         }
+
+        /** The calibration in [json], or the default if it's missing or unreadable */
+        internal fun parseChordFollowCalibration(json: String?): ChordFollowCalibration {
+            if (json.isNullOrBlank()) return ChordFollowCalibration.DEFAULT
+            return try {
+                lenientJson.decodeFromString<ChordFollowCalibration>(json)
+            } catch (ex: Exception) {
+                AppLog.w(TAG, "Couldn't read the chord following calibration: ${ex.message}", ex)
+                ChordFollowCalibration.DEFAULT
+            }
+        }
+
+        /** Skips fields a newer version added, so going back a version keeps the rest of the calibration */
+        private val lenientJson = Json { ignoreUnknownKeys = true }
 
         /** The customization in [json], or no changes if it's missing or unreadable */
         internal fun parseChordCustomization(json: String?): ChordCustomization {
@@ -261,6 +279,10 @@ class SettingsRepository(private val dataAccess: DataAccess) {
         require(types.isNotEmpty()) { "Search needs at least one tab type" }
         save(Preference.SEARCH_TAB_TYPES, TabType.entries.filter { it in types }.joinToString(",") { it.name })
     }
+
+    /** Saves [Settings.chordFollowCalibration] */
+    suspend fun setChordFollowCalibration(calibration: ChordFollowCalibration) =
+        save(Preference.CHORD_FOLLOW_CALIBRATION, Json.encodeToString(calibration))
 
     /** Saves [Settings.chordSimplifyLevel], clamped to its range */
     suspend fun setChordSimplifyLevel(level: Int) = dataAccess.upsert(simplifyLevelRow(level))

@@ -132,6 +132,7 @@ import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
+import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.platform.EditionServices
 import kotlinx.coroutines.flow.first
@@ -489,6 +490,12 @@ private fun TabDestination(
             onDeleteTab = viewModel::onDeleteTab,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
             onFollowPositionSet = viewModel::onFollowPositionSet,
+            onUserMessageAction = viewModel::onUserMessageAction,
+            calibrationActions = ChordCalibrationActions(
+                onNext = viewModel::onCalibrationNext,
+                onDone = viewModel::onCalibrationDone,
+                onCancel = viewModel::onCalibrationCancel,
+            ),
             simplifyActions = SimplifyChordsActions(
                 onOpened = viewModel::onSimplifyOpened,
                 onLevelChange = viewModel::onSimplifyLevelChange,
@@ -576,6 +583,8 @@ fun TabScreen(
     onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
+    onUserMessageAction: (UserMessage.Action) -> Unit = {},
+    calibrationActions: ChordCalibrationActions = ChordCalibrationActions(),
     simplifyActions: SimplifyChordsActions = SimplifyChordsActions(),
     onChordNotationChange: (ChordNotation) -> Unit = {},
     onFontStyleChange: (FontStyle) -> Unit = {},
@@ -1138,19 +1147,24 @@ fun TabScreen(
 
     if (!chordDetailsDocked) chordSheet(false)
 
-    AutoscrollFloatingActionButton(
-        sliderValue = state.autoscroll.sliderPosition,
-        onButtonClick = onAutoscrollButtonClick,
-        onValueChange = onAutoscrollSliderValueChange,
-        paused = state.autoscroll.paused,
-        onValueChangeFinished = onAutoscrollSliderValueChangeFinished,
-        mode = state.autoscroll.mode,
-        canFollowChords = state.autoscroll.canFollowChords,
-        followStatus = state.autoscroll.followStatus,
-        onModeChange = onAutoscrollModeChange,
-        runningOpacity = state.autoscroll.buttonOpacity,
-        revealed = rememberRevealOnManualScroll(scrollState, enabled = !state.autoscroll.paused),
-    )
+    val calibration = state.calibration
+    if (calibration != null) {
+        ChordCalibrationPanel(calibration, calibrationActions)
+    } else {
+        AutoscrollFloatingActionButton(
+            sliderValue = state.autoscroll.sliderPosition,
+            onButtonClick = onAutoscrollButtonClick,
+            onValueChange = onAutoscrollSliderValueChange,
+            paused = state.autoscroll.paused,
+            onValueChangeFinished = onAutoscrollSliderValueChangeFinished,
+            mode = state.autoscroll.mode,
+            canFollowChords = state.autoscroll.canFollowChords,
+            followStatus = state.autoscroll.followStatus,
+            onModeChange = onAutoscrollModeChange,
+            runningOpacity = state.autoscroll.buttonOpacity,
+            revealed = rememberRevealOnManualScroll(scrollState, enabled = !state.autoscroll.paused),
+        )
+    }
 
     if (showFeedbackSheet) {
         FeedbackSheet(
@@ -1178,6 +1192,7 @@ fun TabScreen(
     UserMessageSnackbarHost(
         message = state.userMessage,
         onMessageShown = onUserMessageShown,
+        onAction = onUserMessageAction,
     )
 
     FollowChordsScroll(

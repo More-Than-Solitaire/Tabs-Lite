@@ -232,4 +232,48 @@ class ChordFollowerTest {
         follower.play("C", 90.0)
         assertEquals(songChords.size - 1, follower.state.eventIndex)
     }
+
+    @Test
+    fun followsAtOnceWithAKnownKey() {
+        val follower = ChordFollower(sequence(song), knownKeyOffset = 2)
+        assertEquals(ChordFollowStatus.Following, follower.state.status)
+        assertEquals(2, follower.state.keyOffset)
+        follower.play("C", 2.0, offset = 2)
+        assertEquals(1, follower.play("G", 2.0, offset = 2))
+    }
+
+    @Test
+    fun strugglesWhenNothingSoundsLikeTheSong() {
+        val follower = ChordFollower(sequence(song))
+        follower.hear(15.0) { noise() }
+        assertEquals(false, follower.state.struggling, "not after only 15 seconds")
+        follower.hear(15.0) { noise() }
+        assertEquals(true, follower.state.struggling)
+    }
+
+    @Test
+    fun doesNotStruggleWhileFollowing() {
+        val follower = ChordFollower(sequence(song))
+        songChords.forEach { follower.play(it, 4.0) }
+        assertEquals(false, follower.state.struggling)
+    }
+
+    @Test
+    fun silenceIsNotStruggling() {
+        val follower = ChordFollower(sequence(song))
+        follower.hear(60.0) { silence }
+        assertEquals(false, follower.state.struggling)
+    }
+
+    @Test
+    fun aCalibrationCanLetNoisierFramesThrough() {
+        val noisy = { ChromaFrame(heard("C").chroma, rms = 0.1, flux = 0.0, flatness = 0.4) }
+        val strict = ChordFollower(sequence(song))
+        strict.hear(10.0, noisy)
+        assertEquals(ChordFollowStatus.Listening, strict.state.status)
+
+        val loose = ChordFollower(sequence(song), calibration = ChordFollowCalibration(maxFlatness = 0.5))
+        loose.hear(10.0, noisy)
+        assertEquals(ChordFollowStatus.Following, loose.state.status)
+    }
 }

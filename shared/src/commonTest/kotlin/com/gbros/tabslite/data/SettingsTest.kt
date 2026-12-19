@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data
 
+import com.gbros.tabslite.audio.ChordFollowCalibration
 import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
@@ -100,6 +101,7 @@ class SettingsTest {
             Preference.APP_THEME to "",
             Preference.TUNER_CUSTOM_TUNINGS to "not json",
             Preference.CHORD_TUNINGS to "not json",
+            Preference.CHORD_FOLLOW_CALIBRATION to "not json",
         ))
 
         assertEquals(Instrument.Guitar, settings.instrument)
@@ -109,6 +111,15 @@ class SettingsTest {
         assertEquals(ThemeSelection.System, settings.appTheme)
         assertEquals(emptyList<Any>(), settings.customTunings)
         assertEquals(emptyMap<Instrument, String>(), settings.chordTunings)
+        assertEquals(ChordFollowCalibration.DEFAULT, settings.chordFollowCalibration)
+    }
+
+    @Test
+    fun aChordFollowCalibrationIsReadBackKeepingWhatItKnows() {
+        // a newer version may have added fields this one doesn't know
+        val stored = """{"maxFlatness":0.5,"fifthAboveWeight":0.4,"someFutureField":3}"""
+        val settings = Settings.fromPreferences(mapOf(Preference.CHORD_FOLLOW_CALIBRATION to stored))
+        assertEquals(ChordFollowCalibration(maxFlatness = 0.5, fifthAboveWeight = 0.4), settings.chordFollowCalibration)
     }
 
     @Test

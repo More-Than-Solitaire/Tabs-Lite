@@ -94,8 +94,8 @@ class ChromaExtractorTest {
         val noise = FloatArray(size) { random.nextDouble(-0.2, 0.2).toFloat() }
         val noiseFlatness = ChromaExtractor(sampleRate).process(noise).flatness
         val chordFlatness = ChromaExtractor(sampleRate).process(strum(listOf(43, 47, 50, 55, 59, 67))).flatness
-        assertTrue(noiseFlatness > ChordFollower.MAX_FLATNESS, "noise flatness $noiseFlatness")
-        assertTrue(chordFlatness < ChordFollower.MAX_FLATNESS / 2, "chord flatness $chordFlatness")
+        assertTrue(noiseFlatness > ChordFollowCalibration.DEFAULT.maxFlatness, "noise flatness $noiseFlatness")
+        assertTrue(chordFlatness < ChordFollowCalibration.DEFAULT.maxFlatness / 2, "chord flatness $chordFlatness")
     }
 
     @Test

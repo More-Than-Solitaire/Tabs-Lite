@@ -13,6 +13,7 @@ import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.Tuning
+import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.tuner.TunerUiState
 import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerUiState
@@ -763,6 +764,31 @@ class TestTabScreen internal constructor(
      * Tell chord following which chord the player is at, as the screen does after scrolling by hand
      */
     fun setFollowPosition(eventIndex: Int) = viewModel.onFollowPositionSet(eventIndex)
+
+    /**
+     * Dismiss the message the screen is showing, as the snackbar does once it's gone
+     */
+    fun dismissMessage() = viewModel.onUserMessageShown()
+
+    /**
+     * Tap the button on the message shown, as for the Calibrate button when chord following isn't working well
+     */
+    fun tapMessageAction(action: UserMessage.Action) = viewModel.onUserMessageAction(action)
+
+    /**
+     * While calibrating chord following, tap Next chord
+     */
+    fun nextChordWhileCalibrating() = viewModel.onCalibrationNext()
+
+    /**
+     * While calibrating chord following, tap Done
+     */
+    fun finishCalibrating() = viewModel.onCalibrationDone()
+
+    /**
+     * While calibrating chord following, tap Cancel
+     */
+    fun cancelCalibrating() = viewModel.onCalibrationCancel()
 
     /**
      * Export the tab in [format] to a new file named [file], as from the menu's Import / export, and return its name

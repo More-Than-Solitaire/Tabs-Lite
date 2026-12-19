@@ -107,18 +107,23 @@ data class Preference(
          */
         const val CHORD_TUNINGS: String = "CHORD_TUNINGS"
 
+        /** JSON of a [com.gbros.tabslite.audio.ChordFollowCalibration], fitted to this device's microphone */
+        const val CHORD_FOLLOW_CALIBRATION: String = "CHORD_FOLLOW_CALIBRATION"
+
         /** Stores [Settings.importTabFormatsDismissed] */
         const val IMPORT_TAB_FORMATS_DISMISSED: String = "IMPORT_TAB_FORMATS_DISMISSED"
 
         /**
          * Forgotten when a backup is restored onto a device: a new device makes up its own client ID,
-         * and the sign-in email shouldn't outlive the sign-in it was for.
+         * and the sign-in email shouldn't outlive the sign-in it was for. A chord following calibration
+         * is fitted to one device's microphone.
          */
         val DEVICE_SPECIFIC: List<String> = listOf(
             DEVICE_ID,
             PENDING_SIGN_IN_EMAIL,
             LAST_ACTIVE_REPORT_DAY,
             LAST_TAB_CACHE_CLEAR,
+            CHORD_FOLLOW_CALIBRATION,
         )
     }
 }

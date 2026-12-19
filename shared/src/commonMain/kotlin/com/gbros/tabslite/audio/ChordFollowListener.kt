@@ -19,6 +19,10 @@ class ChordFollowListener(
     private val capo: Int,
     /** Where in [sequence] the player starts */
     private val startIndex: Int,
+    /** How to read the audio */
+    private val calibration: ChordFollowCalibration = ChordFollowCalibration.DEFAULT,
+    /** The key offset, if calibrating on this tab found it */
+    private val knownKeyOffset: Int? = null,
 ) {
     /** The event index from [seek] not yet applied, or null */
     private val pendingSeek = AtomicReference<Int?>(null)
@@ -28,23 +32,34 @@ class ChordFollowListener(
 
     /** Throws (from the flow) if the microphone can't be opened. */
     fun states(): Flow<ChordFollowState> = flow {
-        val follower = ChordFollower(sequence, capo, startIndex)
+        val follower = ChordFollower(sequence, capo, startIndex, calibration, knownKeyOffset)
         emit(follower.state)
-        // the sample rate is only known once recording has started, so the extractor is made with the first window
-        var extractor: ChromaExtractor? = null
-        var sampleRate = 0
-        // time is counted in samples heard, so pauses in delivery don't look like the player stopping
-        var samplesHeard = 0L
-        audioInput.windows(ChromaExtractor.DEFAULT_WINDOW_SIZE, HOP_SIZE).collect { window ->
-            val chroma = extractor ?: ChromaExtractor(audioInput.sampleRate.also { sampleRate = it }).also { extractor = it }
+        chromaFrames(audioInput, calibration.minRms).collect { (frame, timeMs) ->
             pendingSeek.exchange(null)?.let { follower.seek(it) }
-            samplesHeard += HOP_SIZE
-            emit(follower.process(chroma.process(window), samplesHeard * 1000 / sampleRate))
+            emit(follower.process(frame, timeMs))
         }
-    }.distinctUntilChangedBy { Triple(it.eventIndex, it.status, it.keyOffset) }
+    }.distinctUntilChangedBy { listOf(it.eventIndex, it.status, it.keyOffset, it.struggling) }
 
     companion object {
         /** About 23 updates a second at 48 kHz */
         private const val HOP_SIZE = 2048
+
+        /**
+         * What the microphone hears, each with when it was heard in ms since recording started; blocks quieter than
+         * [minRms] are silent. Throws (from the flow) if the microphone can't be opened.
+         */
+        fun chromaFrames(audioInput: AudioInput, minRms: Double): Flow<Pair<ChromaFrame, Long>> = flow {
+            // the sample rate is only known once recording has started, so the extractor is made with the first window
+            var extractor: ChromaExtractor? = null
+            var sampleRate = 0
+            // time is counted in samples heard, so pauses in delivery don't look like the player stopping
+            var samplesHeard = 0L
+            audioInput.windows(ChromaExtractor.DEFAULT_WINDOW_SIZE, HOP_SIZE).collect { window ->
+                val chroma = extractor
+                    ?: ChromaExtractor(audioInput.sampleRate.also { sampleRate = it }, minRms = minRms).also { extractor = it }
+                samplesHeard += HOP_SIZE
+                emit(chroma.process(window) to samplesHeard * 1000 / sampleRate)
+            }
+        }
     }
 }
