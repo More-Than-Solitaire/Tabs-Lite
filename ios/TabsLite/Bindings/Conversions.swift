@@ -324,6 +324,7 @@ extension SharedStubs.TabRemoteUiState {
         isAutoscrolling = tv.autoscroll
         autoscrollSpeed = tv.autoscrollSpeed.map { Double($0.floatValue) }
         progress = Double(tv.progress)
+        position = tv.position.map { Double($0.floatValue) }
         useFlats = tv.useFlats?.boolValue
         hasChords = tv.chords.map { !$0.isEmpty }
     }

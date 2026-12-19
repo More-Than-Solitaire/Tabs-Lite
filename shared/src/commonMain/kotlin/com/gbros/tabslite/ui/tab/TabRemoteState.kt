@@ -4,8 +4,8 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.cast.CastTvMessage
 import com.gbros.tabslite.ui.common.Message
 
-/** What the TV tells the phone remote about this screen, with [progress] as from [scrollProgress] */
-fun TabUiState.toCastState(progress: Float): CastTvMessage.State = CastTvMessage.State(
+/** What the TV tells the phone remote about this screen, with [progress] as from [scrollProgress] and [position] from [contentPosition] */
+fun TabUiState.toCastState(progress: Float, position: Float? = null): CastTvMessage.State = CastTvMessage.State(
     tabId = tab?.tabId,
     title = tab?.songName,
     transpose = transpose,
@@ -17,6 +17,7 @@ fun TabUiState.toCastState(progress: Float): CastTvMessage.State = CastTvMessage
     useFlats = chords.useFlats,
     chords = chordNames.takeIf { content.isNotEmpty() },
     simplifyLevel = chords.simplify.level.takeIf { chords.simplify.active },
+    position = position,
 )
 
 /**
@@ -36,3 +37,42 @@ fun scrollProgress(firstVisibleIndex: Int, lastVisibleIndex: Int, totalItems: In
 /** The index of the item to scroll to for [progress] (0 to 1) through [totalItems], the reverse of [scrollProgress] */
 fun itemForProgress(progress: Float, totalItems: Int): Int =
     if (totalItems <= 1) 0 else (progress.coerceIn(0f, 1f) * (totalItems - 1) + 0.5f).toInt().coerceIn(0, totalItems - 1)
+
+/** An item a list shows: its [index], where its top is from the top of the view ([offsetPx], negative once scrolled past) and its height ([sizePx]) */
+data class ShownItem(val index: Int, val offsetPx: Int, val sizePx: Int)
+
+/**
+ * Where [atPx] from the top of the view is in the tab's content: the index of the content block there (counted from
+ * [firstBlockItemIndex], the list item of the first block) plus how far through that block it is, so two screens of
+ * different sizes and fonts can show the same lines. In the header before the content it runs from -1 to 0. The item
+ * [coveredIndex] (pinned chords stuck at the top) is skipped; null if no item is at [atPx].
+ */
+fun contentPosition(items: List<ShownItem>, atPx: Int, firstBlockItemIndex: Int, coveredIndex: Int? = null): Float? {
+    val item = items.firstOrNull { it.index != coveredIndex && it.offsetPx <= atPx && atPx < it.offsetPx + it.sizePx }
+        ?: return null
+    val fraction = ((atPx - item.offsetPx).toFloat() / item.sizePx.coerceAtLeast(1)).coerceIn(0f, 1f)
+    return if (item.index < firstBlockItemIndex) {
+        (item.index + fraction) / firstBlockItemIndex - 1f
+    } else {
+        item.index - firstBlockItemIndex + fraction
+    }
+}
+
+/** The list item a content [position] (as from [contentPosition]) is in */
+fun itemIndexForPosition(position: Float, firstBlockItemIndex: Int): Int =
+    if (position < 0f) {
+        ((position + 1f) * firstBlockItemIndex).toInt().coerceIn(0, (firstBlockItemIndex - 1).coerceAtLeast(0))
+    } else {
+        firstBlockItemIndex + position.toInt()
+    }
+
+/**
+ * How far to scroll, in px, to bring the content [position] to [atPx] from the top of the view, or null if its item
+ * isn't shown, in which case scroll to [itemIndexForPosition] first
+ */
+fun scrollDeltaToPosition(position: Float, items: List<ShownItem>, atPx: Int, firstBlockItemIndex: Int, coveredIndex: Int? = null): Float? {
+    val index = itemIndexForPosition(position, firstBlockItemIndex)
+    val item = items.firstOrNull { it.index == index && it.index != coveredIndex } ?: return null
+    val fraction = if (position < 0f) (position + 1f) * firstBlockItemIndex - index else position - position.toInt()
+    return item.offsetPx + fraction.coerceIn(0f, 1f) * item.sizePx - atPx
+}

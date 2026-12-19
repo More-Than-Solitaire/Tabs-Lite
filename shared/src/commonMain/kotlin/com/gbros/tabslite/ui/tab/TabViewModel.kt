@@ -317,6 +317,9 @@ data class TabRemoteUiState(
     val canRetry: Boolean get() = problem != null && problem != Message.CastAppMissing && !reconnecting
     /** Whether the TV shows another tab than [tabId], this screen's */
     fun showsAnotherTab(tabId: String?): Boolean = tv?.tabId != null && tv.tabId != tabId
+
+    /** Whether the TV shows [tabId], this screen's, and can be told what to do: the two then scroll together */
+    fun scrollsWith(tabId: String?): Boolean = ready && tabId != null && tv?.tabId == tabId
 }
 
 /** Whether the signed-in user's note on the tab has loaded */
@@ -1328,8 +1331,13 @@ class TabViewModel(
         UsageMetrics.tabAutoscrollSpeedChanged(currentDisplayState())
     }
 
-    /** Starts or pauses autoscroll */
+    /** Starts or pauses autoscroll; on the TV instead while it shows this tab, which the phone then follows */
     fun onAutoscrollButtonClick() {
+        val tv = castTvShowingThisTab()
+        if (tv != null) {
+            onCastAutoscroll(!tv.autoscroll)
+            return
+        }
         val starting = screen.value.autoscroll.paused
         screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = !starting)) }
         if (starting) {
@@ -2062,7 +2070,7 @@ class TabViewModel(
                 }
             }
             viewModelScope.launch {
-                // the remote replaces this tab, so nothing here could stop it scrolling, or listening for chords
+                // the TV autoscrolls, and the phone follows it, so its own autoscroll (or listening for chords) stops
                 cast.uiState.map { it is CastUiState.Connecting || it is CastUiState.Connected }.distinctUntilChanged().collect { casting ->
                     if (casting) screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
                 }
@@ -2163,6 +2171,13 @@ class TabViewModel(
     private fun castSimplifyCustomization(simplify: SimplifyChordsUiState): String? =
         simplify.takeIf { it.isCustom }?.let { Json.encodeToString(it.customization) }
 
+    /** What the TV says it shows, if it's connected and shows this screen's tab */
+    private fun castTvShowingThisTab(): CastTvMessage.State? {
+        val cast = cast ?: return null
+        if (cast.uiState.value !is CastUiState.Connected) return null
+        return cast.tvState.value?.takeIf { it.tabId != null && it.tabId == source.value?.tab?.tabId }
+    }
+
     /** Sends [command] to the TV, if this build can cast */
     private fun sendToTv(command: CastCommand) {
         viewModelScope.launch { cast?.send(command) }
@@ -2206,9 +2221,12 @@ class TabViewModel(
     /** Scrolls the tab on the TV a page down, or up */
     fun onCastScrollPage(forward: Boolean) = sendToTv(CastCommand.ScrollBy(pages = if (forward) CAST_PAGE_FRACTION else -CAST_PAGE_FRACTION))
 
-    /** [percent] is 0..1; sent at most every so often while dragging */
-    fun onCastSeek(percent: Float) {
-        cast?.seekTo(percent)
+    /**
+     * The user scrolled the phone's tab to the content [position] ([contentPosition]), [percent] (0..1) of the way
+     * through, so the TV goes there too; sent at most every so often while they scroll
+     */
+    fun onCastScrolledTo(position: Float, percent: Float) {
+        cast?.seekTo(percent, position)
     }
 
     /** Makes the tab's text on the TV bigger or smaller */
@@ -2311,7 +2329,7 @@ private const val OPEN_ON_TV_WAIT_MS = 3_000L
 /** How long a TV that's already running gets to say what it shows before it's asked to open a tab, in milliseconds */
 private const val TV_STATE_WAIT_MS = 1_000L
 
-/** Leaves some of the last page in view */
-private const val CAST_PAGE_FRACTION = 0.9f
+/** How far the remote's page buttons scroll the TV, in screens: half a page, so the next lines are easy to follow */
+private const val CAST_PAGE_FRACTION = 0.45f
 /** How much bigger or smaller each zoom from the remote makes the TV's text */
 private const val CAST_ZOOM_STEP = 1.1f

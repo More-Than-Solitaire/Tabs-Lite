@@ -19,6 +19,7 @@ class CastProtocolTest {
             CastCommand.ScrollBy(pages = 1f),
             CastCommand.ScrollBy(lines = -3),
             CastCommand.SeekTo(0.4f),
+            CastCommand.SeekTo(0.4f, position = 12.25f),
             CastCommand.Zoom(18f),
             CastCommand.UseFlats(true),
             CastCommand.PinChords(listOf("Am", "F#m7")),
@@ -34,7 +35,7 @@ class CastProtocolTest {
     fun everyTvMessageSurvivesARoundTrip() {
         val messages = listOf(
             CastTvMessage.NeedsContent("42"),
-            CastTvMessage.State("42", "Song", 2, true, true, 0.25f, 16f, 0.4f, useFlats = true, chords = listOf("Em7", "Bb")),
+            CastTvMessage.State("42", "Song", 2, true, true, 0.25f, 16f, 0.4f, useFlats = true, chords = listOf("Em7", "Bb"), position = 3.5f),
             CastTvMessage.State(),
         )
         for (message in messages) {
@@ -53,6 +54,12 @@ class CastProtocolTest {
     fun unknownFieldsAreIgnored() {
         val text = """{"v":1,"extra":1,"message":{"type":"com.gbros.tabslite.data.cast.CastCommand.Transpose","steps":4,"future":"x"}}"""
         assertEquals(CastCommand.Transpose(4), CastProtocol.decodeCommand(text))
+    }
+
+    @Test
+    fun aSeekFromAnOlderPhoneHasNoPosition() {
+        val text = """{"v":1,"message":{"type":"com.gbros.tabslite.data.cast.CastCommand.SeekTo","percent":0.5}}"""
+        assertEquals(CastCommand.SeekTo(0.5f), CastProtocol.decodeCommand(text))
     }
 
     @Test

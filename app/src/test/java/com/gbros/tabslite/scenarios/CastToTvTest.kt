@@ -124,9 +124,41 @@ class CastToTvTest {
 
         // the TV's own transposition is the one that's changed, wrapping around the octave
         assertEquals(
-            listOf(CastCommand.Transpose(0), CastCommand.Autoscroll(running = true), CastCommand.ScrollBy(pages = 0.9f)),
+            listOf(CastCommand.Transpose(0), CastCommand.Autoscroll(running = true), CastCommand.ScrollBy(pages = 0.45f)),
             castTransport.commands,
         )
+    }
+
+    @Test
+    fun scrollingThePhonesTabMovesTheTvToTheSameLines() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = tabId))
+        castTransport.sent.clear()
+
+        tab.remoteScrolledTo(position = 3.5f, percent = 0.4f)
+        settle()
+
+        assertEquals(listOf<CastCommand>(CastCommand.SeekTo(0.4f, position = 3.5f)), castTransport.commands)
+    }
+
+    @Test
+    fun whileCastingTheAutoscrollButtonRunsTheTvs() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = tabId, autoscroll = false))
+        castTransport.sent.clear()
+
+        tab.tapAutoscroll()
+        settle()
+
+        assertEquals(listOf<CastCommand>(CastCommand.Autoscroll(running = true)), castTransport.commands)
+        // the phone follows the TV, rather than scrolling by itself
+        assertTrue(tab.state.shown().autoscroll.paused)
     }
 
     @Test

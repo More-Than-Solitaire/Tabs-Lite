@@ -83,7 +83,8 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onCastAutoscroll(running: Bool)
     func onCastAutoscrollSpeed(speed: Double)
     func onCastScrollPage(forward: Bool)
-    func onCastSeek(percent: Double)
+    /// The user scrolled the phone's tab to the content `position`, `percent` (0...1) of the way through; the TV follows
+    func onCastScrolledTo(position: Double, percent: Double)
     func onCastTranspose(halfSteps: Int)
     func onCastSimplify(enabled: Bool)
     func onCastZoom(bigger: Bool)

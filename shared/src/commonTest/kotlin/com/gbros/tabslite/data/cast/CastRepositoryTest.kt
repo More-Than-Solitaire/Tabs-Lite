@@ -117,6 +117,16 @@ class CastRepositoryTest {
     }
 
     @Test
+    fun aSeekCarriesTheContentPosition() = runTest {
+        val cast = repository()
+        cast.connect("tv-1")
+        advanceUntilIdle()
+        cast.seekTo(0.25f, position = 7.5f)
+        advanceTimeBy(1)
+        assertEquals(listOf<CastCommand>(CastCommand.SeekTo(0.25f, 7.5f)), transport.commands)
+    }
+
+    @Test
     fun aSessionHasAnIdThatOutlivesReconnectingAndGoesToTheTv() = withRecordedTags { reports ->
         runTest {
             val ids = mutableListOf("first", "second")
