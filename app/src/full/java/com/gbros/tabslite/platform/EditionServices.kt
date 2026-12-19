@@ -121,6 +121,13 @@ object EditionServices {
         return { navController.removeOnDestinationChangedListener(listener) }
     }
 
+    /** The tag on every report from a Firebase Test Lab device (Play's pre-launch reports) */
+    private const val TEST_LAB_TAG = "test_lab"
+
+    /** Whether the app is running on a Firebase Test Lab device, which sets this system setting */
+    private fun isTestLab(context: Context): Boolean =
+        android.provider.Settings.System.getString(context.contentResolver, "firebase.test.lab") == "true"
+
     /**
      * Starts Sentry (its automatic start is off in the manifest, which still supplies the DSN and
      * environment) with the filters that keep issues about bugs and keep personal data out.
@@ -132,6 +139,9 @@ object EditionServices {
             options.tracesSampleRate = if (debuggable) 1.0 else 0.2
             options.isEnableTimeToFullDisplayTracing = true
 
+            // Play's pre-launch reports run on Test Lab's robots, whose reports aren't from people using the app
+            if (isTestLab(app)) options.setTag(TEST_LAB_TAG, "true")
+
             // warnings and errors logged with android.util.Log, as searchable Sentry logs
             options.logs.isEnabled = true
             options.logs.setBeforeSend { log ->
@@ -139,8 +149,10 @@ object EditionServices {
                     ?.apply { body = ErrorReports.scrub(body) }
             }
 
-            // offline and cancelled work isn't a bug (crashes are always kept)
             options.setBeforeSend { event, _ ->
+                // native crashes reach this too, when they're sent on the next start
+                if (InjectedCode.isInjected(event)) return@setBeforeSend null
+                // offline and cancelled work isn't a bug (crashes are always kept)
                 val error = event.throwable
                 if (!event.isCrashed && error != null && ErrorReports.isExpected(error)) return@setBeforeSend null
                 // network errors can quote the search URL they failed on
