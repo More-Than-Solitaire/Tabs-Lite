@@ -1,0 +1,4 @@
+Tabs Lite 5.0.3: fixes and small improvements.
+- Following chords by listening offers to calibrate itself when it can't keep up
+- Faster startup and smoother scrolling
+- Chord names in tabs are laid out more quickly

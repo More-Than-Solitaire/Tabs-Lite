@@ -51,8 +51,8 @@ android {
         applicationId = "com.gbros.tabslite"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = 37
-        versionCode = 5020
-        versionName = "5.0.2"
+        versionCode = 5030
+        versionName = "5.0.3"
     }
 
     // Two editions with the same application ID (see Edition in :shared). `full` is the Google
