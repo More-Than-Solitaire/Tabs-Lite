@@ -231,6 +231,10 @@ object UsageMetrics {
         percent("dropped_no_match_percent", metrics.droppedNoMatchPercent)
         metrics.keyFoundSeconds?.let { distribution("tab.chord_follow.key_found_seconds", it, MetricsSink.UNIT_SECOND, null, attributes) }
         distribution("tab.chord_follow.key_switches", metrics.keySwitches.toDouble(), null, null, attributes)
+        distribution("tab.chord_follow.switches_across_seek", metrics.switchesCountedAcrossSeek.toDouble(), null, null, attributes)
+        metrics.changesWithoutResetPercent?.let { percent("changes_without_reset_percent", it) }
+        metrics.smoothResetsPerChange?.let { distribution("tab.chord_follow.smooth_resets_per_change", it, null, null, attributes) }
+        metrics.pausedTempoPercent?.let { percent("paused_tempo_percent", it) }
         for ((precision, perMinute) in metrics.correctionsPerMinute) {
             val kind = when (precision) {
                 SeekPrecision.Exact -> "chord_tap"

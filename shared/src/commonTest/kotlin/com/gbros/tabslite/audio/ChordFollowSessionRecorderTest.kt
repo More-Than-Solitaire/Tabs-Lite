@@ -94,6 +94,25 @@ class ChordFollowSessionRecorderTest {
     }
 
     @Test
+    fun metricsIncludeTheFollowersDiagnostics() {
+        val recorder = recorder()
+        assertNull(assertNotNull(recorder.play(20.0, following(0)).let { recorder.metrics() }).changesWithoutResetPercent)
+        recorder.diagnostics = ChordFollowDiagnostics().apply {
+            chordChanges = 10
+            changesWithoutReset = 2
+            smoothResets = 25
+            tempoSamples = 4
+            pausedTempoSamples = 1
+            switchesCountedAcrossSeek = 1
+        }
+        val metrics = assertNotNull(recorder.metrics())
+        assertEquals(20.0, metrics.changesWithoutResetPercent)
+        assertEquals(2.5, metrics.smoothResetsPerChange)
+        assertEquals(25.0, metrics.pausedTempoPercent)
+        assertEquals(1, metrics.switchesCountedAcrossSeek)
+    }
+
+    @Test
     fun reportsWhatFramesWereDroppedAndWhy() {
         val recorder = recorder()
         var t = recorder.play(20.0, following(0), FrameUse.Used)

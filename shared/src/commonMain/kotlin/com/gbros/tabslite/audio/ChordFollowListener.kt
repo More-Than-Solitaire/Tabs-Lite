@@ -44,6 +44,7 @@ class ChordFollowListener(
     /** Throws (from the flow) if the microphone can't be opened. */
     fun states(): Flow<ChordFollowState> = flow {
         val follower = ChordFollower(sequence, capo, startIndex, calibration, knownKeyOffset)
+        recorder?.diagnostics = follower.diagnostics
         emit(follower.state)
         chromaFrames(audioInput, calibration.minRms).collect { (frame, timeMs) ->
             pendingSeek.exchange(null)?.let { (index, precision) -> follower.seek(index, precision) }
