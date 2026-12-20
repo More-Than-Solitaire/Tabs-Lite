@@ -123,6 +123,23 @@ data class ChordFollowSessionMetrics(
     val pausedTempoPercent: Double? = null,
     /** How many key switches counted a chord change across a tap or scroll as proof */
     val switchesCountedAcrossSeek: Int = 0,
+    /** How many times following didn't switch to another key it found likelier, as it explained what was heard no better */
+    val keySwitchesRefused: Int = 0,
+    /**
+     * Percent of the sound with a key chosen spent in a key other than the tab's capo; null if none was chosen. Nearly
+     * everyone plays as the tab says, so a high share is mostly following in the wrong key.
+     */
+    val offCapoPercent: Double? = null,
+    /** Percent of the player's corrections that moved the position back, so following had run ahead; null with none */
+    val correctionsBackPercent: Double? = null,
+    /** Moves to the next chord held back because it sounded less like what was heard than the chord being played, per chord change; null with no changes */
+    val heldMovesPerChange: Double? = null,
+    /** Percent of taps after which the tapped chord wasn't heard within the grace for the last one ringing; null with no taps */
+    val tapGraceTimeoutPercent: Double? = null,
+    /** Percent of the chord lengths learned that were 2 to 4 times the shortest; null if none were learned */
+    val tempoMultiplePercent: Double? = null,
+    /** Percent of the chord lengths learned that were no whole multiple of the shortest; null if none were learned */
+    val tempoOffGridPercent: Double? = null,
 )
 
 /**
@@ -153,8 +170,16 @@ class ChordFollowSessionRecorder(
     private var keyOffset: Int? = null
     /** Seconds of audio in each [ChordFollowStatus] */
     private val statusSeconds = DoubleArray(ChordFollowStatus.entries.size)
+    /** Seconds of sound (not silence) in each [ChordFollowStatus], for the metrics' shares of the sound heard */
+    private val soundStatusSeconds = DoubleArray(ChordFollowStatus.entries.size)
     /** As in [ChordFollowSessionReport.strugglingSeconds] */
     private var strugglingSeconds = 0.0
+    /** Seconds of sound during which following was struggling */
+    private var soundStrugglingSeconds = 0.0
+    /** Seconds of sound with a key offset chosen */
+    private var keyedSoundSeconds = 0.0
+    /** Of [keyedSoundSeconds], those in a key offset other than the tab's capo */
+    private var offCapoSoundSeconds = 0.0
     /** As in [ChordFollowSessionReport.struggled] */
     private var struggled = false
     /** As in [ChordFollowSessionReport.chordChanges] */
@@ -222,6 +247,14 @@ class ChordFollowSessionRecorder(
             soundFrames++
             uses[use.ordinal]++
             soundSeconds += dt
+            // the shares are of the sound heard, so silence (stopping to talk, say) mustn't count as following (it
+            // reported up to 487%)
+            soundStatusSeconds[state.status.ordinal] += dt
+            if (state.struggling) soundStrugglingSeconds += dt
+            state.keyOffset?.let { key ->
+                keyedSoundSeconds += dt
+                if (key != ((capo % 12) + 12) % 12) offCapoSoundSeconds += dt
+            }
             if (tracing && !frame.isSilent) pitchRange.add(frame)
         }
         if (state.keyOffset != null) {
@@ -303,14 +336,16 @@ class ChordFollowSessionRecorder(
         val diagnostics = diagnostics
         val changes = diagnostics?.chordChanges ?: 0
         val tempoSamples = diagnostics?.tempoSamples ?: 0
+        val taps = diagnostics?.tapGraces ?: 0
+        val corrections = correctionList.load()
         return ChordFollowSessionMetrics(
             soundSeconds = ChordFollowCalibrator.round1(soundSeconds),
             keyFoundSeconds = keyFoundSeconds?.let(ChordFollowCalibrator::round1),
             keySwitches = keySwitches,
-            listeningPercent = percent(statusSeconds[ChordFollowStatus.Listening.ordinal]),
-            followingPercent = percent(statusSeconds[ChordFollowStatus.Following.ordinal]),
-            lostPercent = percent(statusSeconds[ChordFollowStatus.Lost.ordinal]),
-            strugglingPercent = percent(strugglingSeconds),
+            listeningPercent = percent(soundStatusSeconds[ChordFollowStatus.Listening.ordinal]),
+            followingPercent = percent(soundStatusSeconds[ChordFollowStatus.Following.ordinal]),
+            lostPercent = percent(soundStatusSeconds[ChordFollowStatus.Lost.ordinal]),
+            strugglingPercent = percent(soundStrugglingSeconds),
             droppedNoisePercent = framePercent(FrameUse.Noise),
             droppedNoMatchPercent = framePercent(FrameUse.NoMatch),
             correctionsPerMinute = SeekPrecision.entries.associateWith { ChordFollowCalibrator.round1(counts[it.ordinal] / minutes) },
@@ -326,6 +361,19 @@ class ChordFollowSessionRecorder(
             pausedTempoPercent = diagnostics?.takeIf { tempoSamples > 0 }
                 ?.let { ChordFollowCalibrator.round1(it.pausedTempoSamples * 100.0 / tempoSamples) },
             switchesCountedAcrossSeek = diagnostics?.switchesCountedAcrossSeek ?: 0,
+            keySwitchesRefused = diagnostics?.keySwitchesRefused ?: 0,
+            offCapoPercent = keyedSoundSeconds.takeIf { it > 0 }
+                ?.let { ChordFollowCalibrator.round1(offCapoSoundSeconds / it * 100) },
+            correctionsBackPercent = corrections.takeIf { it.isNotEmpty() }
+                ?.let { list -> ChordFollowCalibrator.round1(list.count { it.to < it.from } * 100.0 / list.size) },
+            heldMovesPerChange = diagnostics?.takeIf { changes > 0 }
+                ?.let { ChordFollowCalibrator.round1(it.heldMoves.toDouble() / changes) },
+            tapGraceTimeoutPercent = diagnostics?.takeIf { taps > 0 }
+                ?.let { ChordFollowCalibrator.round1(it.tapGracesTimedOut * 100.0 / taps) },
+            tempoMultiplePercent = diagnostics?.takeIf { tempoSamples > 0 }
+                ?.let { ChordFollowCalibrator.round1(it.tempoMultipleSamples * 100.0 / tempoSamples) },
+            tempoOffGridPercent = diagnostics?.takeIf { tempoSamples > 0 }
+                ?.let { ChordFollowCalibrator.round1(it.tempoOffGridSamples * 100.0 / tempoSamples) },
         )
     }
 

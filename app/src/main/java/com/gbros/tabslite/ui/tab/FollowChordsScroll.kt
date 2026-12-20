@@ -100,12 +100,6 @@ fun FollowChordsScroll(
         return inBlock[(inBlock.size * through).toInt().coerceAtMost(inBlock.size - 1)].index
     }
 
-    fun followedChordShown(): Boolean {
-        val chord = currentFollowedChord ?: return false
-        val itemIndex = currentFirstBlockItemIndex + chord.blockIndex
-        return scrollState.layoutInfo.visibleItemsInfo.any { it.index == itemIndex && it.index != currentStickyHeaderItemIndex }
-    }
-
     fun lastVisibleChord(): Int? {
         val layout = scrollState.layoutInfo
         val last = layout.visibleItemsInfo.filter { it.index != currentStickyHeaderItemIndex }.maxByOrNull { it.index } ?: return null
@@ -128,16 +122,27 @@ fun FollowChordsScroll(
         userScrolling = false
         if (!following) return@LaunchedEffect
         chordAtReadingLine()?.let(currentOnFollowPositionSet)
+        // the chord on the reading line when the drag started; null if none was
+        var readingChordAtStart: Int? = null
         scrollState.interactionSource.interactions.collectLatest { interaction ->
             when (interaction) {
-                is DragInteraction.Start -> userScrolling = true
+                is DragInteraction.Start -> {
+                    // a drag already in progress keeps where the first one started
+                    if (!userScrolling) readingChordAtStart = chordAtReadingLine()
+                    userScrolling = true
+                }
                 is DragInteraction.Stop, is DragInteraction.Cancel -> {
                     // let a fling finish, then give the player a moment
                     snapshotFlow { scrollState.isScrollInProgress }.first { !it }
                     delay(MANUAL_SCROLL_SETTLE_MS)
-                    // with the chord being played still in view, they were only reading, not putting it right
-                    if (!followedChordShown()) chordAtReadingLine()?.let(currentOnFollowPositionSet)
+                    // follow from the line they left on the reading line, even with the chord being played still in view,
+                    // or the tab scrolls back to where they were (ANDROID-7G); a nudge that didn't change the line changes nothing
+                    val start = readingChordAtStart?.let { currentSequence.events[it].line }
+                    chordAtReadingLine()?.let { index ->
+                        if (currentSequence.events[index].line != start) currentOnFollowPositionSet(index)
+                    }
                     userScrolling = false
+                    readingChordAtStart = null
                 }
             }
         }

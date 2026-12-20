@@ -4,6 +4,7 @@ import com.gbros.tabslite.data.chord.ChordSequence
 import com.gbros.tabslite.data.chord.PianoChord
 import com.gbros.tabslite.data.tab.TabContent
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 import kotlin.math.sqrt
@@ -231,14 +232,16 @@ class ChordFollowerTest {
     }
 
     @Test
-    fun aScrollToReadAheadDoesNotTakeThePosition() {
+    fun aScrollTakesThePosition() {
         val follower = ChordFollower(sequence(longSong), knownKeyOffset = 0)
         listOf("C", "G").forEach { follower.play(it, 2.0) }
-        // the player flicks down to look at the D and A lines, and keeps playing the first line
+        // the player scrolls down to the D and A lines with the G still in view, and plays from there (ANDROID-7G)
         follower.seek(8, SeekPrecision.Scrolled)
-        assertEquals(1, follower.state.eventIndex)
-        assertEquals(2, follower.play("Am", 2.0))
-        assertEquals(3, follower.play("F", 2.0))
+        assertEquals(8, follower.state.eventIndex)
+        follower.play("D", 2.0)
+        assertTrue(follower.state.eventIndex >= 6, "went back to ${follower.state.eventIndex}")
+        val onA = follower.play("A", 2.0)
+        assertTrue(onA >= 7 && follower.state.eventIndex in 7..9, "on ${follower.state.eventIndex}")
     }
 
     /** Picked notes: each of [pitchClasses] in turn for [noteSeconds], with the previous one still ringing */
@@ -477,6 +480,91 @@ class ChordFollowerTest {
         assertTrue(before > 0, "learned no tempo before the pause")
         assertEquals(1, follower.diagnostics.pausedTempoSamples)
         assertEquals(before + 1, follower.diagnostics.tempoSamples)
+    }
+
+    /** Like [heard], but strummed loosely in a noisy room, a strum every half second: each note is missed in a frame now and then */
+    private fun heardLoosely(chord: String): ChromaFrame {
+        val strum = nowMs % 500 < frameMs
+        val voicing = PianoChord.voicings(chord)!!.first { it.inversion == 0 }
+        val chroma = DoubleArray(12) { random.nextDouble(0.0, 0.5) }
+        for (key in voicing.allKeys) {
+            if (random.nextDouble() < 0.35) continue
+            chroma[key % 12] += 1.0
+            chroma[(key + 7) % 12] += 0.25
+        }
+        val length = sqrt(chroma.sumOf { it * it })
+        return ChromaFrame(DoubleArray(12) { chroma[it] / length }, rms = 0.1, flux = if (strum) 0.3 else 0.01, flatness = 0.1)
+    }
+
+    @Test
+    fun staysOnAHeldChordWhenTheTempoSaysToMoveOn() {
+        val content = "{ch:C} {ch:G} {ch:Am} {ch:F} {ch:Am} {ch:C} {ch:F} {ch:Am} {ch:F} {ch:C}"
+        val follower = ChordFollower(sequence(content), knownKeyOffset = 0)
+        listOf("C", "G", "Am").forEach { chord -> follower.hear(0.8) { heardLoosely(chord) } }
+        // the F (index 3) is held far longer than the chords so far; the Am after it shares two of its notes (ANDROID-7D)
+        val moved = mutableListOf<Int>()
+        repeat(40) {
+            follower.hear(0.25) { heardLoosely("F") }
+            moved.add(follower.state.eventIndex)
+        }
+        assertTrue(moved.all { it == 3 }, "moved on while the F was held: $moved")
+    }
+
+    @Test
+    fun movesFromAChordToItsSlashChordWithTheTempo() {
+        // D/F# has D's notes, so it sounds the same: moving on to it is timing, as through a repeated chord (ANDROID-7D)
+        val content = "{ch:C} {ch:G} {ch:Am} {ch:F} {ch:D} {ch:D/F#} {ch:G}"
+        val follower = ChordFollower(sequence(content), knownKeyOffset = 0)
+        listOf("C", "G", "Am", "F").forEach { follower.play(it, 1.5) }
+        assertEquals(4, follower.play("D", 1.5))
+        assertEquals(5, follower.play("D", 1.5))
+        assertEquals(6, follower.play("G", 1.5))
+    }
+
+    @Test
+    fun waitsForTheTappedChordWhileTheLastOneRings() {
+        val follower = ChordFollower(sequence("{ch:C} {ch:G} {ch:C} {ch:G} {ch:F} {ch:C}"), knownKeyOffset = 0)
+        listOf("C", "G").forEach { follower.play(it, 2.0) }
+        // the player taps the C they're about to play while the G rings on, and a G comes right after the C (ANDROID-7F)
+        follower.seek(2)
+        follower.play("G", 1.5)
+        assertEquals(2, follower.state.eventIndex)
+        follower.play("C", 2.0)
+        assertEquals(2, follower.state.eventIndex)
+        assertEquals(3, follower.play("G", 2.0))
+        assertEquals(1, follower.diagnostics.tapGraces)
+        assertEquals(0, follower.diagnostics.tapGracesTimedOut)
+    }
+
+    @Test
+    fun aTapStopsWaitingWhenSomethingElseIsPlayed() {
+        val follower = ChordFollower(sequence(song), knownKeyOffset = 0)
+        listOf("C", "G", "Am").forEach { follower.play(it, 2.0) }
+        // tapped a chord ahead, then played the one after it
+        follower.seek(4)
+        assertEquals(5, follower.play("G", 2.0))
+    }
+
+    @Test
+    fun learnsTheShortestChordLengthFromChordsHeldForTwice() {
+        val follower = ChordFollower(sequence(song), knownKeyOffset = 0)
+        songChords.zip(listOf(1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 1.0)).forEach { (chord, seconds) -> follower.play(chord, seconds) }
+        val unit = assertNotNull(follower.unitSeconds)
+        assertTrue(unit in 0.8..1.25, "learned a unit of ${unit}s")
+        assertTrue(follower.diagnostics.tempoMultipleSamples >= 1, "found no chord held for two units")
+    }
+
+    @Test
+    fun movesThroughRepeatedChordsAtTheShortestLengthNotTheAverage() {
+        // the G and F are held for two bars, so the average chord is longer than the bar each repeated C lasts (ANDROID-7E)
+        val content = "{ch:C} {ch:G} {ch:Am} {ch:F} {ch:Dm} {ch:Dm} {ch:Dm} {ch:Em}"
+        val follower = ChordFollower(sequence(content), knownKeyOffset = 0)
+        listOf("C" to 1.5, "G" to 3.0, "Am" to 1.5, "F" to 3.0).forEach { (chord, seconds) -> follower.play(chord, seconds) }
+        follower.play("Dm", 4.5)
+        assertEquals(6, follower.state.eventIndex, "didn't get through the repeated Dm in time")
+        assertEquals(7, follower.play("Em", 1.5))
+        assertTrue(follower.unitSeconds!! in 1.2..1.9, "learned a unit of ${follower.unitSeconds}s")
+        assertTrue(follower.secondsPerChord > follower.unitSeconds!!, "the two-bar chords didn't lengthen the average")
     }
 
     @Test
