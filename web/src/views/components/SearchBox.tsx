@@ -60,6 +60,8 @@ export function SearchBox({
   }, [initial]);
 
   useEffect(() => {
+    // each lookup is a request to our search backend, so none for a closed list (a results page's own query)
+    if (!open) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
       const result = await fetchSuggestions(typed);
@@ -69,7 +71,7 @@ export function SearchBox({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [typed]);
+  }, [typed, open]);
 
   const showingRecent = !typed.trim();
   const items = showingRecent ? recent : suggestions;
@@ -161,6 +163,8 @@ export function SearchBox({
           type="search"
           name="q"
           data-search-field
+          // typed right-to-left text (Hebrew, Arabic) lines up from the right
+          dir="auto"
           value={text}
           placeholder="Search songs or artists"
           aria-label="Search songs or artists"
@@ -215,7 +219,7 @@ export function SearchBox({
                   onClick={() => submit(item)}
                 >
                   <Icon class="suggestion-icon" path={showingRecent ? HISTORY_ICON : SEARCH_ICON} />
-                  <span class="suggestion-text">
+                  <span class="suggestion-text" dir="auto">
                     {showingRecent
                       ? item
                       : highlightMatch(item, typed).map((part, j) =>

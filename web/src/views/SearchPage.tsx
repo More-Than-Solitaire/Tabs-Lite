@@ -96,11 +96,11 @@ export function SearchPage({ query, kinds }: { query: string; kinds: SearchKind[
       {state.kind === 'loaded' && query.trim() && (
         <>
           {state.fuzzy && state.songs.length > 0 && (
-            <p class="status fuzzy-note">No exact matches for “{query.trim()}”. Showing songs with similar names.</p>
+            <p class="status fuzzy-note">No exact matches for “<bdi>{query.trim()}</bdi>”. Showing the closest matches.</p>
           )}
           {state.songs.length === 0 && (
             <p class="status">
-              No songs found for “{query.trim()}”{kinds.length < SEARCH_KINDS.length ? ' with these kinds of tab' : ''}.
+              No songs found for “<bdi>{query.trim()}</bdi>”{kinds.length < SEARCH_KINDS.length ? ' with these kinds of tab' : ''}.
             </p>
           )}
           {state.songs.length > 0 && <SongResults songs={state.songs} />}

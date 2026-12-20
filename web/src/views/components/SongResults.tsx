@@ -30,10 +30,17 @@ function SongResult({ song, versionsShown }: { song: SearchSong; versionsShown: 
   return (
     <li class="song-result">
       <h3>
-        {best ? <a href={tabUrl(best.id)}>{song.songName}</a> : song.songName}
+        {/* bdi: a right-to-left name (Hebrew, Arabic) mustn't reorder the text around it */}
+        {best ? (
+          <a href={tabUrl(best.id)}>
+            <bdi>{song.songName}</bdi>
+          </a>
+        ) : (
+          <bdi>{song.songName}</bdi>
+        )}
         {song.artistName && (
           <a class="song-artist" href={artistUrl(song.artistId, song.artistName)}>
-            {song.artistName}
+            <bdi>{song.artistName}</bdi>
           </a>
         )}
       </h3>
