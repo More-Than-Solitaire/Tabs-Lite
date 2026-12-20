@@ -18,6 +18,7 @@ import com.gbros.tabslite.audio.ChordFollowListener
 import com.gbros.tabslite.audio.ChordFollowSessionRecorder
 import com.gbros.tabslite.audio.ChordFollowState
 import com.gbros.tabslite.audio.ChordFollowStatus
+import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.cast.CastCommand
@@ -1524,15 +1525,16 @@ class TabViewModel(
     }
 
     /**
-     * Uploads how following went while [recorder] recorded, once [job] (the listening) has stopped adding to it;
-     * signed in only, which the server requires. Sessions too short to say anything aren't sent.
+     * Once [job] (the listening) has stopped adding to [recorder], records how following went in the usage metrics and,
+     * signed in (which the server requires), uploads the full report. Sessions too short to say anything aren't sent.
      */
     private fun reportSession(recorder: ChordFollowSessionRecorder, job: Job?) {
-        if (account.signedInUid.value == null) return
+        val signedIn = account.signedInUid.value != null
         val sampleRate = audioInput?.sampleRate ?: 0
         tabs.reportChordFollowSession {
             job?.join()
-            recorder.report(sampleRate, settings.current().instrument.name)
+            recorder.metrics()?.let(UsageMetrics::tabChordFollowSession)
+            if (signedIn) recorder.report(sampleRate, settings.current().instrument.name) else null
         }
     }
 
@@ -1542,8 +1544,29 @@ class TabViewModel(
         listener?.setLastVisible(lastVisibleEventIndex)
     }
 
-    /** Tells chord following the player is at the chord at [eventIndex] in the sequence, e.g. after they scrolled by hand */
-    fun onFollowPositionSet(eventIndex: Int) {
+    /** Tells chord following the player is at about the chord at [eventIndex] in the sequence, after they scrolled by hand */
+    fun onFollowPositionSet(eventIndex: Int) = setFollowPosition(eventIndex, SeekPrecision.Scrolled)
+
+    /**
+     * Tells chord following the player is at the chord at [eventIndex], which they tapped ([SeekPrecision.Exact]) or
+     * tapped the line near ([SeekPrecision.Near]); the first chord tapped shows that a long press opens its chart.
+     */
+    fun onFollowPositionTapped(eventIndex: Int, precision: SeekPrecision) {
+        setFollowPosition(eventIndex, precision)
+        if (precision == SeekPrecision.Exact) showChordFollowTapTip()
+    }
+
+    /** Shows, once ever, that a long press opens a chord's chart while following, since a tap now moves the position */
+    private fun showChordFollowTapTip() {
+        viewModelScope.launch {
+            if (settings.current().chordFollowTapTipShown) return@launch
+            settings.setChordFollowTapTipShown(true)
+            screen.update { it.copy(userMessage = UserMessage(Message.ChordFollowTapTip, long = true)) }
+        }
+    }
+
+    /** Moves chord following (or the calibration) to the chord at [eventIndex], as sure of it as [precision] */
+    private fun setFollowPosition(eventIndex: Int, precision: SeekPrecision) {
         calibrationRecording?.let { recording ->
             recording.setPosition(eventIndex)
             followIndex = recording.eventIndex
@@ -1551,9 +1574,9 @@ class TabViewModel(
             return
         }
         followIndex = eventIndex
-        listener?.seek(eventIndex)
+        listener?.seek(eventIndex, precision)
         noteCorrection()
-        sessionRecorder?.correction(eventIndex)
+        sessionRecorder?.correction(eventIndex, precision)
         // show it at once rather than when the next audio arrives, so the tab doesn't scroll back
         // to the position it had before
         screen.update { s -> s.copy(followState = s.followState?.copy(eventIndex = eventIndex)) }

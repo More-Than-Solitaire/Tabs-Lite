@@ -48,5 +48,8 @@ interface MetricsSink {
         const val UNIT_MILLISECOND = "millisecond"
         /** The [distribution] unit for seconds */
         const val UNIT_SECOND = "second"
+
+        /** The [distribution] unit for percentages, 0 to 100 */
+        const val UNIT_PERCENT = "percent"
     }
 }

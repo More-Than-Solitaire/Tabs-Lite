@@ -182,6 +182,25 @@ class FollowChordsScrollTest {
     }
 
     @Test
+    fun aDragThatKeepsTheChordBeingPlayedInViewIsOnlyReading() {
+        setContent()
+        compose.waitForIdle()
+        followPositions.clear()
+
+        // a nudge to see a little more, with the first chord still on screen
+        compose.onNodeWithTag("tab").performTouchInput { swipeUp(startY = centerY, endY = centerY - 100f, durationMillis = 500) }
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.waitForIdle()
+        assertTrue("reported $followPositions", followPositions.isEmpty())
+
+        // a fling that leaves it behind puts the position where the player scrolled to
+        compose.onNodeWithTag("tab").performTouchInput { swipeUp() }
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.waitForIdle()
+        assertTrue("nothing reported", followPositions.isNotEmpty())
+    }
+
+    @Test
     fun usesTheCurrentItemIndexesAfterTheListShifts() {
         setContent()
         compose.waitForIdle()

@@ -113,6 +113,9 @@ data class Preference(
         /** Stores [Settings.importTabFormatsDismissed] */
         const val IMPORT_TAB_FORMATS_DISMISSED: String = "IMPORT_TAB_FORMATS_DISMISSED"
 
+        /** Stores [Settings.chordFollowTapTipShown] */
+        const val CHORD_FOLLOW_TAP_TIP_SHOWN: String = "CHORD_FOLLOW_TAP_TIP_SHOWN"
+
         /**
          * Forgotten when a backup is restored onto a device: a new device makes up its own client ID,
          * and the sign-in email shouldn't outlive the sign-in it was for. A chord following calibration

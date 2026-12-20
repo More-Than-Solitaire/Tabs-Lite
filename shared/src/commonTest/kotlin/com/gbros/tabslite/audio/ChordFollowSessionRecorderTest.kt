@@ -72,6 +72,28 @@ class ChordFollowSessionRecorderTest {
     }
 
     @Test
+    fun metricsNeedTenSecondsOfSound() {
+        val recorder = recorder()
+        recorder.play(8.0, following(0))
+        assertNull(recorder.metrics())
+    }
+
+    @Test
+    fun metricsCountKeySwitchesAndTheTimeInEachStatus() {
+        val recorder = recorder()
+        var t = recorder.play(5.0, listening(0))
+        t = recorder.play(10.0, following(1), startMs = t)
+        t = recorder.play(5.0, following(1).copy(keyOffset = 5), startMs = t)
+        recorder.play(20.0, following(1).copy(status = ChordFollowStatus.Lost, keyOffset = 5), startMs = t)
+        val metrics = assertNotNull(recorder.metrics())
+        assertEquals(1, metrics.keySwitches)
+        assertEquals(5.0, metrics.keyFoundSeconds!!, 0.1)
+        assertEquals(12.5, metrics.listeningPercent, 0.5)
+        assertEquals(37.5, metrics.followingPercent, 0.5)
+        assertEquals(50.0, metrics.lostPercent, 0.5)
+    }
+
+    @Test
     fun reportsWhatFramesWereDroppedAndWhy() {
         val recorder = recorder()
         var t = recorder.play(20.0, following(0), FrameUse.Used)

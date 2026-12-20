@@ -559,7 +559,7 @@ object ChordFollowCalibrator {
     internal fun percentiles(sorted: List<Double>): List<Double> = listOf(0.1, 0.5, 0.9).map { round3(percentile(sorted, it)) }
 
     /** The [fraction] percentile of [sorted] (nearest rank); 0 if it's empty */
-    private fun percentile(sorted: List<Double>, fraction: Double): Double =
+    internal fun percentile(sorted: List<Double>, fraction: Double): Double =
         if (sorted.isEmpty()) 0.0 else sorted[((sorted.size - 1) * fraction).roundToInt()]
 
     /** [value] rounded to three decimal places, so uploads stay small */

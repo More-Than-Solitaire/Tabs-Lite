@@ -146,6 +146,37 @@ class ChordFollowingTest {
         assertTrue(backend.chordFollowCalibrations.isEmpty())
     }
 
+    @Test
+    fun tappingAChordWhileFollowingFollowsFromItAndSaysOnceThatALongPressOpensItsChart() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        tab.tapFollowedChord(5)
+        settle()
+        assertEquals("G", tab.state.shown().currentChord?.name)
+        assertNull("a tap doesn't open the chord's chart while following", tab.state.shown().chordDetails)
+        assertEquals(Message.ChordFollowTapTip, tab.state.shown().userMessage?.message)
+        tab.dismissMessage()
+
+        tab.tapFollowedChord(6)
+        settle()
+        assertEquals("F", tab.state.shown().currentChord?.name)
+        assertNull("the tip is shown once", tab.state.shown().userMessage)
+
+        val otherTab = followChordsIn(longChordTab)
+        otherTab.tapFollowedChord(2)
+        settle()
+        assertNull("not on another tab either", otherTab.state.shown().userMessage)
+    }
+
+    @Test
+    fun tappingNearAChordOrScrollingShowsNoTip() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        tab.tapFollowedChord(3, exact = false)
+        tab.setFollowPosition(4)
+        settle()
+        assertEquals("C", tab.state.shown().currentChord?.name)
+        assertNull(tab.state.shown().userMessage)
+    }
+
     /** Calibrates [tab] from its first chord with noise for each, tapping Next chord 7 times, and taps Done */
     private fun TestApp.calibrateWithNoise(tab: TestTabScreen) {
         tab.tapMessageAction(UserMessage.Action.CalibrateChordFollowing)
@@ -233,6 +264,28 @@ class ChordFollowingTest {
         settle()
         close(tab)
         assertEquals(1, backend.chordFollowSessions.size)
+    }
+
+    @Test
+    fun howFollowingWentIsInTheUsageMetricsEvenSignedOut() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        microphone.hearNoise(10.0)
+        settle()
+        tab.tapFollowedChord(3)
+        tab.setFollowPosition(5)
+        microphone.hearNoise(20.0)
+        settle()
+        tab.stopListening()
+        settle()
+
+        assertEquals(1, metrics.named("tab.chord_follow.following_percent").size)
+        assertTrue(metrics.named("tab.chord_follow.dropped_noise_percent").single().value > 90.0)
+        val corrections = metrics.named("tab.chord_follow.corrections_per_minute").associate { it.attributes["kind"] to it.value }
+        assertEquals(2.0, corrections.getValue("chord_tap"), 0.2)
+        assertEquals(2.0, corrections.getValue("scroll"), 0.2)
+        assertEquals(0.0, corrections.getValue("line_tap"), 0.0)
+        assertEquals(setOf("p50", "p95"), metrics.named("tab.chord_follow.frame_ms").map { it.attributes["percentile"] }.toSet())
+        assertTrue(backend.chordFollowSessions.isEmpty())
     }
 
     @Test

@@ -72,6 +72,7 @@ fun FollowChordsScroll(
     val currentSequence by rememberUpdatedState(sequence)
     val currentOnFollowPositionSet by rememberUpdatedState(onFollowPositionSet)
     val currentOnLastVisibleChanged by rememberUpdatedState(onLastVisibleChanged)
+    val currentFollowedChord by rememberUpdatedState(currentChord)
     // the effects below outlive a composition, and pinning or unpinning chords shifts these indexes
     val currentFirstBlockItemIndex by rememberUpdatedState(firstBlockItemIndex)
     val currentStickyHeaderItemIndex by rememberUpdatedState(stickyHeaderItemIndex)
@@ -92,7 +93,17 @@ fun FollowChordsScroll(
             .filter { it.index != currentStickyHeaderItemIndex }
             .firstOrNull { it.offset + it.size > line } ?: return null
         val blockIndex = item.index - currentFirstBlockItemIndex
-        return currentSequence.events.firstOrNull { it.blockIndex >= blockIndex }?.index
+        // a block can be a whole verse, so pick its chord about as far through it as the reading line is
+        val inBlock = currentSequence.events.filter { it.blockIndex == blockIndex }
+        if (inBlock.isEmpty()) return currentSequence.events.firstOrNull { it.blockIndex >= blockIndex }?.index
+        val through = ((line - item.offset) / item.size.coerceAtLeast(1)).coerceIn(0f, 1f)
+        return inBlock[(inBlock.size * through).toInt().coerceAtMost(inBlock.size - 1)].index
+    }
+
+    fun followedChordShown(): Boolean {
+        val chord = currentFollowedChord ?: return false
+        val itemIndex = currentFirstBlockItemIndex + chord.blockIndex
+        return scrollState.layoutInfo.visibleItemsInfo.any { it.index == itemIndex && it.index != currentStickyHeaderItemIndex }
     }
 
     fun lastVisibleChord(): Int? {
@@ -124,7 +135,8 @@ fun FollowChordsScroll(
                     // let a fling finish, then give the player a moment
                     snapshotFlow { scrollState.isScrollInProgress }.first { !it }
                     delay(MANUAL_SCROLL_SETTLE_MS)
-                    chordAtReadingLine()?.let(currentOnFollowPositionSet)
+                    // with the chord being played still in view, they were only reading, not putting it right
+                    if (!followedChordShown()) chordAtReadingLine()?.let(currentOnFollowPositionSet)
                     userScrolling = false
                 }
             }

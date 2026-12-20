@@ -90,6 +90,8 @@ data class Settings(
     val chordFollowCalibration: ChordFollowCalibration = ChordFollowCalibration.DEFAULT,
     /** Whether the user asked not to be shown again which formats Import tab reads */
     val importTabFormatsDismissed: Boolean = false,
+    /** Whether the tip that a long press opens a chord's chart while following chords has been shown */
+    val chordFollowTapTipShown: Boolean = false,
 ) {
     /** Null for every chord as written */
     fun chordProfile(isPlus: Boolean): ChordProfile? =
@@ -150,6 +152,8 @@ data class Settings(
                 chordFollowCalibration = parseChordFollowCalibration(values[Preference.CHORD_FOLLOW_CALIBRATION]),
                 importTabFormatsDismissed = values[Preference.IMPORT_TAB_FORMATS_DISMISSED]?.toBooleanStrictOrNull()
                     ?: defaults.importTabFormatsDismissed,
+                chordFollowTapTipShown = values[Preference.CHORD_FOLLOW_TAP_TIP_SHOWN]?.toBooleanStrictOrNull()
+                    ?: defaults.chordFollowTapTipShown,
             )
         }
 
@@ -302,6 +306,9 @@ class SettingsRepository(private val dataAccess: DataAccess) {
 
     /** Saves [Settings.importTabFormatsDismissed] */
     suspend fun setImportTabFormatsDismissed(dismissed: Boolean) = save(Preference.IMPORT_TAB_FORMATS_DISMISSED, dismissed.toString())
+
+    /** Saves [Settings.chordFollowTapTipShown] */
+    suspend fun setChordFollowTapTipShown(shown: Boolean) = save(Preference.CHORD_FOLLOW_TAP_TIP_SHOWN, shown.toString())
 
     /** Saves [tuning] as the one its instrument's chords are shown in */
     suspend fun setChordTuning(tuning: ChordTuning) {

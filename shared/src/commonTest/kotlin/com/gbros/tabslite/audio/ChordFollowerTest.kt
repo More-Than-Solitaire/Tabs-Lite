@@ -146,6 +146,135 @@ class ChordFollowerTest {
     }
 
     @Test
+    fun followsFromTheFirstChordChangeWhileStillWorkingOutTheKey() {
+        val follower = ChordFollower(sequence(song))
+        follower.play("C", 1.0)
+        assertEquals(ChordFollowStatus.Listening, follower.state.status, "the key isn't chosen yet")
+        // the position comes from every key until one is chosen
+        assertEquals(1, follower.play("G", 2.0))
+    }
+
+    @Test
+    fun followsAKeyItHasNotChosenYetFromTheSecondChord() {
+        val follower = ChordFollower(sequence(song), capo = 0)
+        val positions = songChords.map { follower.play(it, 2.0, offset = 3) }
+        assertEquals((1 until songChords.size).toList(), positions.drop(1))
+    }
+
+    /** [song]'s verse twice */
+    private val twoVerses = "[Verse]\n{ch:C} {ch:G} {ch:Am} {ch:F}\n[Verse]\n{ch:C} {ch:G} {ch:Am} {ch:F}"
+
+    @Test
+    fun findsTheKeyAgainWhenTheCapoMoves() {
+        val follower = ChordFollower(sequence(twoVerses))
+        listOf("C", "G", "Am", "F").forEach { follower.play(it, 3.0) }
+        assertEquals(0, follower.state.keyOffset)
+        // the capo goes on the second fret for the second verse
+        val positions = listOf("C", "G", "Am", "F").map { follower.play(it, 3.0, offset = 2) }
+        assertEquals(2, follower.state.keyOffset)
+        assertEquals(7, positions.last())
+    }
+
+    @Test
+    fun anExactTapWorksOutTheKeyAgain() {
+        // calibrating found no capo, but the player has put one on the fifth fret
+        val follower = ChordFollower(sequence(song), knownKeyOffset = 0)
+        follower.seek(2, SeekPrecision.Exact)
+        follower.play("Am", 4.0, offset = 5)
+        assertEquals(5, follower.state.keyOffset)
+        assertEquals(3, follower.play("F", 2.0, offset = 5))
+    }
+
+    @Test
+    fun aRoughScrollKeepsTheKey() {
+        val follower = ChordFollower(sequence(longSong))
+        listOf("C", "G").forEach { follower.play(it, 3.0) }
+        assertEquals(0, follower.state.keyOffset)
+        // scrolled so the line's first chord is on the reading line, though they're two chords on
+        follower.seek(0, SeekPrecision.Scrolled)
+        listOf("Am", "F", "D", "A").forEach { follower.play(it, 3.0) }
+        assertEquals(0, follower.state.keyOffset)
+        assertEquals(5, follower.state.eventIndex)
+    }
+
+    @Test
+    fun aTapNearAChordFindsTheOneBesideIt() {
+        val follower = ChordFollower(sequence(song), knownKeyOffset = 0)
+        // tapped the C, but the player is on the G after it
+        follower.seek(4, SeekPrecision.Near)
+        assertEquals(5, follower.play("G", 2.0))
+        assertEquals(6, follower.play("F", 2.0))
+    }
+
+    @Test
+    fun scrollingDoesNotRestartTheKeySearch() {
+        val follower = ChordFollower(sequence(song), capo = 3)
+        follower.play("C", 2.0)
+        follower.seek(0, SeekPrecision.Scrolled)
+        follower.play("C", 1.0)
+        assertEquals(0, follower.state.keyOffset, "chosen after 3 seconds of sound, the scroll notwithstanding")
+    }
+
+    @Test
+    fun aRiffTheTabDoesNotHaveKeepsTheKeyAndThePlace() {
+        val follower = ChordFollower(sequence(song))
+        listOf("C", "G").forEach { follower.play(it, 3.0) }
+        assertEquals(0, follower.state.keyOffset)
+        // a riff on D, which isn't in the song but is in it with a capo on 2 (C) or 7 (G)
+        follower.play("D", 5.0)
+        assertEquals(0, follower.state.keyOffset, "switched key on a riff")
+        assertTrue(follower.state.eventIndex <= 2, "moved to ${follower.state.eventIndex} during the riff")
+        assertEquals(2, follower.play("Am", 3.0))
+        assertEquals(3, follower.play("F", 3.0))
+        assertEquals(0, follower.state.keyOffset)
+    }
+
+    @Test
+    fun aScrollToReadAheadDoesNotTakeThePosition() {
+        val follower = ChordFollower(sequence(longSong), knownKeyOffset = 0)
+        listOf("C", "G").forEach { follower.play(it, 2.0) }
+        // the player flicks down to look at the D and A lines, and keeps playing the first line
+        follower.seek(8, SeekPrecision.Scrolled)
+        assertEquals(1, follower.state.eventIndex)
+        assertEquals(2, follower.play("Am", 2.0))
+        assertEquals(3, follower.play("F", 2.0))
+    }
+
+    /** Picked notes: each of [pitchClasses] in turn for [noteSeconds], with the previous one still ringing */
+    private fun ChordFollower.pick(pitchClasses: List<Int>, seconds: Double, noteSeconds: Double = 0.25): List<Int> {
+        val positions = mutableListOf<Int>()
+        val end = nowMs + (seconds * 1000).toLong()
+        val start = nowMs
+        while (nowMs < end) {
+            val note = ((nowMs - start) / (noteSeconds * 1000)).toInt()
+            val chroma = DoubleArray(12) { random.nextDouble(0.0, 0.15) }
+            val current = pitchClasses[note % pitchClasses.size]
+            val previous = pitchClasses[(note + pitchClasses.size - 1) % pitchClasses.size]
+            chroma[current] += 1.0
+            chroma[previous] += 0.5
+            chroma[(current + 7) % 12] += 0.15
+            val length = sqrt(chroma.sumOf { it * it })
+            process(ChromaFrame(DoubleArray(12) { chroma[it] / length }, rms = 0.1, flux = 0.0, flatness = 0.1), nowMs)
+            positions.add(state.eventIndex)
+            nowMs += frameMs
+        }
+        return positions
+    }
+
+    @Test
+    fun followsPickedChords() {
+        // picking C's E and G alone sounds like Em, the next chord
+        val follower = ChordFollower(sequence("{ch:Am} {ch:C} {ch:Em} {ch:G}"), knownKeyOffset = 0)
+        follower.pick(listOf(9, 0, 4), 3.0)
+        assertEquals(0, follower.state.eventIndex)
+        val onC = follower.pick(listOf(0, 4, 7), 4.0)
+        assertEquals(1, onC.last())
+        assertTrue(2 !in onC, "moved on to the Em while picking the C")
+        val onEm = follower.pick(listOf(4, 7, 11), 4.0)
+        assertEquals(2, onEm.last())
+    }
+
+    @Test
     fun seekMovesThePosition() {
         val follower = ChordFollower(sequence(song))
         listOf("C", "G", "Am").forEach { follower.play(it, 2.0) }

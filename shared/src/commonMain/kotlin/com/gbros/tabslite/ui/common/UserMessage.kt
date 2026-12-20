@@ -18,6 +18,8 @@ data class UserMessage(
     val file: SavedFile? = null,
     /** What the message's button does, if it has one other than opening [file] */
     val action: Action? = null,
+    /** Whether it's shown for longer than usual, like a message with a button: a tip worth taking in */
+    val long: Boolean = false,
     /** Distinguishes otherwise-identical messages */
     val id: Long = nextId(),
 ) {
