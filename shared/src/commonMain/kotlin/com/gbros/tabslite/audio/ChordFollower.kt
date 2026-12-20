@@ -3,6 +3,7 @@ package com.gbros.tabslite.audio
 import com.gbros.tabslite.data.chord.ChordSequence
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.log2
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -69,7 +70,7 @@ data class ChordFollowState(
 class ChordFollower(
     /** The chords to follow; must not be empty */
     private val sequence: ChordSequence,
-    /** The tab's capo fret, the most likely key offset */
+    /** The tab's capo fret, the likeliest key offset after none */
     private val capo: Int = 0,
     startIndex: Int = 0,
     /** How to read the audio: the defaults, or fitted to the player */
@@ -89,11 +90,19 @@ class ChordFollower(
     /** Each chord in [sequence] once, by name */
     private val distinct = sequence.distinctChords
     /**
-     * For each event, the index in [distinct] of the first chord with its notes, which it's matched as. D/F# is heard as
-     * D, since the bass is often left out and the rest sounds the same, so moving between chords with the same index is
-     * timing, as through a repeated chord, not something heard (ANDROID-7D).
+     * For each event, the index in [distinct] of the first chord with its notes, which it's matched as: D/F# has D's notes,
+     * so only the lowest note heard ([bassOf]) tells them apart, and without one moving between them is timing (ANDROID-7D)
      */
     private val chordOf = IntArray(n) { i -> distinct.indexOfFirst { it.pitchClasses == events[i].pitchClasses } }
+
+    /** For each event, the pitch class its lowest note should be (C = 0): a slash chord's bass, else its root */
+    private val bassOf = IntArray(n) { events[it].bass ?: events[it].root }
+
+    /**
+     * For each [chordOf] index, the basses (a bit per pitch class) of the chords with those notes; more than one bit
+     * means the bass is what tells them apart
+     */
+    private val bassesOf = IntArray(distinct.size).also { masks -> for (i in 0 until n) masks[chordOf[i]] = masks[chordOf[i]] or (1 shl bassOf[i]) }
 
     /** templates[offset][distinct chord], mean removed and unit length, so a dot product with a centred frame is [ChordTemplate.match] */
     private val templates = Array(12) { offset ->
@@ -344,6 +353,8 @@ class ChordFollower(
         // fits) absorbs that, and is per frame of the usual length, so other frame rates weigh the same per second
         val weight = calibration.sharpness * (dt / DEFAULT_FRAME_SECONDS).coerceAtMost(1.0)
         likelihoods(best, weight)
+        heardBass = if (frame.lowestHz > 0) pitchClassOf(frame.lowestHz) else -1
+        wrongBassFactor = exp(-weight * BASS_GAP)
         val advance = advanceProbability(dt, onset, timeMs, secondsPerChord)
         val unit = unitSeconds?.takeIf { diagnostics.tempoSamples >= MIN_UNIT_SAMPLES }
         update(advance, unit?.let { advanceProbability(dt, onset, timeMs, it) } ?: advance, dt)
@@ -477,7 +488,7 @@ class ChordFollower(
             val offsetLikelihoods = likelihoods[offset]
             if (bestScores[offset] >= calibration.minMatch) {
                 for (i in 0 until n) {
-                    belief[i] *= offsetLikelihoods[chordOf[i]]
+                    belief[i] *= offsetLikelihoods[chordOf[i]] * bassFactor(offset, i)
                     sum += belief[i]
                 }
             } else {
@@ -563,6 +574,22 @@ class ChordFollower(
         }
         return low
     }
+
+    /**
+     * How much the lowest note heard counts against chord [i] in key [offset]: [wrongBassFactor] when it's the bass of
+     * another chord with the same notes (the D of a D, heard on a D/F#), else 1
+     */
+    private fun bassFactor(offset: Int, i: Int): Double {
+        if (heardBass < 0) return 1.0
+        val bass = ((heardBass - offset) % 12 + 12) % 12
+        val basses = bassesOf[chordOf[i]]
+        return if (bass != bassOf[i] && basses and (1 shl bass) != 0) wrongBassFactor else 1.0
+    }
+
+    /** The pitch class of the lowest note in the latest frame, C = 0, or -1 if none stood out */
+    private var heardBass = -1
+    /** [bassFactor]'s factor for this frame, weighed like the chord match */
+    private var wrongBassFactor = 1.0
 
     /** Fills [positionBelief] from the [chosen] key's positions, or from every key's while none is chosen */
     private fun fillPositionBelief(chosen: Int?) {
@@ -740,11 +767,14 @@ class ChordFollower(
         state = state.copy(status = ChordFollowStatus.Following, keyOffset = offset)
     }
 
-    /** The log prior of a key offset: highest for the one calibrating found, then the capo's, then none, then the rest */
+    /**
+     * The log prior of a key offset: highest for the one calibrating found, then none, then the capo's, then the rest.
+     * Most players play the chords as written, without the capo the tab asks for.
+     */
     private fun logPrior(offset: Int): Double {
         val prior = when (offset) {
-            ((capo % 12) + 12) % 12 -> 0.0
-            0 -> -1.0
+            0 -> 0.0
+            ((capo % 12) + 12) % 12 -> -1.0
             else -> -3.0
         }
         return if (knownOffset == null || offset == knownOffset) prior else prior - KNOWN_KEY_PRIOR
@@ -969,6 +999,14 @@ class ChordFollower(
         private const val MIN_STRUM_RATE = 1.0
         /** While strumming, the share of the usual chance of moving on that frames between strums get */
         private const val BETWEEN_STRUMS_SHARE = 0.1
+
+        /** How much a chord with the same notes but the wrong bass counts against it, as a correlation it falls short by */
+        private const val BASS_GAP = 0.05
+        /** C0, in Hz, from which [pitchClassOf] counts half steps */
+        private const val C0_HZ = 16.351597831287414
+
+        /** The pitch class (C = 0) of the note nearest [hz] */
+        internal fun pitchClassOf(hz: Double): Int = ((12 * log2(hz / C0_HZ)).roundToInt() % 12 + 12) % 12
 
         /** [values] with its mean removed, at unit length, written to [into]; null if it's flat (silence) */
         internal fun centred(values: DoubleArray, into: DoubleArray): DoubleArray? {
