@@ -126,10 +126,14 @@ data class ChordFollowSessionMetrics(
     /** How many times following didn't switch to another key it found likelier, as it explained what was heard no better */
     val keySwitchesRefused: Int = 0,
     /**
-     * Percent of the sound with a key chosen spent in a key other than the tab's capo; null if none was chosen. Nearly
-     * everyone plays as the tab says, so a high share is mostly following in the wrong key.
+     * Percent of the sound with a key chosen spent in a key neither without a capo nor with the tab's; null if none was
+     * chosen. Players nearly always play one of those, so a high share is mostly following in the wrong key.
      */
-    val offCapoPercent: Double? = null,
+    val unexpectedKeyPercent: Double? = null,
+    /** On a tab with a capo, percent of the sound with a key chosen spent in the capo's key; null without a capo or a key chosen */
+    val capoKeyPercent: Double? = null,
+    /** Percent of the sound frames with a lowest note standing out, which tells chords with the same notes (D, D/F#) apart */
+    val bassHeardPercent: Double = 0.0,
     /** Percent of the player's corrections that moved the position back, so following had run ahead; null with none */
     val correctionsBackPercent: Double? = null,
     /** Moves to the next chord held back because it sounded less like what was heard than the chord being played, per chord change; null with no changes */
@@ -160,6 +164,8 @@ class ChordFollowSessionRecorder(
     private val uses = IntArray(FrameUse.entries.size)
     /** How many sound frames were heard */
     private var soundFrames = 0
+    /** Of [soundFrames], those with a lowest note standing out */
+    private var bassFrames = 0
     /** As in [ChordFollowSessionReport.durationSeconds] */
     private var durationSeconds = 0.0
     /** As in [ChordFollowSessionReport.soundSeconds] */
@@ -178,8 +184,10 @@ class ChordFollowSessionRecorder(
     private var soundStrugglingSeconds = 0.0
     /** Seconds of sound with a key offset chosen */
     private var keyedSoundSeconds = 0.0
-    /** Of [keyedSoundSeconds], those in a key offset other than the tab's capo */
-    private var offCapoSoundSeconds = 0.0
+    /** Of [keyedSoundSeconds], those in a key offset neither 0 nor the tab's capo */
+    private var unexpectedKeySoundSeconds = 0.0
+    /** Of [keyedSoundSeconds], those in the tab's capo's key offset, when that isn't 0 */
+    private var capoKeySoundSeconds = 0.0
     /** As in [ChordFollowSessionReport.struggled] */
     private var struggled = false
     /** As in [ChordFollowSessionReport.chordChanges] */
@@ -245,6 +253,7 @@ class ChordFollowSessionRecorder(
         // level, so sound is judged by level alone, or droppedSilent would always be 0
         if (frame.rms >= ChordFollowCalibrator.QUIETEST_RMS) {
             soundFrames++
+            if (frame.lowestHz > 0) bassFrames++
             uses[use.ordinal]++
             soundSeconds += dt
             // the shares are of the sound heard, so silence (stopping to talk, say) mustn't count as following (it
@@ -253,7 +262,12 @@ class ChordFollowSessionRecorder(
             if (state.struggling) soundStrugglingSeconds += dt
             state.keyOffset?.let { key ->
                 keyedSoundSeconds += dt
-                if (key != ((capo % 12) + 12) % 12) offCapoSoundSeconds += dt
+                val capoKey = ((capo % 12) + 12) % 12
+                when (key) {
+                    0 -> {}
+                    capoKey -> capoKeySoundSeconds += dt
+                    else -> unexpectedKeySoundSeconds += dt
+                }
             }
             if (tracing && !frame.isSilent) pitchRange.add(frame)
         }
@@ -362,8 +376,11 @@ class ChordFollowSessionRecorder(
                 ?.let { ChordFollowCalibrator.round1(it.pausedTempoSamples * 100.0 / tempoSamples) },
             switchesCountedAcrossSeek = diagnostics?.switchesCountedAcrossSeek ?: 0,
             keySwitchesRefused = diagnostics?.keySwitchesRefused ?: 0,
-            offCapoPercent = keyedSoundSeconds.takeIf { it > 0 }
-                ?.let { ChordFollowCalibrator.round1(offCapoSoundSeconds / it * 100) },
+            unexpectedKeyPercent = keyedSoundSeconds.takeIf { it > 0 }
+                ?.let { ChordFollowCalibrator.round1(unexpectedKeySoundSeconds / it * 100) },
+            bassHeardPercent = ChordFollowCalibrator.round1(ChordFollowCalibrator.share(bassFrames, soundFrames) * 100),
+            capoKeyPercent = keyedSoundSeconds.takeIf { it > 0 && capo % 12 != 0 }
+                ?.let { ChordFollowCalibrator.round1(capoKeySoundSeconds / it * 100) },
             correctionsBackPercent = corrections.takeIf { it.isNotEmpty() }
                 ?.let { list -> ChordFollowCalibrator.round1(list.count { it.to < it.from } * 100.0 / list.size) },
             heldMovesPerChange = diagnostics?.takeIf { changes > 0 }

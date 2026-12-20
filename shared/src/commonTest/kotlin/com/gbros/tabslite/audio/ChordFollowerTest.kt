@@ -24,7 +24,7 @@ class ChordFollowerTest {
         ChordSequence.from(TabContent(content).contentBlocks)
 
     /** Roughly what the microphone hears for [chord] moved up [offset] half steps: its notes, a bit of the fifth above each, and noise */
-    private fun heard(chord: String, offset: Int = 0): ChromaFrame {
+    private fun heard(chord: String, offset: Int = 0, bassHz: Double = 0.0): ChromaFrame {
         val voicing = PianoChord.voicings(chord)!!.first { it.inversion == 0 }
         val chroma = DoubleArray(12) { random.nextDouble(0.0, 0.25) }
         for (key in voicing.allKeys) {
@@ -33,7 +33,7 @@ class ChordFollowerTest {
             chroma[(pitchClass + 7) % 12] += 0.15
         }
         val length = sqrt(chroma.sumOf { it * it })
-        return ChromaFrame(DoubleArray(12) { chroma[it] / length }, rms = 0.1, flux = 0.0, flatness = 0.05)
+        return ChromaFrame(DoubleArray(12) { chroma[it] / length }, rms = 0.1, flux = 0.0, flatness = 0.05, lowestHz = bassHz)
     }
 
     /** A frame with no sound */
@@ -136,6 +136,27 @@ class ChordFollowerTest {
         val positions = songChords.map { follower.play(it, 2.0, offset = 2) }
         assertEquals(2, follower.state.keyOffset)
         assertEquals((2 until songChords.size).toList(), positions.drop(2))
+    }
+
+    @Test
+    fun followsChordsPlayedWithoutTheTabsCapo() {
+        // most players play the chords as written, without the capo the tab asks for
+        val follower = ChordFollower(sequence(song), capo = 2)
+        val positions = songChords.map { follower.play(it, 2.0) }
+        assertEquals(0, follower.state.keyOffset)
+        assertEquals((1 until songChords.size).toList(), positions.drop(1))
+    }
+
+    @Test
+    fun takesNoCapoOverTheTabsWhenTheChordsFitBoth() {
+        // with the capo on 7 the tab's F C G D sound as C G D A, which is also the tab's C G D A played without it
+        val follower = ChordFollower(sequence("{ch:F} {ch:C} {ch:G} {ch:D} {ch:A} {ch:E}"), capo = 7)
+        // following starts from the chord on the reading line
+        follower.seek(1, SeekPrecision.Scrolled)
+        // the chords fit both keys equally, so after 10 s of sound the likelier is chosen
+        listOf("C", "G", "D", "A").forEach { follower.play(it, 3.0) }
+        assertEquals(0, follower.state.keyOffset)
+        assertEquals(4, follower.state.eventIndex)
     }
 
     @Test
@@ -482,37 +503,22 @@ class ChordFollowerTest {
         assertEquals(before + 1, follower.diagnostics.tempoSamples)
     }
 
-    /** Like [heard], but strummed loosely in a noisy room, a strum every half second: each note is missed in a frame now and then */
-    private fun heardLoosely(chord: String): ChromaFrame {
-        val strum = nowMs % 500 < frameMs
-        val voicing = PianoChord.voicings(chord)!!.first { it.inversion == 0 }
-        val chroma = DoubleArray(12) { random.nextDouble(0.0, 0.5) }
-        for (key in voicing.allKeys) {
-            if (random.nextDouble() < 0.35) continue
-            chroma[key % 12] += 1.0
-            chroma[(key + 7) % 12] += 0.25
-        }
-        val length = sqrt(chroma.sumOf { it * it })
-        return ChromaFrame(DoubleArray(12) { chroma[it] / length }, rms = 0.1, flux = if (strum) 0.3 else 0.01, flatness = 0.1)
-    }
-
     @Test
-    fun staysOnAHeldChordWhenTheTempoSaysToMoveOn() {
-        val content = "{ch:C} {ch:G} {ch:Am} {ch:F} {ch:Am} {ch:C} {ch:F} {ch:Am} {ch:F} {ch:C}"
+    fun staysOnAChordWhileItsBassSaysItIsNotTheSlashChordAfterIt() {
+        // the player holds a D; the tab's next chord, D/F#, has the same notes, and only its F# bass tells it apart (ANDROID-7D)
+        val content = "{ch:C} {ch:G} {ch:Am} {ch:D} {ch:D/F#} {ch:G} {ch:C}"
         val follower = ChordFollower(sequence(content), knownKeyOffset = 0)
-        listOf("C", "G", "Am").forEach { chord -> follower.hear(0.8) { heardLoosely(chord) } }
-        // the F (index 3) is held far longer than the chords so far; the Am after it shares two of its notes (ANDROID-7D)
-        val moved = mutableListOf<Int>()
-        repeat(40) {
-            follower.hear(0.25) { heardLoosely("F") }
-            moved.add(follower.state.eventIndex)
-        }
-        assertTrue(moved.all { it == 3 }, "moved on while the F was held: $moved")
+        listOf("C", "G", "Am").forEach { follower.play(it, 1.0) }
+        val onD = (1..16).map { follower.hear(0.25) { heard("D", bassHz = 146.8) }; follower.state.eventIndex }
+        assertTrue(onD.all { it == 3 }, "moved on while the D was held: $onD")
+        follower.hear(1.0) { heard("D", bassHz = 92.5) }
+        assertEquals(4, follower.state.eventIndex, "didn't hear the F# bass of the D/F#")
+        assertEquals(5, follower.play("G", 1.0))
     }
 
     @Test
-    fun movesFromAChordToItsSlashChordWithTheTempo() {
-        // D/F# has D's notes, so it sounds the same: moving on to it is timing, as through a repeated chord (ANDROID-7D)
+    fun movesFromAChordToItsSlashChordWithTheTempoWithNoBassHeard() {
+        // D/F# has D's notes, so with no lowest note standing out, moving on to it is timing, as through a repeated chord
         val content = "{ch:C} {ch:G} {ch:Am} {ch:F} {ch:D} {ch:D/F#} {ch:G}"
         val follower = ChordFollower(sequence(content), knownKeyOffset = 0)
         listOf("C", "G", "Am", "F").forEach { follower.play(it, 1.5) }

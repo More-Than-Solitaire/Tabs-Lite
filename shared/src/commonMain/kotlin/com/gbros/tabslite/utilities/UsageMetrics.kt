@@ -236,7 +236,9 @@ object UsageMetrics {
         metrics.smoothResetsPerChange?.let { distribution("tab.chord_follow.smooth_resets_per_change", it, null, null, attributes) }
         metrics.pausedTempoPercent?.let { percent("paused_tempo_percent", it) }
         distribution("tab.chord_follow.key_switches_refused", metrics.keySwitchesRefused.toDouble(), null, null, attributes)
-        metrics.offCapoPercent?.let { percent("off_capo_percent", it) }
+        metrics.unexpectedKeyPercent?.let { percent("unexpected_key_percent", it) }
+        metrics.capoKeyPercent?.let { percent("capo_key_percent", it) }
+        percent("bass_heard_percent", metrics.bassHeardPercent)
         metrics.correctionsBackPercent?.let { percent("corrections_back_percent", it) }
         metrics.heldMovesPerChange?.let { distribution("tab.chord_follow.held_moves_per_change", it, null, null, attributes) }
         metrics.tapGraceTimeoutPercent?.let { percent("tap_grace_timeout_percent", it) }

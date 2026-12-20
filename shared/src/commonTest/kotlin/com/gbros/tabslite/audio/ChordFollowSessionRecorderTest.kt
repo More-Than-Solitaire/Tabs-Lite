@@ -106,13 +106,33 @@ class ChordFollowSessionRecorderTest {
     }
 
     @Test
-    fun measuresTimeInAKeyOtherThanTheCapo() {
+    fun measuresTimeWithTheCapoWithoutItAndInAnotherKey() {
         // the tab's capo is on 2
         val recorder = recorder()
         var t = recorder.play(5.0, listening(0))
-        t = recorder.play(15.0, following(1), startMs = t)
+        t = recorder.play(10.0, following(1).copy(keyOffset = 0), startMs = t)
+        t = recorder.play(5.0, following(1), startMs = t)
         recorder.play(5.0, following(1).copy(keyOffset = 7), startMs = t)
-        assertEquals(25.0, assertNotNull(recorder.metrics()).offCapoPercent!!, 0.5)
+        val metrics = assertNotNull(recorder.metrics())
+        assertEquals(25.0, metrics.unexpectedKeyPercent!!, 0.5)
+        assertEquals(25.0, metrics.capoKeyPercent!!, 0.5)
+    }
+
+    @Test
+    fun measuresHowOftenABassNoteStandsOut() {
+        val recorder = recorder()
+        val t = recorder.play(15.0, following(0))
+        recorder.play(5.0, following(0), frame = ChromaFrame(DoubleArray(12) { if (it == 0) 1.0 else 0.0 }, rms = 0.05, flux = 0.0, flatness = 0.1), startMs = t)
+        assertEquals(75.0, assertNotNull(recorder.metrics()).bassHeardPercent, 0.5)
+    }
+
+    @Test
+    fun hasNoCapoShareForATabWithoutACapo() {
+        val recorder = ChordFollowSessionRecorder(sequence, capo = 0, calibration = ChordFollowCalibration.DEFAULT, keyFromCalibration = false)
+        recorder.play(20.0, following(0).copy(keyOffset = 0))
+        val metrics = assertNotNull(recorder.metrics())
+        assertNull(metrics.capoKeyPercent)
+        assertEquals(0.0, metrics.unexpectedKeyPercent)
     }
 
     @Test
