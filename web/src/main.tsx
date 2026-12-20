@@ -38,7 +38,7 @@ import { AppBanner } from './views/components/AppBanner';
 import { ErrorBoundary } from './views/components/ErrorBoundary';
 import { OfflineBanner } from './views/components/OfflineBanner';
 import { PLAY_STORE_URL } from './views/links';
-import { createUrl, inviteParam, parsePlaylistContext, transposeParam } from './views/routes';
+import { createUrl, inviteParam, parsePlaylistContext, searchKinds, transposeParam } from './views/routes';
 
 function App({ url }: { url: URL }) {
   const path = url.pathname;
@@ -87,7 +87,7 @@ function App({ url }: { url: URL }) {
   if (/^\/search\/?$/.test(path))
     return (
       <ProOnly>
-        <SearchPage query={url.searchParams.get('q') ?? ''} />
+        <SearchPage query={url.searchParams.get('q') ?? ''} kinds={searchKinds(url)} />
       </ProOnly>
     );
   if (/^\/about\/?$/.test(path)) return <AboutPage />;

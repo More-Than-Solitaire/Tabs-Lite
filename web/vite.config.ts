@@ -41,6 +41,8 @@ const uploadSourceMaps = !!process.env.SENTRY_AUTH_TOKEN;
 
 export default defineConfig({
   build: { sourcemap: uploadSourceMaps ? 'hidden' : false },
+  // Hosting serves the search API at /api on the site's own origin; `npm run dev` borrows production's
+  server: { proxy: { '/api': { target: 'https://tabslite.com', changeOrigin: true } } },
   plugins: [
     preact(),
     serviceWorker(),

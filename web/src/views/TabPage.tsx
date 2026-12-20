@@ -36,6 +36,7 @@ import { tabOpenContext } from '../usage';
 import { displayOrder, FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist, type Playlist } from '../model/playlists';
 import { useAccount, whenAccountReady } from '../account/account';
 import { artistUrl } from '../data/songs';
+import { recordSongView } from '../data/search';
 import { updateLibrary, useLibrary } from '../store/library';
 import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
@@ -85,6 +86,8 @@ export function TabPage({
   // the first load is the tab being opened; later ones (signing in or out) aren't
   const opening = useMemo(() => tabOpenContext(tabId, context?.playlistId ?? null), [tabId]);
   const openReported = useRef(false);
+  /** Whether this opening has counted toward its song's views, so loading again after signing in doesn't */
+  const viewRecorded = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -105,6 +108,11 @@ export function TabPage({
         loaded(tab ? 'success' : 'unavailable');
         if (cancelled) return;
         if (secret && tab) dropInvite();
+        // Popular counts public songs only: a private tab's song may itself be private
+        if (tab?.songId && !viewRecorded.current && !RESTRICTED_STATUSES.includes(tab.status)) {
+          viewRecorded.current = true;
+          recordSongView(tab.songId);
+        }
         setState(tab ? { kind: 'loaded', tab } : secret ? { kind: 'invite', secret } : { kind: 'notFound' });
       })
       .catch((e: unknown) => {

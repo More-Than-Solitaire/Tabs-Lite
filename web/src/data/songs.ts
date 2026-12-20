@@ -71,8 +71,9 @@ export async function fetchPopularSongs(count = 20): Promise<Song[]> {
 }
 
 /**
- * Finds songs by name or artist. Firestore has no full-text search, so this runs a handful of small
- * exact and prefix queries in the spellings names are stored in, then merges and ranks them.
+ * Finds songs by name or artist, for the create page's song picker (which needs songs without
+ * versions too, which `/api/v1/search` leaves out). Runs a handful of small exact and prefix
+ * queries in the spellings names are stored in, then merges and ranks them.
  */
 export async function searchSongs(text: string): Promise<Song[]> {
   const queries: Query[] = [];
