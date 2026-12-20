@@ -26,7 +26,7 @@ scripts/check-foss-deps.sh
 
 ## Cutting a release
 
-1. In a PR, bump `versionCode` and `versionName` in `app/build.gradle.kts` (`versionCode` is the version with the dots removed and a trailing zero: 5.0.0 is 5000). Add release notes at `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, used for the GitHub Release body and Play's "What's new" (500 characters at most). Merge the PR.
+1. In a PR, bump `versionCode` and `versionName` in `app/build.gradle.kts` (`versionCode` is the version with the dots removed and a trailing zero: 5.0.0 is 5000). Add release notes at `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, used for the GitHub Release body and Play's "What's new" (500 characters at most). This PR changes no code, so it doesn't need the CI checks run locally first; open it and let PR CI check it. Merge the PR.
 2. Tag the merge commit and push the tag. The tag must equal `v` + `versionName`, or the workflow fails.
    ```
    git checkout master && git pull
