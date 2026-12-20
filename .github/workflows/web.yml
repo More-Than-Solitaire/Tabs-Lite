@@ -189,5 +189,5 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
-      # Hosting only. Firestore rules and indexes are deployed by hand (see web/PLAN.md).
+      # Hosting only. Firestore rules and indexes are deployed by hand.
       - run: npx -y firebase-tools@${FIREBASE_TOOLS_VERSION} deploy --only hosting --project tabslite --non-interactive
