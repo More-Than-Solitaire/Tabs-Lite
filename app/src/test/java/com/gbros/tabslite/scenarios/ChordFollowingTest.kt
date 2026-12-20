@@ -10,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,6 +22,10 @@ class ChordFollowingTest {
     /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
+
+    /** Chord following is a beta for signed-in users */
+    @Before
+    fun signInToFollowChords() = app.signIn("player")
 
     /** Tab content with four chords, enough for autoscroll to follow. */
     private val chordTab = "[Verse]\n[tab]{ch:C}Hey there {ch:G}Delilah[/tab]\n[tab]{ch:Am}What's it {ch:F}like[/tab]"
@@ -193,7 +198,6 @@ class ChordFollowingTest {
 
     @Test
     fun eachCalibrationIsUploadedWhenSignedIn() = app.scenario {
-        signIn("player")
         val tab = followChordsIn(longChordTab)
         calibrateWithNoise(tab)
         calibrateWithNoise(tab)
@@ -201,16 +205,25 @@ class ChordFollowingTest {
     }
 
     @Test
-    fun calibrationsAreNotUploadedWhenSignedOut() = app.scenario {
-        val tab = followChordsIn(longChordTab)
-        calibrateWithNoise(tab)
-        assertNull(tab.state.shown().calibration)
-        assertTrue(backend.chordFollowCalibrations.isEmpty())
+    fun signedOutPlayersCantFollowChords() = app.scenario {
+        newAdvancedSettings().chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        settle()
+        signIn(null)
+
+        val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
+        assertEquals(false, tab.state.shown().autoscroll.canFollowChords)
+        assertEquals(AutoscrollMode.Timed, tab.state.shown().autoscroll.mode)
+        val settings = newAdvancedSettings()
+        assertEquals(false, settings.state.shown().signedIn)
+        assertEquals(AutoscrollMode.Timed, settings.state.shown().autoscrollMode)
+
+        // the choice was kept, so it's back on signing in again
+        signIn("player")
+        assertEquals(AutoscrollMode.FollowChords, tab.state.shown().autoscroll.mode)
     }
 
     @Test
     fun finishingACalibrationUploadsWhatItFound() = app.scenario {
-        signIn("player")
         val tab = followChordsIn(longChordTab)
         tab.tapMessageAction(UserMessage.Action.CalibrateChordFollowing)
         settle()
@@ -236,7 +249,6 @@ class ChordFollowingTest {
 
     @Test
     fun howFollowingWentIsUploadedWhenItStopsWhileSignedIn() = app.scenario {
-        signIn("player")
         val tab = followChordsIn(longChordTab)
         microphone.hearNoise(40.0)
         settle()
@@ -258,7 +270,6 @@ class ChordFollowingTest {
 
     @Test
     fun closingTheTabUploadsHowFollowingWent() = app.scenario {
-        signIn("player")
         val tab = followChordsIn(longChordTab)
         microphone.hearNoise(40.0)
         settle()
@@ -267,7 +278,7 @@ class ChordFollowingTest {
     }
 
     @Test
-    fun howFollowingWentIsInTheUsageMetricsEvenSignedOut() = app.scenario {
+    fun howFollowingWentIsInTheUsageMetrics() = app.scenario {
         val tab = followChordsIn(longChordTab)
         microphone.hearNoise(10.0)
         settle()
@@ -285,22 +296,10 @@ class ChordFollowingTest {
         assertEquals(2.0, corrections.getValue("scroll"), 0.2)
         assertEquals(0.0, corrections.getValue("line_tap"), 0.0)
         assertEquals(setOf("p50", "p95"), metrics.named("tab.chord_follow.frame_ms").map { it.attributes["percentile"] }.toSet())
-        assertTrue(backend.chordFollowSessions.isEmpty())
-    }
-
-    @Test
-    fun followingIsNotReportedWhenSignedOut() = app.scenario {
-        val tab = followChordsIn(longChordTab)
-        microphone.hearNoise(40.0)
-        settle()
-        tab.stopListening()
-        settle()
-        assertTrue(backend.chordFollowSessions.isEmpty())
     }
 
     @Test
     fun followingForUnderHalfAMinuteIsNotReported() = app.scenario {
-        signIn("player")
         val tab = followChordsIn(longChordTab)
         microphone.hearNoise(20.0)
         settle()
@@ -311,7 +310,6 @@ class ChordFollowingTest {
 
     @Test
     fun thePlayersCorrectionsAreReported() = app.scenario {
-        signIn("player")
         val tab = followChordsIn(longChordTab)
         microphone.hearNoise(10.0)
         settle()
@@ -328,7 +326,6 @@ class ChordFollowingTest {
 
     @Test
     fun startingToCalibrateEndsTheSessionReport() = app.scenario {
-        signIn("player")
         val tab = followChordsIn(longChordTab)
         microphone.hearNoise(40.0)
         settle()

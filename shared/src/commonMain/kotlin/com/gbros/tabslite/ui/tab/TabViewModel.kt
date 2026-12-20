@@ -173,7 +173,7 @@ data class AutoscrollUiState(
 
     /** Always [AutoscrollMode.Timed] when [canFollowChords] is false or the microphone isn't available */
     val mode: AutoscrollMode = AutoscrollMode.Timed,
-    /** Whether chord following can be picked: the screen can listen and the tab has enough chords */
+    /** Whether chord following (a beta for signed-in users) can be picked: signed in, the screen can listen and the tab has enough chords */
     val canFollowChords: Boolean = false,
 
     /** Null when not following */
@@ -911,8 +911,11 @@ class TabViewModel(
         .flowOn(ioDispatcher) // parses every chord in the tab
         .stateIn(viewModelScope, SharingStarted.Eagerly, ChordSequence.EMPTY)
 
-    /** Whether chord following can be offered: the screen can listen and the tab has [MIN_CHORDS_TO_FOLLOW] chords or more */
-    private val canFollowChords: Flow<Boolean> = chordSequence.map { audioInput != null && it.events.size >= MIN_CHORDS_TO_FOLLOW }.distinctUntilChanged()
+    /** Whether chord following can be offered: signed in, the screen can listen and the tab has [MIN_CHORDS_TO_FOLLOW] chords or more */
+    // a beta for signed-in users, since only they can send the session reports (chordFollowSessions) it's being improved from
+    private val canFollowChords: Flow<Boolean> = combine(chordSequence, account.signedInUid) { sequence, uid ->
+        audioInput != null && uid != null && sequence.events.size >= MIN_CHORDS_TO_FOLLOW
+    }.distinctUntilChanged()
 
     /** The autoscroll mode in effect: chord following only when it's chosen, possible and the microphone hasn't failed */
     private val autoscrollMode: StateFlow<AutoscrollMode> = combine(

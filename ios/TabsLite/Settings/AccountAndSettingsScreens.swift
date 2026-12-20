@@ -16,12 +16,19 @@ struct AdvancedSettingsScreen: View {
                 Picker(L.s("theme_selection_title"), selection: Binding(get: { state.appTheme }, set: { viewModel.setAppTheme(theme: $0) })) {
                     ForEach(ThemeSelection.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
-                Picker(selection: Binding(get: { state.autoscrollMode }, set: { viewModel.setAutoscrollMode(mode: $0) })) {
-                    ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
-                } label: {
-                    VStack(alignment: .leading) {
-                        Text(L.s("autoscroll_mode_selection_title"))
-                        Text(state.autoscrollMode.detail).font(.caption).foregroundStyle(.secondary)
+                // chord following is a beta for signed-in users, so the picker is locked until sign-in
+                if state.showSmartScroll {
+                    Picker(selection: Binding(get: { state.autoscrollMode }, set: { viewModel.setAutoscrollMode(mode: $0) })) {
+                        ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
+                    } label: {
+                        VStack(alignment: .leading) {
+                            HStack { Text(L.s("autoscroll_mode_selection_title")); BetaBadge() }
+                            Text(L.s("smart_scroll_description")).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .disabled(!state.signedIn)
+                    if !state.signedIn {
+                        Button(L.s("smart_scroll_sign_in")) { router.push(.account) }
                     }
                 }
             }

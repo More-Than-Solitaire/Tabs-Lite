@@ -148,6 +148,21 @@ struct ProBadge: View {
     }
 }
 
+/// Marks a feature that's still in progress (`BetaBadge.kt`): "Beta", outlined like a locked [ProBadge]
+struct BetaBadge: View {
+    var body: some View {
+        Text(L.s("beta_badge"))
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .foregroundStyle(.secondary)
+            .background { Capsule().strokeBorder(.quaternary, lineWidth: 1) }
+            .fixedSize()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L.s("beta_badge_description"))
+    }
+}
+
 /// The lock beside a tuner option that needs Tabs Lite Pro (the tuner uses a lock rather than the badge, as
 /// on Android)
 struct ProLock: View {

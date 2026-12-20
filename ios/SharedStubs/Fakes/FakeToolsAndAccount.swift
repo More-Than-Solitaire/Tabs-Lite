@@ -135,6 +135,7 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
         state.autoscrollHideSystemBars = store.settings.autoscrollHideSystemBars
         state.pageTurnerMode = store.isPlus ? store.settings.pageTurnerMode : .off
         state.isPlus = store.isPlus
+        state.signedIn = store.isSignedIn
         state.proAvailable = store.accountsAvailable
         state.chordNotation = store.settings.chordNotation
         state.fillDerivedValues()
@@ -142,7 +143,7 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
     }
 
     public func setAppTheme(theme: ThemeSelection) { store.settings.appTheme = theme }
-    public func setAutoscrollMode(mode: AutoscrollMode) { store.settings.autoscrollMode = mode }
+    public func setAutoscrollMode(mode: AutoscrollMode) { if store.isSignedIn { store.settings.autoscrollMode = mode } }
     public func setAutoscrollButtonOpacity(opacity: Double) { store.settings.autoscrollButtonOpacity = min(max(opacity, 0), 1) }
     public func setAutoscrollHideSystemBars(hide: Bool) { store.settings.autoscrollHideSystemBars = hide }
     public func setPageTurnerMode(mode: PageTurnerMode) { if store.isPlus { store.settings.pageTurnerMode = mode } }
