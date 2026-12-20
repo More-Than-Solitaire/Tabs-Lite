@@ -82,11 +82,12 @@ fun TabContentBlockView(
     highlightedChordOffset: Int? = null,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
     onTextTap: ((charOffset: Int) -> Unit)? = null,
+    onChordTap: ((charOffset: Int) -> Unit)? = null,
     textMeasurer: TextMeasurer = rememberTabTextMeasurer(),
     onChordClick: (chord: String) -> Unit
 ) = CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     // as wide as there is room for, so every block starts at the left there too
-    BlockView(modifier.fillMaxWidth(), block, fontSizeSp, fontStyle, notation, highlightedChordOffset, onHighlightedChordPositioned, onTextTap, textMeasurer, onChordClick)
+    BlockView(modifier.fillMaxWidth(), block, fontSizeSp, fontStyle, notation, highlightedChordOffset, onHighlightedChordPositioned, onTextTap, onChordTap, textMeasurer, onChordClick)
 }
 
 /** [TabContentBlockView]'s content: a [MonospaceBlockView], or text that wraps with its chords. */
@@ -100,6 +101,7 @@ private fun BlockView(
     highlightedChordOffset: Int?,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit,
     onTextTap: ((charOffset: Int) -> Unit)?,
+    onChordTap: ((charOffset: Int) -> Unit)?,
     textMeasurer: TextMeasurer,
     onChordClick: (chord: String) -> Unit
 ) {
@@ -112,6 +114,7 @@ private fun BlockView(
             highlightedChordOffset = highlightedChordOffset,
             onHighlightedChordPositioned = onHighlightedChordPositioned,
             onTextTap = onTextTap,
+            onChordTap = onChordTap,
             textMeasurer = textMeasurer,
             onChordClick = onChordClick
         )
@@ -145,6 +148,7 @@ private fun BlockView(
             highlightedChordOffset = highlightedChordOffset,
             onHighlightedChordPositioned = onHighlightedChordPositioned,
             onTextTap = onTextTap,
+            onChordTap = onChordTap,
             textMeasurer = textMeasurer,
             onChordClick = onChordClick
         )
@@ -164,6 +168,7 @@ private fun MonospaceBlockView(
     highlightedChordOffset: Int? = null,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
     onTextTap: ((charOffset: Int) -> Unit)? = null,
+    onChordTap: ((charOffset: Int) -> Unit)? = null,
     textMeasurer: TextMeasurer,
     onChordClick: (chord: String) -> Unit
 ) {
@@ -220,6 +225,7 @@ private fun MonospaceBlockView(
                     highlightedChordOffset = highlightedChordOffset,
                     onHighlightedChordPositioned = onHighlightedChordPositioned,
                     onTextTap = onTextTap,
+                    onChordTap = onChordTap,
                     textMeasurer = textMeasurer,
                     onChordClick = onChordClick
                 )
@@ -242,12 +248,14 @@ private fun ChordAnnotatedText(
     highlightedChordOffset: Int? = null,
     onHighlightedChordPositioned: (yInWindow: Float) -> Unit = {},
     onTextTap: ((charOffset: Int) -> Unit)? = null,
+    onChordTap: ((charOffset: Int) -> Unit)? = null,
     textMeasurer: TextMeasurer,
     onChordClick: (chord: String) -> Unit
 ) {
     val textLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
     val currentOnTextTap by rememberUpdatedState(onTextTap)
     val currentOnChordClick by rememberUpdatedState(onChordClick)
+    val currentOnChordTap by rememberUpdatedState(onChordTap)
     val density = LocalDensity.current
     val chordAnnotations = content.chords
     val chordNames = remember(chordAnnotations, chordFontFamily, chordFontSizeSp, notation, density, textMeasurer) {
@@ -284,8 +292,10 @@ private fun ChordAnnotatedText(
                     highlighted = highlighted,
                     // report where the chord being played is, so the tab can scroll to keep it in view
                     modifier = if (highlighted) Modifier.onGloballyPositioned { onHighlightedChordPositioned(it.positionInWindow().y) } else Modifier,
+                    // while following chords, a tap follows from the chord, so its chart moves to a long press
+                    onLongClick = if (onChordTap != null) { { currentOnChordClick(chord) } } else null,
                 ) {
-                    currentOnChordClick(chord)
+                    currentOnChordTap?.invoke(annotation.start) ?: currentOnChordClick(chord)
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.gbros.tabslite.testing
 
+import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.PageTurnerMode
@@ -779,6 +780,12 @@ class TestTabScreen internal constructor(
      * Tell chord following which chord the player is at, as the screen does after scrolling by hand
      */
     fun setFollowPosition(eventIndex: Int) = viewModel.onFollowPositionSet(eventIndex)
+
+    /**
+     * Tap the chord at [eventIndex] while following chords, or the line near it if not [exact], as the tab does
+     */
+    fun tapFollowedChord(eventIndex: Int, exact: Boolean = true) =
+        viewModel.onFollowPositionTapped(eventIndex, if (exact) SeekPrecision.Exact else SeekPrecision.Near)
 
     /**
      * Dismiss the message the screen is showing, as the snackbar does once it's gone

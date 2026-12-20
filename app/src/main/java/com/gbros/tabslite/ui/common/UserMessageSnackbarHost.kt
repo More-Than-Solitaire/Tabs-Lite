@@ -62,7 +62,7 @@ fun UserMessageSnackbarHost(
             val result = snackbarHostState.showSnackbar(
                 message = text,
                 actionLabel = actionLabel,
-                duration = if (actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                duration = if (actionLabel != null || message.long) SnackbarDuration.Long else SnackbarDuration.Short,
                 // can be closed before it times out, e.g. an error that the microphone couldn't be used, or one
                 // over a button such as the tab's autoscroll button
                 withDismissAction = true,

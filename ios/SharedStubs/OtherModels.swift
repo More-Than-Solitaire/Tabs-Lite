@@ -233,6 +233,7 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageChordFollowMicrophoneError = "message_chord_follow_microphone_error"
     case messageChordFollowNeedsMicrophone = "message_chord_follow_needs_microphone"
     case messageChordFollowStruggling = "message_chord_follow_struggling"
+    case messageChordFollowTapTip = "message_chord_follow_tap_tip"
     case messageChordLoadFailed = "message_chord_load_failed"
     case messageErrorCreatingSong = "message_error_creating_song"
     case messageExportFailed = "message_export_failed"

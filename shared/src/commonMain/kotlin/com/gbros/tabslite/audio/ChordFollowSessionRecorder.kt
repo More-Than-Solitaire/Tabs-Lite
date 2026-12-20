@@ -81,6 +81,43 @@ data class ChordFollowSessionReport(
 }
 
 /**
+ * How well one stretch of chord following went, as anonymous numbers for usage metrics: shares are percentages of the
+ * seconds of sound heard, and nothing identifies the tab or the user.
+ */
+data class ChordFollowSessionMetrics(
+    /** Seconds of sound heard */
+    val soundSeconds: Double,
+    /** Seconds of sound until a key offset was first chosen, or null if none was */
+    val keyFoundSeconds: Double?,
+    /** How many times following switched from one key offset to another */
+    val keySwitches: Int,
+    /** Percent of the sound heard while working out the key */
+    val listeningPercent: Double,
+    /** Percent of the sound heard while following */
+    val followingPercent: Double,
+    /** Percent of the sound heard while lost */
+    val lostPercent: Double,
+    /** Percent of the sound heard while struggling (offered to calibrate) */
+    val strugglingPercent: Double,
+    /** Percent of the sound frames dropped as noise */
+    val droppedNoisePercent: Double,
+    /** Percent of the sound frames dropped as matching none of the song's chords */
+    val droppedNoMatchPercent: Double,
+    /** For each [SeekPrecision], how many times a minute of sound the player put the position right that way */
+    val correctionsPerMinute: Map<SeekPrecision, Double>,
+    /** The median time following took to place a frame, in ms */
+    val frameMsMedian: Double,
+    /** The 95th percentile of the time following took to place a frame, in ms */
+    val frameMs95: Double,
+    /** How many chords the tab has, repeats included */
+    val tabChords: Int,
+    /** Whether following used a calibration fitted to the player */
+    val calibrated: Boolean,
+    /** Whether the key offset was known from calibrating on this tab */
+    val keyFromCalibration: Boolean,
+)
+
+/**
  * Builds a [ChordFollowSessionReport] while following runs, without keeping the audio. [add] is called from the
  * thread listening and the rest from any one other; call [report] only once [add] has stopped.
  */
@@ -122,6 +159,14 @@ class ChordFollowSessionRecorder(
     private val pitchRange = PitchRangeAccumulator()
     /** When the first frame was heard, or null before it */
     private var firstTimeMs: Long? = null
+    /** As in [ChordFollowSessionMetrics.keySwitches] */
+    private var keySwitches = 0
+    /** How long following took to place each frame, in ms, for the first [MAX_TIMED_FRAMES] */
+    private val frameMs = DoubleArray(MAX_TIMED_FRAMES)
+    /** How many of [frameMs] are filled */
+    private var timedFrames = 0
+    /** For each [SeekPrecision], how many times the player put the position right that way; changed from the UI */
+    private val correctionCounts = AtomicReference(IntArray(SeekPrecision.entries.size))
 
     /** When the latest frame was heard, or null before the first */
     @Volatile
@@ -140,8 +185,12 @@ class ChordFollowSessionRecorder(
     @Volatile
     var calibrationStarted: Boolean = false
 
-    /** Records a frame heard at [timeMs], after which following was at [state], having used the frame as [use] */
-    fun add(frame: ChromaFrame, timeMs: Long, state: ChordFollowState, use: FrameUse) {
+    /**
+     * Records a frame heard at [timeMs], after which following was at [state], having used the frame as [use] and
+     * taken [processingMs] to place it
+     */
+    fun add(frame: ChromaFrame, timeMs: Long, state: ChordFollowState, use: FrameUse, processingMs: Double = 0.0) {
+        if (timedFrames < MAX_TIMED_FRAMES) frameMs[timedFrames++] = processingMs
         val dt = lastTimeMs?.let { (timeMs - it).coerceIn(0, MAX_FRAME_MS) / 1000.0 } ?: 0.0
         if (firstTimeMs == null) firstTimeMs = timeMs
         lastTimeMs = timeMs
@@ -164,6 +213,7 @@ class ChordFollowSessionRecorder(
             if (tracing && !frame.isSilent) pitchRange.add(frame)
         }
         if (state.keyOffset != null) {
+            if (keyOffset != null && keyOffset != state.keyOffset) keySwitches++
             keyOffset = state.keyOffset
             if (keyFoundSeconds == null) keyFoundSeconds = soundSeconds
         }
@@ -179,10 +229,11 @@ class ChordFollowSessionRecorder(
      * The player put the position right by hand, to the chord at [eventIndex]; ignored in the first
      * [CORRECTIONS_IGNORED_MS] of audio, when the screen sets the position itself as following starts
      */
-    fun correction(eventIndex: Int) {
+    fun correction(eventIndex: Int, precision: SeekPrecision = SeekPrecision.Scrolled) {
         val timeMs = lastTimeMs ?: return
         val first = firstTimeMs ?: return
         if (timeMs - first < CORRECTIONS_IGNORED_MS) return
+        correctionCounts.update { counts -> counts.copyOf().also { it[precision.ordinal]++ } }
         val correction = ChordFollowSessionReport.Correction(
             atSeconds = ChordFollowCalibrator.round3((timeMs - first) / 1000.0),
             from = lastIndex,
@@ -229,9 +280,42 @@ class ChordFollowSessionRecorder(
         )
     }
 
+    /** What was recorded, as numbers for usage metrics; null if less than [MIN_METRICS_SOUND_SECONDS] of sound was heard */
+    fun metrics(): ChordFollowSessionMetrics? {
+        if (soundSeconds < MIN_METRICS_SOUND_SECONDS) return null
+        val percent = { seconds: Double -> ChordFollowCalibrator.round1(seconds / soundSeconds * 100) }
+        val framePercent = { use: FrameUse -> ChordFollowCalibrator.round1(ChordFollowCalibrator.share(uses[use.ordinal], soundFrames) * 100) }
+        val minutes = soundSeconds / 60
+        val counts = correctionCounts.load()
+        val timed = frameMs.copyOf(timedFrames).sorted()
+        return ChordFollowSessionMetrics(
+            soundSeconds = ChordFollowCalibrator.round1(soundSeconds),
+            keyFoundSeconds = keyFoundSeconds?.let(ChordFollowCalibrator::round1),
+            keySwitches = keySwitches,
+            listeningPercent = percent(statusSeconds[ChordFollowStatus.Listening.ordinal]),
+            followingPercent = percent(statusSeconds[ChordFollowStatus.Following.ordinal]),
+            lostPercent = percent(statusSeconds[ChordFollowStatus.Lost.ordinal]),
+            strugglingPercent = percent(strugglingSeconds),
+            droppedNoisePercent = framePercent(FrameUse.Noise),
+            droppedNoMatchPercent = framePercent(FrameUse.NoMatch),
+            correctionsPerMinute = SeekPrecision.entries.associateWith { ChordFollowCalibrator.round1(counts[it.ordinal] / minutes) },
+            frameMsMedian = ChordFollowCalibrator.round3(ChordFollowCalibrator.percentile(timed, 0.5)),
+            frameMs95 = ChordFollowCalibrator.round3(ChordFollowCalibrator.percentile(timed, 0.95)),
+            tabChords = sequence.events.size,
+            calibrated = calibration != ChordFollowCalibration.DEFAULT,
+            keyFromCalibration = keyFromCalibration,
+        )
+    }
+
     companion object {
         /** Sessions with less sound than this, in seconds, aren't reported */
         const val MIN_SOUND_SECONDS = 30.0
+
+        /** Sessions with less sound than this, in seconds, aren't counted in usage metrics: too short to say anything */
+        const val MIN_METRICS_SOUND_SECONDS = 10.0
+
+        /** At most this many frames' processing times are kept, about 20 minutes of them */
+        private const val MAX_TIMED_FRAMES = 30_000
 
         /** At most this many corrections are reported, so the upload stays small */
         const val MAX_CORRECTIONS = 100

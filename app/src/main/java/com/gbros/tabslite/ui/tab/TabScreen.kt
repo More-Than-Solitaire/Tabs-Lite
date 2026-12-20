@@ -81,6 +81,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
+import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.noFocusRing
 import com.gbros.tabslite.utilities.Screenshot
@@ -475,6 +476,7 @@ private fun TabDestination(
             onDeleteTab = viewModel::onDeleteTab,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
             onFollowPositionSet = viewModel::onFollowPositionSet,
+            onFollowPositionTapped = viewModel::onFollowPositionTapped,
             onFollowVisibleRangeChanged = viewModel::onFollowVisibleRangeChanged,
             onUserMessageAction = viewModel::onUserMessageAction,
             calibrationActions = ChordCalibrationActions(
@@ -599,6 +601,7 @@ fun TabScreen(
     onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
+    onFollowPositionTapped: (eventIndex: Int, precision: SeekPrecision) -> Unit = { _, _ -> },
     /** Tells chord following the last chord on screen, or null if none is */
     onFollowVisibleRangeChanged: (lastVisibleEventIndex: Int?) -> Unit = {},
     onUserMessageAction: (UserMessage.Action) -> Unit = {},
@@ -1064,9 +1067,12 @@ fun TabScreen(
                         notation = state.chords.chordNotation,
                         highlightedChordOffset = playingChord?.charOffset,
                         onHighlightedChordPositioned = { y -> playingChord?.let { followedChordPosition.chord = it to y } },
-                        // while following the chords being played, tapping a line skips to it
+                        // while following the chords being played, tapping a chord or the line near one skips to it
                         onTextTap = if (followingChords) {
-                            { charOffset -> state.chordSequence.eventAt(blockIndex, charOffset)?.let { onFollowPositionSet(it.index) } }
+                            { charOffset -> state.chordSequence.eventAt(blockIndex, charOffset)?.let { onFollowPositionTapped(it.index, SeekPrecision.Near) } }
+                        } else null,
+                        onChordTap = if (followingChords) {
+                            { charOffset -> state.chordSequence.eventAt(blockIndex, charOffset)?.let { onFollowPositionTapped(it.index, SeekPrecision.Exact) } }
                         } else null,
                         textMeasurer = blockTextMeasurer,
                         onChordClick = onTextClick

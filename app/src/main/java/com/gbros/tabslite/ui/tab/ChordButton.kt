@@ -2,6 +2,7 @@ package com.gbros.tabslite.ui.tab
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
@@ -27,11 +28,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
+import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /** Space on each side of a chord button's name */
@@ -63,12 +66,14 @@ fun ChordButton(
 /**
  * [ChordButton] for a [name] already laid out with [chordNameStyle], which looks and behaves the same; a tab has many,
  * and sharing each name's layout keeps them cheap to show (a [BasicText] each made the TV miss frames as it scrolled).
+ * With [onLongClick] (while following chords), a tap follows from the chord and a long press opens its chart.
  */
 @Composable
 internal fun ChordButton(
     name: TextLayoutResult,
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -78,7 +83,15 @@ internal fun ChordButton(
                 if (highlighted) Modifier.background(colors.primaryContainer, MaterialTheme.shapes.extraSmall)
                 else Modifier
             )
-            .clickable(onClick = onClick)
+            .then(
+                if (onLongClick == null) Modifier.clickable(onClick = onClick)
+                else Modifier.combinedClickable(
+                    onClickLabel = stringResource(R.string.chord_follow_action_follow_from_here),
+                    onLongClickLabel = stringResource(R.string.chord_follow_action_show_chart),
+                    onLongClick = onLongClick,
+                    onClick = onClick,
+                )
+            )
             .padding(horizontal = CHORD_BUTTON_PADDING, vertical = 0.dp)
             .then(ChordNameElement(name, if (highlighted) colors.onPrimaryContainer else colors.primary))
     )

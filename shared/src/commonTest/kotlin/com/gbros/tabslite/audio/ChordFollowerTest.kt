@@ -146,6 +146,76 @@ class ChordFollowerTest {
     }
 
     @Test
+    fun followsFromTheFirstChordChangeWhileStillWorkingOutTheKey() {
+        val follower = ChordFollower(sequence(song))
+        follower.play("C", 1.0)
+        assertEquals(ChordFollowStatus.Listening, follower.state.status, "the key isn't chosen yet")
+        // the position comes from every key until one is chosen
+        assertEquals(1, follower.play("G", 2.0))
+    }
+
+    @Test
+    fun followsAKeyItHasNotChosenYetFromTheSecondChord() {
+        val follower = ChordFollower(sequence(song), capo = 0)
+        val positions = songChords.map { follower.play(it, 2.0, offset = 3) }
+        assertEquals((1 until songChords.size).toList(), positions.drop(1))
+    }
+
+    /** [song]'s verse twice */
+    private val twoVerses = "[Verse]\n{ch:C} {ch:G} {ch:Am} {ch:F}\n[Verse]\n{ch:C} {ch:G} {ch:Am} {ch:F}"
+
+    @Test
+    fun findsTheKeyAgainWhenTheCapoMoves() {
+        val follower = ChordFollower(sequence(twoVerses))
+        listOf("C", "G", "Am", "F").forEach { follower.play(it, 3.0) }
+        assertEquals(0, follower.state.keyOffset)
+        // the capo goes on the second fret for the second verse
+        val positions = listOf("C", "G", "Am", "F").map { follower.play(it, 3.0, offset = 2) }
+        assertEquals(2, follower.state.keyOffset)
+        assertEquals(7, positions.last())
+    }
+
+    @Test
+    fun anExactTapWorksOutTheKeyAgain() {
+        // calibrating found no capo, but the player has put one on the fifth fret
+        val follower = ChordFollower(sequence(song), knownKeyOffset = 0)
+        follower.seek(2, SeekPrecision.Exact)
+        follower.play("Am", 4.0, offset = 5)
+        assertEquals(5, follower.state.keyOffset)
+        assertEquals(3, follower.play("F", 2.0, offset = 5))
+    }
+
+    @Test
+    fun aRoughScrollKeepsTheKey() {
+        val follower = ChordFollower(sequence(longSong))
+        listOf("C", "G").forEach { follower.play(it, 3.0) }
+        assertEquals(0, follower.state.keyOffset)
+        // scrolled so the line's first chord is on the reading line, though they're two chords on
+        follower.seek(0, SeekPrecision.Scrolled)
+        listOf("Am", "F", "D", "A").forEach { follower.play(it, 3.0) }
+        assertEquals(0, follower.state.keyOffset)
+        assertEquals(5, follower.state.eventIndex)
+    }
+
+    @Test
+    fun aTapNearAChordFindsTheOneBesideIt() {
+        val follower = ChordFollower(sequence(song), knownKeyOffset = 0)
+        // tapped the C, but the player is on the G after it
+        follower.seek(4, SeekPrecision.Near)
+        assertEquals(5, follower.play("G", 2.0))
+        assertEquals(6, follower.play("F", 2.0))
+    }
+
+    @Test
+    fun scrollingDoesNotRestartTheKeySearch() {
+        val follower = ChordFollower(sequence(song), capo = 3)
+        follower.play("C", 2.0)
+        follower.seek(0, SeekPrecision.Scrolled)
+        follower.play("C", 1.0)
+        assertEquals(0, follower.state.keyOffset, "chosen after 3 seconds of sound, the scroll notwithstanding")
+    }
+
+    @Test
     fun seekMovesThePosition() {
         val follower = ChordFollower(sequence(song))
         listOf("C", "G", "Am").forEach { follower.play(it, 2.0) }

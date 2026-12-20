@@ -1,6 +1,8 @@
 package com.gbros.tabslite.utilities
 
 import com.gbros.tabslite.audio.ChordFollowCalibrationResult
+import com.gbros.tabslite.audio.ChordFollowSessionMetrics
+import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.playlist.Playlist
 import kotlin.concurrent.Volatile
@@ -207,6 +209,46 @@ object UsageMetrics {
                 "key_found" to keyOffsetFound,
             )
         )
+    }
+
+    /**
+     * How a stretch of chord following went, once listening stops after enough sound: how much of the time it followed,
+     * how soon it found the key, how often the player put it right, and how long each frame took to place.
+     */
+    fun tabChordFollowSession(metrics: ChordFollowSessionMetrics) {
+        val attributes = mapOf(
+            "calibrated" to metrics.calibrated,
+            "key_from_calibration" to metrics.keyFromCalibration,
+            "key_found" to (metrics.keyFoundSeconds != null),
+            "tab_chords" to chordCountBucket(metrics.tabChords),
+        )
+        val percent = { name: String, value: Double -> distribution("tab.chord_follow.$name", value, MetricsSink.UNIT_PERCENT, null, attributes) }
+        percent("following_percent", metrics.followingPercent)
+        percent("listening_percent", metrics.listeningPercent)
+        percent("lost_percent", metrics.lostPercent)
+        percent("struggling_percent", metrics.strugglingPercent)
+        percent("dropped_noise_percent", metrics.droppedNoisePercent)
+        percent("dropped_no_match_percent", metrics.droppedNoMatchPercent)
+        metrics.keyFoundSeconds?.let { distribution("tab.chord_follow.key_found_seconds", it, MetricsSink.UNIT_SECOND, null, attributes) }
+        distribution("tab.chord_follow.key_switches", metrics.keySwitches.toDouble(), null, null, attributes)
+        for ((precision, perMinute) in metrics.correctionsPerMinute) {
+            val kind = when (precision) {
+                SeekPrecision.Exact -> "chord_tap"
+                SeekPrecision.Near -> "line_tap"
+                SeekPrecision.Scrolled -> "scroll"
+            }
+            distribution("tab.chord_follow.corrections_per_minute", perMinute, null, null, attributes + ("kind" to kind))
+        }
+        distribution("tab.chord_follow.frame_ms", metrics.frameMsMedian, MetricsSink.UNIT_MILLISECOND, null, attributes + ("percentile" to "p50"))
+        distribution("tab.chord_follow.frame_ms", metrics.frameMs95, MetricsSink.UNIT_MILLISECOND, null, attributes + ("percentile" to "p95"))
+    }
+
+    /** [chords] as a few ranges, so the attribute has few values: per-frame work grows with the tab's chords */
+    private fun chordCountBucket(chords: Int): String = when {
+        chords < 50 -> "under_50"
+        chords < 150 -> "50_149"
+        chords < 400 -> "150_399"
+        else -> "400_plus"
     }
 
     /** Chord following wasn't working well, so the user was offered to calibrate it */

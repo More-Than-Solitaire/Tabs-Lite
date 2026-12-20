@@ -1656,6 +1656,30 @@
         }
       }
     },
+    "chord_follow_action_follow_from_here": {
+      "comment": "Accessibility label for tapping a chord while the app follows the chords the user plays: moves the followed position to that chord",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow from here"
+          }
+        }
+      }
+    },
+    "chord_follow_action_show_chart": {
+      "comment": "Accessibility label for long pressing a chord while the app follows the chords the user plays: opens that chord's chart",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show chord chart"
+          }
+        }
+      }
+    },
     "chord_follow_calibrate": {
       "comment": "Button on the message shown when chord following isn't working well: starts tuning chord following to how the user plays",
       "extractionState": "manual",
@@ -4417,6 +4441,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chord following not working well?"
+          }
+        }
+      }
+    },
+    "message_chord_follow_tap_tip": {
+      "comment": "Message shown the first time the user taps a chord while the app follows the chords they play, since a tap there moves the followed position instead of opening the chord's chart",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap a chord to follow from it. Long press a chord to see its chart."
           }
         }
       }

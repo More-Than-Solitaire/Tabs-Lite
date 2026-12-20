@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.flow
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.time.DurationUnit
+import kotlin.time.TimeSource
 
 /** [capo] is the tab's capo fret, the most likely offset between written and played chords. */
 class ChordFollowListener(
@@ -27,11 +29,11 @@ class ChordFollowListener(
     /** Summarizes how following goes, for a session report, or null */
     private val recorder: ChordFollowSessionRecorder? = null,
 ) {
-    /** The event index from [seek] not yet applied, or null */
-    private val pendingSeek = AtomicReference<Int?>(null)
+    /** The event index and precision from [seek] not yet applied, or null */
+    private val pendingSeek = AtomicReference<Pair<Int, SeekPrecision>?>(null)
 
-    /** Moves the follower to [eventIndex] when the next audio window arrives */
-    fun seek(eventIndex: Int) = pendingSeek.store(eventIndex)
+    /** Moves the follower to [eventIndex] when the next audio window arrives, as [ChordFollower.seek] does */
+    fun seek(eventIndex: Int, precision: SeekPrecision) = pendingSeek.store(eventIndex to precision)
 
     /** The last chord on screen for [ChordFollower.lastVisibleEventIndex], or -1 if unknown */
     private val lastVisible = AtomicInt(-1)
@@ -44,10 +46,12 @@ class ChordFollowListener(
         val follower = ChordFollower(sequence, capo, startIndex, calibration, knownKeyOffset)
         emit(follower.state)
         chromaFrames(audioInput, calibration.minRms).collect { (frame, timeMs) ->
-            pendingSeek.exchange(null)?.let { follower.seek(it) }
+            pendingSeek.exchange(null)?.let { (index, precision) -> follower.seek(index, precision) }
             follower.lastVisibleEventIndex = lastVisible.load().takeIf { it >= 0 }
+            val started = TimeSource.Monotonic.markNow()
             val state = follower.process(frame, timeMs)
-            recorder?.add(frame, timeMs, state, follower.lastFrameUse)
+            val processingMs = started.elapsedNow().toDouble(DurationUnit.MILLISECONDS)
+            recorder?.add(frame, timeMs, state, follower.lastFrameUse, processingMs)
             emit(state)
         }
     }.distinctUntilChangedBy { listOf(it.eventIndex, it.status, it.keyOffset, it.struggling) }

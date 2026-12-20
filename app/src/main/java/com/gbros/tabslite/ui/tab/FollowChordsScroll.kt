@@ -92,7 +92,11 @@ fun FollowChordsScroll(
             .filter { it.index != currentStickyHeaderItemIndex }
             .firstOrNull { it.offset + it.size > line } ?: return null
         val blockIndex = item.index - currentFirstBlockItemIndex
-        return currentSequence.events.firstOrNull { it.blockIndex >= blockIndex }?.index
+        // a block can be a whole verse, so pick its chord about as far through it as the reading line is
+        val inBlock = currentSequence.events.filter { it.blockIndex == blockIndex }
+        if (inBlock.isEmpty()) return currentSequence.events.firstOrNull { it.blockIndex >= blockIndex }?.index
+        val through = ((line - item.offset) / item.size.coerceAtLeast(1)).coerceIn(0f, 1f)
+        return inBlock[(inBlock.size * through).toInt().coerceAtMost(inBlock.size - 1)].index
     }
 
     fun lastVisibleChord(): Int? {

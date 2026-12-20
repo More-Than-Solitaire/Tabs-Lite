@@ -15,6 +15,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.ChordFollowMicrophoneError -> R.string.message_chord_follow_microphone_error
     Message.ChordFollowNeedsMicrophone -> R.string.message_chord_follow_needs_microphone
     Message.ChordFollowStruggling -> R.string.message_chord_follow_struggling
+    Message.ChordFollowTapTip -> R.string.message_chord_follow_tap_tip
     Message.ChordLoadFailed -> R.string.message_chord_load_failed
     Message.ErrorCreatingSong -> R.string.message_error_creating_song
     Message.ExportFailed -> R.string.message_export_failed
