@@ -84,15 +84,6 @@ export function rankSongs(songs: SongHit[], query: string): SongHit[] {
     .map(({ song }) => song);
 }
 
-/**
- * Filters cached UG suggestions for the full query. The UG endpoint only accepts the first five
- * characters, like the Android app does.
- */
-export function filterSuggestions(suggestions: string[], query: string, max = 8): string[] {
-  const q = cleanQuery(query).toLowerCase();
-  return unique(suggestions.filter((s) => s.toLowerCase().includes(q))).slice(0, max);
-}
-
 function unique<T>(items: T[]): T[] {
   return [...new Set(items)];
 }

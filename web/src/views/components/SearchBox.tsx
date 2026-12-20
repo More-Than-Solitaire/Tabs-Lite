@@ -1,13 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
-import { fetchSuggestions } from '../../data/suggestions';
+import { fetchSuggestions } from '../../data/search';
 import { highlightMatch } from '../../model/search';
+import type { SearchKind } from '../../model/songSearch';
 import { navigate } from '../../router';
 import { countMetric } from '../../sentry';
 import { clearRecentSearches, forgetSearch, getRecentSearches, rememberSearch } from '../../store/recentSearches';
-
-function searchUrl(query: string): string {
-  return `/search?q=${encodeURIComponent(query.trim())}`;
-}
+import { searchUrl } from '../routes';
 
 const SEARCH_ICON =
   'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z';
@@ -27,10 +25,21 @@ function Icon({ path, class: className }: { path: string; class?: string }) {
 }
 
 /**
- * Search field with a suggestions dropdown: recent searches while it's empty, UG type-ahead suggestions
- * while typing. Picking an entry or submitting opens the search page.
+ * Search field with a suggestions dropdown: recent searches while it's empty, song and artist names
+ * from Tabs Lite's search while typing. Picking an entry or submitting opens the search page, filtered
+ * by `kinds` (chords if none).
  */
-export function SearchBox({ initial = '', autoFocus = false, large = false }: { initial?: string; autoFocus?: boolean; large?: boolean }) {
+export function SearchBox({
+  initial = '',
+  autoFocus = false,
+  large = false,
+  kinds = [],
+}: {
+  initial?: string;
+  autoFocus?: boolean;
+  large?: boolean;
+  kinds?: readonly SearchKind[];
+}) {
   /** What the field shows, which follows the highlighted entry while arrowing through the list */
   const [text, setText] = useState(initial);
   /** What was actually typed: suggestions are fetched and highlighted for this, and Esc goes back to it */
@@ -51,6 +60,8 @@ export function SearchBox({ initial = '', autoFocus = false, large = false }: { 
   }, [initial]);
 
   useEffect(() => {
+    // each lookup is a request to our search backend, so none for a closed list (a results page's own query)
+    if (!open) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
       const result = await fetchSuggestions(typed);
@@ -60,7 +71,7 @@ export function SearchBox({ initial = '', autoFocus = false, large = false }: { 
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [typed]);
+  }, [typed, open]);
 
   const showingRecent = !typed.trim();
   const items = showingRecent ? recent : suggestions;
@@ -91,7 +102,7 @@ export function SearchBox({ initial = '', autoFocus = false, large = false }: { 
     rememberSearch(query);
     close();
     input.current?.blur();
-    navigate(searchUrl(query));
+    navigate(searchUrl(query, kinds));
   };
 
   const highlight = (index: number) => {
@@ -152,6 +163,8 @@ export function SearchBox({ initial = '', autoFocus = false, large = false }: { 
           type="search"
           name="q"
           data-search-field
+          // typed right-to-left text (Hebrew, Arabic) lines up from the right
+          dir="auto"
           value={text}
           placeholder="Search songs or artists"
           aria-label="Search songs or artists"
@@ -206,7 +219,7 @@ export function SearchBox({ initial = '', autoFocus = false, large = false }: { 
                   onClick={() => submit(item)}
                 >
                   <Icon class="suggestion-icon" path={showingRecent ? HISTORY_ICON : SEARCH_ICON} />
-                  <span class="suggestion-text">
+                  <span class="suggestion-text" dir="auto">
                     {showingRecent
                       ? item
                       : highlightMatch(item, typed).map((part, j) =>
