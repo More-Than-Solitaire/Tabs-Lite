@@ -46,7 +46,7 @@ object EditionServices {
     /** Calls the backend's functions for the shared code, with the Firebase SDK */
     private val functions = FirebaseFunctionsBridge()
 
-    /** The [TabsBackend], on Firestore, the backend's functions and ultimate-guitar.com */
+    /** The [TabsBackend], on Firestore, the backend's functions and tabslite.com's search API */
     val backend: TabsBackend by lazy { BridgedTabsBackend(firestore, functions, signedInUid = { Firebase.auth.currentUser?.uid }) }
 
     /** Accounts on Firebase Auth */

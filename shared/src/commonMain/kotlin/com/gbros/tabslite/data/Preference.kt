@@ -66,7 +66,7 @@ data class Preference(
          */
         const val SYNC_ACCOUNT_UID: String = "SYNC_ACCOUNT_UID"
 
-        /** Not a user setting, so it isn't in [Settings] */
+        /** The client ID ultimate-guitar.com's search needed; no longer used, but old databases and backups still have it */
         const val DEVICE_ID: String = "DEVICE_ID"
 
         /** In ms since the epoch. Not a user setting, so it isn't in [Settings]. */

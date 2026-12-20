@@ -3,15 +3,15 @@ package com.gbros.tabslite.data.tab
 /**
  * A tab's kind, from its form ([form]) and the instrument it's written for ([instrument]). Other
  * kinds (Guitar Pro, Power Tab, video lessons) need a player the app doesn't have, so they're
- * never searched for or listed. [ugId] is the number ultimate-guitar.com's search takes in `type[]`,
- * and [serverName] the combined name UG (and tabs written before the `instrument` field) use.
+ * never searched for or listed. The names are what tabslite.com's search takes in `kinds`, and
+ * [serverName] the combined name UG's tabs (and those written before the `instrument` field) use.
  */
-enum class TabType(val ugId: Int, val serverName: String, val form: String, val instrument: String?) {
-    Chords(300, "Chords", form = FORM_CHORDS, instrument = null),
-    Tabs(200, "Tabs", form = FORM_TABS, instrument = null),
-    Ukulele(800, "Ukulele Chords", form = FORM_CHORDS, instrument = "ukulele"),
-    Bass(400, "Bass Tabs", form = FORM_TABS, instrument = "bass"),
-    Drums(700, "Drum Tabs", form = FORM_TABS, instrument = "drums"),
+enum class TabType(val serverName: String, val form: String, val instrument: String?) {
+    Chords("Chords", form = FORM_CHORDS, instrument = null),
+    Tabs("Tabs", form = FORM_TABS, instrument = null),
+    Ukulele("Ukulele Chords", form = FORM_CHORDS, instrument = "ukulele"),
+    Bass("Bass Tabs", form = FORM_TABS, instrument = "bass"),
+    Drums("Drum Tabs", form = FORM_TABS, instrument = "drums"),
     ;
 
     companion object {

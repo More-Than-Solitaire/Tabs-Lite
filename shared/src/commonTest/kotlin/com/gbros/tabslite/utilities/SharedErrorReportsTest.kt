@@ -1,6 +1,7 @@
 package com.gbros.tabslite.utilities
 
 import com.gbros.tabslite.data.firebase.FirebaseBridgeException
+import com.gbros.tabslite.data.proxy.TabsLiteApiException
 import com.gbros.tabslite.utilities.TabsBackend.SearchException
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -20,11 +21,11 @@ class SharedErrorReportsTest {
     }
 
     @Test
-    fun ultimateGuitarErrorStatusesAreReported() {
+    fun searchRefusedByTabsliteComIsReported() {
         // the server answered, so these aren't the device being offline
-        for (status in listOf(403, 429, 500, 503)) {
-            assertFalse(ErrorReports.isExpected(UgHttpException(status, "HTTP $status")))
-            assertFalse(ErrorReports.isExpected(SearchException("Couldn't fetch search results", UgHttpException(status, "HTTP $status"))))
+        for (status in listOf(400, 403)) {
+            assertFalse(ErrorReports.isExpected(TabsLiteApiException(status)))
+            assertFalse(ErrorReports.isExpected(SearchException("Couldn't fetch search results", TabsLiteApiException(status))))
         }
     }
 }

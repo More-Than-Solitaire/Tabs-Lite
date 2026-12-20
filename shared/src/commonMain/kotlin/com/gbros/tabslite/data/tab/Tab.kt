@@ -121,9 +121,6 @@ data class Tab(
         /** The start of the IDs of tabs, songs and artists from ultimate-guitar.com, whose own IDs are plain numbers */
         const val UG_ID_PREFIX = "7567-"
 
-        /** The ID that the tab, song or artist with ultimate-guitar.com's [number] has here */
-        fun ugId(number: Int): String = "$UG_ID_PREFIX$number"
-
         /** The status of a tab a moderator approved, which search and song pages list */
         const val STATUS_APPROVED = "approved"
 

@@ -6,6 +6,9 @@ import com.gbros.tabslite.audio.ChordFollowSessionReport
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
+import com.gbros.tabslite.data.proxy.TabViewBatch
+import com.gbros.tabslite.data.proxy.TabsLiteApi
+import com.gbros.tabslite.data.proxy.TabsLiteSearch
 import com.gbros.tabslite.data.servertypes.FetchedDocuments
 import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
@@ -25,7 +28,6 @@ import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
 import com.gbros.tabslite.utilities.TabsBackend.TabFetchException
-import com.gbros.tabslite.utilities.UltimateGuitarApi
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
@@ -34,21 +36,35 @@ import kotlin.time.Clock
  * Android and iOS implement the bridges over their Firebase SDKs, so both send the same Firestore
  * queries and writes (the backend's rules compatibility test replays every client's calls).
  */
-class BridgedTabsBackend(
+class BridgedTabsBackend internal constructor(
     /** Runs the Firestore reads and writes */
     private val firestore: FirestoreBridge,
     /** Calls the Cloud Functions */
     private val functions: FunctionsBridge,
     /** The signed-in account's uid, or null if nobody is signed in */
     private val signedInUid: () -> String?,
+    /** Answers search, suggestions and Popular, and takes the view counts */
+    api: TabsLiteApi,
 ) : TabsBackend {
+    constructor(firestore: FirestoreBridge, functions: FunctionsBridge, signedInUid: () -> String?) :
+        this(firestore, functions, signedInUid, TabsLiteApi())
 
-    override suspend fun searchSuggest(query: String): SearchSuggestions? = UltimateGuitarApi.searchSuggest(query)
+    /** Answers search, suggestions and Popular */
+    private val tabsLiteSearch = TabsLiteSearch(api)
+
+    /** The songs opened and not counted yet */
+    private val views = TabViewBatch(api)
+
+    override suspend fun searchSuggest(query: String): SearchSuggestions? = tabsLiteSearch.searchSuggest(query)
 
     override suspend fun search(title: String, artistId: String?, page: Int, types: Set<TabType>): SearchRequestType =
-        UltimateGuitarApi.search(title, artistId, page, types)
+        tabsLiteSearch.search(title, artistId, page, types)
 
-    override suspend fun fetchTopTabs(): List<Tab> = UltimateGuitarApi.fetchTopTabs()
+    override suspend fun fetchTopTabs(): List<Tab> = tabsLiteSearch.fetchTopTabs()
+
+    override suspend fun recordTabView(songId: String) = views.add(songId)
+
+    override suspend fun flushTabViews() = views.flush()
 
     override suspend fun createSong(song: SongRequestType): String {
         val uid = signedInUidForSubmitting()

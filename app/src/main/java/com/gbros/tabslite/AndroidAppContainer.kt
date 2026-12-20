@@ -91,7 +91,6 @@ class AndroidAppContainer private constructor(
                 // the lists start empty instead
                 ErrorReports.unexpected(TAG, "Couldn't copy the saved database into memory: ${ex.message}", ex, "storage.copy_saved_data")
             }
-            savedDataCopied()
             // after the copy, so Popular's refresh and the default rows don't clash with it
             withContext(Dispatchers.Main) { super@AndroidAppContainer.startBackgroundWork() }
         }

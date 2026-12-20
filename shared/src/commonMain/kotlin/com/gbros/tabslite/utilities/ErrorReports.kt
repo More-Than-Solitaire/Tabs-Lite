@@ -62,11 +62,11 @@ object ErrorReports {
     fun tags(vararg tags: Pair<String, Any?>): Map<String, String> =
         tags.mapNotNull { (key, value) -> value?.let { key to it.toString() } }.toMap()
 
-    /** Network errors often quote the ultimate-guitar.com URL they failed on, with the search query. */
+    /** Network errors often quote the tabslite.com URL they failed on, with the search query. */
     fun scrub(text: String): String = SEARCH_PARAMETER.replace(text, "$1[query]")
 
-    /** A search or suggestion query parameter in an ultimate-guitar.com URL, with its value */
-    private val SEARCH_PARAMETER = Regex("""([?&](?:$UG_SEARCH_QUERY_PARAMETER|$UG_SUGGESTION_QUERY_PARAMETER)=)[^&\s'"]*""")
+    /** The query parameter of a search or suggestions URL (`q`), with its value */
+    private val SEARCH_PARAMETER = Regex("""([?&]q=)[^&\s'"]*""")
 
     /** Runs [report], logging instead of throwing if it fails */
     fun capture(report: () -> Unit) {

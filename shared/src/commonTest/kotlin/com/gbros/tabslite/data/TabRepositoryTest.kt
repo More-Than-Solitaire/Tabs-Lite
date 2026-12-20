@@ -6,20 +6,21 @@ import kotlin.test.Test
 /** Tests of [TabRepository]'s search suggestion helpers */
 class TabRepositoryTest {
     @Test
-    fun suggestionsAreStoredByTheFirstFiveCharacters() {
-        assertEquals("wonde", TabRepository.suggestionKey("wonderwall"))
-        assertEquals("abc", TabRepository.suggestionKey("abc"))
+    fun suggestionsAreStoredByTheWholeQueryInLowercase() {
+        assertEquals("wonderwall", TabRepository.suggestionKey("Wonderwall"))
+        assertEquals("oasis wonderwall", TabRepository.suggestionKey("  Oasis \t Wonderwall "))
+        assertEquals(100, TabRepository.suggestionKey("a".repeat(150)).length)
     }
 
     @Test
-    fun longerQueriesFilterTheStoredSuggestions() {
-        val stored = listOf("Wonderwall", "Wonderful Tonight", "Wonder of You")
-        assertEquals(listOf("Wonderwall"), TabRepository.matchingSuggestions(stored, "wonderw"))
-        assertEquals(stored, TabRepository.matchingSuggestions(stored, "WONDE"))
+    fun theShownSuggestionsThatStillMatchStayUntilTheNewOnesArrive() {
+        val shown = listOf("Wonderwall", "Wonderful Tonight", "Oasis")
+        assertEquals(listOf("Wonderwall"), TabRepository.matchingSuggestions(shown, "wonderw"))
+        assertEquals(listOf("Wonderwall", "Wonderful Tonight"), TabRepository.matchingSuggestions(shown, "WONDE "))
     }
 
     @Test
-    fun nothingStoredMeansNoSuggestions() {
-        assertEquals(emptyList<String>(), TabRepository.matchingSuggestions(null, "wonder"))
+    fun nothingShownMeansNoSuggestionsMeanwhile() {
+        assertEquals(emptyList<String>(), TabRepository.matchingSuggestions(emptyList(), "wonder"))
     }
 }

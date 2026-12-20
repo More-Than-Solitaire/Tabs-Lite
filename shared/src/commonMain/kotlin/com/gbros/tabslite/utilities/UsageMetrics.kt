@@ -319,14 +319,12 @@ object UsageMetrics {
     ) {
         RESULTS("results"),
         NO_RESULTS("no_results"),
-        DID_YOU_MEAN("did_you_mean"),
+        /** results from a search that allows typos, since the query had no exact matches */
+        FUZZY("fuzzy"),
         ERROR("error"),
     }
 
-    /**
-     * Recorded once per backend request, so loading more pages and following "did you mean"
-     * suggestions each count separately.
-     */
+    /** Recorded once per backend request, so loading more pages counts each page */
     fun searchPageRequested(page: Int, hasQuery: Boolean, hasArtistFilter: Boolean, outcome: SearchOutcome, resultCount: Int) {
         count(
             "search.page.requested",

@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 data class SearchSuggestionsUiState(
     /** Up to 7 downloaded songs matching the query, with the playlist entry each is in, if any */
     val tabs: List<TabSuggestion> = emptyList(),
-    /** Searches to suggest: the stored suggestions that match the query */
+    /** Searches to suggest: song and artist names from tabslite.com for the query */
     val searches: List<String> = emptyList(),
 )
 
@@ -39,10 +39,18 @@ class TabSearchBarViewModel(
     /** The query in the search bar */
     private val queries = MutableStateFlow(initialQuery)
 
+    /** The searches suggested last, kept on screen (those still matching) until the new query's arrive */
+    private var shownSearches: List<String> = emptyList()
+
     /** What the search bar suggests for the current query */
     val suggestions: StateFlow<SearchSuggestionsUiState> = queries
         .flatMapLatest { query ->
-            combine(tabs.tabSuggestions(query), tabs.searchSuggestions(query)) { tabSuggestions, searches -> SearchSuggestionsUiState(tabSuggestions, searches) }
+            combine(tabs.tabSuggestions(query), tabs.searchSuggestions(query)) { tabSuggestions, stored ->
+                // without this, the list would empty and refill on every key while each query's suggestions download
+                val searches = if (query.isBlank()) emptyList() else stored ?: TabRepository.matchingSuggestions(shownSearches, query)
+                shownSearches = searches
+                SearchSuggestionsUiState(tabSuggestions, searches)
+            }
         }
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), SearchSuggestionsUiState())
 

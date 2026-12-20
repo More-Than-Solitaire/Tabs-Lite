@@ -78,12 +78,12 @@ class ErrorReportsTest {
     @Test
     fun searchQueriesAreScrubbedFromUrls() {
         assertEquals(
-            "FileNotFoundException: https://api.ultimate-guitar.com/api/v1/tab/search?title=[query]&page=2&type[]=300",
-            ErrorReports.scrub("FileNotFoundException: https://api.ultimate-guitar.com/api/v1/tab/search?title=wonder%20wall&page=2&type[]=300"),
+            "FileNotFoundException: https://tabslite.com/api/v1/search?q=[query]&page=2&kinds=Chords",
+            ErrorReports.scrub("FileNotFoundException: https://tabslite.com/api/v1/search?q=wonder%20wall&page=2&kinds=Chords"),
         )
         assertEquals(
-            "https://api.ultimate-guitar.com/api/v1/tab/suggestion?q=[query] failed",
-            ErrorReports.scrub("https://api.ultimate-guitar.com/api/v1/tab/suggestion?q=wonde failed"),
+            "https://tabslite.com/api/v1/suggest?q=[query] failed",
+            ErrorReports.scrub("https://tabslite.com/api/v1/suggest?q=wonde failed"),
         )
         assertEquals("Couldn't load tab 12345", ErrorReports.scrub("Couldn't load tab 12345"))
     }

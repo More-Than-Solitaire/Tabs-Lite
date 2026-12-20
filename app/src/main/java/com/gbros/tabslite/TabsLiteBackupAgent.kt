@@ -190,7 +190,7 @@ internal fun forgetDeviceSpecificData(context: Context): Int {
             db.delete("preferences", "name IN (${names.joinToString { "?" }})", names.toTypedArray())
         }.also { AppLog.i(TAG, "Restored from a backup: forgot $it rows of the old install") }
     } catch (ex: SQLiteException) {
-        // the restored database is still usable; the old device ID is only sent to ultimate-guitar.com
+        // the restored database is still usable, and none of these rows is sent anywhere
         AppLog.w(TAG, "Couldn't forget the old install's rows after a restore: ${ex.message}", ex)
         0
     }
