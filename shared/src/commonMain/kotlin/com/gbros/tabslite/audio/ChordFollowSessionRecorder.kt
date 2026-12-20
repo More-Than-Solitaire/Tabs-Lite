@@ -9,8 +9,21 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.update
 
 /**
+ * Which tab's chords were followed, and as what, so a report can be lined up with the chords again: the tab's content
+ * can't be rebuilt from its ID alone once it's been transposed or simplified.
+ */
+data class ChordFollowTab(
+    /** The tab's ID */
+    val tabId: String,
+    /** Half steps the tab was transposed by */
+    val transpose: Int,
+    /** Whether its chords were simplified, so they aren't all the tab's own */
+    val simplified: Boolean,
+)
+
+/**
  * How one stretch of chord following went in real use, uploaded so following can be improved. It holds no audio
- * and nothing about the user, their device or the tab; with no ground truth but the player's corrections, it can't
+ * and nothing about the user or their device; with no ground truth but the player's corrections, it can't
  * measure accuracy, so nothing in the app is changed from it.
  */
 data class ChordFollowSessionReport(
@@ -68,6 +81,8 @@ data class ChordFollowSessionReport(
     val positions: List<Int>,
     /** What range the instrument sounded in, over the first [ChordFollowCalibrator.MAX_TRACE_STEPS] trace steps */
     val pitchRange: ChordFollowCalibrationReport.PitchRange,
+    /** The tab followed, or null if it wasn't known */
+    val tab: ChordFollowTab? = null,
 ) {
     /** The player moved the position by hand: where following had them, and where they really were */
     data class Correction(
@@ -159,6 +174,8 @@ class ChordFollowSessionRecorder(
     private val calibration: ChordFollowCalibration,
     /** Whether the key offset was known from calibrating, so following didn't search for it */
     private val keyFromCalibration: Boolean,
+    /** The tab followed, or null if it isn't known */
+    private val tab: ChordFollowTab? = null,
 ) {
     /** How many sound frames [ChordFollower.process] used in each [FrameUse] way */
     private val uses = IntArray(FrameUse.entries.size)
@@ -336,6 +353,7 @@ class ChordFollowSessionRecorder(
             calibrationStarted = calibrationStarted,
             positions = positions.toList(),
             pitchRange = pitchRange.result(),
+            tab = tab,
         )
     }
 

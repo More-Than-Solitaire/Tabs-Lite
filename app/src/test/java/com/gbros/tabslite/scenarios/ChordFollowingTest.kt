@@ -1,6 +1,8 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.audio.ChordFollowCalibration
+import com.gbros.tabslite.audio.ChordFollowRecording
+import com.gbros.tabslite.audio.ChordFollowTab
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestTabScreen
@@ -243,6 +245,8 @@ class ChordFollowingTest {
         assertEquals(ChordFollowCalibration.DEFAULTS_VERSION, report.defaultsVersion)
         assertEquals(7, report.chordChanges)
         assertEquals(message == Message.ChordFollowCalibrated, report.applied)
+        assertEquals(tab.state.shown().tab?.tabId, report.tab?.tabId)
+        assertEquals(0, report.tab?.transpose)
         // back to following
         assertNotNull(tab.state.shown().autoscroll.followStatus)
     }
@@ -266,6 +270,24 @@ class ChordFollowingTest {
         assertEquals(ChordFollowCalibration.DEFAULTS_VERSION, report.defaultsVersion)
         assertTrue(report.struggled)
         assertTrue(report.calibrationOffered)
+    }
+
+    @Test
+    fun howFollowingWentSaysWhichTabAsTransposed() = app.scenario {
+        val tabId = backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = longChordTab).tabId
+        val tab = newTabScreen(tabId)
+        tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        tab.transposeUp()
+        settle()
+        tab.tapAutoscroll()
+        tab.startListening()
+        settle()
+        microphone.hearNoise(40.0)
+        settle()
+
+        tab.stopListening()
+        settle()
+        assertEquals(ChordFollowTab(tabId = tabId, transpose = 1, simplified = false), backend.chordFollowSessions.single().tab)
     }
 
     @Test
@@ -296,6 +318,87 @@ class ChordFollowingTest {
         assertEquals(2.0, corrections.getValue("scroll"), 0.2)
         assertEquals(0.0, corrections.getValue("line_tap"), 0.0)
         assertEquals(setOf("p50", "p95"), metrics.named("tab.chord_follow.frame_ms").map { it.attributes["percentile"] }.toSet())
+    }
+
+    @Test
+    fun aSampledSessionIsRecordedAndWaitsForAnUnmeteredConnection() = app.scenario {
+        remoteSettings.chordFollowRecordingPercent = 100.0
+        val tab = followChordsIn(longChordTab)
+        microphone.hearNoise(10.0)
+        settle()
+        tab.tapFollowedChord(3)
+        microphone.hearNoise(30.0)
+        settle()
+        tab.stopListening()
+        settle()
+        assertTrue(recordingStore.recordings.isEmpty())
+
+        network.unmetered.value = true
+        settle()
+        val recording = recordingStore.recordings.single()
+        assertEquals(backend.chordFollowSessions.single().tab, recording.tab)
+        assertEquals(listOf("C", "G", "Am", "F", "C", "G", "F", "C"), recording.chordNames)
+        // about 23 frames a second
+        assertEquals(40 * 23.4, recording.frameCount.toDouble(), 40.0)
+        assertEquals(recording.frameCount, ChordFollowRecording.decodeFrames(recording.frames).size)
+        assertEquals(3, recording.events.single { it.kind == "Exact" }.index)
+        assertEquals(ChordFollowRecording.FOLLOWING, recording.kind)
+    }
+
+    @Test
+    fun aSampledCalibrationIsRecordedWithThePlayersMoves() = app.scenario {
+        remoteSettings.chordFollowRecordingPercent = 100.0
+        network.unmetered.value = true
+        val tab = followChordsIn(longChordTab)
+        calibrateWithNoise(tab)
+
+        val recording = recordingStore.recordings.single { it.kind == ChordFollowRecording.CALIBRATION }
+        assertEquals(7, recording.events.count { it.kind == ChordFollowRecording.POSITION })
+        assertEquals(backend.chordFollowCalibrations.single().tab, recording.tab)
+    }
+
+    @Test
+    fun aRecordingStorageRefusesIsDroppedNotTriedAgain() = app.scenario {
+        remoteSettings.chordFollowRecordingPercent = 100.0
+        recordingStore.refuse = true
+        network.unmetered.value = true
+        val tab = followChordsIn(longChordTab)
+        microphone.hearNoise(40.0)
+        settle()
+        tab.stopListening()
+        settle()
+        assertEquals(1, recordingStore.attempts)
+
+        network.unmetered.value = false
+        settle()
+        network.unmetered.value = true
+        settle()
+        assertEquals(1, recordingStore.attempts)
+        assertTrue(recordingStore.files.isEmpty())
+    }
+
+    @Test
+    fun sessionsAreNotRecordedUnlessTheRemoteSettingPicksThem() = app.scenario {
+        network.unmetered.value = true
+        val tab = followChordsIn(longChordTab)
+        microphone.hearNoise(40.0)
+        settle()
+        tab.stopListening()
+        settle()
+        assertEquals(1, backend.chordFollowSessions.size)
+        assertTrue(recordingStore.recordings.isEmpty())
+    }
+
+    @Test
+    fun sessionsTooShortToReportAreNotRecorded() = app.scenario {
+        remoteSettings.chordFollowRecordingPercent = 100.0
+        network.unmetered.value = true
+        val tab = followChordsIn(longChordTab)
+        microphone.hearNoise(20.0)
+        settle()
+        tab.stopListening()
+        settle()
+        assertTrue(recordingStore.recordings.isEmpty())
     }
 
     @Test

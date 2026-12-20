@@ -25,6 +25,8 @@ import com.gbros.tabslite.data.proxy.ProxyTabsBackend
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.FeedbackSender
+import com.gbros.tabslite.utilities.RemoteSettings
+import com.gbros.tabslite.data.ChordFollowRecordingStore
 import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.CoroutineScope
 
@@ -56,6 +58,12 @@ object EditionServices {
 
     /** Playlists shared with a link, read through tabslite.com's API */
     fun remotePlaylists(): RemotePlaylistStore = ProxyRemotePlaylistStore()
+
+    /** None: this edition has no Firebase, so it records nothing */
+    fun remoteSettings(): RemoteSettings = RemoteSettings.None
+
+    /** Nowhere: this edition records nothing */
+    fun recordingStore(): ChordFollowRecordingStore = ChordFollowRecordingStore.None
 
     /** Casting needs Google's Cast SDK, which this edition doesn't have */
     fun castTransport(context: Context): CastTransport = NoCastTransport

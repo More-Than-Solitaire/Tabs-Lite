@@ -2,6 +2,7 @@ package com.gbros.tabslite.data
 
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.audio.ChordFollowCalibrationReport
+import com.gbros.tabslite.audio.ChordFollowRecording
 import com.gbros.tabslite.audio.ChordFollowSessionReport
 import com.gbros.tabslite.data.chord.ChordLookup
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -24,6 +25,13 @@ import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
+import com.gbros.tabslite.utilities.NetworkConditions
+import com.gbros.tabslite.utilities.RemoteSettings
+import com.gbros.tabslite.utilities.secureRandomBytes
+import kotlin.random.Random
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.atomics.AtomicBoolean
 import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.data.sync.SharingException
 import com.gbros.tabslite.data.sync.SharingProblem
@@ -50,6 +58,14 @@ class TabRepository(
     private val clock: Clock = Clock.System,
     /** For uploads that must finish after the screen that started them closes */
     private val scope: CoroutineScope,
+    /** How many chord following sessions to record frame by frame */
+    private val remoteSettings: RemoteSettings = RemoteSettings.None,
+    /** When recordings may be uploaded */
+    private val network: NetworkConditions = NetworkConditions.Unknown,
+    /** Where recordings are uploaded */
+    private val recordingStore: ChordFollowRecordingStore = ChordFollowRecordingStore.None,
+    /** Picks which sessions are recorded */
+    private val random: Random = Random,
 ) {
 
     /** Whether the tab with [tabId] is stored with its content */
@@ -526,7 +542,58 @@ class TabRepository(
         }
     }
 
+    /** Recordings waiting for a connection that isn't metered, oldest first; at most [MAX_PENDING_RECORDINGS] */
+    private val pendingRecordings = mutableListOf<ChordFollowRecording>()
+
+    /** Guards [pendingRecordings], and makes uploads run one at a time */
+    private val recordingsLock = Mutex()
+
+    /** Whether the uploads waiting for a connection that isn't metered have been started */
+    private val recordingUploadsStarted = AtomicBoolean(false)
+
+    /** Whether to record the chord following session starting now frame by frame, as the remote setting's share picks */
+    fun shouldRecordChordFollowing(): Boolean = random.nextDouble() * 100 < remoteSettings.chordFollowRecordingPercent
+
+    /**
+     * Uploads [recording] in the background once the device is on a connection that isn't metered, as long as the app
+     * runs; signed in only. Only the latest [MAX_PENDING_RECORDINGS] wait, since each is up to about half a megabyte.
+     */
+    suspend fun queueChordFollowRecording(recording: ChordFollowRecording) {
+        recordingsLock.withLock {
+            pendingRecordings += recording
+            while (pendingRecordings.size > MAX_PENDING_RECORDINGS) pendingRecordings.removeAt(0)
+        }
+        if (recordingUploadsStarted.compareAndSet(expectedValue = false, newValue = true)) {
+            scope.launch { network.unmetered.collect { if (it) uploadRecordings() } }
+        } else if (network.unmetered.value) {
+            scope.launch { uploadRecordings() }
+        }
+    }
+
+    /** Uploads the recordings waiting, oldest first, stopping at the first failure so they're tried again later */
+    private suspend fun uploadRecordings() = recordingsLock.withLock {
+        while (pendingRecordings.isNotEmpty() && network.unmetered.value) {
+            try {
+                val name = secureRandomBytes(16).toHexString() + "." + ChordFollowRecording.FILE_EXTENSION
+                withWriteTimeout { recordingStore.upload(name, pendingRecordings.first().toFile()) }
+                pendingRecordings.removeAt(0)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: AccessDeniedException) {
+                // signed out since it was recorded: it would be refused every time
+                AppLog.w(TAG, "A chord following recording was refused, so it's dropped: ${ex.message}")
+                pendingRecordings.removeAt(0)
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't upload a chord following recording", ex, what = "tab.chord_follow.recording_upload")
+                break
+            }
+        }
+    }
+
     companion object {
+        /** At most this many recordings wait to be uploaded */
+        const val MAX_PENDING_RECORDINGS = 3
+
         /** How many simpler chords to look for in place of one with no shapes */
         private const val MAX_SIMPLER_CHORDS = 3
 

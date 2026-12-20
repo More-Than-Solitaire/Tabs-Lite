@@ -145,6 +145,8 @@ dependencies {
     "fullImplementation"(libs.firebase.firestore)
     "fullImplementation"(libs.firebase.auth)
     "fullImplementation"(libs.firebase.functions)
+    "fullImplementation"(libs.firebase.config)
+    "fullImplementation"(libs.firebase.storage)
     "fullImplementation"(libs.androidx.credentials)
     "fullImplementation"(libs.androidx.credentials.play.services.auth)
     "fullImplementation"(libs.google.identity.googleid)

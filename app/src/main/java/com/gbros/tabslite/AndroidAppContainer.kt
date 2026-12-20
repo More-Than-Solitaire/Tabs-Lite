@@ -23,6 +23,7 @@ import com.gbros.tabslite.utilities.loadMicrophonePreferences
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.platform.AndroidNetworkConditions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,6 +51,9 @@ class AndroidAppContainer private constructor(
     remotePlaylists = EditionServices.remotePlaylists(),
     castTransport = EditionServices.castTransport(context),
     castReceiverTransport = EditionServices.castReceiverTransport(context),
+    remoteSettings = EditionServices.remoteSettings(),
+    recordingStore = EditionServices.recordingStore(),
+    network = AndroidNetworkConditions(context),
     documents = ContentResolverDocumentFiles(context.contentResolver),
     tabPdfWriter = AndroidTabPdfWriter,
     feedback = EditionServices.feedback(),
