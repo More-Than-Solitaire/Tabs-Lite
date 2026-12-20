@@ -57,6 +57,7 @@ enum L {
     static func actionLabel(_ action: UserMessage.Action) -> String {
         switch action {
         case .calibrateChordFollowing: s("chord_follow_calibrate")
+        case .undoReloadReset: s("generic_action_undo")
         }
     }
 

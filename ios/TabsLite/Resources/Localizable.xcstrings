@@ -3345,6 +3345,18 @@
         }
       }
     },
+    "generic_action_undo": {
+      "comment": "Button on a message that reverses what was just done",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo"
+          }
+        }
+      }
+    },
     "generic_action_view": {
       "comment": "Button on the short confirmation shown after exporting a file, which opens the file",
       "extractionState": "manual",
@@ -5455,6 +5467,90 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tab reloaded"
+          }
+        }
+      }
+    },
+    "message_tab_reloaded_reset_all": {
+      "comment": "Shown after the user tapped Reload and the tab was downloaded again, which put back to their defaults the settings named here; it has an Undo button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab reloaded. Reset the zoom, autoscroll speed and transposition."
+          }
+        }
+      }
+    },
+    "message_tab_reloaded_reset_speed": {
+      "comment": "Shown after the user tapped Reload and the tab was downloaded again, which put back to their defaults the settings named here; it has an Undo button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab reloaded. Reset the autoscroll speed."
+          }
+        }
+      }
+    },
+    "message_tab_reloaded_reset_speed_transpose": {
+      "comment": "Shown after the user tapped Reload and the tab was downloaded again, which put back to their defaults the settings named here; it has an Undo button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab reloaded. Reset the autoscroll speed and transposition."
+          }
+        }
+      }
+    },
+    "message_tab_reloaded_reset_transpose": {
+      "comment": "Shown after the user tapped Reload and the tab was downloaded again, which put back to their defaults the settings named here; it has an Undo button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab reloaded. Reset the transposition."
+          }
+        }
+      }
+    },
+    "message_tab_reloaded_reset_zoom": {
+      "comment": "Shown after the user tapped Reload and the tab was downloaded again, which put back to their defaults the settings named here; it has an Undo button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab reloaded. Reset the zoom."
+          }
+        }
+      }
+    },
+    "message_tab_reloaded_reset_zoom_speed": {
+      "comment": "Shown after the user tapped Reload and the tab was downloaded again, which put back to their defaults the settings named here; it has an Undo button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab reloaded. Reset the zoom and autoscroll speed."
+          }
+        }
+      }
+    },
+    "message_tab_reloaded_reset_zoom_transpose": {
+      "comment": "Shown after the user tapped Reload and the tab was downloaded again, which put back to their defaults the settings named here; it has an Undo button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab reloaded. Reset the zoom and transposition."
           }
         }
       }
