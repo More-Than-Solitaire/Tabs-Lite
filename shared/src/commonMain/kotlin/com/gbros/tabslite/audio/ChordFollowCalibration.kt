@@ -10,8 +10,11 @@ import kotlinx.serialization.Serializable
 data class ChordFollowCalibration(
     /** Blocks quieter than this RMS level (samples on a -1..1 scale) are silence */
     val minRms: Double = PitchDetector.DEFAULT_MIN_RMS,
-    /** Frames with a higher spectral flatness than this (0..1) are noise, not notes */
-    val maxFlatness: Double = 0.3,
+    /**
+     * Frames with a higher spectral flatness than this (0..1) are noise, not notes. 0.3 dropped about a third of a
+     * guitar's frames in real rooms (flatness p90 was about 0.5), and white noise is about 0.85.
+     */
+    val maxFlatness: Double = 0.5,
     /** Frames that match no chord in the song better than this (a correlation, -1..1) are ignored */
     val minMatch: Double = 0.45,
     /** How sharply the chord match separates positions; higher trusts each frame more */
@@ -32,6 +35,6 @@ data class ChordFollowCalibration(
         val DEFAULT = ChordFollowCalibration()
 
         /** Goes up whenever [DEFAULT] changes, so uploaded calibrations say which defaults they were compared with */
-        const val DEFAULTS_VERSION = 1
+        const val DEFAULTS_VERSION = 2
     }
 }

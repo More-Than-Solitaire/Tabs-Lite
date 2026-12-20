@@ -94,6 +94,8 @@ public protocol TabViewModeling: AnyObject, Observable {
     func startListening()
     func stopListening()
     func onFollowPositionSet(eventIndex: Int)
+    /// Tells chord following the last chord on screen (nil if unknown), which it won't move past
+    func onFollowVisibleRangeChanged(lastVisibleEventIndex: Int?)
     /// The user tapped the button of a message that had `UserMessage.action`
     func onUserMessageAction(action: UserMessage.Action)
     /// While calibrating chord following: the player moved on to the next chord

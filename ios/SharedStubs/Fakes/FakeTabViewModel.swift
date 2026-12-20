@@ -21,6 +21,8 @@ public final class FakeTabViewModel: TabViewModeling {
     private var castAutoscrolling = false
     private var castSimplified = false
     private var calibration: ChordCalibrationUiState?
+    /// The text size, autoscroll speed and transposition before the last reload reset them, for its Undo
+    private var beforeReload: (fontSize: Double, sliderPosition: Double, transpose: Int)?
 
     /// Whether the tab was opened from an invite link, so a private tab the account can't read says to join it
     private var openedWithInvite = false
@@ -223,7 +225,30 @@ public final class FakeTabViewModel: TabViewModeling {
     public func onTransposeResetClick() { transpose = 0; refreshContent() }
     public func onTransposeUpClick() { transpose = transpose >= 11 ? -11 : transpose + 1; refreshContent() }
     public func onTransposeDownClick() { transpose = transpose <= -11 ? 11 : transpose - 1; refreshContent() }
-    public func onReload() { refreshContent() }
+    public func onReload() {
+        let before = (fontSize: fontSize, sliderPosition: autoscroll.sliderPosition, transpose: transpose)
+        let defaults = (fontSize: FakeTabViewModel.defaultFontSize, sliderPosition: AutoscrollUiState().sliderPosition)
+        let zoom = before.fontSize != defaults.fontSize, speed = before.sliderPosition != defaults.sliderPosition, key = before.transpose != 0
+        fontSize = defaults.fontSize
+        autoscroll.sliderPosition = defaults.sliderPosition
+        transpose = 0
+        refreshContent()
+        let message: MessageKey? = switch (zoom, speed, key) {
+        case (true, true, true): .messageTabReloadedResetAll
+        case (true, true, false): .messageTabReloadedResetZoomSpeed
+        case (true, false, true): .messageTabReloadedResetZoomTranspose
+        case (false, true, true): .messageTabReloadedResetSpeedTranspose
+        case (true, false, false): .messageTabReloadedResetZoom
+        case (false, true, false): .messageTabReloadedResetSpeed
+        case (false, false, true): .messageTabReloadedResetTranspose
+        case (false, false, false): nil
+        }
+        beforeReload = message == nil ? nil : before
+        userMessage = message.map { UserMessage($0, action: .undoReloadReset) } ?? UserMessage(.messageTabReloaded)
+    }
+
+    /// The text size a tab starts at before it's zoomed, in sp
+    private static let defaultFontSize = 14.0
 
     public func onChordClick(chord: String) {
         let instrument = self.instrument
@@ -277,9 +302,18 @@ public final class FakeTabViewModel: TabViewModeling {
         if calibration != nil { moveCalibration(to: eventIndex) } else { currentChordIndex = eventIndex }
     }
 
+    public func onFollowVisibleRangeChanged(lastVisibleEventIndex: Int?) {}
+
     public func onUserMessageAction(action: UserMessage.Action) {
         switch action {
         case .calibrateChordFollowing: startCalibration()
+        case .undoReloadReset:
+            guard let before = beforeReload else { return }
+            beforeReload = nil
+            fontSize = before.fontSize
+            autoscroll.sliderPosition = before.sliderPosition
+            transpose = before.transpose
+            refreshContent()
         }
     }
 

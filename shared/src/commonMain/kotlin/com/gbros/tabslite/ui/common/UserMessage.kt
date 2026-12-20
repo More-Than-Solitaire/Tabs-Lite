@@ -39,6 +39,8 @@ data class UserMessage(
     enum class Action {
         /** Starts calibrating chord following */
         CalibrateChordFollowing,
+        /** Puts back the zoom, autoscroll speed and transposition that reloading the tab reset */
+        UndoReloadReset,
     }
 
     private companion object {

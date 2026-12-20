@@ -58,6 +58,13 @@ fun Message.stringRes(): Int = when (this) {
     Message.TabNotOnTv -> R.string.message_tab_not_on_tv
     Message.TabPlaylistEntryNotFound -> R.string.message_tab_playlist_entry_not_found
     Message.TabReloaded -> R.string.message_tab_reloaded
+    Message.TabReloadedResetZoom -> R.string.message_tab_reloaded_reset_zoom
+    Message.TabReloadedResetSpeed -> R.string.message_tab_reloaded_reset_speed
+    Message.TabReloadedResetTranspose -> R.string.message_tab_reloaded_reset_transpose
+    Message.TabReloadedResetZoomSpeed -> R.string.message_tab_reloaded_reset_zoom_speed
+    Message.TabReloadedResetZoomTranspose -> R.string.message_tab_reloaded_reset_zoom_transpose
+    Message.TabReloadedResetSpeedTranspose -> R.string.message_tab_reloaded_reset_speed_transpose
+    Message.TabReloadedResetAll -> R.string.message_tab_reloaded_reset_all
     Message.TabSaveFailed -> R.string.message_tab_save_failed
     Message.TabStatusChangeFailed -> R.string.message_tab_status_change_failed
     Message.TabUnavailableForLegalReasons -> R.string.message_tab_unavailable_for_legal_reasons

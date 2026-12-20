@@ -58,6 +58,11 @@ class ChromaExtractor(
     private val maxBin = minOf(windowSize / 2 - 2, (maxHz * windowSize / sampleRate).toInt() + 1)
     /** Each bin's log-compressed magnitude in this block */
     private val level = DoubleArray(maxBin + 2)
+    /**
+     * Each bin's steady background (a fan, hum, a room's chatter), on the same scale as the magnitudes: it falls at once
+     * and rises slowly, so held chords stay well above it. Subtracted before finding notes, so noise doesn't blur them (ANDROID-77).
+     */
+    private val noiseFloor = DoubleArray(maxBin + 2)
     /** [level] in the previous block, for the flux; zeros after silence */
     private val previousLevel = DoubleArray(maxBin + 2)
     /** The frequencies of this block's spectral peaks, interpolated between bins, in Hz */
@@ -98,11 +103,15 @@ class ChromaExtractor(
         var sumMagnitude = 0.0
         var sumLogMagnitude = 0.0
         for (k in minBin - 1..maxBin + 1) {
-            val magnitude = sqrt(re[k] * re[k] + im[k] * im[k]) / fullScale
+            val raw = sqrt(re[k] * re[k] + im[k] * im[k]) / fullScale
+            // flatness is of what was heard, noise included, so noise frames are still told apart by it
+            sumMagnitude += raw
+            sumLogMagnitude += ln(raw + 1e-12)
+            val background = noiseFloor[k]
+            noiseFloor[k] = background + (if (raw < background) NOISE_FALL else NOISE_RISE) * (raw - background)
+            val magnitude = (raw - background).coerceAtLeast(0.0)
             if (magnitude > loudest) loudest = magnitude
             level[k] = ln(1 + COMPRESSION * magnitude)
-            sumMagnitude += magnitude
-            sumLogMagnitude += ln(magnitude + 1e-12)
         }
         val binCount = maxBin - minBin + 3
         val flatness = if (sumMagnitude > 0) exp(sumLogMagnitude / binCount) / (sumMagnitude / binCount) else 1.0
@@ -208,5 +217,10 @@ class ChromaExtractor(
 
         /** Peaks quieter than this fraction of the loudest one are ignored as noise */
         private const val PEAK_FLOOR = 0.02
+
+        /** How far each block moves a bin's noise floor up towards its magnitude: a time constant of about 4 s of sound */
+        private const val NOISE_RISE = 0.01
+        /** How far each block moves a bin's noise floor down towards its magnitude, so it drops when the room gets quieter */
+        private const val NOISE_FALL = 0.3
     }
 }

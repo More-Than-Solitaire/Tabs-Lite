@@ -724,6 +724,18 @@ class TestTabScreen internal constructor(
      */
     fun tapAutoscroll() = viewModel.onAutoscrollButtonClick()
 
+    /** Pinch to zoom the tab's text by [factor], then let go */
+    fun zoom(factor: Float) {
+        viewModel.onZoom(factor)
+        viewModel.onZoomFinished()
+    }
+
+    /** Drag the autoscroll speed slider to [position], from 0 (slowest) to 1 (fastest), then let go */
+    fun setAutoscrollSpeed(position: Float) {
+        viewModel.onAutoscrollSliderValueChange(position)
+        viewModel.onAutoscrollSliderValueChangeFinished()
+    }
+
     /**
      * Leave the screen, e.g. by switching to another app
      */

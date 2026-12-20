@@ -500,5 +500,7 @@ public struct UserMessage: Hashable, Sendable, Identifiable {
     public enum Action: CaseIterable, Hashable, Sendable {
         /// Starts calibrating chord following
         case calibrateChordFollowing
+        /// Puts back the zoom, autoscroll speed and transposition that reloading the tab reset
+        case undoReloadReset
     }
 }

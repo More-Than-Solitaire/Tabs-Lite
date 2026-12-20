@@ -27,6 +27,12 @@ object StrictModeWatcher {
     /** The preferences file [DailyReportLog] keeps today's reports in */
     private const val PREFERENCES = "strictmode_reports"
 
+    /** The tag naming the code that did the slow work, as `class.method` */
+    const val CULPRIT_TAG = "culprit"
+
+    /** Sentry drops tag values longer than this many characters */
+    private const val MAX_TAG_LENGTH = 200
+
     /** A day, in ms */
     private const val DAY_MS = 24 * 60 * 60 * 1000L
 
@@ -49,7 +55,9 @@ object StrictModeWatcher {
                 if (debuggable) {
                     AppLog.w(TAG, "StrictMode: ${violation.javaClass.simpleName} at $culprit", violation)
                 } else {
-                    ErrorReports.unexpected(TAG, "StrictMode: ${violation.javaClass.simpleName}", violation, what, mapOf("violation" to violation.javaClass.simpleName))
+                    // the culprit is often in a library, whose frames Sentry folds away, so it's a tag too
+                    val tags = mapOf("violation" to violation.javaClass.simpleName, CULPRIT_TAG to culprit.take(MAX_TAG_LENGTH))
+                    ErrorReports.unexpected(TAG, "StrictMode: ${violation.javaClass.simpleName} at $culprit", violation, what, tags)
                 }
             },
         )
