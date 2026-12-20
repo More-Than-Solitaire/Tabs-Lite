@@ -1,0 +1,5 @@
+Tabs Lite 5.0.5: fixes for Smart Scroll (following the chords you play).
+- Holding a chord no longer jumps ahead to the next chord with the same notes (D to D/F#)
+- After you tap a chord, it waits for you to play it instead of jumping back
+- Scrolling by hand moves Smart Scroll to where you scrolled
+- Fewer wrong guesses of the key and capo, and better timing through repeated chords
