@@ -173,6 +173,7 @@ class ChordFollowerTest {
         val positions = listOf("C", "G", "Am", "F").map { follower.play(it, 3.0, offset = 2) }
         assertEquals(2, follower.state.keyOffset)
         assertEquals(7, positions.last())
+        assertEquals(0, follower.diagnostics.switchesCountedAcrossSeek, "no tap or scroll was counted as a chord change")
     }
 
     @Test
@@ -441,6 +442,41 @@ class ChordFollowerTest {
         val loose = ChordFollower(sequence(song), calibration = ChordFollowCalibration(maxFlatness = 0.6))
         loose.hear(10.0, noisy)
         assertEquals(ChordFollowStatus.Following, loose.state.status)
+    }
+
+    @Test
+    fun hearsStrumsWhoseAttackIsDroppedAsNoise() {
+        val follower = ChordFollower(sequence(song), knownKeyOffset = 0)
+        // a strum every half second: its attack a broadband frame too flat to match, then the chord ringing
+        repeat(8) {
+            follower.process(ChromaFrame(noise().chroma, rms = 0.1, flux = 1.0, flatness = 0.6), nowMs)
+            nowMs += frameMs
+            follower.hear(0.45) { ChromaFrame(heard("C").chroma, rms = 0.1, flux = 0.01, flatness = 0.05) }
+        }
+        assertTrue(follower.recentOnsetCount >= 7, "heard ${follower.recentOnsetCount} strums")
+    }
+
+    @Test
+    fun countsChordChangesAndTheirRestartsOfTheChromaAverage() {
+        val follower = ChordFollower(sequence(song), knownKeyOffset = 0)
+        songChords.forEach { follower.play(it, 2.0) }
+        val diagnostics = follower.diagnostics
+        assertEquals(songChords.size - 1, diagnostics.chordChanges)
+        assertEquals(0, diagnostics.changesWithoutReset)
+        assertTrue(diagnostics.smoothResets >= diagnostics.chordChanges, "${diagnostics.smoothResets} restarts")
+    }
+
+    @Test
+    fun countsChordLengthsLearnedAcrossAPause() {
+        val follower = ChordFollower(sequence(song), knownKeyOffset = 0)
+        listOf("C", "G", "Am").forEach { follower.play(it, 2.0) }
+        val before = follower.diagnostics.tempoSamples
+        assertEquals(0, follower.diagnostics.pausedTempoSamples)
+        follower.hear(2.0) { silence }
+        follower.play("F", 2.0)
+        assertTrue(before > 0, "learned no tempo before the pause")
+        assertEquals(1, follower.diagnostics.pausedTempoSamples)
+        assertEquals(before + 1, follower.diagnostics.tempoSamples)
     }
 
     @Test

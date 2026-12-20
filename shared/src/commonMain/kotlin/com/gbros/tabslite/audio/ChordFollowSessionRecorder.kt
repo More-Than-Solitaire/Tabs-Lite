@@ -115,6 +115,14 @@ data class ChordFollowSessionMetrics(
     val calibrated: Boolean,
     /** Whether the key offset was known from calibrating on this tab */
     val keyFromCalibration: Boolean,
+    /** Percent of the chord changes followed with no restart of the chroma average since the one before; null with none */
+    val changesWithoutResetPercent: Double? = null,
+    /** Restarts of the chroma average per chord change followed; well above 1 means lone picked notes restart it; null with no changes */
+    val smoothResetsPerChange: Double? = null,
+    /** Percent of the chord lengths the tempo was learned from that included a pause; null if none were learned */
+    val pausedTempoPercent: Double? = null,
+    /** How many key switches counted a chord change across a tap or scroll as proof */
+    val switchesCountedAcrossSeek: Int = 0,
 )
 
 /**
@@ -177,6 +185,10 @@ class ChordFollowSessionRecorder(
 
     /** The player's corrections so far; replaced rather than changed, since they're added from the UI */
     private val correctionList = AtomicReference(emptyList<ChordFollowSessionReport.Correction>())
+
+    /** The follower's counts of what may be costing accuracy, set from the thread listening; null before it starts */
+    @Volatile
+    var diagnostics: ChordFollowDiagnostics? = null
 
     /** As in [ChordFollowSessionReport.calibrationOffered] */
     @Volatile
@@ -288,6 +300,9 @@ class ChordFollowSessionRecorder(
         val minutes = soundSeconds / 60
         val counts = correctionCounts.load()
         val timed = frameMs.copyOf(timedFrames).sorted()
+        val diagnostics = diagnostics
+        val changes = diagnostics?.chordChanges ?: 0
+        val tempoSamples = diagnostics?.tempoSamples ?: 0
         return ChordFollowSessionMetrics(
             soundSeconds = ChordFollowCalibrator.round1(soundSeconds),
             keyFoundSeconds = keyFoundSeconds?.let(ChordFollowCalibrator::round1),
@@ -304,6 +319,13 @@ class ChordFollowSessionRecorder(
             tabChords = sequence.events.size,
             calibrated = calibration != ChordFollowCalibration.DEFAULT,
             keyFromCalibration = keyFromCalibration,
+            changesWithoutResetPercent = diagnostics?.takeIf { changes > 0 }
+                ?.let { ChordFollowCalibrator.round1(it.changesWithoutReset * 100.0 / changes) },
+            smoothResetsPerChange = diagnostics?.takeIf { changes > 0 }
+                ?.let { ChordFollowCalibrator.round1(it.smoothResets.toDouble() / changes) },
+            pausedTempoPercent = diagnostics?.takeIf { tempoSamples > 0 }
+                ?.let { ChordFollowCalibrator.round1(it.pausedTempoSamples * 100.0 / tempoSamples) },
+            switchesCountedAcrossSeek = diagnostics?.switchesCountedAcrossSeek ?: 0,
         )
     }
 

@@ -166,6 +166,21 @@ class ChordFollower(
     private val likelierAt = IntArray(12)
     /** Seconds of sound after a tap during which a key that explains the tapped chord is switched to without waiting for chord changes */
     private var tapTrustSeconds = 0.0
+    /** How many times [seek] has been called */
+    private var seeks = 0
+    /** For each key offset, [seeks] when [likelierAt] was last set */
+    private val likelierAtSeeks = IntArray(12)
+    /** For each key offset, whether one of its [changesWhileLikelier] was counted across a seek */
+    private val countedAcrossSeek = BooleanArray(12)
+
+    /** Counts of what may be costing accuracy, for usage metrics */
+    val diagnostics = ChordFollowDiagnostics()
+    /** Whether the chroma average has started again since the last chord change [commit] moved to */
+    private var resetSinceChange = false
+    /** Seconds of silence since [commit] last moved the position */
+    private var silentSinceCommitSeconds = 0.0
+    /** Whether an onset was heard in a frame not yet used (dropped as noise, say), so the next used frame counts as one */
+    private var onsetPending = false
 
     /** The position reported */
     private var committed = startIndex.coerceIn(0, n - 1)
@@ -195,6 +210,8 @@ class ChordFollower(
     private var lastOnsetMs: Long? = null
     /** The times of recent onsets, trimmed to the last [ONSET_RATE_WINDOW_MS] */
     private val recentOnsets = ArrayDeque<Long>()
+    /** How many onsets were heard in about the last [ONSET_RATE_WINDOW_MS], for tests */
+    internal val recentOnsetCount: Int get() = recentOnsets.size
 
     /** Seconds of sound heard, decaying with [STRUGGLE_WINDOW_SECONDS] */
     private var heardSeconds = 0.0
@@ -226,11 +243,13 @@ class ChordFollower(
         if (precision == SeekPrecision.Scrolled) {
             val around = around(center, SCROLLED_CHORDS)
             floor = minOf(floor, around.first)
+            seeks++
             scrollHint = around
             hint(around, center)
             return
         }
         committed = center
+        seeks++
         val around = if (precision == SeekPrecision.Exact) center..center else around(center, NEAR_CHORDS)
         floor = around.first
         scrollHint = null
@@ -267,7 +286,12 @@ class ChordFollower(
 
         // hold the position through silence and noise
         lastFrameUse = FrameUse.Silent
-        if (frame.isSilent || frame.rms < calibration.minRms) return state
+        if (frame.isSilent || frame.rms < calibration.minRms) {
+            silentSinceCommitSeconds += dt
+            return state
+        }
+        // A strum's attack is broadband, so its frame is often dropped as noise below: look for onsets first
+        if (detectOnset(frame.flux, timeMs)) onsetPending = true
         lastFrameUse = FrameUse.Noise
         val decay = exp(-dt / STRUGGLE_WINDOW_SECONDS)
         heardSeconds = heardSeconds * decay + dt
@@ -283,7 +307,8 @@ class ChordFollower(
             return unplaced(dt)
         }
 
-        val onset = detectOnset(frame.flux, timeMs)
+        val onset = onsetPending
+        onsetPending = false
         tapTrustSeconds -= dt
         // Successive frames overlap about four times, so their evidence isn't independent; sharpness (which calibration
         // fits) absorbs that, and is per frame of the usual length, so other frame rates weigh the same per second
@@ -322,6 +347,10 @@ class ChordFollower(
         val hasSmoothed = smoothed.any { it != 0.0 }
         val changed = !hasSmoothed || dot(frameCentred, centred(smoothed, scratchCentred) ?: frameCentred) < CHANGE_CORRELATION
         if (changed) {
+            if (hasSmoothed) {
+                diagnostics.smoothResets++
+                resetSinceChange = true
+            }
             chroma.copyInto(smoothed)
         } else {
             val keep = exp(-dt / SMOOTH_SECONDS)
@@ -544,7 +573,12 @@ class ChordFollower(
         while (recentOnsets.isNotEmpty() && timeMs - recentOnsets.first() > ONSET_RATE_WINDOW_MS) recentOnsets.removeFirst()
         val onsetsPerSecond = recentOnsets.size * 1000.0 / ONSET_RATE_WINDOW_MS
         val probability = if (onsetsPerSecond >= MIN_STRUM_RATE) {
-            if (onset) 1 - exp(-1 / (secondsPerChord * onsetsPerSecond)) else (1 - exp(-dt / secondsPerChord)) * BETWEEN_STRUMS_SHARE
+            // frames between strums take their share of the rate from the strums, so the two add up to [secondsPerChord]
+            if (onset) {
+                1 - exp(-(1 - BETWEEN_STRUMS_SHARE) / (secondsPerChord * onsetsPerSecond))
+            } else {
+                (1 - exp(-dt / secondsPerChord)) * BETWEEN_STRUMS_SHARE
+            }
         } else {
             1 - exp(-dt / secondsPerChord)
         }
@@ -588,11 +622,15 @@ class ChordFollower(
             val at = likeliestPosition(offset)
             if (changesWhileLikelier[offset] < 0) {
                 changesWhileLikelier[offset] = 0
-                likelierAt[offset] = at
+                countedAcrossSeek[offset] = false
             } else if (at > likelierAt[offset] && events[at].name != events[likelierAt[offset]].name) {
                 changesWhileLikelier[offset]++
-                likelierAt[offset] = at
+                if (likelierAtSeeks[offset] != seeks) countedAcrossSeek[offset] = true
+            } else {
+                continue
             }
+            likelierAt[offset] = at
+            likelierAtSeeks[offset] = seeks
         }
         if (likeliest == chosen || keyProbability[likeliest] < KEY_PROBABILITY) {
             challenger = null
@@ -605,7 +643,10 @@ class ChordFollower(
         challengerSeconds += dt
         val afterTap = tapTrustSeconds > 0 && challengerSeconds >= TAP_SWITCH_SECONDS
         val provedItself = changesWhileLikelier[likeliest] >= SWITCH_CHANGES && challengerSeconds >= MIN_SWITCH_SECONDS
-        if (afterTap || provedItself) choose(likeliest)
+        if (afterTap || provedItself) {
+            if (!afterTap && countedAcrossSeek[likeliest]) diagnostics.switchesCountedAcrossSeek++
+            choose(likeliest)
+        }
     }
 
     /** Follows key [offset] from now on */
@@ -674,10 +715,18 @@ class ChordFollower(
         if (isChange && lastCommitWasChange && lastMs != null && steps <= SKIP_WEIGHTS.size + 1) {
             val sample = (timeMs - lastMs) / 1000.0 / steps
             if (sample in MIN_SECONDS_PER_CHORD..MAX_SECONDS_PER_CHORD) {
+                diagnostics.tempoSamples++
+                if (silentSinceCommitSeconds >= ChordFollowDiagnostics.PAUSE_SECONDS) diagnostics.pausedTempoSamples++
                 secondsPerChord = (secondsPerChord + TEMPO_SMOOTHING * (sample - secondsPerChord))
                     .coerceIn(MIN_SECONDS_PER_CHORD, MAX_SECONDS_PER_CHORD)
             }
         }
+        if (isChange) {
+            diagnostics.chordChanges++
+            if (!resetSinceChange) diagnostics.changesWithoutReset++
+            resetSinceChange = false
+        }
+        silentSinceCommitSeconds = 0.0
         lastCommitWasChange = isChange
         lastCommitMs = timeMs
         committed = index
