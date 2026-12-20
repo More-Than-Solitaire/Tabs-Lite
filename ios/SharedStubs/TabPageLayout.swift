@@ -26,9 +26,9 @@ public enum TabPageLayout {
     }
 
     /// How many chords across the rail becomes when its edge is dragged `distance` outwards (negative makes it
-    /// narrower): the nearest whole number of chords
+    /// narrower): the nearest whole number of chords, 0 if dragged shut, which unpins them (ANDROID-71)
     public static func draggedChordRailColumns(startColumns: Int, distance: Double, columnWidth: Double, widest: Int) -> Int {
         // halves round up, as Kotlin's roundToInt does
-        min(max(Int((Double(startColumns) + distance / columnWidth + 0.5).rounded(.down)), 1), max(widest, 1))
+        min(max(Int((Double(startColumns) + distance / columnWidth + 0.5).rounded(.down)), 0), max(widest, 1))
     }
 }

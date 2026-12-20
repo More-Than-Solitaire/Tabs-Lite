@@ -230,7 +230,7 @@ private fun MenuSectionGroup(sections: List<MenuSectionContent>) {
     }
 }
 
-/** The menu's title and close button, with the Pro, review and donate buttons beside them when [isWide] */
+/** The menu's title and close button, with the Pro or donate and review buttons beside them when [isWide] */
 @Composable
 private fun MenuHeader(isWide: Boolean, onDismissRequest: () -> Unit, onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
     if (isWide) {
@@ -267,8 +267,8 @@ private fun MenuHeader(isWide: Boolean, onDismissRequest: () -> Unit, onNavigate
 }
 
 /**
- * The Pro, Leave a review and Donate buttons, for the row they're called from. A TV only has Pro, as
- * it has no browser for the links.
+ * The Pro (or, in an edition without it, Donate) and Leave a review buttons, for the row they're called from. A TV
+ * only has Pro, as it has no browser for the links.
  */
 @Composable
 private fun ProReviewDonateButtons(onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
@@ -285,8 +285,11 @@ private fun ProReviewDonateButtons(onNavigateToAccount: (() -> Unit)?, showLeave
             Text(text = stringResource(id = R.string.app_action_leave_review))
         }
     }
-    TextButton(onClick = { uriHandler.tryOpenUri(AppLinks.DONATE) }) {
-        Text(text = stringResource(id = R.string.app_action_donate))
+    // Pro is the way to support the app where there is one, and two such buttons side by side was one too many (ANDROID-70)
+    if (onNavigateToAccount == null) {
+        TextButton(onClick = { uriHandler.tryOpenUri(AppLinks.DONATE) }) {
+            Text(text = stringResource(id = R.string.app_action_donate))
+        }
     }
 }
 

@@ -306,6 +306,8 @@ struct TabScreen: View {
                     viewModel.onChordClick(chord: $0)
                 } onColumnsChange: {
                     viewModel.onPinnedChordColumnsChange(columns: $0)
+                } onUnpin: {
+                    viewModel.onChordsPinnedToggled(pinChords: false, landscape: landscape)
                 }
             }
         }

@@ -99,6 +99,12 @@ final class MainFlowsUITests: XCTestCase {
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2)))
         XCTAssertLessThan(description.frame.minY, top - 50, "the tab didn't scroll")
         keepScreenshot("pinned-chords-landscape-scrolled")
+
+        // dragged shut, past the last chord, they're unpinned (ANDROID-71)
+        let edge = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        edge.press(forDuration: 0.2, thenDragTo: edge.withOffset(CGVector(dx: 250, dy: 0)))
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: handle)
+        waitForExpectations(timeout: Self.wait)
     }
 
     /// Opening a sheet lays the tab out again, which must not go on forever

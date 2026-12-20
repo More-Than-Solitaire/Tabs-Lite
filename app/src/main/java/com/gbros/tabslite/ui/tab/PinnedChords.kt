@@ -41,6 +41,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -143,6 +144,7 @@ fun PinnedChords(
 /**
  * A scrolling column of chords down the side, [chosenColumns] across (dragged with a handle, capped by [maxWidth])
  * or, if null, up to [maxColumns] as needed to fit them all; it leaves [bottomClearance] for the autoscroll button.
+ * Dragging the handle shut calls [onUnpin].
  */
 @Composable
 fun ChordRail(
@@ -156,6 +158,7 @@ fun ChordRail(
     maxWidth: Dp = Dp.Infinity,
     bottomClearance: Dp = RAIL_BOTTOM_CLEARANCE,
     onColumnsChange: (Int) -> Unit = {},
+    onUnpin: () -> Unit = {},
     onChordClick: (String) -> Unit = {}
 ) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
@@ -181,6 +184,8 @@ fun ChordRail(
                 modifier = Modifier
                     .fillMaxHeight()
                     .background(MaterialTheme.colorScheme.surfaceContainer)
+                    // dragged shut: letting go unpins it
+                    .alpha(if (draggedColumns == 0) SHUT_ALPHA else 1f)
             ) {
                 val availableHeight = maxHeight - topPadding - bottomPadding
                 Column(
@@ -220,14 +225,14 @@ fun ChordRail(
                 }
             }
         }
-        // a TV has no touch screen to drag it on
-        if (widest > 1 && !LocalIsTv.current) {
+        // a TV has no touch screen to drag it on; one chord wide, it can still be dragged shut
+        if (!LocalIsTv.current) {
             ChordRailHandle(
                 columns = shownColumns,
                 widest = widest,
                 columnWidth = chordWidth + RAIL_GAP,
                 onDrag = { draggedColumns = it },
-                onColumnsChange = onColumnsChange,
+                onColumnsChange = { if (it == 0) onUnpin() else onColumnsChange(it) },
                 // centered on the divider
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -239,7 +244,7 @@ fun ChordRail(
 
 /**
  * The handle on [ChordRail]'s edge that changes its width by whole chords: [onDrag] gets the width during a drag
- * (null if it ends where it started), and [onColumnsChange] the one chosen.
+ * (null if it ends where it started), and [onColumnsChange] the one chosen, 0 if dragged shut.
  */
 @Composable
 private fun ChordRailHandle(
@@ -373,6 +378,9 @@ private val PIANO_CHORD_WIDTH = 114.dp
 
 /** The width of the drag handle on [ChordRail]'s edge, which reaches over the tab and the chords, so it's only as big as a finger needs */
 private val HANDLE_TOUCH_WIDTH = 32.dp
+
+/** How opaque the pinned chords are while dragged shut, about to be unpinned */
+private const val SHUT_ALPHA = 0.4f
 /** The height of the drag handle on [ChordRail]'s edge */
 private val HANDLE_TOUCH_HEIGHT = 72.dp
 

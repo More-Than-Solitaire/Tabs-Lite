@@ -402,8 +402,8 @@ extension View {
 }
 
 /// The pinned chords down the side of the screen in landscape, where a strip would take height from the tab
-/// (`ChordRail` in `PinnedChords.kt`). The user drags the handle on its edge to make it more or fewer chords wide;
-/// until they do, it's one chord wide, or up to two on an iPad if one column doesn't fit.
+/// (`ChordRail` in `PinnedChords.kt`). The user drags the handle on its edge to make it more or fewer chords wide,
+/// or shut to unpin them; until they do, it's one chord wide, or up to two on an iPad if one column doesn't fit.
 struct ChordRail: View {
     let chords: TabChordsUiState
     /// The space it shares with the tab, or the remote's controls. It takes at most half its width.
@@ -412,6 +412,8 @@ struct ChordRail: View {
     var bottomClearance: CGFloat = 6
     let onChordClick: (String) -> Void
     let onColumnsChange: (Int) -> Void
+    /// The handle was dragged shut
+    var onUnpin: () -> Void = {}
 
     /// The width while the handle is dragged, kept until the saved one catches up
     @State private var draggedColumns: Int?
@@ -470,10 +472,12 @@ struct ChordRail: View {
         .frame(width: CGFloat(columns) * (chordWidth + Self.gap) - Self.gap + 2 * Self.padding)
         .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { gridHeight = $0 }
         .background(.bar)
+        // dragged shut: letting go unpins it
+        .opacity(draggedColumns == 0 ? 0.4 : 1)
         .overlay(alignment: .leading) { Rectangle().fill(Color(.separator)).frame(width: 1).ignoresSafeArea() }
         .overlay(alignment: .leading) {
-            // centered on the edge
-            if widest > 1 { handle.offset(x: (layoutDirection == .rightToLeft ? 1 : -1) * Self.handleWidth / 2) }
+            // centered on the edge; one chord wide, it can still be dragged shut
+            handle.offset(x: (layoutDirection == .rightToLeft ? 1 : -1) * Self.handleWidth / 2)
         }
         .sensoryFeedback(.selection, trigger: draggedColumns) { _, dragged in dragged != nil }
         .onChange(of: chords.pinnedColumns) { _, _ in draggedColumns = nil }
@@ -529,7 +533,10 @@ struct ChordRail: View {
     }
 
     private func choose(_ chosen: Int, instead current: Int) {
-        if chosen == current {
+        if chosen == 0 {
+            draggedColumns = nil
+            onUnpin()
+        } else if chosen == current {
             draggedColumns = nil
         } else {
             draggedColumns = chosen
