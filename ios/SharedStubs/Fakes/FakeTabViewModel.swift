@@ -46,7 +46,7 @@ public final class FakeTabViewModel: TabViewModeling {
         self.transpose = transpose
         self.pdf = pdf
         self.fontSize = store.settings.fontSizeSp
-        autoscroll.canFollowChords = true
+        autoscroll.canFollowChords = store.isSignedIn
         refreshContent()
         switch store.chordCalibration {
         case .offered:

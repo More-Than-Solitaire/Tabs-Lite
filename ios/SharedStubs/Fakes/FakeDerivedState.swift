@@ -116,5 +116,7 @@ extension TuningPickerUiState {
 extension AdvancedSettingsUiState {
     mutating func fillDerivedValues() {
         showProSettings = proAvailable
+        showSmartScroll = proAvailable
+        if !signedIn { autoscrollMode = .timed }
     }
 }

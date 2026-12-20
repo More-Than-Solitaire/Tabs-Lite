@@ -21,7 +21,10 @@
     <string name="menu_section_backup" translation_description="Heading in the main menu above the options to import and export favorites and playlists">Backup</string>
     <string name="menu_section_settings" translation_description="Name of the app settings: the button that opens the main menu in the navigation rail at the side of wide screens, and on iPhone the Settings tab and its heading">Settings</string>
     <string name="smart_scroll_title" translation_description="Switch in Advanced settings. When on, autoscroll listens through the microphone to the chords being played and scrolls to keep up with them, instead of scrolling at a set speed. Smart Scroll is the feature's name.">Smart Scroll</string>
-    <string name="smart_scroll_description" translation_description="Explanation under the Smart Scroll switch in Advanced settings">Autoscroll follows the chords you play</string>
+    <string name="smart_scroll_description" translation_description="Explanation under the Smart Scroll switch in Advanced settings. Smart Scroll is a beta, so it says it's still being worked on">Autoscroll follows the chords you play. It\'s still in progress, so it may lose your place.</string>
+    <string name="smart_scroll_sign_in" translation_description="Button under the Smart Scroll setting in Advanced settings, shown when signed out since Smart Scroll needs an account; opens the account screen">Sign in to use Smart Scroll</string>
+    <string name="beta_badge" translation_description="Short label next to a feature that is still in progress (a beta). Keep it very short">Beta</string>
+    <string name="beta_badge_description" translation_description="Screen reader label on the Beta badge next to a feature that is still in progress">Beta, still in progress</string>
     <string name="app_action_leave_review" translation_description="The button text to leave a review">Leave review</string>
     <string name="app_action_donate" translation_description="The button text to donate to TabsLite">Donate</string>
     <string name="app_action_search" translation_description="The placeholder text for the search bar">Search TabsLite</string>
@@ -48,9 +51,9 @@
 
     <string name="autoscroll_mode_selection_title" translation_description="Label shown next to the dropdown that chooses how autoscroll moves through a tab">Autoscroll</string>
     <string name="autoscroll_mode_timed" translation_description="Autoscroll option: scroll at the speed chosen with the speed slider. This is the default option.">Set speed</string>
-    <string name="autoscroll_mode_follow_chords" translation_description="Autoscroll option: listen through the microphone to the chords being played and scroll to keep up with them">Follow chords</string>
+    <string name="autoscroll_mode_follow_chords" translation_description="Autoscroll option: listen through the microphone to the chords being played and scroll to keep up with them">Follow chords (beta)</string>
     <string name="autoscroll_mode_timed_description" translation_description="Accessibility description for the button that makes autoscroll scroll at a set speed">Scroll at a set speed</string>
-    <string name="autoscroll_mode_follow_chords_description" translation_description="Accessibility description for the button that makes autoscroll listen to the chords being played and keep up with them">Follow the chords you play</string>
+    <string name="autoscroll_mode_follow_chords_description" translation_description="Accessibility description for the button that makes autoscroll listen to the chords being played and keep up with them">Follow the chords you play (beta)</string>
     <string name="advanced_settings_title" translation_description="Title of the screen with settings most people won\x27t need to change, and of the button in the settings dialog that opens it">Advanced settings</string>
     <string name="autoscroll_button_opacity_title" translation_description="Title of the setting that chooses how visible the autoscroll button is while autoscroll is running">Autoscroll button visibility</string>
     <string name="autoscroll_button_opacity_description" translation_description="Explanation under the autoscroll button visibility setting">How visible the autoscroll button is while autoscroll is running. Scrolling the tab by hand shows it for a moment. At 0% it\'s hidden and taps go through to the tab.</string>

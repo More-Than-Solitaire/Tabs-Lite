@@ -20,8 +20,10 @@ import kotlinx.coroutines.launch
 data class AdvancedSettingsUiState(
     /** The app's theme */
     val appTheme: ThemeSelection = Settings().appTheme,
-    /** How autoscroll moves through a tab */
+    /** How autoscroll moves through a tab; always [AutoscrollMode.Timed] while signed out, since chord following needs an account */
     val autoscrollMode: AutoscrollMode = Settings().autoscrollMode,
+    /** Whether someone is signed in, which Smart Scroll (chord following, a beta) needs */
+    val signedIn: Boolean = false,
 
     /** From 0 to 1. A Tabs Lite Pro setting, so it's the default without Pro. */
     val autoscrollButtonOpacity: Float = Settings().autoscrollButtonOpacity,
@@ -41,6 +43,8 @@ data class AdvancedSettingsUiState(
 ) {
     /** Whether the Pro settings (autoscroll button opacity, hiding the system bars and page turner) are shown, locked or not */
     val showProSettings: Boolean get() = proAvailable
+    /** Whether Smart Scroll is shown, locked until sign-in or not; an edition without accounts hides it */
+    val showSmartScroll: Boolean get() = proAvailable
 }
 
 /** The advanced settings screen: theme, autoscroll, the Pro settings and chord notation */
@@ -51,10 +55,11 @@ class AdvancedSettingsViewModel(
     private val account: AccountRepository,
 ) : ViewModel() {
     /** What the advanced settings screen shows */
-    val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus) { settings, isPlus ->
+    val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus, account.signedInUid) { settings, isPlus, uid ->
         AdvancedSettingsUiState(
             appTheme = settings.appTheme,
-            autoscrollMode = settings.autoscrollMode,
+            autoscrollMode = if (uid != null) settings.autoscrollMode else AutoscrollMode.Timed,
+            signedIn = uid != null,
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
             pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
@@ -69,8 +74,9 @@ class AdvancedSettingsViewModel(
         viewModelScope.launch { settings.setAppTheme(theme) }
     }
 
-    /** Saves how autoscroll moves through a tab */
+    /** Saves how autoscroll moves through a tab; ignored while signed out */
     fun setAutoscrollMode(mode: AutoscrollMode) {
+        if (account.signedInUid.value == null) return
         viewModelScope.launch { settings.setAutoscrollMode(mode) }
         UsageMetrics.tabAutoscrollModeChanged(mode)
     }

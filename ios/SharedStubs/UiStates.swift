@@ -616,6 +616,8 @@ public struct TuningPickerUiState: Hashable, Sendable {
 public struct AdvancedSettingsUiState: Hashable, Sendable {
     public var appTheme: ThemeSelection = .system
     public var autoscrollMode: AutoscrollMode = .timed
+    /// Whether someone is signed in, which Smart Scroll (chord following, a beta) needs
+    public var signedIn = false
     public var autoscrollButtonOpacity: Double = 1
     public var autoscrollHideSystemBars = false
     public var pageTurnerMode: PageTurnerMode = .autoscroll
@@ -626,6 +628,8 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     /// Kotlin's: whether the Pro settings (autoscroll button opacity, hiding the system bars, page turner) are
     /// shown, locked or not
     public var showProSettings = true
+    /// Kotlin's: whether Smart Scroll is shown, locked until sign-in or not; an edition without accounts hides it
+    public var showSmartScroll = true
     public init() {}
 }
 

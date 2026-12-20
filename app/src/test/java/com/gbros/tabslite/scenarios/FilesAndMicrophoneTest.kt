@@ -126,6 +126,7 @@ class FilesAndMicrophoneTest {
 
     @Test
     fun followingChordsListensToTheMicrophone() = app.scenario {
+        signIn("player")
         val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
         tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
         tab.tapAutoscroll()
@@ -141,6 +142,7 @@ class FilesAndMicrophoneTest {
 
     @Test
     fun followingAgainStartsFromThePositionSetNotWhereItLastStopped() = app.scenario {
+        signIn("player")
         val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = "[Verse]\n[tab]{ch:C}Hey {ch:G}there {ch:Am}Delilah {ch:F}what[/tab]").tabId)
         tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
         tab.tapAutoscroll()
@@ -163,6 +165,7 @@ class FilesAndMicrophoneTest {
 
     @Test
     fun aMicrophoneThatCantBeOpenedFallsBackToTimedScrolling() = app.scenario {
+        signIn("player")
         val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
         tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
         tab.tapAutoscroll()
@@ -180,6 +183,7 @@ class FilesAndMicrophoneTest {
 
     @Test
     fun theMicrophoneErrorCanBeClosed() = app.scenario {
+        signIn("player")
         val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)
         tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
         tab.tapAutoscroll()

@@ -62,6 +62,7 @@ class SettingsScenarioTest {
 
     @Test
     fun smartScrollTurnedOnInAdvancedSettingsAppliesToTabs() = app.scenario {
+        signIn("player")
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[tab]{ch:C}Hey there {ch:G}Delilah[/tab]\n[tab]{ch:Am}What's it {ch:F}like[/tab]").tabId)
         val advanced = newAdvancedSettings()
         assertEquals(AutoscrollMode.Timed, tab.state.shown().autoscroll.mode)

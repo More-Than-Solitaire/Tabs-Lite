@@ -1399,7 +1399,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Follow chords"
+            "value": "Follow chords (beta)"
           }
         }
       }
@@ -1411,7 +1411,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Follow the chords you play"
+            "value": "Follow the chords you play (beta)"
           }
         }
       }
@@ -1448,6 +1448,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scroll at a set speed"
+          }
+        }
+      }
+    },
+    "beta_badge": {
+      "comment": "Short label next to a feature that is still in progress (a beta). Keep it very short",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beta"
+          }
+        }
+      }
+    },
+    "beta_badge_description": {
+      "comment": "Screen reader label on the Beta badge next to a feature that is still in progress",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beta, still in progress"
           }
         }
       }
@@ -7260,13 +7284,25 @@
       }
     },
     "smart_scroll_description": {
-      "comment": "Explanation under the Smart Scroll switch in Advanced settings",
+      "comment": "Explanation under the Smart Scroll switch in Advanced settings. Smart Scroll is a beta, so it says it's still being worked on",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Autoscroll follows the chords you play"
+            "value": "Autoscroll follows the chords you play. It's still in progress, so it may lose your place."
+          }
+        }
+      }
+    },
+    "smart_scroll_sign_in": {
+      "comment": "Button under the Smart Scroll setting in Advanced settings, shown when signed out since Smart Scroll needs an account; opens the account screen",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to use Smart Scroll"
           }
         }
       }

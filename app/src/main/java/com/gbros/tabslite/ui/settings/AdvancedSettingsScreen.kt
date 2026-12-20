@@ -70,6 +70,7 @@ import com.gbros.tabslite.ui.common.labelResId
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.AppLinks
 import com.gbros.tabslite.utilities.tvFieldKeys
+import com.gbros.tabslite.ui.common.BetaBadge
 import com.gbros.tabslite.utilities.hasMicrophone
 import com.gbros.tabslite.utilities.openWebPage
 import kotlin.math.roundToInt
@@ -142,10 +143,12 @@ fun AdvancedSettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             ThemeSetting(theme = state.appTheme, onThemeChange = onAppThemeChange)
-            if (hasMicrophone) {
+            if (hasMicrophone && state.showSmartScroll) {
                 SmartScrollSetting(
                     mode = state.autoscrollMode,
+                    signedIn = state.signedIn,
                     onModeChange = onAutoscrollModeChange,
+                    onNavigateToAccount = onNavigateToAccount,
                     modifier = Modifier.padding(top = 24.dp)
                 )
             }
@@ -233,38 +236,52 @@ private fun ThemeSelection.labelResId(): Int = when (this) {
 }
 
 /**
- * Smart Scroll: autoscroll follows the chords being played instead of a set speed. The autoscroll
- * button on the tab screen switches it too.
+ * Smart Scroll: autoscroll follows the chords being played instead of a set speed. A beta that needs
+ * an account, so it's locked with a sign-in button while [signedIn] is false. The autoscroll button
+ * on the tab screen switches it too.
  */
 @Composable
 private fun SmartScrollSetting(
     mode: AutoscrollMode,
+    signedIn: Boolean,
     onModeChange: (AutoscrollMode) -> Unit,
+    onNavigateToAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val smartScroll = mode == AutoscrollMode.FollowChords
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = smartScroll,
-                role = Role.Switch,
-                onValueChange = { on -> onModeChange(if (on) AutoscrollMode.FollowChords else AutoscrollMode.Timed) }
-            )
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = stringResource(id = R.string.smart_scroll_title), style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = stringResource(id = R.string.smart_scroll_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp)
-            )
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = smartScroll,
+                    enabled = signedIn,
+                    role = Role.Switch,
+                    onValueChange = { on -> onModeChange(if (on) AutoscrollMode.FollowChords else AutoscrollMode.Timed) }
+                )
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(text = stringResource(id = R.string.smart_scroll_title), style = MaterialTheme.typography.titleMedium)
+                    BetaBadge()
+                }
+                Text(
+                    text = stringResource(id = R.string.smart_scroll_description),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            // the whole row toggles it, so the switch itself takes no clicks
+            Switch(checked = smartScroll, onCheckedChange = null, enabled = signedIn)
         }
-        // the whole row toggles it, so the switch itself takes no clicks
-        Switch(checked = smartScroll, onCheckedChange = null)
+        if (!signedIn) {
+            TextButton(onClick = onNavigateToAccount, modifier = Modifier.padding(top = 4.dp)) {
+                Text(text = stringResource(id = R.string.smart_scroll_sign_in))
+            }
+        }
     }
 }
 
@@ -537,7 +554,7 @@ private fun AdvancedSettingsScreenPreview() {
 private fun AdvancedSettingsScreenWithProPreview() {
     AppTheme {
         AdvancedSettingsScreen(
-            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, autoscrollHideSystemBars = true, isPlus = true, chordNotation = ChordNotation.German),
+            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, autoscrollHideSystemBars = true, isPlus = true, signedIn = true, chordNotation = ChordNotation.German),
             hasMicrophone = true,
             onNavigateBack = {},
             onAppThemeChange = {},
