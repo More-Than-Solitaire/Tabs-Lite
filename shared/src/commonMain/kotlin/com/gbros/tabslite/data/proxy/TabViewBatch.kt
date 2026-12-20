@@ -33,6 +33,7 @@ internal class TabViewBatch(private val api: TabsLiteApi) {
             val batch = pending.take(TabsLiteApi.MAX_VIEWS_PER_REQUEST)
             try {
                 api.recordViews(batch)
+                AppLog.d(TAG, "Sent ${batch.size} song views")
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: NoInternetException) {

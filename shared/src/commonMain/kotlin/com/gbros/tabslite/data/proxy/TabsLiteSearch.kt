@@ -12,16 +12,24 @@ import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
 import com.gbros.tabslite.utilities.TabsBackend.SearchException
 import com.gbros.tabslite.utilities.UsageMetrics
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Search, search suggestions and Popular from tabslite.com, as both editions' [TabsBackend] answer them */
-internal class TabsLiteSearch(private val api: TabsLiteApi) {
+internal class TabsLiteSearch(
+    private val api: TabsLiteApi,
+    /** Where answers are read; off the main thread, since screens call these from their scope */
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
     /** As [TabsBackend.search]: throws [NoInternetException] when offline, [SearchException] for other failures */
     suspend fun search(title: String, artistId: String?, page: Int, types: Set<TabType>): SearchRequestType {
         // "0" was ultimate-guitar.com's "any artist"
         val artist = artistId?.takeIf { it.isNotBlank() && it != "0" }
         return try {
-            api.search(title, page, types, artist).also { AppLog.v(TAG, "Search page $page success.") }
+            withContext(ioDispatcher) { api.search(title, page, types, artist) }.also { AppLog.v(TAG, "Search page $page success.") }
         } catch (_: NotFoundException) {
             SearchRequestType()
         } catch (ex: CancellationException) {
@@ -39,7 +47,7 @@ internal class TabsLiteSearch(private val api: TabsLiteApi) {
         val key = TabRepository.suggestionKey(query)
         if (key.isBlank()) return null
         return try {
-            val suggestions = api.suggest(key)
+            val suggestions = withContext(ioDispatcher) { api.suggest(key) }
             UsageMetrics.searchSuggestionsRequested(
                 query.length,
                 if (suggestions.isNotEmpty()) UsageMetrics.SearchOutcome.RESULTS else UsageMetrics.SearchOutcome.NO_RESULTS,
@@ -58,5 +66,5 @@ internal class TabsLiteSearch(private val api: TabsLiteApi) {
     }
 
     /** As [TabsBackend.fetchTopTabs]: the most voted version of each popular song, without content */
-    suspend fun fetchTopTabs(): List<Tab> = api.top(TabType.DEFAULT_SEARCH_TYPES).map { versions -> versions.first() }
+    suspend fun fetchTopTabs(): List<Tab> = withContext(ioDispatcher) { api.top(TabType.DEFAULT_SEARCH_TYPES).map { versions -> versions.first() } }
 }
