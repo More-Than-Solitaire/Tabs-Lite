@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data.proxy
 
 import com.gbros.tabslite.audio.ChordFollowCalibrationReport
+import com.gbros.tabslite.audio.ChordFollowRecording
 import com.gbros.tabslite.audio.ChordFollowSessionReport
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordTuning
@@ -148,6 +149,8 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
     override suspend fun addChordFollowCalibration(report: ChordFollowCalibrationReport) = Unit
 
     override suspend fun addChordFollowSession(report: ChordFollowSessionReport) = Unit
+
+    override suspend fun addChordFollowRecording(recording: ChordFollowRecording) = Unit
 
     override suspend fun createTabInvite(tabId: String, secret: String, invite: SharingRules.Invite): Unit = throw AccountsUnavailableException()
 

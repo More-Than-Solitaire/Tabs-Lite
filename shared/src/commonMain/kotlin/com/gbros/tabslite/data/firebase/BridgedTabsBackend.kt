@@ -2,6 +2,8 @@ package com.gbros.tabslite.data.firebase
 
 import com.gbros.tabslite.audio.ChordFollowCalibration
 import com.gbros.tabslite.audio.ChordFollowCalibrationReport
+import com.gbros.tabslite.audio.ChordFollowRecording
+import kotlin.io.encoding.Base64
 import com.gbros.tabslite.audio.ChordFollowSessionReport
 import com.gbros.tabslite.audio.ChordFollowTab
 import com.gbros.tabslite.data.SearchSuggestions
@@ -657,6 +659,34 @@ class BridgedTabsBackend internal constructor(
         )
     }
 
+    override suspend fun addChordFollowRecording(recording: ChordFollowRecording) = firestoreCall {
+        firestore.set(
+            "$CHORD_FOLLOW_RECORDINGS/${firestore.autoId(CHORD_FOLLOW_RECORDINGS)}",
+            mapOf(
+                "formatVersion" to recording.formatVersion,
+                "kind" to recording.kind,
+                "floorRms" to recording.floorRms,
+                "defaultsVersion" to recording.defaultsVersion,
+                "calibration" to recording.calibration.toFields(),
+                "capo" to recording.capo,
+                "knownKeyOffset" to recording.knownKeyOffset,
+                "startIndex" to recording.startIndex,
+                "sampleRate" to recording.sampleRate,
+                "instrument" to recording.instrument,
+                *recording.tab.toFields(),
+                "chordNames" to recording.chordNames,
+                "chordLines" to recording.chordLines,
+                "sectionStarts" to recording.sectionStarts,
+                "frameCount" to recording.frameCount,
+                // base64, since the platforms' Firestore SDKs take bytes as different types
+                "frames" to Base64.encode(recording.frames),
+                "events" to recording.events.map { mapOf("atMs" to it.atMs, "index" to it.index, "kind" to it.kind) },
+                "eventsDropped" to recording.eventsDropped,
+                "createdAt" to FirestoreFieldValue.ServerTimestamp,
+            ),
+        )
+    }
+
     /** The tab a chord following report is about as its top-level Firestore fields; none when it isn't known */
     private fun ChordFollowTab?.toFields(): Array<Pair<String, Any?>> = if (this == null) {
         emptyArray()
@@ -714,6 +744,9 @@ class BridgedTabsBackend internal constructor(
         const val CHORD_FOLLOW_CALIBRATIONS = "chordFollowCalibrations"
         /** How chord following went in real use, which only the backend's maintainers read */
         const val CHORD_FOLLOW_SESSIONS = "chordFollowSessions"
+
+        /** What chord following heard, frame by frame, as written by [addChordFollowRecording] */
+        const val CHORD_FOLLOW_RECORDINGS = "chordFollowRecordings"
 
         /** Firestore rejects 'in' queries with more than 30 comparison values */
         const val FIRESTORE_MAX_IN_VALUES = 30

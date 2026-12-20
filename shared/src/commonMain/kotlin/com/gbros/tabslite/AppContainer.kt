@@ -1,5 +1,7 @@
 package com.gbros.tabslite
 
+import com.gbros.tabslite.utilities.NetworkConditions
+import com.gbros.tabslite.utilities.RemoteSettings
 import androidx.sqlite.SQLiteException
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.AudioOutput
@@ -73,6 +75,10 @@ open class AppContainer(
     /** The phone's connection to the TV app, started once the account has Pro */
     private val castTransport: CastTransport = NoCastTransport,
     castReceiverTransport: CastReceiverTransport = NoCastReceiverTransport,
+    /** Settings changed without a release, such as how many chord following sessions are recorded */
+    private val remoteSettings: RemoteSettings = RemoteSettings.None,
+    /** Whether the connection is metered, so large uploads wait */
+    network: NetworkConditions = NetworkConditions.Unknown,
 ) {
     /** The database's only DAO */
     private val dataAccess: DataAccess get() = database.dataAccess()
@@ -84,7 +90,7 @@ open class AppContainer(
     val settings: SettingsRepository by lazy { SettingsRepository(dataAccess) }
 
     /** Tabs, search, song versions, chord shapes and creating songs and tabs */
-    val tabs: TabRepository by lazy { TabRepository(dataAccess, backend, scope = appScope) }
+    val tabs: TabRepository by lazy { TabRepository(dataAccess, backend, scope = appScope, remoteSettings = remoteSettings, network = network) }
 
     /** Sign-in, Pro status and purchases */
     val account: AccountRepository by lazy {
@@ -149,6 +155,7 @@ open class AppContainer(
     protected open fun startWork() {
         account.start()
         playlists.start(sync = !storageFull)
+        appScope.launch { remoteSettings.refresh() }
         appScope.launch {
             account.isPlus.first { it }
             castTransport.start()

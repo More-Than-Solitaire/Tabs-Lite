@@ -136,6 +136,12 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     val microphone = FakeMicrophone()
 
+    /** Settings the maintainer changes without a release, such as how many chord following sessions are recorded */
+    val remoteSettings = FakeRemoteSettings()
+
+    /** Whether the device's connection is metered; metered to start with */
+    val network = FakeNetworkConditions()
+
     /**
      * The device speaker, for the tuner's reference tones
      */
@@ -657,7 +663,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             .setQueryExecutor(inline)
             .setTransactionExecutor(inline)
             .build()
-        tabs = TabRepository(dataAccess, backend, clock, scope = TestScope(dispatcher))
+        tabs = TabRepository(dataAccess, backend, clock, scope = TestScope(dispatcher), remoteSettings = remoteSettings, network = network)
         account = if (edition.accountsAvailable) {
             AccountRepository(
                 dataAccess = dataAccess,

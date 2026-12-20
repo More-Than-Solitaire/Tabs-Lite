@@ -12,9 +12,12 @@ import com.gbros.tabslite.ui.common.createUserPlaylist
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.ChordCalibrationRecording
+import com.gbros.tabslite.audio.ChordFollowCalibration
 import com.gbros.tabslite.audio.ChordFollowCalibrationResult
 import com.gbros.tabslite.audio.ChordFollowCalibrator
+import com.gbros.tabslite.audio.ChordFollowFrameRecorder
 import com.gbros.tabslite.audio.ChordFollowListener
+import com.gbros.tabslite.audio.ChordFollowRecording
 import com.gbros.tabslite.audio.ChordFollowSessionRecorder
 import com.gbros.tabslite.audio.ChordFollowState
 import com.gbros.tabslite.audio.ChordFollowStatus
@@ -953,6 +956,9 @@ class TabViewModel(
     private var listenJob: Job? = null
     /** Summarizes how following goes while listening, for a session report, or null when not following */
     @Volatile private var sessionRecorder: ChordFollowSessionRecorder? = null
+
+    /** Records the frames heard while following, for a [com.gbros.tabslite.audio.ChordFollowRecording]; null if this session isn't recorded */
+    @Volatile private var frameRecorder: ChordFollowFrameRecorder? = null
     /** The index in the chord sequence of the chord the player was last at */
     @Volatile private var followIndex = 0
     /** When listening started, for usage metrics, or null when not listening */
@@ -1501,9 +1507,19 @@ class TabViewModel(
             try {
                 val calibration = settings.current().chordFollowCalibration
                 val knownKey = calibratedKey?.takeIf { it.first === sequence }?.second
-                val recorder = ChordFollowSessionRecorder(sequence, capo, calibration, keyFromCalibration = knownKey != null, tab = followedTab())
+                val tab = followedTab()
+                val recorder = ChordFollowSessionRecorder(sequence, capo, calibration, keyFromCalibration = knownKey != null, tab = tab)
                 sessionRecorder = recorder
-                val newListener = ChordFollowListener(input, sequence, capo, startIndex, calibration, knownKey, recorder)
+                // signed in only, as the server requires
+                val frames = if (tab != null && account.signedInUid.value != null &&
+                    sequence.events.size <= ChordFollowRecording.MAX_CHORDS && tabs.shouldRecordChordFollowing()
+                ) {
+                    ChordFollowFrameRecorder(ChordFollowRecording.FOLLOWING, sequence, capo, calibration, knownKey, startIndex, tab)
+                } else {
+                    null
+                }
+                frameRecorder = frames
+                val newListener = ChordFollowListener(input, sequence, capo, startIndex, calibration, knownKey, recorder, frames)
                 newListener.setLastVisible(lastVisibleFollowIndex)
                 listener = newListener
                 newListener.states().collect { followState ->
@@ -1535,8 +1551,9 @@ class TabViewModel(
         job?.cancel()
         listenJob = null
         listener = null
-        sessionRecorder?.let { reportSession(it, job) }
+        sessionRecorder?.let { reportSession(it, frameRecorder, job) }
         sessionRecorder = null
+        frameRecorder = null
         screen.update { it.copy(listening = false, followState = null) }
         followStarted?.let { started ->
             UsageMetrics.tabChordFollowEnded(started.elapsedNow().toDouble(DurationUnit.SECONDS), chordsFollowed, keyOffsetFound)
@@ -1550,13 +1567,17 @@ class TabViewModel(
      * Once [job] (the listening) has stopped adding to [recorder], records how following went in the usage metrics and,
      * signed in (which the server requires), uploads the full report. Sessions too short to say anything aren't sent.
      */
-    private fun reportSession(recorder: ChordFollowSessionRecorder, job: Job?) {
+    private fun reportSession(recorder: ChordFollowSessionRecorder, frames: ChordFollowFrameRecorder?, job: Job?) {
         val signedIn = account.signedInUid.value != null
         val sampleRate = audioInput?.sampleRate ?: 0
         tabs.reportChordFollowSession {
             job?.join()
             recorder.metrics()?.let(UsageMetrics::tabChordFollowSession)
-            if (signedIn) recorder.report(sampleRate, settings.current().instrument.name) else null
+            val instrument = settings.current().instrument.name
+            val report = if (signedIn) recorder.report(sampleRate, instrument) else null
+            // only sessions long enough for a report are worth replaying
+            if (report != null && frames != null) tabs.queueChordFollowRecording(frames.recording(sampleRate, instrument))
+            report
         }
     }
 
@@ -1734,7 +1755,20 @@ class TabViewModel(
             screen.update { it.copy(calibration = null, userMessage = UserMessage(message)) }
             if (baseState.value.wantsMicrophone) startListening()
             if (result != null) uploadCalibration(result)
+            recordCalibration(recording, capo, current, currentSettings.instrument.name)
         }
+    }
+
+    /**
+     * Queues what was heard while calibrating with [current] as a recording, if the remote setting's share picks it;
+     * only when signed in, which the server requires. Its moves say which chord the player was on, so it's the
+     * recordings' best ground truth.
+     */
+    private suspend fun recordCalibration(recording: ChordCalibrationRecording, capo: Int, current: ChordFollowCalibration, instrument: String) {
+        if (account.signedInUid.value == null || recording.sequence.events.size > ChordFollowRecording.MAX_CHORDS) return
+        if (!tabs.shouldRecordChordFollowing()) return
+        val frames = ChordFollowFrameRecorder.ofCalibration(recording, capo, current, audioInput?.sampleRate ?: 0, instrument) ?: return
+        tabs.queueChordFollowRecording(frames)
     }
 
     /**

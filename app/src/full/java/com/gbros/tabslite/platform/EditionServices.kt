@@ -31,6 +31,7 @@ import com.google.firebase.auth.auth
 import io.sentry.Sentry
 import io.sentry.SentryLogLevel
 import io.sentry.android.core.SentryAndroid
+import com.gbros.tabslite.utilities.RemoteSettings
 import kotlinx.coroutines.CoroutineScope
 
 /**
@@ -66,6 +67,9 @@ object EditionServices {
 
     /** Synced and shared playlists, in Firestore */
     fun remotePlaylists(): RemotePlaylistStore = BridgedRemotePlaylistStore(firestore)
+
+    /** Firebase Remote Config, such as how many chord following sessions are recorded */
+    fun remoteSettings(): RemoteSettings = FirebaseRemoteSettings()
 
     /**
      * The phone's link to a TV running Tabs Lite (Google Cast). A TV has none: it's the other end.

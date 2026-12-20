@@ -1,6 +1,7 @@
 package com.gbros.tabslite.utilities
 
 import com.gbros.tabslite.audio.ChordFollowCalibrationReport
+import com.gbros.tabslite.audio.ChordFollowRecording
 import com.gbros.tabslite.audio.ChordFollowSessionReport
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -171,6 +172,12 @@ interface TabsBackend {
      * and does nothing without a backend to send it to
      */
     suspend fun addChordFollowSession(report: ChordFollowSessionReport)
+
+    /**
+     * Adds what chord following heard, frame by frame, as a new recording, to replay new versions of following on;
+     * needs a signed-in user, and does nothing without a backend to send it to
+     */
+    suspend fun addChordFollowRecording(recording: ChordFollowRecording)
 
     /** Also when the server couldn't be reached */
     class NoInternetException : Exception {
