@@ -33,6 +33,8 @@ final class FollowChordsScroller {
     private var lastAnchor: FollowAnchor?
     /// When following last picked up from the reading line
     private var pickedUpAt: CFTimeInterval = 0
+    /// The last chord on screen last given to `reportLastVisible`'s `report`
+    private var lastReported: Int??
 
     /// Following started: pick up from wherever the tab is
     func start(driver: AutoscrollDriver, sequence: ChordSequence, onFollowPositionSet: (Int) -> Void) {
@@ -73,6 +75,30 @@ final class FollowChordsScroller {
         withAnimation(.easeInOut(duration: Self.scrollSeconds)) {
             proxy.scrollTo(anchor, anchor: UnitPoint(x: 0, y: Self.readingLine))
         }
+    }
+
+    /// Calls `report` with the index in `sequence` of the last chord wholly on screen (nil if none) when it has changed,
+    /// so following doesn't move past what the player can see
+    func reportLastVisible(driver: AutoscrollDriver, sequence: ChordSequence, report: (Int?) -> Void) {
+        let last = lastVisibleChord(driver: driver, sequence: sequence)
+        guard last != lastReported else { return }
+        lastReported = last
+        report(last)
+    }
+
+    /// The index in `sequence` of the last chord in a block wholly on screen, or nil if none is
+    private func lastVisibleChord(driver: AutoscrollDriver, sequence: ChordSequence) -> Int? {
+        guard let scrollView = driver.scrollView else { return nil }
+        let insets = scrollView.adjustedContentInset
+        let bottomY = scrollView.contentOffset.y + scrollView.bounds.height - insets.bottom
+        guard let last = blockFrames.filter({ $0.value.minY < bottomY }).max(by: { $0.key < $1.key }) else { return nil }
+        let block = last.key
+        let frame = last.value
+        // a block can be many lines, so of the last one on screen count the share of its chords that's shown
+        let inBlock = sequence.events.filter { $0.blockIndex == block }
+        let shown = min(max((bottomY - frame.minY) / max(frame.height, 1), 0), 1)
+        let shownCount = Int(CGFloat(inBlock.count) * shown)
+        return shownCount > 0 ? inBlock[shownCount - 1].index : sequence.events.last { $0.blockIndex < block }?.index
     }
 
     /// The index in `sequence` of the first chord at or after the reading line

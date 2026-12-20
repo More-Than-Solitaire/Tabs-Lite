@@ -99,6 +99,26 @@ class ChromaExtractorTest {
     }
 
     @Test
+    fun aChordStandsOutBetterOnceTheRoomNoiseIsKnown() {
+        val random = Random(5)
+        // a hum with its harmonics on C# and G#, steady like a fan or a fridge, plus some hiss
+        fun room(): FloatArray = FloatArray(size) { i ->
+            var v = random.nextDouble(-0.02, 0.02)
+            for (h in 1..4) v += 0.04 / h * sin(2 * PI * Note.frequency(49) * h * i / sampleRate + h)
+            v.toFloat()
+        }
+        val chord = tones(listOf(55, 59, 62, 67))  // G3 B3 D4 G4
+        fun withRoom(): FloatArray = room().let { noise -> FloatArray(size) { chord[it] + noise[it] } }
+        val g = ChordTemplate.of(setOf(7, 11, 2), 7, null)
+
+        val fresh = ChordTemplate.match(ChromaExtractor(sampleRate).process(withRoom()).chroma, g)
+        val extractor = ChromaExtractor(sampleRate)
+        repeat(300) { extractor.process(room()) }
+        val learned = ChordTemplate.match(extractor.process(withRoom()).chroma, g)
+        assertTrue(learned > fresh + 0.05, "match $learned after hearing the room, $fresh before")
+    }
+
+    @Test
     fun fluxRisesOnAStrum() {
         val extractor = ChromaExtractor(sampleRate)
         val quiet = FloatArray(size) { (0.01 * sin(2 * PI * 220 * it / sampleRate) * exp(0.0)).toFloat() }

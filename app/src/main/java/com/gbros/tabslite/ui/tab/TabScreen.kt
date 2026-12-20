@@ -475,6 +475,7 @@ private fun TabDestination(
             onDeleteTab = viewModel::onDeleteTab,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
             onFollowPositionSet = viewModel::onFollowPositionSet,
+            onFollowVisibleRangeChanged = viewModel::onFollowVisibleRangeChanged,
             onUserMessageAction = viewModel::onUserMessageAction,
             calibrationActions = ChordCalibrationActions(
                 onNext = viewModel::onCalibrationNext,
@@ -598,6 +599,8 @@ fun TabScreen(
     onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
+    /** Tells chord following the last chord on screen, or null if none is */
+    onFollowVisibleRangeChanged: (lastVisibleEventIndex: Int?) -> Unit = {},
     onUserMessageAction: (UserMessage.Action) -> Unit = {},
     calibrationActions: ChordCalibrationActions = ChordCalibrationActions(),
     simplifyActions: SimplifyChordsActions = SimplifyChordsActions(),
@@ -1345,6 +1348,7 @@ fun TabScreen(
         stickyHeaderItemIndex = stickyHeaderItemIndex,
         position = followedChordPosition,
         onFollowPositionSet = onFollowPositionSet,
+        onLastVisibleChanged = onFollowVisibleRangeChanged,
     )
 
     if (!state.autoscroll.paused && state.autoscroll.mode == AutoscrollMode.Timed && castSync == null) {

@@ -169,7 +169,7 @@ class ChordFollowSessionRecorderTest {
 
     @Test
     fun reportsTheSetupAndCalibration() {
-        val fitted = ChordFollowCalibration(maxFlatness = 0.5)
+        val fitted = ChordFollowCalibration(maxFlatness = 0.6)
         val recorder = recorder(calibration = fitted, knownKey = true)
         recorder.calibrationOffered = true
         recorder.play(40.0, following(0))
