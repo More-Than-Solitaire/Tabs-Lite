@@ -416,6 +416,8 @@ data class TabUiState(
     val calibration: ChordCalibrationUiState? = null,
     /** A message to show the user once (e.g. the result of a PDF export), cleared once shown */
     val userMessage: UserMessage? = null,
+    /** Whether to show the store's review sheet, after the account's first 5-star rating; cleared with [TabViewModel.onReviewAsked] */
+    val askForReview: Boolean = false,
 
     /**
      * This TV shows a copy of the tab that the phone sent, because it can't load the tab itself. It
@@ -492,6 +494,8 @@ class TabViewModel(
     private val savedState: SavedStateHandle = SavedStateHandle(),
     /** Whether the screen can calibrate chord following, so offering to when it isn't working well is worth it */
     private val offersCalibration: Boolean = true,
+    /** Whether the screen can show the store's review sheet ([TabUiState.askForReview]) */
+    private val canAskForReview: Boolean = false,
 ) : ViewModel() {
 
     /** This screen's own state, kept here rather than stored */
@@ -527,6 +531,8 @@ class TabViewModel(
         val noteState: NoteState = NoteState.Loading,
         /** A message to show the user once, cleared once shown */
         val userMessage: UserMessage? = null,
+        /** Whether to show the store's review sheet, until the screen has */
+        val askForReview: Boolean = false,
 
         /** Falls back to timed autoscroll until the user picks chord following again */
         val microphoneUnavailable: Boolean = false,
@@ -1014,6 +1020,7 @@ class TabViewModel(
             currentChord = (screen.calibration?.eventIndex ?: followState?.eventIndex)?.let { follow.sequence.events.getOrNull(it) },
             calibration = screen.calibration,
             userMessage = screen.userMessage,
+            askForReview = screen.askForReview,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable))
 
@@ -1363,6 +1370,11 @@ class TabViewModel(
     /** Called once the UI has shown the user message, so it isn't shown again */
     fun onUserMessageShown() {
         screen.update { it.copy(userMessage = null) }
+    }
+
+    /** Called once the UI has asked the store for its review sheet, so it isn't asked again */
+    fun onReviewAsked() {
+        screen.update { it.copy(askForReview = false) }
     }
 
     /** The user tapped the button of a message that had [UserMessage.action] */
@@ -1917,8 +1929,8 @@ class TabViewModel(
         viewModelScope.launch(ioDispatcher) {
             var outcome = UsageMetrics.Outcome.ERROR
             try {
-                val result = tabs.rateTab(tab, stars)
-                screen.update { it.copy(myRating = result.stars) }
+                val result = tabs.rateTab(tab, stars, canAskForReview)
+                screen.update { it.copy(myRating = result.stars, askForReview = it.askForReview || result.askForReview) }
                 rated = true
                 outcome = UsageMetrics.Outcome.SUCCESS
             } catch (ex: CancellationException) {

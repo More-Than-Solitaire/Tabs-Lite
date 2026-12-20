@@ -2,6 +2,8 @@ package com.gbros.tabslite
 
 import com.gbros.tabslite.utilities.NetworkConditions
 import com.gbros.tabslite.data.ChordFollowRecordingStore
+import com.gbros.tabslite.data.NoStoreReview
+import com.gbros.tabslite.data.StoreReview
 import com.gbros.tabslite.utilities.RemoteSettings
 import androidx.sqlite.SQLiteException
 import com.gbros.tabslite.audio.AudioInput
@@ -82,6 +84,8 @@ open class AppContainer(
     network: NetworkConditions = NetworkConditions.Unknown,
     /** Where chord following recordings are uploaded */
     recordingStore: ChordFollowRecordingStore = ChordFollowRecordingStore.None,
+    /** The store's review sheet, shown once per account after a 5-star rating */
+    val storeReview: StoreReview = NoStoreReview,
 ) {
     /** The database's only DAO */
     private val dataAccess: DataAccess get() = database.dataAccess()

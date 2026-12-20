@@ -75,6 +75,7 @@ class FakeTabsBackend : TabsBackend {
     private val suggestionsByQuery = mutableMapOf<String, List<String>>()
     private val typoCorrections = mutableMapOf<String, String>()  // typo to the query its typo-tolerant search finds
     private val ratings = mutableMapOf<Pair<String, String>, Int>()  // (user ID, tab ID) to stars
+    private val reviewPrompted = mutableSetOf<String>()  // user IDs the server told to ask for a store review
     private val notes = mutableMapOf<Pair<String, String>, String>()  // (user ID, tab ID) to note
     private val edits = mutableMapOf<Pair<String, String>, TabEditRequestType>()  // (user ID, tab ID) to suggested fix
 
@@ -475,7 +476,7 @@ class FakeTabsBackend : TabsBackend {
         }
     }
 
-    override suspend fun rateTab(tabId: String, stars: Int): RatingResult = respond {
+    override suspend fun rateTab(tabId: String, stars: Int, canAskForReview: Boolean): RatingResult = respond {
         // like the rateTab Cloud Function
         val uid = signedInUid ?: throw IllegalStateException("Fake server: unauthenticated")
         if (stars !in 1..5) throw IllegalArgumentException("Fake server: invalid-argument")
@@ -488,7 +489,8 @@ class FakeTabsBackend : TabsBackend {
         }
         ratings[uid to tabId] = stars
         tabs[tabId] = tab.copy(rating = rating, votes = votes)
-        RatingResult(rating = rating, votes = votes, stars = stars)
+        val askForReview = canAskForReview && stars == 5 && reviewPrompted.add(uid)
+        RatingResult(rating = rating, votes = votes, stars = stars, askForReview = askForReview)
     }
 
     override suspend fun fetchMyRating(tabId: String): Int? = respond {

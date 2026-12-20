@@ -19,7 +19,9 @@ import com.gbros.tabslite.data.NoAccountFunctions
 import com.gbros.tabslite.data.NoEntitlements
 import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
+import com.gbros.tabslite.data.NoStoreReview
 import com.gbros.tabslite.data.ProPurchases
+import com.gbros.tabslite.data.StoreReview
 import com.gbros.tabslite.data.proxy.ProxyRemotePlaylistStore
 import com.gbros.tabslite.data.proxy.ProxyTabsBackend
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
@@ -61,6 +63,9 @@ object EditionServices {
 
     /** None: this edition has no Firebase, so it records nothing */
     fun remoteSettings(): RemoteSettings = RemoteSettings.None
+
+    /** None: rating needs an account, and this edition isn't in Google Play */
+    fun storeReview(context: Context): StoreReview = NoStoreReview
 
     /** Nowhere: this edition records nothing */
     fun recordingStore(): ChordFollowRecordingStore = ChordFollowRecordingStore.None

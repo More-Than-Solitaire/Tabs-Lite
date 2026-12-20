@@ -142,6 +142,8 @@ import com.gbros.tabslite.utilities.tryOpenUri
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.platform.EditionServices
+import com.gbros.tabslite.platform.ActivityUiHost
+import com.gbros.tabslite.utilities.findActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
@@ -328,8 +330,10 @@ private fun TabDestination(
     onNavigateToAccount: () -> Unit,
     navigationIcon: (@Composable () -> Unit)? = null,
 ) {
-    val app = LocalContext.current.appContainer
-    val hasMicrophone = LocalContext.current.hasMicrophone()
+    val context = LocalContext.current
+    val app = context.appContainer
+    val hasMicrophone = context.hasMicrophone()
+    val isTv = LocalIsTv.current
 
     val defaultFontSize = MaterialTheme.typography.bodyLarge.fontSize
     val systemFontSizeInSp = if (defaultFontSize.isSp) {
@@ -361,9 +365,19 @@ private fun TabDestination(
             openedFrom = source,
             cast = app.cast,
             savedState = savedStateHandleIfKept(),
+            // Play's review sheet is for phones and tablets
+            canAskForReview = app.storeReview.available && !isTv,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // cleared only once the sheet is done, since clearing it first would cancel this effect while the sheet opens
+    LaunchedEffect(state.askForReview) {
+        if (state.askForReview) {
+            context.findActivity()?.let { app.storeReview.request(ActivityUiHost(it)) }
+            viewModel.onReviewAsked()
+        }
+    }
     // on a TV, a phone can control it (Cast)
     val tvRemote = if (LocalIsTv.current) rememberTvRemote(app.castReceiver, tabId, viewModel, state) else null
 

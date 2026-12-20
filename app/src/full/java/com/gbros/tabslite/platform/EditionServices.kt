@@ -19,6 +19,7 @@ import com.gbros.tabslite.data.GoogleSignIn
 import com.gbros.tabslite.data.firebase.BridgedRemotePlaylistStore
 import com.gbros.tabslite.data.firebase.BridgedTabsBackend
 import com.gbros.tabslite.data.ProPurchases
+import com.gbros.tabslite.data.StoreReview
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.FeedbackSender
@@ -74,6 +75,9 @@ object EditionServices {
 
     /** Cloud Storage for Firebase's default bucket */
     fun recordingStore(): ChordFollowRecordingStore = FirebaseStorageRecordingStore()
+
+    /** Google Play's in-app review sheet */
+    fun storeReview(context: Context): StoreReview = PlayStoreReview(context)
 
     /**
      * The phone's link to a TV running Tabs Lite (Google Cast). A TV has none: it's the other end.

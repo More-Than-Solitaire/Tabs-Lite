@@ -138,7 +138,7 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
 
     override suspend fun deleteOwnTab(tabId: String): Unit = throw AccountsUnavailableException()
 
-    override suspend fun rateTab(tabId: String, stars: Int): RatingResult = throw AccountsUnavailableException()
+    override suspend fun rateTab(tabId: String, stars: Int, canAskForReview: Boolean): RatingResult = throw AccountsUnavailableException()
 
     override suspend fun saveMyNote(tabId: String, text: String): Unit = throw AccountsUnavailableException()
 

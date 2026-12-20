@@ -61,6 +61,36 @@ class RatingTest {
     }
 
     @Test
+    fun theFirstFiveStarRatingAsksForAPlayReviewOncePerAccount() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val creep = backend.addTab(songName = "Creep", artistName = "Radiohead")
+        signIn("free-user")
+        val tabScreen = newTabScreen(wonderwall.tabId)
+
+        tabScreen.rate(4)
+        settle()
+        assertEquals(false, tabScreen.state.shown().askForReview)
+
+        tabScreen.rate(5)
+        settle()
+        assertEquals(true, tabScreen.state.shown().askForReview)
+        tabScreen.showReviewSheet()
+        assertEquals(false, tabScreen.state.shown().askForReview)
+
+        val creepScreen = newTabScreen(creep.tabId)
+        creepScreen.rate(5)
+        settle()
+        assertEquals(false, creepScreen.state.shown().askForReview)
+
+        // another account gets its own
+        signIn("someone-else")
+        val theirScreen = newTabScreen(creep.tabId)
+        theirScreen.rate(5)
+        settle()
+        assertEquals(true, theirScreen.state.shown().askForReview)
+    }
+
+    @Test
     fun theUsersRatingIsShownWhenTheyOpenTheTabAgain() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         signIn("free-user")
