@@ -114,8 +114,8 @@ data class ChordFollowCalibrationResult(
     /** What's uploaded to improve the defaults: numbers about the recording, never the audio */
     val report: ChordFollowCalibrationReport,
 ) {
-    /** Whether [calibration] follows the recording better than the one in use before; a tie (say both never follow) isn't */
-    val improved: Boolean get() = accuracyAfter > accuracyBefore
+    /** Whether [calibration] follows the recording clearly better than the one in use before, as [report]'s `applied` says */
+    val improved: Boolean get() = report.applied
 }
 
 /** What a calibration found, uploaded so the defaults can be improved; it holds no audio and nothing about the user */
@@ -253,6 +253,11 @@ object ChordFollowCalibrator {
     /** [ChordFollowCalibration.sharpness] values tried */
     private val SHARPNESSES = doubleArrayOf(3.0, 5.0, 8.0)
 
+    /** How much better (a share of frames, 0..1) a fit must follow the recording than the calibration in use to be kept */
+    private const val MIN_GAIN = 0.03
+    /** A fit whose replay misses this share of the chord changes or more isn't kept, however its accuracy compares */
+    private const val MAX_MISSED_CHANGES = 0.5
+
     /** The loosest [ChordFollowCalibration.maxFlatness] fitted: flatter than this is noise for anyone */
     private const val MAX_FITTED_FLATNESS = 0.6
     /** The loosest [ChordFollowCalibration.minMatch] fitted */
@@ -328,7 +333,9 @@ object ChordFollowCalibrator {
         val report = ChordFollowCalibrationReport(
             defaultsVersion = ChordFollowCalibration.DEFAULTS_VERSION,
             calibration = calibration,
-            applied = accuracyAfter > accuracyBefore,
+            // a point or two better is chance, and a replay that misses most changes measured nothing: both of the
+            // first real calibrations were kept that way, and one followed far worse than the defaults
+            applied = accuracyAfter >= accuracyBefore + MIN_GAIN && fittedReplay.missedChanges < MAX_MISSED_CHANGES,
             accuracyBefore = accuracyBefore,
             accuracyDefault = accuracyDefault,
             accuracyAfter = accuracyAfter,
@@ -481,6 +488,14 @@ object ChordFollowCalibrator {
                 change++
                 if (!reached) missed++
                 reached = false
+                // A move that isn't Next is the player putting the position right (a repeat, say), as they would while
+                // following; without it, following can't go back and the replay measures nothing
+                val target = changes[change].second
+                if (target != recording.nextDifferentChord(changes[change - 1].second)) {
+                    follower.seek(target)
+                    // the player moved it there, so it's not a change following had to find
+                    reached = true
+                }
             }
             if (!reached && change > 0 && onChord(state.eventIndex, changes[change].second)) {
                 reached = true

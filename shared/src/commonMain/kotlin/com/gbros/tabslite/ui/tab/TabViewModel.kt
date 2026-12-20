@@ -904,6 +904,9 @@ class TabViewModel(
 
     /** Follows the chords while listening, or null */
     private var listener: ChordFollowListener? = null
+
+    /** The last chord on the screen while following, from [onFollowVisibleRangeChanged], or null if unknown */
+    private var lastVisibleFollowIndex: Int? = null
     /** Listening to the microphone, or null when not listening */
     private var listenJob: Job? = null
     /** Summarizes how following goes while listening, for a session report, or null when not following */
@@ -1405,6 +1408,7 @@ class TabViewModel(
                 val recorder = ChordFollowSessionRecorder(sequence, capo, calibration, keyFromCalibration = knownKey != null)
                 sessionRecorder = recorder
                 val newListener = ChordFollowListener(input, sequence, capo, startIndex, calibration, knownKey, recorder)
+                newListener.setLastVisible(lastVisibleFollowIndex)
                 listener = newListener
                 newListener.states().collect { followState ->
                     if (followState.eventIndex != followIndex) chordsFollowed++
@@ -1450,6 +1454,12 @@ class TabViewModel(
             job?.join()
             recorder.report(sampleRate, settings.current().instrument.name)
         }
+    }
+
+    /** Tells chord following the last chord on screen ([lastVisibleEventIndex], null if unknown), which it won't move past */
+    fun onFollowVisibleRangeChanged(lastVisibleEventIndex: Int?) {
+        lastVisibleFollowIndex = lastVisibleEventIndex
+        listener?.setLastVisible(lastVisibleEventIndex)
     }
 
     /** Tells chord following the player is at the chord at [eventIndex] in the sequence, e.g. after they scrolled by hand */

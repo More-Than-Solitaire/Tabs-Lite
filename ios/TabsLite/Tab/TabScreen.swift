@@ -219,6 +219,9 @@ struct TabScreen: View {
                 .onChange(of: state.wantsMicrophone, initial: true) { _, following in
                     if following {
                         followChords.start(driver: autoscroll, sequence: state.chordSequence) { viewModel.onFollowPositionSet(eventIndex: $0) }
+                        followChords.reportLastVisible(driver: autoscroll, sequence: state.chordSequence) {
+                            viewModel.onFollowVisibleRangeChanged(lastVisibleEventIndex: $0)
+                        }
                     }
                 }
                 .onChange(of: state.currentChord) { _, chord in
@@ -230,6 +233,9 @@ struct TabScreen: View {
                         driver: autoscroll,
                         proxy: proxy
                     ) { viewModel.onFollowPositionSet(eventIndex: $0) }
+                    followChords.reportLastVisible(driver: autoscroll, sequence: state.chordSequence) {
+                        viewModel.onFollowVisibleRangeChanged(lastVisibleEventIndex: $0)
+                    }
                 }
         }
         .background { SpaceReader(space: $space) }

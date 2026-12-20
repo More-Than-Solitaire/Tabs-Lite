@@ -229,6 +229,9 @@ final class TabAdapter: TabViewModeling {
     func startListening() { kotlin.startListening() }
     func stopListening() { kotlin.stopListening() }
     func onFollowPositionSet(eventIndex: Int) { kotlin.onFollowPositionSet(eventIndex: Int32(eventIndex)) }
+    func onFollowVisibleRangeChanged(lastVisibleEventIndex: Int?) {
+        kotlin.onFollowVisibleRangeChanged(lastVisibleEventIndex: lastVisibleEventIndex.map { KotlinInt(int: Int32($0)) })
+    }
     func onUserMessageAction(action: SharedStubs.UserMessage.Action) {
         kotlin.onUserMessageAction(action: action.sameCase(in: Shared.UserMessage.Action.self))
     }

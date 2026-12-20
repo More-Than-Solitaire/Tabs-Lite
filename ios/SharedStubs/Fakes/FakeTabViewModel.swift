@@ -277,6 +277,8 @@ public final class FakeTabViewModel: TabViewModeling {
         if calibration != nil { moveCalibration(to: eventIndex) } else { currentChordIndex = eventIndex }
     }
 
+    public func onFollowVisibleRangeChanged(lastVisibleEventIndex: Int?) {}
+
     public func onUserMessageAction(action: UserMessage.Action) {
         switch action {
         case .calibrateChordFollowing: startCalibration()

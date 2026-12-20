@@ -6,6 +6,7 @@ import com.gbros.tabslite.data.chord.ChordSequence
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flow
+import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
@@ -32,12 +33,19 @@ class ChordFollowListener(
     /** Moves the follower to [eventIndex] when the next audio window arrives */
     fun seek(eventIndex: Int) = pendingSeek.store(eventIndex)
 
+    /** The last chord on screen for [ChordFollower.lastVisibleEventIndex], or -1 if unknown */
+    private val lastVisible = AtomicInt(-1)
+
+    /** Tells the follower the last chord on the player's screen (null if unknown), so it doesn't move past it */
+    fun setLastVisible(eventIndex: Int?) = lastVisible.store(eventIndex ?: -1)
+
     /** Throws (from the flow) if the microphone can't be opened. */
     fun states(): Flow<ChordFollowState> = flow {
         val follower = ChordFollower(sequence, capo, startIndex, calibration, knownKeyOffset)
         emit(follower.state)
         chromaFrames(audioInput, calibration.minRms).collect { (frame, timeMs) ->
             pendingSeek.exchange(null)?.let { follower.seek(it) }
+            follower.lastVisibleEventIndex = lastVisible.load().takeIf { it >= 0 }
             val state = follower.process(frame, timeMs)
             recorder?.add(frame, timeMs, state, follower.lastFrameUse)
             emit(state)
