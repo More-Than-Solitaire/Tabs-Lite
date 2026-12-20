@@ -85,7 +85,7 @@ class ChordFollower(
     /** For each position, the section starts at least two chords before it (places to jump back to) */
     private val backTargets: Array<IntArray> = Array(n) { i -> sequence.sectionStarts.filter { it < i - 1 }.toIntArray() }
 
-    /** For each position, the second chord after it with a different name from the one before (or the last chord) */
+    /** For each position, where the second chord change after it is (or the last chord) */
     private val twoChangesAhead = IntArray(n) { i -> nextChange(nextChange(i)) }
 
     /** For each position, the last chord at most [MAX_LINES_AHEAD] lines below its own */
@@ -466,7 +466,7 @@ class ChordFollower(
         /** The recovery weight of positions behind the chord being played, relative to those ahead */
         private const val BEHIND_RECOVERY_SHARE = 0.1
 
-        /** Spread evenly over every position, so it can recover from a wrong turn */
+        /** Spread over the positions it may move to, mostly just ahead, so it can recover from a missed chord */
         private const val RECOVERY = 1e-4
 
         /** The most the chance of moving on can be in one frame */
