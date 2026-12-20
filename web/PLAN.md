@@ -24,6 +24,29 @@ nav item, browse, artist and song version pages, and the artist and Other versio
 It isn't advertised anywhere; `ProOnly` in `main.tsx` shows everyone else the home page on those paths,
 so signed-out and free visitors see the site exactly as above.
 
+## Search on Tabs Lite's own index (2026-12-19)
+
+Search no longer runs prefix queries on `songs` or asks UG for suggestions. Like the apps, the web
+uses Tabs Lite's own search over every tab, Azure AI Search with one document per song, reached only
+through the backend's `publicApi` at `/api/v1` on the site's own origin (so no CORS, and the service
+worker leaves `/api/` alone). `data/search.ts` calls it and `model/songSearch.ts` (tested) builds the
+requests and reads the responses:
+
+- `GET /search?q=&page=&kinds=&artist=`: 20 songs a page, each with its versions of the kinds asked
+  for (`Chords,Tabs,Ukulele,Bass,Drums`, chords when omitted), most voted first; `fuzzy` when nothing
+  matched exactly and these came from a typo-tolerant retry. `/search?q=&kinds=` on the site shows
+  them grouped by song, with a pill per kind and "More results".
+- `GET /suggest?q=`: up to 10 song or artist names for the search box as you type.
+- `GET /top?kinds=`: up to 50 songs by Tabs Lite's own views in the last 30 days, then votes: the
+  home page's Popular section, now shown with or without a library.
+- `POST /views {songIds}`: the tab page counts a view of a public tab's song, queued and sent in
+  batches of up to 20 when the page is hidden (`keepalive`), best effort. Counts are anonymous and
+  stored in Azure Table Storage; the app's full edition sends them too, the foss edition never.
+  Local dev builds don't send them, since `npm run dev` proxies `/api` to production.
+
+Discovery on the web is still only for signed-in Pro accounts (`ProOnly`), as above. The create
+page's song picker still searches `songs` in Firestore, since it needs songs with no versions yet.
+
 ## Private tabs and sharing with people (2026-12-10)
 
 The web side of private tabs and invite-only sharing, built to the same Firestore contract as the
@@ -290,10 +313,9 @@ New `.github/workflows/web.yml`, path-filtered to `web/**`, `firebase.json`, `fi
 
 ## Risks
 
-- **UG coupling**: suggestions are the only UG call left. If UG adds CORS restrictions, type-ahead
-  degrades to Firestore-only prefix search. Nothing else depends on UG.
+- **UG coupling**: none left on the web; search and suggestions come from Tabs Lite's own index.
 - **Read costs**: public, unauthenticated reads are billed per document. Mitigations: `limit()` on
   every query, cache in IndexedDB, and long `Cache-Control` on Hosting. App Check later.
-- **Search quality** until the normalized search field exists (case-sensitive prefix only).
+- **Search quality**: the create page's song picker still uses case-sensitive prefix queries on `songs`.
 - **Content parity**: the parser must match the Android rendering. Port the Kotlin regexes
   exactly and test against fixtures like `app/src/main/assets/EvenIfFullTab.json`.

@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { typeOf } from '../model/versions';
+import { isExpected } from '../model/errors';
 import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
-import { fetchPopularSongs, type Song } from '../data/songs';
+import { fetchTopSongs } from '../data/search';
 import { fetchTabs, type Tab } from '../data/tabs';
 import type { Playlist } from '../model/playlists';
 import { useLibrary } from '../store/library';
 import { FeatureList } from './components/FeatureList';
 import { SearchBox } from './components/SearchBox';
-import { SongList } from './components/SongList';
+import type { SearchSong } from '../model/songSearch';
+import { SongResults } from './components/SongResults';
 import { isAndroid, openInAppUrl, PLAY_STORE_URL } from './links';
 import { playlistUrl, tabUrl } from './routes';
 
@@ -95,7 +97,7 @@ const QUICK_LINKS = [
 ];
 
 /**
- * The home page for signed-in Pro accounts: search, browse links, and their library or popular songs.
+ * The home page for signed-in Pro accounts: search, browse links, their library and popular songs.
  * Not advertised to anyone else.
  */
 function DiscoveryHome() {
@@ -129,30 +131,42 @@ function DiscoveryHome() {
         ))}
       </nav>
 
-      {hasLibrary ? <YourLibrary /> : <PopularSongs />}
+      {hasLibrary && <YourLibrary />}
+      <PopularSongs />
     </div>
   );
 }
 
+/** How many popular songs the home page lists; `/top` sends up to 50 */
+const POPULAR_SHOWN = 20;
+
+/** The songs most viewed on Tabs Lite in the last 30 days, each with its best chords. */
 function PopularSongs() {
-  const [popular, setPopular] = useState<Song[] | 'error' | null>(null);
+  const [popular, setPopular] = useState<SearchSong[] | 'error' | null>(null);
 
   useEffect(() => {
-    fetchPopularSongs().then(setPopular, (e) => {
-      reportError(e, 'home.popular');
-      setPopular('error');
-    });
+    let cancelled = false;
+    fetchTopSongs().then(
+      (songs) => !cancelled && setPopular(songs.slice(0, POPULAR_SHOWN)),
+      (e: unknown) => {
+        if (!isExpected(e, navigator.onLine)) reportError(e, 'home.popular');
+        if (!cancelled) setPopular('error');
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (
     <section>
       <div class="section-title">
-        <h2>Popular songs</h2>
+        <h2>Popular on Tabs Lite</h2>
         <a href="/songs">More songs →</a>
       </div>
       {popular === null && <p class="status">Loading…</p>}
       {popular === 'error' && <p class="status error">Couldn't load popular songs.</p>}
-      {Array.isArray(popular) && <SongList songs={popular} />}
+      {Array.isArray(popular) && <SongResults songs={popular} versionsShown={1} />}
     </section>
   );
 }

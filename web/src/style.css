@@ -838,6 +838,55 @@ button[aria-pressed='true'] {
   font-size: 0.9rem;
 }
 
+/* Search results and Popular: one song per item, with its best versions under it */
+
+.song-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.song-result {
+  padding: 0.75rem 0 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.song-result h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.6rem;
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.song-result h3 a {
+  text-decoration: none;
+}
+
+.song-result h3 .song-artist {
+  font-weight: normal;
+}
+
+.song-result .version-list li {
+  padding: 0.3rem 0 0.3rem 0.75rem;
+  border-bottom: none;
+}
+
+.more-versions {
+  margin: 0.1rem 0 0 0.75rem;
+  font-size: 0.9rem;
+}
+
+.search-page .type-pills button[aria-pressed='true'] {
+  font-weight: 600;
+}
+
+.load-more {
+  margin: 1rem 0;
+  text-align: center;
+}
+
 /* Tab header and toolbar */
 
 .tab-header h1 {

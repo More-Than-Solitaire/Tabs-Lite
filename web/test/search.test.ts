@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   addRecentSearch,
-  filterSuggestions,
   highlightMatch,
   normalizeName,
   parseRecentSearches,
@@ -86,13 +85,6 @@ describe('rankSongs', () => {
     const cover = song('2', 'Wonderwall', 'Ryan Adams', 100);
     const original = song('1', 'Wonderwall', 'Oasis', 30);
     expect(rankSongs([cover, original], 'wonderwall oasis')[0].id).toBe('1');
-  });
-});
-
-describe('filterSuggestions', () => {
-  it('keeps suggestions containing the whole query', () => {
-    const all = ['wonderwall', 'wonderful tonight', 'wonderwall oasis', 'wonderwall'];
-    expect(filterSuggestions(all, 'Wonderwall')).toEqual(['wonderwall', 'wonderwall oasis']);
   });
 });
 

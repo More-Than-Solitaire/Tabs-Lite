@@ -1,10 +1,24 @@
 /** The site's own URLs that carry parameters: each is built and read here, so the two can't drift apart. */
 import { normalizeTranspose } from '../model/chord';
+import { kindsParam, parseKinds, type SearchKind } from '../model/songSearch';
 import { navigate } from '../router';
 
 export const tabUrl = (tabId: string) => `/tab/${encodeURIComponent(tabId)}`;
 export const songUrl = (songId: string) => `/song/${encodeURIComponent(songId)}`;
 export const playlistUrl = (playlistId: string) => `/playlist/${encodeURIComponent(playlistId)}`;
+
+/** `/search?q=<query>`, with `&kinds=<kinds>` unless they're the default (chords). */
+export function searchUrl(query: string, kinds: readonly SearchKind[] = []): string {
+  const params = new URLSearchParams({ q: query.trim() });
+  const k = kindsParam(kinds);
+  if (k) params.set('kinds', k);
+  return `/search?${params}`;
+}
+
+/** The kinds of tab a search page filters by, from its `kinds=` parameter. */
+export function searchKinds(url: URL): SearchKind[] {
+  return parseKinds(url.searchParams.get('kinds'));
+}
 
 /** Where a tab was opened from, when it's part of a playlist. */
 export interface PlaylistContext {
