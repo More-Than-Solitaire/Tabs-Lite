@@ -101,6 +101,9 @@ import kotlin.time.DurationUnit
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
+/** The autoscroll speed reloading a tab goes back to: the slider's position (0 to 1) before any speed is saved */
+private val DEFAULT_AUTOSCROLL_SLIDER_POSITION = Settings().autoscrollSpeed
+
 /** The smallest text size zooming allows, in sp */
 private const val MIN_FONT_SIZE_SP = 6f
 /** The largest text size zooming allows, in sp */
@@ -538,12 +541,35 @@ class TabViewModel(
         val changingStatus: Boolean = false,
         /** Whether the shown tab is being downloaded again because the user asked */
         val reloading: Boolean = false,
+        /** What the last reload reset, which the reload's message can undo; null if it reset nothing */
+        val reloadReset: ReloadReset? = null,
         /** Whether the user deleted this (their own private) tab */
         val deleted: Boolean = false,
 
         /** On a TV, shown instead of the TV's own setting, which stays as it is, until it's changed on the TV */
         val phoneSimplify: PhoneSimplify? = null,
     )
+
+    /** The values a reload reset, as they were before; null for each one it didn't change */
+    private data class ReloadReset(
+        /** The text size, in sp */
+        val fontSizeSp: Float?,
+        /** The autoscroll speed slider's position, from 0 to 1 */
+        val sliderPosition: Float?,
+        /** Half steps the tab was transposed by */
+        val transpose: Int?,
+    ) {
+        /** The message saying the tab reloaded and which of these it reset */
+        val message: Message get() = when {
+            fontSizeSp != null && sliderPosition != null && transpose != null -> Message.TabReloadedResetAll
+            fontSizeSp != null && sliderPosition != null -> Message.TabReloadedResetZoomSpeed
+            fontSizeSp != null && transpose != null -> Message.TabReloadedResetZoomTranspose
+            sliderPosition != null && transpose != null -> Message.TabReloadedResetSpeedTranspose
+            fontSizeSp != null -> Message.TabReloadedResetZoom
+            sliderPosition != null -> Message.TabReloadedResetSpeed
+            else -> Message.TabReloadedResetTranspose
+        }
+    }
 
     /** How a phone simplifies chords, on a TV it casts to */
     private data class PhoneSimplify(val level: Int, val customization: ChordCustomization) {
@@ -1025,15 +1051,63 @@ class TabViewModel(
                 openReported = true
                 UsageMetrics.tabOpened(opened, result.outcome, openedTabType)
             }
-            val message = if (showResult) reloadMessage(result.loadingState) else null
-            screen.update { it.copy(loadingState = result.loadingState, reloading = false, userMessage = message ?: it.userMessage) }
+            // a reload that failed changes nothing, so it doesn't reset the user's view either
+            val reset = if (showResult && result.loadingState == LoadingState.Success) resetView() else null
+            val message = if (showResult) reloadMessage(result.loadingState, reset) else null
+            screen.update { it.copy(loadingState = result.loadingState, reloading = false, userMessage = message ?: it.userMessage, reloadReset = reset) }
         }
     }
 
-    /** The message saying how a reload the user asked for went */
-    private fun reloadMessage(result: LoadingState): UserMessage = when (result) {
-        is LoadingState.Error -> UserMessage(result.message, listOf(result.errorDetails), isError = true)
+    /** The message saying how a reload the user asked for went, and what it [reset] (offering to undo it) */
+    private fun reloadMessage(result: LoadingState, reset: ReloadReset?): UserMessage = when {
+        result is LoadingState.Error -> UserMessage(result.message, listOf(result.errorDetails), isError = true)
+        reset != null -> UserMessage(reset.message, action = UserMessage.Action.UndoReloadReset)
         else -> UserMessage(Message.TabReloaded)
+    }
+
+    /** Puts the zoom, autoscroll speed and transposition back to their defaults, and returns what they were; null if all were already */
+    private fun resetView(): ReloadReset? {
+        val shown = screen.value
+        val transpose = currentTranspose()
+        val reset = ReloadReset(
+            fontSizeSp = shown.fontSizeSp.takeIf { it != defaultFontSize },
+            sliderPosition = shown.autoscroll.sliderPosition.takeIf { it != DEFAULT_AUTOSCROLL_SLIDER_POSITION },
+            transpose = transpose.takeIf { it != 0 },
+        )
+        if (reset.fontSizeSp == null && reset.sliderPosition == null && reset.transpose == null) return null
+        setView(
+            fontSizeSp = reset.fontSizeSp?.let { defaultFontSize },
+            sliderPosition = reset.sliderPosition?.let { DEFAULT_AUTOSCROLL_SLIDER_POSITION },
+            transpose = reset.transpose?.let { 0 },
+        )
+        return reset
+    }
+
+    /** Shows and saves for the tab whichever of these aren't null */
+    private fun setView(fontSizeSp: Float?, sliderPosition: Float?, transpose: Int?) {
+        // so the values saved for the tab, which may still be loading, aren't restored over these
+        if (fontSizeSp != null) userAdjustedZoom = true
+        if (sliderPosition != null) userAdjustedAutoscroll = true
+        screen.update {
+            it.copy(
+                fontSizeSp = fontSizeSp ?: it.fontSizeSp,
+                autoscroll = sliderPosition?.let { position -> it.autoscroll.copy(sliderPosition = position) } ?: it.autoscroll,
+            )
+        }
+        if (transpose != null) transpose(transpose - currentTranspose())
+        if (fontSizeSp == null && sliderPosition == null) return
+        viewModelScope.launch(ioDispatcher) {
+            val id = resolveTabId() ?: return@launch
+            fontSizeSp?.let { tabs.saveFontSize(id, it) }
+            sliderPosition?.let { tabs.saveAutoscrollPosition(id, it) }
+        }
+    }
+
+    /** Puts back what the last reload reset */
+    private fun undoReloadReset() {
+        val reset = screen.value.reloadReset ?: return
+        screen.update { it.copy(reloadReset = null) }
+        setView(reset.fontSizeSp, reset.sliderPosition, reset.transpose)
     }
 
     /** Makes sure the tab is stored with its content, downloading it if it's missing or if [forceReload] */
@@ -1268,6 +1342,7 @@ class TabViewModel(
     fun onUserMessageAction(action: UserMessage.Action) {
         when (action) {
             UserMessage.Action.CalibrateChordFollowing -> startCalibration()
+            UserMessage.Action.UndoReloadReset -> undoReloadReset()
         }
     }
 
