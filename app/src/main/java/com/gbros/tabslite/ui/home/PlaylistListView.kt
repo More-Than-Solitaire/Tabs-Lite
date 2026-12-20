@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -77,7 +79,9 @@ fun PlaylistListView(
     LaunchedEffect(Unit) { if (searchText != query) onQueryChange(searchText) }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        // Beside the tabs in landscape the page starts at the top of the screen, so the search field went under the
+        // status bar (ANDROID-6Z); above them (portrait) the screen has already taken the status bar, so this adds nothing
+        Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
             if (playlistCount > 0 || searchText.isNotEmpty()) {
                 // closing the keyboard is done searching: the field lets go of focus and keeps filtering
                 var searchFocused by remember { mutableStateOf(false) }
@@ -166,9 +170,6 @@ private fun PlaylistList(
             ) {
                 item {
                     Spacer(modifier = Modifier.height(height = 6.dp))
-                    Spacer(modifier = Modifier.windowInsetsPadding(WindowInsets(
-                        top = WindowInsets.safeDrawing.getTop(LocalDensity.current)
-                    )))
                 }
                 items(playlists, key = { it.playlistId }) { playlist ->
                     PlaylistListItem(

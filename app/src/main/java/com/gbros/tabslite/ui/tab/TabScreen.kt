@@ -1158,6 +1158,7 @@ fun TabScreen(
             chosenColumns = state.chords.pinnedColumns ?: if (isTv) TV_CHORD_COLUMNS else null,
             maxWidth = maxChordRailWidth,
             onColumnsChange = onPinnedChordColumnsChange,
+            onUnpin = { onChordsPinnedToggled(false, landscape) },
             onChordClick = onTextClick
         )
     }

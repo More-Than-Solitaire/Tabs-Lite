@@ -5118,7 +5118,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only you, and anyone you share it with, can see this tab. It doesn't appear in search or in the public versions of the song. Submit it for review to make it public, or delete it for good."
+            "value": "Only you, and the people you share it with, can see this tab. It doesn't appear in search or in the public versions of the song.\n\nEdit it whenever you like: choose Edit tab, then Edit your tab, and your changes are saved straight away, with no review.\n\nShare it with just the people you choose: tap Share to send them an invite link (Tabs Lite Pro), or add it to a playlist you've invited them to.\n\nWhen it's ready, submit it for review to make it public, or delete it for good."
           }
         }
       }
@@ -5130,7 +5130,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Someone shared this private tab with you. Only they, and the people they share it with, can see it. It doesn't appear in search or in the public versions of the song."
+            "value": "Someone shared this private tab with you. Only they, and the people they share it with, can see it. It doesn't appear in search or in the public versions of the song.\n\nWhen they change it, you see their changes here. You can add it to your own playlists, and leave it from Share if you don't want it any more."
           }
         }
       }

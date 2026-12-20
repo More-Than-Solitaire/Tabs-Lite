@@ -32,7 +32,10 @@ object TabPageLayout {
     fun widestChordRail(availableWidth: Float, chordWidth: Float, gap: Float, chordCount: Int): Int =
         ((availableWidth + gap) / (chordWidth + gap)).toInt().coerceAtMost(chordCount).coerceAtLeast(1)
 
-    /** [distance] is outwards (negative makes it narrower); [columnWidth] includes the gap between chords. */
+    /**
+     * [distance] is outwards (negative makes it narrower); [columnWidth] includes the gap between chords. 0 means
+     * dragged shut, which unpins the chords (ANDROID-71).
+     */
     fun draggedChordRailColumns(startColumns: Int, distance: Float, columnWidth: Float, widest: Int): Int =
-        (startColumns + distance / columnWidth).roundToInt().coerceIn(1, widest.coerceAtLeast(1))
+        (startColumns + distance / columnWidth).roundToInt().coerceIn(0, widest.coerceAtLeast(1))
 }

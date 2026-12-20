@@ -40,6 +40,8 @@ class ChordRailTest {
     private var saved by mutableStateOf<Int?>(null)
     /** Every width saved, in chords, oldest first */
     private val saves = mutableListOf<Int>()
+    /** How many times the chords were dragged shut, unpinning them */
+    private var unpins = 0
 
     /** Shows the pinned piano [chords] at the right of the screen, at most [maxWidth] wide */
     private fun show(maxWidth: Dp = 445.dp, chords: List<String> = listOf("C", "D", "E", "F", "G", "A")) {
@@ -57,6 +59,7 @@ class ChordRailTest {
                             saves += it
                             saved = it
                         },
+                        onUnpin = { unpins++ },
                     )
                 }
             }
@@ -130,9 +133,22 @@ class ChordRailTest {
     }
 
     @Test
-    fun oneChordCannotBeResized() {
+    fun draggingPastTheLastChordUnpinsThem() {
+        // dragged shut, in landscape or portrait, unpins the chords rather than leaving one (ANDROID-71)
+        saved = 2
+        show()
+        drag(300.dp)
+        assertEquals(1, unpins)
+        assertEquals(emptyList<Int>(), saves)
+    }
+
+    @Test
+    fun oneChordWideCanStillBeDraggedShut() {
         show(chords = listOf("C"))
-        handle().assertDoesNotExist()
+        drag(30.dp)
+        assertEquals("a short drag keeps them pinned", 0, unpins)
+        drag(100.dp)
+        assertEquals(1, unpins)
     }
 
     @Test

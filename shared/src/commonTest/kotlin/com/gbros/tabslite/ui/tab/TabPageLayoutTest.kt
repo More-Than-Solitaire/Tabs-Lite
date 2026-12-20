@@ -65,8 +65,9 @@ class TabPageLayoutTest {
         assertEquals(2, drag(40f))
         assertEquals(3, drag(60f))
         assertEquals(1, drag(-60f))
-        // and stops at one chord, or the widest that fits
-        assertEquals(1, drag(-500f))
+        // shut, past the last chord, and no wider than the widest that fits
+        assertEquals(0, drag(-160f))
+        assertEquals(0, drag(-500f))
         assertEquals(4, drag(500f))
     }
 }
