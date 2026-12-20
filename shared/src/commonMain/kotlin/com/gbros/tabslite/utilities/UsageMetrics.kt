@@ -235,6 +235,13 @@ object UsageMetrics {
         metrics.changesWithoutResetPercent?.let { percent("changes_without_reset_percent", it) }
         metrics.smoothResetsPerChange?.let { distribution("tab.chord_follow.smooth_resets_per_change", it, null, null, attributes) }
         metrics.pausedTempoPercent?.let { percent("paused_tempo_percent", it) }
+        distribution("tab.chord_follow.key_switches_refused", metrics.keySwitchesRefused.toDouble(), null, null, attributes)
+        metrics.offCapoPercent?.let { percent("off_capo_percent", it) }
+        metrics.correctionsBackPercent?.let { percent("corrections_back_percent", it) }
+        metrics.heldMovesPerChange?.let { distribution("tab.chord_follow.held_moves_per_change", it, null, null, attributes) }
+        metrics.tapGraceTimeoutPercent?.let { percent("tap_grace_timeout_percent", it) }
+        metrics.tempoMultiplePercent?.let { percent("tempo_multiple_percent", it) }
+        metrics.tempoOffGridPercent?.let { percent("tempo_off_grid_percent", it) }
         for ((precision, perMinute) in metrics.correctionsPerMinute) {
             val kind = when (precision) {
                 SeekPrecision.Exact -> "chord_tap"

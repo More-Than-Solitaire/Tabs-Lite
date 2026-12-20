@@ -94,6 +94,41 @@ class ChordFollowSessionRecorderTest {
     }
 
     @Test
+    fun silenceIsInNoStatusShare() {
+        val recorder = recorder()
+        var t = recorder.play(10.0, following(0))
+        // the player stops to write feedback, still following
+        t = recorder.play(40.0, following(0), FrameUse.Silent, frame = silence, startMs = t)
+        recorder.play(10.0, following(0).copy(status = ChordFollowStatus.Lost), startMs = t)
+        val metrics = assertNotNull(recorder.metrics())
+        assertEquals(50.0, metrics.followingPercent, 0.5)
+        assertEquals(50.0, metrics.lostPercent, 0.5)
+    }
+
+    @Test
+    fun measuresTimeInAKeyOtherThanTheCapo() {
+        // the tab's capo is on 2
+        val recorder = recorder()
+        var t = recorder.play(5.0, listening(0))
+        t = recorder.play(15.0, following(1), startMs = t)
+        recorder.play(5.0, following(1).copy(keyOffset = 7), startMs = t)
+        assertEquals(25.0, assertNotNull(recorder.metrics()).offCapoPercent!!, 0.5)
+    }
+
+    @Test
+    fun measuresWhichWayThePlayerPutItRight() {
+        val recorder = recorder()
+        var t = recorder.play(12.0, following(3))
+        recorder.correction(1)
+        t = recorder.play(2.0, following(1), startMs = t)
+        recorder.correction(4)
+        t = recorder.play(2.0, following(2), startMs = t)
+        recorder.correction(0)
+        recorder.play(2.0, following(0), startMs = t)
+        assertEquals(66.7, assertNotNull(recorder.metrics()).correctionsBackPercent!!, 0.1)
+    }
+
+    @Test
     fun metricsIncludeTheFollowersDiagnostics() {
         val recorder = recorder()
         assertNull(assertNotNull(recorder.play(20.0, following(0)).let { recorder.metrics() }).changesWithoutResetPercent)
@@ -104,12 +139,23 @@ class ChordFollowSessionRecorderTest {
             tempoSamples = 4
             pausedTempoSamples = 1
             switchesCountedAcrossSeek = 1
+            heldMoves = 15
+            keySwitchesRefused = 3
+            tapGraces = 4
+            tapGracesTimedOut = 1
+            tempoMultipleSamples = 2
+            tempoOffGridSamples = 1
         }
         val metrics = assertNotNull(recorder.metrics())
         assertEquals(20.0, metrics.changesWithoutResetPercent)
         assertEquals(2.5, metrics.smoothResetsPerChange)
         assertEquals(25.0, metrics.pausedTempoPercent)
         assertEquals(1, metrics.switchesCountedAcrossSeek)
+        assertEquals(1.5, metrics.heldMovesPerChange)
+        assertEquals(3, metrics.keySwitchesRefused)
+        assertEquals(25.0, metrics.tapGraceTimeoutPercent)
+        assertEquals(50.0, metrics.tempoMultiplePercent)
+        assertEquals(25.0, metrics.tempoOffGridPercent)
     }
 
     @Test

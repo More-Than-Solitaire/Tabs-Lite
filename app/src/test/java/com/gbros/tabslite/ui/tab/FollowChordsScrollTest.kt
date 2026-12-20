@@ -182,22 +182,25 @@ class FollowChordsScrollTest {
     }
 
     @Test
-    fun aDragThatKeepsTheChordBeingPlayedInViewIsOnlyReading() {
+    fun aDragThatMovesTheReadingLineToAnotherLineMovesThePosition() {
         setContent()
         compose.waitForIdle()
         followPositions.clear()
 
-        // a nudge to see a little more, with the first chord still on screen
-        compose.onNodeWithTag("tab").performTouchInput { swipeUp(startY = centerY, endY = centerY - 100f, durationMillis = 500) }
+        // a nudge too small to bring another line to the reading line
+        compose.onNodeWithTag("tab").performTouchInput { swipeUp(startY = centerY, endY = centerY - 10f, durationMillis = 500) }
         compose.mainClock.advanceTimeBy(5_000)
         compose.waitForIdle()
         assertTrue("reported $followPositions", followPositions.isEmpty())
 
-        // a fling that leaves it behind puts the position where the player scrolled to
-        compose.onNodeWithTag("tab").performTouchInput { swipeUp() }
+        // a drag that brings the next line to the reading line, with the chord being played still on screen (ANDROID-7G)
+        val playingShown = { scrollState.layoutInfo.visibleItemsInfo.any { it.index == 0 } }
+        compose.onNodeWithTag("tab").performTouchInput { swipeUp(startY = centerY, endY = centerY - 90f, durationMillis = 500) }
         compose.mainClock.advanceTimeBy(5_000)
         compose.waitForIdle()
         assertTrue("nothing reported", followPositions.isNotEmpty())
+        assertTrue("the drag hid the chord being played", playingShown())
+        followPositions.forEach { (reported, expected) -> assertEquals("reported $followPositions", expected, reported) }
     }
 
     @Test
