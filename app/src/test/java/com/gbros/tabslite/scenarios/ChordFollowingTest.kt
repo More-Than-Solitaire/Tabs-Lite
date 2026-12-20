@@ -1,6 +1,7 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.audio.ChordFollowCalibration
+import com.gbros.tabslite.audio.ChordFollowTab
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestTabScreen
@@ -243,6 +244,8 @@ class ChordFollowingTest {
         assertEquals(ChordFollowCalibration.DEFAULTS_VERSION, report.defaultsVersion)
         assertEquals(7, report.chordChanges)
         assertEquals(message == Message.ChordFollowCalibrated, report.applied)
+        assertEquals(tab.state.shown().tab?.tabId, report.tab?.tabId)
+        assertEquals(0, report.tab?.transpose)
         // back to following
         assertNotNull(tab.state.shown().autoscroll.followStatus)
     }
@@ -266,6 +269,24 @@ class ChordFollowingTest {
         assertEquals(ChordFollowCalibration.DEFAULTS_VERSION, report.defaultsVersion)
         assertTrue(report.struggled)
         assertTrue(report.calibrationOffered)
+    }
+
+    @Test
+    fun howFollowingWentSaysWhichTabAsTransposed() = app.scenario {
+        val tabId = backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = longChordTab).tabId
+        val tab = newTabScreen(tabId)
+        tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        tab.transposeUp()
+        settle()
+        tab.tapAutoscroll()
+        tab.startListening()
+        settle()
+        microphone.hearNoise(40.0)
+        settle()
+
+        tab.stopListening()
+        settle()
+        assertEquals(ChordFollowTab(tabId = tabId, transpose = 1, simplified = false), backend.chordFollowSessions.single().tab)
     }
 
     @Test

@@ -18,6 +18,7 @@ import com.gbros.tabslite.audio.ChordFollowListener
 import com.gbros.tabslite.audio.ChordFollowSessionRecorder
 import com.gbros.tabslite.audio.ChordFollowState
 import com.gbros.tabslite.audio.ChordFollowStatus
+import com.gbros.tabslite.audio.ChordFollowTab
 import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AutoscrollMode
@@ -650,8 +651,19 @@ class TabViewModel(
     /** Makes the transposition writes run one at a time, so the last one saves the latest value */
     private val transposeWrites = Mutex()
 
-    /** The tab's content as shown (transposed, chords simplified), as text and parsed */
-    private data class TransposedContent(val text: String, val content: TabContent, val notation: ChordNotation)
+    /** The tab's content as shown (transposed, chords simplified) */
+    private data class TransposedContent(
+        /** As text */
+        val text: String,
+        /** Parsed */
+        val content: TabContent,
+        /** How its chord names are written */
+        val notation: ChordNotation,
+        /** Half steps it's transposed by */
+        val transpose: Int,
+        /** Whether its chords were simplified */
+        val simplified: Boolean,
+    )
 
     /** What the content shown is worked out from */
     private data class ContentOptions(
@@ -686,7 +698,7 @@ class TabViewModel(
         // transposing first, so a simplified chord is spelled like the transposed one
         val transposedText = TabContent.transpose(content, transpose, useFlats)
         val text = if (simplify == null) transposedText else TabContent.simplify(transposedText, simplify)
-        TransposedContent(text, TabContent(text, notation), notation)
+        TransposedContent(text, TabContent(text, notation), notation, transpose, simplify != null)
     }.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** The instrument chords are shown for, with the tuning chosen for it (null for piano) */
@@ -1489,7 +1501,7 @@ class TabViewModel(
             try {
                 val calibration = settings.current().chordFollowCalibration
                 val knownKey = calibratedKey?.takeIf { it.first === sequence }?.second
-                val recorder = ChordFollowSessionRecorder(sequence, capo, calibration, keyFromCalibration = knownKey != null)
+                val recorder = ChordFollowSessionRecorder(sequence, capo, calibration, keyFromCalibration = knownKey != null, tab = followedTab())
                 sessionRecorder = recorder
                 val newListener = ChordFollowListener(input, sequence, capo, startIndex, calibration, knownKey, recorder)
                 newListener.setLastVisible(lastVisibleFollowIndex)
@@ -1508,6 +1520,13 @@ class TabViewModel(
                 screen.update { it.copy(microphoneUnavailable = true, userMessage = UserMessage(Message.ChordFollowMicrophoneError, isError = true)) }
             }
         }
+    }
+
+    /** The tab whose chords [chordSequence] has, as transposed and simplified, for the reports; null until its content is known */
+    private fun followedTab(): ChordFollowTab? {
+        val tabId = source.value?.tab?.tabId ?: return null
+        val shown = transposed.value ?: return null
+        return ChordFollowTab(tabId, shown.transpose, shown.simplified)
     }
 
     /** Stops listening to the microphone */
@@ -1621,7 +1640,7 @@ class TabViewModel(
         if (audioInput == null || sequence.events.isEmpty() || calibrationRecording != null) return
         sessionRecorder?.calibrationStarted = true
         stopListening()
-        val recording = ChordCalibrationRecording(sequence, followIndex.coerceIn(0, sequence.events.size - 1))
+        val recording = ChordCalibrationRecording(sequence, followIndex.coerceIn(0, sequence.events.size - 1), followedTab())
         calibrationRecording = recording
         screen.update { it.copy(calibration = ChordCalibrationUiState().showing(recording), calibrationOffered = true) }
         // the microphone is already allowed: calibrating is offered while following

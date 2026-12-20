@@ -17,6 +17,8 @@ class ChordCalibrationRecording(
     /** The chords being played */
     val sequence: ChordSequence,
     startIndex: Int,
+    /** The tab being played, or null if it isn't known */
+    val tab: ChordFollowTab? = null,
 ) {
     /** Each frame heard, in order, with when it was heard in ms */
     internal val frames = mutableListOf<Pair<ChromaFrame, Long>>()
@@ -170,6 +172,8 @@ data class ChordFollowCalibrationReport(
     val instrument: String,
     /** What range the instrument being played sounds in, to check it against [instrument] */
     val pitchRange: PitchRange,
+    /** The tab played, or null if it wasn't known */
+    val tab: ChordFollowTab? = null,
 ) {
     /** The range of what was heard while playing: a ukulele has nothing below middle C, a bass or 7-string a lot below low E */
     data class PitchRange(
@@ -369,6 +373,7 @@ object ChordFollowCalibrator {
             sampleRate = sampleRate,
             instrument = instrument,
             pitchRange = pitchRange(usable),
+            tab = recording.tab,
         )
         return ChordFollowCalibrationResult(calibration, keyOffset, accuracyBefore, accuracyDefault, accuracyAfter, report)
     }

@@ -3,6 +3,7 @@ package com.gbros.tabslite.data.firebase
 import com.gbros.tabslite.audio.ChordFollowCalibration
 import com.gbros.tabslite.audio.ChordFollowCalibrationReport
 import com.gbros.tabslite.audio.ChordFollowSessionReport
+import com.gbros.tabslite.audio.ChordFollowTab
 import com.gbros.tabslite.data.SearchSuggestions
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
@@ -613,6 +614,7 @@ class BridgedTabsBackend internal constructor(
                 "sampleRate" to report.sampleRate,
                 "instrument" to report.instrument,
                 "pitchRange" to report.pitchRange.toFields(),
+                *report.tab.toFields(),
                 "createdAt" to FirestoreFieldValue.ServerTimestamp,
             ),
         )
@@ -649,9 +651,17 @@ class BridgedTabsBackend internal constructor(
                 "calibrationStarted" to report.calibrationStarted,
                 "positions" to report.positions,
                 "pitchRange" to report.pitchRange.toFields(),
+                *report.tab.toFields(),
                 "createdAt" to FirestoreFieldValue.ServerTimestamp,
             ),
         )
+    }
+
+    /** The tab a chord following report is about as its top-level Firestore fields; none when it isn't known */
+    private fun ChordFollowTab?.toFields(): Array<Pair<String, Any?>> = if (this == null) {
+        emptyArray()
+    } else {
+        arrayOf("tabId" to tabId, "transpose" to transpose, "simplified" to simplified)
     }
 
     /** This calibration as Firestore fields, as firestore.rules' `isChordFollowCalibration` expects */
