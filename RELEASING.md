@@ -83,7 +83,7 @@ Changelog: https://github.com/More-Than-Solitaire/Tabs-Lite/releases
 
 AntiFeatures:
   NonFreeNet:
-    en-US: Searches ultimate-guitar.com, and reads tabs, chord shapes and shared playlists from the tabslite.com API, whose server code isn't public.
+    en-US: Searches songs and reads tabs, chord shapes and shared playlists through the tabslite.com API, whose server code isn't public.
 
 RepoType: git
 Repo: https://github.com/More-Than-Solitaire/Tabs-Lite.git
