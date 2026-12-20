@@ -204,38 +204,29 @@ class TabRepository(
      * Each page's tabs are stored (without their content), so the song's versions can be shown
      * without downloading each one.
      */
-    inner class Search internal constructor(private var query: String, private val artistId: String?, private val types: Set<TabType>) {
+    inner class Search internal constructor(private val query: String, private val artistId: String?, private val types: Set<TabType>) {
         /** The last page that had results, or 0 before the first */
         private var currentPage = 0
 
-        /**
-         * When there are no results but a "did you mean" query, searches for that instead. Returns an
-         * empty list once there are no more results.
-         */
-        suspend fun nextPage(): List<Tab> {
-            var retriesLeft = 3
-            while (retriesLeft-- > 0) {
-                try {
-                    // only move on once the page has arrived, so a page that failed or was cancelled
-                    // (e.g. timed out) is asked for again next time rather than skipped
-                    val results = fetchPage(currentPage + 1)
-                    if (results.isNotEmpty()) {
-                        currentPage++
-                    }
-                    return results
-                } catch (ex: DidYouMeanException) {
-                    currentPage = 0
-                    query = ex.didYouMean
-                }
-            }
+        /** Whether the server said the last page fetched was the last one */
+        private var finished = false
 
-            ErrorReports.problem(TAG, "Empty search result fallback after 3 Did You Mean tries. Shouldn't happen normally.", "search.did_you_mean_loop")
-            return listOf()
+        /** Whether the results came from a search that allows typos, since the query had no exact matches */
+        var fuzzy: Boolean = false
+            private set
+
+        /** Returns an empty list once there are no more results. */
+        suspend fun nextPage(): List<Tab> {
+            if (finished) return listOf()
+            // only move on once the page has arrived, so a page that failed or was cancelled
+            // (e.g. timed out) is asked for again next time rather than skipped
+            val page = currentPage + 1
+            val results = fetchPage(page)
+            currentPage = page
+            return results
         }
 
-        /**
-         * @throws DidYouMeanException if there are no results, but there's a suggested query
-         */
+        /** The tabs on [page], in order; empty past the last page */
         private suspend fun fetchPage(page: Int): List<Tab> {
             AppLog.d(TAG, "starting search page $page artist $artistId")
             val hasQuery = query.isNotBlank()
@@ -248,33 +239,45 @@ class TabRepository(
                 UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.ERROR, resultCount = 0)
                 throw ex
             }
+            finished = !searchResult.hasMore
+            if (page == 1) fuzzy = searchResult.fuzzy
 
-            return if (!searchResult.didYouMean.isNullOrBlank()) {
-                UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.DID_YOU_MEAN, resultCount = 0)
-                throw DidYouMeanException(searchResult.didYouMean!!)
-            } else if (searchResult.getSongs().isEmpty()) {
+            val songs = searchResult.getSongs()
+            return if (songs.isEmpty()) {
+                finished = true
                 UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.NO_RESULTS, resultCount = 0)
                 listOf()
             } else {
-                UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, UsageMetrics.SearchOutcome.RESULTS, searchResult.getSongs().size)
+                val outcome = if (searchResult.fuzzy) UsageMetrics.SearchOutcome.FUZZY else UsageMetrics.SearchOutcome.RESULTS
+                UsageMetrics.searchPageRequested(page, hasQuery, hasArtistFilter, outcome, songs.size)
                 // store every version, so the song's versions can be shown without loading each one
                 dataAccess.insertTabsIfMissing(searchResult.getAllTabs())
 
-                AppLog.d(TAG, "Successful search, page $page.  Results: ${searchResult.getSongs().size}")
+                AppLog.d(TAG, "Successful search, page $page.  Results: ${songs.size}")
                 searchResult.getTabsInOrder()
             }
         }
     }
 
-    /** Thrown when a search has no results but [didYouMean] is a suggested query */
-    private class DidYouMeanException(val didYouMean: String) : Exception()
-
     /** Up to 7 downloaded songs matching [query], with the playlist entry each is in, if any */
     fun tabSuggestions(query: String): Flow<List<TabSuggestion>> = dataAccess.findMatchingSongs(query)
 
-    /** The stored search suggestions that match [query]; fetch them with [refreshSearchSuggestions] */
-    fun searchSuggestions(query: String): Flow<List<String>> =
-        dataAccess.getRawSearchSuggestions(suggestionKey(query)).map { stored -> matchingSuggestions(stored?.suggestedSearches, query) }
+    /** The search suggestions stored for [query], or null until they're fetched with [refreshSearchSuggestions] */
+    fun searchSuggestions(query: String): Flow<List<String>?> =
+        dataAccess.getRawSearchSuggestions(suggestionKey(query)).map { stored -> stored?.suggestedSearches }
+
+    /** Counts an anonymous view of the song [songId] in the background, where the edition sends them */
+    fun recordView(songId: String) {
+        scope.launch {
+            try {
+                backend.recordTabView(songId)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                AppLog.w(TAG, "Couldn't record a view of song $songId", ex)
+            }
+        }
+    }
 
     /** Fetches and stores the search suggestions for [query] */
     suspend fun refreshSearchSuggestions(query: String) {
@@ -527,12 +530,18 @@ class TabRepository(
         /** How many simpler chords to look for in place of one with no shapes */
         private const val MAX_SIMPLER_CHORDS = 3
 
-        /** Suggestions are stored by the first 5 characters of the query; longer queries filter them */
-        fun suggestionKey(query: String) = query.take(5)
+        /** What search suggestions are fetched and stored for: [query] trimmed, in lowercase, with single spaces */
+        fun suggestionKey(query: String) = query.trim().lowercase().replace(WHITESPACE, " ").take(MAX_SUGGESTION_QUERY_LENGTH)
 
-        /** Those of [stored] that contain [query], ignoring case; empty if there are none */
-        fun matchingSuggestions(stored: List<String>?, query: String): List<String> =
-            stored?.filter { suggestion -> suggestion.contains(other = query, ignoreCase = true) } ?: listOf()
+        /** Those of [shown] that contain [query], ignoring case, to show until [query]'s own suggestions arrive */
+        fun matchingSuggestions(shown: List<String>, query: String): List<String> =
+            shown.filter { suggestion -> suggestion.contains(other = query.trim(), ignoreCase = true) }
+
+        /** The longest query search suggestions are fetched for; longer ones are cut, as no name is that long */
+        private const val MAX_SUGGESTION_QUERY_LENGTH = 100
+
+        /** Runs of whitespace, which a suggestion query treats as one space */
+        private val WHITESPACE = Regex("\\s+")
 
         /** The longest note the server accepts (firestore.rules in tabslite-backend; web/src/model/note.ts) */
         const val MAX_NOTE_LENGTH = 2000

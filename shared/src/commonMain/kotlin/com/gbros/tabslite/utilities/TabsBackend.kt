@@ -35,13 +35,22 @@ enum class OwnTabStatus(
 /** Methods only fetch or send: none of them write to the local database. Callers decide what to store. */
 interface TabsBackend {
     /**
-     * [page] is 1-indexed and [types] must not be empty. Empty past the last page; only
-     * [SearchRequestType.didYouMean] is set when there are no results but there's a suggested query.
+     * [page] is 1-indexed and [types] must not be empty; a blank [title] with an [artistId] lists the
+     * artist's songs. [SearchRequestType.hasMore] is false on the last page.
      */
     suspend fun search(title: String, artistId: String? = null, page: Int, types: Set<TabType> = TabType.DEFAULT_SEARCH_TYPES): SearchRequestType
 
-    /** Keyed by the (possibly shortened) query they were fetched for, or null if there are none */
+    /**
+     * Keyed by [com.gbros.tabslite.data.TabRepository.suggestionKey] of [query]; the list is empty if
+     * there are none. Null for a query with nothing to look up.
+     */
     suspend fun searchSuggest(query: String): SearchSuggestions?
+
+    /** Counts an anonymous view of the song [songId], maybe later and in a batch; never throws, and may do nothing */
+    suspend fun recordTabView(songId: String)
+
+    /** Sends the views [recordTabView] is holding, as when the app goes to the background; never throws */
+    suspend fun flushTabViews()
 
     /** Tabs the user can't read are left out. Throws [NotFoundException] if none of the tabs exist. */
     suspend fun fetchTabs(tabIds: List<String>): List<Tab>
@@ -49,7 +58,7 @@ interface TabsBackend {
     /** @throws NotFoundException if the tab doesn't exist */
     suspend fun fetchTab(tabId: String): Tab = fetchTabs(listOf(tabId)).first()
 
-    /** Most popular first */
+    /** The most voted version of each popular song, without content, most popular first */
     suspend fun fetchTopTabs(): List<Tab>
 
     /** Approved tabs with content only */

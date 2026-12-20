@@ -15,11 +15,9 @@ import com.gbros.tabslite.data.cast.CastTransport
 import com.gbros.tabslite.data.cast.NoCastReceiverTransport
 import com.gbros.tabslite.data.cast.NoCastTransport
 import com.gbros.tabslite.data.DefaultData
-import com.gbros.tabslite.data.DeviceId
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.GoogleSignIn
 import com.gbros.tabslite.data.PlaylistRepository
-import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
@@ -32,8 +30,6 @@ import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
-import com.gbros.tabslite.utilities.UltimateGuitarApi
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -45,7 +41,7 @@ import kotlin.concurrent.atomics.AtomicBoolean
 
 /**
  * One per process. An edition without accounts passes the `No*` stand-ins (`data/NoAccounts.kt`).
- * If [storageFull], the platform copies the saved data in, then calls [savedDataCopied].
+ * If [storageFull], the platform copies the saved data in before calling [startBackgroundWork].
  */
 open class AppContainer(
     /** Which edition this build is */
@@ -80,22 +76,6 @@ open class AppContainer(
 ) {
     /** The database's only DAO */
     private val dataAccess: DataAccess get() = database.dataAccess()
-
-    /** Completed once the saved data is copied in (or couldn't be), or at once if not [storageFull] */
-    private val savedDataCopy = CompletableDeferred<Unit>().apply { if (!storageFull) complete(Unit) }
-
-    /** Read only once the saved data is copied, so a full device keeps its ID. */
-    private val deviceId = DeviceId(
-        load = {
-            savedDataCopy.await()
-            dataAccess.getPreferenceValue(Preference.DEVICE_ID)
-        },
-        save = { dataAccess.upsert(Preference(Preference.DEVICE_ID, it)) },
-    )
-
-    init {
-        UltimateGuitarApi.deviceIdSource = deviceId
-    }
 
     /** For work that outlives any one screen; runs on [Dispatchers.IO] */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -165,11 +145,6 @@ open class AppContainer(
         startWork()
     }
 
-    /** Once the saved data is in the in-memory database, or couldn't be copied */
-    protected fun savedDataCopied() {
-        savedDataCopy.complete(Unit)
-    }
-
     /** Starts the account, playlists and Pro's cast transport, inserts the default rows and reports usage */
     protected open fun startWork() {
         account.start()
@@ -200,6 +175,11 @@ open class AppContainer(
         if (!isBackgroundWorkStarted) return
         playlists.retryMissingTabDownloads()
         reportUsage()
+    }
+
+    /** The app went to the background: sends the tab views the backend is holding, before the app may be stopped */
+    fun onAppBackground() {
+        appScope.launch { backend.flushTabViews() }
     }
 
     /** Clears cached tabs' content when storage is low, at most once a day */

@@ -72,7 +72,6 @@ kotlin {
             api(libs.androidx.lifecycle.viewmodel)
             api(libs.androidx.lifecycle.viewmodel.savedstate)
             implementation(libs.ktor.client.core)
-            implementation(libs.org.kotlincrypto.hash.md)
             implementation(libs.org.kotlincrypto.hash.sha2)
         }
         commonTest.dependencies {

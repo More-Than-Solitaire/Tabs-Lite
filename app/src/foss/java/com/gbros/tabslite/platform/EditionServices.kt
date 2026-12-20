@@ -29,14 +29,14 @@ import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.CoroutineScope
 
 /**
- * What the foss edition is built with: public data through tabslite.com's API and ultimate-guitar.com, no accounts,
+ * What the foss edition is built with: public data and search through tabslite.com's API, no accounts,
  * error reports or metrics. The full flavor's file of the same name has the same API, so `main` builds with either.
  */
 object EditionServices {
     /** This build's edition */
     val edition = Edition.FOSS
 
-    /** The [TabsBackend], on tabslite.com's API and ultimate-guitar.com */
+    /** The [TabsBackend], on tabslite.com's API */
     val backend: TabsBackend by lazy { ProxyTabsBackend() }
 
     /** None: this edition has no accounts */

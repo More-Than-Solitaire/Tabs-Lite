@@ -22,7 +22,7 @@ interface.
 | Bundle ID | `com.gbros.tabslite` | `com.gbros.tabslite.foss` (two apps can't share one) |
 | Container | `createIosAppContainer(...)` with the platform services above | `createIosFossAppContainer(documents, tabPdfWriter, feedback, newAudioInput, newAudioOutput)` |
 | Tabs, songs, chord shapes, shared playlists | Firestore (`BridgedTabsBackend`, `BridgedRemotePlaylistStore`) | the read-only tabslite.com API (`ProxyTabsBackend`, `ProxyRemotePlaylistStore` in `shared/.../data/proxy`); only playlists shared with a link open |
-| Search, suggestions, Popular | ultimate-guitar.com | ultimate-guitar.com |
+| Search, suggestions, Popular | the tabslite.com API (`TabsLiteSearch`), and anonymous view counts of the songs opened | the tabslite.com API (`TabsLiteSearch`); no view counts |
 | Accounts, Pro | Firebase Auth, Google and Apple sign-in, StoreKit | none: the `No*` stand-ins (`data/NoAccounts.kt`) |
 | Error reports, metrics, feedback | Sentry | none; feedback and problem reports are an email to support@tabslite.com (`SupportEmail`) |
 | Swift packages | Firebase, GoogleSignIn, Sentry, GoogleCast | none linked (see below) |
@@ -117,7 +117,7 @@ and UI tests use; on the Kotlin code the editor state is converted and Kotlin do
 
 | Platform interface | iOS implementation |
 | --- | --- |
-| `TabsBackend` | `BridgedTabsBackend` (Kotlin, `commonMain/.../data/firebase`) over `FirestoreBridge` and `FunctionsBridge` (Swift, `Platform/FirebaseBridges.swift`); search, suggestions and Popular from `UltimateGuitarApi` |
+| `TabsBackend` | `BridgedTabsBackend` (Kotlin, `commonMain/.../data/firebase`) over `FirestoreBridge` and `FunctionsBridge` (Swift, `Platform/FirebaseBridges.swift`); search, suggestions and Popular from the tabslite.com API (`TabsLiteSearch`); `container.onAppBackground()` sends the held view counts |
 | `AccountAuth` | `BridgedAccountAuth` over `AuthBridge` (Swift `FirebaseAuthBridge`, Firebase Auth): Google, Apple and email-link sign-in |
 | `GoogleSignIn` | `BridgedGoogleSignIn` over `GoogleSignInBridge` (Swift `GoogleSignInService`, GoogleSignIn-iOS) |
 | `EntitlementSource` | `BridgedEntitlementSource`: a listener on `entitlements/{uid}` through `FirestoreBridge` |

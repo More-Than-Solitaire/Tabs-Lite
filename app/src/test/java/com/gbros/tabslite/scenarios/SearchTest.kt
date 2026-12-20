@@ -97,6 +97,8 @@ class SearchTest {
     @Test
     fun theScreenShowsAFailedPageAfterTheResultsWithTryAgain() = app.scenario {
         backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        backend.addTab(songName = "Wonderwall", artistName = "Ryan Adams")
+        backend.searchPageSize = 1
         val search = newSearch("Wonderwall")
         search.state.shown()
         backend.failure = FakeTabsBackend.Failure.Offline
@@ -180,13 +182,42 @@ class SearchTest {
 
     @Test
     fun theSearchBarSuggestsSearches() = app.scenario {
-        backend.setSearchSuggestions("wonde", listOf("wonderwall", "wonderful tonight"))
+        backend.setSearchSuggestions("wonderw", listOf("Wonderwall", "Oasis"))
         val searchBar = newSearch("Creep").searchBar
 
         searchBar.type("wonderw")
 
         assertEquals("wonderw", searchBar.query)
-        assertEquals(listOf("wonderwall"), searchBar.suggestions.shown().searches)
+        assertEquals(listOf("Wonderwall", "Oasis"), searchBar.suggestions.shown().searches)
+    }
+
+    @Test
+    fun aMisspelledSearchShowsWhatTheTypoTolerantSearchFound() = app.scenario {
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        backend.setTypoCorrection("Wondrwall", "Wonderwall")
+
+        val results = newSearch("Wondrwall").state.shown().results
+
+        assertEquals(listOf("Wonderwall"), results.map { it.song.songName })
+    }
+
+    @Test
+    fun openingATabCountsAViewOfItsSong() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+
+        newTabScreen(wonderwall.tabId).state.shown()
+
+        assertEquals(listOf(wonderwall.songId), backend.viewedSongIds)
+    }
+
+    @Test
+    fun aTabThatDidntOpenIsntCounted() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        backend.failure = FakeTabsBackend.Failure.NotFound
+
+        newTabScreen(wonderwall.tabId).state.shown()
+
+        assertEquals(emptyList<String>(), backend.viewedSongIds)
     }
 
     @Test

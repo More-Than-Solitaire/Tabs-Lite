@@ -1021,6 +1021,7 @@ class TabViewModel(
             if (opened != null && !openReported) {
                 openReported = true
                 UsageMetrics.tabOpened(opened, result.outcome, openedTabType)
+                if (result.outcome == UsageMetrics.Outcome.SUCCESS) openedSongId?.let { tabs.recordView(it) }
             }
             val message = if (showResult) reloadMessage(result.loadingState) else null
             screen.update { it.copy(loadingState = result.loadingState, reloading = false, userMessage = message ?: it.userMessage) }
@@ -1044,6 +1045,7 @@ class TabViewModel(
         if (openContext == null) openContext = loadOpenContext(id)
         val tab = tabs.load(id, forceDownload = forceReload, viewerUid = account.signedInUid.value)
         openedTabType = tab.tabType?.serverName ?: tab.type
+        openedSongId = tab.songId
         refreshVersions(tab, force = forceReload)
         return LoadResult(LoadingState.Success, UsageMetrics.Outcome.SUCCESS)
     }
@@ -1147,6 +1149,9 @@ class TabViewModel(
     @Volatile private var openReported = false
     /** The loaded tab's type, for usage metrics */
     @Volatile private var openedTabType: String? = null
+
+    /** The song of the tab once it's loaded, for its view count; null until then */
+    @Volatile private var openedSongId: String? = null
 
     /** When this screen opened, for how long the tab was viewed */
     private val screenOpened = TimeSource.Monotonic.markNow()

@@ -31,7 +31,9 @@ struct TabsLiteApp: App {
         }
         .commands { AppCommands() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active, !ViewModelSource.useFakes { SharedApp.shared.onForeground() }
+            guard !ViewModelSource.useFakes else { return }
+            if phase == .active { SharedApp.shared.onForeground() }
+            if phase == .background { SharedApp.shared.onBackground() }
         }
     }
 }

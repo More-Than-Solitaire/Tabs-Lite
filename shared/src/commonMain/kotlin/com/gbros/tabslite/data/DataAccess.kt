@@ -654,8 +654,8 @@ interface DataAccess {
     suspend fun upsert(searchSuggestions: SearchSuggestions)
 
     /**
-     * Stored for a query's first 5 characters. Read them through [TabRepository.searchSuggestions],
-     * which filters them to the whole query.
+     * Stored under [TabRepository.suggestionKey] of the query; read them through
+     * [TabRepository.searchSuggestions].
      */
     @Query("SELECT * FROM search_suggestions WHERE `query` = :query")
     fun getRawSearchSuggestions(query: String): Flow<SearchSuggestions?>

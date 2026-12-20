@@ -8,6 +8,3 @@ internal actual fun platformHttpClient(): HttpClient = HttpClient(Darwin) {
     install(HttpTimeout)
     expectSuccess = false
 }
-
-// NSURLSession sends the app's own User-Agent
-internal actual val platformUserAgent: String? = null

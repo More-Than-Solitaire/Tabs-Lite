@@ -152,6 +152,12 @@ class HomeActivity : FragmentActivity() {
         appContainer.onAppForeground()
     }
 
+    override fun onStop() {
+        super.onStop()
+        // the system may stop the app at any time once it's in the background
+        appContainer.onAppBackground()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleEmailSignInLink(intent)

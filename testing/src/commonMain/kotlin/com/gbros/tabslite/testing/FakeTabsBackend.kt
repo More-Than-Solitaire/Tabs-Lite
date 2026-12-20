@@ -9,6 +9,7 @@ import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.audio.ChordFollowCalibrationReport
 import com.gbros.tabslite.audio.ChordFollowSessionReport
 import com.gbros.tabslite.data.SearchSuggestions
+import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
@@ -71,7 +72,8 @@ class FakeTabsBackend : TabsBackend {
     private val artists = linkedMapOf<String, String>()  // artist ID to name
     private val artistCreators = mutableMapOf<String, String>()  // artist ID to the uid that submitted it
     private val chords = mutableMapOf<Pair<String, ChordTuning>, MutableList<ChordVariation>>()
-    private val suggestionsByPrefix = mutableMapOf<String, List<String>>()
+    private val suggestionsByQuery = mutableMapOf<String, List<String>>()
+    private val typoCorrections = mutableMapOf<String, String>()  // typo to the query its typo-tolerant search finds
     private val ratings = mutableMapOf<Pair<String, String>, Int>()  // (user ID, tab ID) to stars
     private val notes = mutableMapOf<Pair<String, String>, String>()  // (user ID, tab ID) to note
     private val edits = mutableMapOf<Pair<String, String>, TabEditRequestType>()  // (user ID, tab ID) to suggested fix
@@ -86,6 +88,16 @@ class FakeTabsBackend : TabsBackend {
      * Tab IDs in Popular order. Defaults to every tab, most votes first.
      */
     var topTabIds: List<String>? = null
+
+    /**
+     * Songs per page of search results; [SEARCH_PAGE_SIZE] like the real server unless a test needs short pages
+     */
+    var searchPageSize: Int = SEARCH_PAGE_SIZE
+
+    /**
+     * The song IDs whose views the app counted, oldest first
+     */
+    val viewedSongIds = mutableListOf<String>()
 
     /**
      * The chords each request for shapes asked for, oldest first
@@ -227,12 +239,21 @@ class FakeTabsBackend : TabsBackend {
     }
 
     /**
-     * Set the search suggestions offered for queries starting with [prefix] (at most 5 characters,
-     * like the real server). Without this, suggestions are the names of songs containing the query.
+     * Set the search suggestions offered for [query] (in any case). Without this, suggestions are the
+     * names of songs containing the query.
      */
     @Synchronized
-    fun setSearchSuggestions(prefix: String, suggestions: List<String>) {
-        suggestionsByPrefix[prefix.take(SUGGESTION_QUERY_LENGTH)] = suggestions
+    fun setSearchSuggestions(query: String, suggestions: List<String>) {
+        suggestionsByQuery[TabRepository.suggestionKey(query)] = suggestions
+    }
+
+    /**
+     * When a search for [typo] has no exact matches, its typo-tolerant retry finds what a search for
+     * [query] would, as tabslite.com's search does for a misspelling
+     */
+    @Synchronized
+    fun setTypoCorrection(typo: String, query: String) {
+        typoCorrections[typo] = query
     }
 
     /**
@@ -271,25 +292,37 @@ class FakeTabsBackend : TabsBackend {
     //#region TabsBackend
 
     override suspend fun search(title: String, artistId: String?, page: Int, types: Set<TabType>): SearchRequestType = respond {
-        val matches = tabs.values.filter { tab ->
-            tab.status == "approved" &&
-                tab.tabType in types &&
-                tab.songName.contains(title, ignoreCase = true) &&
-                (artistId.isNullOrBlank() || artistId == "0" || tab.artistId == artistId || tab.artistId == "7567-$artistId")
-        }
-        val pageOfMatches = matches.drop((page - 1) * SEARCH_PAGE_SIZE).take(SEARCH_PAGE_SIZE)
-        if (pageOfMatches.isEmpty()) {
-            SearchRequestType()
-        } else {
-            SearchRequestType(pageOfMatches.map { it.toSearchResult() })
-        }
+        val exact = matchingSongs(title, artistId, types)
+        val correction = typoCorrections[title]
+        val (songs, fuzzy) = if (exact.isEmpty() && correction != null) matchingSongs(correction, artistId, types) to true else exact to false
+        val pageOfSongs = songs.drop((page - 1) * searchPageSize).take(searchPageSize)
+        SearchRequestType(
+            // like the real server: each song's versions together, most voted first, without content
+            tabs = pageOfSongs.flatMap { versions -> versions.map { it.copy(content = "", versionsCount = versions.size) } },
+            hasMore = songs.size > page * searchPageSize,
+            fuzzy = fuzzy,
+        )
     }
 
+    /** The versions of [types] of each song whose name contains [title], song by song, each song's most voted first */
+    private fun matchingSongs(title: String, artistId: String?, types: Set<TabType>): List<List<Tab>> =
+        tabs.values
+            .filter { tab ->
+                tab.status == "approved" &&
+                    tab.tabType in types &&
+                    tab.songName.contains(title, ignoreCase = true) &&
+                    (artistId.isNullOrBlank() || artistId == "0" || tab.artistId == artistId)
+            }
+            .groupBy { it.songId }
+            .values
+            .map { versions -> versions.sortedByDescending { it.votes } }
+
     override suspend fun searchSuggest(query: String): SearchSuggestions? = respond {
-        val prefix = query.take(SUGGESTION_QUERY_LENGTH)
-        val suggestions = suggestionsByPrefix[prefix]
-            ?: songs.values.map { it.song_name.lowercase() }.filter { it.contains(prefix, ignoreCase = true) }.distinct()
-        if (suggestions.isEmpty()) null else SearchSuggestions(prefix, suggestions)
+        val key = TabRepository.suggestionKey(query)
+        if (key.isBlank()) return@respond null
+        val suggestions = suggestionsByQuery[key]
+            ?: songs.values.map { it.song_name }.filter { it.contains(key, ignoreCase = true) }.distinct().take(SUGGESTIONS_PER_QUERY)
+        SearchSuggestions(key, suggestions)
     }
 
     override suspend fun fetchTabs(tabIds: List<String>): List<Tab> = respond {
@@ -302,10 +335,21 @@ class FakeTabsBackend : TabsBackend {
     }
 
     override suspend fun fetchTopTabs(): List<Tab> = respond {
-        val ids = topTabIds ?: tabs.values.filter { !it.isPrivate }.sortedByDescending { it.votes }.map { it.tabId }
+        val ids = topTabIds ?: tabs.values.filter { !it.isPrivate }.sortedByDescending { it.votes }.distinctBy { it.songId }.map { it.tabId }
         // like the real server, Popular lists tabs without their content
         ids.mapNotNull { tabs[it]?.copy(content = "") }
     }
+
+    // like the real one, it never fails, and a view sent while offline still arrives later
+    override suspend fun recordTabView(songId: String) = recordView(songId)
+
+    /** Counts a view of [songId] */
+    @Synchronized
+    private fun recordView(songId: String) {
+        viewedSongIds.add(songId)
+    }
+
+    override suspend fun flushTabViews() = Unit
 
     override suspend fun fetchTabsBySongId(songId: String): List<Tab> = respond {
         tabs.values
@@ -664,34 +708,14 @@ class FakeTabsBackend : TabsBackend {
         return lock.withLock { answer() }
     }
 
-    private fun Tab.toSearchResult() = SearchRequestType.SearchResultTab(
-        id = tabId.removePrefix("7567-").toInt(),
-        song_id = songId.removePrefix("7567-").toInt(),
-        song_name = songName,
-        artist_id = artistId.removePrefix("7567-").toInt(),
-        artist_name = artistName,
-        type = tabType?.serverName ?: type,  // UG only has the combined names
-        version = version,
-        votes = votes,
-        difficulty = difficulty,
-        rating = rating,
-        status = status,
-        preset_id = 0,
-        tab_access_type = tabAccessType,
-        tp_version = 0,
-        tonality_name = tonalityName,
-        version_description = versionDescription,
-        verified = if (isVerified) 1 else 0,
-    )
-
     //#endregion
 
     companion object {
-        /** Results per page of search results */
-        const val SEARCH_PAGE_SIZE = 50
+        /** Songs per page of search results, as tabslite.com sends */
+        const val SEARCH_PAGE_SIZE = 20
 
-        /** The real server only looks at this many characters of a search suggestion query */
-        private const val SUGGESTION_QUERY_LENGTH = 5
+        /** The most search suggestions the real server sends */
+        private const val SUGGESTIONS_PER_QUERY = 10
 
         /** The status of a tab taken down after a copyright notice */
         private const val STATUS_TAKEDOWN = "takedown"

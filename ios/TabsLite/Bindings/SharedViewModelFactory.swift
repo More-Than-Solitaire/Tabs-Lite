@@ -58,6 +58,9 @@ final class SharedApp {
 
     /// The app came to the foreground: retry downloads that failed in the background
     func onForeground() { container.onAppForeground() }
+
+    /// The app went to the background: send the tab views not counted yet, before iOS may stop it
+    func onBackground() { container.onAppBackground() }
 }
 
 /// Which ViewModels the app uses: the shared Kotlin ones, or the fakes over sample data (`SharedStubs`) for

@@ -9,13 +9,11 @@ internal actual fun platformHttpClient(): HttpClient = HttpClient(OkHttp) {
     engine {
         config {
             // requests set their own with HttpTimeout; these only bound one that doesn't
-            connectTimeout(UgHttp.DEFAULT_CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            readTimeout(UgHttp.DEFAULT_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            writeTimeout(UgHttp.DEFAULT_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            connectTimeout(DEFAULT_CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            readTimeout(DEFAULT_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            writeTimeout(DEFAULT_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         }
     }
     install(HttpTimeout)
     expectSuccess = false
 }
-
-internal actual val platformUserAgent: String? = System.getProperty("http.agent")

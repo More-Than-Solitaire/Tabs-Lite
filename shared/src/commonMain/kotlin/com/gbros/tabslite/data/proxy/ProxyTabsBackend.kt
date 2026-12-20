@@ -25,7 +25,6 @@ import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
 import com.gbros.tabslite.utilities.TabsBackend.TabFetchException
-import com.gbros.tabslite.utilities.UltimateGuitarApi
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -35,12 +34,20 @@ import kotlin.coroutines.cancellation.CancellationException
 class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : TabsBackend {
     constructor() : this(TabsLiteApi())
 
-    override suspend fun searchSuggest(query: String): SearchSuggestions? = UltimateGuitarApi.searchSuggest(query)
+    /** Answers search, suggestions and Popular */
+    private val tabsLiteSearch = TabsLiteSearch(api)
+
+    override suspend fun searchSuggest(query: String): SearchSuggestions? = tabsLiteSearch.searchSuggest(query)
 
     override suspend fun search(title: String, artistId: String?, page: Int, types: Set<TabType>): SearchRequestType =
-        UltimateGuitarApi.search(title, artistId, page, types)
+        tabsLiteSearch.search(title, artistId, page, types)
 
-    override suspend fun fetchTopTabs(): List<Tab> = UltimateGuitarApi.fetchTopTabs()
+    override suspend fun fetchTopTabs(): List<Tab> = tabsLiteSearch.fetchTopTabs()
+
+    // this edition sends nothing about what the user reads
+    override suspend fun recordTabView(songId: String) = Unit
+
+    override suspend fun flushTabViews() = Unit
 
     override suspend fun fetchTabs(tabIds: List<String>): List<Tab> {
         AppLog.v(TAG, "Loading tabs ${tabIds.joinToString()} from tabslite.com.")
