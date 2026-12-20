@@ -32,6 +32,7 @@ class SettingsTest {
         assertEquals(false, settings.pinChords)
         assertEquals(true, settings.pinChordsInLandscape)
         assertEquals(null, settings.pinnedChordColumns)
+        assertEquals(null, settings.pinnedChordRows)
         assertEquals(FontStyle.Modern, settings.fontStyle)
         assertEquals(PageTurnerMode.Autoscroll, settings.pageTurnerMode)
         assertEquals(AutoscrollMode.Timed, settings.autoscrollMode)
@@ -58,6 +59,7 @@ class SettingsTest {
             Preference.PIN_CHORDS to "true",
             Preference.PIN_CHORDS_LANDSCAPE to "false",
             Preference.PINNED_CHORD_COLUMNS to "3",
+            Preference.PINNED_CHORD_ROWS to "2",
             Preference.PAGE_TURNER_MODE to "PageDown",
             Preference.AUTOSCROLL_MODE to "FollowChords",
             Preference.AUTOSCROLL_BUTTON_OPACITY to "0.0",
@@ -78,6 +80,7 @@ class SettingsTest {
         assertEquals(true, settings.pinChords)
         assertEquals(false, settings.pinChordsInLandscape)
         assertEquals(3, settings.pinnedChordColumns)
+        assertEquals(2, settings.pinnedChordRows)
         assertEquals(PageTurnerMode.PageDown, settings.pageTurnerMode)
         assertEquals(AutoscrollMode.FollowChords, settings.autoscrollMode)
         assertEquals(0f, settings.autoscrollButtonOpacity)

@@ -50,6 +50,8 @@ data class Settings(
 
     /** Null to fit the chords to the screen until the user chooses. A narrow screen can show fewer. */
     val pinnedChordColumns: Int? = null,
+    /** How many rows of chords are pinned across the top in portrait; null for one, until the user drags it taller */
+    val pinnedChordRows: Int? = null,
     /** The font tab content is shown in */
     val fontStyle: FontStyle = FontStyle.Modern,
     /** What a page turner, foot pedal or keyboard press does on the tab screen */
@@ -131,6 +133,7 @@ data class Settings(
                 pinChords = values[Preference.PIN_CHORDS]?.toBooleanStrictOrNull() ?: defaults.pinChords,
                 pinChordsInLandscape = values[Preference.PIN_CHORDS_LANDSCAPE]?.toBooleanStrictOrNull() ?: defaults.pinChordsInLandscape,
                 pinnedChordColumns = values[Preference.PINNED_CHORD_COLUMNS]?.toIntOrNull()?.takeIf { it >= 1 },
+                pinnedChordRows = values[Preference.PINNED_CHORD_ROWS]?.toIntOrNull()?.takeIf { it >= 1 },
                 fontStyle = values[Preference.FONT_STYLE].toEnumOr(defaults.fontStyle),
                 pageTurnerMode = values[Preference.PAGE_TURNER_MODE].toEnumOr(defaults.pageTurnerMode),
                 autoscrollMode = values[Preference.AUTOSCROLL_MODE].toEnumOr(defaults.autoscrollMode),
@@ -255,6 +258,8 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setPinChordsInLandscape(pinChords: Boolean) = save(Preference.PIN_CHORDS_LANDSCAPE, pinChords.toString())
     /** Saves [Settings.pinnedChordColumns], at least 1 */
     suspend fun setPinnedChordColumns(columns: Int) = save(Preference.PINNED_CHORD_COLUMNS, columns.coerceAtLeast(1).toString())
+    /** Saves [Settings.pinnedChordRows], at least 1 */
+    suspend fun setPinnedChordRows(rows: Int) = save(Preference.PINNED_CHORD_ROWS, rows.coerceAtLeast(1).toString())
     /** Saves [Settings.fontStyle] */
     suspend fun setFontStyle(style: FontStyle) = save(Preference.FONT_STYLE, style.name)
     /** Saves [Settings.pageTurnerMode] */

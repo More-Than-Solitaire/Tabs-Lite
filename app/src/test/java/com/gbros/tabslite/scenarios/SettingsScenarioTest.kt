@@ -231,6 +231,18 @@ class SettingsScenarioTest {
     }
 
     @Test
+    fun theHeightOfThePortraitPinnedChordsAppliesToEveryTabButNotTheirWidth() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
+        assertEquals(null, tab.state.shown().chords.pinnedRows)
+        tab.makePinnedChordsTall(rows = 2)
+        settle()
+
+        val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
+        assertEquals(2, otherTab.state.shown().chords.pinnedRows)
+        assertEquals(null, otherTab.state.shown().chords.pinnedColumns)
+    }
+
+    @Test
     fun portraitAndLandscapeRememberPinnedChordsApart() = app.scenario {
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         tab.pinChords(pinned = false, landscape = true)

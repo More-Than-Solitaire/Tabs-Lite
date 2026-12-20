@@ -461,6 +461,7 @@ private fun TabDestination(
             onUseFlatsToggled = viewModel::onUseFlatsToggled,
             onChordsPinnedToggled = viewModel::onChordsPinnedToggled,
             onPinnedChordColumnsChange = viewModel::onPinnedChordColumnsChange,
+            onPinnedChordRowsChange = viewModel::onPinnedChordRowsChange,
             onExport = viewModel::onExport,
             onUserMessageShown = viewModel::onUserMessageShown,
             onRate = viewModel::onRate,
@@ -588,6 +589,7 @@ fun TabScreen(
     onUseFlatsToggled: (useFlats: Boolean, from: UseFlatsToggleLocation) -> Unit,
     onChordsPinnedToggled: (pinChords: Boolean, landscape: Boolean) -> Unit,
     onPinnedChordColumnsChange: (columns: Int) -> Unit = {},
+    onPinnedChordRowsChange: (rows: Int) -> Unit = {},
     onExport: (format: TabFileFormat, exportFile: String) -> Unit,
     onUserMessageShown: () -> Unit,
     onRate: (stars: Int) -> Unit,
@@ -759,8 +761,9 @@ fun TabScreen(
             docked = docked,
         )
     }
-    // however wide the user makes it, the tab keeps half the screen
+    // however wide or tall the user makes them, the tab keeps half the screen
     val maxChordRailWidth = maxWidth / 2
+    val maxPinnedChordsHeight = maxHeight / 2
     // the header is the first item, then the pinned chords if they're shown
     val stickyHeaderItemIndex = if (chordsInHeader) 1 else null
     val firstBlockItemIndex = if (chordsInHeader) 2 else 1
@@ -1050,6 +1053,10 @@ fun TabScreen(
                     instrument = state.chords.instrument,
                     stuckFraction = pinnedChordsStuckFraction,
                     notation = state.chords.chordNotation,
+                    chosenRows = state.chords.pinnedRows,
+                    maxHeight = maxPinnedChordsHeight,
+                    onRowsChange = onPinnedChordRowsChange,
+                    onUnpin = { onChordsPinnedToggled(false, landscape) },
                     onChordClick = onTextClick
                 )
             }

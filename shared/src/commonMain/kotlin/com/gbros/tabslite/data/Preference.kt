@@ -41,6 +41,9 @@ data class Preference(
         /** Missing until the user chooses */
         const val PINNED_CHORD_COLUMNS: String = "PINNED_CHORD_COLUMNS"
 
+        /** Stores [Settings.pinnedChordRows]; missing until the user chooses */
+        const val PINNED_CHORD_ROWS: String = "PINNED_CHORD_ROWS"
+
         /** Stores [Settings.fontStyle] */
         const val FONT_STYLE: String = "FONT_STYLE"
         /** Stores [Settings.pageTurnerMode] */

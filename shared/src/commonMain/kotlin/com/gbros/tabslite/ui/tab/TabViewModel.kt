@@ -229,6 +229,8 @@ data class TabChordsUiState(
 
     /** Null for as many as it takes to fit them ([TabPageLayout.chordRailColumns]) */
     val pinnedColumns: Int? = Settings().pinnedChordColumns,
+    /** How many rows the pinned chords take in portrait; null for one */
+    val pinnedRows: Int? = Settings().pinnedChordRows,
     /** For a stringed instrument, one stored shape of each chord shown that has one */
     val pinnedVariations: List<ChordVariation> = emptyList(),
     /** For piano, the first voicing of each chord shown that has one */
@@ -796,6 +798,7 @@ class TabViewModel(
             pinnedInPortrait = settings.pinChords,
             pinnedInLandscape = settings.pinChordsInLandscape,
             pinnedColumns = settings.pinnedChordColumns,
+            pinnedRows = settings.pinnedChordRows,
             simplify = simplifyUiState(settings, isPlus, phoneSimplify),
         )
     }
@@ -2120,6 +2123,11 @@ class TabViewModel(
     /** Makes the pinned chords [columns] chords wide in landscape, in this tab and in other tabs */
     fun onPinnedChordColumnsChange(columns: Int) {
         viewModelScope.launch { settings.setPinnedChordColumns(columns) }
+    }
+
+    /** Makes the pinned chords [rows] rows tall in portrait, in this tab and in other tabs */
+    fun onPinnedChordRowsChange(rows: Int) {
+        viewModelScope.launch { settings.setPinnedChordRows(rows) }
     }
 
     /** Any custom changes are cleared, so the Customize section shows the level's chords. */

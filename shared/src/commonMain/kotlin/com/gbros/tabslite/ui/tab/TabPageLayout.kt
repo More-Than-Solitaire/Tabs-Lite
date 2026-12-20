@@ -38,4 +38,18 @@ object TabPageLayout {
      */
     fun draggedChordRailColumns(startColumns: Int, distance: Float, columnWidth: Float, widest: Int): Int =
         (startColumns + distance / columnWidth).roundToInt().coerceIn(0, widest.coerceAtLeast(1))
+
+    /** The most rows the user can drag the portrait pinned chords to: as many as fit in [availableHeight], at most [chordCount], at least one */
+    fun tallestPinnedChords(availableHeight: Float, rowHeight: Float, gap: Float, chordCount: Int): Int =
+        widestChordRail(availableWidth = availableHeight, chordWidth = rowHeight, gap = gap, chordCount = chordCount)
+
+    /** How many chords go across each of [rows] rows, so the chords are shared out with no row left empty but the last */
+    fun pinnedChordsPerRow(rows: Int, chordCount: Int): Int {
+        val r = rows.coerceAtLeast(1)
+        return ((chordCount + r - 1) / r).coerceAtLeast(1)
+    }
+
+    /** [distance] is downwards (negative makes it shorter); [rowHeight] includes the gap. 0 means dragged shut, which unpins the chords */
+    fun draggedPinnedChordRows(startRows: Int, distance: Float, rowHeight: Float, tallest: Int): Int =
+        draggedChordRailColumns(startColumns = startRows, distance = distance, columnWidth = rowHeight, widest = tallest)
 }
