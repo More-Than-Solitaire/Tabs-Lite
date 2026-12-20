@@ -3,7 +3,7 @@ package com.gbros.tabslite.audio
 import com.gbros.tabslite.data.chord.ChordSequence
 import kotlin.math.abs
 import kotlin.math.exp
-import kotlin.math.ln
+import kotlin.math.sqrt
 
 /** What [ChordFollower.process] did with a frame */
 enum class FrameUse {
@@ -13,7 +13,7 @@ enum class FrameUse {
     /** Too flat a spectrum to be notes */
     Noise,
 
-    /** Nothing in the song matched it well enough */
+    /** Nothing in the song matched it well enough in the key being followed; it may still have weighed the keys */
     NoMatch,
 
     /** Weighed in working out the position */
@@ -28,7 +28,7 @@ enum class SeekPrecision {
     /** They tapped near a chord (on its line): it's that one or one beside it, which still shows the key */
     Near,
 
-    /** They scrolled it to the reading line, only roughly where they are, so it says nothing about the key */
+    /** They scrolled it to the reading line: only a hint, since they may just be reading ahead */
     Scrolled,
 }
 
@@ -39,7 +39,7 @@ enum class ChordFollowStatus {
 
     Following,
 
-    /** The position is held until what's played matches the current chord again */
+    /** The position is held until what's played matches the followed chords well again */
     Lost,
 }
 
@@ -61,9 +61,9 @@ data class ChordFollowState(
 )
 
 /**
- * Tracks the position under all 12 key offsets at once, so a capo that moves is found again. How long each chord
- * usually lasts is learned as the player goes, which is what moves it through repeated chords that sound the same.
- * It never reads the clock, so tests can run it at any speed.
+ * A hidden Markov model over the key offset and the position together: the key rarely changes, and when it does (a capo
+ * moved) the player stays where they are. How long each chord usually lasts is learned as the player goes, which is what
+ * moves it through repeated chords that sound the same. It never reads the clock, so tests can run it at any speed.
  */
 class ChordFollower(
     /** The chords to follow; must not be empty */
@@ -73,7 +73,7 @@ class ChordFollower(
     startIndex: Int = 0,
     /** How to read the audio: the defaults, or fitted to the player */
     private val calibration: ChordFollowCalibration = ChordFollowCalibration.DEFAULT,
-    /** The key offset, if it's already known (from calibrating on this tab), so it isn't searched for; 0..11 */
+    /** The key offset, if it's already known (from calibrating on this tab), so it's followed from the start; 0..11 */
     knownKeyOffset: Int? = null,
 ) {
     /** [sequence]'s chords, in order */
@@ -90,13 +90,16 @@ class ChordFollower(
     /** For each event, its index in [distinct] */
     private val chordOf = IntArray(n) { i -> distinct.indexOfFirst { it.name == events[i].name } }
 
-    /** templates[offset][distinct chord] */
+    /** templates[offset][distinct chord], mean removed and unit length, so a dot product with a centred frame is [ChordTemplate.match] */
     private val templates = Array(12) { offset ->
-        Array(distinct.size) { d -> ChordTemplate.of(distinct[d].pitchClasses, distinct[d].root, distinct[d].bass, offset, calibration) }
+        Array(distinct.size) { d ->
+            val template = ChordTemplate.of(distinct[d].pitchClasses, distinct[d].root, distinct[d].bass, offset, calibration)
+            centred(template, DoubleArray(12)) ?: DoubleArray(12)
+        }
     }
 
-    /** For each position, the section starts at least two chords before it (places to jump back to) */
-    private val backTargets: Array<IntArray> = Array(n) { i -> sequence.sectionStarts.filter { it < i - 1 }.toIntArray() }
+    /** For each position, the section starts at least two chords before it (places to jump back to), in order */
+    private val backTargets: Array<IntArray> = Array(n) { i -> sequence.sectionStarts.filter { it < i - 1 }.sorted().toIntArray() }
 
     /** For each position, where the second chord change after it is (or the last chord) */
     private val twoChangesAhead = IntArray(n) { i -> nextChange(nextChange(i)) }
@@ -115,7 +118,7 @@ class ChordFollower(
     private fun nextChange(index: Int): Int =
         (index + 1 until n).firstOrNull { events[it].name != events[index].name } ?: (n - 1)
 
-    /** The chord the player last put the position on; following never moves before it (ANDROID-7A) */
+    /** The chord the player last tapped (or a scroll went back to); following never moves before it (ANDROID-7A) */
     private var floor = startIndex.coerceIn(0, n - 1)
 
     /**
@@ -124,31 +127,45 @@ class ChordFollower(
      */
     var lastVisibleEventIndex: Int? = null
 
-    /** For each key offset, the probability of each position */
-    private val beliefs = Array(12) { DoubleArray(n) }
-    /** Working space for [step] */
+    /** The chords around where the player last scrolled to, which the position may move to however far away; or null */
+    private var scrollHint: IntRange? = null
+
+    /** The probability of each key offset and position together, alpha[offset][position]; sums to 1 over both */
+    private val alpha = Array(12) { DoubleArray(n) }
+    /** For each key offset, its probability: alpha's sum over positions */
+    private val keyProbability = DoubleArray(12)
+    /** Working space for [transition] */
     private val scratch = DoubleArray(n)
-    /** While no key is chosen, the probability of each position over all keys, weighted by how likely each key is */
-    private val mixture = DoubleArray(n)
-    /**
-     * For each key offset, the log likelihood of what's been heard, fading over [EVIDENCE_SECONDS] of sound: without
-     * fading, the key followed for minutes could never be overtaken when the capo moves
-     */
-    private val evidence = DoubleArray(12)
+    /** The probability of each position: over all key offsets while none is chosen, else in the chosen one */
+    private val positionBelief = DoubleArray(n)
     /** For each key offset and [distinct] chord, how well the latest frame matches it, from -1 to 1 */
     private val scores = Array(12) { DoubleArray(distinct.size) }
+    /** For each key offset and [distinct] chord, the latest frame's likelihood relative to that offset's best chord */
+    private val likelihoods = Array(12) { DoubleArray(distinct.size) }
     /** For each key offset, its best score in [scores] */
     private val bestScores = DoubleArray(12)
+
+    /** The latest chroma, smoothed until the chord changes, at unit length; all zeros before the first frame */
+    private val smoothed = DoubleArray(12)
+    /** [smoothed], mean removed and at unit length, as matched against [templates] */
+    private val frameCentred = DoubleArray(12)
+
     /** The key offset found by calibrating on this tab, 0..11, or null */
     private val knownOffset: Int? = knownKeyOffset?.let { ((it % 12) + 12) % 12 }
     /** The key offset being followed, or null while still working it out */
     private var chosenOffset: Int? = knownOffset
-    /** Seconds of audio heard while working out the first key offset */
+    /** Seconds of sound heard while working out the first key offset */
     private var searchSeconds = 0.0
-    /** A key offset that explains the audio clearly better than [chosenOffset], or null */
+    /** A key offset at least [KEY_PROBABILITY] likely other than [chosenOffset], or null */
     private var challenger: Int? = null
-    /** Seconds of sound [challenger] has stayed clearly better for */
+    /** Seconds of sound [challenger] has stayed likeliest for */
     private var challengerSeconds = 0.0
+    /** For each key offset, how many chord changes its likeliest position has moved through since it became likelier than [chosenOffset]; -1 while it isn't */
+    private val changesWhileLikelier = IntArray(12) { -1 }
+    /** For each key offset, where its likeliest position was at its last counted change */
+    private val likelierAt = IntArray(12)
+    /** Seconds of sound after a tap during which a key that explains the tapped chord is switched to without waiting for chord changes */
+    private var tapTrustSeconds = 0.0
 
     /** The position reported */
     private var committed = startIndex.coerceIn(0, n - 1)
@@ -200,28 +217,32 @@ class ChordFollower(
     }
 
     /**
-     * Moves the position to [eventIndex], restarting the belief there (spread over the chords beside it unless
-     * [precision] is exact). After a tap, the key is worked out again from what's heard next.
+     * Moves the position to [eventIndex] after a tap (spread over the chords beside it unless [precision] is exact), and
+     * works out the key again from what's heard next. A scroll only suggests the chords there: the player may be reading
+     * ahead, so the position moves there only once what's heard agrees.
      */
     fun seek(eventIndex: Int, precision: SeekPrecision = SeekPrecision.Exact) {
-        committed = eventIndex.coerceIn(0, n - 1)
-        val around = when (precision) {
-            SeekPrecision.Exact -> committed..committed
-            SeekPrecision.Near -> around(committed, NEAR_CHORDS)
-            SeekPrecision.Scrolled -> around(committed, SCROLLED_CHORDS)
+        val center = eventIndex.coerceIn(0, n - 1)
+        if (precision == SeekPrecision.Scrolled) {
+            val around = around(center, SCROLLED_CHORDS)
+            floor = minOf(floor, around.first)
+            scrollHint = around
+            hint(around, center)
+            return
         }
+        committed = center
+        val around = if (precision == SeekPrecision.Exact) center..center else around(center, NEAR_CHORDS)
         floor = around.first
+        scrollHint = null
         candidate = null
         lastCommitWasChange = false
         lastCommitMs = null
         agreement = 0.0
-        seed(around, committed)
-        // What was heard before may have been matched to the wrong chords, which is why the player put it right; a scroll
-        // is too rough a position to judge keys by, and could switch to a wrong one
-        if (precision != SeekPrecision.Scrolled) {
-            evidence.fill(0.0)
-            challenger = null
-        }
+        challenger = null
+        tapTrustSeconds = TAP_TRUST_SECONDS
+        // A correction is nearly always of the position, so how likely each key is stays as it was. Players often tap
+        // the chord they're about to play, so the position isn't held there either.
+        seed(around, committed, keepKeys = true)
         state = state.copy(eventIndex = committed, confidence = 1.0)
     }
 
@@ -254,17 +275,8 @@ class ChordFollower(
         totalHeardSeconds += dt
         if (frame.flatness > calibration.maxFlatness) return unplaced(dt)
 
-        var best = Double.NEGATIVE_INFINITY
-        for (offset in 0 until 12) {
-            var offsetBest = Double.NEGATIVE_INFINITY
-            for (d in distinct.indices) {
-                val score = ChordTemplate.match(frame.chroma, templates[offset][d])
-                scores[offset][d] = score
-                if (score > offsetBest) offsetBest = score
-            }
-            bestScores[offset] = offsetBest
-            if (offsetBest > best) best = offsetBest
-        }
+        if (!smooth(frame.chroma, dt)) return unplaced(dt)
+        val best = match()
         // nothing in the song sounds like this in any key: someone talking, or noodling between songs
         if (best < calibration.minMatch) {
             lastFrameUse = FrameUse.NoMatch
@@ -272,28 +284,12 @@ class ChordFollower(
         }
 
         val onset = detectOnset(frame.flux, timeMs)
-        val advance = advanceProbability(dt, onset, timeMs)
-        val fade = exp(-dt / EVIDENCE_SECONDS)
-        for (offset in 0 until 12) {
-            evidence[offset] *= fade
-            // A key the frame sounds like nothing in loses about as much evidence as stepping would have cost it
-            evidence[offset] += if (bestScores[offset] >= calibration.minMatch) {
-                step(beliefs[offset], scores[offset], best, advance)
-            } else {
-                calibration.sharpness * (bestScores[offset] - best)
-            }
-        }
-        // ...and learns nothing about the position, so it takes the followed key's. Left where it was, it stayed on the
-        // first chord for a whole verse and, when the capo moved, had the player start the song again.
-        val followed = chosenOffset?.takeIf { bestScores[it] >= calibration.minMatch }
-        if (followed != null) {
-            for (offset in 0 until 12) {
-                if (bestScores[offset] < calibration.minMatch) beliefs[followed].copyInto(beliefs[offset])
-            }
-        }
-        // Each frame is worth a few points, so minutes of one key would take as long to overcome when the capo moves
-        val leader = evidence.max()
-        for (offset in 0 until 12) evidence[offset] = maxOf(evidence[offset], leader - MAX_EVIDENCE_GAP)
+        tapTrustSeconds -= dt
+        // Successive frames overlap about four times, so their evidence isn't independent; sharpness (which calibration
+        // fits) absorbs that, and is per frame of the usual length, so other frame rates weigh the same per second
+        val weight = calibration.sharpness * (dt / DEFAULT_FRAME_SECONDS).coerceAtMost(1.0)
+        likelihoods(best, weight)
+        update(advanceProbability(dt, onset, timeMs), dt)
         chooseOffset(dt)
 
         val chosen = chosenOffset
@@ -304,39 +300,211 @@ class ChordFollower(
         }
         lastFrameUse = FrameUse.Used
 
-        // Until a key is chosen, the position comes from every key, each as likely as it explains the audio, so it
-        // moves from the first chord change rather than once the key is known
-        val belief = if (chosen != null) beliefs[chosen] else mix()
-        updateCommitted(belief, timeMs)
+        // until a key is chosen the position comes from every key, so it moves from the first chord change
+        fillPositionBelief(chosen)
+        updateCommitted(positionBelief, timeMs, chosen, best)
         if (chosen == null) {
-            state = ChordFollowState(committed, belief[committed], ChordFollowStatus.Listening, null, state.struggling)
+            state = ChordFollowState(committed, positionBelief[committed], ChordFollowStatus.Listening, null, state.struggling)
             return unplaced(dt)
         }
         updateStatus(scores[chosen], dt)
-        state = ChordFollowState(committed, belief[committed], state.status, chosen, state.struggling)
+        state = ChordFollowState(committed, positionBelief[committed], state.status, chosen, state.struggling)
         return if (state.status == ChordFollowStatus.Following) withStruggling() else unplaced(dt)
     }
 
-    /** How likely each key offset is, as a log: its faded evidence plus its prior */
-    private fun keyScore(offset: Int): Double = evidence[offset] + logPrior(offset)
+    /**
+     * Brings [smoothed] up to date with [chroma] and centres it into [frameCentred]; false if the frame has no pitch to
+     * match. Picked notes ring out one by one, so a single frame often holds part of the chord (E and G of a C, like Em);
+     * averaging until the chord changes fills it in, and starting again at a change keeps strummed changes prompt.
+     */
+    private fun smooth(chroma: DoubleArray, dt: Double): Boolean {
+        if (centred(chroma, frameCentred) == null) return false
+        val hasSmoothed = smoothed.any { it != 0.0 }
+        val changed = !hasSmoothed || dot(frameCentred, centred(smoothed, scratchCentred) ?: frameCentred) < CHANGE_CORRELATION
+        if (changed) {
+            chroma.copyInto(smoothed)
+        } else {
+            val keep = exp(-dt / SMOOTH_SECONDS)
+            for (p in 0 until 12) smoothed[p] = keep * smoothed[p] + (1 - keep) * chroma[p]
+        }
+        return centred(smoothed, frameCentred) != null
+    }
+
+    /** Working space for [smooth] */
+    private val scratchCentred = DoubleArray(12)
+
+    /** Fills [scores] and [bestScores] from [frameCentred]; returns the best score over every key offset */
+    private fun match(): Double {
+        var best = Double.NEGATIVE_INFINITY
+        for (offset in 0 until 12) {
+            var offsetBest = Double.NEGATIVE_INFINITY
+            val offsetScores = scores[offset]
+            for (d in distinct.indices) {
+                val score = dot(frameCentred, templates[offset][d])
+                offsetScores[d] = score
+                if (score > offsetBest) offsetBest = score
+            }
+            bestScores[offset] = offsetBest
+            if (offsetBest > best) best = offsetBest
+        }
+        return best
+    }
+
+    /**
+     * Fills [likelihoods]: within a key, chords are told apart in full, but a key's best chord falling short of the best
+     * in any key costs it at most [FILLER_GAP]. A riff or section the tab doesn't have would otherwise count as strong
+     * evidence for whichever key happens to have that chord, and switch to it.
+     */
+    private fun likelihoods(best: Double, weight: Double) {
+        for (offset in 0 until 12) {
+            val offsetBest = bestScores[offset]
+            val keyFactor = exp(weight * maxOf(offsetBest - best, -FILLER_GAP))
+            for (d in distinct.indices) likelihoods[offset][d] = keyFactor * exp(weight * (scores[offset][d] - offsetBest))
+        }
+    }
+
+    /**
+     * One step of the model: each key's position moves on (by [advance]) and the key may change, keeping the position;
+     * then the frame weighs every key and position. A key the frame sounds like nothing in learns nothing about the position,
+     * so its positions hold and only its probability falls.
+     */
+    private fun update(advance: Double, dt: Double) {
+        val reach = reach()
+        for (offset in 0 until 12) {
+            if (bestScores[offset] >= calibration.minMatch) transition(alpha[offset], advance, reach)
+        }
+
+        // A capo moved: the key changes, the place in the song doesn't. The followed key takes no positions from the
+        // others, or one that explains the audio far better would drag the followed position to its own chords.
+        val change = 1 - exp(-dt / KEY_CHANGE_SECONDS)
+        val chosen = chosenOffset
+        val receivers = if (chosen == null) 12 else 11
+        for (i in 0 until n) {
+            var total = 0.0
+            for (offset in 0 until 12) total += alpha[offset][i]
+            if (total == 0.0) continue
+            for (offset in 0 until 12) {
+                val received = if (offset == chosen) 0.0 else change * total / receivers
+                alpha[offset][i] = (1 - change) * alpha[offset][i] + received
+            }
+        }
+
+        var sum = 0.0
+        for (offset in 0 until 12) {
+            val belief = alpha[offset]
+            val offsetLikelihoods = likelihoods[offset]
+            if (bestScores[offset] >= calibration.minMatch) {
+                for (i in 0 until n) {
+                    belief[i] *= offsetLikelihoods[chordOf[i]]
+                    sum += belief[i]
+                }
+            } else {
+                val keyFactor = offsetLikelihoods.max()
+                for (i in 0 until n) {
+                    belief[i] *= keyFactor
+                    sum += belief[i]
+                }
+            }
+        }
+        if (sum <= 0.0 || sum.isNaN()) {
+            seed(committed..committed, committed)
+            return
+        }
+        for (offset in 0 until 12) {
+            var offsetSum = 0.0
+            val belief = alpha[offset]
+            for (i in 0 until n) {
+                belief[i] /= sum
+                offsetSum += belief[i]
+            }
+            keyProbability[offset] = offsetSum
+        }
+    }
+
+    /**
+     * Moves [belief] (one key's positions) on by [advance], within [floor]..[reach], keeping its total: most to the next
+     * chord, some to the ones after, a little back to section starts, and a little spread nearby to recover from a missed chord.
+     */
+    private fun transition(belief: DoubleArray, advance: Double, reach: Int) {
+        var mass = 0.0
+        for (i in 0 until n) mass += belief[i]
+        if (mass == 0.0) return
+        scratch.fill(0.0)
+        for (i in floor..reach) {
+            val here = belief[i]
+            if (here < 1e-300) continue
+            val forward = minOf(n - 1 - i, SKIP_WEIGHTS.size)
+            val back = backTargets[i]
+            val firstBack = firstAtLeast(back, floor)
+            val backCount = back.size - firstBack
+            // Until the player is on it, the last chord is left at the same rate as the others, or in a song
+            // that starts and ends on the same chord the position would slowly move to the last.
+            val moveAway = if (forward > 0 || i != committed) advance else 0.0
+            val jumpBack = if (backCount > 0) advance * BACK_JUMP_SHARE else 0.0
+            scratch[i] += here * (1 - moveAway - jumpBack)
+            if (forward > 0) {
+                var total = 0.0
+                for (s in 0 until forward) total += SKIP_WEIGHTS[s]
+                for (s in 0 until forward) scratch[i + 1 + s] += here * moveAway * SKIP_WEIGHTS[s] / total
+            }
+            for (b in firstBack until back.size) scratch[back[b]] += here * jumpBack / backCount
+        }
+
+        // Recovery only reaches positions near the player, mostly just ahead: spread over the whole song,
+        // it let a matching verse far ahead win, and the screen jumped off the page (ANDROID-76, 79).
+        var recoveryTotal = 0.0
+        for (i in floor..reach) recoveryTotal += recoveryWeight(i)
+        var kept = 0.0
+        for (i in floor..reach) kept += scratch[i]
+        // what moved outside floor..reach is dropped, so scale back up to keep this key's probability
+        val recovery = if (kept > 0) RECOVERY else 1.0
+        for (i in 0 until n) {
+            belief[i] = if (i < floor || i > reach) {
+                0.0
+            } else {
+                mass * ((1 - recovery) * (if (kept > 0) scratch[i] / kept else 0.0) + recovery * recoveryWeight(i) / recoveryTotal)
+            }
+        }
+    }
+
+    /** The index of the first value in [sorted] at least [value], or its size if none is */
+    private fun firstAtLeast(sorted: IntArray, value: Int): Int {
+        var low = 0
+        var high = sorted.size
+        while (low < high) {
+            val middle = (low + high) / 2
+            if (sorted[middle] < value) low = middle + 1 else high = middle
+        }
+        return low
+    }
+
+    /** Fills [positionBelief] from the [chosen] key's positions, or from every key's while none is chosen */
+    private fun fillPositionBelief(chosen: Int?) {
+        if (chosen != null) {
+            val mass = keyProbability[chosen]
+            for (i in 0 until n) positionBelief[i] = if (mass > 0) alpha[chosen][i] / mass else 0.0
+            return
+        }
+        for (i in 0 until n) {
+            var total = 0.0
+            for (offset in 0 until 12) total += alpha[offset][i]
+            positionBelief[i] = total
+        }
+    }
 
     /** The key offset that best explains the audio so far */
-    private fun likeliestOffset(): Int = (0 until 12).maxBy(::keyScore)
+    private fun likeliestOffset(): Int {
+        var likeliest = 0
+        for (offset in 1 until 12) if (keyProbability[offset] > keyProbability[likeliest]) likeliest = offset
+        return likeliest
+    }
 
-    /** [mixture], filled with every key's belief weighted by how likely that key is */
-    private fun mix(): DoubleArray {
-        val top = keyScore(likeliestOffset())
-        var total = 0.0
-        mixture.fill(0.0)
-        for (offset in 0 until 12) {
-            val weight = exp(keyScore(offset) - top)
-            total += weight
-            if (weight < MIN_MIX_WEIGHT) continue
-            val belief = beliefs[offset]
-            for (i in 0 until n) mixture[i] += weight * belief[i]
-        }
-        for (i in 0 until n) mixture[i] /= total
-        return mixture
+    /** The likeliest position under key [offset] */
+    private fun likeliestPosition(offset: Int): Int {
+        val belief = alpha[offset]
+        var likeliest = 0
+        for (i in 1 until n) if (belief[i] > belief[likeliest]) likeliest = i
+        return likeliest
     }
 
     /** Counts [dt] seconds of sound it couldn't place, and returns the state */
@@ -352,56 +520,20 @@ class ChordFollower(
         return state
     }
 
-    /** The last chord the position may move to now: the next two chords, else the screen within [MAX_LINES_AHEAD] lines */
+    /**
+     * The last chord the position may move to now: the next two chords, else the screen within [MAX_LINES_AHEAD] lines,
+     * or where the player last scrolled to
+     */
     private fun reach(): Int {
         val shown = lastVisibleEventIndex?.let { minOf(it, lineCap[committed]) } ?: lineCap[committed]
-        return maxOf(twoChangesAhead[committed], shown, committed)
+        return maxOf(twoChangesAhead[committed], shown, committed, scrollHint?.last ?: 0)
     }
 
     /** How much of the recovery chance position [i] gets, relative to the others: most just ahead of [committed] */
-    private fun recoveryWeight(i: Int): Double =
-        if (i >= committed) 1.0 / (1 + i - committed) else BEHIND_RECOVERY_SHARE / (1 + committed - i)
-
-    /** Returns the log of the normalizer: how well this offset explains the frame */
-    private fun step(belief: DoubleArray, chordScores: DoubleArray, best: Double, advance: Double): Double {
-        scratch.fill(0.0)
-        for (i in 0 until n) {
-            val mass = belief[i]
-            if (mass < 1e-15) continue
-            val forward = minOf(n - 1 - i, SKIP_WEIGHTS.size)
-            val back = backTargets[i]
-            val backCount = back.count { it >= floor }
-            // Until the player is on it, the last chord is left at the same rate as the others, or in a song
-            // that starts and ends on the same chord the position would slowly move to the last.
-            val moveAway = if (forward > 0 || i != committed) advance else 0.0
-            val jumpBack = if (backCount > 0) advance * BACK_JUMP_SHARE else 0.0
-            scratch[i] += mass * (1 - moveAway - jumpBack)
-            if (forward > 0) {
-                var total = 0.0
-                for (s in 0 until forward) total += SKIP_WEIGHTS[s]
-                for (s in 0 until forward) scratch[i + 1 + s] += mass * moveAway * SKIP_WEIGHTS[s] / total
-            }
-            for (target in back) if (target >= floor) scratch[target] += mass * jumpBack / backCount
-        }
-
-        // Recovery only reaches positions near the player, mostly just ahead: spread over the whole song,
-        // it let a matching verse far ahead win, and the screen jumped off the page (ANDROID-76, 79).
-        val reach = reach()
-        var recoveryTotal = 0.0
-        for (i in floor..reach) recoveryTotal += recoveryWeight(i)
-        var sum = 0.0
-        for (i in 0 until n) {
-            if (i < floor || i > reach) {
-                belief[i] = 0.0
-                continue
-            }
-            val prior = (1 - RECOVERY) * scratch[i] + RECOVERY * recoveryWeight(i) / recoveryTotal
-            val value = prior * exp(calibration.sharpness * (chordScores[chordOf[i]] - best))
-            belief[i] = value
-            sum += value
-        }
-        for (i in 0 until n) belief[i] /= sum
-        return ln(sum)
+    private fun recoveryWeight(i: Int): Double {
+        val hint = scrollHint
+        if (hint != null && i in hint) return 1.0
+        return if (i >= committed) 1.0 / (1 + i - committed) else BEHIND_RECOVERY_SHARE / (1 + committed - i)
     }
 
     /**
@@ -434,26 +566,35 @@ class ChordFollower(
     }
 
     /**
-     * Chooses the first key offset once one clearly explains the audio better than the rest (or after
-     * [MAX_SEARCH_SECONDS]), and switches to another once it has explained it clearly better for [SWITCH_SECONDS].
+     * Chooses the first key offset once one is [KEY_PROBABILITY] likely (or the likeliest after [MAX_SEARCH_SECONDS]).
+     * Switches to another once it is that likely and its own position has moved through [SWITCH_CHANGES] chord changes:
+     * a held chord or riff fits several keys, but only the right one keeps fitting as the song goes on. Soon after a tap
+     * the position is known, so being likely is enough.
      */
     private fun chooseOffset(dt: Double) {
         val chosen = chosenOffset
+        val likeliest = likeliestOffset()
         if (chosen == null) {
             searchSeconds += dt
             if (searchSeconds < MIN_SEARCH_SECONDS) return
-            val ranked = (0 until 12).sortedByDescending(::keyScore)
-            val margin = keyScore(ranked[0]) - keyScore(ranked[1])
-            if (margin < LOCK_MARGIN && searchSeconds < MAX_SEARCH_SECONDS) return
-            choose(ranked[0])
+            if (keyProbability[likeliest] >= KEY_PROBABILITY || searchSeconds >= MAX_SEARCH_SECONDS) choose(likeliest)
             return
         }
-        val ranked = (0 until 12).sortedByDescending(::keyScore)
-        val likeliest = ranked[0]
-        // A held chord fits several keys about as well (D is C with a capo on 2, or F on 9), so it must beat them all
-        if (likeliest == chosen || keyScore(likeliest) - keyScore(chosen) < SWITCH_MARGIN ||
-            keyScore(likeliest) - keyScore(ranked[1]) < LOCK_MARGIN
-        ) {
+        for (offset in 0 until 12) {
+            if (offset == chosen || keyProbability[offset] <= keyProbability[chosen]) {
+                changesWhileLikelier[offset] = -1
+                continue
+            }
+            val at = likeliestPosition(offset)
+            if (changesWhileLikelier[offset] < 0) {
+                changesWhileLikelier[offset] = 0
+                likelierAt[offset] = at
+            } else if (at > likelierAt[offset] && events[at].name != events[likelierAt[offset]].name) {
+                changesWhileLikelier[offset]++
+                likelierAt[offset] = at
+            }
+        }
+        if (likeliest == chosen || keyProbability[likeliest] < KEY_PROBABILITY) {
             challenger = null
             return
         }
@@ -462,13 +603,16 @@ class ChordFollower(
             challengerSeconds = 0.0
         }
         challengerSeconds += dt
-        if (challengerSeconds >= SWITCH_SECONDS) choose(likeliest)
+        val afterTap = tapTrustSeconds > 0 && challengerSeconds >= TAP_SWITCH_SECONDS
+        val provedItself = changesWhileLikelier[likeliest] >= SWITCH_CHANGES && challengerSeconds >= MIN_SWITCH_SECONDS
+        if (afterTap || provedItself) choose(likeliest)
     }
 
     /** Follows key [offset] from now on */
     private fun choose(offset: Int) {
         chosenOffset = offset
         challenger = null
+        changesWhileLikelier.fill(-1)
         candidate = null
         agreement = 0.0
         state = state.copy(status = ChordFollowStatus.Following, keyOffset = offset)
@@ -484,10 +628,20 @@ class ChordFollower(
         return if (knownOffset == null || offset == knownOffset) prior else prior - KNOWN_KEY_PRIOR
     }
 
-    /** Moves [committed] to the likeliest position once it has been likely enough for long enough */
-    private fun updateCommitted(belief: DoubleArray, timeMs: Long) {
-        val likeliest = belief.indices.maxBy { belief[it] }
+    /**
+     * Moves [committed] to the likeliest position in [belief] once it has been likely enough for long enough. While lost,
+     * or while another key is likelier than the [chosen] one, it only moves to a chord the [chosen] key matches about as
+     * well as the [best] match in any key, since a belief that explains the audio badly would take the player's place with it.
+     */
+    private fun updateCommitted(belief: DoubleArray, timeMs: Long, chosen: Int?, best: Double) {
+        var likeliest = 0
+        for (i in 1 until n) if (belief[i] > belief[likeliest]) likeliest = i
         if (likeliest == committed) {
+            candidate = null
+            return
+        }
+        val doubtful = chosen != null && (state.status == ChordFollowStatus.Lost || challenger != null)
+        if (doubtful && scores[chosen!!][chordOf[likeliest]] < best - WELL_MATCHED_GAP) {
             candidate = null
             return
         }
@@ -528,24 +682,48 @@ class ChordFollower(
         lastCommitMs = timeMs
         committed = index
         candidate = null
+        // the player has played their way to where they scrolled, or away from it
+        scrollHint?.let { if (index in it || index > it.last) scrollHint = null }
     }
 
     /** Sets the status from [agreement] */
     private fun updateStatus(chordScores: DoubleArray, dt: Double) {
-        val difference = chordScores[chordOf[committed]] - chordScores.max()
+        var bestChord = Double.NEGATIVE_INFINITY
+        for (score in chordScores) if (score > bestChord) bestChord = score
+        val difference = chordScores[chordOf[committed]] - bestChord
         agreement += (1 - exp(-dt / AGREEMENT_SECONDS)) * (difference - agreement)
         val lost = agreement < LOST_AGREEMENT
         state = state.copy(status = if (lost) ChordFollowStatus.Lost else ChordFollowStatus.Following)
     }
 
-    /** Puts nearly all of every offset's belief on [around], most on [center] and less the further from it */
-    private fun seed(around: IntRange, center: Int) {
-        var total = 0.0
-        for (i in around) total += 1.0 / (1 + abs(i - center))
+    /**
+     * Puts nearly all of the probability on [around] (most on [center], less the further from it), with each key offset
+     * as likely as its prior, or as it was if [keepKeys]
+     */
+    private fun seed(around: IntRange, center: Int, keepKeys: Boolean = false) {
+        var priorTotal = 0.0
+        for (offset in 0 until 12) priorTotal += exp(logPrior(offset))
+        var spread = 0.0
+        for (i in around) spread += 1.0 / (1 + abs(i - center))
         for (offset in 0 until 12) {
-            val belief = beliefs[offset]
-            belief.fill(RECOVERY / n)
-            for (i in around) belief[i] += (1 - RECOVERY) / (1 + abs(i - center)) / total
+            val key = if (keepKeys) keyProbability[offset] else exp(logPrior(offset)) / priorTotal
+            val belief = alpha[offset]
+            belief.fill(key * RECOVERY / n)
+            for (i in around) belief[i] += key * (1 - RECOVERY) / (1 + abs(i - center)) / spread
+            keyProbability[offset] = key
+        }
+    }
+
+    /** Moves [SCROLL_SHARE] of each key's probability onto [around] (most on [center]), keeping how likely each key is */
+    private fun hint(around: IntRange, center: Int) {
+        var spread = 0.0
+        for (i in around) spread += 1.0 / (1 + abs(i - center))
+        for (offset in 0 until 12) {
+            val belief = alpha[offset]
+            var mass = 0.0
+            for (i in 0 until n) mass += belief[i]
+            for (i in 0 until n) belief[i] *= 1 - SCROLL_SHARE
+            for (i in around) belief[i] += mass * SCROLL_SHARE / (1 + abs(i - center)) / spread
         }
     }
 
@@ -597,30 +775,41 @@ class ChordFollower(
         private const val FORWARD_HOLD_MS = 120L
         /** How long any other position must stay the likeliest before moving to it */
         private const val JUMP_HOLD_MS = 1000L
+        /** While lost, how far below the best match (a correlation) a chord may be and still be moved to */
+        private const val WELL_MATCHED_GAP = 0.1
 
-        /** The least audio, in seconds, heard before a key offset is picked */
+        /** The least audio, in seconds, heard before a key offset is chosen */
         private const val MIN_SEARCH_SECONDS = 2.5
-        /** After this many seconds of audio the likeliest key offset is picked, however close the next one is */
+        /** After this many seconds of audio the likeliest key offset is chosen, however unsure */
         private const val MAX_SEARCH_SECONDS = 10.0
-        /** How much higher the best key offset's log likelihood plus prior must be than the next one's to pick it sooner */
-        private const val LOCK_MARGIN = 6.0
-        /** The time constant, in seconds of sound, over which each key offset's evidence fades */
-        private const val EVIDENCE_SECONDS = 20.0
-        /** The furthest, as a log likelihood, any key offset's evidence falls behind the best one's */
-        private const val MAX_EVIDENCE_GAP = 30.0
-        /** How much higher another key offset's log likelihood plus prior must be than the chosen one's to switch to it */
-        private const val SWITCH_MARGIN = 8.0
-        /** How many seconds of sound another key offset must stay [SWITCH_MARGIN] ahead before switching to it */
-        private const val SWITCH_SECONDS = 3.0
+        /** How likely a key offset must be to choose it, or to switch to it */
+        private const val KEY_PROBABILITY = 0.95
+        /** How many chord changes another key offset must follow before switching to it */
+        private const val SWITCH_CHANGES = 2
+        /** The least seconds of sound another key offset must be likeliest before switching to it */
+        private const val MIN_SWITCH_SECONDS = 1.0
+        /** Seconds of sound after a tap in which a key offset that's likely enough is switched to without chord changes */
+        private const val TAP_TRUST_SECONDS = 5.0
+        /** How many seconds of sound a key offset must be likeliest for after a tap before switching to it */
+        private const val TAP_SWITCH_SECONDS = 1.0
+        /** The average seconds of playing between key changes (a capo moving), which sets how likely one is each frame */
+        private const val KEY_CHANGE_SECONDS = 600.0
+        /** The most a key's best chord falling short of the best in any key counts against it in a frame (a correlation) */
+        private const val FILLER_GAP = 0.15
         /** How much less likely, as a log, every other key offset is when calibrating on this tab found one */
         private const val KNOWN_KEY_PRIOR = 3.0
-        /** Key offsets weighted less than this, relative to the likeliest, are left out of the mixture */
-        private const val MIN_MIX_WEIGHT = 1e-6
 
         /** How many chords either side of a chord tapped near the belief is spread over */
         private const val NEAR_CHORDS = 2
-        /** How many chords either side of the chord scrolled to the reading line the belief is spread over */
+        /** How many chords either side of the chord scrolled to the reading line it suggests */
         private const val SCROLLED_CHORDS = 4
+        /** The share of the probability a scroll moves to where it scrolled to */
+        private const val SCROLL_SHARE = 0.5
+
+        /** The time constant, in seconds, chroma is averaged over while the chord stays the same */
+        private const val SMOOTH_SECONDS = 0.3
+        /** A frame correlating less than this with the average is a new chord, so the average starts again */
+        private const val CHANGE_CORRELATION = 0.6
 
         /** The time constant [agreement] is smoothed with, in seconds */
         private const val AGREEMENT_SECONDS = 2.0
@@ -641,5 +830,26 @@ class ChordFollower(
         private const val MIN_STRUM_RATE = 1.0
         /** While strumming, the share of the usual chance of moving on that frames between strums get */
         private const val BETWEEN_STRUMS_SHARE = 0.1
+
+        /** [values] with its mean removed, at unit length, written to [into]; null if it's flat (silence) */
+        internal fun centred(values: DoubleArray, into: DoubleArray): DoubleArray? {
+            val mean = values.average()
+            var length = 0.0
+            for (p in 0 until 12) {
+                into[p] = values[p] - mean
+                length += into[p] * into[p]
+            }
+            if (length == 0.0) return null
+            val scale = 1 / sqrt(length)
+            for (p in 0 until 12) into[p] *= scale
+            return into
+        }
+
+        /** The dot product of two 12-bin vectors */
+        private fun dot(a: DoubleArray, b: DoubleArray): Double {
+            var sum = 0.0
+            for (p in 0 until 12) sum += a[p] * b[p]
+            return sum
+        }
     }
 }
