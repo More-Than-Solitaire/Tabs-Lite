@@ -85,6 +85,32 @@ class ChordFollower(
     /** For each position, the section starts at least two chords before it (places to jump back to) */
     private val backTargets: Array<IntArray> = Array(n) { i -> sequence.sectionStarts.filter { it < i - 1 }.toIntArray() }
 
+    /** For each position, where the second chord change after it is (or the last chord) */
+    private val twoChangesAhead = IntArray(n) { i -> nextChange(nextChange(i)) }
+
+    /** For each position, the last chord at most [MAX_LINES_AHEAD] lines below its own */
+    private val lineCap = IntArray(n).also { cap ->
+        var j = 0
+        for (i in 0 until n) {
+            if (j < i) j = i
+            while (j + 1 < n && events[j + 1].line <= events[i].line + MAX_LINES_AHEAD) j++
+            cap[i] = j
+        }
+    }
+
+    /** The first chord after [index] with a different name, or the last chord if there's none */
+    private fun nextChange(index: Int): Int =
+        (index + 1 until n).firstOrNull { events[it].name != events[index].name } ?: (n - 1)
+
+    /** The chord the player last put the position on; following never moves before it (ANDROID-7A) */
+    private var floor = startIndex.coerceIn(0, n - 1)
+
+    /**
+     * The last chord on the player's screen, or null if unknown. The position never moves past it (or past
+     * [MAX_LINES_AHEAD] lines) except to the next two chords, since the player plays what they can see (ANDROID-76).
+     */
+    var lastVisibleEventIndex: Int? = null
+
     /** For each key offset, the probability of each position */
     private val beliefs = Array(12) { DoubleArray(n) }
     /** Working space for [step] */
@@ -152,6 +178,7 @@ class ChordFollower(
     /** Moves the position to [eventIndex], restarting the belief there */
     fun seek(eventIndex: Int) {
         committed = eventIndex.coerceIn(0, n - 1)
+        floor = committed
         candidate = null
         lastCommitWasChange = false
         lastCommitMs = null
@@ -233,6 +260,16 @@ class ChordFollower(
         return state
     }
 
+    /** The last chord the position may move to now: the next two chords, else the screen within [MAX_LINES_AHEAD] lines */
+    private fun reach(): Int {
+        val shown = lastVisibleEventIndex?.let { minOf(it, lineCap[committed]) } ?: lineCap[committed]
+        return maxOf(twoChangesAhead[committed], shown, committed)
+    }
+
+    /** How much of the recovery chance position [i] gets, relative to the others: most just ahead of [committed] */
+    private fun recoveryWeight(i: Int): Double =
+        if (i >= committed) 1.0 / (1 + i - committed) else BEHIND_RECOVERY_SHARE / (1 + committed - i)
+
     /** Returns the log of the normalizer: how well this offset explains the frame */
     private fun step(belief: DoubleArray, chordScores: DoubleArray, best: Double, advance: Double): Double {
         scratch.fill(0.0)
@@ -241,22 +278,32 @@ class ChordFollower(
             if (mass < 1e-15) continue
             val forward = minOf(n - 1 - i, SKIP_WEIGHTS.size)
             val back = backTargets[i]
+            val backCount = back.count { it >= floor }
             // Until the player is on it, the last chord is left at the same rate as the others, or in a song
             // that starts and ends on the same chord the position would slowly move to the last.
             val moveAway = if (forward > 0 || i != committed) advance else 0.0
-            val jumpBack = if (back.isNotEmpty()) advance * BACK_JUMP_SHARE else 0.0
+            val jumpBack = if (backCount > 0) advance * BACK_JUMP_SHARE else 0.0
             scratch[i] += mass * (1 - moveAway - jumpBack)
             if (forward > 0) {
                 var total = 0.0
                 for (s in 0 until forward) total += SKIP_WEIGHTS[s]
                 for (s in 0 until forward) scratch[i + 1 + s] += mass * moveAway * SKIP_WEIGHTS[s] / total
             }
-            for (target in back) scratch[target] += mass * jumpBack / back.size
+            for (target in back) if (target >= floor) scratch[target] += mass * jumpBack / backCount
         }
 
+        // Recovery only reaches positions near the player, mostly just ahead: spread over the whole song,
+        // it let a matching verse far ahead win, and the screen jumped off the page (ANDROID-76, 79).
+        val reach = reach()
+        var recoveryTotal = 0.0
+        for (i in floor..reach) recoveryTotal += recoveryWeight(i)
         var sum = 0.0
         for (i in 0 until n) {
-            val prior = (1 - RECOVERY) * scratch[i] + RECOVERY / n
+            if (i < floor || i > reach) {
+                belief[i] = 0.0
+                continue
+            }
+            val prior = (1 - RECOVERY) * scratch[i] + RECOVERY * recoveryWeight(i) / recoveryTotal
             val value = prior * exp(calibration.sharpness * (chordScores[chordOf[i]] - best))
             belief[i] = value
             sum += value
@@ -328,7 +375,12 @@ class ChordFollower(
             return
         }
         val nearForward = likeliest - committed in 1..SKIP_WEIGHTS.size + 1
-        val threshold = if (nearForward) COMMIT_PROBABILITY else JUMP_PROBABILITY
+        // going back is rare (a repeat), and a wrong move back loses the player's place (ANDROID-7A)
+        val threshold = when {
+            nearForward -> COMMIT_PROBABILITY
+            likeliest < committed -> BACK_PROBABILITY
+            else -> JUMP_PROBABILITY
+        }
         if (belief[likeliest] < threshold) {
             candidate = null
             return
@@ -406,9 +458,15 @@ class ChordFollower(
         private val SKIP_WEIGHTS = doubleArrayOf(0.85, 0.12, 0.03)
 
         /** The chance of jumping back to a section start, as a share of the chance of moving on */
-        private const val BACK_JUMP_SHARE = 0.05
+        private const val BACK_JUMP_SHARE = 0.01
 
-        /** Spread evenly over every position, so it can recover from a wrong turn */
+        /** How many lines of the tab ahead of the chord being played the position can move to, on a large screen */
+        private const val MAX_LINES_AHEAD = 4
+
+        /** The recovery weight of positions behind the chord being played, relative to those ahead */
+        private const val BEHIND_RECOVERY_SHARE = 0.1
+
+        /** Spread over the positions it may move to, mostly just ahead, so it can recover from a missed chord */
         private const val RECOVERY = 1e-4
 
         /** The most the chance of moving on can be in one frame */
@@ -428,8 +486,10 @@ class ChordFollower(
 
         /** How likely a position a few chords ahead must be to move to it */
         private const val COMMIT_PROBABILITY = 0.5
-        /** How likely any other position must be to move to it */
+        /** How likely any other position ahead must be to move to it */
         private const val JUMP_PROBABILITY = 0.6
+        /** How likely a position behind must be to move back to it */
+        private const val BACK_PROBABILITY = 0.8
         /** How long a position a few chords ahead must stay the likeliest before moving to it */
         private const val FORWARD_HOLD_MS = 120L
         /** How long any other position must stay the likeliest before moving to it */

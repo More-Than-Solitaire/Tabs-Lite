@@ -106,6 +106,7 @@ fun UserMessageSnackbarHost(
 @StringRes
 private fun UserMessage.Action.labelRes(): Int = when (this) {
     UserMessage.Action.CalibrateChordFollowing -> R.string.chord_follow_calibrate
+    UserMessage.Action.UndoReloadReset -> R.string.generic_action_undo
 }
 
 /** Dismisses [data] when the snackbar is swiped away in either direction */

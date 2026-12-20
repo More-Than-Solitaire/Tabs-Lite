@@ -58,10 +58,10 @@ class ChordFollowCalibratorTest {
 
     @Test
     fun loosensTheNoiseLimitForAPhoneThatHearsNotesAsNoisy() {
-        val recording = record(secondsEach = 3.0, flatness = 0.42)
+        val recording = record(secondsEach = 3.0, flatness = 0.55)
         assertTrue(recording.canFinish)
         val result = assertNotNull(ChordFollowCalibrator.fit(recording, capo = 0, current = ChordFollowCalibration.DEFAULT))
-        assertTrue(result.calibration.maxFlatness > 0.42, "max flatness ${result.calibration.maxFlatness}")
+        assertTrue(result.calibration.maxFlatness > 0.55, "max flatness ${result.calibration.maxFlatness}")
         assertTrue(result.accuracyBefore < 0.2, "before ${result.accuracyBefore}")
         assertTrue(result.accuracyAfter > 0.7, "after ${result.accuracyAfter}")
         assertTrue(result.improved)
@@ -74,6 +74,26 @@ class ChordFollowCalibratorTest {
         val result = assertNotNull(ChordFollowCalibrator.fit(record(3.0, flatness = 0.05), 0, ChordFollowCalibration.DEFAULT))
         assertEquals(ChordFollowCalibration.DEFAULT.maxFlatness, result.calibration.maxFlatness)
         assertTrue(result.accuracyAfter >= result.accuracyDefault)
+        // following was already good, so a fit can't be clearly better
+        assertEquals(false, result.improved, "before ${result.accuracyBefore}, after ${result.accuracyAfter}")
+    }
+
+    @Test
+    fun replaysAPlayerMovingBackForARepeat() {
+        val recording = record(secondsEach = 3.0, flatness = 0.05)
+        // the player goes back to the fifth chord and plays to the end again
+        var timeMs = recording.lastTimeMs!! + frameMs
+        recording.setPosition(4)
+        for (index in 4 until sequence.events.size) {
+            for (f in 0 until (3000 / frameMs).toInt()) {
+                if (index > 4 && f == 5) recording.next()
+                recording.add(heard(index, flatness = 0.05), timeMs)
+                timeMs += frameMs
+            }
+        }
+        val result = assertNotNull(ChordFollowCalibrator.fit(recording, 0, ChordFollowCalibration.DEFAULT))
+        assertTrue(result.accuracyDefault > 0.7, "default replay ${result.accuracyDefault}")
+        assertTrue(result.report.fittedReplay.missedChanges < 0.3, "missed ${result.report.fittedReplay.missedChanges}")
     }
 
     @Test
@@ -125,7 +145,7 @@ class ChordFollowCalibratorTest {
     @Test
     fun reportsWhyTheDefaultsFailedAndHowTheFitFollowed() {
         val result = assertNotNull(
-            ChordFollowCalibrator.fit(record(3.0, flatness = 0.42), 0, ChordFollowCalibration.DEFAULT, sampleRate = 48_000, instrument = "Guitar")
+            ChordFollowCalibrator.fit(record(3.0, flatness = 0.55), 0, ChordFollowCalibration.DEFAULT, sampleRate = 48_000, instrument = "Guitar")
         )
         val report = result.report
         // the defaults threw nearly every frame away as noise, so never found the key or reached a chord change

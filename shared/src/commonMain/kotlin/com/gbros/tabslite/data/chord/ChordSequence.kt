@@ -24,6 +24,8 @@ data class ChordEvent(
     val bass: Int?,
     /** Every pitch class in the chord */
     val pitchClasses: Set<Int>,
+    /** The line of the tab the chord is on, counting every line of every block from 0 (a block can hold many lines) */
+    val line: Int = blockIndex,
 )
 
 /**
@@ -57,6 +59,7 @@ class ChordSequence(
             val events = mutableListOf<ChordEvent>()
             val sectionStarts = mutableListOf<Int>()
             var sectionPending = false
+            var line = 0
 
             blocks.forEachIndexed { blockIndex, content ->
                 val annotations = content.chords.sortedBy { it.start }
@@ -94,10 +97,12 @@ class ChordSequence(
                                 root = notes.root,
                                 bass = notes.bass,
                                 pitchClasses = notes.pitchClasses,
+                                line = line,
                             )
                         )
                     }
 
+                    line++
                     if (newline < 0) break
                     lineStart = newline + 1
                 }

@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -58,6 +60,12 @@ class FollowChordsScrollTest {
     /** Each follow position reported, with the block really at the reading line */
     private val followPositions = mutableListOf<Pair<Int, Int>>()
 
+    /** Each last chord on screen reported */
+    private val lastVisible = mutableListOf<Int?>()
+
+    /** Each first visible item the list showed, in order */
+    private val firstVisibleSeen = mutableListOf<Int>()
+
     /** The block at the reading line, 30% of the way down the list */
     private fun blockAtReadingLine(): Int {
         val layout = scrollState.layoutInfo
@@ -90,6 +98,9 @@ class FollowChordsScrollTest {
                     }
                 }
             }
+            LaunchedEffect(Unit) {
+                snapshotFlow { scrollState.firstVisibleItemIndex }.collect { firstVisibleSeen += it }
+            }
             FollowChordsScroll(
                 scrollState = scrollState,
                 following = following,
@@ -99,6 +110,7 @@ class FollowChordsScrollTest {
                 stickyHeaderItemIndex = null,
                 position = position,
                 onFollowPositionSet = { followPositions += it to blockAtReadingLine() },
+                onLastVisibleChanged = { lastVisible += it },
             )
         }
     }
@@ -113,6 +125,35 @@ class FollowChordsScrollTest {
         compose.waitForIdle()
 
         assertTrue("first visible item ${scrollState.firstVisibleItemIndex}", scrollState.firstVisibleItemIndex in 25..30)
+    }
+
+    @Test
+    fun showsTheBlocksInBetweenOnTheWayToAFarChord() {
+        setContent()
+        compose.waitForIdle()
+
+        firstVisibleSeen.clear()
+        currentChord = events[30]
+        compose.mainClock.advanceTimeBy(3_000)
+        compose.waitForIdle()
+        // the player can see where the tab went
+        assertTrue("passed through $firstVisibleSeen", firstVisibleSeen.count { it in 1..24 } >= 5)
+        assertTrue("first visible item ${scrollState.firstVisibleItemIndex}", scrollState.firstVisibleItemIndex in 25..30)
+    }
+
+    @Test
+    fun reportsTheLastChordWhollyOnScreen() {
+        setContent()
+        compose.waitForIdle()
+
+        val layout = scrollState.layoutInfo
+        val lastWhole = layout.visibleItemsInfo.last { it.offset + it.size <= layout.viewportEndOffset }.index
+        assertEquals(lastWhole, lastVisible.last())
+
+        currentChord = events[30]
+        compose.mainClock.advanceTimeBy(3_000)
+        compose.waitForIdle()
+        assertTrue("reported ${lastVisible.last()}", lastVisible.last()!! >= 30)
     }
 
     @Test

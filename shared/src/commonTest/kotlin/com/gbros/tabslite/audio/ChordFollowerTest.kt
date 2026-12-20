@@ -155,6 +155,43 @@ class ChordFollowerTest {
         assertEquals(7, follower.play("C", 2.0))
     }
 
+    /** Nine lines: a verse, six lines of D and A, and a last line of chords that sound nothing like the rest */
+    private val longSong = "{ch:C} {ch:G} {ch:Am} {ch:F}\n\n" +
+        List(6) { "{ch:D} {ch:A}" }.joinToString("\n\n") + "\n\n{ch:Bb} {ch:Eb}"
+
+    @Test
+    fun doesNotJumpManyLinesAheadToAChordThatMatches() {
+        val sequence = sequence(longSong)
+        val farLine = sequence.events.first { it.name == "Bb" }.index
+        val follower = ChordFollower(sequence, knownKeyOffset = 0)
+        listOf("C", "G", "Am", "F").forEach { follower.play(it, 2.0) }
+        assertEquals(3, follower.state.eventIndex)
+        follower.play("Bb", 10.0)
+        assertTrue(follower.state.eventIndex < farLine, "moved to ${follower.state.eventIndex}, past the lines it may reach")
+    }
+
+    @Test
+    fun neverGoesBeforeTheChordThePlayerSet() {
+        val follower = ChordFollower(sequence(longSong), knownKeyOffset = 0)
+        follower.seek(6)
+        listOf("C", "G", "Am", "F").forEach { follower.play(it, 3.0) }
+        assertTrue(follower.state.eventIndex >= 6, "went back to ${follower.state.eventIndex}")
+    }
+
+    @Test
+    fun staysWithinTheScreenButAlwaysReachesTheNextChords() {
+        val sequence = sequence(longSong)
+        val follower = ChordFollower(sequence, knownKeyOffset = 0)
+        follower.lastVisibleEventIndex = 0
+        // only the first chord is on screen, but the next ones can still be reached
+        assertEquals(1, follower.play("G", 2.0))
+        assertEquals(2, follower.play("Am", 2.0))
+        follower.lastVisibleEventIndex = 3
+        // the first A (5) is off the screen and more than two chords ahead
+        follower.play("A", 6.0)
+        assertTrue(follower.state.eventIndex <= 4, "moved to ${follower.state.eventIndex}, off the screen")
+    }
+
     @Test
     fun startsWhereItIsTold() {
         val follower = ChordFollower(sequence(song), startIndex = 4)
@@ -267,12 +304,12 @@ class ChordFollowerTest {
 
     @Test
     fun aCalibrationCanLetNoisierFramesThrough() {
-        val noisy = { ChromaFrame(heard("C").chroma, rms = 0.1, flux = 0.0, flatness = 0.4) }
+        val noisy = { ChromaFrame(heard("C").chroma, rms = 0.1, flux = 0.0, flatness = 0.55) }
         val strict = ChordFollower(sequence(song))
         strict.hear(10.0, noisy)
         assertEquals(ChordFollowStatus.Listening, strict.state.status)
 
-        val loose = ChordFollower(sequence(song), calibration = ChordFollowCalibration(maxFlatness = 0.5))
+        val loose = ChordFollower(sequence(song), calibration = ChordFollowCalibration(maxFlatness = 0.6))
         loose.hear(10.0, noisy)
         assertEquals(ChordFollowStatus.Following, loose.state.status)
     }

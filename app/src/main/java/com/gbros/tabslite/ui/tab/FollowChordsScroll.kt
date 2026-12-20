@@ -18,6 +18,7 @@ import com.gbros.tabslite.data.chord.ChordEvent
 import com.gbros.tabslite.data.chord.ChordSequence
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -28,6 +29,9 @@ private const val READING_LINE = 0.3f
 
 /** How long a move to the next line takes, in ms */
 private const val SCROLL_MS = 600
+
+/** The longest a move to a chord off the screen takes, in ms, however far it is */
+private const val MAX_GLIDE_MS = 1500
 
 /** Moves smaller than this many pixels (another chord on the same line) are skipped */
 private const val MIN_MOVE_PX = 12f
@@ -49,7 +53,8 @@ class FollowedChordPosition {
 
 /**
  * While [following], scrolls so [currentChord] stays on a reading line near the top; when following starts or the
- * user stops scrolling by hand, calls [onFollowPositionSet] with the index in [sequence] of the chord on that line.
+ * user stops scrolling by hand, calls [onFollowPositionSet] with the index in [sequence] of the chord on that line,
+ * and calls [onLastVisibleChanged] with the last chord wholly on screen (null if none) whenever it changes.
  */
 @Composable
 fun FollowChordsScroll(
@@ -61,10 +66,12 @@ fun FollowChordsScroll(
     stickyHeaderItemIndex: Int?,
     position: FollowedChordPosition,
     onFollowPositionSet: (eventIndex: Int) -> Unit,
+    onLastVisibleChanged: (eventIndex: Int?) -> Unit = {},
 ) {
     var userScrolling by remember { mutableStateOf(false) }
     val currentSequence by rememberUpdatedState(sequence)
     val currentOnFollowPositionSet by rememberUpdatedState(onFollowPositionSet)
+    val currentOnLastVisibleChanged by rememberUpdatedState(onLastVisibleChanged)
     // the effects below outlive a composition, and pinning or unpinning chords shifts these indexes
     val currentFirstBlockItemIndex by rememberUpdatedState(firstBlockItemIndex)
     val currentStickyHeaderItemIndex by rememberUpdatedState(stickyHeaderItemIndex)
@@ -86,6 +93,22 @@ fun FollowChordsScroll(
             .firstOrNull { it.offset + it.size > line } ?: return null
         val blockIndex = item.index - currentFirstBlockItemIndex
         return currentSequence.events.firstOrNull { it.blockIndex >= blockIndex }?.index
+    }
+
+    fun lastVisibleChord(): Int? {
+        val layout = scrollState.layoutInfo
+        val last = layout.visibleItemsInfo.filter { it.index != currentStickyHeaderItemIndex }.maxByOrNull { it.index } ?: return null
+        val blockIndex = last.index - currentFirstBlockItemIndex
+        // a block can be many lines, so of the last one on screen count the share of its chords that's shown
+        val inBlock = currentSequence.events.filter { it.blockIndex == blockIndex }
+        val shown = ((layout.viewportEndOffset - last.offset).toFloat() / last.size.coerceAtLeast(1)).coerceIn(0f, 1f)
+        val shownCount = (inBlock.size * shown).toInt()
+        return if (shownCount > 0) inBlock[shownCount - 1].index else currentSequence.events.lastOrNull { it.blockIndex < blockIndex }?.index
+    }
+
+    LaunchedEffect(following) {
+        if (!following) return@LaunchedEffect
+        snapshotFlow { lastVisibleChord() }.distinctUntilChanged().collect { currentOnLastVisibleChanged(it) }
     }
 
     LaunchedEffect(following) {
@@ -114,9 +137,16 @@ fun FollowChordsScroll(
 
         val itemIndex = currentFirstBlockItemIndex + chord.blockIndex
         val layout = scrollState.layoutInfo
-        if (layout.visibleItemsInfo.none { it.index == itemIndex }) {
-            // too far away to be laid out yet: jump close first
-            scrollState.animateScrollToItem(itemIndex, -readingLinePx(layout).toInt())
+        val shown = layout.visibleItemsInfo.filter { it.index != currentStickyHeaderItemIndex }
+        if (shown.isNotEmpty() && shown.none { it.index == itemIndex }) {
+            // Glide to a chord off the screen at a pace the player can follow, a screen per SCROLL_MS or so:
+            // animateScrollToItem rushes there and snaps the last part, so the player loses their place (ANDROID-79)
+            val averageSize = shown.sumOf { it.size }.toFloat() / shown.size
+            val from = if (itemIndex > shown.last().index) shown.last() else shown.first()
+            val distance = from.offset + (itemIndex - from.index) * averageSize - readingLinePx(layout)
+            val screens = abs(distance) / (layout.viewportEndOffset - layout.viewportStartOffset).coerceAtLeast(1)
+            val duration = (SCROLL_MS * screens.coerceAtLeast(1f)).toInt().coerceAtMost(MAX_GLIDE_MS)
+            scrollState.animateScrollBy(distance, tween(durationMillis = duration, easing = FastOutSlowInEasing))
         }
 
         val chordY = withTimeoutOrNull(POSITION_TIMEOUT_MS) {
