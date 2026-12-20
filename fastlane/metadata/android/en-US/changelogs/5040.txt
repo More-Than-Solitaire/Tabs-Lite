@@ -1,0 +1,4 @@
+Tabs Lite 5.0.4: fixes and small improvements.
+- Search, suggestions and Popular now come from Tabs Lite's own search: find songs by a line of lyrics, forgive typos, and pick more than one kind of tab
+- Smart Scroll (following the chords you play) is now a beta for signed-in users, and keeps up better in noisy rooms
+- Reloading a tab resets its zoom, autoscroll speed and transposition, with an Undo
