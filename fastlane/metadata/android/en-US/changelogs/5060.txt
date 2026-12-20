@@ -1,0 +1,5 @@
+Tabs Lite 5.0.6: fixes and small improvements.
+- Pinned chords: drag their edge shut to unpin them
+- Playlists: the search box no longer hides under the status bar in landscape
+- Clearer explanations of private and shared tabs
+- Smart Scroll (following the chords you play) can send us what it heard, as pitch data, never audio, so we can test fixes before releasing them
