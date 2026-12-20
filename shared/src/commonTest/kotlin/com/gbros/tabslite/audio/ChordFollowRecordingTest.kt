@@ -56,6 +56,36 @@ class ChordFollowRecordingTest {
     }
 
     @Test
+    fun aRecordingComesBackFromItsFile() {
+        val recorder = recorder()
+        recorder.lastVisible(43, 3)
+        recorder.add(frame(0), 43, followedIndex = 0)
+        recorder.seek(86, 5, SeekPrecision.Near)
+        recorder.add(frame(1), 86, followedIndex = 5)
+        val recording = recorder.recording(44_100, "Ukulele")
+
+        val back = ChordFollowRecording.fromFile(recording.toFile())
+        assertEquals(recording.formatVersion, back.formatVersion)
+        assertEquals(recording.kind, back.kind)
+        assertEquals(recording.floorRms, back.floorRms)
+        assertEquals(recording.defaultsVersion, back.defaultsVersion)
+        assertEquals(recording.calibration, back.calibration)
+        assertEquals(recording.capo, back.capo)
+        assertEquals(recording.knownKeyOffset, back.knownKeyOffset)
+        assertEquals(recording.startIndex, back.startIndex)
+        assertEquals(recording.sampleRate, back.sampleRate)
+        assertEquals(recording.instrument, back.instrument)
+        assertEquals(recording.tab, back.tab)
+        assertEquals(recording.chordNames, back.chordNames)
+        assertEquals(recording.chordLines, back.chordLines)
+        assertEquals(recording.sectionStarts, back.sectionStarts)
+        assertEquals(recording.frameCount, back.frameCount)
+        assertTrue(recording.frames.contentEquals(back.frames))
+        assertEquals(recording.events, back.events)
+        assertEquals(recording.eventsDropped, back.eventsDropped)
+    }
+
+    @Test
     fun silenceComesBackSilent() {
         val recorder = recorder()
         recorder.add(ChromaFrame(DoubleArray(12), rms = 0.0, flux = 0.0, flatness = 1.0), 43)

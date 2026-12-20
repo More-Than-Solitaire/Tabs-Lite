@@ -142,6 +142,9 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     /** Whether the device's connection is metered; metered to start with */
     val network = FakeNetworkConditions()
 
+    /** Where chord following recordings are uploaded */
+    val recordingStore = FakeChordFollowRecordingStore()
+
     /**
      * The device speaker, for the tuner's reference tones
      */
@@ -663,7 +666,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             .setQueryExecutor(inline)
             .setTransactionExecutor(inline)
             .build()
-        tabs = TabRepository(dataAccess, backend, clock, scope = TestScope(dispatcher), remoteSettings = remoteSettings, network = network)
+        tabs = TabRepository(dataAccess, backend, clock, scope = TestScope(dispatcher), remoteSettings = remoteSettings, network = network, recordingStore = recordingStore)
         account = if (edition.accountsAvailable) {
             AccountRepository(
                 dataAccess = dataAccess,

@@ -1,6 +1,7 @@
 package com.gbros.tabslite
 
 import com.gbros.tabslite.utilities.NetworkConditions
+import com.gbros.tabslite.data.ChordFollowRecordingStore
 import com.gbros.tabslite.utilities.RemoteSettings
 import androidx.sqlite.SQLiteException
 import com.gbros.tabslite.audio.AudioInput
@@ -79,6 +80,8 @@ open class AppContainer(
     private val remoteSettings: RemoteSettings = RemoteSettings.None,
     /** Whether the connection is metered, so large uploads wait */
     network: NetworkConditions = NetworkConditions.Unknown,
+    /** Where chord following recordings are uploaded */
+    recordingStore: ChordFollowRecordingStore = ChordFollowRecordingStore.None,
 ) {
     /** The database's only DAO */
     private val dataAccess: DataAccess get() = database.dataAccess()
@@ -90,7 +93,7 @@ open class AppContainer(
     val settings: SettingsRepository by lazy { SettingsRepository(dataAccess) }
 
     /** Tabs, search, song versions, chord shapes and creating songs and tabs */
-    val tabs: TabRepository by lazy { TabRepository(dataAccess, backend, scope = appScope, remoteSettings = remoteSettings, network = network) }
+    val tabs: TabRepository by lazy { TabRepository(dataAccess, backend, scope = appScope, remoteSettings = remoteSettings, network = network, recordingStore = recordingStore) }
 
     /** Sign-in, Pro status and purchases */
     val account: AccountRepository by lazy {

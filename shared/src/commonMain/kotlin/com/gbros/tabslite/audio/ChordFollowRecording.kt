@@ -1,6 +1,20 @@
 package com.gbros.tabslite.audio
 
 import com.gbros.tabslite.data.chord.ChordSequence
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
 import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -68,7 +82,75 @@ class ChordFollowRecording(
         val followedIndex: Int?,
     )
 
+    /**
+     * This recording as the file uploaded: a one-line JSON header of everything but the frames, a newline, then
+     * [frames] as they are; [fromFile] reads it back
+     */
+    fun toFile(): ByteArray {
+        val header = buildJsonObject {
+            put("formatVersion", formatVersion)
+            put("kind", kind)
+            put("floorRms", floorRms)
+            put("defaultsVersion", defaultsVersion)
+            put("calibration", calibration.toJson())
+            put("capo", capo)
+            put("knownKeyOffset", knownKeyOffset)
+            put("startIndex", startIndex)
+            put("sampleRate", sampleRate)
+            put("instrument", instrument)
+            put("tabId", tab.tabId)
+            put("transpose", tab.transpose)
+            put("simplified", tab.simplified)
+            put("chordNames", JsonArray(chordNames.map(::JsonPrimitive)))
+            put("chordLines", JsonArray(chordLines.map(::JsonPrimitive)))
+            put("sectionStarts", JsonArray(sectionStarts.map(::JsonPrimitive)))
+            put("frameCount", frameCount)
+            put("events", JsonArray(events.map { buildJsonObject { put("atMs", it.atMs); put("index", it.index); put("kind", it.kind) } }))
+            put("eventsDropped", eventsDropped)
+        }
+        return header.toString().encodeToByteArray() + '\n'.code.toByte() + frames
+    }
+
     companion object {
+        /** The extension of [toFile]'s files */
+        const val FILE_EXTENSION = "tlcf"
+
+        /** The recording in [file], as [toFile] wrote it */
+        fun fromFile(file: ByteArray): ChordFollowRecording {
+            val newline = file.indexOf('\n'.code.toByte())
+            require(newline >= 0) { "No header in the recording" }
+            val header = Json.parseToJsonElement(file.copyOfRange(0, newline).decodeToString()).jsonObject
+            fun int(key: String) = header.getValue(key).jsonPrimitive.int
+            fun ints(key: String) = header.getValue(key).jsonArray.map { it.jsonPrimitive.int }
+            return ChordFollowRecording(
+                formatVersion = int("formatVersion"),
+                kind = header.getValue("kind").jsonPrimitive.content,
+                floorRms = header.getValue("floorRms").jsonPrimitive.double,
+                defaultsVersion = int("defaultsVersion"),
+                calibration = ChordFollowCalibration.fromJson(header.getValue("calibration").jsonObject),
+                capo = int("capo"),
+                knownKeyOffset = header.getValue("knownKeyOffset").jsonPrimitive.intOrNull,
+                startIndex = int("startIndex"),
+                sampleRate = int("sampleRate"),
+                instrument = header.getValue("instrument").jsonPrimitive.content,
+                tab = ChordFollowTab(
+                    header.getValue("tabId").jsonPrimitive.content,
+                    int("transpose"),
+                    header.getValue("simplified").jsonPrimitive.boolean,
+                ),
+                chordNames = header.getValue("chordNames").jsonArray.map { it.jsonPrimitive.content },
+                chordLines = ints("chordLines"),
+                sectionStarts = ints("sectionStarts"),
+                frameCount = int("frameCount"),
+                frames = file.copyOfRange(newline + 1, file.size),
+                events = header.getValue("events").jsonArray.map {
+                    val event = it.jsonObject
+                    Event(event.getValue("atMs").jsonPrimitive.long, event.getValue("index").jsonPrimitive.int, event.getValue("kind").jsonPrimitive.content)
+                },
+                eventsDropped = int("eventsDropped"),
+            )
+        }
+
         /** The version of the frame encoding; change it with any change to [encodeFrame] */
         const val FORMAT_VERSION = 2
 
@@ -157,6 +239,35 @@ class ChordFollowRecording(
         private fun fromLevel(encoded: Int): Double =
             if (encoded == 0) 0.0 else 10.0.pow((encoded - 1) / 0xFFFE.toDouble() * (LEVEL_DECADES_BELOW + LEVEL_DECADES_ABOVE) - LEVEL_DECADES_BELOW)
     }
+}
+
+/** This calibration as JSON, with the field names Firestore's reports use */
+private fun ChordFollowCalibration.toJson(): JsonObject = buildJsonObject {
+    put("minRms", minRms)
+    put("maxFlatness", maxFlatness)
+    put("minMatch", minMatch)
+    put("sharpness", sharpness)
+    put("rootWeight", rootWeight)
+    put("toneWeight", toneWeight)
+    put("extensionWeight", extensionWeight)
+    put("fifthAboveWeight", fifthAboveWeight)
+    put("majorThirdAboveWeight", majorThirdAboveWeight)
+}
+
+/** The calibration [json] holds, as [toJson] wrote it */
+private fun ChordFollowCalibration.Companion.fromJson(json: JsonObject): ChordFollowCalibration {
+    fun value(key: String) = json.getValue(key).jsonPrimitive.double
+    return ChordFollowCalibration(
+        minRms = value("minRms"),
+        maxFlatness = value("maxFlatness"),
+        minMatch = value("minMatch"),
+        sharpness = value("sharpness"),
+        rootWeight = value("rootWeight"),
+        toneWeight = value("toneWeight"),
+        extensionWeight = value("extensionWeight"),
+        fifthAboveWeight = value("fifthAboveWeight"),
+        majorThirdAboveWeight = value("majorThirdAboveWeight"),
+    )
 }
 
 /** A growable little-endian byte buffer */

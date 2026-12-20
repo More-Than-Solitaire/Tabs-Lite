@@ -331,11 +331,11 @@ class ChordFollowingTest {
         settle()
         tab.stopListening()
         settle()
-        assertTrue(backend.chordFollowRecordings.isEmpty())
+        assertTrue(recordingStore.recordings.isEmpty())
 
         network.unmetered.value = true
         settle()
-        val recording = backend.chordFollowRecordings.single()
+        val recording = recordingStore.recordings.single()
         assertEquals(backend.chordFollowSessions.single().tab, recording.tab)
         assertEquals(listOf("C", "G", "Am", "F", "C", "G", "F", "C"), recording.chordNames)
         // about 23 frames a second
@@ -352,9 +352,29 @@ class ChordFollowingTest {
         val tab = followChordsIn(longChordTab)
         calibrateWithNoise(tab)
 
-        val recording = backend.chordFollowRecordings.single { it.kind == ChordFollowRecording.CALIBRATION }
+        val recording = recordingStore.recordings.single { it.kind == ChordFollowRecording.CALIBRATION }
         assertEquals(7, recording.events.count { it.kind == ChordFollowRecording.POSITION })
         assertEquals(backend.chordFollowCalibrations.single().tab, recording.tab)
+    }
+
+    @Test
+    fun aRecordingStorageRefusesIsDroppedNotTriedAgain() = app.scenario {
+        remoteSettings.chordFollowRecordingPercent = 100.0
+        recordingStore.refuse = true
+        network.unmetered.value = true
+        val tab = followChordsIn(longChordTab)
+        microphone.hearNoise(40.0)
+        settle()
+        tab.stopListening()
+        settle()
+        assertEquals(1, recordingStore.attempts)
+
+        network.unmetered.value = false
+        settle()
+        network.unmetered.value = true
+        settle()
+        assertEquals(1, recordingStore.attempts)
+        assertTrue(recordingStore.files.isEmpty())
     }
 
     @Test
@@ -366,7 +386,7 @@ class ChordFollowingTest {
         tab.stopListening()
         settle()
         assertEquals(1, backend.chordFollowSessions.size)
-        assertTrue(backend.chordFollowRecordings.isEmpty())
+        assertTrue(recordingStore.recordings.isEmpty())
     }
 
     @Test
@@ -378,7 +398,7 @@ class ChordFollowingTest {
         settle()
         tab.stopListening()
         settle()
-        assertTrue(backend.chordFollowRecordings.isEmpty())
+        assertTrue(recordingStore.recordings.isEmpty())
     }
 
     @Test

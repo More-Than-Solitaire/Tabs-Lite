@@ -27,6 +27,7 @@ import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.utilities.NetworkConditions
 import com.gbros.tabslite.utilities.RemoteSettings
+import com.gbros.tabslite.utilities.secureRandomBytes
 import kotlin.random.Random
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -61,6 +62,8 @@ class TabRepository(
     private val remoteSettings: RemoteSettings = RemoteSettings.None,
     /** When recordings may be uploaded */
     private val network: NetworkConditions = NetworkConditions.Unknown,
+    /** Where recordings are uploaded */
+    private val recordingStore: ChordFollowRecordingStore = ChordFollowRecordingStore.None,
     /** Picks which sessions are recorded */
     private val random: Random = Random,
 ) {
@@ -571,7 +574,8 @@ class TabRepository(
     private suspend fun uploadRecordings() = recordingsLock.withLock {
         while (pendingRecordings.isNotEmpty() && network.unmetered.value) {
             try {
-                withWriteTimeout { backend.addChordFollowRecording(pendingRecordings.first()) }
+                val name = secureRandomBytes(16).toHexString() + "." + ChordFollowRecording.FILE_EXTENSION
+                withWriteTimeout { recordingStore.upload(name, pendingRecordings.first().toFile()) }
                 pendingRecordings.removeAt(0)
             } catch (ex: CancellationException) {
                 throw ex

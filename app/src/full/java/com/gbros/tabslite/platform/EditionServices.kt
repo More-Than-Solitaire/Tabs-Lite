@@ -32,6 +32,7 @@ import io.sentry.Sentry
 import io.sentry.SentryLogLevel
 import io.sentry.android.core.SentryAndroid
 import com.gbros.tabslite.utilities.RemoteSettings
+import com.gbros.tabslite.data.ChordFollowRecordingStore
 import kotlinx.coroutines.CoroutineScope
 
 /**
@@ -70,6 +71,9 @@ object EditionServices {
 
     /** Firebase Remote Config, such as how many chord following sessions are recorded */
     fun remoteSettings(): RemoteSettings = FirebaseRemoteSettings()
+
+    /** Cloud Storage for Firebase's default bucket */
+    fun recordingStore(): ChordFollowRecordingStore = FirebaseStorageRecordingStore()
 
     /**
      * The phone's link to a TV running Tabs Lite (Google Cast). A TV has none: it's the other end.

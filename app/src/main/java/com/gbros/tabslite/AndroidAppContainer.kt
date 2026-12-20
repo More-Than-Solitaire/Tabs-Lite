@@ -52,6 +52,7 @@ class AndroidAppContainer private constructor(
     castTransport = EditionServices.castTransport(context),
     castReceiverTransport = EditionServices.castReceiverTransport(context),
     remoteSettings = EditionServices.remoteSettings(),
+    recordingStore = EditionServices.recordingStore(),
     network = AndroidNetworkConditions(context),
     documents = ContentResolverDocumentFiles(context.contentResolver),
     tabPdfWriter = AndroidTabPdfWriter,
