@@ -443,6 +443,7 @@
     <string name="tab_remote_transpose_up" translation_description="Accessibility description of the button that transposes the tab on the TV up a half step">Transpose up</string>
     <string name="tab_remote_text_smaller" translation_description="Accessibility description of the button that makes the tab's text on the TV smaller">Smaller text</string>
     <string name="tab_remote_text_bigger" translation_description="Accessibility description of the button that makes the tab's text on the TV bigger">Bigger text</string>
+    <string name="tab_remote_smart_scroll" translation_description="Switch on the phone's remote while casting a tab to a TV. When on, the phone listens through its microphone to the chords being played and scrolls the tab, and the TV scrolls along with it. Smart Scroll is the feature's name, as in Advanced settings. Keep it short.">Smart Scroll</string>
     <string name="tab_remote_speed_label" translation_description="Label in front of the slider on the phone's remote that sets how fast the tab on the TV autoscrolls. Keep it short.">Speed</string>
     <string name="tab_remote_transpose_label" translation_description="Label on the phone's remote above how many half steps the tab on the TV is transposed, between the buttons that transpose it. Keep it short.">Transpose</string>
     <string name="tab_remote_text_size" translation_description="Label on the phone's remote between the buttons that make the tab's text on the TV smaller and bigger. Keep it short.">Text size</string>

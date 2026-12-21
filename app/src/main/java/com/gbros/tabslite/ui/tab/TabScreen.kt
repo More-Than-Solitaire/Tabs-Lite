@@ -144,7 +144,9 @@ import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.platform.EditionServices
 import com.gbros.tabslite.platform.ActivityUiHost
 import com.gbros.tabslite.utilities.findActivity
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -460,6 +462,9 @@ private fun TabDestination(
                 (source in KEEPS_REMOTE_EXPANDED && app.cast.remoteExpanded)
         )
     }
+    // while Smart Scroll follows chords on the phone, the TV follows the phone, so the remote's paging moves the phone
+    val remotePages = remember { MutableSharedFlow<Boolean>(extraBufferCapacity = 1) }
+    val phoneLeads by rememberUpdatedState(state.wantsMicrophone && remote?.scrollsWith(state.tab?.tabId) == true)
     val castConnecting = remote?.connecting == true
     LaunchedEffect(castConnecting) { if (castConnecting) remoteExpanded = true }
     LaunchedEffect(remoteExpanded, remote != null) { if (remote != null) app.cast.remoteExpanded = remoteExpanded }
@@ -537,7 +542,7 @@ private fun TabDestination(
             tvRemote = tvRemote,
             startAtContent = tvRemote != null && source == UsageMetrics.TabSource.REMOTE,
             castSync = remote?.let {
-                CastScrollSync(tv = it.tv, together = it.scrollsWith(state.tab?.tabId), onScrolledTo = viewModel::onCastScrolledTo)
+                CastScrollSync(tv = it.tv, together = it.scrollsWith(state.tab?.tabId), onScrolledTo = viewModel::onCastScrolledTo, pages = remotePages)
             },
             bottomClearance = if (remote != null) REMOTE_BAR_HEIGHT else 0.dp,
         )
@@ -550,7 +555,7 @@ private fun TabDestination(
                 TabRemoteActions(
                     onStop = viewModel::onCastStop,
                     onPlayPause = viewModel::onCastAutoscroll,
-                    onPage = viewModel::onCastScrollPage,
+                    onPage = { forward -> if (phoneLeads) remotePages.tryEmit(forward) else viewModel.onCastScrollPage(forward) },
                     onTranspose = viewModel::onCastTranspose,
                     onSimplify = viewModel::onCastSimplify,
                     onSimplifyLevel = viewModel::onCastSimplifyLevel,
@@ -558,6 +563,7 @@ private fun TabDestination(
                     onSpeed = viewModel::onCastAutoscrollSpeed,
                     onRetry = viewModel::onCastRetry,
                     onUseFlats = { viewModel.onUseFlatsToggled(it, UseFlatsToggleLocation.Remote) },
+                    onModeChange = viewModel::onCastAutoscrollModeChange,
                 )
             },
             expanded = remoteExpanded,
@@ -844,7 +850,7 @@ fun TabScreen(
     val lineHeightPx = with(LocalDensity.current) { state.fontSizeSp.sp.toPx() } * LINE_HEIGHT_FACTOR
     val coroutineScope = rememberCoroutineScope()
     if (tvRemote != null) TvRemoteEffects(tvRemote, scrollState, lineHeightPx, firstBlockItemIndex)
-    if (castSync != null) CastScrollSyncEffects(castSync, scrollState, firstBlockItemIndex, stickyHeaderItemIndex)
+    if (castSync != null) CastScrollSyncEffects(castSync, scrollState, firstBlockItemIndex, stickyHeaderItemIndex, phoneLeads = followingChords)
     OnKeyboardShortcut { event ->
         // handled at the root layout level rather than through Compose focus, so presses work
         // without the user tapping first and never activate whichever button has focus
@@ -1406,6 +1412,7 @@ fun TabScreen(
         position = followedChordPosition,
         onFollowPositionSet = onFollowPositionSet,
         onLastVisibleChanged = onFollowVisibleRangeChanged,
+        pages = castSync?.pages ?: emptyFlow(),
     )
 
     if (!state.autoscroll.paused && state.autoscroll.mode == AutoscrollMode.Timed && castSync == null) {

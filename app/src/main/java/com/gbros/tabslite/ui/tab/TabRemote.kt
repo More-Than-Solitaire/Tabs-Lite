@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -94,6 +95,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.audio.ChordFollowStatus
+import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.cast.CastTvMessage
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.playlist.Playlist
@@ -112,7 +115,7 @@ import kotlin.math.roundToInt
 class TabRemoteActions(
     /** Stop casting */
     val onStop: () -> Unit,
-    /** Start (if [running]) or pause autoscroll on the TV */
+    /** Start (if [running]) or pause autoscroll on the TV, or Smart Scroll on the phone, which the TV follows */
     val onPlayPause: (running: Boolean) -> Unit,
     /** Scroll the TV half a page forward or back */
     val onPage: (forward: Boolean) -> Unit,
@@ -130,6 +133,8 @@ class TabRemoteActions(
     val onRetry: () -> Unit,
     /** Simplify the TV's chords to this level, where the last level shows them as written */
     val onSimplifyLevel: (level: Int) -> Unit = {},
+    /** Pick timed autoscroll on the TV or Smart Scroll ([AutoscrollMode.FollowChords]) on the phone */
+    val onModeChange: (AutoscrollMode) -> Unit = {},
 )
 
 /** How much of the bottom of the tab the collapsed remote covers, above the navigation bar: its handle, bar and progress line */
@@ -278,7 +283,7 @@ fun TabRemoteSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    PlaybackControls(remote, actions)
+                    PlaybackControls(state, remote, actions)
                 }
                 Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
             }
@@ -324,7 +329,7 @@ private fun RemoteBar(
             EditionServices.CastButton()
             RemoteMenu(state, menu, title, tabId, onSharePrivateTab)
         } else {
-            val running = tv?.autoscroll == true
+            val running = state.castAutoscrollRunning
             IconButton(onClick = { actions.onPlayPause(!running) }, enabled = remote.ready) {
                 Icon(
                     imageVector = if (running) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -472,11 +477,15 @@ private fun RemoteStatus(state: TabUiState, remote: TabRemoteUiState, actions: T
     }
 }
 
-/** Autoscroll's speed, then paging and play/pause, at the bottom where the thumb is */
+/** Smart Scroll and autoscroll's speed, then paging and play/pause, at the bottom where the thumb is */
 @Composable
-private fun PlaybackControls(remote: TabRemoteUiState, actions: TabRemoteActions) {
+private fun PlaybackControls(state: TabUiState, remote: TabRemoteUiState, actions: TabRemoteActions) {
     val tv = remote.tv
-    tv?.autoscrollSpeed?.let { speed ->
+    val smartScroll = state.castFollowsChords
+    if (state.autoscroll.canFollowChords && remote.scrollsWith(state.tab?.tabId)) {
+        SmartScrollChip(state, smartScroll, actions)
+    }
+    tv?.autoscrollSpeed?.takeUnless { smartScroll }?.let { speed ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.tab_remote_speed_label), style = MaterialTheme.typography.labelLarge)
             RemoteSlider(
@@ -489,7 +498,7 @@ private fun PlaybackControls(remote: TabRemoteUiState, actions: TabRemoteActions
         }
     }
 
-    val running = tv?.autoscroll == true
+    val running = state.castAutoscrollRunning
     Row(
         horizontalArrangement = Arrangement.spacedBy(24.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -506,6 +515,35 @@ private fun PlaybackControls(remote: TabRemoteUiState, actions: TabRemoteActions
         }
         FilledTonalIconButton(onClick = { actions.onPage(true) }, modifier = Modifier.size(64.dp), enabled = remote.ready) {
             Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.tab_remote_page_down), Modifier.size(36.dp))
+        }
+    }
+}
+
+/**
+ * Turns Smart Scroll on or off: the phone listens and follows the chords, and the TV follows the phone. While it
+ * runs it says whether it's found the player's place.
+ */
+@Composable
+private fun SmartScrollChip(state: TabUiState, on: Boolean, actions: TabRemoteActions) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FilterChip(
+            selected = on,
+            onClick = { actions.onModeChange(if (on) AutoscrollMode.Timed else AutoscrollMode.FollowChords) },
+            label = { Text(stringResource(R.string.tab_remote_smart_scroll)) },
+            leadingIcon = { Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
+        )
+        if (on && !state.autoscroll.paused) {
+            Text(
+                text = stringResource(
+                    when (state.autoscroll.followStatus) {
+                        ChordFollowStatus.Following -> R.string.chord_follow_status_following
+                        ChordFollowStatus.Lost -> R.string.chord_follow_status_lost
+                        else -> R.string.chord_follow_status_listening
+                    },
+                ),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

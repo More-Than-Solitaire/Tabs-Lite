@@ -17,8 +17,10 @@ import androidx.compose.runtime.snapshotFlow
 import com.gbros.tabslite.data.chord.ChordEvent
 import com.gbros.tabslite.data.chord.ChordSequence
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -42,6 +44,9 @@ private const val MANUAL_SCROLL_SETTLE_MS = 700L
 /** How long to wait for the chord being played to be laid out before giving up on this move */
 private const val POSITION_TIMEOUT_MS = 500L
 
+/** How much of the screen a page from a remote's buttons moves, as the TV's paging does */
+private const val PAGE_FRACTION = 0.45f
+
 /** Where the chord being played is on screen, reported by its [ChordButton] */
 class FollowedChordPosition {
     /** The window y of the top of the list */
@@ -54,7 +59,8 @@ class FollowedChordPosition {
 /**
  * While [following], scrolls so [currentChord] stays on a reading line near the top; when following starts or the
  * user stops scrolling by hand, calls [onFollowPositionSet] with the index in [sequence] of the chord on that line,
- * and calls [onLastVisibleChanged] with the last chord wholly on screen (null if none) whenever it changes.
+ * and calls [onLastVisibleChanged] with the last chord wholly on screen (null if none) whenever it changes. Each of
+ * [pages] (true for down, from a cast remote's buttons) moves a page, which it then follows from as from a scroll by hand.
  */
 @Composable
 fun FollowChordsScroll(
@@ -67,6 +73,7 @@ fun FollowChordsScroll(
     position: FollowedChordPosition,
     onFollowPositionSet: (eventIndex: Int) -> Unit,
     onLastVisibleChanged: (eventIndex: Int?) -> Unit = {},
+    pages: Flow<Boolean> = emptyFlow(),
 ) {
     var userScrolling by remember { mutableStateOf(false) }
     val currentSequence by rememberUpdatedState(sequence)
@@ -144,6 +151,21 @@ fun FollowChordsScroll(
                     userScrolling = false
                     readingChordAtStart = null
                 }
+            }
+        }
+    }
+
+    LaunchedEffect(following, pages) {
+        if (!following) return@LaunchedEffect
+        pages.collect { forward ->
+            userScrolling = true
+            try {
+                val layout = scrollState.layoutInfo
+                val page = (layout.viewportEndOffset - layout.viewportStartOffset) * PAGE_FRACTION
+                scrollState.animateScrollBy(if (forward) page else -page, tween(durationMillis = SCROLL_MS, easing = FastOutSlowInEasing))
+                chordAtReadingLine()?.let(currentOnFollowPositionSet)
+            } finally {
+                userScrolling = false
             }
         }
     }
