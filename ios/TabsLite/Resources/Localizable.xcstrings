@@ -5807,6 +5807,42 @@
         }
       }
     },
+    "pinned_chords_height_description": {
+      "comment": "Accessibility label of the handle under the chord diagrams pinned above a tab in portrait. Dragging it makes them more or fewer rows tall.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Height of the pinned chords"
+          }
+        }
+      }
+    },
+    "pinned_chords_height_value": {
+      "comment": "Accessibility value of the handle that sets how many rows of chord diagrams the chords pinned above a tab take",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld row"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld rows"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "pinned_chords_width_description": {
       "comment": "Accessibility label of the handle on the edge of the chord diagrams pinned beside a tab in landscape. Dragging it makes them more or fewer chords wide.",
       "extractionState": "manual",

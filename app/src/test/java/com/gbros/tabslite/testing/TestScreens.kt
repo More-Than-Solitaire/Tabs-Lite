@@ -651,6 +651,9 @@ class TestTabScreen internal constructor(
     /** Make the pinned chords [columns] chords wide in landscape */
     fun makePinnedChordsWide(columns: Int) = viewModel.onPinnedChordColumnsChange(columns)
 
+    /** Make the pinned chords [rows] rows tall in portrait */
+    fun makePinnedChordsTall(rows: Int) = viewModel.onPinnedChordRowsChange(rows)
+
     /**
      * Tap the pin button, with the screen in [landscape] or portrait
      */

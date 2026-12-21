@@ -70,4 +70,30 @@ class TabPageLayoutTest {
         assertEquals(0, drag(-500f))
         assertEquals(4, drag(500f))
     }
+
+    @Test
+    fun portraitChordsCanBeAsTallAsFits() {
+        // three 128dp rows with 8dp gaps need 400dp
+        assertEquals(3, TabPageLayout.tallestPinnedChords(availableHeight = 400f, rowHeight = 128f, gap = 8f, chordCount = 10))
+        assertEquals(2, TabPageLayout.tallestPinnedChords(availableHeight = 399f, rowHeight = 128f, gap = 8f, chordCount = 10))
+        assertEquals(2, TabPageLayout.tallestPinnedChords(availableHeight = 1000f, rowHeight = 128f, gap = 8f, chordCount = 2))
+        assertEquals(1, TabPageLayout.tallestPinnedChords(availableHeight = 50f, rowHeight = 128f, gap = 8f, chordCount = 10))
+    }
+
+    @Test
+    fun portraitRowsShareTheChordsOut() {
+        assertEquals(10, TabPageLayout.pinnedChordsPerRow(rows = 1, chordCount = 10))
+        assertEquals(5, TabPageLayout.pinnedChordsPerRow(rows = 2, chordCount = 10))
+        assertEquals(4, TabPageLayout.pinnedChordsPerRow(rows = 3, chordCount = 10))
+        assertEquals(1, TabPageLayout.pinnedChordsPerRow(rows = 3, chordCount = 0))
+    }
+
+    @Test
+    fun draggingPortraitChordsSnapsToWholeRowsAndShut() {
+        fun drag(distance: Float) = TabPageLayout.draggedPinnedChordRows(startRows = 1, distance = distance, rowHeight = 100f, tallest = 3)
+        assertEquals(1, drag(40f))
+        assertEquals(2, drag(60f))
+        assertEquals(0, drag(-60f))
+        assertEquals(3, drag(500f))
+    }
 }
