@@ -15,21 +15,24 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Tests of [BridgedTabsBackend] over fake Firestore and functions bridges */
 class BridgedTabsBackendTest {
     /** The fake Firestore under [backend] */
     private val firestore = FakeFirestoreBridge()
-    /** A functions bridge that records each call's name and data and answers every call with the same rating */
+    /** A functions bridge that records each call's name and data and answers every call with [functionsResult] */
     private val functions = object : FunctionsBridge {
         val calls = mutableListOf<Pair<String, Map<String, Any?>?>>()
 
         override fun call(name: String, data: Map<String, Any?>?, callback: FunctionsCallback) {
             calls += name to data
-            callback.onResult(mapOf("rating" to 4.5, "votes" to 2L, "stars" to 5L))
+            callback.onResult(functionsResult)
         }
     }
+    /** What every call to [functions] answers: a rating */
+    private var functionsResult: Map<String, Any?> = mapOf("rating" to 4.5, "votes" to 2L, "stars" to 5L)
     /** The signed-in user's ID [backend] sees, null when signed out */
     private var uid: String? = null
     /** The [BridgedTabsBackend] under test */
@@ -213,6 +216,18 @@ class BridgedTabsBackendTest {
         assertEquals("rateTab" to mapOf<String, Any?>("tabId" to "t1", "stars" to 5), functions.calls.single())
         assertEquals(4.5, result.rating)
         assertEquals(2, result.votes)
+        // a server older than the review prompt doesn't answer askForReview
+        assertFalse(result.askForReview)
+    }
+
+    @Test
+    fun ratingSaysWhenTheAppCanAskForAReviewAndPassesOnTheAnswer() = runTest {
+        functionsResult = functionsResult + ("askForReview" to true)
+
+        val result = backend.rateTab("t1", 5, canAskForReview = true)
+
+        assertEquals(mapOf<String, Any?>("tabId" to "t1", "stars" to 5, "canAskForReview" to true), functions.calls.single().second)
+        assertTrue(result.askForReview)
     }
 
     @Test

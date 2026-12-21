@@ -151,6 +151,7 @@ dependencies {
     "fullImplementation"(libs.androidx.credentials.play.services.auth)
     "fullImplementation"(libs.google.identity.googleid)
     "fullImplementation"(libs.android.billing.ktx)
+    "fullImplementation"(libs.google.play.review)
     "fullImplementation"(libs.google.play.services.cast.framework)
     "fullImplementation"(libs.google.play.services.cast.tv)
     "fullImplementation"(libs.androidx.mediarouter)

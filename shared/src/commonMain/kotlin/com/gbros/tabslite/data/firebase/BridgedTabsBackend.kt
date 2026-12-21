@@ -416,13 +416,16 @@ class BridgedTabsBackend internal constructor(
         return FetchedDocuments.tabsWithContent(documents, what, TAG)
     }
 
-    override suspend fun rateTab(tabId: String, stars: Int): RatingResult {
-        val data = functions.call("rateTab", mapOf("tabId" to tabId, "stars" to stars)) as? Map<*, *>
+    override suspend fun rateTab(tabId: String, stars: Int, canAskForReview: Boolean): RatingResult {
+        val request = mapOf("tabId" to tabId, "stars" to stars) + if (canAskForReview) mapOf("canAskForReview" to true) else emptyMap()
+        val data = functions.call("rateTab", request) as? Map<*, *>
             ?: throw IllegalStateException("rateTab returned no data")
         return RatingResult(
             rating = (data["rating"] as Number).toDouble(),
             votes = (data["votes"] as Number).toInt(),
             stars = (data["stars"] as Number).toInt(),
+            // missing from servers older than the review prompt
+            askForReview = data["askForReview"] == true,
         )
     }
 

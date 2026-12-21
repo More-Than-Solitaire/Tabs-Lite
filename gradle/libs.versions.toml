@@ -7,6 +7,7 @@ adaptive = "1.3.0"
 agp = "9.5.3"
 appcompat = "1.8.0"
 billing = "9.2.1"
+playReview = "2.0.2"
 castFramework = "23.0.0"
 castTv = "21.1.1"
 mediarouter = "1.9.0"
@@ -80,6 +81,7 @@ androidx-credentials = { group = "androidx.credentials", name = "credentials", v
 androidx-credentials-play-services-auth = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
 google-identity-googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleId" }
 android-billing-ktx = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "billing" }
+google-play-review = { group = "com.google.android.play", name = "review", version.ref = "playReview" }
 google-play-services-cast-framework = { group = "com.google.android.gms", name = "play-services-cast-framework", version.ref = "castFramework" }
 google-play-services-cast-tv = { group = "com.google.android.gms", name = "play-services-cast-tv", version.ref = "castTv" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }

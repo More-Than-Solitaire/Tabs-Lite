@@ -623,6 +623,9 @@ class TestTabScreen internal constructor(
      */
     fun rate(stars: Int) = viewModel.onRate(stars)
 
+    /** Show the store's review sheet the state asked for, as the screen does */
+    fun showReviewSheet() = viewModel.onReviewAsked()
+
     /**
      * Write [text] in the note dialog and tap Save (an empty note deletes it)
      */

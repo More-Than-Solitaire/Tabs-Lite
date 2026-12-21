@@ -172,9 +172,9 @@ class TabRepository(
         dataAccess.upsertAll(backend.fetchTabsBySongName(songName, allowPending))
     }
 
-    /** [stars] is 1-5; it replaces the user's earlier rating of the tab */
-    suspend fun rateTab(tab: Tab, stars: Int): RatingResult {
-        val result = backend.rateTab(tab.tabId, stars)
+    /** [stars] is 1-5; it replaces the user's earlier rating of the tab. See [TabsBackend.rateTab] for [canAskForReview]. */
+    suspend fun rateTab(tab: Tab, stars: Int, canAskForReview: Boolean = false): RatingResult {
+        val result = backend.rateTab(tab.tabId, stars, canAskForReview)
         dataAccess.upsert(tab.copy(rating = result.rating, votes = result.votes))
         return result
     }

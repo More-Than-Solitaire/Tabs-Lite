@@ -571,6 +571,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 openedFrom = from,
                 cast = cast,
                 savedState = savedState,
+                // as on a phone with the Play edition, whose review sheet the foss edition doesn't have
+                canAskForReview = edition == Edition.FULL,
             )
         )
         return TestTabScreen(viewModel, documents).also {

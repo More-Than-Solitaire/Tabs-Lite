@@ -21,6 +21,8 @@ data class RatingResult(
     val votes: Int,
     /** The stars saved for the user */
     val stars: Int,
+    /** Whether to show the store's review sheet now: true at most once per account, and never unless asked for */
+    val askForReview: Boolean = false,
 )
 
 /** The statuses the author of a tab can move it between */
@@ -106,8 +108,11 @@ interface TabsBackend {
     /** Creates an artist named [artistName], waiting for review, and returns its ID */
     suspend fun createArtist(artistName: String): String
 
-    /** [stars] is 1-5; replaces the user's earlier rating of the tab if they have one. */
-    suspend fun rateTab(tabId: String, stars: Int): RatingResult
+    /**
+     * [stars] is 1-5; replaces the user's earlier rating of the tab if they have one. [canAskForReview] says the app can show
+     * the store's review sheet, so a first 5-star rating uses up the account's one prompt ([RatingResult.askForReview]).
+     */
+    suspend fun rateTab(tabId: String, stars: Int, canAskForReview: Boolean = false): RatingResult
 
     /** Null if they haven't rated it or nobody is signed in */
     suspend fun fetchMyRating(tabId: String): Int?
