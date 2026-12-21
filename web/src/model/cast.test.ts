@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   CastScrollFollower,
   contentPositionAt,
+  decodeCommand,
+  type CastCommand,
   decodeTvMessage,
+  EMPTY_TV_STATE,
+  encodeTvMessage,
   encodeCommand,
   fitsInMessage,
   tvAutoscrollSpeed,
@@ -134,5 +138,50 @@ describe('following the TV', () => {
     follower.onUserScrolled(5, 0);
     follower.onTvPosition(1, 2000, false);
     expect(follower.target(2000)).toBe(1);
+  });
+});
+
+describe('the TV side of the messages', () => {
+  it('reads the commands the website and the app send', () => {
+    const commands: CastCommand[] = [
+      { type: 'OpenTab', tabId: '7', transpose: 2, simplify: true, simplifyLevel: 1, useFlats: false, session: 's' },
+      { type: 'Transpose', steps: 3 },
+      { type: 'Simplify', enabled: true, level: 2, customization: '{}' },
+      { type: 'UseFlats', enabled: true },
+      { type: 'Autoscroll', running: true, speed: 0.5 },
+      { type: 'SeekTo', percent: 0.5, position: 4.25 },
+      { type: 'ScrollBy', pages: -1 },
+      { type: 'Zoom', fontSizeSp: 20 },
+      { type: 'PinChords', chords: ['C'] },
+      { type: 'Stop' },
+      { type: 'ContentFallback', tabId: '7', markup: '[ch]C[/ch]', songName: 'S', artistName: 'A', tabType: 'Chords', tabInstrument: '', capo: 2 },
+    ];
+    for (const command of commands) expect(decodeCommand(encodeCommand(command))).toEqual(command);
+  });
+
+  it("reads the app's Kotlin defaults, and ignores fields it doesn't know", () => {
+    const text = '{"v":1,"message":{"type":"com.gbros.tabslite.data.cast.CastCommand.OpenTab","tabId":"7","transpose":0,"instrument":null,"mode":"x"}}';
+    expect(decodeCommand(text)).toEqual({ type: 'OpenTab', tabId: '7', transpose: 0 });
+  });
+
+  it('treats a command missing a field it needs as not ours, as the app does', () => {
+    expect(decodeCommand('{"v":1,"message":{"type":"com.gbros.tabslite.data.cast.CastCommand.Transpose"}}')).toBeNull();
+    expect(decodeCommand('{"v":1,"message":{"type":"com.gbros.tabslite.data.cast.CastCommand.OpenTab"}}')).toBeNull();
+  });
+
+  it('ignores commands from a newer app, and text that is not ours', () => {
+    expect(decodeCommand('{"v":2,"message":{"type":"com.gbros.tabslite.data.cast.CastCommand.Stop"}}')).toEqual({ type: 'unknown' });
+    expect(decodeCommand('{"v":1,"message":{"type":"com.gbros.tabslite.data.cast.CastCommand.Levitate"}}')).toEqual({ type: 'unknown' });
+    expect(decodeCommand('not json')).toBeNull();
+  });
+
+  it('writes the TV messages as the Android TV app does, with every field', () => {
+    expect(JSON.parse(encodeTvMessage({ type: 'NeedsContent', tabId: '9' }))).toEqual({
+      v: 1,
+      message: { type: 'com.gbros.tabslite.data.cast.CastTvMessage.NeedsContent', tabId: '9' },
+    });
+    const state = { ...EMPTY_TV_STATE, tabId: '7', title: 'Song', progress: 0.5, position: 3.25 };
+    expect(JSON.parse(encodeTvMessage({ type: 'State', state })).message).toEqual({ type: 'com.gbros.tabslite.data.cast.CastTvMessage.State', ...state });
+    expect(decodeTvMessage(encodeTvMessage({ type: 'State', state }))).toEqual({ type: 'State', state });
   });
 });

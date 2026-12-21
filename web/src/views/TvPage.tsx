@@ -93,6 +93,9 @@ export function TvPage({ linkCode }: { linkCode: string }) {
           </button>
         </form>
       )}
+      <p class="tv-cast-link">
+        TV without the Tabs Lite app? Open <a href="/tv/cast">tabslite.com/tv/cast</a> in its browser to cast to it from the Android app.
+      </p>
     </section>
   );
 }
