@@ -11,6 +11,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import com.gbros.tabslite.data.cast.CastTvMessage
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlin.math.abs
@@ -24,18 +26,22 @@ data class CastScrollSync(
     val together: Boolean,
     /** The user scrolled the phone's tab to the content position ([contentPosition]), [percent] (0..1) of the way through */
     val onScrolledTo: (position: Float, percent: Float) -> Unit,
+    /** The remote's page buttons (true for down) while Smart Scroll leads on the phone, which then pages itself */
+    val pages: Flow<Boolean> = emptyFlow(),
 )
 
 /** How long the phone takes to close most of the gap to where the TV is, in milliseconds: quick, but smooth between the TV's updates */
 private const val FOLLOW_TIME_CONSTANT_MS = 80f
 
 /**
- * Scrolls [scrollState] along with the TV, and moves the TV to wherever the user scrolls it. Content blocks start at
- * the item [firstBlockItemIndex]; [coveredIndex] is the pinned chords' item, which covers the top of the tab once stuck.
+ * Scrolls [scrollState] along with the TV, and moves the TV to wherever the user scrolls it, or while [phoneLeads]
+ * (Smart Scroll following chords on the phone) only the latter. Content blocks start at the item [firstBlockItemIndex];
+ * [coveredIndex] is the pinned chords' item, which covers the top of the tab once stuck.
  */
 @Composable
-internal fun CastScrollSyncEffects(sync: CastScrollSync, scrollState: LazyListState, firstBlockItemIndex: Int, coveredIndex: Int?) {
+internal fun CastScrollSyncEffects(sync: CastScrollSync, scrollState: LazyListState, firstBlockItemIndex: Int, coveredIndex: Int?, phoneLeads: Boolean = false) {
     val latest by rememberUpdatedState(sync)
+    val leads by rememberUpdatedState(phoneLeads)
     val firstBlock by rememberUpdatedState(firstBlockItemIndex)
     val covered by rememberUpdatedState(coveredIndex)
     val follower = remember { CastScrollFollower() }
@@ -85,7 +91,9 @@ internal fun CastScrollSyncEffects(sync: CastScrollSync, scrollState: LazyListSt
                 lastTv = tv
                 tv?.position?.let { follower.onTvPosition(it, nowMs, tv.autoscroll) }
             }
-            val target = follower.target(nowMs)
+            // the TV's states only echo where the phone was a moment ago, and following them would pull it back
+            val leading = leads
+            val target = if (leading) null else follower.target(nowMs)
             if (target != null && position != null) {
                 val delta = scrollDeltaToPosition(target, items, line, firstBlock, covered)
                 if (delta == null) {
@@ -99,8 +107,8 @@ internal fun CastScrollSyncEffects(sync: CastScrollSync, scrollState: LazyListSt
                 }
             }
             // nothing to do until the TV moves or the user scrolls; asking for frames meanwhile would keep the display busy
-            if (tv?.autoscroll != true || follower.leading) {
-                snapshotFlow { scrollState.isScrollInProgress || latest.tv !== tv || !latest.together }.first { it }
+            if (tv?.autoscroll != true || follower.leading || leading) {
+                snapshotFlow { scrollState.isScrollInProgress || latest.tv !== tv || !latest.together || leads != leading }.first { it }
             }
         }
     }
