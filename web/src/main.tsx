@@ -37,6 +37,8 @@ import { TvPage } from './views/TvPage';
 import { AppBanner } from './views/components/AppBanner';
 import { ErrorBoundary } from './views/components/ErrorBoundary';
 import { OfflineBanner } from './views/components/OfflineBanner';
+import { CastBar } from './views/components/Cast';
+import { startCast } from './data/cast';
 import { PLAY_STORE_URL } from './views/links';
 import { createUrl, inviteParam, parsePlaylistContext, searchKinds, transposeParam } from './views/routes';
 
@@ -274,6 +276,7 @@ function Root() {
       <AppBanner />
       <OfflineBanner />
       <Header path={url.pathname} />
+      <CastBar />
       <main>
         <ErrorBoundary key={url.pathname}>
           <App url={url} />
@@ -287,6 +290,8 @@ function Root() {
 initSentry();
 // whether someone is signed in and has Pro, never who they are
 subscribeAccount((account) => setReportTags({ signed_in: String(account.user != null), pro: String(account.isPlus) }));
+// casting is Pro, so only Pro accounts load Google's Cast SDK
+subscribeAccount((account) => account.isPlus && startCast());
 applyTheme();
 initAccount();
 startSharing();

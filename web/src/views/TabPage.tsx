@@ -1,4 +1,4 @@
-import type { RefObject } from 'preact';
+import type { ComponentChildren, RefObject } from 'preact';
 import { typeOf } from '../model/versions';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
@@ -42,7 +42,11 @@ import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
 import { DEFAULT_FONT_SIZE, loadTabSettings, saveTabSettings, usePreferences, type Preferences, type SortBy, type TabSettings } from '../store/settings';
-import { chordChoice } from '../model/chordInstruments';
+import { chordChoice, FIRESTORE_IDS, isStringInstrument } from '../model/chordInstruments';
+import { sendToTv } from '../data/cast';
+import { tvAutoscrollSpeed } from '../model/cast';
+import { canOfferCast, CastButton, CastProblemMessage } from './components/Cast';
+import { useCastScrollSync, useTabCast } from './components/useTabCast';
 import { ChordDialog } from './components/ChordDialog';
 import { ChordStrip } from './components/ChordStrip';
 import { TabContentBlocks } from './components/TabContentBlocks';
@@ -181,6 +185,10 @@ const MIN_FONT = 10;
 const MAX_FONT = 28;
 const MIN_SPEED = 1;
 const MAX_SPEED = 10;
+/** How much bigger or smaller each A+ or A− makes the TV's text while casting, as the app's remote does */
+const TV_ZOOM_STEP = 1.1;
+/** The level the TV starts simplifying at when it's turned on there, as in the app */
+const SIMPLIFY_START_LEVEL = 1;
 
 /** Autoscroll speed slider value → pixels per second (gentle at the low end). */
 const pixelsPerSecond = (speed: number) => 4 * 1.4 ** speed;
@@ -213,7 +221,6 @@ function TabView({
   const [openChord, setOpenChord] = useState<string | null>(null);
   const [scrolling, setScrolling] = useState(false);
   const [simplifying, setSimplifying] = useState(false);
-  const toggleScrolling = () => setScrolling((s) => !s);
 
   // Functional updates so quick repeated clicks build on each other instead of on a stale render.
   const updateSettings = (change: (current: TabSettings) => Partial<TabSettings>) =>
@@ -260,7 +267,34 @@ function TabView({
   const pinned = landscape ? prefs.pinChordsLandscape : prefs.pinChords;
   const railWidth = pinned && hasChords ? chordRailWidth(viewport.width, viewport.height) : 0;
   const toolbar = useRef<HTMLDivElement>(null);
+  const article = useRef<HTMLElement>(null);
   const stickyHeight = useHeight(toolbar);
+
+  // Casting is a Pro feature, like in the app. While the TV shows the tab, the toolbar drives the TV and the page follows it.
+  const choice = chordChoice(prefs, isPlus);
+  const { cast, together, problem: castProblem, retry: retryCast } = useTabCast(tab, {
+    transpose,
+    useFlats: prefs.useFlats,
+    simplifyLevel: simplify ? prefs.simplifyLevel : null,
+    startLevel: SIMPLIFY_START_LEVEL,
+    customization: prefs.simplifyCustom && isPlus ? JSON.stringify(prefs.chordCustomization) : undefined,
+    instrument: isStringInstrument(choice.instrument) ? FIRESTORE_IDS[choice.instrument] : undefined,
+    tuning: choice.tuning?.notes,
+  });
+  const casting = cast.status.kind === 'connecting' || cast.status.kind === 'connected';
+  useCastScrollSync(together, article, toolbar);
+  // the TV autoscrolls, and the page follows it
+  useEffect(() => {
+    if (casting) setScrolling(false);
+  }, [casting]);
+  const tvAutoscroll = together && cast.tv?.autoscroll === true;
+  const setAutoscroll = (on: boolean) => (together ? sendToTv({ type: 'Autoscroll', running: on }) : setScrolling(on));
+  const toggleScrolling = () => (together ? sendToTv({ type: 'Autoscroll', running: !tvAutoscroll }) : setScrolling((s) => !s));
+  const onFontSizeChange = (delta: number) => {
+    const tvSize = cast.tv?.fontSizeSp ?? 0;
+    if (together && tvSize > 0) sendToTv({ type: 'Zoom', fontSizeSp: tvSize * TV_ZOOM_STEP ** delta });
+    else changeFontSize(delta);
+  };
 
   useAutoscroll(scrolling, pixelsPerSecond(settings.scrollSpeed), () => setScrolling(false));
   // Page turner and foot pedal support is a Pro feature, like in the app.
@@ -268,8 +302,8 @@ function TabView({
   // Moving through the playlist from the keyboard goes with the page turner as a Pro feature; the links are for everyone.
   const playlistShortcut = (step: number) => (isPlus && playlist && order && context && position >= 0 ? playlistEntryUrl(playlist, context.playlistId, order, position + step) : null);
   useTabShortcuts({
-    textBigger: () => changeFontSize(1),
-    textSmaller: () => changeFontSize(-1),
+    textBigger: () => onFontSizeChange(1),
+    textSmaller: () => onFontSizeChange(-1),
     transposeUp: () => setTranspose((t) => t + 1),
     transposeDown: () => setTranspose((t) => t - 1),
     toggleAutoscroll: toggleScrolling,
@@ -279,7 +313,7 @@ function TabView({
 
   const chordStrip = {
     chords: parsed.chords,
-    choice: chordChoice(prefs, isPlus),
+    choice,
     useFlats: prefs.useFlats,
     notation: prefs.chordNotation,
     pinned,
@@ -292,13 +326,13 @@ function TabView({
   const content = (
     <>
       <TabNote tabId={tab.id} />
-      <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} notation={prefs.chordNotation} fontSize={fontSize} />
+      <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} notation={prefs.chordNotation} fontSize={fontSize} class="cast-content" />
     </>
   );
 
   return (
     // `data-tablet` is for the stylesheet, so it follows the same rule as the text size and the rail's width
-    <article data-tablet={isTablet(viewport.width, viewport.height) ? '' : undefined}>
+    <article ref={article} data-tablet={isTablet(viewport.width, viewport.height) ? '' : undefined}>
       <TabHeader tab={tab} uid={uid} isPlus={isPlus} />
       <TabActions tab={tab} uid={uid} transpose={transpose} onTabChange={onTabChange} />
 
@@ -319,13 +353,19 @@ function TabView({
           useFlats={prefs.useFlats}
           onUseFlatsChange={(useFlats) => updatePrefs({ useFlats })}
           fontSize={fontSize}
-          onFontSizeChange={changeFontSize}
-          scrolling={scrolling}
-          onScrollingChange={setScrolling}
+          fontSizeFree={together}
+          onFontSizeChange={onFontSizeChange}
+          scrolling={together ? tvAutoscroll : scrolling}
+          onScrollingChange={setAutoscroll}
           scrollSpeed={settings.scrollSpeed}
-          onScrollSpeedChange={(scrollSpeed) => updateSettings(() => ({ scrollSpeed }))}
+          onScrollSpeedChange={(scrollSpeed) => {
+            updateSettings(() => ({ scrollSpeed }));
+            if (together) sendToTv({ type: 'Autoscroll', speed: tvAutoscrollSpeed(scrollSpeed, MIN_SPEED, MAX_SPEED) });
+          }}
+          castButton={isPlus && canOfferCast(cast) ? <CastButton cast={cast} /> : null}
         />
       </div>
+      {isPlus && <CastProblemMessage cast={cast} problem={castProblem} onRetry={retryCast} />}
 
       {railWidth > 0 ? (
         <div class="tab-body">
@@ -539,7 +579,7 @@ function TabActions({
   );
 }
 
-/** The sticky row of controls over the tab: transpose, simplify, flats, text size, autoscroll and print. */
+/** The sticky row of controls over the tab: transpose, simplify, flats, text size, autoscroll, Cast and print. */
 function TabToolbar({
   toolbarRef,
   transpose,
@@ -550,11 +590,13 @@ function TabToolbar({
   useFlats,
   onUseFlatsChange,
   fontSize,
+  fontSizeFree,
   onFontSizeChange,
   scrolling,
   onScrollingChange,
   scrollSpeed,
   onScrollSpeedChange,
+  castButton,
 }: {
   toolbarRef: RefObject<HTMLDivElement | null>;
   transpose: number;
@@ -566,12 +608,16 @@ function TabToolbar({
   useFlats: boolean;
   onUseFlatsChange: (useFlats: boolean) => void;
   fontSize: number;
+  /** Whether A− and A+ stay enabled whatever `fontSize` is: they size the TV's text while casting */
+  fontSizeFree: boolean;
   /** Called with +1 or -1 */
   onFontSizeChange: (delta: number) => void;
   scrolling: boolean;
   onScrollingChange: (scrolling: boolean) => void;
   scrollSpeed: number;
   onScrollSpeedChange: (speed: number) => void;
+  /** The Cast button, or null where casting isn't offered */
+  castButton: ComponentChildren;
 }) {
   return (
     <div ref={toolbarRef} class="toolbar" role="toolbar" aria-label="Tab controls">
@@ -596,10 +642,10 @@ function TabToolbar({
         {useFlats ? '♭' : '♯'}
       </button>
       <div class="group" role="group" aria-label="Text size">
-        <button type="button" aria-label="Smaller text" disabled={fontSize <= MIN_FONT} onClick={() => onFontSizeChange(-1)}>
+        <button type="button" aria-label="Smaller text" disabled={!fontSizeFree && fontSize <= MIN_FONT} onClick={() => onFontSizeChange(-1)}>
           A−
         </button>
-        <button type="button" aria-label="Larger text" disabled={fontSize >= MAX_FONT} onClick={() => onFontSizeChange(1)}>
+        <button type="button" aria-label="Larger text" disabled={!fontSizeFree && fontSize >= MAX_FONT} onClick={() => onFontSizeChange(1)}>
           A+
         </button>
       </div>
@@ -616,6 +662,7 @@ function TabToolbar({
           onInput={(e) => onScrollSpeedChange(Number(e.currentTarget.value))}
         />
       </div>
+      {castButton}
       <button type="button" class="print" onClick={() => window.print()}>
         Print
       </button>
