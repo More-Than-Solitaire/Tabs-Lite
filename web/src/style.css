@@ -1372,9 +1372,12 @@ button[aria-pressed='true'] {
   color: var(--chord);
 }
 
+/* A tuning's name can be wider than a phone in some fonts, so the picker may be narrower than its selects */
 .chord-instrument-picker {
   display: flex;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 0.5rem;
 }
