@@ -214,6 +214,9 @@ class PlaylistRepository(
         return added
     }
 
+    /** The ID of the playlist's last entry, the one [addToPlaylist] just added; null if it's empty or doesn't exist */
+    suspend fun lastEntryId(playlistId: Int): Int? = dataAccess.getLastEntryInPlaylist(playlistId)?.entryId
+
     /** Whether [tab] can go in the playlist: private tabs can't go in a playlist shared with a link */
     suspend fun canAdd(playlistId: Int, tab: Tab): Boolean = !tab.isPrivate || !isLinkShared(playlistId)
 

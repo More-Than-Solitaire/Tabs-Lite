@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -182,6 +183,22 @@ class CastRepositoryTest {
         transport.tvDisconnects()
         advanceUntilIdle()
         assertNull(cast.requestedTabId)
+    }
+
+    @Test
+    fun theRemoteStaysPulledUpThroughAReconnectButNotIntoTheNextSession() = runTest {
+        val cast = repository()
+        cast.connect("tv-1")
+        advanceUntilIdle()
+        cast.remoteExpanded = true
+        transport.linkDrops()
+        advanceUntilIdle()
+        transport.linkReturns()
+        advanceUntilIdle()
+        assertTrue(cast.remoteExpanded)
+        transport.tvDisconnects()
+        advanceUntilIdle()
+        assertFalse(cast.remoteExpanded)
     }
 
     @Test
