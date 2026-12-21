@@ -26,6 +26,8 @@ object UsageMetrics {
         PLAYLIST("playlist"),
         /** the next or previous tab in a playlist, from the tab screen */
         PLAYLIST_NAVIGATION("playlist_navigation"),
+        /** the same tab again, as the entry it was just added to a playlist as; not counted as another `tab.opened` */
+        ADDED_TO_PLAYLIST("added_to_playlist"),
         SHARED_PLAYLIST("shared_playlist"),
         /** another version of the same song, from the tab screen's version picker */
         VERSION("version"),

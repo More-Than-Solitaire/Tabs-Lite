@@ -50,7 +50,7 @@ Engagement:
 - `library.playlist.tabs` (distribution, monthly): one per playlist, with `kind` and `has_description`.
 - `screen.viewed` (count): a screen was shown, by `screen` (Android route names like `SearchRoute`; website route names like `/tab/:id`).
 - `home.page.viewed` (count): Android home screen page (`favorites`, `popular`, `playlists`).
-- `tab.opened` (count): once per tab screen, with `source`, `cached`, `in_favorites`, `in_playlist`, `in_library`, `outcome`, and `tab_type` on Android.
+- `tab.opened` (count): once per tab screen (not the screen a tab switches to once it's added to a playlist, whose `tab.session.seconds` has `source:added_to_playlist`), with `source`, `cached`, `in_favorites`, `in_playlist`, `in_library`, `outcome`, and `tab_type` on Android.
 - `tab.session.seconds` (distribution, Android): how long a tab that loaded was open, with the `tab.opened` attributes and `autoscroll_used`, `zoom_changed`, `transposed`, `can_rate`, `rated`.
 - `tab.rating.stars` (distribution): a rating, with `change`, `previous_stars`, `tab_votes`, `outcome`, and `seconds_viewed` and `source` on Android.
 - `search.submitted` (count, `via`), `search.performed` (count, `kind`), `search.tab_suggestion.opened` (count, Android, `in_playlist`, `in_favorites`).

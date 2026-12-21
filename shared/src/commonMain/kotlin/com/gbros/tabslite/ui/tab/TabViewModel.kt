@@ -420,6 +420,8 @@ data class TabUiState(
     val userMessage: UserMessage? = null,
     /** Whether to show the store's review sheet, after the account's first 5-star rating; cleared with [TabViewModel.onReviewAsked] */
     val askForReview: Boolean = false,
+    /** The playlist entry to show this tab as, once it was added to a playlist; cleared with [TabViewModel.onPlaylistEntryOpened] */
+    val openPlaylistEntry: Int? = null,
 
     /**
      * This TV shows a copy of the tab that the phone sent, because it can't load the tab itself. It
@@ -535,6 +537,8 @@ class TabViewModel(
         val userMessage: UserMessage? = null,
         /** Whether to show the store's review sheet, until the screen has */
         val askForReview: Boolean = false,
+        /** The playlist entry to show this tab as, until the screen has */
+        val openPlaylistEntry: Int? = null,
 
         /** Falls back to timed autoscroll until the user picks chord following again */
         val microphoneUnavailable: Boolean = false,
@@ -1024,6 +1028,7 @@ class TabViewModel(
             calibration = screen.calibration,
             userMessage = screen.userMessage,
             askForReview = screen.askForReview,
+            openPlaylistEntry = screen.openPlaylistEntry,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable))
 
@@ -1079,7 +1084,8 @@ class TabViewModel(
             }
             val opened = openContext
             UsageMetrics.tabLoaded(result.outcome, started.elapsedNow().toDouble(DurationUnit.MILLISECONDS), opened)
-            if (opened != null && !openReported) {
+            // the screen that added it to a playlist already counted this open, and its view
+            if (opened != null && !openReported && opened.source != UsageMetrics.TabSource.ADDED_TO_PLAYLIST) {
                 openReported = true
                 UsageMetrics.tabOpened(opened, result.outcome, openedTabType)
                 if (result.outcome == UsageMetrics.Outcome.SUCCESS) openedSongId?.let { tabs.recordView(it) }
@@ -1378,6 +1384,11 @@ class TabViewModel(
     /** Called once the UI has asked the store for its review sheet, so it isn't asked again */
     fun onReviewAsked() {
         screen.update { it.copy(askForReview = false) }
+    }
+
+    /** The screen now shows the tab as the playlist entry [TabUiState.openPlaylistEntry] */
+    fun onPlaylistEntryOpened() {
+        screen.update { it.copy(openPlaylistEntry = null) }
     }
 
     /** The user tapped the button of a message that had [UserMessage.action] */
@@ -1992,6 +2003,7 @@ class TabViewModel(
         val playlist = screen.value.selectedPlaylist ?: state.value.addToPlaylist.selected ?: return
         val tab = source.value?.tab ?: return
         val transpose = currentTranspose()
+        val openedAsEntry = entryId != null
         viewModelScope.launch(ioDispatcher) {
             val canAdd = try {
                 playlists.canAdd(playlist.playlistId, tab)
@@ -2004,7 +2016,13 @@ class TabViewModel(
             if (canAdd) {
                 // nothing is added if the playlist was deleted meanwhile (by sync, say)
                 playlists.edit {
-                    if (addToPlaylist(playlist.playlistId, tab.tabId, transpose)) UsageMetrics.playlistTabsAdded("tab", 1)
+                    if (addToPlaylist(playlist.playlistId, tab.tabId, transpose)) {
+                        UsageMetrics.playlistTabsAdded("tab", 1)
+                        // a tab opened from a playlist stays in it, rather than jumping to the other one
+                        if (!openedAsEntry) {
+                            lastEntryId(playlist.playlistId)?.let { id -> screen.update { it.copy(openPlaylistEntry = id) } }
+                        }
+                    }
                 }
             } else {
                 screen.update { it.copy(userMessage = UserMessage(Message.PrivateTabInSharedPlaylist, isError = true)) }
