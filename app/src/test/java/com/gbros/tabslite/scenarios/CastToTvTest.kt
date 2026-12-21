@@ -815,13 +815,17 @@ class CastToTvTest {
 
     @Test
     fun thePickerSaysWhenNoTvShowsTheCode() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
         signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
         val picker = CastPickerViewModel(cast)
         picker.opened()
         picker.onCodeChanged("ZZZ999")
         picker.connectWithCode()
         settle()
         assertEquals(CastCodeError.NOT_FOUND, picker.state.shown().codeError)
+        // said once, in the picker, not again on the tab screen behind it
+        assertNull(tab.state.shown().userMessage)
 
         picker.onCodeChanged("ZZZ99")
         assertNull(picker.state.shown().codeError)

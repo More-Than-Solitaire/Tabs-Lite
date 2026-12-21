@@ -44,7 +44,7 @@ class CastRepository(
                 is CastConnection.Connecting -> CastUiState.Connecting(it.tvName)
                 is CastConnection.Connected -> CastUiState.Connected(it.tvName)
                 is CastConnection.Reconnecting -> CastUiState.Reconnecting(it.tvName)
-                is CastConnection.Failed -> CastUiState.Error(it.message, it.reason)
+                is CastConnection.Failed -> CastUiState.Error(it.message, it.reason, it.kind)
             }
         }
         .stateIn(scope, SharingStarted.Eagerly, CastUiState.Idle)

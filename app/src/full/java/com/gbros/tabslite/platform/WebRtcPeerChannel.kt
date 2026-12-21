@@ -157,8 +157,8 @@ class WebRtcPeerChannel(factory: PeerConnectionFactory) : PeerChannel {
         /** The data channel's label, which the TV page doesn't check */
         const val CHANNEL_LABEL = "tabslite"
 
-        /** How long to wait for every ICE candidate before offering those found, in ms */
-        const val GATHERING_TIMEOUT_MS = 5_000L
+        /** How long to wait for every ICE candidate before offering those found, in ms; Android rarely reports gathering complete, and the LAN's own candidates come first */
+        const val GATHERING_TIMEOUT_MS = 2_000L
 
         /** The description [start] creates */
         suspend fun sdp(start: (SdpObserver) -> Unit): SessionDescription {

@@ -26,6 +26,7 @@ import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.cast.CastCommand
+import com.gbros.tabslite.data.cast.CastDeviceKind
 import com.gbros.tabslite.data.cast.CastRepository
 import com.gbros.tabslite.data.cast.CastTvMessage
 import com.gbros.tabslite.data.cast.CastUiState
@@ -2328,7 +2329,9 @@ class TabViewModel(
             viewModelScope.launch {
                 // only a connection that fails now: the last error stays the state until the next try
                 cast.uiState.drop(1).collect { ui ->
-                    if (ui is CastUiState.Error && screenShown.value) screen.update { it.copy(userMessage = UserMessage(Message.CastFailed, isError = true)) }
+                    // a code that didn't connect is explained in the picker, where it was typed
+                    val shownInPicker = ui is CastUiState.Error && ui.kind == CastDeviceKind.TV_BROWSER
+                    if (ui is CastUiState.Error && !shownInPicker && screenShown.value) screen.update { it.copy(userMessage = UserMessage(Message.CastFailed, isError = true)) }
                 }
             }
         }

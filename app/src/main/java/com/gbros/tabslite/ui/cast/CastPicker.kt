@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -53,6 +55,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -67,6 +70,9 @@ import com.gbros.tabslite.ui.theme.AppTheme
 
 /** Where a TV without Google Cast opens the page that shows its code */
 private const val TV_PAGE = "tabslite.com/tv/cast"
+
+/** Screens shorter than this (a phone on its side), in dp, show the TVs and the code side by side */
+private const val SIDE_BY_SIDE_BELOW_HEIGHT_DP = 480
 
 /** What the button shows without an app container to ask */
 private val NOT_CASTING: StateFlow<CastUiState> = MutableStateFlow(CastUiState.Idle)
@@ -142,12 +148,32 @@ fun CastPickerDialog(
         if (connected != null && !wasConnected) onDismiss()
         wasConnected = connected != null
     }
+    // on a phone on its side the code field would be below the fold, so the TVs and the code go side by side
+    val sideBySide = LocalConfiguration.current.screenHeightDp < SIDE_BY_SIDE_BELOW_HEIGHT_DP && state.connectsWithCode
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = if (sideBySide) Modifier.widthIn(max = 760.dp).padding(horizontal = 24.dp) else Modifier,
+        properties = DialogProperties(usePlatformDefaultWidth = !sideBySide),
         title = { Text(if (connected != null) stringResource(R.string.cast_picker_casting_to, connected.tvName) else stringResource(R.string.cast_picker_title)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                if (connected == null) Picker(state, onPick, onCodeChanged, onConnectWithCode)
+        // while casting there's nothing to pick, and an empty body would leave a gap under the title
+        text = if (connected != null) {
+            null
+        } else {
+            {
+                if (sideBySide) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) { Devices(state, onPick) }
+                        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) { CodeSection(state, onCodeChanged, onConnectWithCode) }
+                    }
+                } else {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        Devices(state, onPick)
+                        if (state.connectsWithCode) {
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                            CodeSection(state, onCodeChanged, onConnectWithCode)
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -159,9 +185,9 @@ fun CastPickerDialog(
     )
 }
 
-/** The TVs found and the code field, while not casting */
+/** The TVs found, or that it's looking for them */
 @Composable
-private fun Picker(state: CastPickerUiState, onPick: (CastDevice) -> Unit, onCodeChanged: (String) -> Unit, onConnectWithCode: () -> Unit) {
+private fun Devices(state: CastPickerUiState, onPick: (CastDevice) -> Unit) {
     val connectingTo = (state.cast as? CastUiState.Connecting)?.tvName
     state.devices.forEach { device ->
         Row(
@@ -181,8 +207,11 @@ private fun Picker(state: CastPickerUiState, onPick: (CastDevice) -> Unit, onCod
             Text(stringResource(R.string.cast_picker_searching), style = MaterialTheme.typography.bodyMedium)
         }
     }
-    if (!state.connectsWithCode) return
-    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+}
+
+/** How to cast to a TV browser, and its code field */
+@Composable
+private fun CodeSection(state: CastPickerUiState, onCodeChanged: (String) -> Unit, onConnectWithCode: () -> Unit) {
     Text(stringResource(R.string.cast_picker_code_heading), style = MaterialTheme.typography.titleSmall)
     Text(
         stringResource(R.string.cast_picker_code_instructions, TV_PAGE),

@@ -11,6 +11,10 @@ sealed interface CastUiState {
 
     /** The link dropped and may come back by itself */
     data class Reconnecting(val tvName: String) : CastUiState
-    /** A session failed to start or resume; [message] describes the error for logs, [reason] for the user */
-    data class Error(val message: String, val reason: CastFailure = CastFailure.OTHER) : CastUiState
+    /** A session over [kind] failed to start or resume; [message] describes the error for logs, [reason] for the user */
+    data class Error(
+        val message: String,
+        val reason: CastFailure = CastFailure.OTHER,
+        val kind: CastDeviceKind = CastDeviceKind.GOOGLE_CAST,
+    ) : CastUiState
 }
