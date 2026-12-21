@@ -83,7 +83,7 @@ class DialTvsTest {
         object : DialSearch {
             override fun answers() = heard
         },
-        http(),
+        { http() },
         backgroundScope + UnconfinedTestDispatcher(testScheduler),
     )
 

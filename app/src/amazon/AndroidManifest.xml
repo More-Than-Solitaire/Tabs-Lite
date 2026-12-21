@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the amazon flavor (Fire TV) adds to the main manifest. Sentry's settings are in src/firebase. -->
+<!-- What the amazon flavor (Fire TV) adds to the main manifest. Sentry's settings are in src/firebase.
+     Lint reads this file alone; the main manifest has the TV launcher and the optional touchscreen it asks for. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="MissingLeanbackLauncher,ImpliedTouchscreenHardware">
 
     <!-- only for Fire TV: a tablet or phone would find no way to sign in -->
     <uses-feature android:name="android.software.leanback" android:required="true" tools:replace="android:required" />

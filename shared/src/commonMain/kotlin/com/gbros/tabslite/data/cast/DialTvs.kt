@@ -51,11 +51,14 @@ interface DialSearch {
 class DialTvs(
     /** Finds the DIAL devices on the network */
     private val search: DialSearch,
-    /** Talks to them over plain HTTP; must not follow redirects or throw for error statuses, and needs the HttpTimeout plugin */
-    private val http: HttpClient,
+    /** Makes the client that talks to them over plain HTTP, once a device is found; it must not follow redirects or throw for error statuses, and needs the HttpTimeout plugin */
+    newHttpClient: () -> HttpClient,
     /** Where the search runs */
     private val scope: CoroutineScope,
 ) {
+    /** Loading an HTTP engine reads the disk, so it waits for the first device */
+    private val http by lazy(newHttpClient)
+
     /** Backs [devices] */
     private val _devices = MutableStateFlow<List<CastDevice>>(emptyList())
 

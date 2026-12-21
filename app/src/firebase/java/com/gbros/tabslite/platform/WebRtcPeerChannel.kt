@@ -123,7 +123,7 @@ class WebRtcPeerChannel(factory: PeerConnectionFactory) : PeerChannel {
     private suspend fun PeerConnection.describe(description: SessionDescription): String {
         sdpSet { setLocalDescription(it, description) }
         // the LAN's own candidates come at once; a STUN server that never answers mustn't hold up the other side
-        if (withTimeoutOrNull(GATHERING_TIMEOUT_MS) { gathered.await() } == null) AppLog.w(TAG, "ICE gathering didn't finish; sending what was found")
+        if (withTimeoutOrNull(GATHERING_TIMEOUT_MS) { gathered.await() } == null) AppLog.w(this@WebRtcPeerChannel.TAG, "ICE gathering didn't finish; sending what was found")
         return localDescription?.description ?: description.description
     }
 

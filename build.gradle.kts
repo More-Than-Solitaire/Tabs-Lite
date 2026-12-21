@@ -24,7 +24,7 @@ subprojects {
     tasks.register("downloadTestDependencies") {
         description = "Downloads the libraries the JVM tests and lint use"
         val testClasspath =
-            Regex("((full|foss)Debug(UnitTest|AndroidTest)|androidHostTest)(Compile|Runtime)Classpath")
+            Regex("((full|foss|amazon)Debug(UnitTest|AndroidTest)|androidHostTest)(Compile|Runtime)Classpath")
         val libraries = files(
             configurations.matching { it.name.matches(testClasspath) }.map { classpath ->
                 // only libraries: this project's own modules would have to be built

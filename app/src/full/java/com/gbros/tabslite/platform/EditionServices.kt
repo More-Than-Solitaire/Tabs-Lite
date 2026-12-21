@@ -90,7 +90,7 @@ object EditionServices {
         if (context.isTelevision()) return NoCastTransport
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val signaling = FirestoreCastSignaling(firestore, signedInUid = { Firebase.auth.currentUser?.uid })
-        val dial = DialSessions(DialTvs(DialDiscovery(context), dialHttpClient(), scope), signaling)
+        val dial = DialSessions(DialTvs(DialDiscovery(context), ::dialHttpClient, scope), signaling)
         return CompositeCastTransport(
             listOf(GoogleCastTransport(context), WebRtcCastTransport(signaling, WebRtcPeerChannelFactory(context), scope, dial = dial)),
             scope,

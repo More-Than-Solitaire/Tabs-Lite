@@ -23,7 +23,7 @@ class CredentialManagerGoogleSignIn(context: Context) : GoogleSignIn {
     override val isAvailable: Boolean get() = true
 
     override suspend fun requestIdToken(host: UiHost): GoogleSignIn.Result {
-        // the web OAuth client ID, from app/src/full/res/values/firebase.xml
+        // the web OAuth client ID, from app/src/firebase/res/values/firebase.xml
         val webClientId = context.getString(R.string.default_web_client_id)
         val googleIdOption = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(false)
