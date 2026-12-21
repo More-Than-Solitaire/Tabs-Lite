@@ -38,7 +38,7 @@ const BLOCKED = /googleapis\.com|firebaseio\.com|cloudfunctions\.net|sentry\.io|
  * Pages already known to scroll sideways at a size, reported as warnings rather than failures until they're
  * fixed. Remove an entry once its page fits.
  */
-const KNOWN_OVERFLOW = new Set(['phone /tuner', 'phone /settings']);
+const KNOWN_OVERFLOW = new Set([]);
 
 const OUT = 'viewport-screenshots';
 await rm(OUT, { recursive: true, force: true });

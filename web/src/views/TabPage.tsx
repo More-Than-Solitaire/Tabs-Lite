@@ -25,7 +25,7 @@ import {
 } from './routes';
 import { JoinInvite } from './components/JoinInvite';
 import { MembersIcon, TabShareDialog } from './components/Sharing';
-import { normalizeTranspose, transposeContent } from '../model/chord';
+import { displayChord, normalizeTranspose, transposeChord, transposeContent, type ChordNotation } from '../model/chord';
 import { customizes, effectiveProfile, simplifyContent } from '../model/chordSimplify';
 import { SimplifyChordsDialog, simplifyLabel } from './components/SimplifyChordsDialog';
 import { pageTurnerAction } from '../model/pageTurner';
@@ -54,6 +54,7 @@ import { chordRailWidth, defaultFontSize, isLandscape, isTablet, TAB_LINE_HEIGHT
 import { TabDescription } from './components/TabDescription';
 import { useTitle } from './components/useTitle';
 import { useUidChange } from './components/useUidChange';
+import { useWakeLock } from './components/useWakeLock';
 
 type State =
   | { kind: 'loading' }
@@ -333,7 +334,7 @@ function TabView({
   return (
     // `data-tablet` is for the stylesheet, so it follows the same rule as the text size and the rail's width
     <article ref={article} data-tablet={isTablet(viewport.width, viewport.height) ? '' : undefined}>
-      <TabHeader tab={tab} uid={uid} isPlus={isPlus} />
+      <TabHeader tab={tab} uid={uid} isPlus={isPlus} transpose={transpose} useFlats={prefs.useFlats} notation={prefs.chordNotation} />
       <TabActions tab={tab} uid={uid} transpose={transpose} onTabChange={onTabChange} />
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
@@ -408,13 +409,31 @@ function TabView({
 }
 
 /** The song, its artist, whether the tab is private or waiting for review, and its details. */
-function TabHeader({ tab, uid, isPlus }: { tab: Tab; uid: string | null; isPlus: boolean }) {
+function TabHeader({
+  tab,
+  uid,
+  isPlus,
+  transpose,
+  useFlats,
+  notation,
+}: {
+  tab: Tab;
+  uid: string | null;
+  isPlus: boolean;
+  /** The half steps the tab is shown in, which move its key too */
+  transpose: number;
+  useFlats: boolean;
+  /** How the key is written, like the tab's chords */
+  notation: ChordNotation;
+}) {
   const privateTab = isPrivate(tab);
+  // untransposed, the key keeps its author's spelling (Db) whatever the sharps or flats setting
+  const key = transpose === 0 ? tab.tonality : transposeChord(tab.tonality, transpose, useFlats);
   const details = [
     typeOf(tab),
     tab.capo > 0 ? `Capo ${tab.capo}` : 'No capo',
     tab.tuning && `Tuning: ${tab.tuning}`,
-    tab.tonality && `Key: ${tab.tonality}`,
+    key && `Key: ${displayChord(key, notation)}`,
   ].filter(Boolean);
 
   return (
@@ -1028,26 +1047,25 @@ function useTabShortcuts(actions: TabShortcutActions) {
   }, []);
 }
 
+/** The longest pause between frames autoscroll makes up for, in ms: after a longer one (another browser tab) it carries on from where it was */
+const MAX_FRAME_MS = 100;
+
 /** Scrolls the window while `active`, keeping the screen awake where the browser allows it. */
 function useAutoscroll(active: boolean, speed: number, onEnd: () => void) {
   const speedRef = useRef(speed);
   speedRef.current = speed;
   const onEndRef = useRef(onEnd);
   onEndRef.current = onEnd;
+  useWakeLock(active);
 
   useEffect(() => {
     if (!active) return;
     let frame = 0;
     let last = performance.now();
     let carry = 0; // sub-pixel distance not scrolled yet
-    let wakeLock: WakeLockSentinel | undefined;
-    navigator.wakeLock
-      ?.request('screen')
-      .then((lock) => (wakeLock = lock))
-      .catch(() => {});
 
     const step = (now: number) => {
-      carry += ((now - last) / 1000) * speedRef.current;
+      carry += (Math.min(MAX_FRAME_MS, now - last) / 1000) * speedRef.current;
       last = now;
       const px = Math.floor(carry);
       if (px > 0) {
@@ -1060,9 +1078,6 @@ function useAutoscroll(active: boolean, speed: number, onEnd: () => void) {
     };
     frame = requestAnimationFrame(step);
 
-    return () => {
-      cancelAnimationFrame(frame);
-      wakeLock?.release().catch(() => {});
-    };
+    return () => cancelAnimationFrame(frame);
   }, [active]);
 }
