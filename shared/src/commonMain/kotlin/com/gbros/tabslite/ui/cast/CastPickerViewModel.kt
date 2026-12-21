@@ -37,6 +37,8 @@ data class CastPickerUiState(
     val connectsWithCode: Boolean = false,
     /** The code as typed */
     val code: String = "",
+    /** Goes up when the ViewModel changes [code] itself (emptied as the picker opens), so the field takes it again */
+    val codeRevision: Int = 0,
     /** Whether [code] could be a code, so connecting with it can be tried */
     val codeComplete: Boolean = false,
     /** Why the last code didn't connect, or null */
@@ -56,6 +58,7 @@ class CastPickerViewModel(private val cast: CastRepository) : ViewModel() {
             cast = ui,
             connectsWithCode = cast.connectsWithCode,
             code = typed.code,
+            codeRevision = typed.revision,
             codeComplete = CastCode.normalize(typed.code) != null,
             codeError = failure?.let {
                 when (it.reason) {
@@ -69,7 +72,7 @@ class CastPickerViewModel(private val cast: CastRepository) : ViewModel() {
 
     /** The picker opened: search for TVs, and start with an empty code */
     fun opened() {
-        typed.value = Typed()
+        typed.update { Typed(revision = it.revision + 1) }
         cast.discover(true)
     }
 
@@ -77,7 +80,7 @@ class CastPickerViewModel(private val cast: CastRepository) : ViewModel() {
     fun closed() = cast.discover(false)
 
     /** The user typed [code]; a failure shown for the last one goes away */
-    fun onCodeChanged(code: String) = typed.update { Typed(code.take(MAX_TYPED)) }
+    fun onCodeChanged(code: String) = typed.update { Typed(code.take(MAX_TYPED), revision = it.revision) }
 
     /** Connects to the TV page showing the code typed */
     fun connectWithCode() {
@@ -97,8 +100,8 @@ class CastPickerViewModel(private val cast: CastRepository) : ViewModel() {
         viewModelScope.launch { cast.stop() }
     }
 
-    /** The code field: what's typed, and whether connecting with it was tried, so its failure is shown */
-    private data class Typed(val code: String = "", val tried: Boolean = false)
+    /** The code field: what's typed, whether connecting with it was tried (so its failure is shown), and its [CastPickerUiState.codeRevision] */
+    private data class Typed(val code: String = "", val tried: Boolean = false, val revision: Int = 0)
 
     private companion object {
         /** A code with a few spaces or dashes typed in it, at most */

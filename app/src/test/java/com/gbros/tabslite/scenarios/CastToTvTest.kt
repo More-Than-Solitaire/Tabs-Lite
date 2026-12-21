@@ -830,6 +830,13 @@ class CastToTvTest {
         picker.onCodeChanged("ZZZ99")
         assertNull(picker.state.shown().codeError)
         assertFalse(picker.state.shown().codeComplete)
+
+        // opened again, it starts empty, and the field takes that
+        val revision = picker.state.shown().codeRevision
+        picker.closed()
+        picker.opened()
+        assertEquals("", picker.state.shown().code)
+        assertTrue(picker.state.shown().codeRevision > revision)
     }
 
     @Test

@@ -226,7 +226,7 @@ private fun CodeSection(state: CastPickerUiState, onCodeChanged: (String) -> Uni
 @Composable
 private fun CodeField(state: CastPickerUiState, onCodeChanged: (String) -> Unit, onConnectWithCode: () -> Unit) {
     // the field shows what's typed at once; the ViewModel's copy only decides whether it can connect
-    var code by rememberSaveable { mutableStateOf(state.code) }
+    var code by rememberSaveable(state.codeRevision) { mutableStateOf(state.code) }
     val connecting = state.cast is CastUiState.Connecting
     val error = when (state.codeError) {
         CastCodeError.NOT_FOUND -> stringResource(R.string.cast_picker_code_not_found)
