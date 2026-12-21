@@ -35,6 +35,12 @@ interface PeerChannel {
      */
     suspend fun createOffer(): String
 
+    /**
+     * Answers the other side's offer [sdp] and returns the answer's SDP once every ICE candidate is in it. The
+     * data channel is the other side's; [state] opens or closes after it has the answer.
+     */
+    suspend fun answer(sdp: String): String
+
     /** Applies the other side's answer [sdp], after which [state] opens or closes */
     suspend fun acceptAnswer(sdp: String)
 
@@ -47,6 +53,6 @@ interface PeerChannel {
 
 /** Makes [PeerChannel]s */
 fun interface PeerChannelFactory {
-    /** A new peer connection that hasn't offered anything yet */
+    /** A new peer connection that hasn't offered or answered anything yet */
     fun create(): PeerChannel
 }

@@ -43,9 +43,12 @@ import java.util.Date
  * [FirestoreBridge] over the Firebase Android SDK: runs the queries and writes the shared code builds, converting
  * values between the bridge's plain ones and Firestore's. Firestore is only touched once a method is called.
  */
-class FirebaseFirestoreBridge : FirestoreBridge {
+class FirebaseFirestoreBridge(
+    /** Gets the Firestore to use, by default the app's own */
+    private val firestore: () -> FirebaseFirestore = { Firebase.firestore },
+) : FirestoreBridge {
     /** Firestore, got on each use so nothing touches it before a method is called */
-    private val db: FirebaseFirestore get() = Firebase.firestore
+    private val db: FirebaseFirestore get() = firestore()
 
     override fun autoId(collectionPath: String): String = db.collection(collectionPath).document().id
 

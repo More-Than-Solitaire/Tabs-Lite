@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the full (Google Play) edition adds to the main manifest: Firebase's email sign-in links
-     and Sentry's settings. The foss flavor has neither. -->
+<!-- What the full (Google Play) flavor adds to the main manifest: Firebase's email sign-in links
+     and casting. Sentry's settings are in src/firebase, which the amazon flavor has too. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Android 17 asks for this before an app may find and talk to a TV on the Wi-Fi (Google Cast).
+    <!-- Android 17 asks for this before an app may find and talk to a TV on the Wi-Fi (Google Cast, Fire TV).
          Asked for when the user taps the Cast button -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+    <!-- Hearing the TVs' answers to the search for Fire TVs (DIAL) -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <application>
         <activity android:name=".HomeActivity" android:exported="true">
@@ -32,19 +35,6 @@
         <meta-data
             android:name="com.google.android.gms.cast.tv.RECEIVER_OPTIONS_PROVIDER_CLASS_NAME"
             android:value="com.gbros.tabslite.platform.TabsLiteCastReceiverOptionsProvider" />
-
-        <!-- Sentry is started by EditionServices.initDiagnostics (sampling, filters), which reads these values -->
-        <meta-data android:name="io.sentry.auto-init" android:value="false" />
-        <meta-data android:name="io.sentry.dsn" android:value="https://48211cd414ea57566ed1f6fef06a7bc4@o4510925368393728.ingest.us.sentry.io/4510925369901056" />
-
-        <!-- trace user interactions (clicks, swipes, scrolls) as transactions -->
-        <meta-data android:name="io.sentry.traces.user-interaction.enable" android:value="true" />
-        <!-- screenshot and view hierarchy for errors, except on the account screen (see EditionServices) -->
-        <meta-data android:name="io.sentry.attach-screenshot" android:value="true" />
-        <meta-data android:name="io.sentry.attach-view-hierarchy" android:value="true" />
-
-        <!-- separate debug and release data (set per build type in build.gradle.kts) -->
-        <meta-data android:name="io.sentry.environment" android:value="${sentryEnvironment}" />
     </application>
 
 </manifest>

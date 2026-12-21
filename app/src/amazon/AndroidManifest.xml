@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the amazon flavor (Fire TV) adds to the main manifest. Sentry's settings are in src/firebase. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- only for Fire TV: a tablet or phone would find no way to sign in -->
+    <uses-feature android:name="android.software.leanback" android:required="true" tools:replace="android:required" />
+
+    <application>
+        <activity android:name=".HomeActivity" android:exported="true">
+            <!-- Fire TV's DIAL service only launches an activity with this category -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- lets the phone launch the app over the Wi-Fi (DIAL) -->
+        <meta-data android:name="whisperplay" android:resource="@xml/whisperplay" />
+    </application>
+
+</manifest>

@@ -58,6 +58,8 @@ android {
     // Two editions with the same application ID (see Edition in :shared). `full` is the Google
     // Play build, with Firebase, accounts, Tabs Lite Pro and Sentry; `foss` (F-Droid, GitHub
     // Releases) has none of them and reads public data through https://tabslite.com/api.
+    // `amazon` is the full edition for Fire TV (Amazon Appstore), without what needs Google Play.
+    // A second dimension (store) would rename the foss tasks, which F-Droid's recipe and CI use.
     // Each flavor's source set has its own platform/EditionServices.kt.
     flavorDimensions += "edition"
     productFlavors {
@@ -70,6 +72,21 @@ android {
             dimension = "edition"
             // unsigned when the release keystore isn't set: F-Droid signs it with its own key
             signingConfig = if (releaseKeystorePath != null) signingConfigs.getByName("release") else null
+        }
+        create("amazon") {
+            dimension = "edition"
+            signingConfig = signingConfigs.getByName(if (releaseKeystorePath != null) "release" else "debug")
+        }
+    }
+
+    // Firebase, Sentry and WebRTC code of the two flavors built with them
+    sourceSets {
+        listOf("full", "amazon").forEach { flavor ->
+            getByName(flavor) {
+                java.directories.add("src/firebase/java")
+                kotlin.directories.add("src/firebase/java")
+                res.directories.add("src/firebase/res")
+            }
         }
     }
 
@@ -94,7 +111,7 @@ android {
     }
 
     lint {
-        // Existing issues are recorded in the baseline; CI (lintFullDebug, lintFossDebug) fails only on new ones.
+        // Existing issues are recorded in the baseline; CI (lint of each flavor's debug build) fails only on new ones.
         // Regenerate with `./gradlew updateLintBaseline` after fixing baselined issues.
         baseline = file("lint-baseline.xml")
         abortOnError = true
@@ -139,14 +156,23 @@ dependencies {
     // draws the QR code that signs a TV in (Apache 2.0)
     implementation(libs.zxing.core)
 
-    // Only the full (Google Play) edition has Firebase, Google sign-in, Play Billing and Sentry.
-    // scripts/check-foss-deps.sh checks none of them reach the foss build.
-    "fullImplementation"(platform(libs.firebase.bom))
-    "fullImplementation"(libs.firebase.firestore)
-    "fullImplementation"(libs.firebase.auth)
-    "fullImplementation"(libs.firebase.functions)
-    "fullImplementation"(libs.firebase.config)
-    "fullImplementation"(libs.firebase.storage)
+    // Only the full edition's flavors have Firebase and Sentry, and only `full` (Google Play) what needs
+    // Google Play. scripts/check-foss-deps.sh checks none of them reach the foss build.
+    listOf("fullImplementation", "amazonImplementation").forEach { firebaseImplementation ->
+        firebaseImplementation(platform(libs.firebase.bom))
+        firebaseImplementation(libs.firebase.firestore)
+        firebaseImplementation(libs.firebase.auth)
+        firebaseImplementation(libs.firebase.functions)
+        firebaseImplementation(libs.firebase.config)
+        firebaseImplementation(libs.firebase.storage)
+        firebaseImplementation(libs.stream.webrtc.android)
+        firebaseImplementation(libs.androidx.lifecycle.process)
+        firebaseImplementation(platform(libs.sentry.bom))
+        firebaseImplementation(libs.sentry.android)
+        firebaseImplementation(libs.sentry.android.sqlite)
+        firebaseImplementation(libs.sentry.compose.android)
+        firebaseImplementation(libs.sentry.okhttp)
+    }
     "fullImplementation"(libs.androidx.credentials)
     "fullImplementation"(libs.androidx.credentials.play.services.auth)
     "fullImplementation"(libs.google.identity.googleid)
@@ -155,13 +181,8 @@ dependencies {
     "fullImplementation"(libs.google.play.services.cast.framework)
     "fullImplementation"(libs.google.play.services.cast.tv)
     "fullImplementation"(libs.androidx.mediarouter)
-    "fullImplementation"(libs.stream.webrtc.android)
-    "fullImplementation"(libs.androidx.lifecycle.process)
-    "fullImplementation"(platform(libs.sentry.bom))
-    "fullImplementation"(libs.sentry.android)
-    "fullImplementation"(libs.sentry.android.sqlite)
-    "fullImplementation"(libs.sentry.compose.android)
-    "fullImplementation"(libs.sentry.okhttp)
+    // DIAL is plain HTTP on the Wi-Fi, which Android refuses OkHttp but not CIO's own sockets, so the app needn't allow it everywhere
+    "fullImplementation"(libs.ktor.client.cio)
 
     testImplementation(libs.ktor.client.core) // ErrorReportsTest builds Ktor's network exceptions
     testImplementation(project(":testing"))
@@ -178,12 +199,21 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
+// Sentry's settings in the manifest, for the flavors built with it
+androidComponents {
+    listOf("full", "amazon").forEach { flavor ->
+        onVariants(selector().withFlavor("edition" to flavor)) { variant ->
+            variant.sources.manifests.addStaticManifestFile("src/firebase/AndroidManifest.xml")
+        }
+    }
+}
+
 sentry {
     org.set("more-than-solitaire")
     projectName.set("android")
 
     // The foss flavor has no Sentry: no uploads or bytecode instrumentation for it, and the SDK
-    // is added by hand to the full flavor (above) rather than to every variant
+    // is added by hand to the flavors that use it (above) rather than to every variant
     ignoredFlavors.set(setOf("foss"))
     autoInstallation {
         enabled.set(false)

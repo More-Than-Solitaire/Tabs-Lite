@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.data.TvSignIn
+import com.gbros.tabslite.platform.EditionServices
 import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.focusRing
@@ -84,6 +85,7 @@ class HomeActivity : FragmentActivity() {
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
             handleEmailSignInLink(intent)
             openOnWebsiteWithoutAccounts(intent)
+            connectToCastingPhone(intent)
         }
         val isTv = isTelevision()
         val appTheme = appContainer.settings.observe { settings -> settings.appTheme }
@@ -162,6 +164,7 @@ class HomeActivity : FragmentActivity() {
         super.onNewIntent(intent)
         handleEmailSignInLink(intent)
         openOnWebsiteWithoutAccounts(intent)
+        connectToCastingPhone(intent)
         newIntents.trySend(intent)
     }
 
@@ -172,6 +175,11 @@ class HomeActivity : FragmentActivity() {
     private fun openOnWebsiteWithoutAccounts(intent: Intent) {
         val link = intent.dataString ?: return
         if (!appContainer.edition.accountsAvailable && TvSignIn.isApproveLink(link)) openWebPage(link)
+    }
+
+    /** On a TV, connects to the phone that launched the app to cast to it, if [intent] is from one */
+    private fun connectToCastingPhone(intent: Intent) {
+        EditionServices.castLaunchPayload(intent)?.let { appContainer.castReceiver.launchedWith(it) }
     }
 
     /**
