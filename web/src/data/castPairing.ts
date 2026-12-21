@@ -18,8 +18,8 @@ import {
   doc,
   getFirestore,
   onSnapshot,
-  runTransaction,
   serverTimestamp,
+  setDoc,
   setLogLevel,
   Timestamp,
   updateDoc,
@@ -49,9 +49,6 @@ export interface Pairing {
   /** When the document stops being valid, in ms since the epoch */
   expiresAt: number;
 }
-
-/** A code was taken by another TV (or the rules turned the read down, which is what another TV's document looks like) */
-class CodeTaken extends Error {}
 
 let signaling: Promise<Signaling> | null = null;
 
@@ -101,13 +98,12 @@ export async function createPairing(): Promise<Pairing> {
     const expiresAt = Date.now() + PAIRING_LIFETIME_MS;
     const ref = doc(db, CAST_PAIRINGS, code);
     try {
-      await runTransaction(db, async (transaction) => {
-        if ((await transaction.get(ref)).exists()) throw new CodeTaken();
-        transaction.set(ref, { tvUid: uid, createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(expiresAt) });
-      });
+      // no read first: the rules refuse reading a code that doesn't exist. Setting one that does is an update, which
+      // they refuse too, so a refusal means another TV has the code.
+      await setDoc(ref, { tvUid: uid, createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(expiresAt) });
       return { code, expiresAt };
     } catch (e) {
-      const taken = e instanceof CodeTaken || errorCode(e) === 'permission-denied';
+      const taken = errorCode(e) === 'permission-denied';
       if (!taken || attempt >= CREATE_ATTEMPTS) throw e;
     }
   }
