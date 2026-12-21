@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- One GET request to the API. Set path and shape, then control = "RUN"; result is set once. -->
+<component name="ApiTask" extends="Task">
+    <interface>
+        <!-- The path below the API's address, starting with a slash -->
+        <field id="path" type="string" />
+        <!-- What to read the answer as: "songs" or "tab" -->
+        <field id="shape" type="string" />
+        <!-- {status, data}: status is "ok", "missing" (no such tab) or "error"; data is the songs or the tab when ok -->
+        <field id="result" type="assocarray" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
+    <script type="text/brightscript" uri="ApiTask.brs" />
+</component>

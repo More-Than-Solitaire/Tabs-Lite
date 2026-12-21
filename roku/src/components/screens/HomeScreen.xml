@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The first screen: a menu on the left, and what's highlighted in it on the right -->
+<component name="HomeScreen" extends="Screen">
+    <children>
+        <Label id="logo" text="Tabs Lite" translation="[96, 84]" font="font:LargeBoldSystemFont" />
+        <LabelList id="menu" translation="[96, 220]" itemSize="[380, 84]" itemSpacing="[0, 8]" focusBitmapUri="pkg:/images/focus.9.png" focusFootprintBitmapUri="pkg:/images/footprint.9.png" font="font:MediumSystemFont" focusedFont="font:MediumBoldSystemFont" />
+        <Label id="heading" translation="[560, 84]" width="1264" font="font:LargeBoldSystemFont" />
+        <SongList id="songs" translation="[560, 172]" width="1264" visibleRows="7" />
+        <Label id="about" translation="[560, 190]" width="1264" wrap="true" lineSpacing="12" font="font:MediumSystemFont" visible="false" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Store.brs" />
+    <script type="text/brightscript" uri="HomeScreen.brs" />
+</component>

@@ -1,0 +1,12 @@
+{
+  "rules": {
+    "named-function-style": "auto",
+    "anon-function-style": "auto",
+    "aa-comma-style": "no-dangling",
+    "no-print": "error",
+    "no-stop": "error",
+    "unused-variable": "error",
+    "unreachable-code": "error",
+    "case-sensitivity": "warn"
+  }
+}

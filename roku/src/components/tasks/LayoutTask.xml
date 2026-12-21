@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Transposes a tab and lays it out off the render thread, where a long tab would freeze the remote -->
+<component name="LayoutTask" extends="Task">
+    <interface>
+        <!-- The tab's content as stored -->
+        <field id="content" type="string" />
+        <!-- Half steps from how the tab is written -->
+        <field id="transpose" type="integer" />
+        <!-- Whether transposed chords are written with flats -->
+        <field id="useFlats" type="boolean" />
+        <!-- How many characters fit across the screen -->
+        <field id="columns" type="integer" />
+        <!-- {rows}, as LayoutTab returns them; set once -->
+        <field id="result" type="assocarray" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/lib/TabText.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Transpose.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/TabLayout.brs" />
+    <script type="text/brightscript" uri="LayoutTask.brs" />
+</component>

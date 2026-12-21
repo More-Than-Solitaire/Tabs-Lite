@@ -1,0 +1,17 @@
+# The version goes up with every build submitted to Roku; it isn't the Android app's
+title=Tabs Lite
+major_version=1
+minor_version=0
+build_version=1
+
+mm_icon_focus_fhd=pkg:/images/icon_fhd.png
+mm_icon_focus_hd=pkg:/images/icon_hd.png
+splash_screen_fhd=pkg:/images/splash_fhd.jpg
+splash_screen_hd=pkg:/images/splash_hd.jpg
+splash_screen_sd=pkg:/images/splash_sd.jpg
+splash_color=#1E1B16
+splash_min_time=0
+
+ui_resolutions=fhd
+rsg_version=1.3
+supports_input_launch=1

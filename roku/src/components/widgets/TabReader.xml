@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The scrolling text of a tab -->
+<component name="TabReader" extends="Group">
+    <interface>
+        <field id="width" type="float" value="1728" />
+        <field id="height" type="float" value="800" />
+        <!-- The text size, in 1080p pixels; set rows after changing it -->
+        <field id="fontSize" type="integer" value="32" />
+        <!-- The rows from LayoutTab. Setting them keeps the place in the tab. -->
+        <field id="rows" type="array" onChange="ShowRows" />
+        <!-- Autoscroll speed in pixels a second; 0 stops it -->
+        <field id="autoscroll" type="float" onChange="OnAutoscroll" />
+        <!-- Set to true by the reader when autoscroll has reached the end -->
+        <field id="atEnd" type="boolean" alwaysNotify="true" />
+        <function name="ScrollLines" />
+        <function name="ScrollPages" />
+        <function name="ScrollToTop" />
+        <function name="Columns" />
+    </interface>
+    <children>
+        <Group id="content" />
+        <Animation id="scroll" easeFunction="linear">
+            <Vector2DFieldInterpolator id="path" key="[0, 1]" fieldToInterp="content.translation" />
+        </Animation>
+        <Timer id="refresh" duration="0.4" repeat="true" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="TabReader.brs" />
+</component>

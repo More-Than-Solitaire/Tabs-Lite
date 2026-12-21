@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A tab's options at the side of the screen. Up and down move between them; left, right and OK change one. -->
+<component name="OptionsPanel" extends="Group">
+    <interface>
+        <!-- Each {id, label, value} -->
+        <field id="options" type="array" onChange="ShowOptions" />
+        <!-- Set when an option is to change: {id, step}, with a step of -1 or 1 -->
+        <field id="change" type="assocarray" alwaysNotify="true" />
+    </interface>
+    <children>
+        <Rectangle id="panel" width="620" height="1080" />
+        <Label id="heading" text="Options" translation="[48, 60]" font="font:LargeBoldSystemFont" />
+        <Rectangle id="focus" width="572" height="100" />
+        <Group id="rows" translation="[48, 170]" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="OptionsPanel.brs" />
+</component>
