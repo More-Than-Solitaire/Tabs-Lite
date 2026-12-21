@@ -45,6 +45,10 @@ export type CastCommand =
   | { type: 'Autoscroll'; running?: boolean; speed?: number }
   /** `percent` is 0 to 1, for TVs that don't know `position` (a content position) */
   | { type: 'SeekTo'; percent: number; position?: number }
+  /** Scrolls by whole screens and lines of text; negative scrolls up */
+  | { type: 'ScrollBy'; pages?: number; lines?: number }
+  /** Pins chord fingerings on the TV, or unpins them when empty */
+  | { type: 'PinChords'; chords: string[] }
   /** The TV's text size, in sp */
   | { type: 'Zoom'; fontSizeSp: number }
   | { type: 'Stop' }
@@ -131,6 +135,103 @@ function readState(m: Record<string, unknown>): TvState {
     useFlats: typeof m.useFlats === 'boolean' ? m.useFlats : null,
     position: optionalNum(m.position),
   };
+}
+
+/** The command in `text`, `unknown` if it's from a newer protocol or of a type this doesn't know, or null if it isn't one of ours (or is missing a field it needs, as the app's decoding fails) */
+export function decodeCommand(text: string): CastCommand | { type: 'unknown' } | null {
+  let envelope: unknown;
+  try {
+    envelope = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isObject(envelope) || !isObject(envelope.message)) return null;
+  const version = typeof envelope.v === 'number' ? envelope.v : CAST_PROTOCOL_VERSION;
+  if (version > CAST_PROTOCOL_VERSION) return { type: 'unknown' };
+  const m = envelope.message;
+  if (typeof m.type !== 'string' || !m.type.startsWith(COMMAND)) return { type: 'unknown' };
+  const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  const optional = <T>(v: unknown, check: (v: unknown) => v is T): T | undefined => (check(v) ? v : undefined);
+  const str = (v: unknown): v is string => typeof v === 'string';
+  const bool = (v: unknown): v is boolean => typeof v === 'boolean';
+  switch (m.type.slice(COMMAND.length)) {
+    case 'OpenTab':
+      if (!str(m.tabId)) return null;
+      return withoutUndefined({
+        type: 'OpenTab',
+        tabId: m.tabId,
+        transpose: optional(m.transpose, num),
+        instrument: optional(m.instrument, str),
+        tuning: optional(m.tuning, str),
+        simplify: optional(m.simplify, bool),
+        useFlats: optional(m.useFlats, bool),
+        simplifyLevel: optional(m.simplifyLevel, num),
+        simplifyCustomization: optional(m.simplifyCustomization, str),
+        session: optional(m.session, str),
+      });
+    case 'Transpose':
+      return num(m.steps) ? { type: 'Transpose', steps: m.steps } : null;
+    case 'Simplify':
+      if (!bool(m.enabled)) return null;
+      return withoutUndefined({ type: 'Simplify', enabled: m.enabled, level: optional(m.level, num), customization: optional(m.customization, str) });
+    case 'UseFlats':
+      return bool(m.enabled) ? { type: 'UseFlats', enabled: m.enabled } : null;
+    case 'Autoscroll':
+      return withoutUndefined({ type: 'Autoscroll', running: optional(m.running, bool), speed: optional(m.speed, num) });
+    case 'SeekTo':
+      return num(m.percent) ? withoutUndefined({ type: 'SeekTo', percent: m.percent, position: optional(m.position, num) }) : null;
+    case 'ScrollBy':
+      return withoutUndefined({ type: 'ScrollBy', pages: optional(m.pages, num), lines: optional(m.lines, num) });
+    case 'Zoom':
+      return num(m.fontSizeSp) ? { type: 'Zoom', fontSizeSp: m.fontSizeSp } : null;
+    case 'PinChords':
+      return Array.isArray(m.chords) ? { type: 'PinChords', chords: m.chords.filter(str) } : null;
+    case 'Stop':
+      return { type: 'Stop' };
+    case 'ContentFallback':
+      if (!str(m.tabId) || !str(m.markup)) return null;
+      return withoutUndefined({
+        type: 'ContentFallback',
+        tabId: m.tabId,
+        markup: m.markup,
+        songName: optional(m.songName, str) ?? '',
+        artistName: optional(m.artistName, str) ?? '',
+        tabType: optional(m.tabType, str) ?? '',
+        tabInstrument: optional(m.tabInstrument, str) ?? '',
+        tuning: optional(m.tuning, str),
+        capo: optional(m.capo, num) ?? 0,
+      });
+    default:
+      return { type: 'unknown' };
+  }
+}
+
+/** `value` without the fields that are undefined, so decoded commands compare equal to hand-written ones */
+function withoutUndefined(value: CastCommand): CastCommand {
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as CastCommand;
+}
+
+/** A message the TV sends the phone */
+export type OutgoingTvMessage = { type: 'State'; state: TvState } | { type: 'NeedsContent'; tabId: string };
+
+/** What a TV showing no tab says */
+export const EMPTY_TV_STATE: TvState = {
+  tabId: null,
+  title: null,
+  transpose: 0,
+  simplify: false,
+  autoscroll: false,
+  progress: 0,
+  fontSizeSp: 0,
+  autoscrollSpeed: null,
+  useFlats: null,
+  position: null,
+};
+
+/** The text to send the phone for `message`, with every field written as the Android TV app does (`encodeDefaults`) */
+export function encodeTvMessage(message: OutgoingTvMessage): string {
+  const fields = message.type === 'State' ? message.state : { tabId: message.tabId };
+  return JSON.stringify({ v: CAST_PROTOCOL_VERSION, message: { type: TV_MESSAGE + message.type, ...fields } });
 }
 
 /** Whether `value` is a JSON object */
