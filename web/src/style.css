@@ -1448,7 +1448,9 @@ button[aria-pressed='true'] {
   .tab-note,
   .playlist-nav,
   .site-header,
-  .app-banner {
+  .app-banner,
+  .cast-bar,
+  .cast-problem {
     display: none;
   }
 
@@ -2786,6 +2788,51 @@ fieldset.card legend {
   background: var(--secondary-container, var(--surface));
   color: var(--on-secondary-container, var(--fg));
   font-size: 0.9rem;
+}
+
+/* Casting to a TV */
+
+.cast-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0.4rem 1rem;
+  background: var(--secondary-container, var(--surface));
+  color: var(--on-secondary-container, var(--fg));
+  font-size: 0.9rem;
+}
+
+.cast-bar-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cast-bar a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.cast-icon {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+  fill: currentColor;
+  vertical-align: middle;
+}
+
+.cast-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.status.cast-problem {
+  margin: 0.5rem 0;
 }
 
 /* Simplify chords dialog */

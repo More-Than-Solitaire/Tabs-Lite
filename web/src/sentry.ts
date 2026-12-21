@@ -79,8 +79,8 @@ export function reportError(error: unknown, what: string, tags: Record<string, s
   withSentry((Sentry) => Sentry.captureException(error, { tags: { what, ...tags } }));
 }
 
-/** Tags added to every later report, e.g. whether someone is signed in */
-export function setReportTags(tags: Record<string, string>): void {
+/** Tags added to every later report, e.g. whether someone is signed in; undefined removes one */
+export function setReportTags(tags: Record<string, string | undefined>): void {
   withSentry((Sentry) => Sentry.setTags(tags));
 }
 
