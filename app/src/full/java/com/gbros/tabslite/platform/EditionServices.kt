@@ -2,7 +2,7 @@ package com.gbros.tabslite.platform
 
 import android.app.Application
 import android.content.Context
-import android.content.pm.ApplicationInfo
+import android.content.Intent
 import androidx.navigation.NavController
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.AccountAuth
@@ -11,6 +11,8 @@ import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.cast.CastReceiverTransport
 import com.gbros.tabslite.data.cast.CastTransport
 import com.gbros.tabslite.data.cast.CompositeCastTransport
+import com.gbros.tabslite.data.cast.DialSessions
+import com.gbros.tabslite.data.cast.DialTvs
 import com.gbros.tabslite.data.cast.WebRtcCastTransport
 import com.gbros.tabslite.data.firebase.FirestoreCastSignaling
 import com.gbros.tabslite.ui.cast.CastPickerButton
@@ -27,17 +29,11 @@ import com.gbros.tabslite.data.firebase.BridgedTabsBackend
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.StoreReview
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
-import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.SentryFeedback
-import com.gbros.tabslite.utilities.SentryScreens
 import com.gbros.tabslite.utilities.TabsBackend
-import com.gbros.tabslite.utilities.UsageMetrics
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
-import io.sentry.Sentry
-import io.sentry.SentryLogLevel
-import io.sentry.android.core.SentryAndroid
 import com.gbros.tabslite.utilities.RemoteSettings
 import com.gbros.tabslite.data.ChordFollowRecordingStore
 import kotlinx.coroutines.CoroutineScope
@@ -86,15 +82,17 @@ object EditionServices {
     fun storeReview(context: Context): StoreReview = PlayStoreReview(context)
 
     /**
-     * The phone's link to a TV: Google Cast to the Tabs Lite TV app, or WebRTC to a TV browser showing tabslite.com/tv/cast.
+     * The phone's link to a TV: Google Cast to the Tabs Lite TV app, or WebRTC to the app on a Fire TV or
+     * to a TV browser showing tabslite.com/tv/cast.
      * A TV has none: it's the other end.
      */
     fun castTransport(context: Context): CastTransport {
         if (context.isTelevision()) return NoCastTransport
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val signaling = FirestoreCastSignaling(firestore, signedInUid = { Firebase.auth.currentUser?.uid })
+        val dial = DialSessions(DialTvs(DialDiscovery(context), ::dialHttpClient, scope), signaling)
         return CompositeCastTransport(
-            listOf(GoogleCastTransport(context), WebRtcCastTransport(signaling, WebRtcPeerChannelFactory(context), scope)),
+            listOf(GoogleCastTransport(context), WebRtcCastTransport(signaling, WebRtcPeerChannelFactory(context), scope, dial = dial)),
             scope,
         )
     }
@@ -125,75 +123,18 @@ object EditionServices {
     /**
      * Start Sentry, and send error reports, metrics and StrictMode violations to it
      */
-    fun initDiagnostics(app: Application) {
-        val debuggable = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        initSentry(app, debuggable)
-        ErrorReports.reporter = SentryErrorReporter
-        UsageMetrics.sink = SentryMetricsSink(app)
-        // after Sentry has started, which reads its settings and cache from the disk
-        StrictModeWatcher.start(app, debuggable)
-    }
+    fun initDiagnostics(app: Application) = SentryDiagnostics.start(app)
 
     /**
      * Tell Sentry the screen that's starting is fully shown, ending its time to full display
      */
-    fun reportFullyDisplayed() = Sentry.reportFullyDisplayed()
+    fun reportFullyDisplayed() = SentryDiagnostics.reportFullyDisplayed()
 
     /**
      * Report [navController]'s screen changes until the returned function is called
      */
-    fun trackScreens(navController: NavController): () -> Unit {
-        val listener = SentryScreens.track(navController)
-        return { navController.removeOnDestinationChangedListener(listener) }
-    }
+    fun trackScreens(navController: NavController): () -> Unit = SentryDiagnostics.trackScreens(navController)
 
-    /** The tag on every report from a Firebase Test Lab device (Play's pre-launch reports) */
-    private const val TEST_LAB_TAG = "test_lab"
-
-    /** Whether the app is running on a Firebase Test Lab device, which sets this system setting */
-    private fun isTestLab(context: Context): Boolean =
-        android.provider.Settings.System.getString(context.contentResolver, "firebase.test.lab") == "true"
-
-    /**
-     * Starts Sentry (its automatic start is off in the manifest, which still supplies the DSN and
-     * environment) with the filters that keep issues about bugs and keep personal data out.
-     */
-    private fun initSentry(app: Application, debuggable: Boolean) {
-        SentryAndroid.init(app) { options ->
-            // enough to see slow screens and startup; errors and metrics aren't sampled. Debug
-            // builds keep every trace, so performance work on a phone shows up right away.
-            options.tracesSampleRate = if (debuggable) 1.0 else 0.2
-            options.isEnableTimeToFullDisplayTracing = true
-
-            // Play's pre-launch reports run on Test Lab's robots, whose reports aren't from people using the app
-            if (isTestLab(app)) options.setTag(TEST_LAB_TAG, "true")
-
-            // warnings and errors logged with android.util.Log, as searchable Sentry logs
-            options.logs.isEnabled = true
-            options.logs.setBeforeSend { log ->
-                log.takeIf { it.level.severityNumber >= SentryLogLevel.WARN.severityNumber }
-                    ?.apply { body = ErrorReports.scrub(body) }
-            }
-
-            options.setBeforeSend { event, _ ->
-                // native crashes reach this too, when they're sent on the next start
-                if (InjectedCode.isInjected(event)) return@setBeforeSend null
-                // offline and cancelled work isn't a bug (crashes are always kept)
-                val error = event.throwable
-                if (!event.isCrashed && error != null && ErrorReports.isExpected(error)) return@setBeforeSend null
-                // network errors can quote the search URL they failed on
-                event.exceptions?.forEach { exception -> exception.value = exception.value?.let(ErrorReports::scrub) }
-                event.message?.let { message -> message.formatted = message.formatted?.let(ErrorReports::scrub) }
-                event
-            }
-            options.setBeforeBreadcrumb { breadcrumb, _ ->
-                breadcrumb.apply { message = message?.let(ErrorReports::scrub) }
-            }
-
-            // the account screen shows the user's email address, the sharing dialogs other people's names
-            // and email addresses, and the feedback form has an email field
-            options.setBeforeScreenshotCaptureCallback { event, _, _ -> !SentryScreens.isPrivate(event.getTag(SentryScreens.TAG)) }
-            options.setBeforeViewHierarchyCaptureCallback { event, _, _ -> !SentryScreens.isPrivate(event.getTag(SentryScreens.TAG)) }
-        }
-    }
+    /** None: Google Cast launches the TV app without saying anything */
+    fun castLaunchPayload(intent: Intent): String? = null
 }

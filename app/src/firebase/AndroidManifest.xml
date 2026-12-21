@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sentry's settings, added to the full and amazon flavors' manifests by app/build.gradle.kts -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Sentry is started by EditionServices.initDiagnostics (sampling, filters), which reads these values -->
+        <meta-data android:name="io.sentry.auto-init" android:value="false" />
+        <meta-data android:name="io.sentry.dsn" android:value="https://48211cd414ea57566ed1f6fef06a7bc4@o4510925368393728.ingest.us.sentry.io/4510925369901056" />
+
+        <!-- trace user interactions (clicks, swipes, scrolls) as transactions -->
+        <meta-data android:name="io.sentry.traces.user-interaction.enable" android:value="true" />
+        <!-- screenshot and view hierarchy for errors, except on the account screen (see EditionServices) -->
+        <meta-data android:name="io.sentry.attach-screenshot" android:value="true" />
+        <meta-data android:name="io.sentry.attach-view-hierarchy" android:value="true" />
+
+        <!-- separate debug and release data (set per build type in build.gradle.kts) -->
+        <meta-data android:name="io.sentry.environment" android:value="${sentryEnvironment}" />
+    </application>
+
+</manifest>

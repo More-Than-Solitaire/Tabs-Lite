@@ -27,13 +27,14 @@ jobs:
             tasks: spotlessCheck
             artifact: ""
             gradle-cache: read
-          # Both editions (product flavors): full (Google Play) and foss (F-Droid, GitHub Releases)
+          # Every product flavor: full (Google Play), foss (F-Droid, GitHub Releases) and amazon (Fire TV)
           - name: lint
-            tasks: lintFullDebug lintFossDebug
+            tasks: lintFullDebug lintFossDebug lintAmazonDebug
             artifact: app/build/reports/lint-results-*Debug.*
             gradle-cache: read
           - name: test
-            # the scenario tests run in both, each with its flavor's application and resources. :shared's
+            # the scenario tests run in both editions, each with its flavor's application and resources (amazon is
+            # the full edition, with little code of its own). :shared's
             # tests are named too, so they don't depend on its aliases of the app's task names.
             tasks: :shared:testAndroidHostTest testFullDebugUnitTest testFossDebugUnitTest
             artifact: |

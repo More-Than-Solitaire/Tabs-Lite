@@ -33,6 +33,9 @@ interface CastReceiverTransport {
 
     /** Sends [message] to the phone */
     suspend fun send(message: String)
+
+    /** A phone launched the app with [payload], which says how to connect to it; Google Cast connects by itself instead */
+    fun launchedWith(payload: String) = Unit
 }
 
 /** For builds without casting: nothing ever arrives */
@@ -134,6 +137,9 @@ class CastReceiver(
             }
         }
     }
+
+    /** A phone launched the app with [payload], for the transport to connect to it */
+    fun launchedWith(payload: String) = transport.launchedWith(payload)
 
     /** The phone's cast session this TV's error reports are tagged with, or null */
     @Volatile var sessionId: String? = null

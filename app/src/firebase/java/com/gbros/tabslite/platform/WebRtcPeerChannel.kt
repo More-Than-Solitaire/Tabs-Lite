@@ -25,6 +25,8 @@ import org.webrtc.RtpReceiver
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import java.nio.ByteBuffer
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Makes [WebRtcPeerChannel]s over the WebRTC library, which is only loaded when the first is made */
@@ -32,7 +34,7 @@ class WebRtcPeerChannelFactory(context: Context) : PeerChannelFactory {
     /** The application context, which outlives every screen */
     private val app = context.applicationContext
 
-    /** Loading the native library takes a moment, so it waits for the first cast to a TV browser */
+    /** Loading the native library takes a moment, so it waits for the first cast over WebRTC */
     private val factory: PeerConnectionFactory by lazy {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(app).createInitializationOptions())
         PeerConnectionFactory.builder().createPeerConnectionFactory()
@@ -41,7 +43,7 @@ class WebRtcPeerChannelFactory(context: Context) : PeerChannelFactory {
     override fun create(): PeerChannel = WebRtcPeerChannel(factory)
 }
 
-/** A [PeerChannel] over the WebRTC library; this side offers and opens the data channel */
+/** A [PeerChannel] over the WebRTC library; the side that offers (the phone) opens the data channel */
 class WebRtcPeerChannel(factory: PeerConnectionFactory) : PeerChannel {
     /** Backs [state] */
     private val _state = MutableStateFlow(PeerChannelState.CONNECTING)
@@ -79,12 +81,20 @@ class WebRtcPeerChannel(factory: PeerConnectionFactory) : PeerChannel {
         override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>) = Unit
         override fun onAddStream(stream: MediaStream) = Unit
         override fun onRemoveStream(stream: MediaStream) = Unit
-        override fun onDataChannel(channel: DataChannel) = Unit
+        override fun onDataChannel(channel: DataChannel) {
+            // a second channel would be a phone app this one doesn't know
+            if (channel.label() != CHANNEL_LABEL || this@WebRtcPeerChannel.channel != null || closed.get()) return
+            this@WebRtcPeerChannel.channel = channel
+            channel.registerObserver(channelObserver(channel))
+            // it may have opened before the observer was there
+            if (channel.state() == DataChannel.State.OPEN) _state.update { if (it == PeerChannelState.CONNECTING) PeerChannelState.OPEN else it }
+        }
+
         override fun onRenegotiationNeeded() = Unit
         override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) = Unit
     }
 
-    /** The connection; null only if the library refused to make one, which [createOffer] reports */
+    /** The connection; null only if the library refused to make one, which [createOffer] and [answer] report */
     private val connection: PeerConnection? = factory.createPeerConnection(
         PeerConnection.RTCConfiguration(listOf(PeerConnection.IceServer.builder(STUN_SERVER).createIceServer())).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
@@ -92,7 +102,7 @@ class WebRtcPeerChannel(factory: PeerConnectionFactory) : PeerChannel {
         observer,
     )
 
-    /** The data channel the messages go on, made with the offer */
+    /** The data channel the messages go on, made with the offer, or by the other side once it has the answer */
     @Volatile private var channel: DataChannel? = null
 
     override suspend fun createOffer(): String {
@@ -100,10 +110,21 @@ class WebRtcPeerChannel(factory: PeerConnectionFactory) : PeerChannel {
         channel = connection.createDataChannel(CHANNEL_LABEL, DataChannel.Init().apply { ordered = true })?.also { it.registerObserver(channelObserver(it)) }
             ?: throw IllegalStateException("WebRTC couldn't make a data channel")
         val offer = sdp { connection.createOffer(it, MediaConstraints()) }
-        sdpSet { connection.setLocalDescription(it, offer) }
-        // the LAN's own candidates come at once; a STUN server that never answers mustn't hold up the TV
-        if (withTimeoutOrNull(GATHERING_TIMEOUT_MS) { gathered.await() } == null) AppLog.w(TAG, "ICE gathering didn't finish; offering what was found")
-        return connection.localDescription?.description ?: offer.description
+        return connection.describe(offer)
+    }
+
+    override suspend fun answer(sdp: String): String {
+        val connection = connection ?: throw IllegalStateException("WebRTC couldn't make a peer connection")
+        sdpSet { connection.setRemoteDescription(it, SessionDescription(SessionDescription.Type.OFFER, sdp)) }
+        return connection.describe(sdp { connection.createAnswer(it, MediaConstraints()) })
+    }
+
+    /** Makes [description] this side's, and returns its SDP with the ICE candidates found */
+    private suspend fun PeerConnection.describe(description: SessionDescription): String {
+        sdpSet { setLocalDescription(it, description) }
+        // the LAN's own candidates come at once; a STUN server that never answers mustn't hold up the other side
+        if (withTimeoutOrNull(GATHERING_TIMEOUT_MS) { gathered.await() } == null) AppLog.w(this@WebRtcPeerChannel.TAG, "ICE gathering didn't finish; sending what was found")
+        return localDescription?.description ?: description.description
     }
 
     override suspend fun acceptAnswer(sdp: String) {
@@ -121,14 +142,16 @@ class WebRtcPeerChannel(factory: PeerConnectionFactory) : PeerChannel {
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         _state.value = PeerChannelState.CLOSED
-        channel?.let {
-            it.unregisterObserver()
-            it.close()
-            it.dispose()
-        }
+        val closing = channel
         channel = null
-        connection?.close()
-        connection?.dispose()
+        closing?.unregisterObserver()
+        closing?.close()
+        // closing the connection at once can drop the channel's close, and the other side would wait for a timeout
+        disposer.schedule({
+            closing?.dispose()
+            connection?.close()
+            connection?.dispose()
+        }, CLOSE_DELAY_MS, TimeUnit.MILLISECONDS)
     }
 
     /** Opens and closes [state] with [channel], and passes its text messages on */
@@ -154,11 +177,20 @@ class WebRtcPeerChannel(factory: PeerConnectionFactory) : PeerChannel {
         /** Google's public STUN server, for a TV on another network than the phone */
         const val STUN_SERVER = "stun:stun.l.google.com:19302"
 
-        /** The data channel's label, which the TV page doesn't check */
+        /** The data channel's label, which the TV takes no other than */
         const val CHANNEL_LABEL = "tabslite"
 
-        /** How long to wait for every ICE candidate before offering those found, in ms; Android rarely reports gathering complete, and the LAN's own candidates come first */
+        /** How long to wait for every ICE candidate before sending those found, in ms; Android rarely reports gathering complete, and the LAN's own candidates come first */
         const val GATHERING_TIMEOUT_MS = 2_000L
+
+        /** How long after closing the data channel the connection is closed, in ms */
+        const val CLOSE_DELAY_MS = 500L
+
+        /** Frees closed connections, away from WebRTC's own threads and the main one; its thread ends when idle */
+        val disposer = ScheduledThreadPoolExecutor(1) { Thread(it, "webrtc-dispose").apply { isDaemon = true } }.apply {
+            setKeepAliveTime(10, TimeUnit.SECONDS)
+            allowCoreThreadTimeOut(true)
+        }
 
         /** The description [start] creates */
         suspend fun sdp(start: (SdpObserver) -> Unit): SessionDescription {
@@ -169,7 +201,7 @@ class WebRtcPeerChannel(factory: PeerConnectionFactory) : PeerChannel {
                 }
 
                 override fun onCreateFailure(error: String?) {
-                    result.completeExceptionally(IllegalStateException("WebRTC couldn't create the offer: $error"))
+                    result.completeExceptionally(IllegalStateException("WebRTC couldn't create the description: $error"))
                 }
 
                 override fun onSetSuccess() = Unit

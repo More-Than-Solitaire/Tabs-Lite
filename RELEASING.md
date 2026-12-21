@@ -2,16 +2,16 @@
 
 Pull requests are checked by [`.github/workflows/ci.yml`](.github/workflows/ci.yml), and releases are built, signed and published by [`.github/workflows/release.yml`](.github/workflows/release.yml). Nothing needs to be built on a personal machine.
 
-The app has two editions, as Gradle product flavors with the same application ID: `full` (Google Play: Firebase, accounts, Tabs Lite Pro, Sentry) and `foss` (F-Droid and GitHub Releases: none of those, reading public data through `https://tabslite.com/api`).
+The app has two editions, as Gradle product flavors with the same application ID: `full` (Google Play: Firebase, accounts, Tabs Lite Pro, Sentry) and `foss` (F-Droid and GitHub Releases: none of those, reading public data through `https://tabslite.com/api`). A third flavor, `amazon`, is the full edition for Fire TV (Amazon Appstore), without what needs Google Play.
 
 ## Pull request checks
 
-Every PR to `master` (and every push to `master`) runs four jobs in parallel, each covering both editions. All four are required to merge.
+Every PR to `master` (and every push to `master`) runs four jobs in parallel, each covering both editions (`amazon` is linted and built, and its tests are the full edition's). All four are required to merge.
 
 | Check    | Gradle tasks                                                       |
 |----------|--------------------------------------------------------------------|
 | `format` | `spotlessCheck`                                                    |
-| `lint`   | `lintFullDebug lintFossDebug`                                      |
+| `lint`   | `lintFullDebug lintFossDebug lintAmazonDebug`                      |
 | `test`   | `testFullDebugUnitTest testFossDebugUnitTest`                      |
 | `build`  | `assembleDebug assembleRelease`, then `scripts/check-foss-deps.sh` |
 
@@ -20,7 +20,7 @@ Every PR to `master` (and every push to `master`) runs four jobs in parallel, ea
 Run the same checks locally with:
 
 ```
-./gradlew spotlessCheck lintFullDebug lintFossDebug testFullDebugUnitTest testFossDebugUnitTest assembleDebug assembleRelease
+./gradlew spotlessCheck lintFullDebug lintFossDebug lintAmazonDebug testFullDebugUnitTest testFossDebugUnitTest assembleDebug assembleRelease
 scripts/check-foss-deps.sh
 ```
 
@@ -33,9 +33,10 @@ scripts/check-foss-deps.sh
    git tag v5.0.0
    git push origin v5.0.0
    ```
-3. The Release workflow starts by itself. It builds the full edition's signed AAB and APK and the foss edition's signed APK, uploads the full build's mapping file and source context to Sentry, attaches the commits since the last release to the Sentry release (a failure there doesn't stop the release), publishes a GitHub Release with the files as a **pre-release**, and uploads the full AAB to the Play **internal** track.
+3. The Release workflow starts by itself. It builds the full edition's signed AAB and APK, the foss edition's signed APK and the Fire TV APK, uploads the full and Fire TV builds' mapping files and source context to Sentry, attaches the commits since the last release to the Sentry release (a failure there doesn't stop the release), publishes a GitHub Release with the files as a **pre-release**, and uploads the full AAB to the Play **internal** track.
 4. Promote the build from internal to production in the Play Console, then edit the GitHub Release and untick *Set as a pre-release* (ticking *Set as the latest release*).
-5. F-Droid picks up the new tag by itself (see [F-Droid](#f-droid)) and builds the foss flavor within a few days.
+5. Upload `tabslite-amazon-<version>.apk` from the GitHub Release to the Amazon Appstore (see [Fire TV](#fire-tv-amazon-appstore)).
+6. F-Droid picks up the new tag by itself (see [F-Droid](#f-droid)) and builds the foss flavor within a few days.
 
 **Dry run:** Actions → Release → *Run workflow* with `dry_run` checked builds and signs the app and uploads the files as a workflow artifact only: no GitHub Release, no Play upload, no Sentry upload.
 
@@ -57,6 +58,25 @@ The same AAB runs on Android TV, so a release to Google Play reaches TVs once th
 4. **Delete expired TV sign-in codes** automatically, as the privacy policy says happens, with a TTL policy on `tvSignIns` (the command is in the backend repository's README).
 
 F-Droid builds the foss edition, which runs on Android TV but has no Google Cast.
+
+## Fire TV (Amazon Appstore)
+
+The `amazon` flavor is the TV app for Fire TV, which has no Google Play or Google Cast. The phone finds it with DIAL (`DialTvs` in `:shared`), which Fire OS answers for the app from `app/src/amazon/res/xml/whisperplay.xml`, and launches it with the ID of a pairing document. The two then talk over WebRTC. Fire TVs on Vega OS don't run Android apps; they can use tabslite.com/tv/cast in their browser.
+
+Once, before the first release:
+
+1. **Check DIAL on a real Fire TV.** Amazon says the `dialid` (`TabsLite`) must be registered in the DIAL registry, whose sign-up has been down since December 2026 ([Netflix/dial-reference#62](https://github.com/Netflix/dial-reference/issues/62)), and doesn't say what happens to one that isn't. **Not tested yet.** With ADB debugging on (Settings → My Fire TV → Developer options), from a computer on the same Wi-Fi:
+   ```
+   adb install app/build/outputs/apk/amazon/debug/app-amazon-debug.apk
+   ```
+   A phone with the full build should then list the Fire TV in its Cast picker, and picking it should open the app and the tab. If the TV isn't listed, `GET <Application-URL>/TabsLite` most likely answers 404, and the name has to be registered once the registry is back.
+2. **Deploy the backend's rules** for `castPairings`, and turn on **Anonymous** sign-in in the Firebase console (Authentication → Sign-in method), which the TV answers phones with.
+3. **Create an [Amazon Developer](https://developer.amazon.com/apps-and-games) account**, add an Android app and upload the `tabslite-amazon` APK. For devices, choose Fire TV only: the manifest requires `android.software.leanback`, so tablets are left out.
+4. **Allow Amazon's signature.** The Appstore signs the app again with its own certificate (its SHA-1 is on the app's page in the developer console). If the Firebase API key is restricted to Android apps (Google Cloud console → APIs & Services → Credentials), add `com.gbros.tabslite` with that SHA-1, or every Firebase call from the Appstore's build is refused.
+5. **Fill in the listing**: the description in `fastlane/metadata`, without what it says about Google Cast; `tvBanner.png` and the screenshots in `tvScreenshots` there; the privacy policy `https://tabslite.com/privacy`; and the content rating questions. Say in the testing notes that casting needs a phone with Tabs Lite Pro, and that everything else works with the remote.
+6. **Check the account screen against Amazon's in-app purchase policy.** Signed in without Pro, it links to buying it on tabslite.com, and says so in words about Google Play.
+
+A build installed with adb can't be updated from the Appstore, since they're signed differently; uninstall it first.
 
 ## Release secrets
 

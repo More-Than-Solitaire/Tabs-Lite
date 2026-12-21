@@ -82,8 +82,8 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
 
       # Both editions: the full (Google Play) AAB and APK, and the foss APK for GitHub Releases
-      # (F-Droid builds and signs its own from the source). Only the full build has Sentry, so
-      # only it uploads its mapping and source context.
+      # (F-Droid builds and signs its own from the source), and the amazon APK for the Amazon Appstore
+      # (Fire TV). The full and amazon builds have Sentry, so they upload their mappings and source context.
       - name: Build signed AAB and APKs
         env:
           TABSLITE_KEYSTORE_FILE: ${{ runner.temp }}/upload.jks
@@ -92,7 +92,7 @@ jobs:
           TABSLITE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           # Dry runs skip the Sentry upload so they don't create a Sentry release.
           SENTRY_AUTH_TOKEN: ${{ env.DRY_RUN != 'true' && secrets.SENTRY_AUTH_TOKEN || '' }}
-        run: ./gradlew bundleFullRelease assembleFullRelease assembleFossRelease --console=plain
+        run: ./gradlew bundleFullRelease assembleFullRelease assembleFossRelease assembleAmazonRelease --console=plain
 
       - name: Check the foss build has no non-free libraries
         run: scripts/check-foss-deps.sh
@@ -107,6 +107,7 @@ jobs:
           cp app/build/outputs/bundle/fullRelease/app-full-release.aab "$out/tabslite-$VERSION_NAME.aab"
           cp app/build/outputs/apk/full/release/app-full-release.apk "$out/tabslite-$VERSION_NAME.apk"
           cp app/build/outputs/apk/foss/release/app-foss-release.apk "$out/tabslite-foss-$VERSION_NAME.apk"
+          cp app/build/outputs/apk/amazon/release/app-amazon-release.apk "$out/tabslite-amazon-$VERSION_NAME.apk"
           # the full build's, for the Play upload and for reading its stack traces
           cp app/build/outputs/mapping/fullRelease/mapping.txt "$out/mapping.txt"
           echo "dir=$out" >> "$GITHUB_OUTPUT"
