@@ -44,7 +44,7 @@ class CastRepository(
                 is CastConnection.Connecting -> CastUiState.Connecting(it.tvName)
                 is CastConnection.Connected -> CastUiState.Connected(it.tvName)
                 is CastConnection.Reconnecting -> CastUiState.Reconnecting(it.tvName)
-                is CastConnection.Failed -> CastUiState.Error(it.message)
+                is CastConnection.Failed -> CastUiState.Error(it.message, it.reason)
             }
         }
         .stateIn(scope, SharingStarted.Eagerly, CastUiState.Idle)
@@ -118,8 +118,8 @@ class CastRepository(
                 }
                 when (it) {
                     // a session that got its link back isn't a new one
-                    is CastConnection.Connected -> if (!reconnected) UsageMetrics.castSessionStarted(UsageMetrics.Outcome.SUCCESS)
-                    is CastConnection.Failed -> UsageMetrics.castSessionStarted(UsageMetrics.Outcome.ERROR)
+                    is CastConnection.Connected -> if (!reconnected) UsageMetrics.castSessionStarted(UsageMetrics.Outcome.SUCCESS, it.kind.metricName)
+                    is CastConnection.Failed -> UsageMetrics.castSessionStarted(UsageMetrics.Outcome.ERROR, it.kind.metricName)
                     else -> Unit
                 }
             }
@@ -151,8 +151,17 @@ class CastRepository(
         }
     }
 
+    /** The TVs found, for the picker; empty where the platform's own dialog lists them (iOS) */
+    val devices: StateFlow<List<CastDevice>> get() = transport.devices
+
+    /** Whether a TV browser showing a code can be connected to with [connectWithCode] */
+    val connectsWithCode: Boolean get() = transport.connectsWithCode
+
     /** Starts a session with the TV [deviceId], if the transport connects itself ([BridgedCastTransport] doesn't) */
     suspend fun connect(deviceId: String) = transport.connect(deviceId)
+
+    /** Starts a session with the TV page showing [code] */
+    suspend fun connectWithCode(code: String) = transport.connectWithCode(code)
 
     /** Ends the session and closes the TV app */
     fun disconnect() = transport.disconnect()

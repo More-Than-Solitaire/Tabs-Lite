@@ -559,9 +559,9 @@ object UsageMetrics {
         count("playlist.import", null, outcomeAttributes(outcome))
     }
 
-    /** A phone started casting to a TV, or failed to */
-    fun castSessionStarted(outcome: Outcome) {
-        count("cast.session", null, outcomeAttributes(outcome))
+    /** A phone started casting to a TV, or failed to; [kind] is how, e.g. "google_cast" or "tv_browser" */
+    fun castSessionStarted(outcome: Outcome, kind: String) {
+        count("cast.session", null, outcomeAttributes(outcome) + ("kind" to kind))
     }
 
     /** The TV opened the tab, didn't (error), or the tab couldn't be shown there (unavailable) */
