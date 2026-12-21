@@ -3,6 +3,10 @@ package com.gbros.tabslite.scenarios
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.cast.CastCommand
+import com.gbros.tabslite.data.cast.CastDevice
+import com.gbros.tabslite.data.cast.CastDeviceKind
+import com.gbros.tabslite.data.cast.CastProtocol
+import com.gbros.tabslite.data.cast.CastUiState
 import com.gbros.tabslite.data.cast.CastTvMessage
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.Instrument
@@ -12,6 +16,8 @@ import com.gbros.tabslite.ui.tab.phoneMayHaveTab
 import com.gbros.tabslite.ui.tab.toCastState
 import com.gbros.tabslite.ui.cast.CastBarUiState
 import com.gbros.tabslite.ui.cast.CastBarViewModel
+import com.gbros.tabslite.ui.cast.CastCodeError
+import com.gbros.tabslite.ui.cast.CastPickerViewModel
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -779,5 +785,59 @@ class CastToTvTest {
         newTabScreen(tabId).reportProblem("Wrong chords")
         settle()
         assertFalse(sentFeedback.single().tags.keys.any { it.startsWith("cast") })
+    }
+
+    @Test
+    fun thePickerConnectsToATvBrowserWithItsCode() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        tvBrowsers.codes += "ABC234"
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        val picker = CastPickerViewModel(cast)
+        picker.opened()
+        assertTrue(picker.state.shown().connectsWithCode)
+
+        picker.onCodeChanged("abc 234")
+        assertTrue(picker.state.shown().codeComplete)
+        picker.connectWithCode()
+        settle()
+
+        assertEquals("TV", tab.state.shown().cast.remote?.tvName)
+        val sent = tvBrowserPeers.made.single().sent.mapNotNull { CastProtocol.decodeCommand(it) }
+        assertEquals(tabId, sent.filterIsInstance<CastCommand.OpenTab>().first().tabId)
+        // and not to the Google Cast TV
+        assertTrue(castTransport.sent.isEmpty())
+
+        runBlocking { tvBrowserPeers.made.single().tvSends(CastProtocol.encode(CastTvMessage.State(tabId = tabId, title = "Creep", progress = 0.5f))) }
+        settle()
+        assertEquals(0.5f, tab.state.shown().cast.remote?.tv?.progress)
+    }
+
+    @Test
+    fun thePickerSaysWhenNoTvShowsTheCode() = app.scenario {
+        signInWithPro("pro-user")
+        val picker = CastPickerViewModel(cast)
+        picker.opened()
+        picker.onCodeChanged("ZZZ999")
+        picker.connectWithCode()
+        settle()
+        assertEquals(CastCodeError.NOT_FOUND, picker.state.shown().codeError)
+
+        picker.onCodeChanged("ZZZ99")
+        assertNull(picker.state.shown().codeError)
+        assertFalse(picker.state.shown().codeComplete)
+    }
+
+    @Test
+    fun thePickerListsCastTvsAndConnectsToThePickedOne() = app.scenario {
+        castTransport.foundDevices.value = listOf(CastDevice("tv-1", "Living room TV", CastDeviceKind.GOOGLE_CAST))
+        signInWithPro("pro-user")
+        val picker = CastPickerViewModel(cast)
+        picker.opened()
+        val device = picker.state.shown().devices.single()
+        picker.connect(device)
+        settle()
+        assertEquals("tv-1", castTransport.connectedTo)
+        assertEquals(CastUiState.Connected("Living room TV"), picker.state.shown().cast)
     }
 }

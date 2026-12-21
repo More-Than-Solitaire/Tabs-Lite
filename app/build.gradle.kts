@@ -155,6 +155,7 @@ dependencies {
     "fullImplementation"(libs.google.play.services.cast.framework)
     "fullImplementation"(libs.google.play.services.cast.tv)
     "fullImplementation"(libs.androidx.mediarouter)
+    "fullImplementation"(libs.stream.webrtc.android)
     "fullImplementation"(libs.androidx.lifecycle.process)
     "fullImplementation"(platform(libs.sentry.bom))
     "fullImplementation"(libs.sentry.android)

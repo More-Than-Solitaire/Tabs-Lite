@@ -160,6 +160,9 @@ class CastRepository(
     /** Starts a session with the TV [deviceId], if the transport connects itself ([BridgedCastTransport] doesn't) */
     suspend fun connect(deviceId: String) = transport.connect(deviceId)
 
+    /** Searches for TVs while [on], for the picker */
+    fun discover(on: Boolean) = transport.discover(on)
+
     /** Starts a session with the TV page showing [code] */
     suspend fun connectWithCode(code: String) = transport.connectWithCode(code)
 

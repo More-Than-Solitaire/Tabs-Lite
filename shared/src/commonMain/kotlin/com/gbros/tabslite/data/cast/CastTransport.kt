@@ -72,6 +72,9 @@ interface CastTransport {
     /** Called once the user has Tabs Lite Pro, so nobody else pays for starting the Cast SDK. */
     fun start() = Unit
 
+    /** Searches the network for TVs while [on] (the picker is open), which costs battery, so [devices] is current */
+    fun discover(on: Boolean) = Unit
+
     /** Only while connected */
     val incoming: Flow<String>
 

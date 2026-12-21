@@ -67,6 +67,15 @@ class CastPickerViewModel(private val cast: CastRepository) : ViewModel() {
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CastPickerUiState(connectsWithCode = cast.connectsWithCode))
 
+    /** The picker opened: search for TVs, and start with an empty code */
+    fun opened() {
+        typed.value = Typed()
+        cast.discover(true)
+    }
+
+    /** The picker closed: stop searching, which costs battery */
+    fun closed() = cast.discover(false)
+
     /** The user typed [code]; a failure shown for the last one goes away */
     fun onCodeChanged(code: String) = typed.update { Typed(code.take(MAX_TYPED)) }
 

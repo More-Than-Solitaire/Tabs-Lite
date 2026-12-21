@@ -1,4 +1,4 @@
-package com.gbros.tabslite.data.cast
+﻿package com.gbros.tabslite.data.cast
 
 import com.gbros.tabslite.testing.FakeCastSignaling
 import com.gbros.tabslite.testing.FakeCastTransport
@@ -11,7 +11,6 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Tests of [CompositeCastTransport] */
@@ -78,11 +77,11 @@ class CompositeCastTransportTest {
     }
 
     @Test
-    fun anUnknownDeviceConnectsNothing() = runTest {
+    fun aDeviceNoKindListsGoesToTheFirstKind() = runTest {
         val transport = composite()
-        transport.connect("nope")
+        transport.connect("gone-from-the-list")
         advanceUntilIdle()
-        assertNull(googleCast.connectedTo)
-        assertEquals(CastConnection.Disconnected, transport.connection.value)
+        assertEquals("gone-from-the-list", googleCast.connectedTo)
+        assertTrue(peers.made.isEmpty())
     }
 }

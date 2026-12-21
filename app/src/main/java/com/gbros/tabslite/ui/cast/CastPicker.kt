@@ -1,0 +1,272 @@
+package com.gbros.tabslite.ui.cast
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.CastConnected
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.gbros.tabslite.R
+import com.gbros.tabslite.TabsLiteApplication
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import com.gbros.tabslite.data.cast.CastDevice
+import com.gbros.tabslite.data.cast.CastDeviceKind
+import com.gbros.tabslite.data.cast.CastUiState
+import com.gbros.tabslite.ui.theme.AppTheme
+
+/** Where a TV without Google Cast opens the page that shows its code */
+private const val TV_PAGE = "tabslite.com/tv/cast"
+
+/** What the button shows without an app container to ask */
+private val NOT_CASTING: StateFlow<CastUiState> = MutableStateFlow(CastUiState.Idle)
+
+/**
+ * The Cast button: opens the picker of TVs, on Android 17+ after asking for the local network permission, which finding
+ * Cast TVs and reaching a TV browser over the Wi-Fi need. [tint] colors the icon.
+ */
+@Composable
+fun CastPickerButton(modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
+    val context = LocalContext.current
+    // previews and tests that render a screen alone have no app container, and so nothing to cast with
+    val app = (context.applicationContext as? TabsLiteApplication)?.container
+    var open by rememberSaveable { mutableStateOf(false) }
+    val casting by (app?.cast?.uiState ?: NOT_CASTING).collectAsStateWithLifecycle()
+    // without the permission the picker still opens, and finds nothing
+    val askForLocalNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { open = true }
+    IconButton(
+        modifier = modifier,
+        onClick = {
+            if (needsLocalNetworkPermission(context)) askForLocalNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) else open = true
+        },
+    ) {
+        Icon(
+            imageVector = if (casting is CastUiState.Connected) Icons.Default.CastConnected else Icons.Default.Cast,
+            contentDescription = stringResource(R.string.cast_button),
+            tint = tint,
+        )
+    }
+    if (open && app != null) {
+        val viewModel = viewModel { CastPickerViewModel(app.cast) }
+        DisposableEffect(viewModel) {
+            viewModel.opened()
+            onDispose { viewModel.closed() }
+        }
+        val state by viewModel.state.collectAsStateWithLifecycle()
+        CastPickerDialog(
+            state = state,
+            onPick = viewModel::connect,
+            onCodeChanged = viewModel::onCodeChanged,
+            onConnectWithCode = viewModel::connectWithCode,
+            onStop = {
+                viewModel.stop()
+                open = false
+            },
+            onDismiss = { open = false },
+        )
+    }
+}
+
+/** Whether this is Android 17 or later and the local network permission isn't granted */
+private fun needsLocalNetworkPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= 37 &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
+
+/**
+ * The TVs to cast to, and the code of a TV browser; while casting, what it casts to and the way to stop. Closes itself
+ * once a session it started connects.
+ */
+@Composable
+fun CastPickerDialog(
+    state: CastPickerUiState,
+    onPick: (CastDevice) -> Unit,
+    onCodeChanged: (String) -> Unit,
+    onConnectWithCode: () -> Unit,
+    onStop: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val connected = state.cast as? CastUiState.Connected
+    // a session that connects while the picker is open is the one just picked
+    var wasConnected by remember { mutableStateOf(connected != null) }
+    LaunchedEffect(connected) {
+        if (connected != null && !wasConnected) onDismiss()
+        wasConnected = connected != null
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (connected != null) stringResource(R.string.cast_picker_casting_to, connected.tvName) else stringResource(R.string.cast_picker_title)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                if (connected == null) Picker(state, onPick, onCodeChanged, onConnectWithCode)
+            }
+        },
+        confirmButton = {
+            if (connected != null || state.cast is CastUiState.Reconnecting) {
+                TextButton(onClick = onStop) { Text(stringResource(R.string.cast_picker_stop)) }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cast_picker_close)) } },
+    )
+}
+
+/** The TVs found and the code field, while not casting */
+@Composable
+private fun Picker(state: CastPickerUiState, onPick: (CastDevice) -> Unit, onCodeChanged: (String) -> Unit, onConnectWithCode: () -> Unit) {
+    val connectingTo = (state.cast as? CastUiState.Connecting)?.tvName
+    state.devices.forEach { device ->
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(enabled = connectingTo == null) { onPick(device) }.padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Default.Tv, contentDescription = null)
+            Spacer(Modifier.width(16.dp))
+            Text(device.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (connectingTo == device.name) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+        }
+    }
+    if (state.devices.isEmpty()) {
+        Row(modifier = Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(16.dp))
+            Text(stringResource(R.string.cast_picker_searching), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    if (!state.connectsWithCode) return
+    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+    Text(stringResource(R.string.cast_picker_code_heading), style = MaterialTheme.typography.titleSmall)
+    Text(
+        stringResource(R.string.cast_picker_code_instructions, TV_PAGE),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+    )
+    CodeField(state, onCodeChanged, onConnectWithCode)
+}
+
+/** The code field and its Connect button, with why the last code didn't connect */
+@Composable
+private fun CodeField(state: CastPickerUiState, onCodeChanged: (String) -> Unit, onConnectWithCode: () -> Unit) {
+    // the field shows what's typed at once; the ViewModel's copy only decides whether it can connect
+    var code by rememberSaveable { mutableStateOf(state.code) }
+    val connecting = state.cast is CastUiState.Connecting
+    val error = when (state.codeError) {
+        CastCodeError.NOT_FOUND -> stringResource(R.string.cast_picker_code_not_found)
+        CastCodeError.TIMED_OUT -> stringResource(R.string.cast_picker_code_timed_out)
+        CastCodeError.FAILED -> stringResource(R.string.cast_picker_code_failed)
+        null -> null
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = code,
+            onValueChange = {
+                code = it
+                onCodeChanged(it)
+            },
+            label = { Text(stringResource(R.string.cast_picker_code_label)) },
+            singleLine = true,
+            isError = error != null,
+            enabled = !connecting,
+            textStyle = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false, imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { if (state.codeComplete) onConnectWithCode() }),
+            modifier = Modifier.weight(1f),
+        )
+        if (connecting && state.code.isNotEmpty()) {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+        } else {
+            TextButton(onClick = onConnectWithCode, enabled = state.codeComplete && !connecting) { Text(stringResource(R.string.cast_picker_connect)) }
+        }
+    }
+    if (error != null) {
+        Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** Preview of [CastPickerDialog] listing two TVs */
+@Composable
+@Preview
+private fun CastPickerDialogPreview() {
+    AppTheme {
+        CastPickerDialog(
+            state = CastPickerUiState(
+                devices = listOf(CastDevice("1", "Living Room TV", CastDeviceKind.GOOGLE_CAST), CastDevice("2", "Bedroom", CastDeviceKind.GOOGLE_CAST)),
+                connectsWithCode = true,
+            ),
+            onPick = {}, onCodeChanged = {}, onConnectWithCode = {}, onStop = {}, onDismiss = {},
+        )
+    }
+}
+
+/** Preview of [CastPickerDialog] after a code no TV shows */
+@Composable
+@Preview
+private fun CastPickerDialogCodeErrorPreview() {
+    AppTheme {
+        CastPickerDialog(
+            state = CastPickerUiState(connectsWithCode = true, code = "ABC234", codeComplete = true, codeError = CastCodeError.NOT_FOUND),
+            onPick = {}, onCodeChanged = {}, onConnectWithCode = {}, onStop = {}, onDismiss = {},
+        )
+    }
+}
+
+/** Preview of [CastPickerDialog] while casting */
+@Composable
+@Preview
+private fun CastPickerDialogCastingPreview() {
+    AppTheme {
+        CastPickerDialog(
+            state = CastPickerUiState(cast = CastUiState.Connected("Living Room TV"), connectsWithCode = true),
+            onPick = {}, onCodeChanged = {}, onConnectWithCode = {}, onStop = {}, onDismiss = {},
+        )
+    }
+}

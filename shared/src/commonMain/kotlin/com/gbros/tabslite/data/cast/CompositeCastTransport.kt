@@ -35,8 +35,11 @@ class CompositeCastTransport(
 
     override fun start() = transports.forEach { it.start() }
 
+    override fun discover(on: Boolean) = transports.forEach { it.discover(on) }
+
+    /** A device no transport lists (gone from the list a moment ago) goes to the first, which looks it up itself */
     override suspend fun connect(deviceId: String) {
-        val transport = transports.firstOrNull { t -> t.devices.value.any { it.id == deviceId } } ?: return
+        val transport = transports.firstOrNull { t -> t.devices.value.any { it.id == deviceId } } ?: transports.firstOrNull() ?: return
         endOthers(transport)
         transport.connect(deviceId)
     }
