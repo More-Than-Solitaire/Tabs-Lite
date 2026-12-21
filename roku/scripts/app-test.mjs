@@ -29,7 +29,11 @@ const KEYS = { back: 0, up: 2, down: 3, left: 4, right: 5, OK: 6, replay: 7, rew
 /** What the simulator adds to a button's code when it's let go */
 const RELEASED = 100;
 /** How long a request or a redraw may take, in ms */
-const TIMEOUT_MS = 15_000;
+const TIMEOUT_MS = 30_000;
+/** The longest to wait for the screen to stop changing, in ms */
+const SETTLE_MS = 2_000;
+/** The longest the app may take to read a button, in ms */
+const READ_MS = 5_000;
 
 /** What the app is changed to talk to in a test, by file: this computer in place of the internet, and Roku Pay's test mode */
 const testVersion = (host) => ({
@@ -108,23 +112,51 @@ async function run(name, { deepLink = {}, online = () => true, firebase = fakeFi
     /** Waits until Home lists the popular songs */
     async popular() {
       await app.until('Popular', () => requests.some((r) => r.startsWith('/top')));
-      await sleep(600);
     },
-    /** Presses buttons one after the other */
+    /** Waits until the screen stops changing, or a little while if it never does, as with autoscroll or a blinking cursor */
+    async settled() {
+      let before = null;
+      let same = 0;
+      for (const end = Date.now() + SETTLE_MS; Date.now() < end && same < 3; await sleep(60)) {
+        const now = frame && app.pixels();
+        same = before && now.equals(before) ? same + 1 : 0;
+        before = now;
+      }
+    },
+    /** Presses `keys`, which open the tab `id`, and waits until it shows with its chords, the last thing it asks for */
+    async open(id, ...keys) {
+      await app.settled();
+      const before = requests.length;
+      await app.pressNow(...keys);
+      await app.until(`tab ${id}`, () => {
+        const since = requests.slice(before);
+        return since.includes(`/tabs?ids=${id}`) && since.some((request) => request.startsWith('/chords'));
+      });
+    },
+    /** Presses buttons one after the other, each once the screen shows what the one before did, as a person would */
     async press(...keys) {
+      for (const key of keys) {
+        await app.settled();
+        await app.pressNow(key);
+      }
+    },
+    /** Presses buttons one after the other, each once the app has read the one before: a slow computer would miss some otherwise */
+    async pressNow(...keys) {
       for (const key of keys) {
         for (const mod of [0, RELEASED]) {
           Atomics.store(control, brs.DataType.RID, brs.RemoteType.SIM);
           Atomics.store(control, brs.DataType.MOD, mod);
           Atomics.store(control, brs.DataType.KEY, KEYS[key] + mod);
-          await sleep(120);
+          // the simulator takes the button out once it has read it
+          for (const end = Date.now() + READ_MS; Date.now() < end && Atomics.load(control, brs.DataType.KEY) !== -1; ) await sleep(10);
+          await sleep(80);
         }
       }
     },
     /** Presses `keys` one after the other, over and over, until `check` returns something true, as the way through a keyboard may change */
     async pressUntil(what, check, ...keys) {
       for (let i = 0; i < 12 && !check(); i++) {
-        await app.press(keys[i % keys.length]);
+        await app.pressNow(keys[i % keys.length]);
         await sleep(150);
       }
       await app.until(what, check);
@@ -133,7 +165,8 @@ async function run(name, { deepLink = {}, online = () => true, firebase = fakeFi
     pixels: () => Buffer.from(frame.data),
     /** Saves the screen as out/<file>.png once it has settled */
     async screenshot(file) {
-      await sleep(900);
+      await sleep(300);
+      await app.settled();
       const canvas = createCanvas(frame.width, frame.height);
       canvas.getContext('2d').putImageData(frame, 0, 0);
       writeFileSync(join(out, `${file}.png`), canvas.toBuffer('image/png'));
@@ -147,6 +180,8 @@ async function run(name, { deepLink = {}, online = () => true, firebase = fakeFi
     console.log(`ok   ${name}`);
   } catch (error) {
     console.log(`FAIL ${name}\n${output}`);
+    // where it got stuck
+    if (frame) await app.screenshot(`failed ${name}`);
     throw error;
   } finally {
     await brs.terminateApp();
@@ -161,8 +196,7 @@ scenario('browse', () => run('browse, play and save', {}, async (app) => {
   await app.screenshot('home');
   await app.press('right', 'OK');
   await app.screenshot('versions');
-  await app.press('OK');
-  await app.until('the chords', () => app.requests.some((r) => r.startsWith('/chords/guitar/E A D G B E')));
+  await app.open('1-1', 'OK');
   await app.until('the view', () => app.requests.includes('/views'));
   await app.screenshot('tab');
 
@@ -199,21 +233,19 @@ scenario('browse', () => run('browse, play and save', {}, async (app) => {
 
 scenario('playlists', () => run('playlists on this Roku', {}, async (app) => {
   await app.popular();
-  const addToPlaylist = async (...pick) => {
-    await app.press('OK');
-    await app.until('the tab', () => app.requests.at(-1).startsWith('/chords') || app.requests.includes('/views'));
-    await sleep(500);
+  const addToPlaylist = async (id, ...pick) => {
+    await app.open(id, 'OK');
     await app.press('options', 'down', 'OK');
     await app.press(...pick);
   };
   // Greensleeves, in a new playlist, which the dialog has a name for
   await app.press('right', 'down');
-  await addToPlaylist('OK');
+  await addToPlaylist('1-4', 'OK');
   await app.screenshot('new-playlist');
   await app.press('up', 'up');
   await app.pressUntil('Setlist', () => app.registry().includes('Setlist'), 'down', 'OK');
   await app.press('back', 'down');
-  await addToPlaylist('down');
+  await addToPlaylist('1-5', 'down');
   await app.screenshot('add-to-playlist');
   await app.press('OK');
   await app.until('the second song', () => app.registry().includes('1-5'));
@@ -224,13 +256,10 @@ scenario('playlists', () => run('playlists on this Roku', {}, async (app) => {
   // Move up
   await app.press('OK');
   await app.until('the new order', () => app.registry().indexOf('1-5') < app.registry().indexOf('1-4'));
-  await app.press('OK');
-  await app.until('the tab', () => app.requests.filter((r) => r === '/tabs?ids=1-5').length === 2);
-  await sleep(500);
+  await app.open('1-5', 'OK');
   await app.press('options', 'down', 'down');
   await app.screenshot('next-in-playlist');
-  await app.press('OK');
-  await app.until('the next tab', () => app.requests.filter((r) => r === '/tabs?ids=1-4').length === 2);
+  await app.open('1-4', 'OK');
   await app.press('back', 'back', 'back', 'back');
 }));
 
@@ -251,9 +280,8 @@ scenario('account', async () => {
   await run('sign in, buy Pro and sync', { firebase }, async (app) => {
     await app.popular();
     // a favorite from before signing in
-    await app.press('right', 'down', 'OK');
-    await app.until('the tab', () => app.requests.includes('/views'));
-    await sleep(500);
+    await app.press('right', 'down');
+    await app.open('1-4', 'OK');
     await app.press('options', 'OK');
     await app.until('the favorite', () => app.registry().includes('Greensleeves'));
     await app.press('back', 'back', 'back', 'down', 'down', 'down', 'down', 'OK');
@@ -282,9 +310,7 @@ scenario('account', async () => {
     // Move down
     await app.press('OK');
     await app.until('the new order in the account', () => firebase.playlist('Campfire')?.join() === '1-8+0,1-7+0');
-    await app.press('OK');
-    await app.until('the tab', () => app.requests.includes('/tabs?ids=1-7'));
-    await sleep(500);
+    await app.open('1-7', 'OK');
     await app.press('options', 'down', 'down', 'down', 'right');
     await app.until('the transposition in the account', () => firebase.playlist('Campfire')?.join() === '1-8+0,1-7+1');
     session = app.registry();

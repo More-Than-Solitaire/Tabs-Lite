@@ -88,7 +88,7 @@ Try it on a Roku first:
 
 1. On the Roku's home screen, press Home 3 times, Up twice, then Right, Left, Right, Left, Right. Turn on the installer and choose a password.
 2. Open the address it shows in a browser, sign in as `rokudev`, and upload the zip.
-3. Check what the simulator can't: how fast it starts (Roku allows 15 seconds) and scrolls, voice in the keyboards, dialogs and where the highlight goes when they close, a long tab on an older Roku, and the Roku screensaver during a long autoscroll (Roku doesn't let apps turn it off).
+3. Check what the simulator can't: how fast it starts (Roku allows 15 seconds) and scrolls, voice in the keyboards, dialogs and where the highlight goes when they close, pressing buttons quickly (in the simulator, presses can get lost while a screen is closing), a long tab on an older Roku, and the Roku screensaver during a long autoscroll (Roku doesn't let apps turn it off).
 
 Once, before the first release:
 
