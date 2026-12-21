@@ -7,6 +7,7 @@ import com.gbros.tabslite.data.cast.CastTvMessage
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.testing.TestTabScreen
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.tab.phoneMayHaveTab
 import com.gbros.tabslite.ui.tab.toCastState
@@ -748,6 +749,122 @@ class CastToTvTest {
         // nor does it start again by itself afterwards
         castTransport.tvDisconnects()
         assertFalse(tab.state.shown().wantsMicrophone)
+    }
+
+    /** A tab with enough chords for Smart Scroll to follow */
+    private val chordTab = "[tab]{ch:G}When you {ch:B}were here {ch:C}before {ch:Cm}couldn't[/tab]"
+
+    /** Signs in with Pro, picks Smart Scroll and casts a new tab with [chordTab] to a TV that shows it, autoscrolling if [tvAutoscrolls] */
+    private fun TestApp.castWithSmartScroll(tvAutoscrolls: Boolean = false): TestTabScreen {
+        val tabId = backend.addTab(songName = "Creep", content = chordTab).tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        settle()
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = tabId, autoscroll = tvAutoscrolls))
+        castTransport.sent.clear()
+        return tab
+    }
+
+    @Test
+    fun withSmartScrollTheRemotesPlayButtonListensOnThePhoneWhichTheTvFollows() = app.scenario {
+        val tab = castWithSmartScroll(tvAutoscrolls = true)
+        assertTrue(tab.state.shown().castFollowsChords)
+
+        tab.remotePlayPause(true)
+        settle()
+        assertTrue(tab.state.shown().wantsMicrophone)
+        assertTrue(tab.state.shown().castAutoscrollRunning)
+        // the TV stops scrolling by itself, so it only follows the phone
+        assertEquals(listOf<CastCommand>(CastCommand.Autoscroll(running = false)), castTransport.commands)
+        tvSays(CastTvMessage.State(tabId = tab.state.shown().tab?.tabId, autoscroll = false))
+        assertTrue(tab.state.shown().castAutoscrollRunning)
+
+        tab.remotePlayPause(false)
+        settle()
+        assertFalse(tab.state.shown().wantsMicrophone)
+        assertFalse(tab.state.shown().castAutoscrollRunning)
+    }
+
+    @Test
+    fun withSmartScrollTheAutoscrollButtonListensOnThePhoneToo() = app.scenario {
+        val tab = castWithSmartScroll()
+
+        tab.tapAutoscroll()
+        settle()
+
+        assertTrue(tab.state.shown().wantsMicrophone)
+        assertEquals(emptyList<CastCommand>(), castTransport.commands)
+    }
+
+    @Test
+    fun switchingBetweenSmartScrollAndTheTvsAutoscrollOnTheRemoteKeepsScrolling() = app.scenario {
+        val tab = castWithSmartScroll()
+        tab.remoteAutoscrollMode(AutoscrollMode.Timed)
+        settle()
+        assertFalse(tab.state.shown().castFollowsChords)
+        tab.remotePlayPause(true)
+        settle()
+        tvSays(CastTvMessage.State(tabId = tab.state.shown().tab?.tabId, autoscroll = true))
+        castTransport.sent.clear()
+
+        tab.remoteAutoscrollMode(AutoscrollMode.FollowChords)
+        settle()
+        assertTrue(tab.state.shown().wantsMicrophone)
+        assertEquals(listOf<CastCommand>(CastCommand.Autoscroll(running = false)), castTransport.commands)
+        tvSays(CastTvMessage.State(tabId = tab.state.shown().tab?.tabId, autoscroll = false))
+        castTransport.sent.clear()
+
+        tab.remoteAutoscrollMode(AutoscrollMode.Timed)
+        settle()
+        assertFalse(tab.state.shown().wantsMicrophone)
+        assertEquals(listOf<CastCommand>(CastCommand.Autoscroll(running = true)), castTransport.commands)
+    }
+
+    @Test
+    fun theTvsOwnAutoscrollStopsSmartScrollOnThePhone() = app.scenario {
+        val tab = castWithSmartScroll()
+        tab.remotePlayPause(true)
+        settle()
+        assertTrue(tab.state.shown().wantsMicrophone)
+
+        // started with the TV's own remote
+        tvSays(CastTvMessage.State(tabId = tab.state.shown().tab?.tabId, autoscroll = true))
+
+        assertFalse(tab.state.shown().wantsMicrophone)
+        assertTrue(tab.state.shown().castAutoscrollRunning)
+    }
+
+    @Test
+    fun smartScrollOnlyRunsOnThePhoneForTheTabTheTvShows() = app.scenario {
+        val tab = castWithSmartScroll()
+        tvSays(CastTvMessage.State(tabId = "other", title = "Karma Police"))
+        castTransport.sent.clear()
+
+        tab.remotePlayPause(true)
+        settle()
+
+        assertFalse(tab.state.shown().wantsMicrophone)
+        assertEquals(listOf<CastCommand>(CastCommand.Autoscroll(running = true)), castTransport.commands)
+    }
+
+    @Test
+    fun aTabWithTooFewChordsForSmartScrollAutoscrollsOnTheTv() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        tab.chooseAutoscrollMode(AutoscrollMode.FollowChords)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = tabId))
+        castTransport.sent.clear()
+
+        tab.remotePlayPause(true)
+        settle()
+
+        assertFalse(tab.state.shown().castFollowsChords)
+        assertFalse(tab.state.shown().wantsMicrophone)
+        assertEquals(listOf<CastCommand>(CastCommand.Autoscroll(running = true)), castTransport.commands)
     }
 
     @Test

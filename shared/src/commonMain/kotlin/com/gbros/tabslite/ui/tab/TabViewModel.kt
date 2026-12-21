@@ -436,6 +436,10 @@ data class TabUiState(
     /** Whether the screen should be listening to the microphone: chord following is on and playing, or calibrating */
     val wantsMicrophone: Boolean get() =
         calibration != null || (autoscroll.mode == AutoscrollMode.FollowChords && !autoscroll.paused)
+    /** While casting, whether autoscroll is Smart Scroll on this phone, which the TV follows, rather than the TV's own timed autoscroll */
+    val castFollowsChords: Boolean get() = autoscroll.mode == AutoscrollMode.FollowChords && cast.remote?.scrollsWith(tab?.tabId) == true
+    /** Whether the remote shows autoscroll as running: the TV's, or with [castFollowsChords] Smart Scroll on this phone too */
+    val castAutoscrollRunning: Boolean get() = cast.remote?.tv?.autoscroll == true || (castFollowsChords && !autoscroll.paused)
     /** Whether the rating row is shown: not for private tabs, and not without accounts */
     val showRating: Boolean get() = accountsAvailable && tab.isRated
     /** Whether the menu offers a note; there are none without accounts */
@@ -1473,12 +1477,17 @@ class TabViewModel(
     fun onAutoscrollButtonClick() {
         val tv = castTvShowingThisTab()
         if (tv != null) {
-            onCastAutoscroll(!tv.autoscroll)
+            onCastAutoscroll(!castAutoscrollRunning(tv))
             return
         }
-        val starting = screen.value.autoscroll.paused
-        screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = !starting)) }
-        if (starting) {
+        runAutoscrollHere(screen.value.autoscroll.paused)
+    }
+
+    /** Starts ([running]) or pauses this screen's own autoscroll, which follows chords in [AutoscrollMode.FollowChords] */
+    private fun runAutoscrollHere(running: Boolean) {
+        if (running != screen.value.autoscroll.paused) return
+        screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = !running)) }
+        if (running) {
             autoscrollUsed = true
             UsageMetrics.tabAutoscrollStarted(currentDisplayState(), autoscrollMode.value)
         }
@@ -2321,6 +2330,12 @@ class TabViewModel(
                     if (casting) screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
                 }
             }
+            viewModelScope.launch {
+                // Smart Scroll on the phone and the TV's own autoscroll would pull the tab two ways, so the TV's started last wins
+                cast.tvState.map { it?.autoscroll == true }.distinctUntilChanged().collect { tvRuns ->
+                    if (tvRuns && castTvShowingThisTab() != null) runAutoscrollHere(false)
+                }
+            }
             viewModelScope.launch { screenShown.collect { cast.tabScreenShown(this@TabViewModel, it) } }
             viewModelScope.launch {
                 cast.tvState.collect { tv -> if (tv == null || tv.transpose == askedTranspose?.second) askedTranspose = null }
@@ -2458,8 +2473,39 @@ class TabViewModel(
         sendToTv(if (level >= ChordProfile.ORIGINAL_LEVEL) CastCommand.Simplify(false) else CastCommand.Simplify(true, level.coerceAtLeast(0)))
     }
 
-    /** Starts or pauses autoscroll on the TV */
-    fun onCastAutoscroll(running: Boolean) = sendToTv(CastCommand.Autoscroll(running = running))
+    /**
+     * Starts or pauses autoscroll on the TV, or with Smart Scroll ([AutoscrollMode.FollowChords]) on this phone, which
+     * listens and the TV follows, since a TV has no microphone to listen with
+     */
+    fun onCastAutoscroll(running: Boolean) {
+        if (autoscrollMode.value != AutoscrollMode.FollowChords || castTvShowingThisTab() == null) {
+            sendToTv(CastCommand.Autoscroll(running = running))
+            return
+        }
+        // the TV's own autoscroll would pull it away from the lines the phone follows
+        if (cast?.tvState?.value?.autoscroll == true) sendToTv(CastCommand.Autoscroll(running = false))
+        runAutoscrollHere(running)
+    }
+
+    /** As [TabUiState.castAutoscrollRunning], for [tv] showing this tab */
+    private fun castAutoscrollRunning(tv: CastTvMessage.State): Boolean =
+        tv.autoscroll || (autoscrollMode.value == AutoscrollMode.FollowChords && !screen.value.autoscroll.paused)
+
+    /** Picks timed autoscroll on the TV or Smart Scroll on this phone from the remote, carrying on in the new one if it was running */
+    fun onCastAutoscrollModeChange(mode: AutoscrollMode) {
+        val tv = castTvShowingThisTab()
+        val wasFollowing = autoscrollMode.value == AutoscrollMode.FollowChords
+        val running = tv != null && castAutoscrollRunning(tv)
+        onAutoscrollModeChange(mode)
+        if (tv == null || !running || (mode == AutoscrollMode.FollowChords) == wasFollowing) return
+        if (mode == AutoscrollMode.FollowChords) {
+            sendToTv(CastCommand.Autoscroll(running = false))
+            runAutoscrollHere(true)
+        } else {
+            runAutoscrollHere(false)
+            sendToTv(CastCommand.Autoscroll(running = true))
+        }
+    }
 
     /** [speed] is from 0 (slowest) to 1 (fastest) */
     fun onCastAutoscrollSpeed(speed: Float) = sendToTv(CastCommand.Autoscroll(speed = speed))

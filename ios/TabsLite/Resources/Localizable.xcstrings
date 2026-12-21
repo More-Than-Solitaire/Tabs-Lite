@@ -7849,6 +7849,18 @@
         }
       }
     },
+    "tab_remote_smart_scroll": {
+      "comment": "Switch on the phone's remote while casting a tab to a TV. When on, the phone listens through its microphone to the chords being played and scrolls the tab, and the TV scrolls along with it. Smart Scroll is the feature's name, as in Advanced settings. Keep it short.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smart Scroll"
+          }
+        }
+      }
+    },
     "tab_remote_speed": {
       "comment": "Accessibility description of the slider that sets how fast the tab on the TV autoscrolls",
       "extractionState": "manual",

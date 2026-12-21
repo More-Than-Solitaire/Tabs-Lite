@@ -676,6 +676,9 @@ class TestTabScreen internal constructor(
     /** Start or stop the TV's autoscroll with the remote */
     fun remotePlayPause(running: Boolean) = viewModel.onCastAutoscroll(running)
 
+    /** Pick timed autoscroll on the TV or Smart Scroll on the phone with the remote's chip */
+    fun remoteAutoscrollMode(mode: AutoscrollMode) = viewModel.onCastAutoscrollModeChange(mode)
+
     /** Scroll the tab on the TV a page down ([forward]) or up with the remote */
     fun remotePage(forward: Boolean) = viewModel.onCastScrollPage(forward)
 
