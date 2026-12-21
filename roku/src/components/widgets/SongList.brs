@@ -5,6 +5,7 @@ sub Init()
     m.message.color = Theme().muted
     m.list.drawFocusFeedbackOnTop = false
     m.list.ObserveField("itemSelected", "OnItemSelected")
+    m.list.ObserveField("itemFocused", "OnItemFocused")
     SizeList()
 end sub
 
@@ -15,17 +16,38 @@ sub SizeList()
     m.message.width = m.top.width
 end sub
 
-' Lists items, from the first
+' Lists items, from the first unless they only go on from the ones listed
 sub ShowItems()
-    content = CreateObject("roSGNode", "ContentNode")
-    for each item in m.top.items
-        row = content.CreateChild("ContentNode")
-        row.title = item.title
-        row.description = item.subtitle
+    shown = m.list.content
+    keep = 0
+    if shown <> invalid then keep = shown.GetChildCount()
+    if keep > m.top.items.Count() then keep = 0
+    for i = 0 to keep - 1
+        row = shown.GetChild(i)
+        if row.title <> m.top.items[i].title or row.description <> m.top.items[i].subtitle
+            keep = 0
+            exit for
+        end if
     end for
-    m.list.content = content
+    if keep = 0 then shown = CreateObject("roSGNode", "ContentNode")
+    for i = keep to m.top.items.Count() - 1
+        row = shown.CreateChild("ContentNode")
+        row.title = m.top.items[i].title
+        row.description = m.top.items[i].subtitle
+    end for
+    if keep = 0 then m.list.content = shown
     m.list.visible = m.top.items.Count() > 0
     m.message.visible = not m.list.visible
+end sub
+
+' Passes on which item is highlighted
+sub OnItemFocused()
+    m.top.focused = m.list.itemFocused
+end sub
+
+' Highlights an item
+sub JumpToItem()
+    m.list.jumpToItem = m.top.jumpTo
 end sub
 
 ' Shows message where the list would be

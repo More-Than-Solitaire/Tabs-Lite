@@ -47,6 +47,7 @@ const images = [
   ['src/images/splash_sd.jpg', 720, 480, banner(DARK, YELLOW, 0.7)],
   ['src/images/focus.9.png', 42, 42, ninePatch('#53452A', YELLOW)],
   ['src/images/footprint.9.png', 42, 42, ninePatch('#2B2620', '')],
+  ['src/images/dot.png', 48, 48, '<body style="margin:0;background:transparent"><div style="width:48px;height:48px;border-radius:50%;background:#fff"></div></body>'],
   ['store/poster.png', 540, 405, banner(YELLOW, '#000', 0.92)],
 ];
 mkdirSync(join(ROOT, 'store'), { recursive: true });
@@ -55,6 +56,6 @@ const page = await browser.newPage();
 for (const [path, width, height, html] of images) {
   await page.setViewportSize({ width, height });
   await page.setContent(html);
-  await page.screenshot({ path: join(ROOT, path), omitBackground: path.includes('.9.'), ...(path.endsWith('.jpg') ? { type: 'jpeg', quality: 88 } : {}) });
+  await page.screenshot({ path: join(ROOT, path), omitBackground: /\.9\.|dot/.test(path), ...(path.endsWith('.jpg') ? { type: 'jpeg', quality: 88 } : {}) });
 }
 await browser.close();

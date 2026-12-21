@@ -112,7 +112,7 @@ class AccountRepository(
                     hasNoEndDate = manual?.get("active") == true && manual["unlimited"] == true,
                     hasPlaySubscription = sources?.containsKey("google_play") == true,
                     hasAppStoreSubscription = sources?.containsKey("app_store") == true,
-                    renews = listOf("google_play", "app_store", "stripe").any { sources?.containsKey(it) == true },
+                    renews = listOf("google_play", "app_store", "roku", "stripe").any { sources?.containsKey(it) == true },
                 )
             }
 

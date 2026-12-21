@@ -78,6 +78,34 @@ Once, before the first release:
 
 A build installed with adb can't be updated from the Appstore, since they're signed differently; uninstall it first.
 
+## Roku
+
+The Roku app is in `roku/` (BrightScript and SceneGraph) and shares no code with the others. Its version is in `roku/src/manifest`, apart from the Android version, and **must go up for every upload**. The release workflow attaches it to the GitHub Release as `tabslite-roku-<Android version>.zip`; `npm run package` in `roku/` makes the same zip in `roku/dist`.
+
+**It has only run in a simulator** (`npm test`, and the Roku workflow), never on a Roku.
+
+Try it on a Roku first:
+
+1. On the Roku's home screen, press Home 3 times, Up twice, then Right, Left, Right, Left, Right. Turn on the installer and choose a password.
+2. Open the address it shows in a browser, sign in as `rokudev`, and upload the zip.
+3. Check what the simulator can't: how fast it starts (Roku allows 15 seconds) and scrolls, voice in the keyboards, dialogs and where the highlight goes when they close, a long tab on an older Roku, and the Roku screensaver during a long autoscroll (Roku doesn't let apps turn it off).
+
+Once, before the first release:
+
+1. **Create the API key for accounts.** The website's key only works on the website. The app needs one of its own, limited to signing in:
+   ```
+   gcloud services api-keys create --project=tabslite --display-name="Tabs Lite Roku" --api-target=service=identitytoolkit.googleapis.com --api-target=service=securetoken.googleapis.com
+   ```
+   Put its `keyString` in `FirebaseApiKey` in `roku/src/source/lib/Config.brs`. It's not a secret. While it's empty, the app is built without accounts and Tabs Lite Pro.
+2. **Try the password email.** Roku requires signing in on the Roku itself, so accounts there use a password, which nobody has yet: people set one with "Set or reset a password" on the Roku, or later on the website's account page. Check with a Google account that the emailed link sets a password and that the Roku then opens the same account.
+3. **Enroll as a Roku developer** at [developer.roku.com](https://developer.roku.com), and in the **Partner Payouts** program, which selling subscriptions needs.
+4. **Add the app** in the Developer Dashboard with what's in `roku/store/`. Set the minimum firmware to 15.1.
+5. **Set up Roku Pay**: create the subscription and turn on the backend's functions, as its README says under "Roku Pay setup". Put the product identifier in `ProProductCode` in `Config.brs` if it isn't `tabslite_pro_yearly`. Roku takes a share of each sale.
+6. **Run Static Analysis** in the dashboard, then publish a **beta** app (up to 20 people) and buy Pro as a test user before submitting it for certification.
+7. Once it's in the store, set `VITE_ROKU_ENABLED=true` in `web/.env`, which shows "Password for Roku" on the website's account page.
+
+Roku's certification rules that shaped the app, so changes don't break them: sign in and buy only on the Roku, never with a code, a website or another payment method, and don't mention those; ask for the Roku account's email address with Roku's own screen before a keyboard; keep the session in the Roku cloud too, so other Rokus of the account are signed in; open deep links; close on Back at Home; and no "Roku" in the app's name.
+
 ## Release secrets
 
 The Release workflow runs in the `release` environment (Settings → Environments), which only deploys `master` and `v*` tags. Its secrets are `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` (the upload key), `SENTRY_AUTH_TOKEN` (an org token with `project:releases`, `project:write` and `org:read`) and `PLAY_SERVICE_ACCOUNT_JSON` (the Play service account's JSON key, allowed to release to testing tracks). Replace one by editing it there. Tabs Lite uses Play App Signing, so the keystore is only the upload key, which Play support can reset if it leaks.

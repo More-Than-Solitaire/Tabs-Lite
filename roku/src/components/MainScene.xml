@@ -13,6 +13,7 @@
     </interface>
     <children>
         <Rectangle id="background" width="1920" height="1080" />
+        <AccountManager id="account" />
         <Group id="screens" />
     </children>
     <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />

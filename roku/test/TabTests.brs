@@ -135,3 +135,71 @@ sub TestLayoutSpaceBeforeVerse()
     rows = LayoutTab(ParseTabContent("[tab]a[/tab]" + Chr(10) + Chr(10) + "[tab]b[/tab]"), 40)
     Check([rows[0].gap, rows[1].gap], [false, true])
 end sub
+
+' Each chord of the website's test of a level, simplified
+function AtLevel(level as integer) as object
+    simplified = []
+    for each chord in ["D7/G", "Am7", "Bdim", "Caug", "Dsus4/F#", "Dsus2", "Cmaj7", "Cmaj9", "Em7b5", "G9", "G13", "F#m11/C#", "C5", "Cadd9/G", "Bb6", "E7#9", "Am/G"]
+        simplified.Push(SimplifyChord(chord, ProfileForLevel(level)))
+    end for
+    return simplified
+end function
+
+' The cases of web/test/chordSimplify.test.ts
+sub TestSimplifyChord()
+    Check(AtLevel(0), ["D", "A", "B", "C", "D", "D", "C", "C", "E", "G", "G", "F#", "C", "C", "Bb", "E", "A"])
+    Check(AtLevel(1), ["D", "Am", "Bm", "C", "D", "D", "C", "C", "Em", "G", "G", "F#m", "C", "C", "Bb", "E", "Am"])
+    Check(AtLevel(2), ["D7", "Am7", "Bm", "C", "Dsus4", "D", "C", "C", "Em7", "G7", "G7", "F#m7", "C", "C", "Bb", "E7", "Am"])
+    Check(AtLevel(3), ["D7/G", "Am7", "Bm", "C", "Dsus4/F#", "D", "C", "C", "Em7", "G7", "G7", "F#m7/C#", "C", "C/G", "Bb", "E7", "Am/G"])
+    Check(SimplifyChord("N.C.", ProfileForLevel(0)), "N.C.")
+end sub
+
+sub TestSimplifyContent()
+    Check(SimplifyContent("{ch:G}a {ch:G7}b {ch:C}c" + Chr(10) + "{ch:C}d", 0), "{ch:G}a b {ch:C}c" + Chr(10) + "{ch:C}d")
+    Check(SimplifyContent("{ch:G7} {ch:G7}", 4), "{ch:G7} {ch:G7}")
+end sub
+
+sub TestDisplayChord()
+    Check([DisplayChord("Bbm7/D", "german"), DisplayChord("B7", "german"), DisplayChord("A#", "german")], ["Bm7/D", "H7", "B"])
+    Check([DisplayChord("F#m7", "solfege"), DisplayChord("Bb/D", "solfege"), DisplayChord("N.C.", "solfege")], ["Fa#m7", "Sib/Re", "N.C."])
+    Check(DisplayContent("a {ch:B}b", "german"), "a {ch:H}b")
+end sub
+
+sub TestChordsIn()
+    Check(ChordsIn("{ch:Am} {ch:N.C.} {ch:G}{ch:Am} {ch:AM}"), ["Am", "G", "AM"])
+end sub
+
+sub TestChordCandidates()
+    names = []
+    for each candidate in ChordCandidates("C7sus/G")
+        text = candidate.name
+        if candidate.simpler then text = "(" + text + ")"
+        names.Push(text)
+    end for
+    Check(names, ["C7sus/G", "C7sus4/G", "(C7sus)", "(C7sus4)", "(C7)", "(C)"])
+    Check(ChordCandidates("Bbm")[1].name, "A#m")
+end sub
+
+sub TestToDiagram()
+    ' F as the API stores it, highest string first
+    f = ToDiagram(ReadJson("{""frets"":[1,1,2,3,3,1],""fingers"":[0,0,2,4,3,0],""listCapos"":[{""lastString"":5,""fret"":1,""finger"":1,""startString"":0},{}]}"))
+    Check([f.firstFret, f.fretCount, f.barres[0].from, f.barres[0].to], [1, 4, 0, 5])
+    dots = []
+    for each dot in f.dots
+        dots.Push(dot.string.ToStr() + ":" + dot.fret.ToStr())
+    end for
+    Check(dots, ["1:3", "2:3", "3:2"])
+    high = ToDiagram({ frets: [8, 8, 9, 10, 0, -1], fingers: [1, 1, 2, 3, 0, 0] })
+    Check([high.firstFret, high.fretCount, high.open[0], high.muted[0]], [8, 4, 1, 0])
+end sub
+
+sub TestChordChoice()
+    Check(ChordChoice("tenor banjo", "", false).instrument.id, "guitar")
+    Check(ChordChoice("tenor banjo", "", true).instrument.id, "tenor banjo")
+    Check(ChordChoice("guitar", "D A D G A D", false).tuning.name, "Standard")
+    Check(ChordChoice("guitar", "D A D G A D", true).tuning.name, "DADGAD")
+    ' without Pro, stepping passes over what needs it
+    settings = DefaultSettings()
+    StepSetting(settings, "instrument", -1, false)
+    Check(settings.instrument, "banjo")
+end sub

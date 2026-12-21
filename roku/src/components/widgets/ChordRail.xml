@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Diagrams of a tab's chords in two columns, made smaller to fit when there are many -->
+<component name="ChordRail" extends="Group">
+    <interface>
+        <!-- Each {name, note, diagram}, as from ChordsTask -->
+        <field id="chords" type="array" onChange="ShowChords" />
+        <field id="width" type="float" value="380" />
+        <field id="height" type="float" value="830" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="ChordRail.brs" />
+</component>

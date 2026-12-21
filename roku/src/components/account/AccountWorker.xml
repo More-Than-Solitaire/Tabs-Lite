@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Talks to Firebase for AccountManager, one request at a time in the order asked, so changes to a playlist never overtake each other -->
+<component name="AccountWorker" extends="Task">
+    <interface>
+        <!-- Something to do: {action, ...}. AccountWorker.brs says what each action takes. -->
+        <field id="request" type="assocarray" alwaysNotify="true" />
+        <!-- What came of a request: {action, status, message, data}. status is "ok", "signedOut" (the session has ended), "stale" (a playlist was changed on another device), "denied" or "error"; message, unless "", is for people. -->
+        <field id="result" type="assocarray" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/lib/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Http.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Firebase.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Library.brs" />
+    <script type="text/brightscript" uri="AccountWorker.brs" />
+</component>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- The versions of a song; args is a song from ReadSongs -->
+<!-- The versions of a song; args is a song from ReadSongs, or {id, title, artist} to look its versions up -->
 <component name="VersionsScreen" extends="Screen">
     <children>
         <Label id="title" translation="[96, 60]" width="1728" font="font:LargeBoldSystemFont" />
@@ -7,5 +7,6 @@
         <SongList id="versions" translation="[96, 200]" width="1728" visibleRows="7" />
     </children>
     <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
     <script type="text/brightscript" uri="VersionsScreen.brs" />
 </component>

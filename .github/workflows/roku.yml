@@ -1,0 +1,52 @@
+name: Roku
+
+on:
+  pull_request:
+    branches: [master]
+    paths: ['roku/**', '.github/workflows/roku.yml']
+  push:
+    branches: [master]
+    paths: ['roku/**', '.github/workflows/roku.yml']
+
+concurrency:
+  group: roku-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Lints the Roku app, tests it in a simulator (there's no Roku in CI) and builds the zip for the dashboard
+  check:
+    name: roku
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: roku
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: roku/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run package
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: roku-app
+          path: roku/dist
+          retention-days: 30
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: roku-screenshots
+          path: roku/out
+          retention-days: 7

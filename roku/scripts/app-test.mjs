@@ -3,18 +3,26 @@
  * for, what it saves and that nothing fails. Saves a screenshot of each step in out/.
  */
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { fakeFirebase } from './firebase.mjs';
 import { answer } from './fixtures.mjs';
 import { appFiles, brs, DEVICE, ROOT } from './simulator.mjs';
 
 const { createCanvas } = createRequire(createRequire(import.meta.url).resolve('brs-node'))('canvas');
 const out = join(ROOT, 'out');
-rmSync(out, { recursive: true, force: true });
-mkdirSync(out);
+mkdirSync(out, { recursive: true });
+
+/** What to run, by the name to run one alone: `node scripts/app-test.mjs search` */
+const scenarios = new Map();
+const scenario = (name, steps) => scenarios.set(name, steps);
 
 /** The remote's buttons, by the simulator's codes */
 const KEYS = { back: 0, up: 2, down: 3, left: 4, right: 5, OK: 6, replay: 7, rewind: 8, fastforward: 9, options: 10, play: 13 };
@@ -23,23 +31,57 @@ const RELEASED = 100;
 /** How long a request or a redraw may take, in ms */
 const TIMEOUT_MS = 15_000;
 
+/** What the app is changed to talk to in a test, by file: this computer in place of the internet, and Roku Pay's test mode */
+const testVersion = (host) => ({
+  'source/lib/Api.brs': (text) => text.replace('https://tabslite.com/api/v1', host),
+  'source/lib/Config.brs': (text) =>
+    text
+      .replace('return ""', 'return "test-key"')
+      .replace('https://identitytoolkit.googleapis.com/v1', `${host}/firebase/auth`)
+      .replace('https://securetoken.googleapis.com/v1/token', `${host}/firebase/token`)
+      .replace('"https://firestore.googleapis.com/v1/" + DatabaseName() + "/documents"', `"${host}/firebase/firestore"`)
+      .replace('https://us-central1-tabslite.cloudfunctions.net', `${host}/firebase/functions`),
+  // typing with a remote takes long, so dialogs open with something typed
+  'source/lib/Dialogs.brs': (text) =>
+    text.replace('dialog.text = text', `dialog.text = text\n    if text = "" then dialog.text = "Setlist"\n    if domain = "password" then dialog.text = "${PASSWORD}"`),
+  'components/account/AccountManager.brs': (text) => text.replace('m.commands = []', 'm.commands = []\n    m.store.fakeServer = true'),
+});
+/** The email address Roku Pay's test mode shares */
+const EMAIL = 'john.doe@email.com';
+/** The password dialogs open with */
+const PASSWORD = 'correct horse';
+
+const product = '<code>tabslite_pro_yearly</code><name>Tabs Lite Pro</name><cost>$8.99</cost><productType>YearlySub</productType>';
+const order = '<result><status>1</status><order><id>o1</id><items><orderItem><code>tabslite_pro_yearly</code><purchaseId>t1</purchaseId><qty>1</qty></orderItem></items></order></result>';
+/** What Roku Pay's test mode sells, and answers to an order */
+const ROKU_PAY = {
+  'csfake/GetCatalog.xml': `<result><status>1</status><products><product>${product}</product></products></result>`,
+  'csfake/GetPurchases.xml': '<result><status>1</status><products></products></result>',
+  'csfake/PlaceOrder.xml': order,
+  'csfake/CheckOrder.xml': order,
+};
+
 /** Runs the app until `steps` is done, with `deepLink` as its launch parameters */
-async function run(name, deepLink, online, steps) {
+async function run(name, { deepLink = {}, online = () => true, firebase = fakeFirebase(), startingWith = {} }, steps) {
   const requests = [];
   const problems = [];
   let output = '';
   let frame = null;
   let registry = {};
-  const server = createServer((request, response) => {
+  const server = createServer(async (request, response) => {
+    const sent = Buffer.concat(await request.toArray()).toString('utf8');
     requests.push(decodeURIComponent(request.url));
-    const { status, body } = online() ? answer(request.url) : { status: 500, body: { error: 'down' } };
+    const reply = () => (request.url.startsWith('/firebase') ? firebase.answer(request.url.slice('/firebase'.length), request.headers, sent) : answer(request.url));
+    const { status, body } = online() ? reply() : { status: 500, body: { error: 'down' } };
     response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 
   const api = `http://127.0.0.1:${server.address().port}`;
-  const files = appFiles({ 'source/lib/Api.brs': (text) => text.replace('https://tabslite.com/api/v1', api) });
-  const payload = await brs.createPayloadFromFileMap(files, { ...DEVICE }, new Map(Object.entries(deepLink)));
+  const files = appFiles(testVersion(api));
+  for (const [path, text] of Object.entries(ROKU_PAY)) files.set(path, new Blob([text]));
+  const saved = new Map(Object.entries(startingWith));
+  const payload = await brs.createPayloadFromFileMap(files, { ...DEVICE, registry: saved }, new Map(Object.entries(deepLink)));
   payload.extensions = [brs.SupportedExtension.SceneGraph];
   payload.device.extensions = new Map([[brs.SupportedExtension.SceneGraph, 'brs-sg.node.js']]);
   const buffer = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT * (brs.DataBufferIndex + brs.DataBufferSize));
@@ -63,6 +105,11 @@ async function run(name, deepLink, online, steps) {
       for (const end = Date.now() + TIMEOUT_MS; Date.now() < end; await sleep(50)) if (check()) return;
       throw new Error(`Timed out waiting for ${what}\n${output}\n${requests.join('\n')}`);
     },
+    /** Waits until Home lists the popular songs */
+    async popular() {
+      await app.until('Popular', () => requests.some((r) => r.startsWith('/top')));
+      await sleep(600);
+    },
     /** Presses buttons one after the other */
     async press(...keys) {
       for (const key of keys) {
@@ -73,6 +120,14 @@ async function run(name, deepLink, online, steps) {
           await sleep(120);
         }
       }
+    },
+    /** Presses `keys` one after the other, over and over, until `check` returns something true, as the way through a keyboard may change */
+    async pressUntil(what, check, ...keys) {
+      for (let i = 0; i < 12 && !check(); i++) {
+        await app.press(keys[i % keys.length]);
+        await sleep(150);
+      }
+      await app.until(what, check);
     },
     /** The screen's pixels now */
     pixels: () => Buffer.from(frame.data),
@@ -101,21 +156,24 @@ async function run(name, deepLink, online, steps) {
   }
 }
 
-await run('browse, play and save', {}, () => true, async (app) => {
-  await app.until('Popular', () => app.requests.some((r) => r.startsWith('/top')));
+scenario('browse', () => run('browse, play and save', {}, async (app) => {
+  await app.popular();
   await app.screenshot('home');
   await app.press('right', 'OK');
   await app.screenshot('versions');
   await app.press('OK');
-  await app.until('the tab', () => app.requests.includes('/tabs?ids=1-1'));
+  await app.until('the chords', () => app.requests.some((r) => r.startsWith('/chords/guitar/E A D G B E')));
+  await app.until('the view', () => app.requests.includes('/views'));
   await app.screenshot('tab');
 
   await app.press('options');
   await app.screenshot('options');
   await app.press('OK');
   await app.until('the favorite', () => app.registry().includes('Amazing Grace'));
-  await app.press('down', 'right', 'right');
+  await app.press('down', 'down', 'right', 'right');
   await app.until('its transposition', () => /transpose\\*":2/.test(app.registry()));
+  await app.press('down', 'left', 'left', 'left', 'down', 'down', 'right');
+  await app.until('the settings', () => /simplify\\*":1/.test(app.registry()) && /german/.test(app.registry()));
   await app.press('back');
   await app.screenshot('transposed');
 
@@ -134,36 +192,170 @@ await run('browse, play and save', {}, () => true, async (app) => {
 
   await app.press('back', 'back', 'left', 'down');
   await app.screenshot('favorites');
-  await app.press('back');
+  await app.press('down', 'down', 'down', 'down', 'OK');
+  await app.screenshot('settings');
+  await app.press('back', 'back');
+}));
+
+scenario('playlists', () => run('playlists on this Roku', {}, async (app) => {
+  await app.popular();
+  const addToPlaylist = async (...pick) => {
+    await app.press('OK');
+    await app.until('the tab', () => app.requests.at(-1).startsWith('/chords') || app.requests.includes('/views'));
+    await sleep(500);
+    await app.press('options', 'down', 'OK');
+    await app.press(...pick);
+  };
+  // Greensleeves, in a new playlist, which the dialog has a name for
+  await app.press('right', 'down');
+  await addToPlaylist('OK');
+  await app.screenshot('new-playlist');
+  await app.press('up', 'up');
+  await app.pressUntil('Setlist', () => app.registry().includes('Setlist'), 'down', 'OK');
+  await app.press('back', 'down');
+  await addToPlaylist('down');
+  await app.screenshot('add-to-playlist');
+  await app.press('OK');
+  await app.until('the second song', () => app.registry().includes('1-5'));
+  await app.press('back', 'back', 'down', 'down', 'right', 'OK');
+  await app.screenshot('playlist');
+  await app.press('down', 'options');
+  await app.screenshot('playlist-options');
+  // Move up
+  await app.press('OK');
+  await app.until('the new order', () => app.registry().indexOf('1-5') < app.registry().indexOf('1-4'));
+  await app.press('OK');
+  await app.until('the tab', () => app.requests.filter((r) => r === '/tabs?ids=1-5').length === 2);
+  await sleep(500);
+  await app.press('options', 'down', 'down');
+  await app.screenshot('next-in-playlist');
+  await app.press('OK');
+  await app.until('the next tab', () => app.requests.filter((r) => r === '/tabs?ids=1-4').length === 2);
+  await app.press('back', 'back', 'back', 'back');
+}));
+
+scenario('account', async () => {
+  const firebase = fakeFirebase();
+  firebase.accounts.set(EMAIL, { uid: 'u1', password: PASSWORD });
+  // another device's playlist, from the website, which leaves names out
+  const entry = (tabId) => ({ mapValue: { fields: { tabId: { stringValue: tabId }, transpose: { integerValue: '0' }, dateAdded: { doubleValue: 1.7e12 }, songName: { stringValue: '' } } } });
+  firebase.write(`playlists/${firebase.newId()}`, {
+    ownerUid: { stringValue: 'u1' },
+    title: { stringValue: 'Campfire' },
+    description: { stringValue: 'Songs everyone knows' },
+    dateCreated: { integerValue: '1700000000000' },
+    deleted: { booleanValue: false },
+    entries: { arrayValue: { values: ['1-7', '1-8'].map(entry) } },
+  });
+  let session = '';
+  await run('sign in, buy Pro and sync', { firebase }, async (app) => {
+    await app.popular();
+    // a favorite from before signing in
+    await app.press('right', 'down', 'OK');
+    await app.until('the tab', () => app.requests.includes('/views'));
+    await sleep(500);
+    await app.press('options', 'OK');
+    await app.until('the favorite', () => app.registry().includes('Greensleeves'));
+    await app.press('back', 'back', 'back', 'down', 'down', 'down', 'down', 'OK');
+    await app.screenshot('account-signed-out');
+    await app.press('OK');
+    await app.screenshot('password');
+    await app.pressUntil('signing in', () => app.requests.some((r) => r.includes('signInWithPassword')), 'down', 'OK');
+    await app.until('the entitlement', () => app.requests.includes('/firebase/firestore/entitlements/u1'));
+    await app.until('the session', () => app.registry().includes('refresh-u1'));
+    await app.screenshot('account-free');
+    assert.equal(firebase.playlist(''), null, 'nothing is synced without Pro');
+
+    await app.press('OK');
+    await app.until('the purchase', () => firebase.linked.length === 1);
+    assert.deepEqual(firebase.linked, ['t1']);
+    await app.until('the favorite in the account', () => firebase.playlist('')?.[0] === '1-4+0');
+    await app.screenshot('thank-you');
+    await app.press('OK');
+    await app.screenshot('account-pro');
+    assert.doesNotMatch(app.registry(), /Greensleeves/, 'the favorite moved to the account');
+
+    await app.press('back', 'up', 'up');
+    await app.until('names', () => app.requests.includes('/tabs?ids=1-7,1-8'));
+    await app.screenshot('playlists-synced');
+    await app.press('right', 'OK', 'options');
+    // Move down
+    await app.press('OK');
+    await app.until('the new order in the account', () => firebase.playlist('Campfire')?.join() === '1-8+0,1-7+0');
+    await app.press('OK');
+    await app.until('the tab', () => app.requests.includes('/tabs?ids=1-7'));
+    await sleep(500);
+    await app.press('options', 'down', 'down', 'down', 'right');
+    await app.until('the transposition in the account', () => firebase.playlist('Campfire')?.join() === '1-8+0,1-7+1');
+    session = app.registry();
+    await app.press('back', 'back', 'back', 'back', 'back');
+  });
+
+  // opened again, it's still signed in, and signing out leaves nothing of the account behind
+  await run('stay signed in, then sign out', { firebase, startingWith: JSON.parse(session) }, async (app) => {
+    await app.until('the playlists', () => app.requests.some((r) => r.endsWith(':runQuery')));
+    await app.press('down');
+    await app.screenshot('favorites-synced');
+    await app.press('down', 'down', 'down', 'OK', 'down', 'OK');
+    await app.screenshot('sign-out');
+    await app.press('OK');
+    await app.until('signing out', () => !app.registry().includes('refresh-u1'));
+    await app.press('back', 'up', 'up', 'up');
+    await app.screenshot('favorites-signed-out');
+    assert.deepEqual(firebase.playlist('Campfire'), ['1-8+0', '1-7+1']);
+    await app.press('back');
+  });
 });
 
-await run('search', {}, () => true, async (app) => {
-  await app.until('Popular', () => app.requests.some((r) => r.startsWith('/top')));
-  await app.press('down', 'down', 'OK');
+scenario('search', () => run('search', {}, async (app) => {
+  await app.popular();
+  await app.press('down', 'down', 'down', 'OK');
   await app.screenshot('search');
   // whichever keys these are, two letters are a search
   await app.press('OK', 'right', 'OK');
   await app.until('a search', () => app.requests.some((r) => r.startsWith('/search')));
   await app.screenshot('search-results');
+  await app.press('options');
+  await app.until('a search for chords only', () => app.requests.some((r) => r.startsWith('/search') && r.includes('kinds=Chords&')));
   await app.press('back', 'back');
-});
+}));
 
-await run('deep link', { contentId: '1-5', mediaType: 'shortFormVideo' }, () => true, async (app) => {
+scenario('deep-link', () => run('deep link', { deepLink: { contentId: '1-5', mediaType: 'shortFormVideo' } }, async (app) => {
   await app.until('the tab', () => app.requests.includes('/tabs?ids=1-5'));
   await app.screenshot('deep-link');
   await app.press('back');
   await app.screenshot('deep-link-back');
   await app.press('back');
-});
+}));
 
 let online = false;
-await run('offline, then back', {}, () => online, async (app) => {
-  await app.until('Popular', () => app.requests.some((r) => r.startsWith('/top')));
+scenario('offline', () => run('offline, then back', { online: () => online }, async (app) => {
+  await app.until('an answer', () => app.requests.some((r) => r.startsWith('/top')));
   await app.screenshot('offline');
   online = true;
   await app.press('OK');
   await app.until('Popular again', () => app.requests.filter((r) => r.startsWith('/top')).length === 2);
   await app.screenshot('online-again');
   await app.press('back');
-});
-process.exit(0);
+}));
+/** How many scenarios run at once: each keeps about two cores busy and takes over a gigabyte */
+const AT_ONCE = Math.max(1, Math.min(3, Math.floor(availableParallelism() / 2)));
+const [only] = process.argv.slice(2);
+if (only) {
+  await scenarios.get(only)();
+  process.exit(0);
+}
+// each in a process of its own, since the simulator runs one app at a time
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out);
+const waiting = [...scenarios.keys()];
+let failed = false;
+const worker = async () => {
+  for (let name = waiting.shift(); name; name = waiting.shift()) {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), name], { stdio: 'inherit' });
+    const [code] = await once(child, 'exit');
+    if (code !== 0) failed = true;
+  }
+};
+await Promise.all(Array.from({ length: AT_ONCE }, worker));
+process.exit(failed ? 1 : 0);

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Signing in, Tabs Lite Pro and managing the account; all of it happens on the Roku, as Roku requires -->
+<component name="AccountScreen" extends="Screen">
+    <children>
+        <Label id="heading" text="Account" translation="[96, 60]" width="1728" font="font:LargeBoldSystemFont" />
+        <SongList id="actions" translation="[96, 180]" width="760" visibleRows="7" />
+        <Label id="text" translation="[940, 190]" width="884" wrap="true" lineSpacing="10" font="font:MediumSystemFont" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Dialogs.brs" />
+    <script type="text/brightscript" uri="AccountScreen.brs" />
+</component>

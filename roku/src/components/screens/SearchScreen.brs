@@ -2,14 +2,18 @@
 sub Init()
     m.keyboard = m.top.FindNode("keyboard")
     m.songs = m.top.FindNode("songs")
+    m.hint = m.top.FindNode("hint")
     m.pause = m.top.FindNode("pause")
     m.top.FindNode("heading").color = Theme().text
-    m.found = []
+    m.hint.color = Theme().muted
+    m.kind = 0
     m.listFocused = false
-    m.songs.message = StartMessage()
+    ShowKind()
+    m.songs.CallFunc("Clear", StartMessage())
     m.keyboard.ObserveField("text", "OnText")
     m.pause.ObserveField("fire", "Search")
     m.songs.ObserveField("picked", "OnPicked")
+    m.songs.ObserveField("songs", "OnSongs")
     m.top.ObserveField("shown", "OnShown")
 end sub
 
@@ -17,6 +21,11 @@ end sub
 function StartMessage() as string
     return "Type or say a song, an artist, or a line of the lyrics."
 end function
+
+' Says which kind of tab is searched for
+sub ShowKind()
+    m.hint.text = "*: kind of tab   " + KindFilters()[m.kind].label
+end sub
 
 ' Searches once typing pauses, since every search is a request
 sub OnText()
@@ -27,44 +36,16 @@ end sub
 ' Searches for what's typed
 sub Search()
     query = m.keyboard.text.Trim()
-    if m.task <> invalid
-        ' an answer to what was typed before mustn't replace this one's
-        m.task.UnobserveField("result")
-        m.task.control = "STOP"
-        m.task = invalid
-    end if
     if Len(query) < 2
-        ShowSongs([], StartMessage())
-        return
-    end if
-    ShowSongs([], "Searching...")
-    m.task = CreateObject("roSGNode", "ApiTask")
-    m.task.path = SearchPath(query)
-    m.task.shape = "songs"
-    m.task.ObserveField("result", "OnResult")
-    m.task.control = "RUN"
-end sub
-
-' Shows the songs found
-sub OnResult()
-    result = m.task.result
-    if result.status = "ok"
-        ShowSongs(result.data, "Nothing found.")
+        m.songs.CallFunc("Clear", StartMessage())
     else
-        ShowSongs([], "Couldn't search. Check the internet connection, then change the search to try again.")
+        m.songs.query = { text: query, artist: "", kinds: KindFilters()[m.kind].kinds, empty: "Nothing found." }
     end if
 end sub
 
-' Lists songs, or message if there are none
-sub ShowSongs(songs as object, message as string)
-    m.found = songs
-    items = []
-    for each song in songs
-        items.Push({ title: song.title, subtitle: song.artist })
-    end for
-    m.songs.message = message
-    m.songs.items = items
-    if items.Count() = 0 and m.listFocused then FocusKeyboard()
+' The songs found changed: with none, there's nothing in the list to stay on
+sub OnSongs()
+    if m.songs.songs.Count() = 0 and m.listFocused then FocusKeyboard()
 end sub
 
 ' Moves to the keyboard
@@ -75,7 +56,7 @@ end sub
 
 ' Opens the song picked
 sub OnPicked()
-    song = m.found[m.songs.picked]
+    song = m.songs.songs[m.songs.picked]
     if song <> invalid then m.top.navigate = SongRoute(song)
 end sub
 
@@ -88,12 +69,18 @@ sub OnShown()
     end if
 end sub
 
-' Right moves from the keyboard's edge to the songs; left and Back move back to it
+' Right moves from the keyboard's edge to the songs; left and Back move back to it; * searches for another kind of tab
 function OnKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
-    if key = "right" and not m.listFocused and m.found.Count() > 0
+    if key = "right" and not m.listFocused and m.songs.songs.Count() > 0
         m.listFocused = true
         m.songs.takeFocus = true
+        return true
+    end if
+    if key = "options"
+        m.kind = (m.kind + 1) mod KindFilters().Count()
+        ShowKind()
+        Search()
         return true
     end if
     if (key = "left" or key = "back") and m.listFocused

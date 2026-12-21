@@ -6,13 +6,19 @@ sub Init()
     m.reader = m.top.FindNode("reader")
     m.hint = m.top.FindNode("hint")
     m.options = m.top.FindNode("options")
+    m.rail = m.top.FindNode("chords")
     m.title.color = Theme().accent
     m.info.color = Theme().text
     m.message.color = Theme().muted
     m.hint.color = Theme().muted
 
+    m.account = m.global.account
     m.settings = LoadSettings()
     m.transpose = 0
+    ' the account's rating of the tab: -1 until it's known, 0 for none, and the stars picked but not saved yet
+    m.myStars = -1
+    m.pickedStars = 0
+    m.shownChords = ""
     m.playing = false
     m.reader.fontSize = m.settings.fontSize
     m.top.focusable = true
@@ -20,6 +26,7 @@ sub Init()
     m.top.ObserveField("shown", "OnShown")
     m.reader.ObserveField("atEnd", "OnEnd")
     m.options.ObserveField("change", "OnChange")
+    m.account.ObserveField("answer", "OnAccountAnswer")
 end sub
 
 ' Downloads the tab
@@ -33,26 +40,76 @@ sub LoadTab()
     m.task.control = "RUN"
 end sub
 
-' Shows the tab, transposed as it's saved in the favorites, or says why it can't be shown
+' The public tab arrived, or didn't
 sub OnTab()
     result = m.task.result
-    m.top.ready = true
     if result.status = "missing"
-        m.message.text = "This tab isn't available any more."
-        return
+        if m.account.state.signedIn
+            ' it may be a private tab of the account's
+            m.account.CallFunc("Ask", { action: "tab", tabId: m.top.args.tabId })
+        else
+            ShowFailure("This tab isn't available any more, or it's private.", false)
+        end if
     else if result.status <> "ok"
-        m.failed = true
-        m.message.text = "Couldn't load the tab. Check the internet connection, then press OK to try again."
-        return
+        ShowFailure("Couldn't load the tab. Check the internet connection, then press OK to try again.", true)
+    else
+        ShowTab(result.data)
+        CountView()
     end if
-    m.song = result.data
-    favorites = LoadFavorites()
-    index = FindFavorite(favorites, m.song.id)
-    if index >= 0 and IsNumber(favorites[index].transpose) then m.transpose = favorites[index].transpose
+end sub
+
+' Says why the tab can't be shown, and whether OK tries again
+sub ShowFailure(message as string, canRetry as boolean)
+    m.top.ready = true
+    m.failed = canRetry
+    m.message.text = message
+end sub
+
+' Counts a view of the song for the Popular list, without saying whose
+sub CountView()
+    if m.song.songId = "" then return
+    m.view = CreateObject("roSGNode", "ApiTask")
+    m.view.path = "/views"
+    m.view.shape = "none"
+    m.view.body = FormatJson({ "songIds": [m.song.songId] })
+    m.view.control = "RUN"
+end sub
+
+' Shows the tab, transposed as it's saved in its playlist or the favorites
+sub ShowTab(song as object)
+    m.top.ready = true
+    m.song = song
+    place = SavedPlace()
+    if place <> invalid then m.transpose = place.entry.transpose
     m.title.text = m.song.title
     if m.song.artist <> "" then m.title.text = m.song.title + " by " + m.song.artist
+    if InPlaylist() <> invalid then m.title.text = m.title.text + "   (" + (m.top.args.index + 1).ToStr() + " of " + InPlaylist().entries.Count().ToStr() + ")"
     LayOut()
 end sub
+
+' The playlist the tab was opened from, or invalid
+function InPlaylist() as object
+    if m.top.args.playlistId = invalid then return invalid
+    return FindPlaylist(m.account.library, m.top.args.playlistId)
+end function
+
+' Where the tab's transposition is saved, {playlistId, index, entry}: its place in the playlist it was opened from, or else in
+' the favorites. Invalid if it's in neither.
+function SavedPlace() as object
+    playlist = InPlaylist()
+    index = -1
+    if playlist <> invalid
+        index = m.top.args.index
+        entry = playlist.entries[index]
+        if entry = invalid or entry.tabId <> m.song.id then index = FindEntry(playlist, m.song.id)
+    end if
+    if index < 0
+        playlist = m.account.library.favorites
+        index = FindEntry(playlist, m.song.id)
+    end if
+    if index < 0 then return invalid
+    return { playlistId: playlist.id, index: index, entry: playlist.entries[index] }
+end function
 
 ' Lays the tab out for the current transposition and text size
 sub LayOut()
@@ -63,10 +120,14 @@ sub LayOut()
         m.layout.control = "STOP"
     end if
     m.reader.fontSize = m.settings.fontSize
+    m.reader.width = 1728
+    if m.settings.showChords and m.hasChords <> false then m.reader.width = 1308
     m.layout = CreateObject("roSGNode", "LayoutTask")
     m.layout.content = m.song.content
     m.layout.transpose = m.transpose
     m.layout.useFlats = m.settings.useFlats
+    m.layout.simplify = m.settings.simplify
+    m.layout.notation = m.settings.notation
     m.layout.columns = m.reader.CallFunc("Columns")
     m.layout.ObserveField("result", "OnLayout")
     m.layout.control = "RUN"
@@ -74,9 +135,45 @@ end sub
 
 ' Shows the laid out tab
 sub OnLayout()
+    result = m.layout.result
+    hadChords = m.hasChords
+    m.hasChords = result.chords.Count() > 0
+    if not m.hasChords and hadChords = invalid and m.settings.showChords
+        ' there's nothing to show beside it, so it can have the whole width
+        LayOut()
+        return
+    end if
     m.message.text = ""
-    m.reader.rows = m.layout.result.rows
+    m.reader.rows = result.rows
+    ShowChords(result.chords)
     ShowHint()
+end sub
+
+' Shows how to play the chords beside the tab, unless that's off
+sub ShowChords(chords as object)
+    m.rail.visible = m.settings.showChords and chords.Count() > 0
+    if not m.rail.visible then return
+    choice = ChordChoice(m.settings.instrument, m.settings.tuning, m.account.state.pro)
+    ' as each lookup is a request, only look up what isn't shown already
+    wanted = choice.instrument.id + "|" + choice.tuning.notes + "|" + m.settings.notation + "|" + chords.Join("|")
+    if wanted = m.shownChords then return
+    m.shownChords = wanted
+    if m.chordsTask <> invalid
+        m.chordsTask.UnobserveField("result")
+        m.chordsTask.control = "STOP"
+    end if
+    m.chordsTask = CreateObject("roSGNode", "ChordsTask")
+    m.chordsTask.chords = chords
+    m.chordsTask.instrument = choice.instrument.id
+    m.chordsTask.tuning = choice.tuning.notes
+    m.chordsTask.notation = m.settings.notation
+    m.chordsTask.ObserveField("result", "OnChords")
+    m.chordsTask.control = "RUN"
+end sub
+
+' Draws the chords found
+sub OnChords()
+    m.rail.chords = m.chordsTask.result
 end sub
 
 ' A number with its sign, as in +2
@@ -124,71 +221,149 @@ end sub
 
 ' Shows the options with their current values
 sub ShowOptions()
-    spelling = "Sharps, or as written"
-    if m.settings.useFlats then spelling = "Flats"
+    pro = m.account.state.pro
     favorite = "No"
-    if FindFavorite(LoadFavorites(), m.song.id) >= 0 then favorite = "Yes"
-    if m.favoritesFull = true then favorite = "No, favorites are full"
-    m.options.options = [
+    if FindEntry(m.account.library.favorites, m.song.id) >= 0 then favorite = "Yes"
+    rows = [
         { id: "favorite", label: "Favorite", value: favorite },
-        { id: "transpose", label: "Transpose", value: SignedNumber(m.transpose) },
-        { id: "flats", label: "Chord names", value: spelling },
-        { id: "size", label: "Text size", value: m.settings.fontSize.ToStr() },
-        { id: "speed", label: "Autoscroll speed", value: m.settings.speed.ToStr() }
+        { id: "playlist", label: "Playlists", value: "Add to playlist..." }
     ]
+    playlist = InPlaylist()
+    if playlist <> invalid
+        if playlist.entries[m.top.args.index + 1] <> invalid then rows.Push({ id: "next", label: "Next in playlist", value: EntryTitle(playlist.entries[m.top.args.index + 1]) })
+        if m.top.args.index > 0 and playlist.entries[m.top.args.index - 1] <> invalid then rows.Push({ id: "previous", label: "Previous in playlist", value: EntryTitle(playlist.entries[m.top.args.index - 1]) })
+    end if
+    rows.Push({ id: "transpose", label: "Transpose", value: SignedNumber(m.transpose) })
+    rows.Append(SettingRows(m.settings, pro))
+    if HasAccounts() then rows.Push({ id: "rate", label: "Your rating", value: RatingText() })
+    if m.song.artist <> "" and m.song.songId <> "" then rows.Push({ id: "versions", label: "Other versions", value: "Show..." })
+    if m.song.artist <> "" then rows.Push({ id: "artist", label: "More by", value: m.song.artist })
+    m.options.options = rows
 end sub
 
-' Changes the option the panel asks to
+' What the rating option says
+function RatingText() as string
+    if not m.account.state.signedIn then return "Sign in to rate"
+    if m.pickedStars > 0 then return StarsText(m.pickedStars) + ", OK to save"
+    if m.myStars > 0 then return StarsText(m.myStars)
+    return "Not rated"
+end function
+
+' A number of stars as text
+function StarsText(stars as integer) as string
+    if stars = 1 then return "1 star"
+    return stars.ToStr() + " stars"
+end function
+
+' Changes the option the panel asks to, or opens what it leads to
 sub OnChange()
     change = m.options.change
-    m.favoritesFull = false
+    problem = ""
     if change.id = "favorite"
-        ToggleFavorite()
+        problem = ToggleFavorite()
     else if change.id = "transpose"
         ' as in the apps: past an octave it starts again
         m.transpose = (m.transpose + change.step) mod 12
-        UpdateFavorite()
+        place = SavedPlace()
+        if place <> invalid then problem = m.account.CallFunc("Edit", { playlistId: place.playlistId, change: { op: "transpose", tabId: m.song.id, index: place.index, value: m.transpose } })
         LayOut()
-    else if change.id = "flats"
-        m.settings.useFlats = not m.settings.useFlats
+    else if change.id = "rate"
+        ChangeRating(change)
+    else if change.id = "playlist" or change.id = "next" or change.id = "previous" or change.id = "versions" or change.id = "artist"
+        ' left and right are for values, and would open these by accident
+        if change.ok then OpenOption(change.id)
+        return
+    else if StepSetting(m.settings, change.id, change.step, m.account.state.pro)
         SaveSettings(m.settings)
-        LayOut()
-    else if change.id = "size"
-        size = m.settings.fontSize + change.step * 4
-        if size >= MinFontSize() and size <= MaxFontSize()
-            m.settings.fontSize = size
-            SaveSettings(m.settings)
+        if change.id = "speed"
+            if m.playing then m.reader.autoscroll = AutoscrollPixelsPerSecond(m.settings.speed)
+            ShowHint()
+        else
             LayOut()
         end if
-    else if change.id = "speed"
-        ChangeSpeed(change.step)
     end if
     ShowOptions()
+    if problem <> "" then ShowMessage("Tabs Lite", [problem], ["OK"])
 end sub
 
-' Adds the tab to the favorites, or takes it out
-sub ToggleFavorite()
-    list = LoadFavorites()
-    index = FindFavorite(list, m.song.id)
-    if index >= 0
-        list.Delete(index)
+' Opens what an option leads to
+sub OpenOption(id as string)
+    CloseOptions()
+    SetPlaying(false)
+    if id = "playlist"
+        m.top.navigate = { screen: "PickPlaylistScreen", args: { entry: NewEntry(m.song, m.transpose) } }
+    else if id = "versions"
+        m.top.navigate = { screen: "VersionsScreen", args: { id: m.song.songId, title: m.song.title, artist: m.song.artist } }
+    else if id = "artist"
+        m.top.navigate = { screen: "ArtistScreen", args: { artist: m.song.artist } }
     else
-        list.Unshift({ id: m.song.id, title: m.song.title, artist: m.song.artist, type: m.song.type, transpose: m.transpose })
+        index = m.top.args.index + 1
+        if id = "previous" then index = m.top.args.index - 1
+        entry = InPlaylist().entries[index]
+        if entry <> invalid then m.top.navigate = { screen: "TabScreen", replace: true, args: { tabId: entry.tabId, playlistId: m.top.args.playlistId, index: index } }
     end if
-    m.favoritesFull = not SaveFavorites(list)
 end sub
 
-' Remembers the transposition if the tab is a favorite
-sub UpdateFavorite()
-    list = LoadFavorites()
-    index = FindFavorite(list, m.song.id)
-    if index < 0 then return
-    list[index].transpose = m.transpose
-    SaveFavorites(list)
+' Closes the options
+sub CloseOptions()
+    m.options.visible = false
+    m.top.SetFocus(true)
+end sub
+
+' Adds the tab to the favorites, or takes it out; "" or why it couldn't
+function ToggleFavorite() as string
+    index = FindEntry(m.account.library.favorites, m.song.id)
+    change = { op: "add", entry: NewEntry(m.song, m.transpose) }
+    if index >= 0 then change = { op: "remove", tabId: m.song.id, index: index }
+    return m.account.CallFunc("Edit", { playlistId: FavoritesId(), change: change })
+end function
+
+' Left and right pick from 1 to 5 stars and OK saves them
+sub ChangeRating(change as object)
+    if not m.account.state.signedIn
+        if change.ok
+            CloseOptions()
+            m.top.navigate = { screen: "AccountScreen", args: {} }
+        end if
+    else if not change.ok
+        stars = m.pickedStars
+        if stars = 0 and m.myStars > 0 then stars = m.myStars
+        stars = stars + change.step
+        if stars < 1 then stars = 1
+        if stars > 5 then stars = 5
+        m.pickedStars = stars
+    else if m.pickedStars > 0
+        m.account.CallFunc("Ask", { action: "rate", tabId: m.song.id, stars: m.pickedStars })
+    end if
+end sub
+
+' Something asked of the account came back
+sub OnAccountAnswer()
+    answer = m.account.answer
+    isThisTab = answer.data <> invalid and answer.data.tabId = m.top.args.tabId
+    if answer.action = "tab" and isThisTab
+        if answer.data.song <> invalid
+            ShowTab(answer.data.song)
+        else if answer.status = "ok"
+            ShowFailure("This tab isn't available any more, or it's private.", false)
+        else
+            ShowFailure("Couldn't load the tab. Check the internet connection, then press OK to try again.", true)
+        end if
+    else if (answer.action = "myRating" or answer.action = "rate") and isThisTab and answer.status = "ok"
+        m.myStars = answer.data.stars
+        if answer.action = "rate" then m.pickedStars = 0
+        if m.options.visible then ShowOptions()
+    else if (answer.action = "rate" or answer.action = "saved" or answer.action = "signedOut") and answer.message <> "" and m.top.visible
+        ShowMessage("Tabs Lite", [answer.message], ["OK"])
+    end if
 end sub
 
 ' The screen came to the front
 sub OnShown()
+    ' the same settings can be changed from a tab opened over this one
+    before = FormatJson(m.settings)
+    m.settings = LoadSettings()
+    if m.song <> invalid and FormatJson(m.settings) <> before then LayOut()
     m.top.SetFocus(true)
 end sub
 
@@ -204,8 +379,7 @@ function OnKeyEvent(key as string, press as boolean) as boolean
     end if
     if m.options.visible
         if key = "back" or key = "options"
-            m.options.visible = false
-            m.top.SetFocus(true)
+            CloseOptions()
             return true
         end if
         if key <> "play" then return false
@@ -214,7 +388,9 @@ function OnKeyEvent(key as string, press as boolean) as boolean
     if key = "play" or key = "OK"
         SetPlaying(not m.playing)
     else if key = "options"
+        m.options.CallFunc("Reset", invalid)
         ShowOptions()
+        if m.account.state.signedIn and m.myStars < 0 then m.account.CallFunc("Ask", { action: "myRating", tabId: m.song.id })
         m.options.visible = true
         m.options.SetFocus(true)
     else if key = "up"

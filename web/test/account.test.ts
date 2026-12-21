@@ -1,7 +1,13 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const getDoc = vi.hoisted(() => vi.fn());
-const auth = vi.hoisted(() => ({ onUser: (_: unknown) => {}, fails: false }));
+const auth = vi.hoisted(() => ({
+  onUser: (_: unknown) => {},
+  fails: false,
+  currentUser: null as unknown,
+  updatePassword: vi.fn(),
+  reauthenticateWithPopup: vi.fn(),
+}));
 vi.mock('../src/firebase', () => ({ app: {}, db: {}, EMULATOR: {}, useEmulators: false }));
 vi.mock('firebase/firestore/lite', () => ({
   doc: vi.fn(),
@@ -14,8 +20,11 @@ vi.mock('firebase/firestore/lite', () => ({
 vi.mock('firebase/auth', () => ({
   getAuth: () => {
     if (auth.fails) throw new Error('Failed to fetch dynamically imported module');
-    return {};
+    return auth;
   },
+  updatePassword: auth.updatePassword,
+  reauthenticateWithPopup: auth.reauthenticateWithPopup,
+  GoogleAuthProvider: class {},
   connectAuthEmulator: vi.fn(),
   onAuthStateChanged: (_: unknown, listener: (user: unknown) => void) => (auth.onUser = listener),
 }));
@@ -106,4 +115,23 @@ it('goes on signed out when Auth fails to load, then restores the session', asyn
   await account.loadAuth();
   auth.onUser(user('a'));
   await vi.waitFor(() => expect(account.getAccount()).toMatchObject({ user: { uid: 'a' }, isPlus: true, restoreFailed: false }));
+});
+
+it('sets a password, asking a Google account that signed in long ago to sign in again', async () => {
+  const account = await open('alice');
+  const signedInWith = (...ids: string[]) => (auth.currentUser = { providerData: ids.map((providerId) => ({ providerId })) });
+  const tooOld = Object.assign(new Error('too old'), { code: 'auth/requires-recent-login' });
+
+  signedInWith('google.com');
+  auth.updatePassword.mockRejectedValueOnce(tooOld).mockResolvedValueOnce(undefined);
+  await account.setPassword('correct horse');
+  expect(auth.reauthenticateWithPopup).toHaveBeenCalledTimes(1);
+  expect(auth.updatePassword).toHaveBeenCalledTimes(2);
+
+  // an account that uses emailed links can't do that in a popup
+  signedInWith('password');
+  auth.updatePassword.mockRejectedValueOnce(tooOld);
+  await expect(account.setPassword('correct horse')).rejects.toBe(tooOld);
+  expect(auth.reauthenticateWithPopup).toHaveBeenCalledTimes(1);
+  expect(account.describeAuthError(tooOld)).toContain('sign in again');
 });

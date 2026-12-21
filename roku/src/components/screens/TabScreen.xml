@@ -1,17 +1,23 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- A tab to play from; args is {tabId} -->
+<!-- A tab to play from; args is {tabId}, and for one opened from a playlist also {playlistId, index}, its place there -->
 <component name="TabScreen" extends="Screen">
     <children>
         <Label id="title" translation="[96, 48]" width="1728" font="font:MediumBoldSystemFont" />
         <Label id="info" translation="[96, 98]" width="1728" font="font:SmallSystemFont" />
         <Label id="message" translation="[96, 200]" width="1728" wrap="true" font="font:MediumSystemFont" />
         <TabReader id="reader" translation="[96, 156]" width="1728" height="830" />
+        <ChordRail id="chords" translation="[1444, 156]" width="380" height="830" />
         <Label id="hint" translation="[96, 1002]" width="1728" font="font:SmallSystemFont" />
-        <OptionsPanel id="options" translation="[1300, 0]" visible="false" />
+        <OptionsPanel id="options" translation="[1260, 0]" visible="false" />
     </children>
     <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
-    <script type="text/brightscript" uri="pkg:/source/lib/Store.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Library.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Settings.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Simplify.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Chords.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Dialogs.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/Transpose.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/TabText.brs" />
     <script type="text/brightscript" uri="TabScreen.brs" />

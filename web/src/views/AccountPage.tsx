@@ -2,8 +2,10 @@ import { useEffect, useState } from 'preact/hooks';
 import {
   deleteAccount,
   describeAuthError,
+  MIN_PASSWORD_LENGTH,
   refreshEntitlement,
   sendEmailLink,
+  setPassword,
   signInWithGoogle,
   signOut,
   takeReturnAfterSignIn,
@@ -15,7 +17,10 @@ import { navigate } from '../router';
 import { Modal } from './components/Modal';
 import { ManageWebSubscription, PlusPurchase } from './components/PlusPurchase';
 import { useTitle } from './components/useTitle';
-import { PLAY_SUBSCRIPTIONS_URL, SUPPORT_EMAIL } from './links';
+import { PLAY_SUBSCRIPTIONS_URL, ROKU_SUBSCRIPTIONS_URL, SUPPORT_EMAIL } from './links';
+
+/** Whether the Roku app is out, as only it asks for a password (VITE_ROKU_ENABLED in web/.env) */
+const rokuAppReleased = import.meta.env.VITE_ROKU_ENABLED === 'true';
 
 /** Tabs Lite Pro: signing in, the subscription, and managing the account (the app's Account screen). */
 export function AccountPage() {
@@ -112,6 +117,7 @@ function SignedOut() {
 
 function SignedIn({ account }: { account: AccountState }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [settingPassword, setSettingPassword] = useState(false);
   const [error, setError] = useState('');
   const e = account.entitlement;
 
@@ -139,6 +145,11 @@ function SignedIn({ account }: { account: AccountState }) {
                 Manage Google Play subscription
               </a>
             )}
+            {e?.hasRokuSubscription && (
+              <a class="button" href={ROKU_SUBSCRIPTIONS_URL} target="_blank" rel="noopener noreferrer">
+                Manage Roku subscription
+              </a>
+            )}
             <a class="button" href={supportHref}>
               Contact priority support
             </a>
@@ -153,11 +164,17 @@ function SignedIn({ account }: { account: AccountState }) {
         <button type="button" onClick={() => signOut().catch((err) => setError(describeAuthError(err)))}>
           Sign out
         </button>
+        {rokuAppReleased && (
+          <button type="button" onClick={() => setSettingPassword(true)}>
+            Password for Roku
+          </button>
+        )}
         <button type="button" class="danger" onClick={() => setConfirmingDelete(true)}>
           Delete account
         </button>
       </div>
       <p class="hint">Signing out keeps the favorites and playlists in this browser.</p>
+      {settingPassword && <PasswordDialog onClose={() => setSettingPassword(false)} />}
       {confirmingDelete && <DeleteAccountDialog onClose={() => setConfirmingDelete(false)} />}
     </>
   );
@@ -191,6 +208,70 @@ function syncStatusText(status: SyncStatus): string {
   }
 }
 
+/** Sets the account's password, which only the Roku app asks for. */
+function PasswordDialog({ onClose }: { onClose: () => void }) {
+  const [password, setPasswordText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
+
+  if (saved) {
+    return (
+      <Modal title="Password saved" onClose={onClose}>
+        <p>Sign in to Tabs Lite on your Roku with your email address and this password.</p>
+        <div class="actions">
+          <button type="button" class="primary" onClick={onClose}>
+            Done
+          </button>
+        </div>
+      </Modal>
+    );
+  }
+  return (
+    <Modal title="Password for Roku" onClose={onClose}>
+      <p>Tabs Lite on Roku signs in with your email address and a password. You don't need one anywhere else. A new password replaces any you set before.</p>
+      {error && <p class="status error">{error}</p>}
+      <form
+        class="stack"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setError('');
+          setBusy(true);
+          try {
+            await setPassword(password);
+            setSaved(true);
+          } catch (err) {
+            setError(describeAuthError(err));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <label>
+          New password
+          <input
+            type="password"
+            required
+            minLength={MIN_PASSWORD_LENGTH}
+            value={password}
+            autoComplete="new-password"
+            onInput={(e) => setPasswordText(e.currentTarget.value)}
+          />
+        </label>
+        <p class="hint">At least {MIN_PASSWORD_LENGTH} characters. You'll type it with a remote.</p>
+        <div class="actions">
+          <button type="button" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button type="submit" class="primary" disabled={busy}>
+            {busy ? 'Saving…' : 'Save password'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -198,7 +279,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
     <Modal title="Delete account?" onClose={onClose}>
       <p>
         This permanently deletes your account and the playlists synced to it. Favorites and playlists in this browser are kept. A
-        Google Play subscription isn't cancelled automatically; cancel it in Google Play.
+        Google Play or Roku subscription isn't cancelled automatically; cancel it where you bought it.
       </p>
       {error && <p class="status error">{error}</p>}
       <div class="actions">

@@ -19,6 +19,8 @@ export interface Entitlement {
   hasNoEndDate: boolean;
   hasPlaySubscription: boolean;
   hasStripeSubscription: boolean;
+  /** Bought in the Roku app, which only Roku can cancel. Missing in ones saved before it existed. */
+  hasRokuSubscription?: boolean;
 }
 
 export interface AccountState {
@@ -188,7 +190,7 @@ function savedEntitlement(uid: string): Entitlement | null {
 }
 
 /** The stores an entitlement can come from: the keys of `sources`, as the backend's `entitlements.ts` writes them. */
-const SOURCE = { play: 'google_play', stripe: 'stripe', manual: 'manual' } as const;
+const SOURCE = { play: 'google_play', stripe: 'stripe', roku: 'roku', manual: 'manual' } as const;
 
 export function parseEntitlement(data: Record<string, unknown>): Entitlement {
   const sources = (data.sources ?? {}) as Record<string, Record<string, unknown> | undefined>;
@@ -200,6 +202,7 @@ export function parseEntitlement(data: Record<string, unknown>): Entitlement {
     hasNoEndDate: manual?.active === true && manual?.unlimited === true,
     hasPlaySubscription: SOURCE.play in sources,
     hasStripeSubscription: SOURCE.stripe in sources,
+    hasRokuSubscription: SOURCE.roku in sources,
   };
 }
 
@@ -296,6 +299,30 @@ export function takeReturnAfterSignIn(now = Date.now()): string | null {
   }
 }
 
+/** The shortest password an account can have here, in characters (Firebase itself allows 6). */
+export const MIN_PASSWORD_LENGTH = 8;
+
+/** Firebase's ID for signing in with Google, among an account's sign-in methods */
+const GOOGLE_PROVIDER = 'google.com';
+
+/**
+ * Sets or replaces the signed-in account's password, for signing in on a Roku. An account that signed in a
+ * while ago has to do it again first: with Google here, otherwise this fails with `auth/requires-recent-login`.
+ */
+export async function setPassword(password: string): Promise<void> {
+  const { currentUser } = await loadAuth();
+  if (!currentUser) throw new Error('Sign in first.');
+  const { updatePassword, reauthenticateWithPopup, GoogleAuthProvider } = await import('firebase/auth');
+  try {
+    await updatePassword(currentUser, password);
+  } catch (e) {
+    const usesGoogle = currentUser.providerData.some((p) => p.providerId === GOOGLE_PROVIDER);
+    if (errorCode(e) !== 'auth/requires-recent-login' || !usesGoogle) throw e;
+    await reauthenticateWithPopup(currentUser, new GoogleAuthProvider());
+    await updatePassword(currentUser, password);
+  }
+}
+
 export async function signOut(): Promise<void> {
   const auth = await loadAuth();
   await auth.signOut();
@@ -335,6 +362,13 @@ export function describeAuthError(e: unknown): string {
     case 'auth/invalid-action-code':
     case 'auth/expired-action-code':
       return 'This sign-in link has expired or was already used. Ask for a new one.';
+    case 'auth/weak-password':
+    case 'auth/password-does-not-meet-requirements':
+      return 'Choose a longer or less common password.';
+    case 'auth/requires-recent-login':
+      return 'For your security, sign out and sign in again before changing the password.';
+    case 'auth/user-mismatch':
+      return 'Choose the Google account you signed in with.';
     case 'auth/unauthorized-domain':
       return "Sign-in isn't set up for this website address yet.";
     case 'auth/network-request-failed':

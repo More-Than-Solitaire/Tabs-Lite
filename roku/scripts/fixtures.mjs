@@ -47,19 +47,38 @@ export const SONGS = [
   song('Home on the Range', 'Traditional', version('1-11', 'Chords', 1, 455, 4.29)),
 ];
 
+/** Shapes of the chords in the songs, as the API stores them: highest string first */
+const SHAPES = {
+  G: { frets: [3, 0, 0, 0, 2, 3], fingers: [3, 0, 0, 0, 1, 2] },
+  G7: { frets: [1, 0, 0, 0, 2, 3], fingers: [1, 0, 0, 0, 2, 3] },
+  C: { frets: [0, 1, 0, 2, 3, -1], fingers: [0, 1, 0, 2, 3, 0] },
+  D: { frets: [2, 3, 2, 0, -1, -1], fingers: [2, 3, 1, 0, 0, 0] },
+  Em: { frets: [0, 0, 0, 2, 2, 0], fingers: [0, 0, 0, 3, 2, 0] },
+  A: { frets: [0, 2, 2, 2, 0, -1], fingers: [0, 3, 2, 1, 0, 0] },
+  E: { frets: [0, 0, 1, 2, 2, 0], fingers: [0, 0, 1, 3, 2, 0] },
+  'F#m': { frets: [2, 2, 2, 4, 4, 2], fingers: [0, 0, 0, 4, 3, 0], listCapos: [{ fret: 2, startString: 0, lastString: 5, finger: 1 }] },
+};
+
 /** The answer to a request for `url` as {status, body} */
 export function answer(url) {
   const { pathname, searchParams } = new URL(url, 'http://localhost');
   if (pathname === '/top') return { status: 200, body: { songs: SONGS } };
   if (pathname === '/search') {
+    // any song with all of the letters, as the test can't type a word
     const query = searchParams.get('q').toLowerCase();
-    return { status: 200, body: { songs: SONGS.filter((s) => s.song_name.toLowerCase().includes(query)), hasMore: false, fuzzy: false } };
+    const artist = searchParams.get('artist') ?? '';
+    return { status: 200, body: { songs: SONGS.filter((s) => [...query].every((letter) => s.song_name.toLowerCase().includes(letter)) && s.artist_name.includes(artist)), hasMore: false, fuzzy: false } };
   }
   if (pathname === '/tabs') {
-    const id = searchParams.get('ids');
+    const id = searchParams.get('ids').split(',')[0];
     const found = SONGS.find((s) => s.versions.some((v) => v.id === id));
-    const tab = found && { ...found.versions.find((v) => v.id === id), song_name: found.song_name, artist_name: found.artist_name, capo: 2, tuning: 'E A D G B E', tonality_name: 'G', content: AMAZING_GRACE };
+    const tab = found && { ...found.versions.find((v) => v.id === id), song_id: found.song_id, song_name: found.song_name, artist_name: found.artist_name, capo: 2, tuning: 'E A D G B E', tonality_name: 'G', content: AMAZING_GRACE };
     return { status: 200, body: { tabs: tab ? [tab] : [] } };
   }
+  if (pathname.startsWith('/chords/')) {
+    const names = searchParams.get('names').split(',');
+    return { status: 200, body: { chords: names.filter((n) => SHAPES[n]).map((n) => ({ chord: n, variations: [SHAPES[n]] })) } };
+  }
+  if (pathname === '/views') return { status: 200, body: {} };
   return { status: 404, body: { error: 'Not found' } };
 }

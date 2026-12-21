@@ -6,8 +6,10 @@
         <field id="args" type="assocarray" />
         <!-- Set to true when the screen comes to the front, to take the remote's focus -->
         <field id="shown" type="boolean" alwaysNotify="true" />
-        <!-- Set by the screen to open another: {screen, args} -->
+        <!-- Set by the screen to open another: {screen, args}, and replace to have it in this one's place -->
         <field id="navigate" type="assocarray" alwaysNotify="true" />
+        <!-- Set to true by the screen to close itself -->
+        <field id="finished" type="boolean" alwaysNotify="true" />
         <!-- Set to true by the screen once it has something to show -->
         <field id="ready" type="boolean" />
     </interface>

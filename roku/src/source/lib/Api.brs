@@ -5,20 +5,29 @@ function ApiUrl() as string
     return "https://tabslite.com/api/v1"
 end function
 
-' The kinds of tab searched for, by the API's names
-function ApiKinds() as string
-    return "Chords,Tabs,Ukulele,Bass"
+' The kinds of tab to search for, each {label, kinds} with the API's names
+function KindFilters() as object
+    return [
+        { label: "All kinds", kinds: "Chords,Tabs,Ukulele,Bass,Drums" },
+        { label: "Chords", kinds: "Chords" },
+        { label: "Tabs", kinds: "Tabs" },
+        { label: "Ukulele", kinds: "Ukulele" },
+        { label: "Bass", kinds: "Bass" },
+        { label: "Drums", kinds: "Drums" }
+    ]
 end function
 
 ' The path of the Popular list
 function PopularPath() as string
-    return "/top?kinds=" + ApiKinds().EncodeUriComponent()
+    return "/top?kinds=" + KindFilters()[0].kinds.EncodeUriComponent()
 end function
 
-' The path of the first page of search results for query
-function SearchPath(query as string) as string
+' The path of a page of search results, from 1. A blank query with an artist lists that artist's songs.
+function SearchPath(query as string, artist as string, kinds as string, page as integer) as string
     ' longer queries are refused
-    return "/search?page=1&kinds=" + ApiKinds().EncodeUriComponent() + "&q=" + Left(query.Trim(), 200).EncodeUriComponent()
+    path = "/search?page=" + page.ToStr() + "&kinds=" + kinds.EncodeUriComponent() + "&q=" + Left(query.Trim(), 200).EncodeUriComponent()
+    if artist <> "" then path = path + "&artist=" + artist.EncodeUriComponent()
+    return path
 end function
 
 ' The path of the tab with that ID
@@ -32,7 +41,7 @@ function IsTabId(id as dynamic) as boolean
     return CreateObject("roRegex", "^[A-Za-z0-9_-]{1,128}$", "").IsMatch(id)
 end function
 
-' The songs in a search or Popular answer as {title, artist, versions: [{id, label}]}, versions as the API orders them
+' The songs in a search or Popular answer as {id, title, artist, versions: [{id, label}]}, versions as the API orders them
 function ReadSongs(json as dynamic) as object
     songs = []
     if json = invalid or GetInterface(json.songs, "ifArray") = invalid then return songs
@@ -44,7 +53,7 @@ function ReadSongs(json as dynamic) as object
             end for
         end if
         if versions.Count() > 0
-            songs.Push({ title: TextOr(item.song_name, "Untitled"), artist: TextOr(item.artist_name, ""), versions: versions })
+            songs.Push({ id: TextOr(item.song_id, ""), title: TextOr(item.song_name, "Untitled"), artist: TextOr(item.artist_name, ""), versions: versions })
         end if
     end for
     return songs
@@ -62,7 +71,7 @@ function VersionLabel(version as object) as string
     return label
 end function
 
-' The tab in a /tabs answer as {id, title, artist, type, info, content}, or invalid if it isn't there (taken down or private)
+' The tab in a /tabs answer as {id, songId, title, artist, info, content}, or invalid if it isn't there (taken down or private)
 function ReadTab(json as dynamic) as object
     if json = invalid or GetInterface(json.tabs, "ifArray") = invalid or json.tabs.Count() = 0 then return invalid
     found = json.tabs[0]
@@ -74,9 +83,9 @@ function ReadTab(json as dynamic) as object
     if TextOr(found.tonality_name, "") <> "" then info.Push("Key " + found.tonality_name)
     return {
         id: found.id,
+        songId: TextOr(found.song_id, ""),
         title: TextOr(found.song_name, "Untitled"),
         artist: TextOr(found.artist_name, ""),
-        type: TextOr(found.type, "Tab"),
         info: info.Join("   "),
         content: found.content
     }
@@ -103,6 +112,11 @@ function GroupDigits(value as integer) as string
         text = Left(text, Len(text) - 3)
     end while
     return text + grouped
+end function
+
+' The JSON of a request body or an answer, or invalid if it isn't JSON. Keys are found whatever their case, as text after a dot is.
+function ReadJson(text as string) as dynamic
+    return ParseJson(text, "i")
 end function
 
 ' Where a song from ReadSongs leads: to its only version, or to the list of them
