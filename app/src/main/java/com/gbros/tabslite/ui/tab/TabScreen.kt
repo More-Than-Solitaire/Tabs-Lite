@@ -168,6 +168,9 @@ private const val TV_CHORD_COLUMNS = 2
 /** Room to leave at the end of controls below the tab so the autoscroll button's column (56dp wide, 16dp in) never covers them */
 private val AUTOSCROLL_BUTTON_CLEARANCE = 96.dp
 
+/** Where a tab screen opens from that carries on the one before it, so it keeps the cast remote pulled up or down as that one had it */
+private val KEEPS_REMOTE_EXPANDED = setOf(UsageMetrics.TabSource.PLAYLIST_NAVIGATION, UsageMetrics.TabSource.ADDED_TO_PLAYLIST)
+
 /** A tab opened by its ID */
 @Serializable
 data class TabRoute(
@@ -203,6 +206,11 @@ fun NavController.navigateToPlaylistEntry(entryId: Int, source: UsageMetrics.Tab
     navigateReplacingCurrent<PlaylistEntryRoute>(PlaylistEntryRoute(entryId, source?.value))
 }
 
+/** Shows the tab on this screen as the playlist entry [entryId] it was just added as, in place of the screen, so Back skips it */
+fun NavController.swapToPlaylistEntry(entryId: Int) {
+    navigateReplacingCurrent<TabRoute>(PlaylistEntryRoute(entryId, UsageMetrics.TabSource.ADDED_TO_PLAYLIST.value))
+}
+
 /** Navigates to [route], first taking the current screen (only that one) off the back stack if it's a [T] */
 private inline fun <reified T : Any> NavController.navigateReplacingCurrent(route: Any) {
     val current = currentBackStackEntry?.takeIf { it.destination.hasRoute<T>() }
@@ -218,6 +226,7 @@ fun NavGraphBuilder.tabScreen(
     onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
     onNavigateToTabVersionById: (id: String, source: UsageMetrics.TabSource) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
+    onOpenAsPlaylistEntry: (entryId: Int) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
@@ -239,6 +248,7 @@ fun NavGraphBuilder.tabScreen(
             onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
             onNavigateToTabVersionById = onNavigateToTabVersionById,
             onNavigateToPlaylistEntry = onNavigateToPlaylistEntry,
+            onOpenAsPlaylistEntry = onOpenAsPlaylistEntry,
             onNavigateToNewVersion = onNavigateToNewVersion,
             onNavigateToSuggestFix = onNavigateToSuggestFix,
             onNavigateToEditOwnTab = onNavigateToEditOwnTab,
@@ -257,6 +267,7 @@ fun NavGraphBuilder.tabScreen(
             onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
             onNavigateToTabVersionById = onNavigateToTabVersionById,
             onNavigateToPlaylistEntry = onNavigateToPlaylistEntry,
+            onOpenAsPlaylistEntry = onOpenAsPlaylistEntry,
             onNavigateToNewVersion = onNavigateToNewVersion,
             onNavigateToSuggestFix = onNavigateToSuggestFix,
             onNavigateToEditOwnTab = onNavigateToEditOwnTab,
@@ -289,6 +300,9 @@ fun tabPane(
         onNavigateToTabVersionById = { id, source -> controls.onOpen(TabTarget.Tab(id, source)) },
         onNavigateToPlaylistEntry = {
             controls.onOpen(TabTarget.PlaylistEntry(it, UsageMetrics.TabSource.PLAYLIST_NAVIGATION))
+        },
+        onOpenAsPlaylistEntry = {
+            controls.onOpen(TabTarget.PlaylistEntry(it, UsageMetrics.TabSource.ADDED_TO_PLAYLIST))
         },
         onNavigateToNewVersion = onNavigateToNewVersion,
         onNavigateToSuggestFix = onNavigateToSuggestFix,
@@ -326,6 +340,7 @@ private fun TabDestination(
     onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
     onNavigateToTabVersionById: (id: String, source: UsageMetrics.TabSource) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
+    onOpenAsPlaylistEntry: (entryId: Int) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
@@ -380,6 +395,13 @@ private fun TabDestination(
             viewModel.onReviewAsked()
         }
     }
+    // a tab just added to a playlist goes on as that playlist's entry, with its next and previous songs; a TV's tab
+    // stays as it is, since the phone that opened it follows it by its ID
+    LaunchedEffect(state.openPlaylistEntry) {
+        val added = state.openPlaylistEntry ?: return@LaunchedEffect
+        viewModel.onPlaylistEntryOpened()
+        if (!isTv && lifecycleOwner.lifecycle.currentState == Lifecycle.State.RESUMED) onOpenAsPlaylistEntry(added)
+    }
     // on a TV, a phone can control it (Cast)
     val tvRemote = if (LocalIsTv.current) rememberTvRemote(app.castReceiver, tabId, viewModel, state) else null
 
@@ -432,13 +454,20 @@ private fun TabDestination(
     // a TV is slow to lay out a screen of the tab, which made paging from the phone stutter, so it keeps the next one
     // ready while it's idle
     val tabScrollState = if (LocalIsTv.current) rememberLazyListState(cacheWindow = TV_CACHE_WINDOW) else rememberLazyListState()
-    // pulled up when casting starts, and when the tab is opened from the cast bar, which is how the remote is reached
-    var remoteExpanded by rememberSaveable { mutableStateOf(source == UsageMetrics.TabSource.CAST_BAR) }
+    // pulled up when casting starts, and when the tab is opened from the cast bar, which is how the remote is reached;
+    // the next song in a playlist keeps it as it was, so moving through a set doesn't fold it away each time
+    var remoteExpanded by rememberSaveable {
+        mutableStateOf(
+            source == UsageMetrics.TabSource.CAST_BAR ||
+                (source in KEEPS_REMOTE_EXPANDED && app.cast.remoteExpanded)
+        )
+    }
     // while Smart Scroll follows chords on the phone, the TV follows the phone, so the remote's paging moves the phone
     val remotePages = remember { MutableSharedFlow<Boolean>(extraBufferCapacity = 1) }
     val phoneLeads by rememberUpdatedState(state.wantsMicrophone && remote?.scrollsWith(state.tab?.tabId) == true)
     val castConnecting = remote?.connecting == true
     LaunchedEffect(castConnecting) { if (castConnecting) remoteExpanded = true }
+    LaunchedEffect(remoteExpanded, remote != null) { if (remote != null) app.cast.remoteExpanded = remoteExpanded }
     val simplifyActions = remember(viewModel, onNavigateToAccount) {
         SimplifyChordsActions(
             onOpened = viewModel::onSimplifyOpened,

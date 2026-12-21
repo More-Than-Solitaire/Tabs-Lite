@@ -6,6 +6,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestTabScreen
 import com.gbros.tabslite.ui.tab.TabPlaylistUiState
+import com.gbros.tabslite.utilities.UsageMetrics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -73,6 +74,40 @@ class PlaylistEntryTabTest {
         // and back again
         val back = newPlaylistEntryScreen(last.state.shown().playlist!!.previousEntryId!!)
         assertShows(back, "Hallelujah")
+    }
+
+    @Test
+    fun aTabAddedToAPlaylistGoesOnAsItsLastSong() = app.scenario {
+        val gig = playlistOf("Gig", "Creep")
+        val hallelujah = backend.addTab(songName = "Hallelujah", artistName = "Artist")
+        val screen = newTabScreen(hallelujah.tabId, from = UsageMetrics.TabSource.SEARCH)
+        assertNull(screen.state.shown().playlist)
+
+        screen.addToPlaylist(newHome().state.shown().playlists.single { it.playlistId == gig })
+        settle()
+        val (creep, added) = entriesIn(gig)
+        assertEquals(added, screen.state.shown().openPlaylistEntry)
+
+        // as the screen then does
+        screen.openedAsPlaylistEntry()
+        assertNull(screen.state.shown().openPlaylistEntry)
+        val entry = newPlaylistEntryScreen(added, from = UsageMetrics.TabSource.ADDED_TO_PLAYLIST)
+        assertShows(entry, "Hallelujah")
+        assertEquals(TabPlaylistUiState("Gig", nextEntryId = null, previousEntryId = creep), entry.state.shown().playlist)
+    }
+
+    @Test
+    fun aTabFromAPlaylistStaysInItWhenAddedToAnother() = app.scenario {
+        val gig = playlistOf("Gig", "Creep")
+        newHome().createPlaylist("Practice")
+        val practice = newHome().state.shown().playlists.single { it.title == "Practice" }
+        val screen = newPlaylistEntryScreen(entriesIn(gig).single())
+
+        screen.addToPlaylist(practice)
+        settle()
+        assertEquals(listOf("Creep"), songsIn(practice.playlistId))
+        assertNull(screen.state.shown().openPlaylistEntry)
+        assertEquals("Gig", screen.state.shown().playlist?.title)
     }
 
     @Test

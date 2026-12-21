@@ -837,6 +837,9 @@ class TestTabScreen internal constructor(
         viewModel.onAddToPlaylist()
     }
 
+    /** Switch to the playlist entry [TabUiState.openPlaylistEntry], as the screen does once a tab was added to a playlist */
+    fun openedAsPlaylistEntry() = viewModel.onPlaylistEntryOpened()
+
     /**
      * Tap Submit for review on the user's own private tab, and confirm
      */

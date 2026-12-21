@@ -63,6 +63,9 @@ class CastRepository(
     var requestedEntryId: Int? = null
         private set
 
+    /** Whether the remote was last left pulled up this session, so the next song in a playlist opens it the same way */
+    @Volatile var remoteExpanded: Boolean = false
+
     /** Backs [tabScreens] */
     private val _tabScreens = MutableStateFlow<Set<Any>>(emptySet())
 
@@ -102,6 +105,7 @@ class CastRepository(
                 if (it == CastConnection.Disconnected || it is CastConnection.Failed) {
                     requestedTabId = null
                     requestedEntryId = null
+                    remoteExpanded = false
                     tvShowedTab = false
                     ending = false
                     if (sessionId != null) {

@@ -55,6 +55,7 @@ import com.gbros.tabslite.ui.settings.advancedSettingsScreen
 import com.gbros.tabslite.ui.settings.navigateToAdvancedSettings
 import com.gbros.tabslite.ui.tab.navigateToPlaylistEntry
 import com.gbros.tabslite.ui.tab.navigateToTab
+import com.gbros.tabslite.ui.tab.swapToPlaylistEntry
 import com.gbros.tabslite.ui.tab.swapToTab
 import com.gbros.tabslite.ui.tab.tabScreen
 import com.gbros.tabslite.ui.tab.tabPane
@@ -221,6 +222,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToArtistIdSongList = navController::navigateToArtistSongs,
             onNavigateToTabVersionById = navController::swapToTab,
             onNavigateToPlaylistEntry = { navController.navigateToPlaylistEntry(it, TabSource.PLAYLIST_NAVIGATION) },
+            onOpenAsPlaylistEntry = navController::swapToPlaylistEntry,
             onNavigateToNewVersion = navigateToNewVersion,
             onNavigateToSuggestFix = navigateToSuggestFix,
             onNavigateToEditOwnTab = navigateToEditOwnTab,
