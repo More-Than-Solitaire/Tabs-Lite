@@ -4,6 +4,13 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
+/** Whether `output` is only for pages that load it on demand: playlist sync, the TV cast page, and the full Firestore SDK they share */
+function onDemandOnly(output: { type: string; name?: string; moduleIds?: string[] }): boolean {
+  if (output.type !== 'chunk') return false;
+  if (output.name === 'livePlaylists' || output.name === 'TvCastPage') return true;
+  return (output.moduleIds ?? []).some((id) => /@firebase[\\/]firestore[\\/]dist[\\/]index\.esm/.test(id));
+}
+
 /**
  * Builds `sw.js` from `sw/sw.js`, filling in every built file and public file to precache, and a
  * version that changes whenever any of them does, so a deploy replaces the old cache.
@@ -16,8 +23,8 @@ function serviceWorker(): Plugin {
       // .well-known must always come from Hosting; index.html is precached as `/`
       const publicFiles = readdirSync('public').filter((f) => !f.startsWith('.'));
       const built = Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'index.html');
-      // only accounts that sync need the full Firestore SDK; it's saved when it's first used
-      const files = [...built.filter((f) => !f.startsWith('assets/livePlaylists')), ...publicFiles].sort();
+      // only accounts that sync and the TV cast page need the full Firestore SDK; they're saved when first used
+      const files = [...built.filter((f) => !onDemandOnly(bundle[f])), ...publicFiles].sort();
       const hash = createHash('sha256');
       for (const f of built) {
         const output = bundle[f];

@@ -2,6 +2,7 @@ package com.gbros.tabslite.testing
 
 import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.cast.CastConnection
+import com.gbros.tabslite.data.cast.CastDevice
 import com.gbros.tabslite.data.cast.CastProtocol
 import com.gbros.tabslite.data.cast.CastTransport
 import com.gbros.tabslite.data.cast.CastTvMessage
@@ -22,6 +23,10 @@ class FakeCastTransport(private val tvName: String = "Living room TV") : CastTra
 
     private val _incoming = MutableSharedFlow<String>(extraBufferCapacity = 64)
     override val incoming: Flow<String> = _incoming.asSharedFlow()
+
+    /** The TVs the picker lists; none unless a test adds some */
+    val foundDevices = MutableStateFlow<List<CastDevice>>(emptyList())
+    override val devices: StateFlow<List<CastDevice>> = foundDevices
 
     val sent = mutableListOf<String>()
     val commands: List<CastCommand> get() = sent.mapNotNull { CastProtocol.decodeCommand(it) }

@@ -10,6 +10,12 @@ import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.cast.CastReceiverTransport
 import com.gbros.tabslite.data.cast.CastTransport
+import com.gbros.tabslite.data.cast.CompositeCastTransport
+import com.gbros.tabslite.data.cast.WebRtcCastTransport
+import com.gbros.tabslite.data.firebase.FirestoreCastSignaling
+import com.gbros.tabslite.ui.cast.CastPickerButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import com.gbros.tabslite.data.cast.NoCastReceiverTransport
 import com.gbros.tabslite.data.cast.NoCastTransport
 import com.gbros.tabslite.utilities.isTelevision
@@ -80,10 +86,18 @@ object EditionServices {
     fun storeReview(context: Context): StoreReview = PlayStoreReview(context)
 
     /**
-     * The phone's link to a TV running Tabs Lite (Google Cast). A TV has none: it's the other end.
+     * The phone's link to a TV: Google Cast to the Tabs Lite TV app, or WebRTC to a TV browser showing tabslite.com/tv/cast.
+     * A TV has none: it's the other end.
      */
-    fun castTransport(context: Context): CastTransport =
-        if (context.isTelevision()) NoCastTransport else GoogleCastTransport(context)
+    fun castTransport(context: Context): CastTransport {
+        if (context.isTelevision()) return NoCastTransport
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val signaling = FirestoreCastSignaling(firestore, signedInUid = { Firebase.auth.currentUser?.uid })
+        return CompositeCastTransport(
+            listOf(GoogleCastTransport(context), WebRtcCastTransport(signaling, WebRtcPeerChannelFactory(context), scope)),
+            scope,
+        )
+    }
 
     /**
      * The TV app's link to a phone remote. A phone has none.
@@ -92,10 +106,10 @@ object EditionServices {
         if (context.isTelevision()) GoogleCastReceiverTransport(context) else NoCastReceiverTransport
 
     /**
-     * The Cast button, which lists the TVs and starts a session
+     * The Cast button, whose picker lists the TVs, connects to a TV browser's code, and stops casting
      */
     @Composable
-    fun CastButton(modifier: Modifier = Modifier) = CastMediaRouteButton(modifier)
+    fun CastButton(modifier: Modifier = Modifier) = CastPickerButton(modifier)
 
     /**
      * Feedback goes to Sentry's User Feedback

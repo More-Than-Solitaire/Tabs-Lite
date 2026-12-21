@@ -11,6 +11,7 @@ playReview = "2.0.2"
 castFramework = "23.0.0"
 castTv = "21.1.1"
 mediarouter = "1.9.0"
+streamWebrtc = "1.3.10"
 zxing = "3.5.4"
 composeMaterial = "1.7.8"
 # An alpha because 1.5.0 has a bug in ModalBottomSheet: after a sideways swipe inside a sheet, it reports
@@ -86,6 +87,8 @@ google-play-services-cast-framework = { group = "com.google.android.gms", name =
 google-play-services-cast-tv = { group = "com.google.android.gms", name = "play-services-cast-tv", version.ref = "castTv" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 androidx-mediarouter = { group = "androidx.mediarouter", name = "mediarouter", version.ref = "mediarouter" }
+# WebRTC for casting to TV browsers (prebuilt libwebrtc, org.webrtc)
+stream-webrtc-android = { group = "io.getstream", name = "stream-webrtc-android", version.ref = "streamWebrtc" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 # the Sentry SDK and the integrations the Sentry Gradle plugin used to add by itself (its
 # auto-installation is off, so they're only in the full flavor)

@@ -42,6 +42,9 @@ import { startCast } from './data/cast';
 import { PLAY_STORE_URL } from './views/links';
 import { createUrl, inviteParam, parsePlaylistContext, searchKinds, transposeParam } from './views/routes';
 
+/** The TV cast page, `/tv/cast` */
+const TV_CAST_PATH = /^\/tv\/cast\/?$/;
+
 function App({ url }: { url: URL }) {
   const path = url.pathname;
 
@@ -101,6 +104,8 @@ function App({ url }: { url: URL }) {
   if (/^\/account\/?$/.test(path)) return <AccountPage />;
   if (/^\/sign-in\/?$/.test(path)) return <SignInPage />;
   if (/^\/tv\/?$/.test(path)) return <TvPage linkCode={url.searchParams.get('code') ?? ''} />;
+  // the TV cast page runs on its own, without the site around it (see the end of this file)
+  if (TV_CAST_PATH.test(path)) return <FullPageLoad />;
 
   // The create pages start from their query, so they're keyed on it: any change to it starts them over.
   if (/^\/create\/?$/.test(path)) {
@@ -135,6 +140,12 @@ function App({ url }: { url: URL }) {
 function ReplaceUrl({ to, children }: { to: string; children: ComponentChildren }) {
   useEffect(() => history.replaceState(null, '', to), [to]);
   return <>{children}</>;
+}
+
+/** Loads the current URL again from the server, for pages that aren't part of the site's app */
+function FullPageLoad() {
+  useEffect(() => location.reload(), []);
+  return null;
 }
 
 /**
@@ -288,18 +299,24 @@ function Root() {
 }
 
 initSentry();
-// whether someone is signed in and has Pro, never who they are
-subscribeAccount((account) => setReportTags({ signed_in: String(account.user != null), pro: String(account.isPlus) }));
-// casting is Pro, so only Pro accounts load Google's Cast SDK
-subscribeAccount((account) => account.isPlus && startCast());
-applyTheme();
-initAccount();
-startSharing();
-startSync();
-startOfflineSync();
-startPrivateTabCleanup();
-registerServiceWorker();
-interceptLinks();
-startSearchShortcut();
-startUsageMetrics();
-render(<Root />, document.getElementById('root')!);
+if (TV_CAST_PATH.test(location.pathname)) {
+  // a TV's browser receiving a cast: none of the site's account, sync or Cast work, and the page in a chunk of its own
+  initAccount();
+  void import('./views/TvCastPage').then(({ renderTvCastPage }) => renderTvCastPage(document.getElementById('root')!));
+} else {
+  // whether someone is signed in and has Pro, never who they are
+  subscribeAccount((account) => setReportTags({ signed_in: String(account.user != null), pro: String(account.isPlus) }));
+  // casting is Pro, so only Pro accounts load Google's Cast SDK
+  subscribeAccount((account) => account.isPlus && startCast());
+  applyTheme();
+  initAccount();
+  startSharing();
+  startSync();
+  startOfflineSync();
+  startPrivateTabCleanup();
+  registerServiceWorker();
+  interceptLinks();
+  startSearchShortcut();
+  startUsageMetrics();
+  render(<Root />, document.getElementById('root')!);
+}

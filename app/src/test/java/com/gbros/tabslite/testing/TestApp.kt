@@ -42,6 +42,8 @@ import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
 import com.gbros.tabslite.data.cast.CastRepository
 import com.gbros.tabslite.data.cast.NoCastTransport
+import com.gbros.tabslite.data.cast.CompositeCastTransport
+import com.gbros.tabslite.data.cast.WebRtcCastTransport
 import com.gbros.tabslite.ui.tab.TabViewModel
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.UserFeedback
@@ -104,9 +106,21 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     /** The TV app on the other end of the Cast link, only connected by a test that casts */
     val castTransport = FakeCastTransport("Living room TV")
 
-    /** The phone's Cast repository, on [castTransport] in the full edition and [NoCastTransport] in foss */
+    /** The TV browsers showing tabslite.com/tv/cast, by the codes they show; none unless a test adds one */
+    val tvBrowsers = FakeCastSignaling()
+
+    /** The WebRTC connections the phone made to [tvBrowsers] */
+    val tvBrowserPeers = FakePeerChannelFactory()
+
+    /** The phone's Cast repository: [castTransport] and [tvBrowsers] in the full edition, as the app's, and [NoCastTransport] in foss */
     val cast: CastRepository by lazy {
-        CastRepository(if (edition == Edition.FULL) castTransport else NoCastTransport, TestScope(dispatcher), seekIntervalMs = 0)
+        val scope = TestScope(dispatcher)
+        val transport = if (edition == Edition.FULL) {
+            CompositeCastTransport(listOf(castTransport, WebRtcCastTransport(tvBrowsers, tvBrowserPeers, scope)), scope)
+        } else {
+            NoCastTransport
+        }
+        CastRepository(transport, scope, seekIntervalMs = 0)
     }
 
     /**

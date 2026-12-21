@@ -11,6 +11,8 @@ const VIEWPORTS = [
   { name: 'phone', width: 390, height: 844 },
   { name: 'tablet-portrait', width: 820, height: 1180 },
   { name: 'tablet-landscape', width: 1180, height: 820 },
+  // a TV's browser only opens the cast page
+  { name: 'tv', width: 1920, height: 1080, only: ['/tv/cast'] },
 ];
 
 const PAGES = [
@@ -23,6 +25,8 @@ const PAGES = [
   ['settings', '/settings'],
   ['account', '/account'],
   ['tv', '/tv?code=BCDFGHJK'],
+  // without Firebase it can't get a code, so it shows that it's trying again
+  ['tv-cast', '/tv/cast'],
   ['about', '/about'],
   ['privacy', '/privacy'],
 ];
@@ -50,10 +54,11 @@ try {
     const context = await browser.newContext({
       viewport: { width: viewport.width, height: viewport.height },
       serviceWorkers: 'block',
-      hasTouch: viewport.name !== 'tablet-landscape',
+      hasTouch: viewport.name !== 'tablet-landscape' && viewport.name !== 'tv',
     });
     await context.route(BLOCKED, (route) => route.abort());
     for (const [name, path] of PAGES) {
+      if (viewport.only && !viewport.only.includes(path)) continue;
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
@@ -83,4 +88,5 @@ if (problems.length) {
   console.error(problems.join('\n'));
   process.exit(1);
 }
-console.log(`${VIEWPORTS.length * PAGES.length} pages fit their viewports; screenshots in web/${OUT}/`);
+const checked = VIEWPORTS.reduce((n, v) => n + (v.only ? v.only.length : PAGES.length), 0);
+console.log(`${checked} pages fit their viewports; screenshots in web/${OUT}/`);

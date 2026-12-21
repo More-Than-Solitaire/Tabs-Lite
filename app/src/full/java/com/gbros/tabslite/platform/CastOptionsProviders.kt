@@ -10,7 +10,7 @@ import com.google.android.gms.cast.tv.CastReceiverOptions
 import com.google.android.gms.cast.tv.ReceiverOptionsProvider
 
 /** The Cast application registered for Tabs Lite; its Android TV app is Cast Connect's receiver */
-private const val CAST_APPLICATION_ID = "57B97574"
+internal const val CAST_APPLICATION_ID = "57B97574"
 
 /**
  * Phone side, named in the manifest: Cast sessions launch the Android TV app (Cast Connect). Don't `setSupportedNamespaces`:

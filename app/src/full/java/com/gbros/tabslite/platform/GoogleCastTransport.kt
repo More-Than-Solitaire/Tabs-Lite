@@ -2,8 +2,12 @@ package com.gbros.tabslite.platform
 
 import android.content.Context
 import androidx.core.content.ContextCompat
+import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
 import com.gbros.tabslite.data.cast.CastConnection
+import com.gbros.tabslite.data.cast.CastDevice
+import com.gbros.tabslite.data.cast.CastDeviceKind
+import com.google.android.gms.cast.CastMediaControlIntent
 import com.gbros.tabslite.data.cast.CastProtocol
 import com.gbros.tabslite.data.cast.CastTransport
 import com.gbros.tabslite.utilities.AppLog
@@ -27,8 +31,8 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 
 /**
- * The phone's end of the Cast channel, over the Cast sender SDK: follows the session the Cast dialog
- * ([CastMediaRouteButton]) starts, which launches the TV app (Cast Connect), and carries the messages
+ * The phone's end of the Cast channel, over the Cast sender SDK: lists the Cast TVs for the picker, follows the session
+ * picking one starts, which launches the TV app (Cast Connect), and carries the messages
  */
 class GoogleCastTransport(private val context: Context) : CastTransport {
     override val available: Boolean by lazy {
@@ -38,6 +42,38 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
     /** The connection to the TV */
     private val _connection = MutableStateFlow<CastConnection>(CastConnection.Disconnected)
     override val connection: StateFlow<CastConnection> = _connection.asStateFlow()
+
+    /** The Cast TVs MediaRouter has found that can run Tabs Lite's receiver */
+    private val _devices = MutableStateFlow<List<CastDevice>>(emptyList())
+    override val devices: StateFlow<List<CastDevice>> = _devices.asStateFlow()
+
+    /** The routes that can run Tabs Lite's Cast application */
+    private val selector by lazy {
+        MediaRouteSelector.Builder().addControlCategory(CastMediaControlIntent.categoryForCast(CAST_APPLICATION_ID)).build()
+    }
+
+    /** Keeps [devices] up to date with the routes MediaRouter knows */
+    private val routes = object : MediaRouter.Callback() {
+        override fun onRouteAdded(router: MediaRouter, route: MediaRouter.RouteInfo) = refreshDevices(router)
+        override fun onRouteRemoved(router: MediaRouter, route: MediaRouter.RouteInfo) = refreshDevices(router)
+        override fun onRouteChanged(router: MediaRouter, route: MediaRouter.RouteInfo) = refreshDevices(router)
+    }
+
+    /** Sets [devices] to [router]'s Cast routes */
+    private fun refreshDevices(router: MediaRouter) {
+        _devices.value = router.routes
+            .filter { !it.isDefault && it.isEnabled && it.matchesSelector(selector) }
+            .map { CastDevice(it.id, it.name, CastDeviceKind.GOOGLE_CAST) }
+    }
+
+    /** On the main thread, as MediaRouter needs; active discovery only while the picker is open, as it costs battery */
+    override fun discover(on: Boolean) = ContextCompat.getMainExecutor(context).execute {
+        if (!available) return@execute
+        val router = MediaRouter.getInstance(context)
+        router.removeCallback(routes)
+        router.addCallback(selector, routes, if (on) MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN else 0)
+        refreshDevices(router)
+    }
 
     /** The TV's messages, as they arrive */
     private val _incoming = MutableSharedFlow<String>(extraBufferCapacity = 64)
@@ -85,6 +121,7 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
                             it.addSessionManagerListener(listener, CastSession::class.java)
                             it.currentCastSession?.let(::attach)  // a session that outlived the process
                         }
+                        discover(false)
                     }
                     .addOnFailureListener { ErrorReports.unexpected(TAG, "Cast SDK failed to start", it, what = "cast.init") }
             } catch (ex: RuntimeException) {

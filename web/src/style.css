@@ -3055,3 +3055,71 @@ article:not([data-tablet]) .chord-rail .piano {
   font-size: 1.5rem;
   letter-spacing: 0.1em;
 }
+
+/* The TV cast page (/tv/cast), seen from across a room: big text, no site around it, and nothing that moves on its own */
+
+.tv-cast {
+  min-height: 100vh;
+  font-size: clamp(1.25rem, 2.2vw, 2.5rem);
+}
+
+.tv-cast-code {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  padding: 2rem;
+  text-align: center;
+}
+
+.tv-cast-code h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0;
+  font-size: 1.5em;
+}
+
+.tv-cast-code h1 img {
+  width: 1.5em;
+  height: 1.5em;
+}
+
+.tv-cast-code p {
+  margin: 0;
+}
+
+.tv-cast-code-value {
+  font-family: var(--mono);
+  font-weight: 700;
+  /* the code must fit on one line, even in a narrow window */
+  font-size: min(4em, 13vw);
+  letter-spacing: 0.1em;
+  color: var(--primary);
+  white-space: nowrap;
+}
+
+/* The font size is set on the article from the phone's text size */
+.tv-cast-tab {
+  padding: 2vh 4vw 50vh;
+}
+
+.tv-cast-tab header h1 {
+  margin: 0;
+  font-size: 1.6em;
+}
+
+.tv-cast-tab header p {
+  margin: 0.25em 0 0;
+}
+
+/* Chords can't be tapped on a TV, so they shouldn't look like they can */
+.tv-cast-tab .chord:hover {
+  text-decoration: none;
+}
+
+.tv-cast-link {
+  margin-top: 2rem;
+}
