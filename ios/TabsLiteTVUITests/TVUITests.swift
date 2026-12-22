@@ -42,6 +42,8 @@ final class TVUITests: XCTestCase {
         keepScreenshot("tv-tab")
         let surface = app.descendants(matching: .any)["tab-surface"].firstMatch
         XCTAssertTrue(surface.waitForExistence(timeout: Self.wait))
+        let focused = expectation(for: NSPredicate(format: "hasFocus == true"), evaluatedWith: play)
+        wait(for: [focused], timeout: Self.wait)
         remote.press(.down)
         XCTAssertTrue(surface.hasFocus, "Down goes from the controls to the tab")
         remote.press(.down)

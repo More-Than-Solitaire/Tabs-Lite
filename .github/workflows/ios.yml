@@ -433,6 +433,7 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       - name: Build
+        id: build
         run: |
           set -o pipefail
           xcodebuild build-for-testing \
@@ -459,6 +460,8 @@ jobs:
             -retry-tests-on-failure -test-iterations 3
 
       - name: Cast to it from a scripted phone
+        # also when a UI test failed, to learn about both from one run
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: bash scripts/tv-cast-test.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-appletvsimulator/TabsLiteTV.app screenshots/tv
 
       - name: Screenshots from the UI tests

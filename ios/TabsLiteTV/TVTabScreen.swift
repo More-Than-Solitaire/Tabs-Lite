@@ -23,6 +23,7 @@ struct TVTabScreen: View {
 
 private struct TVTabContent: View {
     let model: TVTabModel
+    @FocusState private var playFocused: Bool
 
     private var viewModel: any TabViewModeling { model.viewModel }
     private var state: TabUiState { viewModel.state }
@@ -41,6 +42,11 @@ private struct TVTabContent: View {
                         content(tab)
                         if showsChords { chordColumn }
                     }
+                }
+                // a tab a phone opened has no focus otherwise, and the remote's play button needs some
+                .task {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    playFocused = true
                 }
             } else if let error = L.error(state.loadingState) {
                 VStack(spacing: 32) {
@@ -78,6 +84,7 @@ private struct TVTabContent: View {
             iconButton(state.autoscroll.paused ? "play.fill" : "pause.fill", L.s(state.autoscroll.paused ? "generic_action_play" : "generic_action_pause")) {
                 viewModel.onAutoscrollButtonClick()
             }
+            .focused($playFocused)
             iconButton("tortoise.fill", L.s("ios_tv_slower")) { changeSpeed(by: -0.1) }
             iconButton("hare.fill", L.s("ios_tv_faster")) { changeSpeed(by: 0.1) }
             Spacer()
@@ -142,11 +149,11 @@ private struct TVTabContent: View {
 
     /// Every chord of the tab with its diagram; as many as fit, since nothing here scrolls
     private var chordColumn: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 10) {
             ForEach(state.chords.pinnedVariations.prefix(5)) { variation in
                 VStack(spacing: 4) {
                     Text(state.chords.chordNotation.display(variation.chordId)).font(.caption.bold())
-                    ChordDiagramView(variation: variation, showStringLabels: false, labelSize: 16).frame(height: 120)
+                    ChordDiagramView(variation: variation, showStringLabels: false, labelSize: 16).frame(height: 100)
                 }
             }
         }

@@ -220,7 +220,7 @@ private struct WordChords: View {
     @ViewBuilder private func chord(_ wordChord: WordChord) -> some View {
         #if os(tvOS)
         // a link would take the remote's focus, one chord at a time
-        Text(notation.display(wordChord.name)).font(chordFont).foregroundStyle(.tint)
+        Text(notation.display(wordChord.name)).font(chordFont).foregroundStyle(Color.accentColor)
         #else
         Link(destination: TabLineLayout.chordURL(wordChord.name)) {
             Text(notation.display(wordChord.name)).font(chordFont)
