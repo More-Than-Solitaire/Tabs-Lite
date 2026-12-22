@@ -4,6 +4,8 @@ import android.content.Context
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreSettings
+import com.google.firebase.firestore.MemoryCacheSettings
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -16,8 +18,16 @@ internal class CastSignalingFirebase(context: Context) {
         FirebaseApp.initializeApp(context.applicationContext, FirebaseApp.getInstance().options, "tv-cast")
     }
 
-    /** Its Firestore */
-    fun firestore(): FirebaseFirestore = FirebaseFirestore.getInstance(app)
+    /** Its Firestore, set up the first time as settings can't change once it's used */
+    private val firestore: FirebaseFirestore by lazy {
+        FirebaseFirestore.getInstance(app).apply {
+            // offers and answers are read once, and a disk cache would fail when the TV's storage is full
+            firestoreSettings = FirebaseFirestoreSettings.Builder(firestoreSettings).setLocalCacheSettings(MemoryCacheSettings.newBuilder().build()).build()
+        }
+    }
+
+    /** Its Firestore, which caches nothing on disk */
+    fun firestore(): FirebaseFirestore = firestore
 
     /** The anonymous account's uid, signing in the first time; the account is kept, so there's one per TV */
     suspend fun signIn(): String {

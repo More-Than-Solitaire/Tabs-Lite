@@ -5,11 +5,11 @@ import com.gbros.tabslite.data.cast.LineConnection
 import com.gbros.tabslite.data.cast.LineConnector
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.TAG
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -23,20 +23,25 @@ class SocketLineConnector(context: Context) : LineConnector {
     /** The application context, which outlives every screen */
     private val app = context.applicationContext
 
-    override suspend fun connect(host: String, port: Int): LineConnection? = withContext(Dispatchers.IO) {
+    override suspend fun connect(host: String, port: Int): LineConnection? {
         val socket = Socket()
-        try {
-            lan(app)?.bindSocket(socket)
-            socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
-            socket.tcpNoDelay = true
-            socket.soTimeout = SILENCE_TIMEOUT_MS
-            // nobody would close it if the session ended meanwhile
-            if (isActive) SocketLineConnection(socket) else null.also { socket.close() }
+        return try {
+            withContext(Dispatchers.IO) {
+                lan(app)?.bindSocket(socket)
+                socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
+                socket.tcpNoDelay = true
+                socket.soTimeout = SILENCE_TIMEOUT_MS
+                SocketLineConnection(socket)
+            }
         } catch (ex: IOException) {
             // the app isn't open there yet
             AppLog.i(TAG, "No answer from the TV: ${ex.message}")
             socket.close()
             null
+        } catch (ex: CancellationException) {
+            // withContext drops its result when the session ended meanwhile, so nobody else would close it
+            socket.close()
+            throw ex
         }
     }
 

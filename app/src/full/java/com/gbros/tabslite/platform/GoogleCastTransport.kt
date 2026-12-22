@@ -167,6 +167,9 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
         val route = MediaRouter.getInstance(context).routes.firstOrNull { it.id == deviceId }
         if (route == null) {
             _connection.value = CastConnection.Failed("TV not found")
+        } else if (sessionManager == null) {
+            // routes are listed without the SDK, but nothing would ever report how the session went
+            _connection.value = CastConnection.Failed("The Cast SDK hasn't started")
         } else {
             _connection.value = CastConnection.Connecting(route.name)
             route.select()
@@ -190,8 +193,8 @@ class GoogleCastTransport(private val context: Context) : CastTransport {
     override fun disconnect(stopTvApp: Boolean) {
         ContextCompat.getMainExecutor(context).execute {
             sessionManager?.endCurrentSession(stopTvApp)
-            // a failed start has no session to end, and would show again after another transport's session
-            _connection.update { if (it is CastConnection.Failed) CastConnection.Disconnected else it }
+            // a start that failed, or never got as far as a session, has none to end, and would show again after another transport's session
+            _connection.update { if (it is CastConnection.Failed || it is CastConnection.Connecting) CastConnection.Disconnected else it }
         }
     }
 }

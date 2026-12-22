@@ -14,10 +14,12 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.isActive
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -42,26 +44,37 @@ class DialDiscovery(context: Context) : DialSearch {
         val lock = app.getSystemService(WifiManager::class.java)?.createMulticastLock("tabslite-dial")
         lock?.acquire()
         try {
-            DatagramSocket().use { socket ->
-                lan(app)?.bindSocket(socket)
-                socket.soTimeout = RECEIVE_TIMEOUT_MS
-                var searchedAt = 0L
-                while (currentCoroutineContext().isActive) {
-                    val now = System.nanoTime() / 1_000_000
-                    if (searchedAt == 0L || now - searchedAt >= SEARCH_INTERVAL_MS) {
-                        searchedAt = now
-                        socket.send(DatagramPacket(SEARCH, SEARCH.size, InetAddress.getByName(SSDP_ADDRESS), SSDP_PORT))
-                    }
-                    receive(socket)?.let { emit(it) }
+            var failedBefore = false
+            while (true) {
+                try {
+                    DatagramSocket().use { socket -> search(socket) }
+                } catch (ex: IOException) {
+                    // no Wi-Fi, or no local network permission, which may come while the picker is still open
+                    if (!failedBefore) AppLog.w(TAG, "Couldn't search for DIAL devices", ex)
+                    failedBefore = true
+                    delay(SEARCH_INTERVAL_MS)
                 }
             }
-        } catch (ex: IOException) {
-            // no Wi-Fi, or no local network permission: the picker finds nothing
-            AppLog.w(TAG, "Couldn't search for DIAL devices", ex)
         } finally {
             if (lock?.isHeld == true) lock.release()
         }
     }.flowOn(Dispatchers.IO)
+
+    /** Searches with [socket] and emits the answers until cancelled; throws [IOException] if the network fails */
+    private suspend fun FlowCollector<DialAnswer>.search(socket: DatagramSocket) {
+        lan(app)?.bindSocket(socket)
+        socket.soTimeout = RECEIVE_TIMEOUT_MS
+        var searchedAt = 0L
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val now = System.nanoTime() / 1_000_000
+            if (searchedAt == 0L || now - searchedAt >= SEARCH_INTERVAL_MS) {
+                searchedAt = now
+                socket.send(DatagramPacket(SEARCH, SEARCH.size, InetAddress.getByName(SSDP_ADDRESS), SSDP_PORT))
+            }
+            receive(socket)?.let { emit(it) }
+        }
+    }
 
     /** The next answer that has a location, or null if none came in a moment */
     private fun receive(socket: DatagramSocket): DialAnswer? {

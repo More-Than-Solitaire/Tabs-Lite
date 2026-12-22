@@ -6,6 +6,7 @@ import com.gbros.tabslite.data.cast.PeerChannelFactory
 import com.gbros.tabslite.data.cast.PeerChannelState
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.TAG
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -40,11 +41,14 @@ class WebRtcPeerChannelFactory(context: Context) : PeerChannelFactory {
         PeerConnectionFactory.builder().createPeerConnectionFactory()
     }
 
-    override fun create(): PeerChannel = WebRtcPeerChannel(factory)
+    override fun create(): PeerChannel = WebRtcPeerChannel { factory }
 }
 
-/** A [PeerChannel] over the WebRTC library; the side that offers (the phone) opens the data channel */
-class WebRtcPeerChannel(factory: PeerConnectionFactory) : PeerChannel {
+/**
+ * A [PeerChannel] over the WebRTC library; the side that offers (the phone) opens the data channel. [factory] is only
+ * called by [createOffer] or [answer], as it may load the library and channels are made on the main thread.
+ */
+class WebRtcPeerChannel(private val factory: () -> PeerConnectionFactory) : PeerChannel {
     /** Backs [state] */
     private val _state = MutableStateFlow(PeerChannelState.CONNECTING)
     override val state: StateFlow<PeerChannelState> = _state.asStateFlow()
@@ -94,19 +98,30 @@ class WebRtcPeerChannel(factory: PeerConnectionFactory) : PeerChannel {
         override fun onAddTrack(receiver: RtpReceiver, streams: Array<out MediaStream>) = Unit
     }
 
-    /** The connection; null only if the library refused to make one, which [createOffer] and [answer] report */
-    private val connection: PeerConnection? = factory.createPeerConnection(
-        PeerConnection.RTCConfiguration(listOf(PeerConnection.IceServer.builder(STUN_SERVER).createIceServer())).apply {
-            sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
-        },
-        observer,
-    )
+    /** The connection, or null before [open] */
+    @Volatile private var connection: PeerConnection? = null
+
+    /** Makes [connection]; throws [CancellationException] if [close] came first, as nothing would free it then */
+    private fun open(): PeerConnection {
+        val factory = factory()
+        return synchronized(closed) {
+            if (closed.get()) throw CancellationException("The channel was closed")
+            val made = factory.createPeerConnection(
+                PeerConnection.RTCConfiguration(listOf(PeerConnection.IceServer.builder(STUN_SERVER).createIceServer())).apply {
+                    sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+                },
+                observer,
+            ) ?: throw IllegalStateException("WebRTC couldn't make a peer connection")
+            connection = made
+            made
+        }
+    }
 
     /** The data channel the messages go on, made with the offer, or by the other side once it has the answer */
     @Volatile private var channel: DataChannel? = null
 
     override suspend fun createOffer(): String {
-        val connection = connection ?: throw IllegalStateException("WebRTC couldn't make a peer connection")
+        val connection = open()
         channel = connection.createDataChannel(CHANNEL_LABEL, DataChannel.Init().apply { ordered = true })?.also { it.registerObserver(channelObserver(it)) }
             ?: throw IllegalStateException("WebRTC couldn't make a data channel")
         val offer = sdp { connection.createOffer(it, MediaConstraints()) }
@@ -114,7 +129,7 @@ class WebRtcPeerChannel(factory: PeerConnectionFactory) : PeerChannel {
     }
 
     override suspend fun answer(sdp: String): String {
-        val connection = connection ?: throw IllegalStateException("WebRTC couldn't make a peer connection")
+        val connection = open()
         sdpSet { connection.setRemoteDescription(it, SessionDescription(SessionDescription.Type.OFFER, sdp)) }
         return connection.describe(sdp { connection.createAnswer(it, MediaConstraints()) })
     }
@@ -149,8 +164,10 @@ class WebRtcPeerChannel(factory: PeerConnectionFactory) : PeerChannel {
         // closing the connection at once can drop the channel's close, and the other side would wait for a timeout
         disposer.schedule({
             closing?.dispose()
-            connection?.close()
-            connection?.dispose()
+            // waits for an [open] under way
+            val opened = synchronized(closed) { connection }
+            opened?.close()
+            opened?.dispose()
         }, CLOSE_DELAY_MS, TimeUnit.MILLISECONDS)
     }
 

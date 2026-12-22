@@ -143,6 +143,25 @@ class ChordFollowCalibratorTest {
     }
 
     @Test
+    fun aMoveBeforeAnyAudioKeepsTheFirstChordsFrames() {
+        val moved = ChordCalibrationRecording(sequence, 0)
+        val started = ChordCalibrationRecording(sequence, 1)
+        moved.setPosition(1)
+        for (recording in listOf(moved, started)) {
+            var timeMs = 0L
+            for (index in 1 until sequence.events.size) {
+                if (index > 1) recording.next()
+                repeat(70) {
+                    recording.add(heard(index, flatness = 0.05), timeMs)
+                    timeMs += frameMs
+                }
+            }
+        }
+        val frames = listOf(moved, started).map { assertNotNull(ChordFollowCalibrator.fit(it, 0, ChordFollowCalibration.DEFAULT)).report.frames }
+        assertEquals(frames[1], frames[0])
+    }
+
+    @Test
     fun reportsWhyTheDefaultsFailedAndHowTheFitFollowed() {
         val result = assertNotNull(
             ChordFollowCalibrator.fit(record(3.0, flatness = 0.55), 0, ChordFollowCalibration.DEFAULT, sampleRate = 48_000, instrument = "Guitar")

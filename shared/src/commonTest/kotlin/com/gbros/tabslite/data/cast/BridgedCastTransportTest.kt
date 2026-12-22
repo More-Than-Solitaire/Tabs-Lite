@@ -100,4 +100,13 @@ class BridgedCastTransportTest {
         transport.disconnect()
         assertEquals(CastConnection.Disconnected, transport.connection.value)
     }
+
+    @Test
+    fun disconnectingClearsAStartThatNeverBecameASession() = runTest {
+        bridge.hasSession = false
+        bridge.listener.onDevices(listOf(CastDevice("den", "Den TV", CastDeviceKind.GOOGLE_CAST)))
+        transport.connect("den")
+        transport.disconnect()
+        assertEquals(CastConnection.Disconnected, transport.connection.value)
+    }
 }

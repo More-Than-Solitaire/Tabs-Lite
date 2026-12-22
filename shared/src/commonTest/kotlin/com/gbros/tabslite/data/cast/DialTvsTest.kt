@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -45,6 +46,9 @@ class DialTvsTest {
     /** Where the Fire TV says its apps are */
     private var applicationUrl = "http://192.168.1.20:8009/apps/"
 
+    /** How many of the next requests for the description fail, as when Wi-Fi drops them */
+    private var lostRequests = 0
+
     /** Run with each launch's payload, as the launched app */
     private var onLaunch: suspend (String) -> Unit = {}
 
@@ -55,6 +59,10 @@ class DialTvsTest {
             addHandler { request ->
                 val body = request.body.toByteArray().decodeToString()
                 requests += listOf(request.method.value, request.url.toString(), request.headers[HttpHeaders.Origin], body)
+                if (lostRequests > 0) {
+                    lostRequests--
+                    throw IOException("lost")
+                }
                 when {
                     request.url.encodedPath == "/description.xml" -> respond(
                         "<root><device><friendlyName>Pat &amp; Sam's Fire TV</friendlyName></device></root>",
@@ -104,6 +112,38 @@ class DialTvsTest {
         assertTrue(DialTvs.isRoku("<device><friendlyName>Den</friendlyName><manufacturer> Roku </manufacturer></device>"))
         assertTrue(!DialTvs.isRoku("<device><friendlyName>My Roku</friendlyName><manufacturer>Amazon</manufacturer></device>"))
         assertTrue(!DialTvs.isRoku("<device/>"))
+    }
+
+    @Test
+    fun asksATvThatMissedTheRequestAgainAtTheNextAnswer() = runTest {
+        lostRequests = 1
+        val tvs = tvs()
+        tvs.discover(true)
+        heard.emit(fireTv)
+        advanceTimeBy(1_000)
+        assertTrue(tvs.devices.value.isEmpty())
+        heard.emit(fireTv)
+        advanceTimeBy(1_000)
+        assertEquals(1, tvs.devices.value.size)
+    }
+
+    @Test
+    fun givesUpOnADeviceThatKeepsFailing() = runTest {
+        lostRequests = 100
+        val tvs = tvs()
+        tvs.discover(true)
+        repeat(10) {
+            heard.emit(fireTv)
+            advanceTimeBy(100)
+        }
+        assertEquals(3, requests.size)
+    }
+
+    @Test
+    fun readsADeviceNameWithoutTheSpaceAroundIt() {
+        assertEquals("Den TV", DialTvs.friendlyName("<friendlyName>\n  Den TV </friendlyName>"))
+        assertEquals(null, DialTvs.friendlyName("<friendlyName>  </friendlyName>"))
+        assertEquals(null, DialTvs.friendlyName("<friendlyName>" + " ".repeat(60_000)))
     }
 
     @Test
