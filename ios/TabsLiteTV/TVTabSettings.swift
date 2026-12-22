@@ -160,6 +160,8 @@ struct TVChordDetails: View {
                 }
             }
         }
+        // the tab behind it would show through
+        .presentationBackground(.regularMaterial)
     }
 
     @ViewBuilder private func shapes(_ details: ChordDetailsUiState) -> some View {
@@ -246,5 +248,6 @@ struct TVOptionMenu<Option: Hashable>: View {
                 Text(name(selected)).foregroundStyle(.secondary).lineLimit(1)
             }
         }
+        .accessibilityLabel("\(label), \(name(selected))")
     }
 }

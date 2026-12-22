@@ -197,7 +197,7 @@ final class TVUITests: XCTestCase {
         XCTAssertFalse(surface.hasFocus, "Right goes from the tab to its chords")
         moveFocus(to: chord)
         remote.press(.select)
-        let instrument = button("Instrument")
+        let instrument = anything("Instrument")
         XCTAssertTrue(instrument.waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-chord")
         remote.press(.menu)
