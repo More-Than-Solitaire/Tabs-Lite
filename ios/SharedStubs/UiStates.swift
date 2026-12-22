@@ -510,6 +510,8 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var detailsRevision = 0
     /// What the visual editor shows
     public var editor = DocumentEditorState()
+    /// A message to show, such as the Undo for a deleted staff
+    public var userMessage: UserMessage? = nil
     public init() {}
     public var canSubmit: Bool { problems.isEmpty }
 
@@ -562,6 +564,8 @@ public struct TuningPickerUiState: Hashable, Sendable {
     public var listedCustomTunings: [TunerInstrument: [Tuning]] = [:]
     /// Kotlin's: whether custom tunings (a Pro feature) are listed, with the button to create one
     public var showCustomTunings = true
+    /// A message to show, such as the Undo for a deleted tuning
+    public var userMessage: UserMessage? = nil
     public init() {}
 
     /// Whether `instrument` is listed

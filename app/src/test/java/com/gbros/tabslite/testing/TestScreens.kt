@@ -596,6 +596,9 @@ class TestTuningPickerScreen internal constructor(
 
     /** Delete the custom [tuning] */
     fun deleteCustomTuning(tuning: Tuning) = viewModel.deleteCustomTuning(tuning)
+
+    /** Tap the button on the message shown, which does [action] */
+    fun tapMessageAction(action: UserMessage.Action) = viewModel.onUserMessageAction(action)
 }
 
 /**

@@ -474,5 +474,7 @@ public struct UserMessage: Hashable, Sendable, Identifiable {
         case calibrateChordFollowing
         /// Puts back the zoom, autoscroll speed and transposition that reloading the tab reset
         case undoReloadReset
+        /// Puts back what was just deleted
+        case undoDelete
     }
 }

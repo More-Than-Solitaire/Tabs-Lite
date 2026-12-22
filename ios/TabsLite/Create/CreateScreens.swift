@@ -85,6 +85,7 @@ struct CreateTabContentScreen: View {
                 insertBar
             }
         }
+        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)

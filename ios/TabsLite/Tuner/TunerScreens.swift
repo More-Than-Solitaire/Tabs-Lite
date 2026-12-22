@@ -366,6 +366,7 @@ struct TuningPickerScreen: View {
                 customTuningsSection
             }
         }
+        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
         .navigationTitle(L.s("tuner_action_choose_tuning"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { tuning in
