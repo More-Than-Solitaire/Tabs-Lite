@@ -25,6 +25,7 @@ import {
 } from './routes';
 import { JoinInvite } from './components/JoinInvite';
 import { LoadProblem } from './components/LoadProblem';
+import { MoreMenu } from './components/MoreMenu';
 import { NotFound } from './components/NotFound';
 import { SignInLink } from './components/SignInLink';
 import { MembersIcon, TabShareDialog } from './components/Sharing';
@@ -53,7 +54,7 @@ import { useCastScrollSync, useTabCast } from './components/useTabCast';
 import { ChordDialog } from './components/ChordDialog';
 import { ChordStrip } from './components/ChordStrip';
 import { TabContentBlocks } from './components/TabContentBlocks';
-import { chordRailWidth, defaultFontSize, isLandscape, isTablet, TAB_LINE_HEIGHT } from '../model/tabLayout';
+import { chordRailWidth, defaultFontSize, isLandscape, isPhoneWidth, isTablet, TAB_LINE_HEIGHT } from '../model/tabLayout';
 import { TabDescription } from './components/TabDescription';
 import { useTitle } from './components/useTitle';
 import { useUidChange } from './components/useUidChange';
@@ -275,6 +276,7 @@ function TabView({
   const fontSize = settings.fontSize ?? defaultFontSize(DEFAULT_FONT_SIZE, viewport.width, viewport.height);
   const changeFontSize = (delta: number) =>
     updateSettings((s) => ({ fontSize: Math.min(MAX_FONT, Math.max(MIN_FONT, (s.fontSize ?? fontSize) + delta)) }));
+  const phone = isPhoneWidth(viewport.width);
   // portrait and landscape each remember whether the chords are pinned
   const landscape = isLandscape(viewport.width, viewport.height);
   const pinned = landscape ? prefs.pinChordsLandscape : prefs.pinChords;
@@ -347,13 +349,14 @@ function TabView({
     // `data-tablet` is for the stylesheet, so it follows the same rule as the text size and the rail's width
     <article ref={article} data-tablet={isTablet(viewport.width, viewport.height) ? '' : undefined}>
       <TabHeader tab={tab} rating={rating} uid={uid} isPlus={isPlus} transpose={transpose} useFlats={prefs.useFlats} notation={prefs.chordNotation} />
-      <TabActions tab={tab} uid={uid} transpose={transpose} onTabChange={onTabChange} />
+      <TabActions tab={tab} uid={uid} phone={phone} transpose={transpose} onTabChange={onTabChange} />
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
       <div class={pinnedAbove ? 'tab-controls pinned' : 'tab-controls'}>
         {hasChords && railWidth === 0 && <ChordStrip {...chordStrip} />}
         <TabToolbar
           toolbarRef={toolbar}
+          phone={phone}
           transpose={transpose}
           onTranspose={setTranspose}
           simplifyLabel={hasChords || simplify ? simplifyLabel(prefs, isPlus, simplify !== null) : null}
@@ -496,11 +499,14 @@ function TabHeader({
 function TabActions({
   tab,
   uid,
+  phone,
   transpose,
   onTabChange,
 }: {
   tab: Tab;
   uid: string | null;
+  /** Whether to keep suggesting a fix and writing a new version in a menu, so the buttons fit one row */
+  phone: boolean;
   /** The transpose the tab is shown in, which a favorite or playlist entry made here keeps */
   transpose: number;
   onTabChange: (tab: Tab | null) => void;
@@ -556,6 +562,25 @@ function TabActions({
     setTimeout(() => setShareMessage(''), 4000);
   };
 
+  const fixAndVersion = tab.songId && !editable && !privateTab && (
+    <>
+      <a
+        class="button"
+        href={suggestFixUrl(tab.songId, tab.id)}
+        title="Typos, chord placement, or moving notes into the description. Replaces this tab once moderators approve it."
+      >
+        Suggest a fix
+      </a>
+      <a
+        class="button"
+        href={createTabUrl(tab.songId, tab.id)}
+        title="Different wording, chords or verse arrangement. Appears next to this one as its own version."
+      >
+        New version
+      </a>
+    </>
+  );
+
   return (
     <>
       <div class="tab-actions">
@@ -584,24 +609,7 @@ function TabActions({
             )}
           </>
         )}
-        {tab.songId && !editable && !privateTab && (
-          <>
-            <a
-              class="button"
-              href={suggestFixUrl(tab.songId, tab.id)}
-              title="Typos, chord placement, or moving notes into the description. Replaces this tab once moderators approve it."
-            >
-              Suggest a fix
-            </a>
-            <a
-              class="button"
-              href={createTabUrl(tab.songId, tab.id)}
-              title="Different wording, chords or verse arrangement. Appears next to this one as its own version."
-            >
-              New version
-            </a>
-          </>
-        )}
+        {fixAndVersion && (phone ? <MoreMenu label="More actions">{fixAndVersion}</MoreMenu> : fixAndVersion)}
         {shareMessage && <span class="status">{shareMessage}</span>}
         {statusError && <span class="status error">{statusError}</span>}
       </div>
@@ -618,6 +626,7 @@ function TabActions({
 /** The sticky row of controls over the tab: transpose, simplify, flats, text size, autoscroll, Cast and print. */
 function TabToolbar({
   toolbarRef,
+  phone,
   transpose,
   onTranspose,
   simplifyLabel,
@@ -635,6 +644,8 @@ function TabToolbar({
   castButton,
 }: {
   toolbarRef: RefObject<HTMLDivElement | null>;
+  /** Whether to keep only transpose, autoscroll and Cast in the row, and the other controls in a menu */
+  phone: boolean;
   transpose: number;
   onTranspose: (change: (current: number) => number) => void;
   /** What the simplify button says, or null to leave it out (a tab without chords) */
@@ -655,48 +666,95 @@ function TabToolbar({
   /** The Cast button, or null where casting isn't offered */
   castButton: ComponentChildren;
 }) {
+  const transposeButtons = (
+    <div class="group" role="group" aria-label="Transpose">
+      <button type="button" aria-label="Transpose down" onClick={() => onTranspose((t) => t - 1)}>
+        −
+      </button>
+      <button type="button" class="value" title="Reset transpose" disabled={transpose === 0} onClick={() => onTranspose(() => 0)}>
+        <span class="wide-only">Transpose </span>
+        {transpose > 0 ? `+${transpose}` : transpose}
+      </button>
+      <button type="button" aria-label="Transpose up" onClick={() => onTranspose((t) => t + 1)}>
+        +
+      </button>
+    </div>
+  );
+  const simplifyButton = simplifyLabel !== null && (
+    <button type="button" title="Simplify chords" aria-pressed={simplified} onClick={onSimplify}>
+      {simplifyLabel}
+    </button>
+  );
+  const flatsButton = (
+    <button type="button" aria-pressed={useFlats} title="Use flats instead of sharps" onClick={() => onUseFlatsChange(!useFlats)}>
+      {useFlats ? '♭' : '♯'}
+    </button>
+  );
+  const textSizeButtons = (
+    <div class="group" role="group" aria-label="Text size">
+      <button type="button" aria-label="Smaller text" disabled={!fontSizeFree && fontSize <= MIN_FONT} onClick={() => onFontSizeChange(-1)}>
+        A−
+      </button>
+      <button type="button" aria-label="Larger text" disabled={!fontSizeFree && fontSize >= MAX_FONT} onClick={() => onFontSizeChange(1)}>
+        A+
+      </button>
+    </div>
+  );
+  const scrollButton = (
+    <button type="button" class="scroll-button" aria-pressed={scrolling} onClick={() => onScrollingChange(!scrolling)}>
+      {scrolling ? '❚❚ Pause' : '▶ Scroll'}
+    </button>
+  );
+  const speedSlider = (
+    <input
+      type="range"
+      min={MIN_SPEED}
+      max={MAX_SPEED}
+      value={scrollSpeed}
+      aria-label="Autoscroll speed"
+      onInput={(e) => onScrollSpeedChange(Number(e.currentTarget.value))}
+    />
+  );
+
+  if (phone) {
+    return (
+      <div ref={toolbarRef} class="toolbar" role="toolbar" aria-label="Tab controls">
+        {transposeButtons}
+        {scrollButton}
+        {castButton}
+        <MoreMenu label="More controls">
+          <div class="row">
+            <span>Scroll speed</span>
+            {speedSlider}
+          </div>
+          <div class="row">
+            <span>Text size</span>
+            {textSizeButtons}
+          </div>
+          {simplifyButton && (
+            <div class="row">
+              <span>Chords</span>
+              {simplifyButton}
+            </div>
+          )}
+          <div class="row">
+            <span>Sharps or flats</span>
+            {flatsButton}
+          </div>
+        </MoreMenu>
+      </div>
+    );
+  }
+
   return (
     <div ref={toolbarRef} class="toolbar" role="toolbar" aria-label="Tab controls">
-      <div class="group" role="group" aria-label="Transpose">
-        <button type="button" aria-label="Transpose down" onClick={() => onTranspose((t) => t - 1)}>
-          −
-        </button>
-        <button type="button" class="value" title="Reset transpose" disabled={transpose === 0} onClick={() => onTranspose(() => 0)}>
-          <span class="wide-only">Transpose </span>
-          {transpose > 0 ? `+${transpose}` : transpose}
-        </button>
-        <button type="button" aria-label="Transpose up" onClick={() => onTranspose((t) => t + 1)}>
-          +
-        </button>
-      </div>
-      {simplifyLabel !== null && (
-        <button type="button" title="Simplify chords" aria-pressed={simplified} onClick={onSimplify}>
-          {simplifyLabel}
-        </button>
-      )}
-      <button type="button" aria-pressed={useFlats} title="Use flats instead of sharps" onClick={() => onUseFlatsChange(!useFlats)}>
-        {useFlats ? '♭' : '♯'}
-      </button>
-      <div class="group" role="group" aria-label="Text size">
-        <button type="button" aria-label="Smaller text" disabled={!fontSizeFree && fontSize <= MIN_FONT} onClick={() => onFontSizeChange(-1)}>
-          A−
-        </button>
-        <button type="button" aria-label="Larger text" disabled={!fontSizeFree && fontSize >= MAX_FONT} onClick={() => onFontSizeChange(1)}>
-          A+
-        </button>
-      </div>
+      {transposeButtons}
+      {simplifyButton}
+      {flatsButton}
+      {textSizeButtons}
       <div class="group" role="group" aria-label="Autoscroll">
-        <button type="button" aria-pressed={scrolling} onClick={() => onScrollingChange(!scrolling)}>
-          {scrolling ? '❚❚ Pause' : '▶ Scroll'}
-        </button>
-        <input
-          type="range"
-          min={MIN_SPEED}
-          max={MAX_SPEED}
-          value={scrollSpeed}
-          aria-label="Autoscroll speed"
-          onInput={(e) => onScrollSpeedChange(Number(e.currentTarget.value))}
-        />
+        {scrollButton}
+        {speedSlider}
       </div>
       {castButton}
       <button type="button" class="print" onClick={() => window.print()}>

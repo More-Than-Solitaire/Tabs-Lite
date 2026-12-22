@@ -159,7 +159,7 @@ function ProOnly({ children }: { children: ComponentChildren }) {
   return isPlus ? <>{children}</> : <HomePage />;
 }
 
-/** A link in the header. `icon` is a Material icon path on a 24×24 grid, shown with the label on tablets. */
+/** A link in the header. `icon` is a Material icon path on a 24×24 grid, shown with the label on tablets and phones. */
 interface NavLink {
   href: string;
   label: string;
@@ -213,7 +213,7 @@ function Header({ path }: { path: string }) {
     <header class="site-header">
       <a href="/" class="site-name">
         <img src="/icon.png" alt="" width="28" height="28" />
-        Tabs Lite
+        <span>Tabs Lite</span>
       </a>
       <nav aria-label="Main">
         {nav.map(({ href, label, icon }) => (
@@ -225,7 +225,7 @@ function Header({ path }: { path: string }) {
           </a>
         ))}
       </nav>
-      {/* search (Pro only) from every page, except those with their own search box */}
+      {/* search (Pro only) from every page, except those with their own search box; phones only have the Search link */}
       {isPlus && !hasOwnSearch(path) && (
         <div class="header-search">
           <SearchBox />

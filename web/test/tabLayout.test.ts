@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chordRailColumns, chordRailWidth, defaultFontSize, draggedChordRailColumns, isLandscape, widestChordRail } from '../src/model/tabLayout';
+import { chordRailColumns, chordRailWidth, defaultFontSize, draggedChordRailColumns, isLandscape, isPhoneWidth, widestChordRail } from '../src/model/tabLayout';
 
 describe('defaultFontSize', () => {
   it('is 1.3 times bigger when the shorter side is at least 600 px', () => {
@@ -11,6 +11,15 @@ describe('defaultFontSize', () => {
     expect(defaultFontSize(15, 390, 844)).toBe(15);
     expect(defaultFontSize(15, 844, 390)).toBe(15);
     expect(defaultFontSize(15, 960, 599)).toBe(15);
+  });
+});
+
+describe('isPhoneWidth', () => {
+  it('is a phone held upright, not on its side, and not the narrowest tablet', () => {
+    expect(isPhoneWidth(390)).toBe(true);
+    expect(isPhoneWidth(599)).toBe(true);
+    expect(isPhoneWidth(600)).toBe(false);
+    expect(isPhoneWidth(844)).toBe(false);
   });
 });
 
