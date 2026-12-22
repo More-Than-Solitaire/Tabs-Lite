@@ -17,6 +17,7 @@ import {
   newSecret,
   nextStatuses,
   normalizeName,
+  opensShareDialog,
   parseAccess,
   parseInvite,
   parseInviteLink,
@@ -249,5 +250,27 @@ describe('access lists', () => {
     expect(cameThroughPlaylist({ uid: 'u', name: '', joinedAt: 0, playlist: 'p' }, 'p')).toBe(true);
     expect(cameThroughPlaylist({ uid: 'u', name: '', joinedAt: 0, playlist: null }, 'p')).toBe(false);
     expect(cameThroughPlaylist(null, 'p')).toBe(false);
+  });
+});
+
+describe('the share button', () => {
+  const unshared = null;
+  const byLink = { link: true, members: 0 };
+  const withPeople = { link: false, members: 2 };
+  const onlyInvited = { link: false, members: 0 };
+
+  it('opens the dialog for any playlist with Pro', () => {
+    for (const share of [unshared, byLink, withPeople, onlyInvited]) expect(opensShareDialog(true, true, share)).toBe(true);
+  });
+
+  it('lets an owner without Pro stop sharing a playlist that is shared', () => {
+    expect(opensShareDialog(true, false, byLink)).toBe(true);
+    expect(opensShareDialog(true, false, withPeople)).toBe(true);
+  });
+
+  it('leads to the account page for anything else', () => {
+    expect(opensShareDialog(true, false, unshared)).toBe(false);
+    expect(opensShareDialog(true, false, onlyInvited)).toBe(false);
+    expect(opensShareDialog(false, false, unshared)).toBe(false);
   });
 });
