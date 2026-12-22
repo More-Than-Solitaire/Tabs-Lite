@@ -228,8 +228,8 @@ final class TVUITests: XCTestCase {
         launch("-tab", "sample-scarborough")
         moveFocus(to: app.buttons["Settings"], .right)
         remote.press(.select)
-        let stars = app.buttons["4 stars"]
-        moveFocus(to: app.buttons["1 star"], .down)
+        let stars = app.buttons["Rate 4 stars"]
+        moveFocus(to: app.buttons["Rate 1 star"], .down)
         moveFocus(to: stars, .right)
         remote.press(.select)
         keepScreenshot("tv-rating")
