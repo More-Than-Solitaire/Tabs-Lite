@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.uuid.Uuid
@@ -129,13 +130,14 @@ class TuningPickerViewModel(
         val index = state.value.customTunings.indexOfFirst { it.id == tuning.id }
         if (index == -1) return
         val updated = state.value.customTunings.filter { it.id != tuning.id }
-        val wasSelected = state.value.selected.id == tuning.id
-        save {
-            setCustomTunings(updated)
-            if (wasSelected) setTunerTuningId(TuningPresets.forInstrument(tuning.instrument).first().id)
+        viewModelScope.launch {
+            // the saved one: without Pro the tuner uses another in its place, until Pro is back
+            val wasSelected = settings.settings.first().tunerTuningId == tuning.id
+            settings.setCustomTunings(updated)
+            if (wasSelected) settings.setTunerTuningId(TuningPresets.forInstrument(tuning.instrument).first().id)
+            deletedTuning = DeletedTuning(tuning, index, wasSelected)
+            userMessage.value = UserMessage(Message.TuningDeleted, action = UserMessage.Action.UndoDelete)
         }
-        deletedTuning = DeletedTuning(tuning, index, wasSelected)
-        userMessage.value = UserMessage(Message.TuningDeleted, action = UserMessage.Action.UndoDelete)
     }
 
     /** Clears [TuningPickerUiState.userMessage] */

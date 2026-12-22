@@ -42,6 +42,9 @@ class LanCastTransportTest {
     /** Whether launching the app opens it */
     private var launches = true
 
+    /** Run as the app takes a connection */
+    private var onConnect: () -> Unit = {}
+
     /** The status of launching the app */
     private var launchStatus = HttpStatusCode.Created
 
@@ -95,7 +98,7 @@ class LanCastTransportTest {
             RokuTvs(tvs, scope),
             { host, port ->
                 assertEquals("192.168.1.30" to RokuTvs.PORT, host to port)
-                if (appOpen) FakeLine().also { connections += it } else null
+                if (appOpen) FakeLine().also { connections += it; onConnect() } else null
             },
             scope,
         )
@@ -172,6 +175,18 @@ class LanCastTransportTest {
         connections.single().tv.close()
         advanceTimeBy(20_000)
         assertEquals(CastConnection.Disconnected, transport.connection.value)
+    }
+
+    @Test
+    fun aSessionEndedWhileConnectingStaysEnded() = runTest {
+        appOpen = true
+        val transport = transport()
+        // the phone disconnects as the TV takes the connection
+        onConnect = { transport.disconnect() }
+        transport.connect(ROKU)
+        advanceTimeBy(1_000)
+        assertEquals(CastConnection.Disconnected, transport.connection.value)
+        assertTrue(connections.single().closed)
     }
 
     @Test

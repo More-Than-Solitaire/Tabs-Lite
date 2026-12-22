@@ -78,17 +78,33 @@ class DialTvs(
     fun discover(on: Boolean) {
         searching?.cancel()
         searching = if (!on) null else scope.launch {
-            val asked = mutableSetOf<String>()
+            // how often each device was asked, and those whose last request failed
+            val asked = mutableMapOf<String, Int>()
+            val failed = MutableStateFlow<Set<String>>(emptySet())
             val found = MutableStateFlow<Set<String>>(emptySet())
             launch {
                 delay(FORGET_AFTER_MS)
                 _devices.update { devices -> devices.filter { it.id in found.value } }
             }
             search.answers().collect { answer ->
-                if (asked.size < MAX_DEVICES && asked.add(answer.location)) {
+                val location = answer.location
+                val times = asked[location] ?: 0
+                // devices answer every search, so one whose request got lost is asked again then
+                if (if (times == 0) asked.size < MAX_DEVICES else times < MAX_TRIES && location in failed.value) {
+                    asked[location] = times + 1
+                    failed.update { it - location }
                     launch {
-                        val device = findApp(answer) ?: return@launch
-                        found.update { it + answer.location }
+                        val device = try {
+                            findApp(answer)
+                        } catch (ex: CancellationException) {
+                            throw ex
+                        } catch (ex: Exception) {
+                            // some other device's broken answer, or a TV that missed the request or just went away
+                            AppLog.i(TAG, "A DIAL device couldn't be asked for the app: ${ex.message}")
+                            failed.update { it + location }
+                            null
+                        } ?: return@launch
+                        found.update { it + location }
                         _devices.update { devices -> if (devices.any { it.id == device.id }) devices.map { if (it.id == device.id) device else it } else devices + device }
                     }
                 }
@@ -96,25 +112,16 @@ class DialTvs(
         }
     }
 
-    /** The TV that sent [answer], after noting where its app is; null if it doesn't have the app */
-    private suspend fun findApp(answer: DialAnswer): CastDevice? = try {
-        val location = Url(answer.location).takeIf { it.host == answer.address }
-        location?.let { url ->
-            val (base, description) = http.prepareGet(url) { limitTime() }.execute { response ->
-                response.headers["Application-URL"] to response.text()
-            }
-            val app = base?.let { Url(it.trimEnd('/') + "/" + APP_NAME) }?.takeIf { it.host == answer.address }
-            if (app != null && http.prepareGet(app) { limitTime(); fromTabsLite() }.execute { it.status } == HttpStatusCode.OK) {
-                apps.update { it + (answer.location to app) }
-                CastDevice(answer.location, friendlyName(description) ?: "TV", if (isRoku(description)) CastDeviceKind.ROKU else CastDeviceKind.DIAL)
-            } else null
+    /** The TV that sent [answer], after noting where its app is; null if it doesn't have the app. Throws if it can't be asked. */
+    private suspend fun findApp(answer: DialAnswer): CastDevice? {
+        val url = Url(answer.location).takeIf { it.host == answer.address } ?: return null
+        val (base, description) = http.prepareGet(url) { limitTime() }.execute { response ->
+            response.headers["Application-URL"] to response.text()
         }
-    } catch (ex: CancellationException) {
-        throw ex
-    } catch (ex: Exception) {
-        // some other device's broken answer, or a TV that just went away
-        AppLog.i(TAG, "A DIAL device couldn't be asked for the app: ${ex.message}")
-        null
+        val app = base?.let { Url(it.trimEnd('/') + "/" + APP_NAME) }?.takeIf { it.host == answer.address } ?: return null
+        if (http.prepareGet(app) { limitTime(); fromTabsLite() }.execute { it.status } != HttpStatusCode.OK) return null
+        apps.update { it + (answer.location to app) }
+        return CastDevice(answer.location, friendlyName(description) ?: "TV", if (isRoku(description)) CastDeviceKind.ROKU else CastDeviceKind.DIAL)
     }
 
     /** Launches the app on the TV [deviceId] with [payload], or gives it to the running one; throws [DialException] if the TV won't */
@@ -172,14 +179,17 @@ class DialTvs(
         /** The most devices one search asks, so something on the network can't keep the phone busy */
         private const val MAX_DEVICES = 50
 
+        /** How often one search asks a device whose requests fail */
+        private const val MAX_TRIES = 3
+
         /** The most of a device's description that's read, in bytes */
         private const val MAX_DESCRIPTION_BYTES = 64L * 1024
 
-        /** The device's name in its UPnP description */
-        private val FRIENDLY_NAME = Regex("<friendlyName>\\s*([^<]+?)\\s*</friendlyName>")
+        /** The device's name in its UPnP description, untrimmed; the limit keeps a hostile description from taking seconds to match */
+        private val FRIENDLY_NAME = Regex("<friendlyName>([^<]{1,200})</friendlyName>")
 
-        /** Who made the device, in its UPnP description */
-        private val MANUFACTURER = Regex("<manufacturer>\\s*([^<]+?)\\s*</manufacturer>")
+        /** Who made the device, in its UPnP description; limited like [FRIENDLY_NAME] */
+        private val MANUFACTURER = Regex("<manufacturer>([^<]{1,200})</manufacturer>")
 
         /** Whether the device with the UPnP [description] is a Roku, whoever sells the TV it's in */
         internal fun isRoku(description: String): Boolean = MANUFACTURER.find(description)?.groupValues?.get(1)?.contains("roku", ignoreCase = true) == true
@@ -188,7 +198,7 @@ class DialTvs(
         private suspend fun HttpResponse.text(): String = bodyAsChannel().readRemaining(MAX_DESCRIPTION_BYTES).readByteArray().decodeToString()
 
         /** The name in the UPnP [description], or null if it has none */
-        internal fun friendlyName(description: String): String? = FRIENDLY_NAME.find(description)?.groupValues?.get(1)
+        internal fun friendlyName(description: String): String? = FRIENDLY_NAME.find(description)?.groupValues?.get(1)?.trim()?.ifEmpty { null }
             ?.replace("&lt;", "<")?.replace("&gt;", ">")?.replace("&quot;", "\"")?.replace("&apos;", "'")?.replace("&#39;", "'")?.replace("&amp;", "&")
     }
 }
