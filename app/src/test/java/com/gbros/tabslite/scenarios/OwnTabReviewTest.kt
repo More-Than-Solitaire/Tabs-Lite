@@ -22,6 +22,8 @@ class OwnTabReviewTest {
     /** Signs Alice in and opens a tab of hers with [status], so it's stored on the phone */
     private fun TestApp.alicesStoredTab(status: String): Tab {
         signIn("alice")
+        // another version, stored when the tab first opens: without one, looking for versions would refresh the tab too
+        backend.addTab("Wonderwall", version = 2)
         val tab = if (status == Tab.STATUS_PRIVATE) backend.addPrivateTab("Wonderwall", author = "alice") else backend.addTab("Wonderwall", status = status, author = "alice")
         assertEquals(status, newTabScreen(tab.tabId).state.shown().tab?.status)
         return tab
