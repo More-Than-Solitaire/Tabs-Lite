@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'preact/hooks';
 import { callFunction, describeAuthError, refreshEntitlement, type AccountState } from '../../account/account';
+import { replaceUrl } from '../../router';
 import { PLAY_STORE_URL } from '../links';
 
 /** Whether Pro can be bought here. Without it, this only points to the Android app. */
@@ -62,7 +63,7 @@ export function PlusPurchase({ account }: { account: AccountState }) {
     if (!waiting) return;
     if (account.isPlus) {
       setWaiting(false);
-      history.replaceState(null, '', location.pathname);
+      replaceUrl(location.pathname);
       return;
     }
     let tries = 0;

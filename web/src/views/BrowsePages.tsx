@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
+import { useEntryState } from '../router';
 import { reportError } from '../sentry';
 import { artistsByLetterPager, fetchPopularArtists, popularSongsPager, songsByLetterPager, type ArtistItem, type Pager } from '../data/browse';
 import { LETTERS, type ArtistSummary } from '../model/browse';
@@ -37,7 +38,7 @@ function ArtistsByLetter({ letter }: { letter: string }) {
 }
 
 function PopularArtists() {
-  const [artists, setArtists] = useState<ArtistSummary[] | 'error' | null>(null);
+  const [artists, setArtists] = useEntryState<ArtistSummary[] | 'error' | null>('popularArtists', null);
   const load = () => {
     setArtists(null);
     fetchPopularArtists().then(setArtists, (e) => {
@@ -45,7 +46,9 @@ function PopularArtists() {
       setArtists('error');
     });
   };
-  useEffect(load, []);
+  useEffect(() => {
+    if (!Array.isArray(artists)) load();
+  }, []);
   if (artists === null) return <p class="status">Loading…</p>;
   if (artists === 'error') return <LoadProblem onRetry={load}>Couldn't load artists. Check your connection and try again.</LoadProblem>;
   return <ArtistList artists={artists} />;
@@ -88,18 +91,32 @@ interface PagedState<T> {
   more: () => void;
 }
 
+/** A list's pager and what it has loaded, which outlive the page while the user is in one of the list's items */
+interface PagedItems<T> {
+  pager: Pager<T>;
+  items: T[];
+  /** The page being loaded, or null */
+  loading: Promise<void> | null;
+}
+
 /**
  * Loads the first page of the pager `create` makes, and more on request. The pager is made once: a
- * component that shows another list is keyed, so it starts over.
+ * component that shows another list is keyed, so it starts over. Coming back to the page shows what it had loaded.
  */
 function usePager<T>(create: () => Pager<T>): PagedState<T> {
-  const pager = useMemo(create, []);
-  const [state, setState] = useState<Omit<PagedState<T>, 'more'>>({ items: [], loading: true, error: false, done: false });
+  const [list] = useEntryState<PagedItems<T>>('pages', () => ({ pager: create(), items: [], loading: null }));
+  const read = () => ({ items: list.items, loading: list.loading !== null, error: false, done: list.pager.done });
+  const [state, setState] = useState<Omit<PagedState<T>, 'more'>>(() => ({ ...read(), loading: list.items.length === 0 || list.loading !== null }));
 
   const load = () => {
     setState((s) => ({ ...s, loading: true, error: false }));
-    pager.next().then(
-      (next) => setState((s) => ({ items: [...s.items, ...next], loading: false, error: false, done: pager.done })),
+    // one that was still loading when the page was left is waited for, not asked for twice
+    list.loading ??= list.pager
+      .next()
+      .then((next) => void (list.items = [...list.items, ...next]))
+      .finally(() => (list.loading = null));
+    list.loading.then(
+      () => setState(read()),
       (e) => {
         reportError(e, 'browse.page');
         setState((s) => ({ ...s, loading: false, error: true }));
@@ -107,7 +124,9 @@ function usePager<T>(create: () => Pager<T>): PagedState<T> {
     );
   };
 
-  useEffect(load, []);
+  useEffect(() => {
+    if (state.loading) load();
+  }, []);
 
   return { ...state, more: () => !state.loading && load() };
 }

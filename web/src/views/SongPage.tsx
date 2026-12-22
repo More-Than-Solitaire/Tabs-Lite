@@ -4,7 +4,7 @@ import { artistUrl, fetchSong, fetchSongVersions, type Song } from '../data/song
 import type { Tab } from '../data/tabs';
 import { ratingSummary } from '../model/rating';
 import { selectedType, typeCounts, versionsOfType } from '../model/versions';
-import { navigate } from '../router';
+import { navigate, useEntryState } from '../router';
 import { LoadProblem } from './components/LoadProblem';
 import { NotFound } from './components/NotFound';
 import { useTitle } from './components/useTitle';
@@ -15,11 +15,12 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
 
 /** A song's versions of one type (`type`, from `?type=`; chords by default), with pills to switch type. */
 export function SongPage({ songId, type }: { songId: string; type: string | null }) {
-  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [state, setState] = useEntryState<State>('song', { kind: 'loading' });
   /** Goes up to load the song again after it failed */
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (state.kind === 'loaded') return; // came back to it
     let cancelled = false;
     setState({ kind: 'loading' });
     Promise.all([fetchSong(songId).catch(() => null), fetchSongVersions(songId)]).then(
@@ -46,7 +47,12 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
   // a type picked from a link may be on a pill that's scrolled out of view
   const selectedPill = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    selectedPill.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const pill = selectedPill.current;
+    const row = pill?.parentElement;
+    // not scrollIntoView, which would also scroll the page, back up from where the user left it
+    if (!pill || !row) return;
+    const left = pill.offsetLeft - row.offsetLeft;
+    if (left < row.scrollLeft || left + pill.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = left;
   }, [state.kind, type]);
 
   switch (state.kind) {

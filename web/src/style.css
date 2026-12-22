@@ -115,6 +115,42 @@ button:disabled {
   cursor: default;
 }
 
+/* Taps act at once, without waiting to see whether they're a double tap to zoom */
+a,
+button,
+label,
+select,
+summary,
+[role='option'] {
+  touch-action: manipulation;
+}
+
+/* Pressed: a tint of the text color over whatever the background is. It replaces the browser's own tap highlight. */
+body {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled):active,
+.button:active,
+.site-header a:active,
+.letter-bar a:active,
+.quick-link:active,
+.playlist-card:active,
+.search-suggestions li:active {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 14%, transparent) 0 0);
+}
+
+/* Apart from the rule above, which browsers without :has() would skip along with this one */
+.song-list li:has(> a:active),
+.version-list li:has(> a:active),
+.song-result h3:has(> a:first-child:active) {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 14%, transparent) 0 0);
+}
+
+a:active {
+  opacity: 0.7;
+}
+
 button[aria-pressed='true'] {
   background: var(--secondary-container);
   border-color: var(--secondary-container);
@@ -1328,6 +1364,18 @@ button[aria-pressed='true'] {
   }
 }
 
+/* The smallest phones: the actions and their menu still fit one row */
+@media (max-width: 349.98px) {
+  .tab-actions {
+    gap: 0.25rem;
+  }
+
+  .tab-actions button {
+    padding-inline: 0.5rem;
+    font-size: 0.875rem;
+  }
+}
+
 /* Tab content */
 
 /* `--tab-line-height` is set by the page (TabContentBlocks, from `TAB_LINE_HEIGHT`), which also scrolls by lines */
@@ -1648,6 +1696,10 @@ button[aria-pressed='true'] {
 
 .page-title h1 {
   margin: 0.5rem 0;
+}
+
+.page-title + * {
+  margin-top: 0.75rem;
 }
 
 .actions {
@@ -2953,6 +3005,13 @@ fieldset.card legend {
   font-size: 0.9rem;
 }
 
+/* Not on phones, upright or on their side, where it's more like an app's screen: Settings links to these pages */
+@media (max-width: 599.98px), (max-height: 499.98px) and (pointer: coarse) {
+  .site-footer {
+    display: none;
+  }
+}
+
 /* Offline */
 .offline-banner {
   max-width: 60rem;
@@ -3202,23 +3261,178 @@ article:not([data-tablet]) .chord-rail .piano {
   }
 }
 
-/* Touch screens (tablets and phones): the tab page's buttons are at least 44px tall, the smallest
-   comfortable touch target in Apple's and Material's guidelines. Last, so it wins over the phone
-   toolbar's smaller padding. */
+/* Touch screens (tablets and phones): controls are at least 44px tall, the smallest comfortable touch target in
+   Apple's and Material's guidelines, and list rows 48px. Last, so it wins over the phone toolbar's smaller padding. */
 @media (pointer: coarse) {
+  button,
+  .button,
+  select,
+  summary,
+  input:not([type='checkbox'], [type='radio']) {
+    min-height: 44px;
+  }
+
+  .button,
   .tab-actions button,
-  .tab-actions .button,
-  .toolbar button,
-  .playlist-nav .button {
+  .toolbar button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 44px;
     min-width: 44px;
   }
 
-  .toolbar input[type='range'] {
+  .icon-button {
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+  }
+
+  summary {
+    align-content: center;
+  }
+
+  /* a flex button drops the space between its words */
+  .toolbar .value {
+    gap: 0.3em;
+  }
+
+  .rating-picker .star {
+    min-width: 44px;
+  }
+
+  /* Part of a tab, or of the text around them, so they stay the size of their text */
+  .chord,
+  .doc-chord button,
+  .link-button,
+  .shared-badge {
+    min-height: 0;
+  }
+
+  /* these reach past what's drawn instead */
+  .link-button,
+  .shared-badge,
+  .pro-badge {
+    position: relative;
+  }
+
+  .link-button::after,
+  .shared-badge::after,
+  .pro-badge::after {
+    content: '';
+    position: absolute;
+    inset: -0.75rem -0.5rem;
+  }
+
+  .tab-header .artist a,
+  .playlist-nav a:not(.button),
+  .section-title a,
+  .site-footer a,
+  .create-song-link a,
+  .home-contribute a,
+  .settings fieldset > a,
+  .settings fieldset p a,
+  .library-banner p a,
+  .tab-note a,
+  .tab-rating a,
+  .song-result h3 > a.song-artist {
+    margin-block: -0.75rem;
+    padding-block: 0.75rem;
+  }
+
+  /* links that wrap onto more lines, each clear of the ones above and below */
+  .about-links {
+    line-height: 2.75;
+  }
+
+  label.check,
+  .settings label.check,
+  .switch-row {
     min-height: 44px;
+  }
+
+  /* the choices are tall enough to need no space between them */
+  .settings fieldset {
+    gap: 0;
+  }
+
+  label.check input,
+  .switch-row input {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .site-name,
+  .letter-bar a,
+  .site-header nav a {
+    min-height: 44px;
+  }
+
+  .letter-bar a,
+  .site-header nav a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+  }
+
+  .search-suggestions li {
+    min-height: 48px;
+  }
+
+  .suggestion-action {
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+  }
+
+  /* List rows: the link covers its whole row, and the row's other controls sit on top of it */
+  .song-list li,
+  .version-list li,
+  .song-result h3 {
+    position: relative;
+    align-content: center;
+    min-height: 48px;
+  }
+
+  .song-list li > a::after,
+  .version-list li > a::after,
+  .song-result h3 > a:first-child::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .song-list li > .row-actions,
+  .song-list li > .drag-handle,
+  .song-list li > .shared-badge,
+  .song-result h3 > .song-artist {
+    position: relative;
+    z-index: 1;
+  }
+
+  .song-list li > .row-actions,
+  .song-list li > .shared-badge {
+    align-self: center;
+  }
+
+  /* the remove button is nearly as tall as the row, so the padding is around the song instead */
+  .entry-list li {
+    align-items: center;
+    padding-block: 0.1rem;
+  }
+
+  .entry-list li > a {
+    padding-block: 0.4rem;
+  }
+
+  .song-result {
+    padding-block: 0.25rem;
+  }
+
+  .more-versions {
+    display: block;
+    margin-block: 0.75rem;
   }
 }
 

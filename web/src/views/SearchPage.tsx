@@ -3,7 +3,7 @@ import { countMetric, failureOutcome, reportError } from '../sentry';
 import { fetchSearchPage } from '../data/search';
 import { isExpected, OfflineError } from '../model/errors';
 import { appendPage, SEARCH_KINDS, toggleKind, type SearchKind, type SearchSong } from '../model/songSearch';
-import { navigate } from '../router';
+import { navigate, useEntryState } from '../router';
 import { LoadProblem } from './components/LoadProblem';
 import { SearchBox } from './components/SearchBox';
 import { SongResults } from './components/SongResults';
@@ -18,13 +18,36 @@ type State =
 
 /** Search results for `query`, grouped by song, with filters for the kinds of tab and "More results". */
 export function SearchPage({ query, kinds }: { query: string; kinds: SearchKind[] }) {
-  const [state, setState] = useState<State>({ kind: 'loading' });
+  useTitle(query || 'Search');
+
+  return (
+    <section class="search-page">
+      <SearchBox initial={query} kinds={kinds} />
+      <div class="type-pills" role="group" aria-label="Kinds of tab">
+        {SEARCH_KINDS.map((k) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={kinds.includes(k)}
+            onClick={() => navigate(searchUrl(query, toggleKind(kinds, k)), true)}
+          >
+            {k}
+          </button>
+        ))}
+      </div>
+      <Results key={`${kinds.join(',')}:${query}`} query={query} kinds={kinds} />
+    </section>
+  );
+}
+
+/** The songs found for one search. Keyed on the search, so another one starts over. */
+function Results({ query, kinds }: { query: string; kinds: SearchKind[] }) {
+  const kindKey = kinds.join(',');
+  const [state, setState] = useEntryState<State>(`search:${kindKey}:${query}`, { kind: 'loading' });
   /** Goes up to search again after it failed */
   const [attempt, setAttempt] = useState(0);
-  const kindKey = kinds.join(',');
-  // the search the page is showing, so a page that arrives after the query changed is dropped
+  // the search being shown, so a page that arrives after another was started is dropped
   const current = useRef(0);
-  useTitle(query || 'Search');
 
   const load = (page: number, search: number) => {
     return fetchSearchPage(query, page, kinds).then(
@@ -43,6 +66,11 @@ export function SearchPage({ query, kinds }: { query: string; kinds: SearchKind[
 
   useEffect(() => {
     const search = ++current.current;
+    if (state.kind === 'loaded') {
+      // came back to it, maybe while more was loading
+      if (state.more === 'loading') setState({ ...state, more: 'idle' });
+      return () => void current.current++;
+    }
     if (!query.trim()) {
       setState({ kind: 'loaded', songs: [], page: 1, hasMore: false, fuzzy: false, more: 'idle' });
       return;
@@ -57,7 +85,8 @@ export function SearchPage({ query, kinds }: { query: string; kinds: SearchKind[
         if (current.current === search) setState({ kind: 'error', offline: e instanceof OfflineError || !navigator.onLine });
       },
     );
-  }, [query, kindKey, attempt]);
+    return () => void current.current++;
+  }, [attempt]);
 
   const loadMore = () => {
     if (state.kind !== 'loaded' || state.more === 'loading') return;
@@ -78,20 +107,7 @@ export function SearchPage({ query, kinds }: { query: string; kinds: SearchKind[
   };
 
   return (
-    <section class="search-page">
-      <SearchBox initial={query} kinds={kinds} />
-      <div class="type-pills" role="group" aria-label="Kinds of tab">
-        {SEARCH_KINDS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={kinds.includes(k)}
-            onClick={() => navigate(searchUrl(query, toggleKind(kinds, k)), true)}
-          >
-            {k}
-          </button>
-        ))}
-      </div>
+    <>
       {state.kind === 'loading' && <p class="status">Searching…</p>}
       {state.kind === 'error' && (
         <LoadProblem onRetry={() => setAttempt((n) => n + 1)}>
@@ -122,6 +138,6 @@ export function SearchPage({ query, kinds }: { query: string; kinds: SearchKind[
           </p>
         </>
       )}
-    </section>
+    </>
   );
 }

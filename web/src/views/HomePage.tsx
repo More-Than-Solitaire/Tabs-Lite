@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { typeOf } from '../model/versions';
 import { isExpected } from '../model/errors';
+import { useEntryState } from '../router';
 import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
 import { fetchTopSongs } from '../data/search';
@@ -143,11 +144,12 @@ const POPULAR_SHOWN = 20;
 
 /** The songs most viewed on Tabs Lite in the last 30 days, each with its best chords. */
 function PopularSongs() {
-  const [popular, setPopular] = useState<SearchSong[] | 'error' | null>(null);
+  const [popular, setPopular] = useEntryState<SearchSong[] | 'error' | null>('popular', null);
   /** Goes up to load the songs again after they failed */
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (Array.isArray(popular)) return; // came back to them
     let cancelled = false;
     setPopular(null);
     fetchTopSongs().then(
@@ -182,7 +184,7 @@ function YourLibrary() {
     () => [...library.favorites.entries].sort((a, b) => b.dateAdded - a.dateAdded).slice(0, RECENT_FAVORITES),
     [library.favorites],
   );
-  const [tabs, setTabs] = useState<Map<string, Tab> | null>(null);
+  const [tabs, setTabs] = useEntryState<Map<string, Tab> | null>('recentFavorites', null);
   const idKey = recent.map((e) => e.tabId).join(',');
 
   useEffect(() => {

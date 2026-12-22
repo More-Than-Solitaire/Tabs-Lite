@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { useEntryState } from '../router';
 import { reportError } from '../sentry';
 import { fetchArtistSongs, type Song } from '../data/songs';
 import { SongList } from './components/SongList';
@@ -10,11 +11,12 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'loaded'; artistN
 
 /** An artist's songs, like the app's artist song list. */
 export function ArtistPage({ artistId }: { artistId: string }) {
-  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [state, setState] = useEntryState<State>('artist', { kind: 'loading' });
   /** Goes up to load the artist again after it failed */
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (state.kind === 'loaded') return; // came back to it
     let cancelled = false;
     setState({ kind: 'loading' });
     fetchArtistSongs(artistId).then(
