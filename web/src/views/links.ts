@@ -10,6 +10,9 @@ export const SUPPORT_EMAIL = 'support@tabslite.com';
 
 export const isAndroid = () => /Android/i.test(navigator.userAgent);
 
+/** Whether the device is mostly used by touch, for text that says to tap rather than click. */
+export const isTouchScreen = () => matchMedia('(pointer: coarse)').matches;
+
 /**
  * An Android intent URL that opens `path` in the app if it's installed (it handles
  * https://tabslite.com links) and falls back to the Play Store otherwise.

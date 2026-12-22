@@ -1,5 +1,5 @@
-import { useState } from 'preact/hooks';
 import { artistUrl } from '../../data/songs';
+import { useEntryState } from '../../router';
 import { ratingSummary } from '../../model/rating';
 import { versionKind, type SearchSong, type SearchVersion } from '../../model/songSearch';
 import { capitalize } from '../text';
@@ -23,7 +23,7 @@ export function SongResults({ songs, versionsShown = VERSIONS_SHOWN }: { songs: 
 }
 
 function SongResult({ song, versionsShown }: { song: SearchSong; versionsShown: number }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useEntryState(`expanded:${song.id}`, false);
   const shown = expanded ? song.versions : song.versions.slice(0, versionsShown);
   const hidden = song.versions.length - shown.length;
   const best = song.versions[0];
