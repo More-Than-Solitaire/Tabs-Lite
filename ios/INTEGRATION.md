@@ -22,9 +22,9 @@ of nonprofits that sell nothing in their apps; RELEASING.md). The Android `foss`
 | Edition | `Edition.FULL` | `Edition.FREE` |
 | Accounts, ratings, notes, creating tabs, Smart Scroll, opening invites | yes | yes |
 | Tabs Lite Pro | bought with StoreKit | none: its features are hidden, even for an account that has Pro |
-| Cast to TV | Google Cast (Pro) | none |
+| Cast to TV | Google Cast, and TV browsers over WebRTC (Pro) | none |
 | Error reports, metrics, feedback | Sentry | Sentry |
-| Swift packages | Firebase, GoogleSignIn, Sentry, GoogleCast | Firebase, GoogleSignIn, Sentry |
+| Swift packages | Firebase, GoogleSignIn, Sentry, GoogleCast, StreamWebRTC | Firebase, GoogleSignIn, Sentry |
 | Bundle ID | `com.gbros.tabslite` | `com.gbros.tabslite` |
 
 They share the bundle ID (and with it the Firebase app and the links), so only one can be on a device or the App Store
@@ -35,9 +35,10 @@ Pro bought elsewhere does nothing in the free edition because App Review only al
 if the app sells them too (guideline 3.1.3(b)). That includes syncing a subscriber's playlists. The account screen tells
 a subscriber so (`AccountUiState.hasUnavailablePro`), without a price or a link.
 
-`TabsLiteFree` leaves out `Platform/StoreKitService.swift` and `Platform/GoogleCast.swift`, and compiles with
+`TabsLiteFree` leaves out `Platform/StoreKitService.swift`, `Platform/GoogleCast.swift` and
+`Platform/WebRtcPeerConnection.swift`, and compiles with
 `SWIFT_ACTIVE_COMPILATION_CONDITIONS` `FREE`. Swift uses `#if FREE` only where code needs those files or has no state to
-ask: `SharedApp` (the edition, and no purchases or cast transport), the Cast buttons, and `TabsLiteApp` (the fakes'
+ask: `SharedApp` (the edition, and no purchases or cast transport), and `TabsLiteApp` (the fakes'
 `FakeStore.proAvailable`, so `-fakes` screenshots look like this edition). Everything else comes from the UI states:
 `proAvailable`, and the Kotlin getters made from it (section 3), such as `TabChordsUiState.instrumentOptions`,
 `SimplifyChordsUiState.showCustomize`, `TunerUiState.showA4`, `AdvancedSettingsUiState.showProSettings`,
@@ -124,7 +125,9 @@ and UI tests use; on the Kotlin code the editor state is converted and Kotlin do
 | `DocumentFiles` | Swift `PickedDocumentFiles`: files from `fileImporter`/`fileExporter`, by the URL the picker returned (kept by `PickedFiles`, since one made again from its text can't be opened on a device), inside security-scoped access |
 | `TabPdfWriter` | Swift `IosTabPdfWriter`: Kotlin's `TabContent` blocks drawn by `UIKitTabPdfRenderer` |
 | `FeedbackSender`, `ErrorReporter`, `MetricsSink` | Sentry Cocoa (`Platform/SentryServices.swift`), off without `SENTRY_DSN`; no PII, no screenshots |
-| `CastTransport` (`BridgedCastTransport` over `CastBridge`) | Google Cast iOS SDK (`Platform/GoogleCast.swift`), started at launch but only looking for TVs after the Cast button is first tapped, when iOS asks for access to the local network; none in the free edition |
+| `CastTransport` (`createIosCastTransport`, a `CompositeCastTransport` of the two below) | none in the free edition. Fire TVs and Rokus aren't found: `DialSearch` needs multicast, which iOS only allows with an entitlement Apple grants on request |
+| Google Cast: `BridgedCastTransport` over `CastBridge` | Google Cast iOS SDK (`Platform/GoogleCast.swift`), started at launch but only looking for TVs once the picker (`Cast/CastPicker.swift`) has been opened, when iOS asks for access to the local network |
+| TV browsers: `WebRtcCastTransport` with `BridgedPeerChannel` over `PeerConnectionBridge` | Swift `WebRtcPeerConnection` over Stream's build of WebRTC; the code is exchanged through `FirestoreBridge` |
 
 Storage isn't watched on iOS: `IosViewModels.home()` passes `StorageStatus.Available`, so the storage-full
 banner never shows. `SharedStubs/Services.swift` has Swift protocols of a few of these for the fakes only.
@@ -169,8 +172,8 @@ the app's associated domains.
 The Windows machine can't run Xcode or build Kotlin/Native iOS targets. `.github/workflows/ios.yml` does both on a
 `macos-26` runner, with its default Xcode 26: it runs `:shared:iosSimulatorArm64Test` and compiles `:shared` for devices, then checks
 the string catalog is up to date, runs `xcodegen generate` and `xcodebuild build-for-testing` with the
-`TabsLite CI` scheme, which builds both editions and the tests, and checks that the free app has no StoreKit or
-Google Cast in it. Only then does it boot the simulators, one at a time (xcodebuild stalls for
+`TabsLite CI` scheme, which builds both editions and the tests, and checks that the free app has no StoreKit,
+Google Cast or WebRTC in it. Only then does it boot the simulators, one at a time (xcodebuild stalls for
 minutes while one boots): `xcodebuild test-without-building` runs the unit and UI tests (`TabsLiteUITests`, on the
 fakes) on an iPhone simulator (with iOS 26.2, since StoreKit's test sessions don't work on 26.3 to 26.5), then the UI
 tests on an iPad with the newest iOS, and `ios/scripts/screenshots.sh` opens each main screen

@@ -16,6 +16,7 @@ import {
   type SearchPage,
   type SearchSong,
 } from '../model/songSearch';
+import { rememberTabNames } from './tabs';
 
 /** A request the API answered with an error status. */
 export class ApiError extends Error {
@@ -45,7 +46,9 @@ export async function fetchSearchPage(
   kinds: readonly SearchKind[],
   options: { artistId?: string; signal?: AbortSignal } = {},
 ): Promise<SearchPage> {
-  return parseSearchPage(await getJson(searchRequestUrl(query, page, kinds, options.artistId), options.signal));
+  const result = parseSearchPage(await getJson(searchRequestUrl(query, page, kinds, options.artistId), options.signal));
+  rememberNames(result.songs);
+  return result;
 }
 
 /** Suggestions for what's been typed, kept per query so typing back over a word doesn't ask again */
@@ -73,7 +76,14 @@ export async function fetchSuggestions(text: string): Promise<string[]> {
 
 /** The most viewed songs on Tabs Lite (up to 50), with their versions of `kinds`. */
 export async function fetchTopSongs(kinds?: readonly SearchKind[]): Promise<SearchSong[]> {
-  return parseTopSongs(await getJson(topRequestUrl(kinds)));
+  const songs = parseTopSongs(await getJson(topRequestUrl(kinds)));
+  rememberNames(songs);
+  return songs;
+}
+
+/** Keeps the names of the listed songs' versions for the tab page. */
+function rememberNames(songs: SearchSong[]) {
+  for (const song of songs) rememberTabNames(song.versions.map((v) => v.id), song);
 }
 
 const views = new ViewQueue();
