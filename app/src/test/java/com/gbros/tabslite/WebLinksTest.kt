@@ -29,6 +29,7 @@ class WebLinksTest {
             "https://tabslite.com/playlist/abc123?invite=secret",
             TvSignIn.APPROVE_URL,
             TvSignIn.approveLink("ABCD-EFGH"),
+            "https://tabslite.com/open-app",  // web/src/views/links.ts
         )
         assertEquals(links, links.filter(::opensInApp))
     }

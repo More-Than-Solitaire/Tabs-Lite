@@ -10,10 +10,14 @@ export const SUPPORT_EMAIL = 'support@tabslite.com';
 
 export const isAndroid = () => /Android/i.test(navigator.userAgent);
 
+/** The pages the app has a screen for: the only tabslite.com links its AndroidManifest.xml files accept, with `/open-app` */
+const APP_PATHS = /^\/(tab\/|playlist\/|sign-in\/|tv($|\?))/;
+
 /**
- * An Android intent URL that opens `path` in the app if it's installed (it handles
- * https://tabslite.com links) and falls back to the Play Store otherwise.
+ * An Android intent URL that opens `path` in the app if it's installed, or just the app if it has no
+ * screen for `path`, and falls back to the Play Store if it isn't installed.
  */
 export function openInAppUrl(path: string): string {
-  return `intent://tabslite.com${path}#Intent;scheme=https;package=${ANDROID_PACKAGE};S.browser_fallback_url=${encodeURIComponent(PLAY_STORE_URL)};end`;
+  const appPath = APP_PATHS.test(path) ? path : '/open-app';
+  return `intent://tabslite.com${appPath}#Intent;scheme=https;package=${ANDROID_PACKAGE};S.browser_fallback_url=${encodeURIComponent(PLAY_STORE_URL)};end`;
 }

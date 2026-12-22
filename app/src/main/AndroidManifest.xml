@@ -52,6 +52,8 @@
                 <data android:pathPrefix="/tab/" />
                 <data android:pathPrefix="/playlist/" />
                 <data android:path="/tv" />
+                <!-- just opens the app: the website's Open in app button on pages with no screen here -->
+                <data android:path="/open-app" />
             </intent-filter>
             <!-- the full flavor's manifest adds the email sign-in links -->
         </activity>
