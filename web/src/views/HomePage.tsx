@@ -9,6 +9,7 @@ import type { Playlist } from '../model/playlists';
 import { useLibrary } from '../store/library';
 import { FeatureList } from './components/FeatureList';
 import { LoadProblem } from './components/LoadProblem';
+import { HomePlaceholder, Loading, SongResultsPlaceholder, TextPlaceholder } from './components/Placeholders';
 import { SearchBox } from './components/SearchBox';
 import type { SearchSong } from '../model/songSearch';
 import { SongResults } from './components/SongResults';
@@ -17,7 +18,7 @@ import { playlistUrl, tabUrl } from './routes';
 
 /**
  * The landing page. Signed-in Pro accounts get search and browse; everyone else is pointed to the
- * Android app. Until a signed-in account's Pro status is known, it shows neither.
+ * Android app. Until a signed-in account's Pro status is known, it shows a placeholder.
  */
 export function HomePage() {
   const { isPlus, plusKnown } = useAccount();
@@ -26,7 +27,7 @@ export function HomePage() {
     document.title = 'Tabs Lite: guitar tabs and chords';
   }, []);
 
-  if (!plusKnown) return <div class="home" />;
+  if (!plusKnown) return <HomePlaceholder />;
   return isPlus ? <DiscoveryHome /> : <AppPromoHome />;
 }
 
@@ -168,7 +169,11 @@ function PopularSongs() {
         <h2>Popular on Tabs Lite</h2>
         <a href="/songs">More songs →</a>
       </div>
-      {popular === null && <p class="status">Loading…</p>}
+      {popular === null && (
+        <Loading>
+          <SongResultsPlaceholder rows={POPULAR_SHOWN} versionsShown={1} />
+        </Loading>
+      )}
       {popular === 'error' && <LoadProblem onRetry={() => setAttempt((n) => n + 1)}>Couldn't load popular songs.</LoadProblem>}
       {Array.isArray(popular) && <SongResults songs={popular} versionsShown={1} />}
     </section>
@@ -213,7 +218,7 @@ function YourLibrary() {
               return (
                 <li key={entry.tabId}>
                   <a href={tabUrl(entry.tabId)}>
-                    <span class="song-name">{tab?.songName ?? (tabs ? entry.tabId : 'Loading…')}</span>
+                    <span class="song-name">{tab?.songName ?? (tabs ? entry.tabId : <TextPlaceholder width={14} label="Loading…" />)}</span>
                     {tab && <span class="song-artist">{tab.artistName}</span>}
                   </a>
                   {tab && <span class="song-meta">{typeOf(tab)}</span>}

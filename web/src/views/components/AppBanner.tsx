@@ -4,16 +4,19 @@ import { isAndroid, openInAppUrl } from '../links';
 
 const DISMISSED_KEY = 'tabslite:appBannerDismissed';
 
+/** Whether the banner was dismissed, now or on an earlier visit. */
+export function appBannerDismissed(): boolean {
+  try {
+    return localStorage.getItem(DISMISSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 /** On Android, offers to open this page in the app. The home page makes its own offer, so not there. */
 export function AppBanner() {
   const { pathname, search } = useLocation();
-  const [dismissed, setDismissed] = useState(() => {
-    try {
-      return localStorage.getItem(DISMISSED_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [dismissed, setDismissed] = useState(appBannerDismissed);
 
   if (dismissed || !isAndroid() || pathname === '/') return null;
 
