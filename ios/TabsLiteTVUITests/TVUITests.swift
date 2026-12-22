@@ -239,7 +239,12 @@ final class TVUITests: XCTestCase {
     func testSearchFindsSongsAndSuggests() {
         launch("-page", "search", "-query", "grace")
         XCTAssertTrue(anything("On this Apple TV").waitForExistence(timeout: Self.wait), "songs already here come first")
-        XCTAssertTrue(anything("amazing grace").waitForExistence(timeout: Self.wait), "searches are suggested")
+        // choosing a suggested search looks for it: another suggestion is this one with "chords"
+        let suggestion = app.buttons["amazing grace"]
+        moveFocus(to: suggestion)
+        keepScreenshot("tv-search-suggestions")
+        remote.press(.select)
+        XCTAssertTrue(suggestion.waitForNonExistence(timeout: Self.wait))
         // its card in the results says how many versions there are
         let result = button("Amazing Grace, John Newton, Chords 2")
         moveFocus(to: result)
