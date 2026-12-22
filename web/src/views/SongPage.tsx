@@ -5,6 +5,8 @@ import type { Tab } from '../data/tabs';
 import { ratingSummary } from '../model/rating';
 import { selectedType, typeCounts, versionsOfType } from '../model/versions';
 import { navigate } from '../router';
+import { LoadProblem } from './components/LoadProblem';
+import { NotFound } from './components/NotFound';
 import { useTitle } from './components/useTitle';
 import { createTabUrl, tabUrl } from './routes';
 import { capitalize } from './text';
@@ -14,6 +16,8 @@ type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { 
 /** A song's versions of one type (`type`, from `?type=`; chords by default), with pills to switch type. */
 export function SongPage({ songId, type }: { songId: string; type: string | null }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  /** Goes up to load the song again after it failed */
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -31,7 +35,7 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
     return () => {
       cancelled = true;
     };
-  }, [songId]);
+  }, [songId, attempt]);
 
   const songName = state.kind === 'loaded' ? (state.song?.songName ?? state.versions[0]?.songName ?? '') : '';
   const artistName = state.kind === 'loaded' ? (state.song?.artistName ?? state.versions[0]?.artistName ?? '') : '';
@@ -49,13 +53,9 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
     case 'loading':
       return <p class="status">Loading…</p>;
     case 'notFound':
-      return (
-        <section>
-          <p class="status">This song wasn't found.</p>
-        </section>
-      );
+      return <NotFound title="This song couldn't be found" />;
     case 'error':
-      return <p class="status error">Couldn't load this song. Check your connection and try again.</p>;
+      return <LoadProblem onRetry={() => setAttempt((n) => n + 1)}>Couldn't load this song. Check your connection and try again.</LoadProblem>;
   }
 
   const types = typeCounts(state.versions);
