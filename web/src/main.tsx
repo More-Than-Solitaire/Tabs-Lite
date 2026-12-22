@@ -51,8 +51,8 @@ import { PLAY_STORE_URL } from './views/links';
 import { headerLinks, isCurrentLink } from './views/navigation';
 import { createUrl, inviteParam, parsePlaylistContext, searchKinds, transposeParam } from './views/routes';
 
-/** The TV cast page, `/tv/cast` */
-const TV_CAST_PATH = /^\/tv\/cast\/?$/;
+/** The TV cast page: `/cast`, or `/tv/cast`, its first address, which people may have saved on their TV */
+const TV_CAST_PATH = /^(\/tv)?\/cast\/?$/;
 
 function App({ url }: { url: URL }) {
   const path = url.pathname;
@@ -182,7 +182,7 @@ function Header({ path }: { path: string }) {
         <img src="/icon.png" alt="" width="28" height="28" />
         <span>Tabs Lite</span>
       </a>
-      <nav aria-label="Main">
+      <nav aria-label="Main" data-move="fade">
         {headerLinks(isPlus).map(({ href, label, icon }) => (
           <a key={href} href={href} aria-current={isCurrentLink(href, path) ? 'page' : undefined}>
             <span class="nav-icon">

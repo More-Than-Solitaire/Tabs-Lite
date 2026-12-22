@@ -1,4 +1,4 @@
-// WebRTC, to show tabs in a TV's web browser (tabslite.com/tv/cast): the shared Kotlin code's `PeerConnectionBridge`
+// WebRTC, to show tabs in a TV's web browser (tabslite.com/cast): the shared Kotlin code's `PeerConnectionBridge`
 // over the WebRTC library, as WebRtcPeerChannel.kt is on Android. The full edition only, as casting needs Pro.
 import Foundation
 import Shared

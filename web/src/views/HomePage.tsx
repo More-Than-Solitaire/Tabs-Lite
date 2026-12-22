@@ -15,7 +15,7 @@ import { SearchBox } from './components/SearchBox';
 import { usePhone } from './components/usePhone';
 import type { SearchSong } from '../model/songSearch';
 import { SongResults } from './components/SongResults';
-import { isAndroid, openInAppUrl, PLAY_STORE_URL } from './links';
+import { isAndroid, openInAppUrl } from './links';
 import { playlistUrl, tabUrl } from './routes';
 
 /**
@@ -33,10 +33,12 @@ export function HomePage() {
   return isPlus ? <DiscoveryHome /> : <AppPromoHome />;
 }
 
-/** For everyone without Pro: finding tabs happens in the Android app, so this points people to it. */
+/** For everyone without Pro: finding tabs happens in the Android app, so this points people on Android to it. */
 function AppPromoHome() {
   const account = useAccount();
   const signedIn = account.ready && !!account.user;
+  const android = isAndroid();
+  const accountButton = android ? 'button small' : 'button primary large';
   const phone = usePhone();
 
   return (
@@ -55,19 +57,25 @@ function AppPromoHome() {
             </div>
           </div>
         )}
-        <p class="hero-text">Search over a million tabs, save your favorites and build setlists in the Android app.</p>
+        <p class="hero-text">
+          {android
+            ? 'Search over a million tabs, save your favorites and build setlists in the Android app.'
+            : 'Save your favorites, build setlists and tune your instrument here. Searching over a million tabs is in the Android app.'}
+        </p>
         <div class="hero-actions">
-          {/* on Android, opens the app if it's installed and the Play Store otherwise */}
-          <a class="button primary large" href={isAndroid() ? openInAppUrl('/') : PLAY_STORE_URL}>
-            Get it on Google Play
-          </a>
+          {/* opens the app if it's installed and the Play Store otherwise; there's no app for other devices */}
+          {android && (
+            <a class="button primary large" href={openInAppUrl('/')}>
+              Get it on Google Play
+            </a>
+          )}
           {account.ready &&
             (signedIn ? (
-              <a class="button small" href="/account">
+              <a class={accountButton} href="/account">
                 Account
               </a>
             ) : (
-              <a class="button small" href="/sign-in">
+              <a class={accountButton} href="/sign-in">
                 Sign in / Sign up
               </a>
             ))}
@@ -183,11 +191,11 @@ function PopularSongs() {
       </div>
       {popular === null && (
         <Loading>
-          <SongResultsPlaceholder rows={POPULAR_SHOWN} versionsShown={1} />
+          <SongResultsPlaceholder rows={POPULAR_SHOWN} />
         </Loading>
       )}
       {popular === 'error' && <LoadProblem onRetry={() => setAttempt((n) => n + 1)}>Couldn't load popular songs.</LoadProblem>}
-      {Array.isArray(popular) && <SongResults songs={popular} versionsShown={1} />}
+      {Array.isArray(popular) && <SongResults songs={popular} />}
     </section>
   );
 }

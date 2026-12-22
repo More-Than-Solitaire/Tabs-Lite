@@ -20,6 +20,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="tabslite.firebaseapp.com" android:pathPrefix="/__/auth/links" />
             </intent-filter>
+            <!-- the website's sign-in page hands the emailed link to the app, with a button or a QR code -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="tabslite.com" android:pathPrefix="/sign-in/" />
+            </intent-filter>
             <!-- Cast Connect: a phone's Cast session launches the TV app with this action -->
             <intent-filter>
                 <action android:name="com.google.android.gms.cast.tv.action.LAUNCH" />

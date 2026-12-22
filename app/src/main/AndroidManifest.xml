@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- targetSandboxVersion stays: Android refuses an update that lowers it -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:targetSandboxVersion="2">
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -42,12 +43,19 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
 
-            <!-- Intent filter for opening web links -->
+            <!-- Intent filter for opening web links: only the pages the app has a screen for, so the
+                 browser opens the rest of the website -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="tabslite.com" />
+                <data android:pathPrefix="/tab/" />
+                <data android:pathPrefix="/playlist/" />
+                <data android:path="/tv" />
+                <!-- the website's home page opens the app's; an address without the slash has an empty path -->
+                <data android:path="/" />
+                <data android:path="" tools:ignore="AppLinkUrlError" />
             </intent-filter>
             <!-- the full flavor's manifest adds the email sign-in links -->
         </activity>

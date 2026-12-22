@@ -286,3 +286,44 @@ it('knows whether there is a page of its own to go back to', async () => {
   await settle();
   expect(canGoBack()).toBe(false);
 });
+
+it('changes the page once a transition has its picture of the old one, and still scrolls back', async () => {
+  const { navigate, show } = await load();
+  const moves: (string | undefined)[] = [];
+  const pictures: (() => void)[] = [];
+  const dataset: { pageMove?: string } = {};
+  const urls: string[] = [];
+  page.addEventListener('locationchange', () => urls.push(location.pathname));
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  Object.assign(document, {
+    documentElement: { dataset },
+    startViewTransition: (update: () => Promise<void>) => {
+      moves.push(dataset.pageMove);
+      pictures.push(() => void update());
+      return { finished: new Promise(() => {}), ready: Promise.resolve() };
+    },
+  });
+
+  scroll(1100);
+  navigate('/tab/1');
+  expect([urls, scrollY()]).toEqual([[], 1100]); // still the old page
+  pictures.shift()!();
+  show();
+  expect([urls, scrollY()]).toEqual([['/tab/1'], 0]);
+
+  fake.back();
+  await settle();
+  expect(scrollY()).toBe(0);
+  pictures.shift()!();
+  show();
+  expect([urls.at(-1), scrollY()]).toEqual(['/songs', 1100]);
+  expect(moves).toEqual(['forward', 'back']);
+
+  // Back before the next page showed: it mustn't scroll the first one to the top
+  navigate('/tab/2');
+  fake.back();
+  await settle();
+  pictures.forEach((ready) => ready());
+  show();
+  expect([location.pathname, scrollY()]).toEqual(['/songs', 1100]);
+});

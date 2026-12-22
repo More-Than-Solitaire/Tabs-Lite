@@ -1,5 +1,5 @@
 /**
- * The TV's end of casting on the website's TV page (`/tv/cast`), a port of the app's `CastReceiver.kt` (keep them in
+ * The TV's end of casting on the website's TV page (`/cast`), a port of the app's `CastReceiver.kt` (keep them in
  * step). The TV is authoritative, so the phone follows whatever is published last. Changes that are only how far the
  * tab is scrolled are sent at most every `stateIntervalMs`; every other change as soon as that allows.
  */

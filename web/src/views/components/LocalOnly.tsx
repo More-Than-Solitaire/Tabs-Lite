@@ -25,7 +25,7 @@ function acknowledge() {
 /**
  * Without Pro, favorites and playlists made on the web stay in this browser. `guard(action)` runs
  * `action` straight away with Pro (they sync) or once the warning was accepted this visit; otherwise
- * it shows the warning, offering the app or Pro, and runs `action` if they continue. Render `dialog`.
+ * it shows the warning, offering the app (on Android) or Pro, and runs `action` if they continue. Render `dialog`.
  */
 export function useLocalOnlyGuard() {
   const { isPlus } = useAccount();
@@ -42,12 +42,18 @@ export function useLocalOnlyGuard() {
         Favorites and playlists you make on the web are kept only in this browser, so they're lost if you clear its data and don't show up
         on your other devices.
       </p>
-      <p>Get the Android app to keep them on your phone and use them offline, or get Tabs Lite Pro to sync them everywhere.</p>
+      <p>
+        {isAndroid()
+          ? 'Get the Android app to keep them on your phone and use them offline, or get Tabs Lite Pro to sync them everywhere.'
+          : 'Get Tabs Lite Pro to sync them everywhere.'}
+      </p>
       <div class="actions">
-        <a class="button primary" href={PLAY_STORE_URL}>
-          Get the app
-        </a>
-        <a class="button" href="/account">
+        {isAndroid() && (
+          <a class="button primary" href={PLAY_STORE_URL}>
+            Get the app
+          </a>
+        )}
+        <a class={isAndroid() ? 'button' : 'button primary'} href="/account">
           Get Pro
         </a>
         <button
@@ -85,10 +91,7 @@ export function LibraryBanner() {
         </>
       ) : (
         <>
-          <p>
-            Your favorites and playlists are saved only in this browser. Get Pro to sync them to your other devices. There's also a free{' '}
-            <a href={PLAY_STORE_URL}>Android app</a>.
-          </p>
+          <p>Your favorites and playlists are saved only in this browser. Get Pro to sync them to your other devices.</p>
           <a class="button primary" href="/account">
             Get Pro
           </a>

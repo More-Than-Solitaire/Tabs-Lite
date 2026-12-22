@@ -74,7 +74,7 @@ class BridgedTabsBackend internal constructor(
         require(song.artist_id.isNotBlank()) { "Artist ID cannot be blank - ensure the artist has been created first." }
         require(song.song_genre.isNotBlank()) { "Song genre cannot be blank" }
 
-        val existing = firestore.get(
+        val existing = lookUp(
             FirestoreQuery(
                 SONGS,
                 FirestoreFilter.And(
@@ -98,9 +98,15 @@ class BridgedTabsBackend internal constructor(
         return id
     }
 
+    /**
+     * Server only, for checks before adding something: offline, Firestore's cache would look like it doesn't exist
+     * yet, and a duplicate would be queued. Throws [NoInternetException] offline.
+     */
+    private suspend fun lookUp(query: FirestoreQuery): FirestoreQuerySnapshot = firestoreCall { firestore.get(query, serverOnly = true) }
+
     override suspend fun fetchArtistId(artistName: String): String {
         if (artistName.isBlank()) return ""
-        val found = firestore.get(FirestoreQuery(ARTISTS, FirestoreFilter.EqualTo("artist_name", artistName), limit = 1))
+        val found = lookUp(FirestoreQuery(ARTISTS, FirestoreFilter.EqualTo("artist_name", artistName), limit = 1))
         return found.documents.firstOrNull()?.id ?: throw NotFoundException("Artist $artistName not found in database")
     }
 
@@ -125,7 +131,8 @@ class BridgedTabsBackend internal constructor(
         tab.readers = if (isPrivate) listOf(uid) else emptyList()
         tab.shared_via = emptyList()
 
-        val song = firestore.get("$SONGS/${tab.song_id}")?.fields ?: throw NotFoundException("Song ${tab.song_id} not found in database")
+        // from the server, so offline it fails now and nothing is queued
+        val song = firestoreCall { firestore.get("$SONGS/${tab.song_id}", serverOnly = true) }?.fields ?: throw NotFoundException("Song ${tab.song_id} not found in database")
         tab.artist_id = song["artist_id"] as String
         tab.artist_name = song["artist_name"] as String
         tab.song_genre = song["song_genre"] as String

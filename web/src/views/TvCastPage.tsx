@@ -1,5 +1,5 @@
 /**
- * `/tv/cast`: a TV's browser (Silk on Fire TV, Samsung and LG TVs) as a cast receiver for the Android app, for TVs
+ * `/cast`: a TV's browser (Silk on Fire TV, Samsung and LG TVs) as a cast receiver for the Android app, for TVs
  * without the Tabs Lite TV app. It shows a code the phone connects with, then shows the tab the phone casts and
  * answers its remote the way the Android TV app does (`TvRemoteEffects.kt`, `TabRemote.kt`). It's rendered on its
  * own, without the site's header, account pages, sync or Google Cast (`main.tsx`).

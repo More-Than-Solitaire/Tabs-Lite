@@ -1705,7 +1705,7 @@
       }
     },
     "cast_picker_code_instructions": {
-      "comment": "Instructions in the cast dialog for TVs without Google Cast. %1$@ is the web address to open on the TV (tabslite.com/tv/cast)",
+      "comment": "Instructions in the cast dialog for TVs without Google Cast. %1$@ is the web address to open on the TV (tabslite.com/cast)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4694,6 +4694,18 @@
         }
       }
     },
+    "label_tab_not_approved": {
+      "comment": "Badge on the user's own tab that moderators declined, and the title of the dialog explaining it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not approved"
+          }
+        }
+      }
+    },
     "label_tab_under_review": {
       "comment": "Badge on the user's own tab that's waiting for moderators to approve it",
       "extractionState": "manual",
@@ -6037,6 +6049,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unexpected error loading tab: %@"
+          }
+        }
+      }
+    },
+    "message_tab_not_approved_info": {
+      "comment": "Explains a tab the user submitted that isn't on the server any more. Edit tab and Add a new version are the names of a menu item and an option it opens.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moderators didn't approve this tab, or you deleted it on another device, so nobody else can open it. This copy is only on this device.\n\nTo change it and submit it again, choose Edit tab, then Add a new version."
           }
         }
       }
