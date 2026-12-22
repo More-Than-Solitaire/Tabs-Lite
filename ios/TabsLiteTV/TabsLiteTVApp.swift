@@ -124,7 +124,6 @@ enum TVScreens {
         #endif
         FakeStore.shared.isPlus = arguments.contains("-pro")
         if arguments.contains("-signedOut") { FakeStore.shared.signedInEmail = nil }
-        if ProcessInfo.processInfo.arguments.contains("-signedOut") { FakeStore.shared.signedInEmail = nil }
         FakeStore.shared.tabs[wideTab.tabId] = wideTab
         return FakeViewModelFactory()
     }()
