@@ -17,6 +17,7 @@ struct TVSearchScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 40) {
+                searches
                 if let viewModel {
                     yours
                     TVSearchResults(viewModel: viewModel)
@@ -25,9 +26,6 @@ struct TVSearchScreen: View {
             .padding(.vertical, 40)
         }
         .searchable(text: $text, prompt: L.s("ios_tv_search"))
-        .searchSuggestions {
-            ForEach(searchBar.suggestions.searches, id: \.self) { Text($0).searchCompletion($0) }
-        }
         .onAppear { searchBar.onOpened() }
         .onChange(of: text, initial: true) { _, text in searchBar.onQueryChange(newQuery: text) }
         .task(id: text) {
@@ -37,6 +35,23 @@ struct TVSearchScreen: View {
             guard query != viewModel?.state.query else { return }
             do { try await Task.sleep(for: Self.typingPause) } catch { return }
             viewModel = TVScreens.search(query)
+        }
+    }
+
+    /// Searches to finish what's typed with. `searchSuggestions` doesn't show them here.
+    @ViewBuilder private var searches: some View {
+        if !searchBar.suggestions.searches.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 24) {
+                    ForEach(searchBar.suggestions.searches, id: \.self) { search in
+                        Button { text = search } label: { Label(search, systemImage: "magnifyingglass") }
+                    }
+                }
+                // room for the button with focus, which grows
+                .padding(.vertical, 12)
+            }
+            .scrollClipDisabled()
+            .focusSection()
         }
     }
 
