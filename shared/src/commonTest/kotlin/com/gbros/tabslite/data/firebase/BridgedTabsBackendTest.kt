@@ -112,6 +112,16 @@ class BridgedTabsBackendTest {
     }
 
     @Test
+    fun anUnreadableTabDoesntFailTheOthers() = runTest {
+        val broken = FirestoreDocument("t2", tabFields("t2") + ("capo" to "second"))
+        firestore.queryResult = { FirestoreQuerySnapshot(listOf(FirestoreDocument("t1", tabFields("t1")), broken), isFromCache = false) }
+        assertEquals(listOf("t1"), backend.fetchTabs(listOf("t1", "t2")).map { it.tabId })
+
+        firestore.queryResult = { FirestoreQuerySnapshot(listOf(broken), isFromCache = false) }
+        assertFailsWith<TabsBackend.TabFetchException> { backend.fetchTabs(listOf("t2")) }
+    }
+
+    @Test
     fun signedInTabFetchAlsoAsksForPrivateTabsTheUserCanRead() = runTest {
         uid = "u1"
         firestore.queryResult = { FirestoreQuerySnapshot(listOf(FirestoreDocument("t1", tabFields("t1", status = "private"))), isFromCache = false) }
@@ -208,11 +218,17 @@ class BridgedTabsBackendTest {
         assertEquals(emptyList(), firestore.updates)
 
         // refused when it's sent again: the rules don't create a tab twice, so it had arrived
-        val created = backend.createTab(TabRequestType(id = refused.id, song_id = "s1", content = "second"), isPrivate = true)
+        val created = backend.createTab(TabRequestType(id = refused.id, song_id = "s1", content = "second", type = "Tabs", instrument = "bass"), isPrivate = true)
         assertEquals(refused.id, created.tabId)
         val (path, fields) = firestore.updates.single()
         assertEquals("tabs/${refused.id}", path)
         assertEquals("second", fields["content"])
+        assertEquals("Tabs", fields["type"])
+        assertEquals("bass", fields["instrument"])
+
+        // guitar tabs have no instrument
+        backend.createTab(TabRequestType(id = refused.id, song_id = "s1", content = "third"), isPrivate = true)
+        assertEquals(FirestoreFieldValue.Delete, firestore.updates.last().second["instrument"])
     }
 
     @Test

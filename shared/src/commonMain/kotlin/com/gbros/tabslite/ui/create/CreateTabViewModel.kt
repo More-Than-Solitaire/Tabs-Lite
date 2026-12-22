@@ -968,8 +968,10 @@ class CreateTabViewModel(
                 val previous = lastDigit
                 // a second digit tapped quickly on the same cell makes a two-digit fret
                 val twoDigits = previous != null && previous.cursor == cursor && now - previous.time < TWO_DIGIT_WINDOW_MS && previous.digit in 1..2
-                lastDigit = if (twoDigits) null else LastDigit(cursor, key.digit, now)
-                TabStaff.writeFret(lines, cursor, if (twoDigits) previous.digit * 10 + key.digit else key.digit)
+                TabStaff.writeFret(lines, cursor, if (twoDigits) previous.digit * 10 + key.digit else key.digit).also { edit ->
+                    // where the digit went: making room for it beside another fret moves it
+                    lastDigit = if (twoDigits) null else LastDigit(edit.cursor, key.digit, now)
+                }
             }
             is FretPadKey.Symbol -> TabStaff.writeSymbol(lines, cursor, key.symbol)
             FretPadKey.Clear -> TabStaff.clear(lines, cursor)

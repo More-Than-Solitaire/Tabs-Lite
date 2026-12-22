@@ -63,7 +63,8 @@ object TabStaff {
 
     /**
      * A two-digit fret takes the cell after it too; if that cell is taken on this string (by a note or a bar), a column
-     * is inserted on every string so the staff stays aligned.
+     * is inserted on every string so the staff stays aligned. So is one between a new fret and one right beside it,
+     * which would read as a single fret (5 and 7 as 57).
      */
     fun writeFret(lines: List<String>, cursor: StaffCursor, fret: Int): StaffEdit = write(lines, cursor, fret.coerceAtLeast(0).toString())
 
@@ -131,10 +132,17 @@ object TabStaff {
     private fun write(lines: List<String>, cursor: StaffCursor, value: String): StaffEdit {
         if (lines.isEmpty()) return StaffEdit(lines, StaffCursor(0, 0))
         var current = lines
-        val at = clamp(current, cursor)
+        var at = clamp(current, cursor)
         // the cursor is on a bar (or there's no room): make a column for the note
         if (current[at.line].getOrNull(at.column).let { it == null || it == BAR }) {
             current = insert(current, at, FILLER).lines
+        }
+        val isFret = value.first().isDigit()
+        // over a digit, it may be one half of a two-digit fret that's being changed
+        val overEmpty = current[at.line][at.column] == FILLER
+        if (isFret && overEmpty && current[at.line].getOrNull(at.column - 1)?.isDigit() == true) {
+            current = insert(current, at, FILLER).lines
+            at = at.copy(column = at.column + 1)
         }
         var text = current[at.line]
         // writing over a two-digit fret clears its second digit
@@ -152,6 +160,10 @@ object TabStaff {
             }
         }
         text = text.replaceRange(at.column, at.column + cells, value)
-        return StaffEdit(current.toMutableList().also { it[at.line] = text }, at)
+        current = current.toMutableList().also { it[at.line] = text }
+        if (isFret && (overEmpty || cells > 1) && text.getOrNull(at.column + cells)?.isDigit() == true) {
+            current = insert(current, at.copy(column = at.column + cells), FILLER).lines
+        }
+        return StaffEdit(current, at)
     }
 }

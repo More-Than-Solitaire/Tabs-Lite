@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.data.playlist.Playlist
@@ -62,6 +63,22 @@ class SavedDataCopyTest {
             // tabs that aren't in a playlist are only a cache, so they're left behind
             assertFalse(existsWithContent("2"))
         }
+        copy.close()
+    }
+
+    @Test
+    fun everyPlaylistIsCopiedFromBeforePlaylistsHadSyncIds() = runBlocking {
+        val file = context.getDatabasePath("saved-copy-old-test.db")
+        file.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            db.execSQL("CREATE TABLE playlist (id INTEGER PRIMARY KEY NOT NULL, user_created INTEGER NOT NULL, title TEXT NOT NULL, date_created INTEGER NOT NULL, date_modified INTEGER NOT NULL, description TEXT NOT NULL)")
+            for ((id, title) in listOf(1 to "Setlist", 2 to "Campfire")) db.execSQL("INSERT INTO playlist VALUES ($id, 1, '$title', 0, 0, '')")
+        }
+
+        val copy = build(Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java))
+        copy.copySavedData(file)
+
+        assertEquals(setOf("Setlist", "Campfire"), copy.dataAccess().getPlaylists().map { it.title }.toSet())
         copy.close()
     }
 

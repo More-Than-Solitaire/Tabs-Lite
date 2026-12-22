@@ -72,6 +72,30 @@ class TabStaffTest {
     }
 
     @Test
+    fun aFretBesideAnotherIsKeptApart() {
+        val five = TabStaff.writeFret(staff, StaffCursor(0, 3), 5).lines
+        val after = TabStaff.writeFret(five, StaffCursor(0, 4), 7)
+        assertEquals("e|-5-7--0-----|", after.lines[0])
+        assertEquals(StaffCursor(0, 5), after.cursor)
+        assertEquals(1, after.lines.map { it.length }.distinct().size)
+
+        val before = TabStaff.writeFret(five, StaffCursor(0, 2), 7)
+        assertEquals("e|7-5---0-----|", before.lines[0])
+        assertEquals(StaffCursor(0, 2), before.cursor)
+
+        // the second digit of a two-digit fret can still be changed
+        val twelve = TabStaff.writeFret(staff, StaffCursor(1, 2), 12).lines
+        assertEquals("B|13-1---1---|", TabStaff.writeFret(twelve, StaffCursor(1, 3), 3).lines[1])
+    }
+
+    @Test
+    fun aTwoDigitFretIsKeptApartFromTheNext() {
+        val one = TabStaff.writeFret(staff, StaffCursor(1, 3), 1)
+        assertEquals("B|-1-1---1---|", one.lines[1])
+        assertEquals("B|-12-1---1---|", TabStaff.writeFret(one.lines, one.cursor, 12).lines[1])
+    }
+
+    @Test
     fun insertingAndDeletingAColumnKeepsTheStaffAligned() {
         val inserted = TabStaff.insertColumn(staff, StaffCursor(1, 2)).lines
         assertEquals(listOf("e|------0-----|", "B|----1---1---|", "G|---2-----2--|"), inserted)

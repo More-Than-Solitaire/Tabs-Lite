@@ -49,6 +49,16 @@ class ProStatusListenTest {
     }
 
     @Test
+    fun aRefusedListenStopsRetryingThoughTheCacheAnswers() = app.scenario {
+        accountServer.entitlementListenFails = true
+        accountServer.entitlementCached = true
+        accountServer.signInAs("player")
+        settleFor(30 * 60_000)
+
+        assertEquals("the first and 5 retries", 6, accountServer.entitlementListens)
+    }
+
+    @Test
     fun aWorkingListenIsntRestartedOnReturningToTheApp() = app.scenario {
         signInWithPro("player")
         val listens = accountServer.entitlementListens

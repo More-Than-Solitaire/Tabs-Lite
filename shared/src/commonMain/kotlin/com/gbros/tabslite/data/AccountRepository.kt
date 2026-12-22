@@ -246,12 +246,12 @@ class AccountRepository(
                 var failures = 0
                 while (true) {
                     var failed = false
+                    val startedAt = clock.now()
                     entitlements.observe(uid)
                         .takeWhile { update -> (update !is EntitlementSource.Update.Failed).also { if (!it) failed = true } }
                         .collect { update ->
                             if (entitlementUid.value != uid) return@collect
                             update as EntitlementSource.Update.Loaded
-                            failures = 0
                             entitlementListenFailed.value = false
                             _entitlement.value = update.fields?.let(Entitlement::fromDocument)
                             recheckPro()
@@ -261,6 +261,8 @@ class AccountRepository(
                     // the last entitlement seen (or none) stands meanwhile
                     entitlementLoaded.value = true
                     entitlementListenFailed.value = true
+                    // an update alone doesn't mean the server answered: a listen it refuses first gives the cached entitlement
+                    if (clock.now() - startedAt >= ENTITLEMENT_LISTEN_WORKED) failures = 0
                     if (failures >= ENTITLEMENT_RETRIES) return@collectLatest // until onAppForeground
                     delay(ENTITLEMENT_RETRY_DELAY * (1 shl failures))
                     failures++
@@ -614,5 +616,8 @@ class AccountRepository(
         private const val ENTITLEMENT_RETRIES = 5
         /** The wait before restarting a failed entitlement listen, doubled after each failure */
         private val ENTITLEMENT_RETRY_DELAY = 5.seconds
+
+        /** How long an entitlement listen has to last to count as having worked, so its failure starts the retries over */
+        private val ENTITLEMENT_LISTEN_WORKED = 1.minutes
     }
 }
