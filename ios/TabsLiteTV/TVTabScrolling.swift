@@ -25,6 +25,8 @@ final class TVTabScroller: NSObject {
             observation = newValue?.observe(\.contentOffset) { [weak self] _, _ in
                 MainActor.assumeIsolated { self?.report() }
             }
+            // the blocks may be laid out before the scroll view is found
+            report()
         }
     }
 
