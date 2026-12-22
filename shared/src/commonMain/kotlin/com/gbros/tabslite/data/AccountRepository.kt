@@ -218,6 +218,9 @@ class AccountRepository(
                 }
                 _currentUser.value = user
                 _signedInUid.value = user?.uid
+                // here rather than from [signedInUid], which is null until the session is restored: a crash from the
+                // last run is only sent now, with the account Sentry kept from then
+                ErrorReports.setAccount(user?.uid)
                 // the account screen only asks for a sign-in link's address while signed out
                 if (user != null) {
                     dismissPendingEmailLink()
@@ -266,7 +269,7 @@ class AccountRepository(
             }
         }
 
-        // tag Sentry reports with whether someone is signed in and has Pro, never who they are
+        // unlike the account, these are on every report
         scope.launch {
             combine(signedInUid, isPlus) { uid, plus -> (uid != null) to plus }
                 .distinctUntilChanged()

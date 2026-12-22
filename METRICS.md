@@ -10,7 +10,7 @@ In Sentry, open Explore → Metrics, or use the Sentry MCP `search_metrics` tool
 
 - `count(value)`: the number of samples (for counts, the number of times it happened)
 - `avg(value)`, `p50(value)`, `sum(value)`: for distributions
-- `count_unique(user.id)`: distinct installs. Only Android sets `user.id` (Sentry's anonymous installation ID); the website doesn't, so for cross-platform numbers use `app.active` below.
+- `count_unique(user.id)`: distinct installs. Only Android sends `user.id` with metrics (Sentry's anonymous installation ID, never the account's ID, which is only on errors and logs); iOS and the website don't, so for cross-platform numbers use `app.active` below.
 
 Android also adds `screen.class`, `orientation` and window size to every sample, and the tab display metrics add the zoom and autoscroll values.
 

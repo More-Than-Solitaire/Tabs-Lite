@@ -11,7 +11,7 @@ import { FAVORITES_ID, getPlaylist } from './model/playlists';
 import { getLibrary } from './store/library';
 import { interceptLinks, navigate, replaceUrl, useShownLocation } from './router';
 import { isApplePlatform, searchShortcut, TYPING_SELECTOR } from './model/shortcuts';
-import { initSentry, setReportTags } from './sentry';
+import { initSentry, setReportAccount, setReportTags } from './sentry';
 import { startUsageMetrics } from './usage';
 import { registerServiceWorker } from './serviceWorker';
 import { startInstallPrompt } from './store/install';
@@ -40,6 +40,7 @@ import { InstallOffer } from './views/components/InstallOffer';
 import { ErrorBoundary } from './views/components/ErrorBoundary';
 import { OfflineBanner } from './views/components/OfflineBanner';
 import { ListPagePlaceholder, SearchPagePlaceholder, SongPagePlaceholder } from './views/components/Placeholders';
+import { Feedback, FeedbackButton } from './views/components/Feedback';
 import { Icon } from './views/components/Icon';
 import { PhoneHeader, PhoneNav } from './views/components/PhoneNav';
 import { Snackbar } from './views/components/Snackbar';
@@ -219,6 +220,7 @@ function Footer() {
         <a href="/Privacy">Privacy policy</a>
         <a href="/dmca">Copyright</a>
         <a href={PLAY_STORE_URL}>Android app</a>
+        <FeedbackButton class="link-button" />
       </nav>
     </footer>
   );
@@ -269,6 +271,7 @@ function Root() {
       </main>
       <Footer />
       {phone && <PhoneNav path={url.pathname} layout={phone} />}
+      <Feedback />
       <Snackbar />
       <p class="visually-hidden" aria-live="polite">
         {announcement}
@@ -284,7 +287,10 @@ if (TV_CAST_PATH.test(location.pathname)) {
   void import('./views/TvCastPage').then(({ renderTvCastPage }) => renderTvCastPage(document.getElementById('root')!));
 } else {
   // whether someone is signed in and has Pro, never who they are
-  subscribeAccount((account) => setReportTags({ signed_in: String(account.user != null), pro: String(account.isPlus) }));
+  subscribeAccount((account) => {
+    setReportAccount(account.user?.uid ?? null);
+    setReportTags({ signed_in: String(account.user != null), pro: String(account.isPlus) });
+  });
   // casting is Pro, so only Pro accounts load Google's Cast SDK
   subscribeAccount((account) => account.isPlus && startCast());
   applyTheme();

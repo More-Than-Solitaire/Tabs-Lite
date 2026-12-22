@@ -52,13 +52,14 @@ import { parseTabContent } from '../model/tabContent';
 import { DEFAULT_FONT_SIZE, loadTabSettings, saveTabSettings, usePreferences, type Preferences, type SortBy, type TabSettings } from '../store/settings';
 import { autoscrollStep } from '../model/autoscroll';
 import { chordChoice, FIRESTORE_IDS, isStringInstrument } from '../model/chordInstruments';
-import { sendToTv } from '../data/cast';
+import { sendToTv, type CastState } from '../data/cast';
 import { tvAutoscrollSpeed } from '../model/cast';
 import { canOfferCast, CastButton, CastProblemMessage } from './components/Cast';
-import { useCastScrollSync, useTabCast } from './components/useTabCast';
+import { useCastScrollSync, useTabCast, type CastProblem } from './components/useTabCast';
 import { ChordDialog } from './components/ChordDialog';
 import { ChordInstrumentPicker } from './components/ChordInstrumentPicker';
 import { ChordStrip } from './components/ChordStrip';
+import { openFeedback } from './components/Feedback';
 import { TabContentBlocks } from './components/TabContentBlocks';
 import { pinchedSize } from '../model/tabGestures';
 import { chordRailWidth, defaultFontSize, isLandscape, isTablet, TAB_LINE_HEIGHT } from '../model/tabLayout';
@@ -358,7 +359,7 @@ function TabView({
   // after the content, so a tab is rated once it's been seen; private tabs can't be rated
   const myRating = useMyRating(tab, rating, setRating);
   const ratingControl = !isPrivate(tab) && <TabRating summary={rating} mine={myRating} />;
-  const actions = useTabActions({ tab, uid, transpose, snackbar: phone !== null, onTabChange });
+  const actions = useTabActions({ tab, uid, transpose, snackbar: phone !== null, feedbackTags: castFeedbackTags(cast, castProblem), onTabChange });
 
   const chordStrip = {
     chords: parsed.chords,
@@ -646,6 +647,7 @@ function useTabActions({
   uid,
   transpose,
   snackbar,
+  feedbackTags,
   onTabChange,
 }: {
   tab: Tab;
@@ -654,6 +656,8 @@ function useTabActions({
   transpose: number;
   /** Whether to say how it went in a snackbar, rather than in `message` and `error` */
   snackbar: boolean;
+  /** What feedback about the tab says besides its ID */
+  feedbackTags: Record<string, string | undefined>;
   onTabChange: (tab: Tab | null) => void;
 }) {
   const library = useLibrary();
@@ -737,10 +741,17 @@ function useTabActions({
     statusBusy,
     /** Where other readers fix the tab or write their own version, or null where they can't */
     contribute: tab.songId && !editable && !privateTab ? { fix: suggestFixUrl(tab.songId, tab.id), version: createTabUrl(tab.songId, tab.id) } : null,
+    sendFeedback: () => openFeedback({ tabId: tab.id, tags: feedbackTags }),
     message: shareMessage,
     error: statusError,
     dialogs,
   };
+}
+
+/** What feedback says about casting, with the app's names; nothing while not casting. The session's ID is on every report. */
+function castFeedbackTags(cast: CastState, problem: CastProblem | null): Record<string, string | undefined> {
+  if (cast.status.kind !== 'connecting' && cast.status.kind !== 'connected') return {};
+  return { cast_state: cast.status.kind, cast_tv_tab_id: cast.tv?.tabId ?? undefined, cast_problem: problem ?? undefined };
 }
 
 /** What a tab's page or menu offers to do with it (`useTabActions`) */
@@ -796,6 +807,9 @@ function TabActions({ tab, actions }: { tab: Tab; actions: TabActionsState }) {
           </a>
         </>
       )}
+      <button type="button" onClick={actions.sendFeedback}>
+        Send feedback
+      </button>
       {actions.message && <span class="status">{actions.message}</span>}
       {actions.error && <span class="status error">{actions.error}</span>}
     </div>

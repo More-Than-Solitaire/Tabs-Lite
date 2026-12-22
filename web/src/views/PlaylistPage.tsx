@@ -9,6 +9,7 @@ import { updateLibrary, useLibrary } from '../store/library';
 import { usePreferences, type SortBy } from '../store/settings';
 import { occurrenceKeys } from '../model/reorder';
 import { ActionRow } from './components/ActionRow';
+import { FeedbackButton, openFeedback } from './components/Feedback';
 import { Icon } from './components/Icon';
 import { LibraryBanner, useLocalOnlyGuard } from './components/LocalOnly';
 import { Modal } from './components/Modal';
@@ -129,6 +130,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
               <button type="button" onClick={() => setDialog('delete')}>
                 Delete
               </button>
+              <FeedbackButton />
             </>
           )}
         </div>
@@ -176,6 +178,15 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             </ActionRow>
             <ActionRow icon="delete" danger onClick={() => setDialog('delete')}>
               Delete playlist
+            </ActionRow>
+            <ActionRow
+              icon="feedback"
+              onClick={() => {
+                closeDialog();
+                openFeedback();
+              }}
+            >
+              Send feedback
             </ActionRow>
           </div>
         </Modal>

@@ -5,6 +5,7 @@ import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.firestore.FirebaseFirestoreException
 import io.sentry.Sentry
 import io.sentry.SentryLevel
+import io.sentry.protocol.User
 
 /**
  * Sends [com.gbros.tabslite.utilities.ErrorReports] and
@@ -24,6 +25,11 @@ object SentryErrorReporter : ErrorReporter {
 
     override fun removeTag(key: String) {
         Sentry.configureScope { scope -> scope.removeTag(key) }
+    }
+
+    override fun setUser(accountId: String?) {
+        // the ID alone; [SentryAccount] takes it off what isn't an error or a log
+        Sentry.setUser(accountId?.let { id -> User().apply { this.id = id } })
     }
 
     override fun captureWarning(message: String, tags: Map<String, String>, fingerprint: List<String>) {
