@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scrubBreadcrumb, scrubEvent, scrubUrl } from './scrub';
+import { scrubAccountIds, scrubBreadcrumb, scrubEvent, scrubMetric, scrubSpan, scrubUrl } from './scrub';
 
 describe('scrubUrl', () => {
   it('drops the query string', () => {
@@ -44,5 +44,41 @@ describe('scrubEvent', () => {
 describe('scrubBreadcrumb', () => {
   it('cleans the urls in its data', () => {
     expect(scrubBreadcrumb({ data: { to: '/playlist/a?invite=s' } }).data).toEqual({ to: '/playlist/a' });
+  });
+});
+
+describe('scrubSpan', () => {
+  it('drops query strings, fragments and the user', () => {
+    const span = scrubSpan({
+      name: 'GET https://api.example.com/x?token=t',
+      attributes: { 'url.full': 'https://tabslite.com/tab/1?invite=s', 'url.query': 'invite=s', 'user.id': 'uid', 'http.request.method': 'GET' },
+    });
+    expect(span).toEqual({ name: 'GET https://api.example.com/x', attributes: { 'url.full': 'https://tabslite.com/tab/1', 'http.request.method': 'GET' } });
+  });
+});
+
+describe('scrubMetric', () => {
+  it('drops the user only', () => {
+    expect(scrubMetric({ attributes: { 'user.id': 'uid', 'user.email': 'a@example.com', signed_in: true } }).attributes).toEqual({ signed_in: true });
+    expect(scrubMetric({})).toEqual({});
+  });
+});
+
+// the app's ErrorReportsTest has the same cases
+describe('scrubAccountIds', () => {
+  const uid = 'aB3dE5fG7hI9jK1lM3nO5pQ7rS9t';
+
+  it('drops the IDs in Firestore paths', () => {
+    expect(scrubAccountIds(`Write failed at entitlements/${uid}: PERMISSION_DENIED`, [])).toBe('Write failed at entitlements/[account]: PERMISSION_DENIED');
+    expect(scrubAccountIds(`Write failed at tabs/t1/edits/${uid}`, [])).toBe('Write failed at tabs/t1/edits/[account]');
+    expect(scrubAccountIds(`Listen for Query(notes/${uid}/tabs/t1) failed`, [])).toBe('Listen for Query(notes/[account]/tabs/t1) failed');
+  });
+
+  it("drops a known account's ID anywhere", () => {
+    expect(scrubAccountIds(`Listen for Query(playlists where ownerUid==${uid}) failed`, [uid])).toBe('Listen for Query(playlists where ownerUid==[account]) failed');
+  });
+
+  it('keeps tab and playlist IDs', () => {
+    expect(scrubAccountIds("Couldn't load tabs/t1 or playlists/p1", [uid])).toBe("Couldn't load tabs/t1 or playlists/p1");
   });
 });

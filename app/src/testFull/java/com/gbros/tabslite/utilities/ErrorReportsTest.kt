@@ -88,6 +88,21 @@ class ErrorReportsTest {
         assertEquals("Couldn't load tab 12345", ErrorReports.scrub("Couldn't load tab 12345"))
     }
 
+    /** The website's scrub.test.ts has the same cases */
+    @Test
+    fun accountIdsAreScrubbedFromFirestorePathsAndQueries() {
+        val uid = "aB3dE5fG7hI9jK1lM3nO5pQ7rS9t"
+        assertEquals("Write failed at entitlements/[account]: PERMISSION_DENIED", ErrorReports.scrub("Write failed at entitlements/$uid: PERMISSION_DENIED"))
+        assertEquals("Write failed at tabs/t1/edits/[account]", ErrorReports.scrub("Write failed at tabs/t1/edits/$uid"))
+        assertEquals("Listen for Query(notes/[account]/tabs/t1) failed", ErrorReports.scrub("Listen for Query(notes/$uid/tabs/t1) failed"))
+        assertEquals("Couldn't load tabs/t1 or playlists/p1", ErrorReports.scrub("Couldn't load tabs/t1 or playlists/p1"))
+
+        // a query doesn't say what's an ID, but the accounts signed in here are known, also after signing out
+        ErrorReports.setAccount(uid)
+        ErrorReports.setAccount(null)
+        assertEquals("Listen for Query(playlists where ownerUid==[account]) failed", ErrorReports.scrub("Listen for Query(playlists where ownerUid==$uid) failed"))
+    }
+
     @Test
     fun nullTagsAreLeftOut() {
         assertEquals(mapOf("tab_id" to "7"), ErrorReports.tags("tab_id" to 7, "entry_id" to null))

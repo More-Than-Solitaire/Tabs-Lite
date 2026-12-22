@@ -60,13 +60,18 @@ object SentryDiagnostics {
                     ?.apply { body = ErrorReports.scrub(body) }
             }
 
+            // the account goes with errors and logs only: usage statistics, timings and feedback don't say whose they are
+            options.metrics.setBeforeSend { metric, _ -> SentryAccount.removeFrom(metric, options.distinctId) }
+            options.setBeforeSendTransaction { transaction, _ -> SentryAccount.removeFrom(transaction, options.distinctId) }
+            options.setBeforeSendFeedback { feedback, _ -> SentryAccount.removeFrom(feedback, options.distinctId) }
+
             options.setBeforeSend { event, _ ->
                 // native crashes reach this too, when they're sent on the next start
                 if (InjectedCode.isInjected(event)) return@setBeforeSend null
                 // offline and cancelled work isn't a bug (crashes are always kept)
                 val error = event.throwable
                 if (!event.isCrashed && error != null && ErrorReports.isExpected(error)) return@setBeforeSend null
-                // network errors can quote the search URL they failed on
+                // network errors can quote the search URL they failed on, and Firestore's the path with an account ID
                 event.exceptions?.forEach { exception -> exception.value = exception.value?.let(ErrorReports::scrub) }
                 event.message?.let { message -> message.formatted = message.formatted?.let(ErrorReports::scrub) }
                 event
