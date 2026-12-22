@@ -8,10 +8,13 @@ import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Finger
 import com.gbros.tabslite.data.chord.Instrument
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
@@ -19,6 +22,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** The database on the bundled SQLite that the iOS and tvOS apps use; Android's tests run on another */
+@OptIn(ExperimentalCoroutinesApi::class)
 class AppleDatabaseTest {
     /** An empty database in memory */
     private val database = Room.inMemoryDatabaseBuilder<AppDatabase>()
@@ -51,5 +55,18 @@ class AppleDatabaseTest {
         delay(200)
         dataAccess.insertAll(shapes)
         assertEquals(shapes, withTimeout(10_000) { shown.await() }.sortedBy { it.chordId })
+    }
+
+    @Test
+    fun watchingOtherChordsReplacesWatchingNone() = runBlocking(Dispatchers.Default) {
+        val dataAccess = database.dataAccess()
+        dataAccess.insertAll(listOf(shape("A")))
+        val names = MutableStateFlow(emptyList<String>())
+        val shown = async {
+            names.flatMapLatest { dataAccess.observeFirstChordVariations(it, Instrument.Guitar, shape("A").tuning) }.first { it.size == 1 }
+        }
+        delay(200)
+        names.value = listOf("A")
+        assertEquals(listOf("A"), withTimeout(10_000) { shown.await() }.map { it.chordId })
     }
 }
