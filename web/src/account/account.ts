@@ -158,6 +158,7 @@ export async function refreshEntitlement(): Promise<void> {
     entitlementFailed = false;
     saveEntitlement(entitlement && { uid, ...entitlement });
     setState({ entitlement, isPlus: isCurrent(entitlement), plusKnown: true });
+    watchExpiry(entitlement);
   } catch (e) {
     console.warn("Couldn't load the Pro entitlement", e);
     if (state.user?.uid !== uid) return;
@@ -165,7 +166,20 @@ export async function refreshEntitlement(): Promise<void> {
     // until `plusKnown`, the state may still be another account's
     const entitlement = savedEntitlement(uid) ?? (state.plusKnown ? state.entitlement : null);
     setState({ entitlement, isPlus: isCurrent(entitlement), plusKnown: true });
+    watchExpiry(entitlement);
   }
+}
+
+/** The longest a timer is set for: a longer one than about 24 days would go off at once */
+const MAX_TIMER_MS = 24 * 60 * 60 * 1000;
+let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Turns Pro off when `entitlement` runs out while the page is open, unless it turns out to have been renewed. */
+function watchExpiry(entitlement: Entitlement | null) {
+  clearTimeout(expiryTimer);
+  if (!isCurrent(entitlement) || !entitlement?.expiresAt) return;
+  const left = entitlement.expiresAt.getTime() - Date.now();
+  expiryTimer = setTimeout(() => (left > MAX_TIMER_MS ? watchExpiry(entitlement) : void refreshEntitlement()), Math.min(left, MAX_TIMER_MS));
 }
 
 function saveEntitlement(entitlement: (Entitlement & { uid: string }) | null) {

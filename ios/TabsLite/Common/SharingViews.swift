@@ -273,9 +273,9 @@ struct TabShareSheet: View {
                         Label(L.message(message), systemImage: "exclamationmark.triangle").foregroundStyle(.red)
                     }
                 }
-                if state.isAuthor {
+                if state.showsPeople {
                     PeopleWithAccessSection(people: state.people, removing: state.removing, error: state.peopleError, onRetry: { viewModel.loadPeople() }) { viewModel.removePerson(uid: $0) }
-                } else {
+                } else if !state.isAuthor {
                     Section {
                         Text(L.s("description_leave_shared_tab"))
                         Button(L.s("action_leave_shared_tab"), role: .destructive) { viewModel.leave() }
@@ -291,8 +291,8 @@ struct TabShareSheet: View {
                 }
             }
         }
-        .onChange(of: state.isAuthor, initial: true) { _, isAuthor in
-            if isAuthor { viewModel.loadPeople() }
+        .onChange(of: state.showsPeople, initial: true) { _, showsPeople in
+            if showsPeople { viewModel.loadPeople() }
         }
         .onChange(of: state.hasLeft) { _, hasLeft in
             if hasLeft { onLeft() }

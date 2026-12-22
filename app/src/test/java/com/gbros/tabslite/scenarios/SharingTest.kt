@@ -150,6 +150,37 @@ class SharingTest {
     }
 
     @Test
+    fun sharingStopsShowingWhenProEndsAndComesBackWithIt() = app.scenario {
+        signInWithPro("alice")
+        val privateTab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
+        val (withPeople, invite) = alicesInviteToAPlaylist(privateTab)
+        signIn("bob")
+        join(invite)
+        signIn("alice")
+        newHome().createPlaylist("Campfire")
+        val withLink = newHome().state.shown().playlists.single { it.title == "Campfire" }
+        settle()
+        newPlaylistScreen(withLink.playlistId).apply { state.shown() }.share()
+        settle()
+        val link = newPlaylistScreen(withLink.playlistId).state.shown().shareLink
+        assertNotNull(link)
+
+        accountServer.endPro("alice")
+        settle()
+        assertNull(newPlaylistScreen(withLink.playlistId).state.shown().shareLink)
+        assertEquals(0, newPlaylistScreen(withPeople.playlistId).state.shown().memberCount)
+        assertEquals(emptySet<String>(), newHome().state.shown().sharedPlaylistSyncIds)
+        assertEquals(emptySet<String>(), newHome().state.shown().playlistsSharedWithPeople)
+        assertFalse(newTabShareDialog(privateTab.tabId).state.shown().showsPeople)
+
+        accountServer.grantPro("alice")
+        settle()
+        assertEquals(link, newPlaylistScreen(withLink.playlistId).state.shown().shareLink)
+        assertEquals(1, newPlaylistScreen(withPeople.playlistId).state.shown().memberCount)
+        assertTrue(newTabShareDialog(privateTab.tabId).state.shown().showsPeople)
+    }
+
+    @Test
     fun aPrivateTabAddedToASharedPlaylistLaterBecomesReadable() = app.scenario {
         signInWithPro("alice")
         val first = backend.addPrivateTab(songName = "Secret Song", author = "alice")

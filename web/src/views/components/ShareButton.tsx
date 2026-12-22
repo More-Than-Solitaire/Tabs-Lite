@@ -75,7 +75,7 @@ export function ShareButton({
         {iconOnly ? <Icon name="share" /> : label}
         {!compact && members > 0 && ' Shared'}
       </button>
-      {open && (
+      {open && account.isPlus && (
         <Modal title="Share playlist" onClose={() => setOpen(false)}>
           {link ? (
             <>
