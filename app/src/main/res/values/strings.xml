@@ -54,6 +54,7 @@
     <string name="autoscroll_mode_follow_chords" translation_description="Autoscroll option: listen through the microphone to the chords being played and scroll to keep up with them">Follow chords (beta)</string>
     <string name="autoscroll_mode_timed_description" translation_description="Accessibility description for the button that makes autoscroll scroll at a set speed">Scroll at a set speed</string>
     <string name="autoscroll_mode_follow_chords_description" translation_description="Accessibility description for the button that makes autoscroll listen to the chords being played and keep up with them">Follow the chords you play (beta)</string>
+    <string name="autoscroll_speed" translation_description="Accessibility label of the slider that sets how fast the tab scrolls">Autoscroll speed</string>
     <string name="advanced_settings_title" translation_description="Title of the screen with settings most people won\x27t need to change, and of the button in the settings dialog that opens it">Advanced settings</string>
     <string name="autoscroll_button_opacity_title" translation_description="Title of the setting that chooses how visible the autoscroll button is while autoscroll is running">Autoscroll button visibility</string>
     <string name="autoscroll_button_opacity_description" translation_description="Explanation under the autoscroll button visibility setting">How visible the autoscroll button is while autoscroll is running. Scrolling the tab by hand shows it for a moment. At 0% it\'s hidden and taps go through to the tab.</string>
@@ -86,6 +87,7 @@
     <string name="song_selection_action_clear" translation_description="Screen reader label of the button that stops picking songs from a list (to add them to a playlist)">Clear selection</string>
     <string name="song_selected" translation_description="Screen reader label of the check mark on a song the user picked from a list (to add it to a playlist)">Selected</string>
     <string name="message_songs_added_to_playlist" translation_description="Short confirmation shown after the songs the user picked from a list were added to a playlist. %1$s is the playlist's title">Added to %1$s</string>
+    <string name="message_add_to_playlist_failed" translation_description="Error shown when a song couldn't be added to a playlist, for example because the playlist was deleted. %1$s is the playlist's title">Couldn\'t add to %1$s</string>
     <string name="select_playlist_dialog_no_selection" translation_description="The playlist text shown when there's no playlist selected in the Add To Playlist dialog. This can happen when no playlists have been created yet.">Select a playlist…</string>
     <string name="song_not_selected" translation_description="Screen reader label of the empty circle in front of a song that isn't picked, while other songs in the playlist are picked">Not selected</string>
     <string name="playlist_search_label" translation_description="Label of the field on the Playlists page for searching the user's playlists by name">Search playlists</string>
@@ -156,6 +158,12 @@
     <string name="chord_option_selected" translation_description="Accessibility description of the check mark next to the selected instrument or tuning">Selected</string>
     <string name="piano_root_position" translation_description="Label under a piano chord diagram showing the chord with its root note lowest">Root position</string>
     <string name="piano_inversion" translation_description="Label under a piano chord diagram showing an inversion of the chord. %d is the inversion number (1, 2, 3)">Inversion %d</string>
+    <string name="piano_chord_description" translation_description="Accessibility description of a piano chord diagram. %1$s is the notes to play, the lowest first, e.g. C, E, G">Keys: %1$s</string>
+    <string name="chord_shape_number" translation_description="Accessibility description of the dots under a chord's diagrams, which show which of the ways to play the chord is on screen">Shape %1$d of %2$d</string>
+    <string name="chord_string_muted" translation_description="Part of the accessibility description of a chord diagram: this string of the instrument isn't played. %1$d is the string's number, 1 being the highest">String %1$d not played</string>
+    <string name="chord_string_open" translation_description="Part of the accessibility description of a chord diagram: this string is played without holding it down. %1$d is the string's number, 1 being the highest">String %1$d open</string>
+    <string name="chord_string_fret" translation_description="Part of the accessibility description of a chord diagram: the fret to hold this string down at. %1$d is the string's number, 1 being the highest">String %1$d, fret %2$d</string>
+    <string name="chord_string_fret_finger" translation_description="Part of the accessibility description of a chord diagram: the fret to hold this string down at, and the number of the finger to use (1 is the index finger, 4 the little finger, 5 the thumb). %1$d is the string's number, 1 being the highest">String %1$d, fret %2$d, finger %3$d</string>
 
     <string name="capo_zero" translation_description="The capo text used when the capo is not used">None</string>
     <string name="capo_11" translation_description="The capo text used when the capo is 11">%sth Fret</string>

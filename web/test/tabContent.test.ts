@@ -179,4 +179,20 @@ describe('linkify', () => {
       { kind: 'text', text: ' now' },
     ]);
   });
+
+  it('ends a link before the punctuation around it', () => {
+    const links = (text: string) => linkify(text).filter((part) => part.kind === 'link').map((part) => part.text);
+    expect(links('Watch https://example.com/a.')).toEqual(['https://example.com/a']);
+    expect(links('Lesson (www.example.com/a), then play')).toEqual(['www.example.com/a']);
+    expect(links('[https://example.com/a]!')).toEqual(['https://example.com/a']);
+    expect(linkify('Watch www.example.com/a.').at(-1)).toEqual({ kind: 'text', text: '.' });
+  });
+
+  it('keeps punctuation and brackets of its own', () => {
+    const links = (text: string) => linkify(text).filter((part) => part.kind === 'link').map((part) => part.text);
+    const wiki = 'https://en.wikipedia.org/wiki/Creep_(song)';
+    expect(links(`See ${wiki}`)).toEqual([wiki]);
+    expect(links(`(see ${wiki}).`)).toEqual([wiki]);
+    expect(links('https://example.com/watch?v=a.b&t=1')).toEqual(['https://example.com/watch?v=a.b&t=1']);
+  });
 });

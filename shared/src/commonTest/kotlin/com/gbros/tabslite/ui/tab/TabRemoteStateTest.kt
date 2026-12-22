@@ -67,4 +67,12 @@ class TabRemoteStateTest {
         assertNull(scrollDeltaToPosition(9.5f, shown, atPx = 0, firstBlockItemIndex = 1))
         assertEquals(10, itemIndexForPosition(9.5f, firstBlockItemIndex = 1))
     }
+
+    @Test
+    fun aTvThatCountsTo11IsShownAsThisPhoneCounts() {
+        assertEquals(-1, tvTranspose(11, here = -1))
+        assertEquals(3, tvTranspose(3, here = 0))
+        // another tab than this phone's
+        assertEquals(11, tvTranspose(11, here = null))
+    }
 }

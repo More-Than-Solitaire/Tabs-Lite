@@ -1,5 +1,9 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,7 +54,7 @@ private val KEY_OUTLINE_COLOR = Color(0xFF424242)
 
 /**
  * A piano keyboard from C, of at least two octaves, with [voicing]'s keys (and a slash chord's bass key in another color)
- * highlighted and, if [showNoteNames], labelled; scaled to fit and centred.
+ * highlighted and, if [showNoteNames], labelled; scaled to fit and centred. Screen readers get the notes to play.
  */
 @Composable
 fun PianoKeyboard(
@@ -65,8 +69,12 @@ fun PianoKeyboard(
     val bassColor = MaterialTheme.colorScheme.tertiary
     val bassLabelColor = MaterialTheme.colorScheme.onTertiary
     val textMeasurer = rememberTextMeasurer()
+    val description = stringResource(
+        R.string.piano_chord_description,
+        voicing.allKeys.joinToString { notation.display(PianoChord.noteName(it, useFlats)) },
+    )
 
-    Canvas(modifier = modifier) {
+    Canvas(modifier = modifier.semantics { contentDescription = description }) {
         val allKeys = voicing.allKeys
         val octaves = max(2, (allKeys.maxOrNull() ?: 0) / 12 + 1)
         val whiteKeyCount = octaves * 7

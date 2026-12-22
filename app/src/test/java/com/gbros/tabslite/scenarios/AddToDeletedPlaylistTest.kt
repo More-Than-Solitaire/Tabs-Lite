@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -35,6 +36,7 @@ class AddToDeletedPlaylistTest {
         tabScreen.addToPlaylist(gig)
         settle()
 
+        assertEquals(Message.AddToPlaylistFailed to listOf("Gig"), tabScreen.state.shown().userMessage?.let { it.message to it.formatArgs })
         assertEquals(emptyList<String>(), newHome().state.shown().playlists.map { it.title })
         assertEquals(emptyList<String>(), songsIn(gig.playlistId))
 

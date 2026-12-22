@@ -98,6 +98,27 @@ class TabContentTest {
         assertEquals("out of sight$nbsp$nbsp", block.text)
         assertEquals(listOf(7, 12, 13), block.chords.map { it.start })
     }
+
+    /** The text and URL of each link in [content] */
+    private fun links(content: String): List<Pair<String, String>> {
+        val block = TabContent(content).contentBlocks.single().content
+        return block.links.map { block.text.substring(it.start, it.end) to it.url }
+    }
+
+    @Test
+    fun aLinkEndsBeforeThePunctuationAroundIt() {
+        assertEquals(listOf("https://example.com/a" to "https://example.com/a"), links("Watch https://example.com/a."))
+        assertEquals(listOf("www.example.com/a" to "https://www.example.com/a"), links("Lesson (www.example.com/a), then play"))
+        assertEquals(listOf("https://example.com/a" to "https://example.com/a"), links("[https://example.com/a]!"))
+    }
+
+    @Test
+    fun aLinkKeepsPunctuationAndBracketsOfItsOwn() {
+        val wiki = "https://en.wikipedia.org/wiki/Creep_(song)"
+        assertEquals(listOf(wiki to wiki), links("See $wiki"))
+        assertEquals(listOf(wiki to wiki), links("(see $wiki)."))
+        assertEquals(listOf("https://example.com/watch?v=a.b&t=1" to "https://example.com/watch?v=a.b&t=1"), links("https://example.com/watch?v=a.b&t=1"))
+    }
 }
 
 /** Tests of [TabContent.transpose] */

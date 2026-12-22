@@ -1,5 +1,9 @@
 package com.gbros.tabslite.ui.tab
 
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.map
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -44,6 +48,13 @@ private const val MANUAL_SCROLL_SETTLE_MS = 700L
 /** How long to wait for the chord being played to be laid out before giving up on this move */
 private const val POSITION_TIMEOUT_MS = 500L
 
+/** The pixels of [scrollState] each of these pages (true for down) from a cast remote's buttons scrolls by */
+internal fun Flow<Boolean>.toScrolls(scrollState: LazyListState): Flow<Float> = map { forward ->
+    val layout = scrollState.layoutInfo
+    val page = (layout.viewportEndOffset - layout.viewportStartOffset) * PAGE_FRACTION
+    if (forward) page else -page
+}
+
 /** How much of the screen a page from a remote's buttons moves, as the TV's paging does */
 private const val PAGE_FRACTION = 0.45f
 
@@ -59,8 +70,8 @@ class FollowedChordPosition {
 /**
  * While [following], scrolls so [currentChord] stays on a reading line near the top; when following starts or the
  * user stops scrolling by hand, calls [onFollowPositionSet] with the index in [sequence] of the chord on that line,
- * and calls [onLastVisibleChanged] with the last chord wholly on screen (null if none) whenever it changes. Each of
- * [pages] (true for down, from a cast remote's buttons) moves a page, which it then follows from as from a scroll by hand.
+ * and calls [onLastVisibleChanged] with the last chord wholly on screen (null if none) whenever it changes. It scrolls
+ * by each of [scrolls] (pixels, from a page turner or a cast remote), then follows from there as from a scroll by hand.
  */
 @Composable
 fun FollowChordsScroll(
@@ -73,9 +84,11 @@ fun FollowChordsScroll(
     position: FollowedChordPosition,
     onFollowPositionSet: (eventIndex: Int) -> Unit,
     onLastVisibleChanged: (eventIndex: Int?) -> Unit = {},
-    pages: Flow<Boolean> = emptyFlow(),
+    scrolls: Flow<Float> = emptyFlow(),
 ) {
     var userScrolling by remember { mutableStateOf(false) }
+    // scrolling by one of scrolls
+    var stepping by remember { mutableStateOf(false) }
     val currentSequence by rememberUpdatedState(sequence)
     val currentOnFollowPositionSet by rememberUpdatedState(onFollowPositionSet)
     val currentOnLastVisibleChanged by rememberUpdatedState(onLastVisibleChanged)
@@ -155,24 +168,35 @@ fun FollowChordsScroll(
         }
     }
 
-    LaunchedEffect(following, pages) {
+    LaunchedEffect(following, scrolls) {
+        stepping = false
         if (!following) return@LaunchedEffect
-        pages.collect { forward ->
-            userScrolling = true
+        // still to scroll, so a press while the last one is moving adds to it rather than cutting it short
+        var remaining = 0f
+        scrolls.collectLatest { distance ->
+            remaining += distance
+            stepping = true
             try {
-                val layout = scrollState.layoutInfo
-                val page = (layout.viewportEndOffset - layout.viewportStartOffset) * PAGE_FRACTION
-                scrollState.animateScrollBy(if (forward) page else -page, tween(durationMillis = SCROLL_MS, easing = FastOutSlowInEasing))
+                scrollState.scroll {
+                    var scrolled = 0f
+                    animate(0f, remaining, animationSpec = tween(durationMillis = SCROLL_MS, easing = FastOutSlowInEasing)) { value, _ ->
+                        scrollBy(value - scrolled)
+                        remaining -= value - scrolled
+                        scrolled = value
+                    }
+                }
                 chordAtReadingLine()?.let(currentOnFollowPositionSet)
             } finally {
-                userScrolling = false
+                // still active when the user's finger took over the scroll, rather than another press
+                if (currentCoroutineContext().isActive) remaining = 0f
+                stepping = false
             }
         }
     }
 
-    LaunchedEffect(following, currentChord, userScrolling) {
+    LaunchedEffect(following, currentChord, userScrolling, stepping) {
         val chord = currentChord ?: return@LaunchedEffect
-        if (!following || userScrolling) return@LaunchedEffect
+        if (!following || userScrolling || stepping) return@LaunchedEffect
 
         val itemIndex = currentFirstBlockItemIndex + chord.blockIndex
         val layout = scrollState.layoutInfo

@@ -696,6 +696,16 @@ class TestTabScreen internal constructor(
     fun transposeUp() = viewModel.onTransposeUpClick()
 
     /**
+     * Tap the button that transposes down a half step
+     */
+    fun transposeDown() = viewModel.onTransposeDownClick()
+
+    /**
+     * Tap the button that transposes back to the original key
+     */
+    fun resetTranspose() = viewModel.onTransposeResetClick()
+
+    /**
      * Check or uncheck "Use flats" in the three-dot menu
      */
     fun setUseFlats(useFlats: Boolean) = viewModel.onUseFlatsToggled(useFlats, UseFlatsToggleLocation.Menu)

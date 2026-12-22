@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -70,15 +71,18 @@ fun EditTabChoiceDialog(
     )
 }
 
-/** One choice in an edit or import dialog, calling [onClick] when tapped. */
+/** How opaque Material draws a disabled control */
+private const val DISABLED_ALPHA = 0.38f
+
+/** One choice in an edit or import dialog, calling [onClick] when tapped; dimmed if it isn't [enabled]. */
 @Composable
-internal fun EditTabChoice(icon: ImageVector, title: String, description: String, onClick: () -> Unit) {
+internal fun EditTabChoice(icon: ImageVector, title: String, description: String, onClick: () -> Unit, enabled: Boolean = true) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(description) },
         leadingContent = { Icon(imageVector = icon, contentDescription = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable(enabled = enabled, onClick = onClick).alpha(if (enabled) 1f else DISABLED_ALPHA),
     )
 }
 

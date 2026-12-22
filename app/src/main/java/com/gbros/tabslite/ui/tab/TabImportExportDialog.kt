@@ -28,6 +28,8 @@ fun TabImportExportDialog(
     onExport: (TabFileFormat) -> Unit,
     onImport: (() -> Unit)?,
     onDismiss: () -> Unit,
+    /** Whether the tab has content to export yet */
+    canExport: Boolean = true,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -40,24 +42,28 @@ fun TabImportExportDialog(
                     title = stringResource(id = R.string.generic_action_export_to_pdf),
                     description = stringResource(id = R.string.description_export_pdf),
                     onClick = { onExport(TabFileFormat.Pdf) },
+                    enabled = canExport,
                 )
                 EditTabChoice(
                     icon = Icons.Default.Description,
                     title = stringResource(id = R.string.action_export_chordpro),
                     description = stringResource(id = R.string.description_export_chordpro),
                     onClick = { onExport(TabFileFormat.ChordPro) },
+                    enabled = canExport,
                 )
                 EditTabChoice(
                     icon = Icons.Default.Description,
                     title = stringResource(id = R.string.action_export_ultimate_guitar),
                     description = stringResource(id = R.string.description_export_ultimate_guitar),
                     onClick = { onExport(TabFileFormat.UltimateGuitar) },
+                    enabled = canExport,
                 )
                 EditTabChoice(
                     icon = Icons.Default.Description,
                     title = stringResource(id = R.string.action_export_plain_text),
                     description = stringResource(id = R.string.description_export_plain_text),
                     onClick = { onExport(TabFileFormat.PlainText) },
+                    enabled = canExport,
                 )
                 if (onImport != null) {
                     SectionLabel(stringResource(id = R.string.label_import))
