@@ -955,6 +955,10 @@ fun TabScreen(
     // the chord rail is at the end, and keeps clear of the system bars itself
     val railOnRight = layoutDirection == LayoutDirection.Ltr
     val blockTextMeasurer = rememberTabTextMeasurer()
+    val sideMargins = WindowInsets(
+        left = if (chordsInRail && !railOnRight) minSideMargin else leftMargin,
+        right = if (chordsInRail && railOnRight) minSideMargin else rightMargin,
+    )
     // beside the tab, at the end: the pinned chords or a chord's details
     val panelAtEnd = chordPanelOpen || chordsInRail
     Row(modifier = Modifier.fillMaxSize()) {
@@ -986,12 +990,7 @@ fun TabScreen(
                     }
                 }
             }
-            .windowInsetsPadding(
-                WindowInsets(
-                    left = if (chordsInRail && !railOnRight) minSideMargin else leftMargin,
-                    right = if (chordsInRail && railOnRight) minSideMargin else rightMargin,
-                )
-            )
+            .windowInsetsPadding(sideMargins)
     )
     {
         item {
@@ -1247,6 +1246,8 @@ fun TabScreen(
     Box(
         Modifier
             .fillMaxWidth()
+            // as wide as the pinned chords, whose color it takes once they're stuck
+            .windowInsetsPadding(sideMargins)
             .windowInsetsTopHeight(WindowInsets.statusBars)
             .background(pinnedChordsColor(pinnedChordsStuckFraction))
     )
