@@ -15,7 +15,7 @@ export function BackButton({ up }: { up: string }) {
   }
   const home = up === '/';
   return (
-    <a class="button icon-button" href={up} data-replace aria-label={home ? 'Home' : 'Back'}>
+    <a class="button icon-button" href={up} data-replace data-move="back" aria-label={home ? 'Home' : 'Back'}>
       <Icon name={home ? 'home' : 'back'} />
     </a>
   );

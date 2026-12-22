@@ -1,6 +1,6 @@
 import type { ComponentChildren, RefObject } from 'preact';
 import { typeOf } from '../model/versions';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
 import { fetchMyRating, rateTab } from '../data/ratings';
 import { fetchMyNote, saveMyNote } from '../data/notes';
@@ -60,10 +60,12 @@ import { ChordDialog } from './components/ChordDialog';
 import { ChordInstrumentPicker } from './components/ChordInstrumentPicker';
 import { ChordStrip } from './components/ChordStrip';
 import { TabContentBlocks } from './components/TabContentBlocks';
+import { pinchedSize } from '../model/tabGestures';
 import { chordRailWidth, defaultFontSize, isLandscape, isTablet, TAB_LINE_HEIGHT } from '../model/tabLayout';
 import { TabDescription } from './components/TabDescription';
 import { useTitle } from './components/useTitle';
 import { useUidChange } from './components/useUidChange';
+import { useTabGestures } from './components/useTabGestures';
 import { useWakeLock } from './components/useWakeLock';
 
 type State =
@@ -420,6 +422,29 @@ function TabView({
           count: playlist.entries.length,
         }
       : null;
+
+  const autoscrolling = together ? tvAutoscroll : scrolling;
+  /** Whether a tap paused autoscroll, so another carries on; a tab that's only being read never starts to scroll by itself */
+  const pausedByTap = useRef(false);
+  useEffect(() => {
+    if (autoscrolling) pausedByTap.current = false;
+  }, [autoscrolling]);
+  const pinch = usePinchedText(article, fontSize, (size) => updateSettings(() => ({ fontSize: size })), together ? onFontSizeChange : null);
+  useTabGestures(article, phone, {
+    ...pinch,
+    mouse: phone !== null,
+    onTap: () => {
+      if (!autoscrolling && !pausedByTap.current) return;
+      setAutoscroll(!autoscrolling);
+      pausedByTap.current = autoscrolling;
+    },
+    songs: playlistPlace && { next: playlistPlace.next !== null, previous: playlistPlace.previous !== null },
+    onSwipe: (to) => {
+      const url = playlistPlace?.[to];
+      if (url) replacePage(url, to);
+    },
+  });
+
   const dialogs = (
     <>
       {actions.dialogs}
@@ -1218,6 +1243,43 @@ function PlaylistNavigation({ place: { previous, next, name, url, number, count 
   );
 }
 
+/**
+ * What pinching the tab does (`useTabGestures`): `onSize` with the new text size in px, keeping the music under the
+ * fingers where it is, or while `onTvStep` is set, `onTvStep` with 1 or -1 for each step the TV's text grows or shrinks.
+ */
+function usePinchedText(article: RefObject<HTMLElement | null>, fontSize: number, onSize: (size: number) => void, onTvStep: ((step: number) => void) | null) {
+  const start = useRef({ size: fontSize, tvSteps: 0 });
+  /** The block of the tab between the fingers, how far down it they are (0 to 1), and where that is on the screen */
+  const anchor = useRef<{ block: Element; part: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!anchor.current?.block.isConnected) return;
+    const { block, part, y } = anchor.current;
+    const rect = block.getBoundingClientRect();
+    window.scrollBy({ top: rect.top + part * rect.height - y, behavior: 'instant' });
+  }, [fontSize]);
+  return {
+    onPinchStart: (target: Element, y: number) => {
+      start.current = { size: fontSize, tvSteps: 0 };
+      const blocks = [...(article.current?.querySelectorAll('.tab-content > .block') ?? [])];
+      const block = target.closest('.block') ?? blocks.find((b) => b.getBoundingClientRect().bottom > y);
+      const rect = block?.getBoundingClientRect();
+      anchor.current = block && rect?.height ? { block, part: (y - rect.top) / rect.height, y } : null;
+    },
+    onPinch: (ratio: number) => {
+      if (onTvStep) {
+        const steps = Math.round(Math.log(ratio) / Math.log(TV_ZOOM_STEP));
+        const step = Math.sign(steps - start.current.tvSteps);
+        start.current.tvSteps += step;
+        if (step) onTvStep(step);
+        return;
+      }
+      const size = pinchedSize(start.current.size, ratio, MIN_FONT, MAX_FONT);
+      if (size !== fontSize) onSize(size);
+    },
+    onPinchEnd: () => void (anchor.current = null),
+  };
+}
+
 /** Keyboard and Bluetooth page-turner control, following the page turner setting. */
 function usePageTurner(mode: Preferences['pageTurnerMode'], fontSize: number, article: RefObject<HTMLElement | null>, toggleAutoscroll: () => void) {
   const toggleRef = useRef(toggleAutoscroll);
@@ -1298,7 +1360,7 @@ function useTabShortcuts(actions: TabShortcutActions) {
         const url = shortcut === 'nextSong' ? a.nextSong : a.previousSong;
         if (!url) return; // left to the browser (⌘← is Back in some)
         event.preventDefault();
-        replacePage(url);
+        replacePage(url, shortcut === 'nextSong' ? 'next' : 'previous');
         return;
       }
       event.preventDefault();

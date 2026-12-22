@@ -44,7 +44,7 @@ export function PhoneTabFrame({ up, names, children }: { up: string; names: { so
 
 /**
  * The tab screen on phones: a slim bar over the tab with the song, and the controls in reach of a thumb under it (beside
- * the song on a phone's side). The rest is in sheets. The bars fade while the tab autoscrolls, until a tap on it.
+ * the song on a phone's side). The rest is in sheets. The bars fade while the tab autoscrolls, until a tap on it pauses.
  */
 export function PhoneTab({
   layout,
@@ -192,14 +192,7 @@ export function PhoneTab({
   const covers = bars.hidden ? undefined : '';
 
   return (
-    <article
-      ref={article}
-      class={bars.hidden ? 'phone-tab bars-hidden' : 'phone-tab'}
-      onClick={(e) => {
-        // a chord, a link or the bars do their own thing
-        if (!(e.target as Element).closest('button, a, input, textarea, dialog, [data-bar]')) bars.toggle();
-      }}
-    >
+    <article ref={article} class={bars.hidden ? 'phone-tab bars-hidden' : 'phone-tab'}>
       <div class="tab-top" ref={top} data-covers={covers}>
         <div class="tab-bar" data-bar {...barEvents}>
           <BackButton up={up} />
