@@ -195,10 +195,10 @@ final class TVUITests: XCTestCase {
 
     func testAnArtistsOtherSongs() {
         launch("-tab", "sample-scarborough")
-        moveFocus(to: app.buttons["Settings"], .right)
+        moveFocus(to: app.buttons["Settings"])
         remote.press(.select)
         let artist = button("Other tabs by Traditional")
-        moveFocus(to: artist, .down)
+        moveFocus(to: artist)
         remote.press(.select)
         XCTAssertTrue(button("Greensleeves").waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-artist")
@@ -206,11 +206,11 @@ final class TVUITests: XCTestCase {
 
     func testTheThemeCanBeChosen() {
         launch("-page", "settings")
-        moveFocus(to: button("Appearance"), .down)
+        moveFocus(to: button("Appearance"))
         keepScreenshot("tv-app-settings")
         remote.press(.select)
         let dark = app.buttons["Dark"]
-        moveFocus(to: dark, .down)
+        moveFocus(to: dark)
         remote.press(.select)
         XCTAssertTrue(dark.waitForNonExistence(timeout: Self.wait))
         keepScreenshot("tv-app-settings-dark")
