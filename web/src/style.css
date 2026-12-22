@@ -225,7 +225,7 @@ button[aria-pressed='true'] {
   border-radius: 0.5rem;
 }
 
-/* The links' icons only show on tablets, below */
+/* The links' icons only show on tablets and phones, below */
 .site-header .nav-icon {
   display: none;
 }
@@ -264,6 +264,71 @@ button[aria-pressed='true'] {
     width: 1.5rem;
     height: 1.5rem;
     fill: currentColor;
+  }
+}
+
+/* Phones: one row, with small icons and labels like the app's navigation bar. The logo stands for the site's name,
+   and the Search link opens a page with its search field focused, so the header doesn't need one of its own. */
+@media (max-width: 599.98px) {
+  .site-header {
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    padding: 0.25rem 0.5rem 0;
+  }
+
+  .site-name {
+    flex: none;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .site-name span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .site-header nav {
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 0;
+    min-width: 0;
+  }
+
+  .site-header nav a {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0.125rem;
+    border-radius: 0.75rem;
+    font-size: 0.6875rem;
+  }
+
+  .site-header .nav-icon {
+    display: block;
+    width: 1.375rem;
+    height: 1.375rem;
+    fill: currentColor;
+  }
+
+  .header-search {
+    display: none;
+  }
+}
+
+/* The smallest phones: six links (Pro) still fit */
+@media (max-width: 349.98px) {
+  .site-header nav a {
+    font-size: 0.5625rem;
   }
 }
 
@@ -1200,6 +1265,66 @@ button[aria-pressed='true'] {
   .toolbar .print,
   .toolbar .wide-only {
     display: none;
+  }
+}
+
+/* What doesn't fit on a phone (MoreMenu), under the row its button is in */
+.more-menu-panel {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0.5rem;
+  /* over the sticky toolbar */
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+
+.more-menu-panel .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+/* Phones: the toolbar in one row (TabPage: `isPhoneWidth`) */
+@media (max-width: 599.98px) {
+  .toolbar {
+    padding: 0.35rem 0.5rem;
+  }
+
+  .toolbar > .more-menu {
+    margin-left: auto;
+  }
+
+  /* as wide while it says Pause, so the buttons beside it stay put */
+  .toolbar .scroll-button {
+    min-width: 5.25rem;
+  }
+
+  .toolbar .value {
+    min-width: 2.75rem;
+  }
+
+  .toolbar .more-menu-panel input[type='range'] {
+    width: 9rem;
+  }
+
+  .tab-actions {
+    position: relative;
+  }
+
+  .tab-actions button {
+    padding-inline: 0.75rem;
+  }
+
+  .tab-actions .more-menu-panel {
+    right: 0;
   }
 }
 
