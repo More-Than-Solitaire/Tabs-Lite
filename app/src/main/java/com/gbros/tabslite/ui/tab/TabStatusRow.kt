@@ -33,9 +33,8 @@ import com.gbros.tabslite.ui.common.TabStatusChip
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * A Private badge (with [sharedWithCount], people besides the author), or Under review if [isOwnTab] is pending,
- * with the author's action moving it to the other (a spinner while [isChangingStatus]). Not approved, with what that
- * means, if [isOwnTab] was declined; otherwise nothing.
+ * A badge for a private tab (with [sharedWithCount], people besides the author) or an [isOwnTab] under review or declined, with the
+ * author's action moving it on (a spinner while [isChangingStatus]); nothing for any other tab.
  */
 @Composable
 fun TabStatusRow(

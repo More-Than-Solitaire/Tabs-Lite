@@ -455,6 +455,20 @@ class CastToTvTest {
     }
 
     @Test
+    fun aPauseRightAfterAPlayFromThePhonePausesTheTv() = app.scenario {
+        val onTv = newTabScreen(backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId, from = TabSource.REMOTE)
+        onTv.state.shown()
+
+        // both arrive before the TV's screen has shown either
+        onTv.phoneSends(CastCommand.Autoscroll(running = true))
+        onTv.phoneSends(CastCommand.Autoscroll(running = false))
+        assertTrue(onTv.state.shown().autoscroll.paused)
+        onTv.phoneSends(CastCommand.Autoscroll(running = true))
+        onTv.phoneSends(CastCommand.Autoscroll(running = true))
+        assertFalse(onTv.state.shown().autoscroll.paused)
+    }
+
+    @Test
     fun aPhoneDoesntChangeTheKeyInTheTvsFavorites() = app.scenario {
         val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
         newTabScreen(tabId).apply {

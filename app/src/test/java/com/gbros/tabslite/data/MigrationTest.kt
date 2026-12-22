@@ -235,11 +235,11 @@ class MigrationTest {
 
         val dataAccess = open().dataAccess()
 
+        // nor 'sent-first', which the account never accepted
         assertEquals(
             listOf(SyncState("confirmed", "h1", "c1"), SyncState("sent-after-h0", "h0", "c0")),
             dataAccess.getSyncStates().sortedBy { it.syncId },
         )
-        assertNull(dataAccess.getSyncState("sent-first"))
     }
 
     @Test

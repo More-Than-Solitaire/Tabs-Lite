@@ -123,9 +123,8 @@ data class Preference(
         const val SAVED_APPLE_TVS: String = "SAVED_APPLE_TVS"
 
         /**
-         * Forgotten when a backup is restored onto a device: a new device makes up its own client ID,
-         * and the sign-in email shouldn't outlive the sign-in it was for. A chord following calibration
-         * is fitted to one device's microphone.
+         * Preferences that are only true of one device, so they're forgotten when a backup is restored onto another
+         * (its client ID, the address of a sign-in under way, what it last reported and cleared, and its microphone's calibration).
          */
         val DEVICE_SPECIFIC: List<String> = listOf(
             DEVICE_ID,

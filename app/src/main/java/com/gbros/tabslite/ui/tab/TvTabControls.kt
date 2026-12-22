@@ -208,9 +208,8 @@ internal class TvTabSettingsActions(
 )
 
 /**
- * The tab screen's controls on a TV, in a panel at the end of the screen, so the tab itself shows only music: the key,
- * text size, autoscroll speed, chords, the playlist, other versions, rating ([showRating]), the artist's other songs
- * and the rest of the phone's menu.
+ * The tab screen's controls and menu on a TV, in a panel at the end of the screen so the tab itself shows only music;
+ * [showRating] adds rating.
  */
 @Composable
 internal fun TvTabSettingsPanel(

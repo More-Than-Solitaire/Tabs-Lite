@@ -68,9 +68,8 @@ private const val TAB_TEXT_CACHE_SIZE = 64
 fun rememberTabTextMeasurer(): TextMeasurer = rememberTextMeasurer(cacheSize = TAB_TEXT_CACHE_SIZE)
 
 /**
- * One [block] of the tab with its chords placed over the text, always left to right, since the chords' places are measured
- * from the left. [onTextTap] gets the character tapped off a chord (null leaves taps alone). [textMeasurer] lays out
- * chord names; one shared by all of a tab's blocks ([rememberTabTextMeasurer]) saves laying them out again in each.
+ * One [block] of the tab with its chords over the text, always left to right, as their places are measured from the left. [onTextTap] gets
+ * the character tapped off a chord. Sharing [textMeasurer] ([rememberTabTextMeasurer]) between blocks saves laying out chord names again.
  */
 @Composable
 fun TabContentBlockView(

@@ -110,12 +110,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.gbros.tabslite.data.tab.Tab
-import com.gbros.tabslite.data.tab.TabContentBlock
+import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
-import com.gbros.tabslite.data.tab.TabText
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.HideSystemBars
 import com.gbros.tabslite.utilities.KeepScreenOn
@@ -138,7 +137,6 @@ import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.JoinWithInvite
-import com.gbros.tabslite.ui.common.TabShareDialogHost
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.AddToPlaylistDialog
@@ -993,7 +991,8 @@ fun TabScreen(
             .windowInsetsPadding(sideMargins)
     )
     {
-        item {
+        // keys, so pinning or unpinning the chords mid-tab keeps the same lines on screen
+        item(key = "header") {
             if (isTv) Spacer(Modifier.height(TV_TOP_BAR_HEIGHT))
             else Box(modifier = Modifier.focusRequester(topControlsFocus).focusGroup()) { TabTopAppBar(
                 title = titleBuilder.toString(),
@@ -1131,7 +1130,7 @@ fun TabScreen(
         }
 
         if (chordsInHeader) {
-            stickyHeader {
+            stickyHeader(key = "pinned chords") {
                 PinnedChords(
                     chords = state.chords.pinnedVariations,
                     pianoChords = state.chords.pinnedPianoChords,
@@ -1149,7 +1148,7 @@ fun TabScreen(
 
         val loadingState = state.loadingState
         if (loadingState is LoadingState.Success) {
-            itemsIndexed(items = state.content) { blockIndex, block ->
+            itemsIndexed(items = state.content, key = { blockIndex, _ -> blockIndex }) { blockIndex, block ->
                 val playingChord = currentChord?.takeIf { it.blockIndex == blockIndex }
                 Box(modifier = backToReading) {
                     TabContentBlockView(
@@ -1520,43 +1519,22 @@ private fun List<PointerInputChange>.calculateZoom(): Float {
 /** Preview of a tab with chords. */
 @Composable @PhoneAndTabletPreviews
 private fun TabViewPreview() {
-    val hallelujahTabForTest = """
-        [Intro]
-        [ch]C[/ch] [ch]Em[/ch] [ch]C[/ch] [ch]Em[/ch]
+    val content = """
+        [Verse 1]
+        [tab]{ch:G}Amazing {ch:G7}grace, how {ch:C}sweet the {ch:G}sound
+        That saved a wretch like {ch:D}me[/tab]
+        [tab]I {ch:G}once was {ch:G7}lost, but {ch:C}now am {ch:G}found
+        Was {ch:Em}blind, but {ch:D}now I {ch:G}see[/tab]
+    """.trimIndent()
 
-        [Verse]
-        [tab][ch]C[/ch]                [ch]Em[/ch]
-          Hey there Delilah, Whatâ€™s it like in New York City?[/tab]
-        [tab]      [ch]C[/ch]                                      [ch]Em[/ch]                                  [ch]Am[/ch]   [ch]G[/ch]
-        Iâ€™m a thousand miles away, But girl tonight you look so pretty, Yes you do, [/tab]
-
-        [tab]F                   [ch]G[/ch]                  [ch]Am[/ch]
-          Time Square canâ€™t shine as bright as you, [/tab]
-        [tab]             [ch]G[/ch]
-        I swear itâ€™s true. [/tab]
-        [tab][ch]C[/ch]
-          Hey there Delilah, [/tab]
-        [tab]          [ch]Em[/ch]
-        Donâ€™t you worry about the distance, [/tab]
-        [tab]          [ch]C[/ch]
-        Iâ€™m right there if you get lonely, [/tab]
-        [tab]          [ch]Em[/ch]
-        [ch]G[/ch]ive this song another listen, [/tab]
-        [tab]           [ch]Am[/ch]     [ch]G[/ch]
-        Close your eyes, [/tab]
-        [tab]F              [ch]G[/ch]                [ch]Am[/ch]
-          Listen to my voice itâ€™s my disguise, [/tab]
-        [tab]            [ch]G[/ch]
-        Iâ€™m by your side.[/tab]    """.trimIndent()
-
-    val tabForTest = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow", content = hallelujahTabForTest)
+    val tabForTest = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow", content = content)
 
     AppTheme {
         TabScreen(
             state = TabUiState(
                 loadingState = LoadingState.Success,
                 tab = tabForTest,
-                content = listOf(TabContentBlock(TabText(tabForTest.content), tab = true)),
+                content = TabContent(content).contentBlocks,
                 isFavorite = true,
                 myRating = 4,
                 canRate = true,

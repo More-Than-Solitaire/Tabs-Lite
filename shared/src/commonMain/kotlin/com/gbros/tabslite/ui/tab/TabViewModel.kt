@@ -129,9 +129,6 @@ private const val CORRECTIONS_TO_OFFER_CALIBRATION = 3
 /** The level chords are simplified to when simplifying starts from every chord as written: majors and minors */
 private const val SIMPLIFY_START_LEVEL = 1
 
-/** The start of the IDs of tabs from ultimate-guitar.com */
-private const val UG_TAB_ID_PREFIX = "7567-"
-
 /** The saved state key the ID of a playlist entry's tab is kept under */
 private const val SHOWN_TAB_ID_KEY = "shownTabId"
 
@@ -1201,7 +1198,7 @@ class TabViewModel(
 
     /** What to show and record when the tab wasn't found, depending on where it came from */
     private fun notFound(ex: NotFoundException): LoadResult = when {
-        resolvedTabId?.startsWith(UG_TAB_ID_PREFIX) == true -> {
+        resolvedTabId?.startsWith(Tab.UG_ID_PREFIX) == true -> {
             // Ultimate Guitar search still lists tabs that were taken down (usually at the copyright
             // holder's request), but their content was never stored in Firestore, so this is expected
             AppLog.i(TAG, "$logName not found; probably taken down")
@@ -1552,10 +1549,32 @@ class TabViewModel(
      * [TabUiState.chordSequence] changes while listening (the tab was transposed, say).
      */
     fun startListening() {
+        screenListens = true
+        // the recording mustn't change while a calibration is worked out from it, which listens again once it's done
+        if (screen.value.calibration?.fitting != true) startMicrophone()
+    }
+
+    /** Stops listening to the microphone, until the screen calls [startListening] again */
+    fun stopListening() {
+        screenListens = false
+        stopMicrophone()
+    }
+
+    /** Whether the screen last asked to listen rather than to stop, which it does as it's paused */
+    private var screenListens = false
+
+    /** After calibrating, follows the chords again if the screen still listens and following is on */
+    private fun followAgain() {
+        // not from [state], which may not have the calibration's end yet
+        if (screenListens && autoscrollMode.value == AutoscrollMode.FollowChords && !screen.value.autoscroll.paused) startMicrophone()
+    }
+
+    /** Listens to the microphone, to calibrate if that's under way and to follow the chords if not */
+    private fun startMicrophone() {
         val input = audioInput ?: return
         val sequence = chordSequence.value
         if (sequence.events.isEmpty()) return
-        stopListening()
+        stopMicrophone()
         calibrationRecording?.let { recording ->
             if (recording.sequence === sequence) return startRecordingCalibration(input, recording)
             // the chords changed (the tab was transposed): what was recorded doesn't match them any more
@@ -1615,8 +1634,8 @@ class TabViewModel(
         return ChordFollowTab(tabId, shown.transpose, shown.simplified)
     }
 
-    /** Stops listening to the microphone */
-    fun stopListening() {
+    /** Stops listening to the microphone, and reports how following went */
+    private fun stopMicrophone() {
         val job = listenJob
         job?.cancel()
         listenJob = null
@@ -1730,12 +1749,12 @@ class TabViewModel(
         val sequence = chordSequence.value
         if (audioInput == null || sequence.events.isEmpty() || calibrationRecording != null) return
         sessionRecorder?.calibrationStarted = true
-        stopListening()
+        stopMicrophone()
         val recording = ChordCalibrationRecording(sequence, followIndex.coerceIn(0, sequence.events.size - 1), followedTab())
         calibrationRecording = recording
         screen.update { it.copy(calibration = ChordCalibrationUiState().showing(recording), calibrationOffered = true) }
         // the microphone is already allowed: calibrating is offered while following
-        startListening()
+        startMicrophone()
     }
 
     /** The player moved on to the next chord while calibrating */
@@ -1776,10 +1795,10 @@ class TabViewModel(
 
     /** Forgets the calibration recording; listens to follow the chords again if [restartListening] and following is on */
     private fun cancelCalibration(restartListening: Boolean) {
-        stopListening()
+        stopMicrophone()
         calibrationRecording = null
         screen.update { it.copy(calibration = null) }
-        if (restartListening && baseState.value.wantsMicrophone) startListening()
+        if (restartListening) followAgain()
     }
 
     /**
@@ -1790,7 +1809,7 @@ class TabViewModel(
         val recording = calibrationRecording ?: return
         if (!recording.canFinish || screen.value.calibration?.fitting == true) return
         val recordingJob = listenJob
-        stopListening()
+        stopMicrophone()
         screen.update { it.copy(calibration = it.calibration?.copy(fitting = true)) }
         val capo = source.value?.tab?.capo ?: 0
         viewModelScope.launch(ioDispatcher) {
@@ -1823,16 +1842,16 @@ class TabViewModel(
             )
             calibrationRecording = null
             screen.update { it.copy(calibration = null, userMessage = UserMessage(message)) }
-            if (baseState.value.wantsMicrophone) startListening()
+            // on the main thread, where the screen says it's paused
+            viewModelScope.launch { followAgain() }
             if (result != null) uploadCalibration(result)
             recordCalibration(recording, capo, current, currentSettings.instrument.name)
         }
     }
 
     /**
-     * Queues what was heard while calibrating with [current] as a recording, if the remote setting's share picks it;
-     * only when signed in, which the server requires. Its moves say which chord the player was on, so it's the
-     * recordings' best ground truth.
+     * Queues what was heard while calibrating with [current] as a recording, if the remote setting's share picks it; only when signed in,
+     * which the server requires. Its moves say which chord the player was on, so it's the recordings' best ground truth.
      */
     private suspend fun recordCalibration(recording: ChordCalibrationRecording, capo: Int, current: ChordFollowCalibration, instrument: String) {
         if (account.signedInUid.value == null || recording.sequence.events.size > ChordFollowRecording.MAX_CHORDS) return
@@ -2300,8 +2319,7 @@ class TabViewModel(
         }
     }
 
-    // Last in the class: it starts work that uses the properties declared above, which a property
-    // initialized after it would reset.
+    // Below every property it uses: it starts work that a property initialized after it would reset
     init {
         if (entryId != null) {
             viewModelScope.launch {
@@ -2638,7 +2656,7 @@ class TabViewModel(
                     onAutoscrollSliderValueChange(it.coerceIn(0f, 1f))
                     onAutoscrollSliderValueChangeFinished()
                 }
-                command.running?.let { running -> if (running == state.value.autoscroll.paused) onAutoscrollButtonClick() }
+                command.running?.let(::runAutoscrollHere)
             }
             is CastCommand.Zoom -> {
                 val current = screen.value.fontSizeSp
@@ -2665,7 +2683,7 @@ class TabViewModel(
     }
 
     override fun onCleared() {
-        stopListening()
+        stopMicrophone()
         cast?.tabScreenShown(this, false)
         UsageMetrics.tabSessionEnded(
             state = currentDisplayState(),

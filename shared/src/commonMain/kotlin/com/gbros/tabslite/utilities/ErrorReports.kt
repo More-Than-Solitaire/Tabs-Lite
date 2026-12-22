@@ -9,9 +9,8 @@ import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * Expected failures (no internet, a cancelled coroutine) are only logged, so issues stay about bugs.
- * Never put search queries, emails or account IDs in a message or tag; tab and playlist IDs are fine. Which account
- * a report comes from is only told with [setAccount].
+ * Reports unexpected failures; expected ones (no internet, a cancelled coroutine) are only logged. Never put search queries, emails
+ * or account IDs in a message or tag (tab and playlist IDs are fine): the account is only told with [setAccount].
  */
 object ErrorReports {
     /** Where reports go; the full edition sets it when the app starts */

@@ -47,7 +47,6 @@ import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.ui.common.ProBadge
-import com.gbros.tabslite.ui.common.styledStringResource
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlin.math.roundToInt
 

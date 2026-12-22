@@ -92,4 +92,12 @@ fun Message.stringRes(): Int = when (this) {
     Message.SharingQueued -> R.string.message_sharing_queued
     Message.TabJoinToOpen -> R.string.message_tab_join_to_open
     Message.TuningDeleted -> R.string.message_tuning_deleted
+    Message.AccountError -> R.string.account_error
+    Message.AlreadySignedIn -> R.string.message_already_signed_in
+    Message.GoogleSignInFailed -> R.string.message_google_sign_in_failed
+    Message.GoogleSignInNoAccount -> R.string.message_google_sign_in_no_account
+    Message.GoogleSignInUnavailable -> R.string.message_google_sign_in_unavailable
+    Message.SignInLinkUsed -> R.string.message_sign_in_link_used
+    Message.StorePurchaseFailed -> R.string.message_store_purchase_failed
+    Message.StoreUnreachable -> R.string.message_store_unreachable
 }

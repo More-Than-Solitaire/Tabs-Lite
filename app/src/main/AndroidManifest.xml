@@ -57,10 +57,10 @@
                 <data android:path="/" />
                 <data android:path="" tools:ignore="AppLinkUrlError" />
             </intent-filter>
-            <!-- the full flavor's manifest adds the email sign-in links -->
+            <!-- app/src/full's manifest adds the email sign-in links -->
         </activity>
 
-    <!-- the full flavor's manifest adds Sentry's settings -->
+    <!-- app/src/firebase's manifest, for full and amazon, adds Sentry's settings -->
 </application>
 
 </manifest>

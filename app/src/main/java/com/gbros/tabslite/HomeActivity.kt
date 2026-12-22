@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.ThemeSelection
+import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.theme.useDarkTheme
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
@@ -196,7 +197,8 @@ class HomeActivity : FragmentActivity() {
                 AccountRepository.EmailLinkResult.SignedIn -> app.getString(R.string.account_email_sign_in_succeeded)
                 // the navigation graph opens the account screen, which asks for the address
                 AccountRepository.EmailLinkResult.NeedsEmail -> return@launch
-                is AccountRepository.EmailLinkResult.Failed -> app.getString(R.string.account_email_sign_in_failed, result.message)
+                is AccountRepository.EmailLinkResult.Failed ->
+                    app.getString(R.string.account_email_sign_in_failed, result.error.details ?: app.getString(result.error.message.stringRes()))
             }
             withContext(Dispatchers.Main) { Toast.makeText(app, message, Toast.LENGTH_LONG).show() }
         }

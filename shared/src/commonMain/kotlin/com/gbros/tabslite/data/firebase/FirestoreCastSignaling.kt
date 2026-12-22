@@ -14,9 +14,8 @@ import kotlin.time.Clock
 private const val COLLECTION = "castPairings"
 
 /**
- * [CastSignaling] and [CastLaunchSignaling] through `castPairings`. For a code: through `castPairings/{code}`, which the TV page creates with its `tvUid` and `expiresAt`. The phone
- * adds `offer` and `senderUid`, and the TV adds `answer`. For a TV app the phone launches, the phone creates
- * `castPairings/{launchId}` with its offer, and the TV adds `answer` and `tvUid`. The backend's rules allow only that, once each.
+ * [CastSignaling] and [CastLaunchSignaling] through `castPairings`: the TV page creates `{code}` or the phone `{launchId}`, the phone
+ * adds its `offer` and the TV its `answer`. The backend's rules allow only that, once each.
  */
 class FirestoreCastSignaling(
     /** Reads and writes the pairing document */
