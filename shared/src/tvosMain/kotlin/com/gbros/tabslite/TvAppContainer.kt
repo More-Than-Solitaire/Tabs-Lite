@@ -2,22 +2,26 @@ package com.gbros.tabslite
 
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.AudioOutput
+import com.gbros.tabslite.data.AccountAuth
+import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.BackupStorage
 import com.gbros.tabslite.data.DatabaseBackup
-import com.gbros.tabslite.data.NoAccountAuth
-import com.gbros.tabslite.data.NoAccountFunctions
-import com.gbros.tabslite.data.NoEntitlements
+import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
 import com.gbros.tabslite.data.cast.BridgedLineServer
 import com.gbros.tabslite.data.cast.LanCastReceiverTransport
 import com.gbros.tabslite.data.cast.LineServerBridge
 import com.gbros.tabslite.data.create
-import com.gbros.tabslite.data.proxy.ProxyRemotePlaylistStore
-import com.gbros.tabslite.data.proxy.ProxyTabsBackend
+import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.utilities.DocumentFiles
+import com.gbros.tabslite.utilities.ErrorReporter
+import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.FeedbackSender
+import com.gbros.tabslite.utilities.MetricsSink
+import com.gbros.tabslite.utilities.TabsBackend
+import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,26 +31,51 @@ import kotlinx.coroutines.launch
 import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSUserDefaults
 
-/** The [AppContainer] of the Apple TV app; call once, at app start. Phones cast to it through [server]. */
-fun createTvAppContainer(server: LineServerBridge): AppContainer = TvAppContainer(server)
-
 /**
- * The Apple TV app has no accounts, so it reads public tabs through tabslite.com's API and needs no Firebase. The system
- * may empty the folder its database is in, so [DatabaseBackup] keeps a copy of the user's data.
+ * The [AppContainer] of the Apple TV app; call once, at app start. Phones cast to it through [server]. A null
+ * [errorReporter] only logs.
  */
-private class TvAppContainer(server: LineServerBridge) : AppContainer(
-    edition = Edition.FOSS,
+fun createTvAppContainer(
+    edition: Edition,
+    server: LineServerBridge,
+    backend: TabsBackend,
+    auth: AccountAuth,
+    entitlements: EntitlementSource,
+    accountFunctions: AccountFunctions,
+    remotePlaylists: RemotePlaylistStore,
+    feedback: FeedbackSender,
+    errorReporter: ErrorReporter?,
+    metrics: MetricsSink?,
+): AppContainer {
+    errorReporter?.let { ErrorReports.reporter = it }
+    metrics?.let { UsageMetrics.sink = it }
+    return TvAppContainer(edition, server, backend, auth, entitlements, accountFunctions, remotePlaylists, feedback)
+}
+
+/** The system may empty the folder the database is in, so [DatabaseBackup] keeps a copy of the user's data. */
+private class TvAppContainer(
+    edition: Edition,
+    server: LineServerBridge,
+    backend: TabsBackend,
+    auth: AccountAuth,
+    entitlements: EntitlementSource,
+    accountFunctions: AccountFunctions,
+    remotePlaylists: RemotePlaylistStore,
+    feedback: FeedbackSender,
+) : AppContainer(
+    edition = edition,
     database = AppDatabase.create(NSCachesDirectory),
-    backend = ProxyTabsBackend(),
-    auth = NoAccountAuth,
+    backend = backend,
+    auth = auth,
+    // an Apple TV signs in with a code
     googleSignIn = NoGoogleSignIn,
-    entitlements = NoEntitlements,
-    accountFunctions = NoAccountFunctions,
+    entitlements = entitlements,
+    accountFunctions = accountFunctions,
     purchases = { NoProPurchases },
-    remotePlaylists = ProxyRemotePlaylistStore(),
+    remotePlaylists = remotePlaylists,
     documents = NoDocuments,
     tabPdfWriter = { _, _, _ -> ByteArray(0) },
-    feedback = FeedbackSender { _, _ -> false },
+    feedback = feedback,
     newAudioInput = { NoMicrophone },
     newAudioOutput = { NoSpeaker },
     compactDatabase = {},

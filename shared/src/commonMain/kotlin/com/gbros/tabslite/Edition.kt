@@ -5,7 +5,7 @@ enum class Edition {
     FULL,
     FOSS,
 
-    /** The iOS app without anything to buy: accounts and what they give for free, but no Pro, even for subscribers */
+    /** The iOS and Apple TV apps without anything to buy: accounts and what they give for free, but no Pro, even for subscribers */
     FREE,
     ;
 

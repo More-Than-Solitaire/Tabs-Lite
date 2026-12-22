@@ -4,6 +4,8 @@ import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.GoogleSignIn
+import com.gbros.tabslite.data.TvSignInCode
+import com.gbros.tabslite.data.TvSignInPoll
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
@@ -15,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -93,6 +96,34 @@ class BridgedAccountTest {
         assertEquals(AccountFunctions.FunctionException.ALREADY_EXISTS, error.code)
     }
 
+    /** [BridgedAccountFunctions] whose callable functions return [results], by name; each call is added to [calls] with its data */
+    private fun functionsReturning(results: Map<String, Any?>, calls: MutableList<Pair<String, Map<String, Any?>?>>) = BridgedAccountFunctions(
+        object : FunctionsBridge {
+            override fun call(name: String, data: Map<String, Any?>?, callback: FunctionsCallback) {
+                calls += name to data
+                callback.onResult(results.getValue(name))
+            }
+        },
+    )
+
+    @Test
+    fun aTvSignsInWithTheCodeItShows() = runTest {
+        val calls = mutableListOf<Pair<String, Map<String, Any?>?>>()
+        val started = mapOf("secret" to "s3cret", "userCode" to "BCDFGHJK", "expiresInSeconds" to 600L, "pollIntervalSeconds" to 5L)
+        val code = functionsReturning(mapOf("startTvSignIn" to started), calls).startTvSignIn()
+        assertEquals(TvSignInCode("s3cret", "BCDFGHJK", expiresInSeconds = 600, pollIntervalSeconds = 5), code)
+
+        suspend fun poll(result: Map<String, Any?>) = functionsReturning(mapOf("pollTvSignIn" to result), calls).pollTvSignIn(code.secret)
+        assertEquals(TvSignInPoll.Pending, poll(mapOf("status" to "pending")))
+        assertEquals(TvSignInPoll.Expired, poll(mapOf("status" to "expired")))
+        val approved = assertIs<TvSignInPoll.Approved>(poll(mapOf("status" to "approved", "token" to "t0ken")))
+        assertEquals("pollTvSignIn" to mapOf<String, Any?>("secret" to "s3cret"), calls.last())
+
+        val bridge = FakeAuthBridge()
+        BridgedAccountAuth(bridge).signInWithCustomToken(approved.token)
+        assertEquals(listOf("custom t0ken"), bridge.calls)
+    }
+
     @Test
     fun playlistWritesMergeWithTheServerTime() = runTest {
         BridgedRemotePlaylistStore(firestore).mergeAndWait("p1", mapOf("title" to "Gig"))
@@ -162,6 +193,8 @@ private class FakeAuthBridge(private val error: FirebaseBridgeError? = null) : A
     override fun isSignInWithEmailLink(link: String): Boolean = true
 
     override fun signInWithEmailLink(email: String, link: String, callback: AuthCallback) = finish("link", callback)
+
+    override fun signInWithCustomToken(token: String, callback: AuthCallback) = finish("custom $token", callback)
 
     override fun signOut() = Unit
 }

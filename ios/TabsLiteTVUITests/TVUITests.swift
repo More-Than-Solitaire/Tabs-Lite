@@ -204,4 +204,34 @@ final class TVUITests: XCTestCase {
         XCTAssertTrue(dark.waitForNonExistence(timeout: Self.wait))
         keepScreenshot("tv-app-settings-dark")
     }
+
+    func testSigningInShowsACode() {
+        launch("-page", "settings", "-signedOut")
+        moveFocus(to: app.buttons["Account"], .down)
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["BCDF-GHJK"].waitForExistence(timeout: Self.wait))
+        keepScreenshot("tv-sign-in")
+    }
+
+    func testTheAccountCanBeDeleted() {
+        launch("-page", "settings")
+        moveFocus(to: app.buttons["Account"], .down)
+        remote.press(.select)
+        moveFocus(to: app.buttons["Delete account"], .right)
+        keepScreenshot("tv-account")
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Delete account?"].waitForExistence(timeout: Self.wait))
+        keepScreenshot("tv-delete-account")
+    }
+
+    func testATabIsRated() {
+        launch("-tab", "sample-scarborough")
+        moveFocus(to: app.buttons["Settings"], .right)
+        remote.press(.select)
+        let stars = app.buttons["4 stars"]
+        moveFocus(to: app.buttons["1 star"], .down)
+        moveFocus(to: stars, .right)
+        remote.press(.select)
+        keepScreenshot("tv-rating")
+    }
 }

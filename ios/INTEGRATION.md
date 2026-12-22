@@ -47,9 +47,9 @@ ask: `SharedApp` (the edition, and no purchases or cast transport), and `TabsLit
 ### The Apple TV app: `TabsLiteTV`
 
 `ios/TabsLiteTV` is a tvOS app with the iPhone app's bundle ID, so both are one app on the App Store. It has Favorites,
-playlists, Popular, search, a song's versions and a tab screen for the remote, and phones can cast to it. It has no accounts, so it needs no
-Firebase, Sentry or StoreKit: `createTvAppContainer` (`shared/src/tvosMain`) gives it `Edition.FOSS` on tabslite.com's
-API.
+playlists, Popular, search, a song's versions and a tab screen for the remote, and phones can cast to it. It is `Edition.FREE`: it
+has accounts, Firebase and Sentry, set up as in the iPhone app, but no Pro (`createTvAppContainer`, `shared/src/tvosMain`).
+
 
 Its database is in Caches, the only folder tvOS lets an app write to, which the system may empty while the app is
 closed. `DatabaseBackup` therefore keeps a copy of Favorites, the playlists and the settings in the app's user defaults,
@@ -63,9 +63,12 @@ pasteboard). `SharedStubsTV` builds `SharedStubs` for it under the same module n
 - **Scrolling.** `TVTabSurface` lies over the tab and holds the remote's focus, so up and down scroll the tab; up at the top
   goes to the buttons, right to the chords beside it, and select runs autoscroll. Nothing inside the tab may take focus,
   or tvOS scrolls to it, so tablature that's too wide shrinks to fit (`fitsTablature`) rather than scrolling sideways.
+- **Signing in.** The TV shows a code that's approved at tabslite.com/tv (`TvSignIn`), and signs in with the custom token the
+  backend then gives it; Firebase Auth has no Google or email link sign-in on tvOS. An account made with Sign in with
+  Apple is deleted in the iPhone app, which confirms it with Apple.
 - **Casting.** `BonjourLineServer` advertises `_tabslite._tcp` while the app is on screen and gives Kotlin each phone's
   connection (`LineServerBridge`). `TvTabRemote` applies the phone's commands to the tab screen and tells it what's shown.
-- **Launch arguments.** `-fakes` for sample data, `-tab <id>` to open a tab, `-page <name>` to start on `popular`, `playlists`, `search` or `settings`, and
+- **Launch arguments.** `-fakes` for sample data (with `-signedOut` for nobody signed in), `-tab <id>` to open a tab, `-page <name>` to start on `popular`, `playlists`, `search` or `settings`, and
   `-castPort <port>` to fix the server's port.
 
 ## 1. The `Shared` framework
