@@ -430,7 +430,6 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             SearchViewModel(
                 query = query,
                 artistId = artistId,
-                letUserChooseTypes = true,
                 tabs = tabs,
                 settings = SettingsRepository(dataAccess),
                 account = account,

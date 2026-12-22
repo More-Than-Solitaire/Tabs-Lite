@@ -9,9 +9,8 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.math.roundToInt
 
 /**
- * What was heard while the player calibrated chord following, and when they said they moved to each chord.
+ * What was heard while the player calibrated chord following from chord [startIndex] of [sequence], and when they moved to each chord.
  * [add] is called from the thread listening and the rest from any one other; read [frames] only once [add] has stopped.
- * [startIndex] is the chord in [sequence] they start on.
  */
 class ChordCalibrationRecording(
     /** The chords being played */

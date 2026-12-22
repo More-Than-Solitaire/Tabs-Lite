@@ -129,9 +129,6 @@ private const val CORRECTIONS_TO_OFFER_CALIBRATION = 3
 /** The level chords are simplified to when simplifying starts from every chord as written: majors and minors */
 private const val SIMPLIFY_START_LEVEL = 1
 
-/** The start of the IDs of tabs from ultimate-guitar.com */
-private const val UG_TAB_ID_PREFIX = "7567-"
-
 /** The saved state key the ID of a playlist entry's tab is kept under */
 private const val SHOWN_TAB_ID_KEY = "shownTabId"
 
@@ -1201,7 +1198,7 @@ class TabViewModel(
 
     /** What to show and record when the tab wasn't found, depending on where it came from */
     private fun notFound(ex: NotFoundException): LoadResult = when {
-        resolvedTabId?.startsWith(UG_TAB_ID_PREFIX) == true -> {
+        resolvedTabId?.startsWith(Tab.UG_ID_PREFIX) == true -> {
             // Ultimate Guitar search still lists tabs that were taken down (usually at the copyright
             // holder's request), but their content was never stored in Firestore, so this is expected
             AppLog.i(TAG, "$logName not found; probably taken down")
@@ -1826,9 +1823,8 @@ class TabViewModel(
     }
 
     /**
-     * Queues what was heard while calibrating with [current] as a recording, if the remote setting's share picks it;
-     * only when signed in, which the server requires. Its moves say which chord the player was on, so it's the
-     * recordings' best ground truth.
+     * Queues what was heard while calibrating with [current] as a recording, if the remote setting's share picks it; only when signed in,
+     * which the server requires. Its moves say which chord the player was on, so it's the recordings' best ground truth.
      */
     private suspend fun recordCalibration(recording: ChordCalibrationRecording, capo: Int, current: ChordFollowCalibration, instrument: String) {
         if (account.signedInUid.value == null || recording.sequence.events.size > ChordFollowRecording.MAX_CHORDS) return

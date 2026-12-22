@@ -92,10 +92,8 @@ import com.gbros.tabslite.utilities.LocalIsTv
 import kotlin.math.roundToInt
 
 /**
- * [chords]' diagrams (or [pianoChords] on piano) in [chosenRows] rows (dragged with a handle, as many as fit in
- * [maxHeight]; null for one) that scroll sideways. As [stuckFraction] goes from 0 to 1 (stuck to the top of the
- * screen) it grows the status bar's height on top and changes color; at 1 a divider shows below. Dragging the handle
- * shut calls [onUnpin]; a null [onUnpin] leaves the handle out.
+ * [chords]' diagrams (or [pianoChords]) in [chosenRows] rows (null for one) that scroll sideways, resized with a handle up to [maxHeight].
+ * As [stuckFraction] goes from 0 to 1 it grows by the status bar's height; dragging the handle shut calls [onUnpin], and null leaves it out.
  */
 @Composable
 fun PinnedChords(
@@ -193,9 +191,8 @@ internal fun pinnedChordsColor(stuckFraction: Float): Color =
     lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceContainer, stuckFraction.coerceIn(0f, 1f))
 
 /**
- * A scrolling column of chords down the side, [chosenColumns] across (dragged with a handle, capped by [maxWidth])
- * or, if null, up to [maxColumns] as needed to fit them all; it leaves [bottomClearance] below them.
- * Dragging the handle shut calls [onUnpin].
+ * A scrolling column of chords down the side, [chosenColumns] across (resized with a handle, up to [maxWidth]) or, if null, as many
+ * as fit them all up to [maxColumns]. It leaves [bottomClearance] below them; dragging the handle shut calls [onUnpin].
  */
 @Composable
 fun ChordRail(
@@ -297,9 +294,8 @@ fun ChordRail(
 }
 
 /**
- * The handle that resizes the pinned chords by whole chords: across, on [ChordRail]'s edge, or if [vertical] down,
- * under [PinnedChords]. [onDrag] gets the [count] during a drag (null if it ends where it started), and
- * [onCountChange] the one chosen, 0 if dragged shut; [most] is the largest it goes and [step] one chord with its gap.
+ * The handle that resizes the pinned chords by whole chords, down if [vertical] and across if not; [step] is one chord with its gap.
+ * [onDrag] gets the [count] during a drag (null if it ends where it started), and [onCountChange] the one chosen, 0 if dragged shut.
  */
 @Composable
 private fun ChordsResizeHandle(

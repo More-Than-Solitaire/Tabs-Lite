@@ -20,9 +20,8 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
- * What the microphone heard while following chords or calibrating, frame by frame, with where the player said they
- * were, so a new version of following can be replayed on it before it's released. It holds no audio: each frame is the
- * pitch content [ChromaExtractor] worked out, down to [floorRms] whatever the calibration's threshold.
+ * What the microphone heard while following chords or calibrating, frame by frame, so a new version of following can be replayed on it.
+ * It holds no audio: each frame is the pitch content [ChromaExtractor] worked out, down to [floorRms] whatever the calibration.
  */
 class ChordFollowRecording(
     /** [ChordFollowRecording.FORMAT_VERSION] when it was made: how [frames] are encoded */
@@ -169,7 +168,7 @@ class ChordFollowRecording(
         /** [Event.kind] for a change to the last chord on screen */
         const val VISIBLE = "visible"
 
-        /** Frames past this many ms aren't recorded, so a recording stays well under Firestore's 1 MiB document limit */
+        /** Frames past this many ms aren't recorded, so a recording stays small enough to upload */
         const val MAX_MS = 600_000L
 
         /** At most this many events are kept */

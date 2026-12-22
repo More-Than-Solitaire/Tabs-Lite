@@ -19,14 +19,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 
 /**
- * An in-memory stand-in for the server's synced and shared playlists (`playlists/{id}` and
- * `users/{uid}`). Like [FakeTabsBackend] it behaves like the real server rather than recording
- * calls, so tests can check what the account's other devices (or the website) would see with
- * [playlistTitles], and change things from elsewhere with [createOnAnotherDevice] and
- * [shareFromAnotherAccount].
- *
- * Like Firestore, the device can be [online] or not: offline, it sees the account's playlists as
- * they last were (marked as cached), and transactions fail.
+ * An in-memory stand-in for the server's synced and shared playlists, which behaves like the real one, so tests check what other devices see.
+ * While not [online], the device sees the playlists as they last were (marked as cached), and transactions fail, as with Firestore.
  */
 class FakeRemotePlaylistStore : RemotePlaylistStore {
 
@@ -223,9 +217,8 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
     private val heldSnapshot = MutableStateFlow<Map<String, Map<String, Any?>>?>(null)
 
     /**
-     * Listeners lag behind the server: until [releaseSnapshots], they keep showing the playlists as
-     * they are now, though this device's writes still reach the server, as when a transaction has
-     * been accepted but the listener hasn't been sent it yet
+     * Until [releaseSnapshots], listeners keep showing the playlists as they are now, though this device's writes still reach the server,
+     * as when a transaction was accepted but the listener hasn't been sent it yet.
      */
     fun holdSnapshots() {
         heldSnapshot.value = documents.value
@@ -312,9 +305,8 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
     private val queuedOffline = mutableListOf<Pair<() -> Unit, CompletableDeferred<Unit>>>()
 
     /**
-     * Carry out [write] on the server, as a write Firestore queues offline: while offline it waits,
-     * and is sent once the device is back online (before listeners hear from the server again),
-     * even if whoever made it stopped waiting for the answer. It can't be taken back.
+     * Carries out [write] on the server as a write Firestore queues offline: it waits until the device is back online, before listeners
+     * hear from the server again, even if whoever made it stopped waiting. It can't be taken back.
      */
     private suspend fun sendWhenOnline(write: () -> Unit) {
         if (online.value) {

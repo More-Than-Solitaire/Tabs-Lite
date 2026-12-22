@@ -138,7 +138,6 @@ import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.JoinWithInvite
-import com.gbros.tabslite.ui.common.TabShareDialogHost
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.AddToPlaylistDialog

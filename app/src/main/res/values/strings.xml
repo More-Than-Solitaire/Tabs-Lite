@@ -125,7 +125,6 @@
     <string name="generic_action_export_to_pdf">Export to PDF</string>
     <string name="generic_action_clear">Clear</string>
     <string name="generic_action_preview">Preview</string>
-    <string name="generic_action_continue">Continue</string>
     <string name="generic_action_done">Done</string>
     <string name="generic_action_not_now" translation_description="Button that declines a request for now, e.g. to allow the microphone">Not now</string>
     <string name="generic_action_try_again" translation_description="Button text to retry an action that failed">Try again</string>
@@ -247,11 +246,8 @@
     <string name="message_search_no_internet" translation_description="Error message shown when a search is attempted with no internet connection">You\'re not connected to the internet.</string>
     <string name="message_search_timeout" translation_description="Error message shown when a search times out prior to completion">Timeout while waiting for search results.</string>
     <string name="message_search_unexpected_error" translation_description="Error message shown when a search fails with an unexpected problem">Unexpected error loading search results.</string>
-    <string name="message_search_suggestion_no_internet" translation_description="Informational message displayed when additional search suggestions can't be fetched because we're not connected to the internet.">You\'re not connected to the internet.</string>
-    <string name="message_search_suggestion_unexpected_error" translation_description="Error message displayed when additional search suggestions can't be loaded because of an unknown/unexpected issue.">Unexpected error fetching more search suggestions.</string>
 
     <!-- tab creation -->
-    <string name="label_song_genre">Song Genre</string>
     <string name="message_error_creating_song" translation_description="Error message displayed when an error occurs while creating a song">Couldn\'t create song. %s</string>
     <string name="message_tab_creation_failed_title" translation_description="Error message displayed when a tab couldn't be created due to unfilled required fields">Couldn\'t create tab</string>
     <string name="message_tab_creation_failed_missing_arguments" translation_description="Error message displayed when a tab couldn't be created due to unfilled required fields">Couldn\'t create tab. Please fill all required fields.</string>

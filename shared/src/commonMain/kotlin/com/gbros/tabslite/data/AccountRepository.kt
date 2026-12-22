@@ -97,9 +97,6 @@ class AccountRepository(
         /** Whether this entitlement grants Pro at [now] */
         fun grantsProAt(now: Instant): Boolean = proEndsAt?.let { now < it } ?: false
 
-        /** Whether this entitlement grants Pro now, by the device's clock */
-        val isCurrent: Boolean get() = grantsProAt(Clock.System.now())
-
         companion object {
             /** Reads an `entitlements/{uid}` document, with `expiresAt` in epoch milliseconds */
             fun fromDocument(fields: Map<String, Any?>): Entitlement {

@@ -48,10 +48,8 @@ fun itemForProgress(progress: Float, totalItems: Int): Int =
 data class ShownItem(val index: Int, val offsetPx: Int, val sizePx: Int)
 
 /**
- * Where [atPx] from the top of the view is in the tab's content: the index of the content block there (counted from
- * [firstBlockItemIndex], the list item of the first block) plus how far through that block it is, so two screens of
- * different sizes and fonts can show the same lines. In the header before the content it runs from -1 to 0. The item
- * [coveredIndex] (pinned chords stuck at the top) is skipped; null if no item is at [atPx].
+ * Where [atPx] from the top of the view is in the tab's content: the content block's index (counted from item [firstBlockItemIndex]) plus
+ * how far through it, or -1 to 0 in the header. Skips item [coveredIndex] (pinned chords stuck at the top); null if no item is there.
  */
 fun contentPosition(items: List<ShownItem>, atPx: Int, firstBlockItemIndex: Int, coveredIndex: Int? = null): Float? {
     val item = items.firstOrNull { it.index != coveredIndex && it.offsetPx <= atPx && atPx < it.offsetPx + it.sizePx }

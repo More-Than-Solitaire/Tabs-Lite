@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.tab.TabType
-import com.gbros.tabslite.ui.common.RatingPicker
+import com.gbros.tabslite.ui.tab.RatingPicker
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule

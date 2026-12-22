@@ -32,9 +32,8 @@ class DialSessions(
 )
 
 /**
- * Casts over a WebRTC data channel to a TV browser showing tabslite.com/cast, set up through [signaling] with the code
- * the TV shows, or to the TV app on a Fire TV, which [dial] finds and launches. A TV page stays open after a session, so
- * [disconnect] only has a TV app to stop.
+ * Casts over a WebRTC data channel to a TV browser showing tabslite.com/cast, set up through [signaling] with the code it shows, or to the
+ * app on a Fire TV, which [dial] finds and launches. A TV page stays open after a session, so [disconnect] only has a TV app to stop.
  */
 class WebRtcCastTransport(
     /** Hands the offer to the TV and brings back its answer */

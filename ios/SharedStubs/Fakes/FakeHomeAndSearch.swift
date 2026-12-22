@@ -122,22 +122,20 @@ public final class FakeSearchViewModel: SearchViewModeling {
     private let store: FakeStore
     private let query: String
     private let artistId: String?
-    private let letUserChooseTypes: Bool
     private var loadingState: LoadingState = .success
     public let tabSearchBarViewModel: any TabSearchBarViewModeling
 
-    public init(store: FakeStore = .shared, query: String, artistId: String? = nil, letUserChooseTypes: Bool = true) {
+    public init(store: FakeStore = .shared, query: String, artistId: String? = nil) {
         self.store = store
         self.query = query
         self.artistId = artistId
-        self.letUserChooseTypes = letUserChooseTypes
         self.tabSearchBarViewModel = FakeTabSearchBarViewModel(store: store, initialQuery: query)
         // a stand-in for a failed search, to show the error state
         if query.lowercased() == "offline" { loadingState = .error(message: .messageSearchNoInternet) }
     }
 
     public var state: SearchUiState {
-        let types = letUserChooseTypes ? store.settings.searchTabTypes : Set(TabType.allCases)
+        let types = store.settings.searchTabTypes
         let tabs: [Tab]
         if let artistId {
             tabs = store.tabs.values.filter { $0.artistId == artistId && $0.tabType.map(types.contains) == true }.sorted { $0.votes > $1.votes }
@@ -146,7 +144,7 @@ public final class FakeSearchViewModel: SearchViewModeling {
         } else {
             tabs = store.search(query: query, types: types)
         }
-        return SearchUiState(query: query, results: SongSearchResult.groupBySong(tabs), selectedTypes: letUserChooseTypes ? types : nil, loadingState: loadingState, allResultsLoaded: true)
+        return SearchUiState(query: query, results: SongSearchResult.groupBySong(tabs), selectedTypes: types, loadingState: loadingState, allResultsLoaded: true)
     }
 
     public func onMoreSearchResultsNeeded() {}
@@ -156,7 +154,6 @@ public final class FakeSearchViewModel: SearchViewModeling {
     }
 
     public func onTypeToggled(type: TabType) {
-        guard letUserChooseTypes else { return }
         var types = store.settings.searchTabTypes
         if types.contains(type) { types.remove(type) } else { types.insert(type) }
         if !types.isEmpty { store.settings.searchTabTypes = types }

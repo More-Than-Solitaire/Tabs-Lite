@@ -20,10 +20,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 /**
- * An in-memory stand-in for the account backend: who's signed in on this device, the Pro
- * entitlements (`entitlements/{uid}`) and the account functions. Like [FakeTabsBackend] it behaves
- * like the real server rather than recording calls: linking a purchase grants Pro, and a purchase
- * can only be linked to one account.
+ * An in-memory stand-in for the account backend: who's signed in on this device, the Pro entitlements and the account functions.
+ * Like [FakeTabsBackend] it behaves like the real server: linking a purchase grants Pro, and it can only be linked to one account.
  */
 class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
 
