@@ -217,21 +217,38 @@ export function insertSectionHeader(content: EditorContent, line: number, name: 
     lines[line] = header;
     headerAt = line;
   } else {
-    headerAt = Math.min(line + 1, content.lines.length);
+    headerAt = indexBelow(content, line);
     lines.splice(headerAt, 0, header);
   }
   lines.splice(headerAt + 1, 0, empty);
   return [editorContent(lines), { line: headerAt + 1, column: 0 }];
 }
 
-/** Insert `staff` lines of tablature below `line`. Returns the new content and the position at the start of the staff's first line. */
+/** Insert `staff` lines of tablature below `line`, or below its whole staff if it's in one. Returns the new content and the position at the start of the staff's first line. */
 export function insertStaff(content: EditorContent, line: number, staff: string[]): [EditorContent, DocPosition] {
-  const at = clamp(line + 1, 0, content.lines.length);
+  const at = indexBelow(content, line);
   const lineOrigin = content.lines[line]?.origin;
   const origin = lineOrigin?.inTab ? lineOrigin : { block: nextBlockId(content), inTab: true };
   const lines = [...content.lines];
-  lines.splice(at, 0, ...staff.map((text) => ({ line: rawLine(text), origin })));
-  return [editorContent(lines), { line: at, column: 0 }];
+  // staves without an empty line between them count as one, so writing in either would change both
+  const gap: DocLine = { line: chordLine(''), origin };
+  const gapBefore = isStaffLine(content.lines, at - 1) ? [gap] : [];
+  const gapAfter = isStaffLine(content.lines, at) ? [gap] : [];
+  lines.splice(at, 0, ...gapBefore, ...staff.map((text) => ({ line: rawLine(text), origin })), ...gapAfter);
+  return [editorContent(lines), { line: at + gapBefore.length, column: 0 }];
+}
+
+/** Whether the line at `index` is tablature; false if there's no such line */
+function isStaffLine(lines: DocLine[], index: number): boolean {
+  const line = lines[index]?.line;
+  return line?.kind === 'raw' && isTablatureLine(line.text);
+}
+
+/** Where a line inserted below `line` goes: after the whole staff if `line` is in one */
+function indexBelow(content: EditorContent, line: number): number {
+  let index = clamp(line + 1, 0, content.lines.length);
+  if (isStaffLine(content.lines, line)) while (isStaffLine(content.lines, index)) index++;
+  return index;
 }
 
 /** Replace the text of the lines from `start` with `texts`, one for one, as tablature (raw lines). Each line keeps its block. */
@@ -255,7 +272,7 @@ export function removeLines(content: EditorContent, start: number, end: number):
  * there's always somewhere to type after it.
  */
 function buildSections(lines: DocLine[]): EditorSection[] {
-  const staff = lines.map(({ line }) => line.kind === 'raw' && isTablatureLine(line.text));
+  const staff = lines.map((_, i) => isStaffLine(lines, i));
   // empty lines between two staff lines join the staff
   let i = 0;
   while (i < lines.length) {

@@ -1419,6 +1419,8 @@ class TabViewModel(
         when (action) {
             UserMessage.Action.CalibrateChordFollowing -> startCalibration()
             UserMessage.Action.UndoReloadReset -> undoReloadReset()
+            // nothing on this screen posts it
+            UserMessage.Action.UndoDelete -> Unit
         }
     }
 

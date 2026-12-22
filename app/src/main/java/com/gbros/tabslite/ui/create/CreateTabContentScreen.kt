@@ -8,12 +8,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -27,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -45,6 +50,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.toFontFamily
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -206,6 +213,8 @@ fun CreateTabContentScreen(
     BackHandler(enabled = state.hasUnsavedChanges) { askToSaveDraft = true }
     // declared after, so it goes first: Back closes the preview before leaving
     BackHandler(enabled = showPreview) { showPreview = false }
+    // and the fret pad, as it does the keyboard
+    BackHandler(enabled = state.editor.fretPadOpen, onBack = actions::closeFretPad)
     val discardAndLeave = {
         askToSaveDraft = false
         askToDiscardDraft = false
@@ -223,6 +232,16 @@ fun CreateTabContentScreen(
         )
     }
     if (askToDiscardDraft) DiscardDraftDialog(onDiscard = discardAndLeave, onKeepEditing = { askToDiscardDraft = false })
+    var askToLoadLatest by rememberSaveable { mutableStateOf(false) }
+    if (askToLoadLatest) {
+        DiscardDraftDialog(
+            onDiscard = {
+                askToLoadLatest = false
+                actions.loadLatestVersion()
+            },
+            onKeepEditing = { askToLoadLatest = false },
+        )
+    }
     LaunchedEffect(state.draftSaved) { if (state.draftSaved) navigateBack() }
 
     var successDialogSuppressed by rememberSaveable { mutableStateOf(false) }
@@ -290,6 +309,8 @@ fun CreateTabContentScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            // a side navigation bar or a cutout, when the phone is held sideways
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .imePadding()
     ) {
         val modeTitle = stringResource(
@@ -329,6 +350,7 @@ fun CreateTabContentScreen(
                 }
                 IconButton(onClick = {
                     keyboardController?.hide()
+                    if (!showPreview) actions.closeFretPad()
                     showPreview = !showPreview
                 }) {
                     if (showPreview) {
@@ -346,7 +368,18 @@ fun CreateTabContentScreen(
             }
         }
 
-        if (state.isSavedDraft) {
+        if (state.tabChangedSinceDraft) {
+            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                InfoCard(stringResource(id = R.string.message_tab_changed_since_draft)) {
+                    TextButton(onClick = { askToLoadLatest = true }) {
+                        Text(stringResource(id = R.string.action_load_latest_version))
+                    }
+                }
+            }
+        }
+
+        // a tab that changed says it's a draft too, and there's little room for both
+        if (state.isSavedDraft && !state.tabChangedSinceDraft) {
             Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                 InfoCard(stringResource(id = R.string.message_saved_draft)) {
                     TextButton(onClick = { askToDiscardDraft = true }) {
@@ -475,7 +508,7 @@ fun CreateTabContentScreen(
         )
     }
 
-    UserMessageSnackbarHost(message = state.userMessage, onMessageShown = actions::onUserMessageShown)
+    UserMessageSnackbarHost(message = state.userMessage, onMessageShown = actions::onUserMessageShown, onAction = actions::onUserMessageAction)
 }
 
 /** Asks before throwing away the draft the user saved earlier */
@@ -538,6 +571,7 @@ private fun MarkupEditor(content: String, selection: TextSelection, revision: In
     var chordToInsert by remember { mutableStateOf("") }
     // kept here so typing shows at once; taken from the state again when the ViewModel changes the content itself
     var value by remember(revision) { mutableStateOf(TextFieldValue(content, TextRange(selection.start, selection.end))) }
+    val monoFont = remember { Font(R.font.roboto_mono_regular).toFontFamily() }
     Column(modifier = modifier) {
         OutlinedTextField(
             value = value,
@@ -545,6 +579,8 @@ private fun MarkupEditor(content: String, selection: TextSelection, revision: In
                 value = it
                 actions.contentUpdated(it.text, it.selection.start, it.selection.end)
             },
+            // so tablature lines up, as it does in the visual editor
+            textStyle = LocalTextStyle.current.copy(fontFamily = monoFont),
             label = { Text(stringResource(id = R.string.label_create_tab_content)) },
             modifier = Modifier
                 .fillMaxWidth()

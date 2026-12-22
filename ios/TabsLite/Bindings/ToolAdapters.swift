@@ -55,6 +55,10 @@ final class TuningPickerAdapter: TuningPickerViewModeling {
     func selectTuning(tuning: SharedStubs.Tuning) { kotlin.selectTuning(tuning: tuning.kotlin) }
     func saveCustomTuning(tuning: SharedStubs.Tuning) { kotlin.saveCustomTuning(tuning: tuning.kotlin) }
     func deleteCustomTuning(tuning: SharedStubs.Tuning) { kotlin.deleteCustomTuning(tuning: tuning.kotlin) }
+    func onUserMessageShown() { kotlin.onUserMessageShown() }
+    func onUserMessageAction(action: SharedStubs.UserMessage.Action) {
+        kotlin.onUserMessageAction(action: action.sameCase(in: Shared.UserMessage.Action.self))
+    }
 }
 
 @Observable
@@ -148,6 +152,7 @@ extension SharedStubs.TuningPickerUiState {
         isPlus = state.isPlus
         proAvailable = state.proAvailable
         showCustomTunings = state.showCustomTunings
+        userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
         // what the picker lists for each instrument is Kotlin's (`TuningPresets` and the edition's rules)
         shownInstruments = []
         for instrument in Shared.TunerInstrument.allCases {

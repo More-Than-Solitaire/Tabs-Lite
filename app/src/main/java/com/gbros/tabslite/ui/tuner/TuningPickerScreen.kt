@@ -62,6 +62,8 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.UserMessage
+import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.ui.common.nameRes
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.chord.ChordNotation
@@ -110,6 +112,8 @@ fun NavGraphBuilder.tuningPickerScreen(
                 onNavigateBack()
             },
             onDeleteCustomTuning = viewModel::deleteCustomTuning,
+            onUserMessageShown = viewModel::onUserMessageShown,
+            onUserMessageAction = viewModel::onUserMessageAction,
         )
     }
 }
@@ -160,6 +164,8 @@ fun TuningPickerScreen(
     onSelectTuning: (Tuning) -> Unit,
     onSaveCustomTuning: (Tuning) -> Unit,
     onDeleteCustomTuning: (Tuning) -> Unit,
+    onUserMessageShown: () -> Unit = {},
+    onUserMessageAction: (UserMessage.Action) -> Unit = {},
 ) {
     // saved across rotation: the instrument the editor is open for, and the id of the tuning being edited
     var editorInstrument by rememberSaveable { mutableStateOf<TunerInstrument?>(null) }
@@ -231,6 +237,8 @@ fun TuningPickerScreen(
                 )
             }
         }
+
+        UserMessageSnackbarHost(message = state.userMessage, onMessageShown = onUserMessageShown, onAction = onUserMessageAction)
     }
 
     val editingTuning = editingTuningId?.let { id -> state.customTunings.firstOrNull { it.id == id } }

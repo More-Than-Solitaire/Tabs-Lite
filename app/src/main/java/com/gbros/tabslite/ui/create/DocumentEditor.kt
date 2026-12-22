@@ -32,6 +32,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -90,6 +91,7 @@ import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
 import com.gbros.tabslite.data.tab.editor.EditorSection
 import com.gbros.tabslite.data.tab.editor.StaffCursor
+import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.tab.ChordButton
 import com.gbros.tabslite.ui.theme.AppTheme
 
@@ -141,100 +143,112 @@ fun DocumentEditor(
     val charWidthPx = remember(textStyle) { textMeasurer.measure("0".repeat(10), textStyle).size.width / 10f }
     val selectedSection = selection?.let { content.sectionIndexOf(it.start) }
 
-    Column(modifier = modifier) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            Text(
-                text = stringResource(id = R.string.message_visual_editor_hint_drag),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-            content.sections.forEachIndexed { index, section ->
-                key(index) {
-                    val text = content.textOf(section)
-                    val holdsSelection = selectedSection == index
-                    val focusRequester = remember { FocusRequester() }
-                    val showsField = section.kind == EditorSection.Kind.Text || (state.staffAsText && holdsSelection)
-                    // what the field shows is kept here, so typing shows at once; it's taken from the state again
-                    // only when the ViewModel changed the content itself (a new revision), not when it takes in typing
-                    var value by remember(index, state.revision, showsField) {
-                        mutableStateOf(
-                            if (holdsSelection && selection != null) {
-                                val fieldSelection = TextRange(content.offsetIn(section, selection.start), content.offsetIn(section, selection.end))
-                                TextFieldValue(text, fieldSelection, state.composition?.takeIf { it.max <= text.length }?.let { TextRange(it.start, it.end) })
-                            } else {
-                                TextFieldValue(text, TextRange(text.length))
-                            }
-                        )
-                    }
-                    val onValueChange = { newValue: TextFieldValue ->
-                        value = newValue
-                        actions.sectionTextChanged(
-                            index,
-                            newValue.text,
-                            TextSelection(newValue.selection.start, newValue.selection.end),
-                            newValue.composition?.let { TextSelection(it.start, it.end) },
-                        )
-                    }
-                    LaunchedEffect(state.focusRequest, showsField) {
-                        if (state.focusRequest > 0 && holdsSelection && showsField && !state.fretPadOpen) focusRequester.requestFocus()
-                    }
-                    // left to right whatever the phone's language, as the tab screen shows it
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { when (section.kind) {
-                        EditorSection.Kind.Text -> ChordTextField(
-                            content = content,
-                            section = section,
-                            value = value,
-                            textStyle = textStyle,
-                            charWidthPx = charWidthPx,
-                            showPlaceholder = content.sections.size == 1,
-                            focusRequester = focusRequester,
-                            onValueChange = onValueChange,
-                            onAddChord = { chordPicker = ChordPickerRequest.Add(it) },
-                            onChangeChord = { line, chordIndex, name -> chordPicker = ChordPickerRequest.Rename(line, chordIndex, name) },
-                            onMoveChord = actions::moveChord,
-                            onDropChord = actions::moveChordTo,
-                            onDeleteChord = actions::removeChord,
-                            onFocused = actions::closeFretPad,
-                        )
-                        EditorSection.Kind.Staff -> if (showsField) {
-                            StaffField(
-                                value = value,
-                                textStyle = textStyle,
-                                focusRequester = focusRequester,
-                                onValueChange = onValueChange,
-                            )
-                        } else {
-                            TabStaffGrid(
-                                lines = (section.start until section.end).map { content.lines[it].line.text },
-                                cursor = selection?.start?.takeIf { holdsSelection && state.fretPadOpen }?.let { StaffCursor(it.line - section.start, it.column) },
-                                textStyle = textStyle,
-                                charWidthPx = charWidthPx,
-                                onCellTapped = { line, column -> actions.staffCellTapped(index, line, column) },
-                                onEditAsText = { actions.editStaffAsText(index) },
-                                onDelete = { actions.deleteStaff(index) },
+    // a phone held sideways is too short for the pad under the staff
+    val padBeside = state.fretPadOpen && currentWindowSize().isShortAndWide
+    Row(modifier = modifier) {
+        Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = stringResource(id = R.string.message_visual_editor_hint_drag),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                content.sections.forEachIndexed { index, section ->
+                    key(index) {
+                        val text = content.textOf(section)
+                        val holdsSelection = selectedSection == index
+                        val focusRequester = remember { FocusRequester() }
+                        val showsField = section.kind == EditorSection.Kind.Text || (state.staffAsText && holdsSelection)
+                        // what the field shows is kept here, so typing shows at once; it's taken from the state again
+                        // only when the ViewModel changed the content itself (a new revision), not when it takes in typing
+                        var value by remember(index, state.revision, showsField) {
+                            mutableStateOf(
+                                if (holdsSelection && selection != null) {
+                                    val fieldSelection = TextRange(content.offsetIn(section, selection.start), content.offsetIn(section, selection.end))
+                                    TextFieldValue(text, fieldSelection, state.composition?.takeIf { it.max <= text.length }?.let { TextRange(it.start, it.end) })
+                                } else {
+                                    TextFieldValue(text, TextRange(text.length))
+                                }
                             )
                         }
-                    } }
+                        val onValueChange = { newValue: TextFieldValue ->
+                            value = newValue
+                            actions.sectionTextChanged(
+                                index,
+                                newValue.text,
+                                TextSelection(newValue.selection.start, newValue.selection.end),
+                                newValue.composition?.let { TextSelection(it.start, it.end) },
+                            )
+                        }
+                        LaunchedEffect(state.focusRequest, showsField) {
+                            if (state.focusRequest > 0 && holdsSelection && showsField && !state.fretPadOpen) focusRequester.requestFocus()
+                        }
+                        // left to right whatever the phone's language, as the tab screen shows it
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { when (section.kind) {
+                            EditorSection.Kind.Text -> ChordTextField(
+                                content = content,
+                                section = section,
+                                value = value,
+                                textStyle = textStyle,
+                                charWidthPx = charWidthPx,
+                                showPlaceholder = content.sections.size == 1,
+                                focusRequester = focusRequester,
+                                onValueChange = onValueChange,
+                                onAddChord = { chordPicker = ChordPickerRequest.Add(it) },
+                                onChangeChord = { line, chordIndex, name -> chordPicker = ChordPickerRequest.Rename(line, chordIndex, name) },
+                                onMoveChord = actions::moveChord,
+                                onDropChord = actions::moveChordTo,
+                                onDeleteChord = actions::removeChord,
+                                onFocused = actions::closeFretPad,
+                            )
+                            EditorSection.Kind.Staff -> if (showsField) {
+                                StaffField(
+                                    value = value,
+                                    textStyle = textStyle,
+                                    focusRequester = focusRequester,
+                                    onValueChange = onValueChange,
+                                )
+                            } else {
+                                TabStaffGrid(
+                                    lines = (section.start until section.end).map { content.lines[it].line.text },
+                                    cursor = selection?.start?.takeIf { holdsSelection && state.fretPadOpen }?.let { StaffCursor(it.line - section.start, it.column) },
+                                    textStyle = textStyle,
+                                    charWidthPx = charWidthPx,
+                                    onCellTapped = { line, column -> actions.staffCellTapped(index, line, column) },
+                                    onEditAsText = { actions.editStaffAsText(index) },
+                                    onDelete = { actions.deleteStaff(index) },
+                                )
+                            }
+                        } }
+                    }
                 }
             }
-        }
 
-        HorizontalDivider()
-        if (state.fretPadOpen) {
-            FretPad(onKey = actions::fretPadKey, onDone = actions::closeFretPad)
-        } else {
-            EditorChordBar(
-                usedChords = content.usedChords,
-                onInsertChord = actions::addChordAtCursor,
-                onNewChord = { chordPicker = ChordPickerRequest.AddAtCursor },
-                onInsertSection = actions::insertSectionHeader,
-                onInsertTablature = actions::insertTablature,
+            if (!padBeside) HorizontalDivider()
+            if (state.fretPadOpen) {
+                if (!padBeside) FretPad(onKey = actions::fretPadKey, onDone = actions::closeFretPad)
+            } else {
+                EditorChordBar(
+                    usedChords = content.usedChords,
+                    onInsertChord = actions::addChordAtCursor,
+                    onNewChord = { chordPicker = ChordPickerRequest.AddAtCursor },
+                    onInsertSection = actions::insertSectionHeader,
+                    onInsertTablature = actions::insertTablature,
+                )
+            }
+        }
+        if (padBeside) {
+            VerticalDivider()
+            FretPad(
+                onKey = actions::fretPadKey,
+                onDone = actions::closeFretPad,
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             )
         }
     }

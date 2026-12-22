@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,9 +46,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -59,6 +63,9 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.editor.StaffCursor
 import com.gbros.tabslite.data.tab.editor.TabStaff
 import com.gbros.tabslite.ui.theme.AppTheme
+
+/** The space around a staff's text, inside its background */
+private val STAFF_PADDING = 8.dp
 
 /**
  * A staff of tablature shown as a grid: tapping a cell puts the cursor there for the fret pad. Lines keep their
@@ -89,17 +96,28 @@ fun TabStaffGrid(
         }
     }
 
+    // the fret pad can leave little room, so keep the staff it writes in on screen
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val paddingPx = with(LocalDensity.current) { STAFF_PADDING.toPx() }
+    LaunchedEffect(cursor?.line, layout) {
+        val textLayout = layout ?: return@LaunchedEffect
+        val staff = TabStaff.staffOf(lines, cursor?.line ?: return@LaunchedEffect)
+        if (staff.last >= textLayout.lineCount) return@LaunchedEffect
+        bringIntoView.bringIntoView(Rect(0f, textLayout.getLineTop(staff.first), 1f, textLayout.getLineBottom(staff.last) + 2 * paddingPx))
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
+            .bringIntoViewRequester(bringIntoView)
             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp))
     ) {
         Box(
             modifier = Modifier
                 .weight(1f)
                 .horizontalScroll(scroll)
-                .padding(8.dp)
+                .padding(STAFF_PADDING)
         ) {
             Text(
                 text = lines.joinToString("\n"),
