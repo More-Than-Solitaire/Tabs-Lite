@@ -1,5 +1,9 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
@@ -28,7 +32,8 @@ import kotlin.math.min
 
 /**
  * A fretboard diagram of [variation] over its [ChordVariation.fretRange]: notes and bars, fret numbers, open and muted
- * markers above the strings, and optionally finger numbers and the tuning's notes below the strings.
+ * markers above the strings, and optionally finger numbers and the tuning's notes below the strings. Screen readers
+ * get what to do on each string.
  */
 @Composable
 fun ChordDiagram(
@@ -54,7 +59,8 @@ fun ChordDiagram(
         ChordTuning.stringLabels(variation.instrument, variation.tuning)
     }
     val frets = remember(variation) { variation.fretRange() }
-    Canvas(modifier = modifier) {
+    val description = chordShapeDescription(variation, tuningLabels.size, showFingerNumbers)
+    Canvas(modifier = modifier.semantics { contentDescription = description }) {
         val stringCount = tuningLabels.size
         val fretCount = frets.last - frets.first + 1
         val stringLabels = if (showStringLabels) {
@@ -130,6 +136,22 @@ fun ChordDiagram(
             }
         }
     }
+}
+
+/** What to do on each of the shape's strings, from the lowest, with the finger to use if [withFingers] and it's known */
+@Composable
+private fun chordShapeDescription(variation: ChordVariation, stringCount: Int, withFingers: Boolean): String {
+    val positions = remember(variation, stringCount) { variation.stringPositions(stringCount) }
+    return positions.map { position ->
+        val fret = position.fret
+        when {
+            fret == null -> stringResource(R.string.chord_string_muted, position.string)
+            fret == 0 -> stringResource(R.string.chord_string_open, position.string)
+            withFingers && position.finger != Finger.UNKNOWN ->
+                stringResource(R.string.chord_string_fret_finger, position.string, fret, position.finger.position)
+            else -> stringResource(R.string.chord_string_fret, position.string, fret)
+        }
+    }.joinToString("; ")
 }
 
 /** Reused bounds of a digit, for [drawCenteredText]. */

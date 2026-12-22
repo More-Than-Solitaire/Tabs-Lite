@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.ui.common.TabPlace
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -109,5 +110,17 @@ class TabNavigationTest {
         go { swapToTab("t3") }
         assertEquals(listOf("tab", "entry", "playlist", "artist", "tab", "home"), backStack())
         assertEquals("t3", nav.currentBackStackEntry!!.toRoute<TabRoute>().tabId)
+    }
+
+    @Test
+    fun aTabAddedToAPlaylistGoesOnAtTheSamePlace() {
+        start()
+        go { navigateToTab("t1", TabSource.SEARCH) }
+        go { swapToPlaylistEntry(7, TabPlace(item = 5, offsetPx = 40, autoscrolling = true)) }
+
+        assertEquals(listOf("entry", "home"), backStack())
+        val route = nav.currentBackStackEntry!!.toRoute<PlaylistEntryRoute>()
+        assertEquals(7, route.entryId)
+        assertEquals(TabPlace(item = 5, offsetPx = 40, autoscrolling = true), route.place)
     }
 }

@@ -128,14 +128,32 @@ export function linkify(text: string): InlinePart[] {
   const parts: InlinePart[] = [];
   let i = 0;
   for (const match of text.matchAll(URL_PATTERN)) {
-    const link = match[1];
-    const start = match.index + match[0].length - link.length;
+    const start = match.index + match[0].length - match[1].length;
+    const link = trimUrlEnd(match[1]);
     if (start > i) parts.push({ kind: 'text', text: text.substring(i, start) });
     parts.push({ kind: 'link', text: link, href: normalizeUrl(link) });
     i = start + link.length;
   }
   if (i < text.length) parts.push({ kind: 'text', text: text.substring(i) });
   return parts;
+}
+
+/** Punctuation that ends the sentence a link is in, rather than the link. */
+const SENTENCE_PUNCTUATION = ".,:;!?'*";
+/** The brackets that can be around a link or in it, each closing one with its opening one. */
+const BRACKETS: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+
+/** `url` without the punctuation after it, or a closing bracket that was opened before it. */
+export function trimUrlEnd(url: string): string {
+  let shown = url;
+  while (shown) {
+    const last = shown[shown.length - 1];
+    const opening = BRACKETS[last];
+    const unbalanced = opening !== undefined && shown.split(last).length > shown.split(opening).length;
+    if (!SENTENCE_PUNCTUATION.includes(last) && !unbalanced) break;
+    shown = shown.slice(0, -1);
+  }
+  return shown;
 }
 
 /** Trims a link and adds https:// if it has no scheme (e.g. www.example.com). */

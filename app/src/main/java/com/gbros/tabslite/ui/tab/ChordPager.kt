@@ -86,7 +86,8 @@ private fun TitledChordPager(
 
         HorizontalIndicatorPager(
             modifier = modifier,
-            pageCount = pageCount
+            pageCount = pageCount,
+            pageDescription = { stringResource(R.string.chord_shape_number, it + 1, pageCount) },
         ) { pageIndex ->
             page(pageIndex)
         }

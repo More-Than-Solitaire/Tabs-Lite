@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.ui.common.Message
 import androidx.lifecycle.SavedStateHandle
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.playlist.Playlist
@@ -108,6 +109,7 @@ class PlaylistEntryTabTest {
         assertEquals(listOf("Creep"), songsIn(practice.playlistId))
         assertNull(screen.state.shown().openPlaylistEntry)
         assertEquals("Gig", screen.state.shown().playlist?.title)
+        assertEquals(Message.SongsAddedToPlaylist to listOf("Practice"), screen.state.shown().userMessage?.let { it.message to it.formatArgs })
     }
 
     @Test
