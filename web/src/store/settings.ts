@@ -169,12 +169,20 @@ export function usePreferences(): [Preferences, (change: Partial<Preferences>) =
   return [preferences, updatePreferences];
 }
 
-/** Applies the theme and font style to the page (`data-theme` / `data-font` on <html>). */
+/** The page background (`--bg` in style.css) in each theme, which the browser's status bar matches */
+export const THEME_COLORS = { light: '#fffbff', dark: '#1e1b16' } as const;
+
+/** Applies the theme and font style to the page (`data-theme` / `data-font` on <html>), and the theme to the browser's status bar. */
 export function applyTheme(preferences: Preferences = loadPreferences()): void {
   const root = document.documentElement;
   if (preferences.theme === 'system') delete root.dataset.theme;
   else root.dataset.theme = preferences.theme;
   root.dataset.font = preferences.fontStyle;
+  // index.html has one of these per system theme, and the browser picks by the system's: a chosen theme sets both
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    const system = meta.media.includes('dark') ? 'dark' : 'light';
+    meta.content = THEME_COLORS[preferences.theme === 'system' ? system : preferences.theme];
+  }
 }
 
 const PREFIX = 'tabslite:';

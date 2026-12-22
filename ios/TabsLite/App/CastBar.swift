@@ -23,9 +23,7 @@ struct CastBar: View {
             .disabled(state.tabId == nil)
             .accessibilityHint(L.s("cast_bar_open"))
             .accessibilityIdentifier("castBar")
-            #if !FREE
-            CastButton()
-            #endif
+            CastButton(isCasting: true)
         }
         .padding(.horizontal)
         .padding(.vertical, inAccessory ? 0 : 8)

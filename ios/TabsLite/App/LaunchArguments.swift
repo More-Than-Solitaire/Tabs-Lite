@@ -8,7 +8,7 @@ struct LaunchArguments {
     static let current = LaunchArguments(ProcessInfo.processInfo.arguments)
 
     enum Sheet: String {
-        case simplify, tunerSettings, sharePlaylist, shareTab, songPicker, remote
+        case simplify, tunerSettings, sharePlaylist, shareTab, songPicker, remote, cast
     }
 
     private let arguments: [String]
@@ -56,7 +56,8 @@ struct LaunchArguments {
     var openFretPad: Bool { has("-fretPad") }
 
     /// `-openSheet <name>`: open this sheet when its screen appears (the tab screen's simplify sheet or, casting,
-    /// its remote pulled up, the tuner's settings, a private tab's or playlist's share sheet, a new tab's song picker)
+    /// its remote pulled up, the tuner's settings, a private tab's or playlist's share sheet, a new tab's song picker,
+    /// the picker of TVs)
     var sheet: Sheet? { value(after: "-openSheet").flatMap(Sheet.init(rawValue:)) }
 
     private func has(_ flag: String) -> Bool { arguments.contains(flag) }

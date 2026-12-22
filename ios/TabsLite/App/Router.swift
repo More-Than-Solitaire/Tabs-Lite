@@ -193,6 +193,9 @@ final class Router {
     /// The cast bar asked for the remote, which the tab screen showing next pulls up (and clears)
     var openRemote = false
 
+    /// Whether the picker of TVs is open, which the Cast button asks for and `RootView` shows
+    var castPickerOpen = false
+
     /// ⌘F asked for the search field, which the search field showing next takes (and clears)
     var searchRequested = false
 

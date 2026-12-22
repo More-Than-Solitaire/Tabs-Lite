@@ -90,6 +90,38 @@ final class CastBarAdapter: CastBarViewModeling {
     deinit { lifetime.clear() }
 }
 
+// MARK: - Cast picker
+
+@Observable
+final class CastPickerAdapter: CastPickerViewModeling {
+    private let kotlin: Shared.CastPickerViewModel
+    private let lifetime: ViewModelLifetime
+    private(set) var state: SharedStubs.CastPickerUiState
+    @ObservationIgnored private var collector: StateCollector?
+
+    init(_ kotlin: Shared.CastPickerViewModel) {
+        self.kotlin = kotlin
+        lifetime = ViewModelLifetime(viewModel: kotlin)
+        state = SharedStubs.CastPickerUiState(kotlin.state.value)
+        collector = StateCollector(kotlin.state) { [weak self] value in
+            self?.state = SharedStubs.CastPickerUiState(value)
+        }
+    }
+
+    deinit { lifetime.clear() }
+
+    func opened() { kotlin.opened() }
+    func closed() { kotlin.closed() }
+    func onCodeChanged(code: String) { kotlin.onCodeChanged(code: code) }
+    func connectWithCode() { kotlin.connectWithCode() }
+    func connect(deviceId: String) {
+        // a TV that left the list a moment ago can't be connected to
+        guard let device = kotlin.state.value.devices.first(where: { $0.id == deviceId }) else { return }
+        kotlin.connect(device: device)
+    }
+    func stop() { kotlin.stop() }
+}
+
 // MARK: - Home
 
 @Observable

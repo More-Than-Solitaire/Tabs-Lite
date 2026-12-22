@@ -217,6 +217,22 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Add to favorites"].waitForExistence(timeout: Self.wait))
     }
 
+    /// The Cast button's picker connects to a TV browser with the code it shows, and closes
+    func testCastsToATvBrowserWithItsCode() {
+        launch("-pro", "-route", "tabslite://tab/sample-amazing-grace")
+        let cast = app.buttons["castButton"].firstMatch
+        XCTAssertTrue(cast.waitForExistence(timeout: Self.wait))
+        cast.tap()
+        let code = app.textFields["castCode"]
+        XCTAssertTrue(code.waitForExistence(timeout: Self.wait))
+        XCTAssertTrue(app.buttons["Bedroom"].exists)
+        code.tap()
+        code.typeText("ABC234")
+        app.buttons["Connect"].tap()
+        waitUntilGone(code)
+        XCTAssertTrue(text(containing: "Showing on TV").waitForExistence(timeout: Self.wait))
+    }
+
     /// The message offering to calibrate chord following opens the calibration panel
     func testMessageOffersToCalibrateChordFollowing() throws {
         // the message hides after 10 seconds, which can pass before the CI iPad simulator answers a query

@@ -358,6 +358,25 @@ extension SharedStubs.CastBarUiState {
     }
 }
 
+extension SharedStubs.CastPickerUiState {
+    init(_ state: Shared.CastPickerUiState) {
+        self.init()
+        devices = state.devices.map { Device(id: $0.id, name: $0.name) }
+        session = switch onEnum(of: state.cast) {
+        case .idle: .idle
+        case .connecting(let cast): .connecting(tvName: cast.tvName)
+        case .connected(let cast): .connected(tvName: cast.tvName)
+        case .reconnecting(let cast): .reconnecting(tvName: cast.tvName)
+        case .error: .failed
+        }
+        connectsWithCode = state.connectsWithCode
+        code = state.code
+        codeRevision = Int(state.codeRevision)
+        codeComplete = state.codeComplete
+        codeError = state.codeError?.sameCase(in: SharedStubs.CastCodeError.self)
+    }
+}
+
 extension SharedStubs.TabUiState {
     init(_ state: Shared.TabUiState) {
         self.init()
