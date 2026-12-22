@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.data.playlist.Playlist
-import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.SyncState
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -108,9 +107,8 @@ class DatabaseBackupTest {
         start(after)
 
         // the same hash means it hasn't changed here, so what changed in the account wins
-        assertEquals(after.localSyncHash(syncId), after.getSyncState(syncId)?.lastSyncedHash)
+        assertEquals(mapOf(syncId to after.localSyncHash(syncId)), after.getSyncStates().associate { it.syncId to it.lastSyncedHash })
         assertEquals("uid", after.getPreferenceValue(Preference.SYNC_ACCOUNT_UID))
-        assertNull(after.getSyncState(PlaylistSync.FAVORITES_SYNC_ID))
     }
 
     @Test
