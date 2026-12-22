@@ -3,7 +3,6 @@ package com.gbros.tabslite.data.cast
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
-import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -11,12 +10,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
@@ -40,19 +36,16 @@ fun interface LineConnector {
 }
 
 /**
- * Casts to the Tabs Lite app on a Roku, which has no WebRTC: [tvs] finds the Roku and launches the app with DIAL, and the
- * app then takes a plain connection on [PORT], on which each message is a line. Anyone on the network could do the same, as
- * with Google Cast, and what's sent isn't encrypted.
+ * Casts to a TV app without WebRTC (Roku, Apple TV): the app takes a plain connection, on which each message is a line, once
+ * [tvs] has found it and it's open. Anyone on the network could do the same, as with Google Cast, and what's sent isn't encrypted.
  */
 class LanCastTransport(
-    /** Finds the TVs, shared with [WebRtcCastTransport], which does the searching */
-    private val tvs: DialTvs,
+    /** Finds the TVs, and opens the app where that can be done from here */
+    private val tvs: LanTvs,
     /** Opens the connection to the app */
     private val connector: LineConnector,
     /** Where connecting and the connection's flows run */
     private val scope: CoroutineScope,
-    /** How long the TV has to start the app, in ms */
-    private val launchTimeoutMs: Long = 45_000,
     /** How long to try to get a dropped connection back, in ms */
     private val reconnectTimeoutMs: Long = 15_000,
 ) : CastTransport {
@@ -64,9 +57,11 @@ class LanCastTransport(
     private val _incoming = MutableSharedFlow<String>(extraBufferCapacity = 64)
     override val incoming: Flow<String> = _incoming.asSharedFlow()
 
-    override val devices: StateFlow<List<CastDevice>> = tvs.devices
-        .map { found -> found.filter { it.kind == CastDeviceKind.ROKU } }
-        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+    override val devices: StateFlow<List<CastDevice>> get() = tvs.devices
+
+    override fun discover(on: Boolean) = tvs.discover(on)
+
+    override suspend fun forget(deviceId: String) = tvs.forget(deviceId)
 
     /** The session's connection, or null while there's none */
     @Volatile private var line: LineConnection? = null
@@ -81,25 +76,24 @@ class LanCastTransport(
         end()
         val device = devices.value.firstOrNull { it.id == deviceId }
         if (device == null) {
-            _connection.value = CastConnection.Failed("TV not found", kind = CastDeviceKind.ROKU)
+            _connection.value = CastConnection.Failed("TV not found", kind = tvs.kind)
             return
         }
         _connection.value = CastConnection.Connecting(device.name)
-        val host = Url(deviceId).host
         session = scope.launch {
             try {
                 // already open, perhaps from the TV's own remote: launching it again could restart it
-                var opened = connector.connect(host, PORT)
+                var opened = connectOnce(deviceId) ?: connectWithin(deviceId, tvs.findTimeoutMs)
                 if (opened == null) {
-                    tvs.launch(deviceId, LAUNCH_PAYLOAD)
-                    launchedOn = deviceId
-                    opened = connectWithin(host, launchTimeoutMs)
+                    if (tvs.open(deviceId)) launchedOn = deviceId else _connection.value = CastConnection.Connecting(device.name, waitingForApp = true)
+                    opened = connectWithin(deviceId, tvs.openTimeoutMs)
                 }
                 if (opened == null) {
-                    fail("The TV didn't start the app", CastFailure.TIMED_OUT)
+                    fail("The app didn't open on the TV", CastFailure.TIMED_OUT)
                     return@launch
                 }
-                follow(device.name, host, opened)
+                tvs.connected(device)
+                follow(device, opened)
             } catch (ex: DialException) {
                 AppLog.w(TAG, "The TV didn't launch the app", ex)
                 fail(ex.message ?: "The TV didn't launch the app", CastFailure.OTHER)
@@ -113,36 +107,41 @@ class LanCastTransport(
     }
 
     /** Passes on what the TV sends until the session ends, getting the connection back when it drops */
-    private suspend fun follow(name: String, host: String, first: LineConnection) {
+    private suspend fun follow(device: CastDevice, first: LineConnection) {
         var current: LineConnection? = first
         while (current != null) {
             line = current
-            _connection.value = CastConnection.Connected(name, CastDeviceKind.ROKU)
+            _connection.value = CastConnection.Connected(device.name, device.kind)
             // the TV sends empty lines to say it's still there
             current.lines.collect { if (it.isNotBlank()) _incoming.emit(it) }
             line = null
             current.close()
-            _connection.value = CastConnection.Reconnecting(name)
-            current = connectWithin(host, reconnectTimeoutMs)
+            _connection.value = CastConnection.Reconnecting(device.name)
+            current = connectWithin(device.id, reconnectTimeoutMs)
         }
         launchedOn = null
         _connection.value = CastConnection.Disconnected
     }
 
-    /** Tries to connect to [host] until it answers; null after [timeoutMs] */
-    private suspend fun connectWithin(host: String, timeoutMs: Long): LineConnection? = withTimeoutOrNull(timeoutMs) {
-        var opened = connector.connect(host, PORT)
-        while (opened == null) {
-            delay(RETRY_MS)
-            opened = connector.connect(host, PORT)
+    /** A connection to the app on [deviceId], or null if it isn't open or found */
+    private suspend fun connectOnce(deviceId: String): LineConnection? = tvs.address(deviceId)?.let { connector.connect(it.host, it.port) }
+
+    /** Tries to connect to the app on [deviceId] until it answers; null after [timeoutMs] */
+    private suspend fun connectWithin(deviceId: String, timeoutMs: Long): LineConnection? = tvs.whileSearching {
+        withTimeoutOrNull(timeoutMs) {
+            var opened = connectOnce(deviceId)
+            while (opened == null) {
+                delay(RETRY_MS)
+                opened = connectOnce(deviceId)
+            }
+            opened
         }
-        opened
     }
 
     /** Makes the connection Failed because of [message], after a session that didn't start */
     private fun fail(message: String, reason: CastFailure) {
         launchedOn = null
-        _connection.value = CastConnection.Failed(message, reason, CastDeviceKind.ROKU)
+        _connection.value = CastConnection.Failed(message, reason, tvs.kind)
     }
 
     /** Ends the current session, if there's one, without changing [connection] */
@@ -160,18 +159,12 @@ class LanCastTransport(
     }
 
     override fun disconnect(stopTvApp: Boolean) {
-        launchedOn?.takeIf { stopTvApp }?.let { tv -> scope.launch { tvs.stop(tv) } }
+        launchedOn?.takeIf { stopTvApp }?.let { tv -> scope.launch { tvs.close(tv) } }
         end()
         _connection.value = CastConnection.Disconnected
     }
 
     companion object {
-        /** The port the Roku app takes connections on (`CastPort` in `roku/src/source/lib/Cast.brs`) */
-        const val PORT = 8791
-
-        /** What the app is launched with; it takes phones however it was started, so this only says why */
-        internal const val LAUNCH_PAYLOAD = "source=cast"
-
         /** How long to wait before trying to connect again, in ms */
         private const val RETRY_MS = 500L
 

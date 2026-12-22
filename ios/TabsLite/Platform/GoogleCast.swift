@@ -74,7 +74,7 @@ final class GoogleCastBridge: NSObject, Shared.CastBridge, GCKSessionManagerList
     private func reportDevices() {
         let discovery = GCKCastContext.sharedInstance().discoveryManager
         let devices = (0..<discovery.deviceCount).map { discovery.device(at: $0) }
-        listener?.onDevices(devices: devices.map { Shared.CastDevice(id: $0.uniqueID, name: $0.friendlyName ?? "TV", kind: .googleCast) })
+        listener?.onDevices(devices: devices.map { Shared.CastDevice(id: $0.uniqueID, name: $0.friendlyName ?? "TV", kind: .googleCast, saved: false, needsOpening: false) })
     }
 
     func connect(deviceId: String) {

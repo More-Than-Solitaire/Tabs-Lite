@@ -415,6 +415,11 @@
     <string name="cast_picker_title" translation_description="Title of the dialog listing the TVs the phone can show tabs on">Cast to a TV</string>
     <string name="cast_picker_casting_to" translation_description="Title of the cast dialog while the phone is showing tabs on a TV. %1$s is the TV\'s name">Casting to %1$s</string>
     <string name="cast_picker_searching" translation_description="Shown in the cast dialog while it looks for Google Cast TVs on the Wi-Fi network">Looking for TVs on your Wi-Fi…</string>
+    <string name="cast_open_app_on" translation_description="Shown after picking an Apple TV to cast to while Tabs Lite is closed on it, which only the person at the TV can open; the phone connects once it\'s open. %1$s is the TV\'s name">Open Tabs Lite on %1$s</string>
+    <string name="cast_picker_needs_opening" translation_description="Shown in the cast dialog under the name of an Apple TV on which Tabs Lite is closed">Open Tabs Lite on this TV first</string>
+    <string name="cast_picker_waiting" translation_description="Shown in the cast dialog under the name of the Apple TV picked, until the user opens Tabs Lite on it">Open Tabs Lite on this TV. It connects by itself.</string>
+    <string name="cast_picker_forget" translation_description="Accessibility description of the button in the cast dialog that removes a TV cast to before from the list. %1$s is the TV\'s name">Forget %1$s</string>
+    <string name="cast_picker_apple_tv_hint" translation_description="Hint in the cast dialog\'s list of TVs: an Apple TV only shows up while Tabs Lite is open on it">On an Apple TV, open Tabs Lite and it appears here.</string>
     <string name="cast_picker_code_heading" translation_description="Heading in the cast dialog of the part for TVs without Google Cast (Fire TV, Samsung, LG), which open a web page in their browser and show a code">TV without Google Cast?</string>
     <string name="cast_picker_code_instructions" translation_description="Instructions in the cast dialog for TVs without Google Cast. %1$s is the web address to open on the TV (tabslite.com/tv/cast)">Open %1$s in the TV\'s web browser, then type the code it shows.</string>
     <string name="cast_picker_code_label" translation_description="Label of the text field in the cast dialog where the user types the code a TV\'s web page shows">Code on the TV</string>

@@ -11,6 +11,8 @@ import android.os.StrictMode
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DATABASE_NAME
 import com.gbros.tabslite.data.PlaylistRepository.NetworkState
+import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.cast.SettingsSavedTvs
 import com.gbros.tabslite.data.copySavedData
 import com.gbros.tabslite.data.getInstance
 import com.gbros.tabslite.data.inMemory
@@ -49,7 +51,7 @@ class AndroidAppContainer private constructor(
     accountFunctions = EditionServices.accountFunctions(),
     purchases = { scope -> EditionServices.purchases(context, scope) },
     remotePlaylists = EditionServices.remotePlaylists(),
-    castTransport = EditionServices.castTransport(context),
+    castTransport = EditionServices.castTransport(context, SettingsSavedTvs(SettingsRepository(database.dataAccess()))),
     castReceiverTransport = EditionServices.castReceiverTransport(context),
     remoteSettings = EditionServices.remoteSettings(),
     recordingStore = EditionServices.recordingStore(),

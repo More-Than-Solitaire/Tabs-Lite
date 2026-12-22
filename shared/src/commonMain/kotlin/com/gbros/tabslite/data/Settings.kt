@@ -2,6 +2,7 @@ package com.gbros.tabslite.data
 
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.audio.ChordFollowCalibration
+import com.gbros.tabslite.data.cast.SavedTv
 import com.gbros.tabslite.data.chord.ChordCustomization
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
@@ -94,6 +95,8 @@ data class Settings(
     val importTabFormatsDismissed: Boolean = false,
     /** Whether the tip that a long press opens a chord's chart while following chords has been shown */
     val chordFollowTapTipShown: Boolean = false,
+    /** The Apple TVs that were cast to, which the cast picker lists even while the app is closed there */
+    val savedAppleTvs: List<SavedTv> = emptyList(),
 ) {
     /** Null for every chord as written */
     fun chordProfile(isPlus: Boolean): ChordProfile? =
@@ -157,6 +160,7 @@ data class Settings(
                     ?: defaults.importTabFormatsDismissed,
                 chordFollowTapTipShown = values[Preference.CHORD_FOLLOW_TAP_TIP_SHOWN]?.toBooleanStrictOrNull()
                     ?: defaults.chordFollowTapTipShown,
+                savedAppleTvs = parseSavedAppleTvs(values[Preference.SAVED_APPLE_TVS]),
             )
         }
 
@@ -192,6 +196,17 @@ data class Settings(
                 Json.decodeFromString<List<StoredCustomTuning>>(json).mapNotNull { it.toTuning() }
             } catch (ex: Exception) {
                 AppLog.w(TAG, "Couldn't read custom tunings: ${ex.message}", ex)
+                emptyList()
+            }
+        }
+
+        /** The Apple TVs in [json]; empty if it's missing or unreadable */
+        private fun parseSavedAppleTvs(json: String?): List<SavedTv> {
+            if (json.isNullOrBlank()) return emptyList()
+            return try {
+                lenientJson.decodeFromString<List<SavedTv>>(json)
+            } catch (ex: Exception) {
+                AppLog.w(TAG, "Couldn't read the saved Apple TVs: ${ex.message}", ex)
                 emptyList()
             }
         }
@@ -314,6 +329,9 @@ class SettingsRepository(private val dataAccess: DataAccess) {
 
     /** Saves [Settings.chordFollowTapTipShown] */
     suspend fun setChordFollowTapTipShown(shown: Boolean) = save(Preference.CHORD_FOLLOW_TAP_TIP_SHOWN, shown.toString())
+
+    /** Saves [Settings.savedAppleTvs] */
+    suspend fun setSavedAppleTvs(tvs: List<SavedTv>) = save(Preference.SAVED_APPLE_TVS, Json.encodeToString(tvs))
 
     /** Saves [tuning] as the one its instrument's chords are shown in */
     suspend fun setChordTuning(tuning: ChordTuning) {

@@ -95,7 +95,12 @@ class CastPickerViewModel(private val cast: CastRepository) : ViewModel() {
         viewModelScope.launch { cast.connect(device.id) }
     }
 
-    /** Tells the TV to stop, then ends the session */
+    /** Stops listing the saved [device] while the app isn't open on it */
+    fun forget(device: CastDevice) {
+        viewModelScope.launch { cast.forget(device.id) }
+    }
+
+    /** Tells the TV to stop, then ends the session, also one that's still starting */
     fun stop() {
         viewModelScope.launch { cast.stop() }
     }
