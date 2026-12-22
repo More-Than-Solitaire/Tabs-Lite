@@ -46,7 +46,7 @@ final class GoogleCastTests: XCTestCase {
             fontSizeSp: 20, autoscrollSpeed: KotlinFloat(float: 0.25), useFlats: KotlinBoolean(bool: true), chords: ["Em7", "G"], simplifyLevel: KotlinInt(int: 1),
             position: KotlinFloat(float: 2.5)
         )
-        let remote = SharedStubs.TabRemoteUiState(Shared.TabRemoteUiState(tvName: "Den", tv: tv, connecting: false, reconnecting: false, problem: .castTabNotShown))
+        let remote = SharedStubs.TabRemoteUiState(Shared.TabRemoteUiState(tvName: "Den", tv: tv, connecting: false, waitingForApp: false, reconnecting: false, problem: .castTabNotShown))
         XCTAssertEqual(remote.tvName, "Den")
         XCTAssertFalse(remote.isConnecting)
         XCTAssertEqual(remote.shownTabId, "1")
@@ -63,7 +63,7 @@ final class GoogleCastTests: XCTestCase {
 
     func testTheBarShowsWhatsOnTheTvAwayFromTheRemote() {
         let shared = SharedStubs.CastBarUiState(Shared.CastBarUiState(
-            visible: true, tvName: "Den", title: "Wonderwall", connecting: false, reconnecting: false, tabId: "1", entryId: KotlinInt(int: 7)
+            visible: true, tvName: "Den", title: "Wonderwall", connecting: false, waitingForApp: false, reconnecting: false, tabId: "1", entryId: KotlinInt(int: 7)
         ))
         XCTAssertTrue(shared.isVisible)
         XCTAssertEqual(shared.title, "Wonderwall")
