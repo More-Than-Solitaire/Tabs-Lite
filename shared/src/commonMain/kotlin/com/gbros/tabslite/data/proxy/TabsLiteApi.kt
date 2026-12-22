@@ -69,9 +69,8 @@ internal class TabsLiteApi(
     suspend fun playlist(id: String): Map<String, Any?>? = getOrNull(url(listOf("playlists", id)))
 
     /**
-     * Page [page] (1-based) of the songs matching [query] that have versions of [kinds], each with only
-     * those versions; [artistId] limits it to one artist's songs. Throws [IllegalArgumentException] if
-     * the answer can't be read.
+     * Page [page] (1-based) of the songs matching [query] that have versions of [kinds], each with only those versions; [artistId] limits it
+     * to one artist's songs. Throws [IllegalArgumentException] if the answer can't be read.
      */
     suspend fun search(query: String, page: Int, kinds: Set<TabType>, artistId: String?): SearchRequestType {
         require(kinds.isNotEmpty()) { "Search needs at least one tab type" }

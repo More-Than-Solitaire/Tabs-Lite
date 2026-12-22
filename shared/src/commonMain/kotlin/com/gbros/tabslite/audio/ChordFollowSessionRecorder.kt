@@ -22,9 +22,8 @@ data class ChordFollowTab(
 )
 
 /**
- * How one stretch of chord following went in real use, uploaded so following can be improved. It holds no audio
- * and nothing about the user or their device; with no ground truth but the player's corrections, it can't
- * measure accuracy, so nothing in the app is changed from it.
+ * How one stretch of chord following went in real use, uploaded so following can be improved; no audio, and nothing about the user or
+ * their device. The player's corrections are its only ground truth, so it can't measure accuracy and nothing in the app is changed from it.
  */
 data class ChordFollowSessionReport(
     /** [ChordFollowCalibration.DEFAULTS_VERSION] when it was made */

@@ -125,7 +125,6 @@
     <string name="generic_action_export_to_pdf">Export to PDF</string>
     <string name="generic_action_clear">Clear</string>
     <string name="generic_action_preview">Preview</string>
-    <string name="generic_action_continue">Continue</string>
     <string name="generic_action_done">Done</string>
     <string name="generic_action_not_now" translation_description="Button that declines a request for now, e.g. to allow the microphone">Not now</string>
     <string name="generic_action_try_again" translation_description="Button text to retry an action that failed">Try again</string>
@@ -247,11 +246,8 @@
     <string name="message_search_no_internet" translation_description="Error message shown when a search is attempted with no internet connection">You\'re not connected to the internet.</string>
     <string name="message_search_timeout" translation_description="Error message shown when a search times out prior to completion">Timeout while waiting for search results.</string>
     <string name="message_search_unexpected_error" translation_description="Error message shown when a search fails with an unexpected problem">Unexpected error loading search results.</string>
-    <string name="message_search_suggestion_no_internet" translation_description="Informational message displayed when additional search suggestions can't be fetched because we're not connected to the internet.">You\'re not connected to the internet.</string>
-    <string name="message_search_suggestion_unexpected_error" translation_description="Error message displayed when additional search suggestions can't be loaded because of an unknown/unexpected issue.">Unexpected error fetching more search suggestions.</string>
 
     <!-- tab creation -->
-    <string name="label_song_genre">Song Genre</string>
     <string name="message_error_creating_song" translation_description="Error message displayed when an error occurs while creating a song">Couldn\'t create song. %s</string>
     <string name="message_tab_creation_failed_title" translation_description="Error message displayed when a tab couldn't be created due to unfilled required fields">Couldn\'t create tab</string>
     <string name="message_tab_creation_failed_missing_arguments" translation_description="Error message displayed when a tab couldn't be created due to unfilled required fields">Couldn\'t create tab. Please fill all required fields.</string>
@@ -657,6 +653,13 @@
     <string name="account_delete_confirm_title" translation_description="Title of the dialog that confirms deleting the account">Delete account?</string>
     <string name="account_delete_confirm_message" translation_description="Body of the dialog that confirms deleting the account">This permanently deletes your account and the playlists synced to it. Favorites and playlists on this device are kept. Your Google Play subscription isn\'t cancelled automatically; cancel it in Google Play.</string>
     <string name="account_error" translation_description="Generic error shown on the account screen. %1$s is the error details">Something went wrong: %1$s</string>
+    <string name="message_already_signed_in" translation_description="Shown when an emailed sign-in link was opened while someone is signed in">You\'re already signed in.</string>
+    <string name="message_google_sign_in_failed" translation_description="Shown on the account screen when signing in with Google failed">Google sign-in didn\'t work. Try again, or sign in with an email link.</string>
+    <string name="message_google_sign_in_no_account" translation_description="Shown on the account screen when the user tried to sign in with Google and the device has no Google account">No Google account found on this device. Add one in system settings, or sign in with an email link.</string>
+    <string name="message_google_sign_in_unavailable" translation_description="Shown on the account screen when this version of the app can't sign in with Google">Google sign-in isn\'t available in this version of the app.</string>
+    <string name="message_sign_in_link_used" translation_description="Shown on the account screen when an emailed sign-in link can't be used again">This sign-in link has already been used.</string>
+    <string name="message_store_purchase_failed" translation_description="Shown on the account screen when buying Tabs Lite Pro couldn't be started. The store is Google Play or the App Store">The store couldn\'t start the purchase.</string>
+    <string name="message_store_unreachable" translation_description="Shown on the account screen when restoring a purchase failed. The store is Google Play or the App Store">The store couldn\'t be reached.</string>
 
     <!-- Tuner -->
     <string name="tuner_title" translation_description="Title of the instrument tuner screen, and the main menu item that opens it">Tuner</string>

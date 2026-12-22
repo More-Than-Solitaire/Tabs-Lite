@@ -63,9 +63,8 @@ data class ChordFollowState(
 )
 
 /**
- * A hidden Markov model over the key offset and the position together: the key rarely changes, and when it does (a capo
- * moved) the player stays where they are. How long each chord usually lasts is learned as the player goes, which is what
- * moves it through repeated chords that sound the same. It never reads the clock, so tests can run it at any speed.
+ * A hidden Markov model over the key offset and the position together. How long each chord usually lasts is learned as the player goes,
+ * which moves it through repeated chords that sound the same. It never reads the clock, so tests can run it at any speed.
  */
 class ChordFollower(
     /** The chords to follow; must not be empty */
@@ -261,10 +260,8 @@ class ChordFollower(
     }
 
     /**
-     * Moves the position to [eventIndex], spread over the chords beside it unless [precision] is exact. After a tap it
-     * waits a moment for the tapped chord, since players tap the chord they're about to play while the last one rings
-     * (ANDROID-7F), and works out the key again from what's heard next. A scroll moves it there too, as the player put
-     * that line on the reading line (ANDROID-7G), but says less about which chord, or the key.
+     * Moves the position to [eventIndex], spread over the chords beside it unless [precision] is exact. After a tap it waits a moment and works
+     * out the key again: players tap the chord they're about to play while the last one rings (ANDROID-7F). A scroll says less (ANDROID-7G).
      */
     fun seek(eventIndex: Int, precision: SeekPrecision = SeekPrecision.Exact) {
         val center = eventIndex.coerceIn(0, n - 1)
@@ -381,9 +378,8 @@ class ChordFollower(
     }
 
     /**
-     * Brings [smoothed] up to date with [chroma] and centres it into [frameCentred]; false if the frame has no pitch to
-     * match. Picked notes ring out one by one, so a single frame often holds part of the chord (E and G of a C, like Em);
-     * averaging until the chord changes fills it in, and starting again at a change keeps strummed changes prompt.
+     * Brings [smoothed] up to date with [chroma] and centres it into [frameCentred]; false if the frame has no pitch to match. Averaging until
+     * the chord changes fills in picked notes, which ring one by one, and starting again at a change keeps strummed changes prompt.
      */
     private fun smooth(chroma: DoubleArray, dt: Double): Boolean {
         if (centred(chroma, frameCentred) == null) return false
@@ -443,9 +439,8 @@ class ChordFollower(
     }
 
     /**
-     * Fills [likelihoods]: within a key, chords are told apart in full, but a key's best chord falling short of the best
-     * in any key costs it at most [FILLER_GAP]. A riff or section the tab doesn't have would otherwise count as strong
-     * evidence for whichever key happens to have that chord, and switch to it.
+     * Fills [likelihoods]. A key's best chord falling short of the best in any key costs it at most [FILLER_GAP], or a riff the tab doesn't
+     * have would count as strong evidence for whichever key happens to have that chord, and switch to it.
      */
     private fun likelihoods(best: Double, weight: Double) {
         for (offset in 0 until 12) {
@@ -456,10 +451,8 @@ class ChordFollower(
     }
 
     /**
-     * One step of the model: each key's position moves on (by [advance], or [advanceRepeat] to a chord that sounds the
-     * same) and the key may change, keeping the position;
-     * then the frame weighs every key and position. A key the frame sounds like nothing in learns nothing about the position,
-     * so its positions hold and only its probability falls.
+     * One step of the model: each key's position moves on (by [advance], or [advanceRepeat] to a chord that sounds the same), then the frame
+     * weighs every key and position. A key the frame sounds like nothing in learns nothing about the position; only its probability falls.
      */
     private fun update(advance: Double, advanceRepeat: Double, dt: Double) {
         val reach = reach()
@@ -515,9 +508,8 @@ class ChordFollower(
     }
 
     /**
-     * Moves [belief] (one key's positions) on by [advance] ([advanceRepeat] where the next chord sounds the same), within
-     * [floor]..[reach], keeping its total: most to the next chord, some to the ones after, a little back to section
-     * starts, and a little spread nearby to recover from a missed chord.
+     * Moves [belief] (one key's positions) on by [advance] ([advanceRepeat] where the next chord sounds the same), within [floor]..[reach],
+     * keeping its total. A little goes back to section starts and nearby, to recover from a missed chord.
      */
     private fun transition(belief: DoubleArray, advance: Double, advanceRepeat: Double, reach: Int) {
         var mass = 0.0
@@ -531,10 +523,8 @@ class ChordFollower(
             val back = backTargets[i]
             val firstBack = firstAtLeast(back, floor)
             val backCount = back.size - firstBack
-            // Until the player is on it, the last chord is left at the same rate as the others, or in a song
-            // that starts and ends on the same chord the position would slowly move to the last.
-            // nothing heard moves the position through chords that sound the same, so only timing does, and a song's
-            // repeated chords last a bar each though others are held for two (ANDROID-7E)
+            // The last chord is left as fast as the others until the player is on it, or a song starting and ending on one chord would drift to the end.
+            // Only timing moves through chords that sound the same, and those last a bar each though others are held for two (ANDROID-7E).
             val rate = if (forward > 0 && chordOf[i + 1] == chordOf[i]) advanceRepeat else advance
             val moveAway = if (forward > 0 || i != committed) rate else 0.0
             val jumpBack = if (backCount > 0) rate * BACK_JUMP_SHARE else 0.0
@@ -699,10 +689,8 @@ class ChordFollower(
     }
 
     /**
-     * Chooses the first key offset once one is [KEY_PROBABILITY] likely (or the likeliest after [MAX_SEARCH_SECONDS]).
-     * Switches to another once it is that likely and its own position has moved through [SWITCH_CHANGES] chord changes:
-     * a held chord or riff fits several keys, but only the right one keeps fitting as the song goes on. Soon after a tap
-     * the position is known, so being likely is enough.
+     * Chooses the first key offset once it's [KEY_PROBABILITY] likely (or the likeliest after [MAX_SEARCH_SECONDS]). Switching also needs
+     * [SWITCH_CHANGES] chord changes in the new key, as a held chord or riff fits several keys, except soon after a tap.
      */
     private fun chooseOffset(dt: Double) {
         val chosen = chosenOffset
@@ -781,9 +769,8 @@ class ChordFollower(
     }
 
     /**
-     * Moves [committed] to the likeliest position in [belief] once it has been likely enough for long enough. While lost,
-     * or while another key is likelier than the [chosen] one, it only moves to a chord the [chosen] key matches about as
-     * well as the [best] match in any key, since a belief that explains the audio badly would take the player's place with it.
+     * Moves [committed] to the likeliest position in [belief] once it has been likely enough for long enough. While lost, or another key is likelier
+     * than [chosen], only to a chord [chosen] matches about as well as [best], or a bad belief would take the player's place with it.
      */
     private fun updateCommitted(belief: DoubleArray, timeMs: Long, chosen: Int?, best: Double) {
         var likeliest = 0

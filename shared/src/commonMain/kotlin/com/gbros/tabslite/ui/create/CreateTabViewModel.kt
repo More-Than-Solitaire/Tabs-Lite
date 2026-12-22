@@ -441,6 +441,8 @@ class CreateTabViewModel(
         val savedDraftEditor: String? = null,
         /** [Form.partlySent] */
         val partlySent: Boolean = false,
+        /** Whether [editing] is as in the draft the user saved ([Form.saved]) */
+        val asSaved: Boolean = false,
     )
 
     /** The form's fields and progress, apart from the text ([markup], [details]), the visual editor and the song picker */
@@ -1611,6 +1613,7 @@ class CreateTabViewModel(
             unansweredTab = unansweredTab,
             savedDraftEditor = form.savedDraftEditor,
             partlySent = form.partlySent,
+            asSaved = editing == form.saved,
         )
     }
 
@@ -1703,6 +1706,7 @@ class CreateTabViewModel(
             keepPrivate = draft.keepPrivate,
             savedDraftEditor = draft.savedDraftEditor ?: draftEditor.takeIf { draft.isSavedDraft },
             partlySent = draft.partlySent,
+            saved = editing.takeIf { draft.asSaved },
         )
         markup.value = Markup(editing.content, TextSelection(0), revision = 1)
         details.value = Details(editing.versionDescription, editing.summary, revision = 1)

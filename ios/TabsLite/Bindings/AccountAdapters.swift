@@ -66,7 +66,7 @@ extension SharedStubs.AccountUiState {
         emailLinkSentTo = state.emailLinkSentTo
         needsEmailToFinishSignIn = state.needsEmailToFinishSignIn
         isBusy = state.isBusy
-        errorMessage = state.errorMessage
+        errorMessage = state.error.map { L.s($0.message.key, $0.details ?? "") }
     }
 }
 

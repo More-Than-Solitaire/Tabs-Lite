@@ -153,9 +153,8 @@ private enum class RemoteSheetValue {
 }
 
 /**
- * The remote for the TV showing the tab, as a sheet over the bottom of the tab screen: a bar with what the TV shows,
- * autoscroll's play/pause and a line of how far through the tab it is, which pulls up into all the controls, with
- * paging and autoscroll at the bottom, nearest the thumb. Lay it over the tab, which leaves [REMOTE_BAR_HEIGHT] clear.
+ * The remote for the TV showing the tab: a bar over the bottom of the tab screen that pulls up into all the controls.
+ * Lay it over the tab, which leaves [REMOTE_BAR_HEIGHT] clear.
  */
 @Composable
 fun TabRemoteSheet(

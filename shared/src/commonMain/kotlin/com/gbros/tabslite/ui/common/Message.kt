@@ -88,4 +88,12 @@ enum class Message(val key: String) {
     SharingQueued("message_sharing_queued"),
     TabJoinToOpen("message_tab_join_to_open"),
     TuningDeleted("message_tuning_deleted"),
+    AccountError("account_error"),
+    AlreadySignedIn("message_already_signed_in"),
+    GoogleSignInFailed("message_google_sign_in_failed"),
+    GoogleSignInNoAccount("message_google_sign_in_no_account"),
+    GoogleSignInUnavailable("message_google_sign_in_unavailable"),
+    SignInLinkUsed("message_sign_in_link_used"),
+    StorePurchaseFailed("message_store_purchase_failed"),
+    StoreUnreachable("message_store_unreachable"),
 }

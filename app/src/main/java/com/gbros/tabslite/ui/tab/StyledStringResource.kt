@@ -1,4 +1,4 @@
-package com.gbros.tabslite.ui.common
+package com.gbros.tabslite.ui.tab
 
 import android.graphics.Typeface
 import android.text.Spanned

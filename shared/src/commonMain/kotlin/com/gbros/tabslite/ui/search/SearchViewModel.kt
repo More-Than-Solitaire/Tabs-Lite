@@ -50,14 +50,12 @@ data class SearchUiState(
     val createTabOnWebUrl: String? get() = if (accountsAvailable) null else CreateOnWeb.create(query)
 }
 
-/** Without [letUserChooseTypes], every kind of tab the app can show is searched for. */
+/** Searches for the kinds of tab the user picks, which their settings keep */
 class SearchViewModel(
     /** What's searched for; empty when listing an artist's songs */
     private val query: String,
     /** The artist whose songs are listed, or null for a search by query */
     private val artistId: String?,
-    /** Whether the user picks which kinds of tab to search for, saved in their settings */
-    private val letUserChooseTypes: Boolean,
     /** Runs the search and finds tabs named exactly the query */
     private val tabs: TabRepository,
     /** Where the kinds of tab the user chose are saved */
@@ -100,7 +98,7 @@ class SearchViewModel(
             query = query,
             // tabs named exactly the query include ones users created, which search doesn't return
             results = SongSearchResult.groupBySong(pages.tabs + exactMatches.filter { it.tabType in active }),
-            selectedTypes = if (letUserChooseTypes) types else null,
+            selectedTypes = types,
             loadingState = pages.loadingState,
             allResultsLoaded = pages.allLoaded,
             accountsAvailable = account.accountsAvailable,
@@ -159,7 +157,6 @@ class SearchViewModel(
 
     /** The last selected type can't be left out. */
     fun onTypeToggled(type: TabType) {
-        if (!letUserChooseTypes) return
         val current = activeTypes.value ?: return
         val updated = if (type in current) current - type else current + type
         if (updated.isEmpty()) return
@@ -191,11 +188,7 @@ class SearchViewModel(
             }
         }
 
-        if (letUserChooseTypes) {
-            viewModelScope.launch { startSearch(settings.current().searchTabTypes) }
-        } else {
-            startSearch(TabType.entries.toSet())
-        }
+        viewModelScope.launch { startSearch(settings.current().searchTabTypes) }
     }
 
     companion object {
