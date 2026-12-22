@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 /** A browser's session history, which goes back and forward a moment after it's asked to, like a real one */
 class FakeHistory {
@@ -51,6 +51,8 @@ vi.mock('preact/hooks', () => ({
 }));
 
 beforeEach(() => {
+  // real ones would make the tests depend on how busy the computer is
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   vi.resetModules();
   layoutEffects.length = 0;
   page = Object.assign(new EventTarget(), {
@@ -81,8 +83,10 @@ beforeEach(() => {
   vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
 });
 
+afterEach(() => void vi.useRealTimers());
+
 /** Long enough for the fake history and the router to settle */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+const settle = () => vi.advanceTimersByTimeAsync(100);
 const scroll = (y: number) => Object.assign(page, { scrollY: y });
 const scrollY = () => (page as unknown as { scrollY: number }).scrollY;
 

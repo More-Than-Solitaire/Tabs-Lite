@@ -5,6 +5,7 @@ import { isExpected, OfflineError } from '../model/errors';
 import { appendPage, SEARCH_KINDS, toggleKind, type SearchKind, type SearchSong } from '../model/songSearch';
 import { navigate, useEntryState } from '../router';
 import { LoadProblem } from './components/LoadProblem';
+import { Loading, SongResultsPlaceholder } from './components/Placeholders';
 import { SearchBox } from './components/SearchBox';
 import { SongResults } from './components/SongResults';
 import { useTitle } from './components/useTitle';
@@ -108,7 +109,11 @@ function Results({ query, kinds }: { query: string; kinds: SearchKind[] }) {
 
   return (
     <>
-      {state.kind === 'loading' && <p class="status">Searching…</p>}
+      {state.kind === 'loading' && (
+        <Loading label="Searching…">
+          <SongResultsPlaceholder />
+        </Loading>
+      )}
       {state.kind === 'error' && (
         <LoadProblem onRetry={() => setAttempt((n) => n + 1)}>
           {state.offline ? "You're offline. Search needs a connection." : 'Search failed. Try again in a moment.'}

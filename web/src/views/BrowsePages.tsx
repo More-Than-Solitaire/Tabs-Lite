@@ -5,6 +5,7 @@ import { artistsByLetterPager, fetchPopularArtists, popularSongsPager, songsByLe
 import { LETTERS, type ArtistSummary } from '../model/browse';
 import { SongList } from './components/SongList';
 import { LoadProblem } from './components/LoadProblem';
+import { Loading, SongListPlaceholder } from './components/Placeholders';
 import { useTitle } from './components/useTitle';
 
 /** `/songs` (most voted first) and `/songs?letter=A`. Keyed on the letter, so another letter starts a new list. */
@@ -15,7 +16,7 @@ export function BrowseSongsPage({ letter }: { letter?: string }) {
     <section>
       <h1>Browse songs</h1>
       <LetterBar base="/songs" current={letter} />
-      <PagedList list={list} empty="No songs here yet." render={(songs) => <SongList songs={songs} />} />
+      <PagedList list={list} empty="No songs here yet." loading={<SongListPlaceholder />} render={(songs) => <SongList songs={songs} />} />
     </section>
   );
 }
@@ -34,7 +35,7 @@ export function BrowseArtistsPage({ letter }: { letter?: string }) {
 
 function ArtistsByLetter({ letter }: { letter: string }) {
   const list = usePager(() => artistsByLetterPager(letter));
-  return <PagedList list={list} empty="No artists here yet." render={(artists) => <ArtistList artists={artists} />} />;
+  return <PagedList list={list} empty="No artists here yet." loading={<SongListPlaceholder artists={false} />} render={(artists) => <ArtistList artists={artists} />} />;
 }
 
 function PopularArtists() {
@@ -49,7 +50,12 @@ function PopularArtists() {
   useEffect(() => {
     if (!Array.isArray(artists)) load();
   }, []);
-  if (artists === null) return <p class="status">Loading…</p>;
+  if (artists === null)
+    return (
+      <Loading>
+        <SongListPlaceholder artists={false} />
+      </Loading>
+    );
   if (artists === 'error') return <LoadProblem onRetry={load}>Couldn't load artists. Check your connection and try again.</LoadProblem>;
   return <ArtistList artists={artists} />;
 }
@@ -131,11 +137,23 @@ function usePager<T>(create: () => Pager<T>): PagedState<T> {
   return { ...state, more: () => !state.loading && load() };
 }
 
-function PagedList<T>({ list, empty, render }: { list: PagedState<T>; empty: string; render: (items: T[]) => preact.ComponentChildren }) {
+function PagedList<T>({
+  list,
+  empty,
+  loading,
+  render,
+}: {
+  list: PagedState<T>;
+  /** What to say when there's nothing to list */
+  empty: string;
+  /** Stands for the first page while it loads */
+  loading: preact.ComponentChildren;
+  render: (items: T[]) => preact.ComponentChildren;
+}) {
   return (
     <>
       {list.items.length > 0 && render(list.items)}
-      {list.loading && <p class="status">Loading…</p>}
+      {list.loading && (list.items.length > 0 ? <p class="status">Loading…</p> : <Loading>{loading}</Loading>)}
       {list.error && <p class="status error">Couldn't load more. Check your connection and try again.</p>}
       {!list.loading && !list.error && list.items.length === 0 && <p class="status">{empty}</p>}
       {!list.loading && !list.done && (list.items.length > 0 || list.error) && (

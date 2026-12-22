@@ -18,6 +18,13 @@
   --error: #ba1a1a;
   /* Dropdown arrow, stroked in --fg (a data URI can't use currentColor) */
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231e1b16' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  /* What a notch, rounded corners or the home indicator cover at each edge; 0 where there are none */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  /* anchors and focused fields scroll to below the notch */
+  scroll-padding-top: var(--safe-top);
   --mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: light dark;
   /* sliders, radio buttons and checkboxes */
@@ -78,9 +85,20 @@
 
 body {
   margin: 0;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: var(--bg);
   color: var(--fg);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Behind the status bar, so the page doesn't show through above what sticks under it */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 3;
+  height: var(--safe-top);
+  background: var(--bg);
 }
 
 main {
@@ -184,6 +202,84 @@ button[aria-pressed='true'] {
   font-size: 1.6rem;
 }
 
+/* What stands for a page's content while it loads (Placeholders.tsx) */
+
+/* At least a screen tall, so the footer isn't on screen to be pushed off it when the content arrives */
+.loading {
+  min-height: 100vh;
+}
+
+/* Shows after a moment, so what loads at once doesn't flash */
+.placeholder {
+  display: inline-block;
+  max-width: 100%;
+  background: var(--border);
+  /* takes a whole line of text, but looks like the letters in it */
+  clip-path: inset(15% 0 round 0.4rem);
+  opacity: 0.5;
+  user-select: none;
+  animation:
+    placeholder-appear 0.2s 0.15s backwards,
+    placeholder-pulse 0.9s 0.35s infinite alternate ease-in-out;
+}
+
+@keyframes placeholder-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes placeholder-pulse {
+  to {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .placeholder {
+    animation: none;
+  }
+}
+
+.placeholder-button {
+  border-color: transparent;
+  cursor: default;
+}
+
+.placeholder-field {
+  display: block;
+  height: 2.75rem;
+  margin: 0.5rem 0 1rem;
+  clip-path: inset(0 round 1.75rem);
+}
+
+.placeholder-hero {
+  display: block;
+  height: 11rem;
+  margin: 0.5rem 0 1.5rem;
+  clip-path: inset(0 round 1.25rem);
+}
+
+.chord-strip .placeholder.chord-strip-missing {
+  clip-path: inset(0.5rem 0 round 0.4rem);
+}
+
+/* Landscape has the chords in a rail beside the tab, unless they were unpinned */
+@media (orientation: landscape) {
+  .chord-strip.placeholder-chords {
+    display: none;
+  }
+}
+
+.tab-placeholder {
+  margin-top: 1rem;
+  line-height: 1.75;
+}
+
+.tab-placeholder > div {
+  min-height: 1.75em;
+}
+
 /* For screen readers only */
 .visually-hidden {
   position: absolute;
@@ -209,6 +305,18 @@ button[aria-pressed='true'] {
 
 .app-banner span {
   flex: 1;
+}
+
+/* iOS's Share button, in the steps to add the site to the Home Screen */
+.share-icon {
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -0.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* Site header */
@@ -570,7 +678,7 @@ button[aria-pressed='true'] {
     inset: 0;
     z-index: 100;
     margin: 0;
-    padding: 0.5rem 0.75rem 0 0.25rem;
+    padding: calc(0.5rem + var(--safe-top)) calc(0.75rem + var(--safe-right)) 0 calc(0.25rem + var(--safe-left));
     gap: 0.25rem;
     align-items: flex-start;
     background: var(--bg);
@@ -622,7 +730,7 @@ button[aria-pressed='true'] {
   .search-box.open .search-suggestions {
     position: static;
     margin: 0.5rem -0.75rem 0 -3.25rem;
-    padding: 0 0 1rem;
+    padding: 0 0 calc(1rem + var(--safe-bottom));
     background: none;
     border: none;
     border-radius: 0;
@@ -1089,6 +1197,8 @@ button[aria-pressed='true'] {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem 0.75rem;
+  /* a button's height, so the tab stays put while the note loads */
+  min-height: 2.25rem;
   margin: 0.75rem 0;
 }
 
@@ -1122,7 +1232,7 @@ button[aria-pressed='true'] {
 
 .toolbar {
   position: sticky;
-  top: 0;
+  top: var(--safe-top);
   z-index: 1;
   display: flex;
   flex-wrap: wrap;
@@ -1157,7 +1267,7 @@ button[aria-pressed='true'] {
 .tab-controls.pinned {
   display: block;
   position: sticky;
-  top: 0;
+  top: var(--safe-top);
   z-index: 1;
   margin: 0.5rem -1rem 0;
   padding: 0 1rem;
@@ -1494,6 +1604,8 @@ button[aria-pressed='true'] {
 
 .modal {
   width: min(28rem, 92vw);
+  /* centred, so the taller of the two edges is kept clear at both */
+  max-height: calc(100% - 2rem - 2 * max(var(--safe-top), var(--safe-bottom)));
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 1rem;
@@ -2642,7 +2754,8 @@ fieldset.card legend {
   justify-content: space-between;
   gap: 0.5rem;
   margin-top: 0.75rem;
-  padding: 0.5rem 0;
+  /* down to the edge of the screen, with its buttons above the home indicator */
+  padding: 0.5rem 0 calc(0.5rem + var(--safe-bottom));
   border-top: 1px solid var(--border);
   background: var(--bg);
 }
@@ -3184,7 +3297,7 @@ fieldset.card legend {
 .chord-rail-wrapper {
   flex: none;
   position: sticky;
-  top: var(--tab-sticky-top, 0);
+  top: calc(var(--tab-sticky-top, 0px) + var(--safe-top));
   margin-top: 0.5rem;
 }
 
@@ -3231,7 +3344,7 @@ fieldset.card legend {
   display: grid;
   grid-template-columns: repeat(var(--rail-diagrams, 1), auto);
   gap: 0.25rem;
-  max-height: calc(100vh - var(--tab-sticky-top, 0px) - 3rem);
+  max-height: calc(100vh - var(--tab-sticky-top, 0px) - var(--safe-top) - var(--safe-bottom) - 3rem);
   padding: 0 0.25rem 0 0;
   overflow-x: hidden;
   overflow-y: auto;
@@ -3298,6 +3411,11 @@ article:not([data-tablet]) .chord-rail .piano {
 
   .rating-picker .star {
     min-width: 44px;
+  }
+
+  /* as tall as its button, so the tab stays put while the note loads */
+  .tab-note {
+    min-height: 44px;
   }
 
   /* Part of a tab, or of the text around them, so they stay the size of their text */

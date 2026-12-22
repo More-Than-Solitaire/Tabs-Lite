@@ -5,6 +5,7 @@ import { fetchArtistSongs, type Song } from '../data/songs';
 import { SongList } from './components/SongList';
 import { LoadProblem } from './components/LoadProblem';
 import { NotFound } from './components/NotFound';
+import { ListPagePlaceholder } from './components/Placeholders';
 import { useTitle } from './components/useTitle';
 
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'loaded'; artistName: string; songs: Song[] };
@@ -35,7 +36,7 @@ export function ArtistPage({ artistId }: { artistId: string }) {
   }, [artistId, attempt]);
   useTitle((state.kind === 'loaded' && state.artistName) || null);
 
-  if (state.kind === 'loading') return <p class="status">Loading…</p>;
+  if (state.kind === 'loading') return <ListPagePlaceholder />;
   if (state.kind === 'error') return <LoadProblem onRetry={() => setAttempt((n) => n + 1)}>Couldn't load this artist. Check your connection and try again.</LoadProblem>;
   if (state.songs.length === 0) return <NotFound title="No songs were found for this artist" />;
   return (

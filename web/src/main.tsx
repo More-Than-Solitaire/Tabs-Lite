@@ -14,6 +14,7 @@ import { isApplePlatform, searchShortcut, TYPING_SELECTOR } from './model/shortc
 import { initSentry, setReportTags } from './sentry';
 import { startUsageMetrics } from './usage';
 import { registerServiceWorker } from './serviceWorker';
+import { startInstallPrompt } from './store/install';
 import { applyTheme } from './store/settings';
 import { isLetter } from './model/browse';
 import { AboutPage } from './views/AboutPage';
@@ -35,8 +36,10 @@ import { TabPage } from './views/TabPage';
 import { TunerPage } from './views/TunerPage';
 import { TvPage } from './views/TvPage';
 import { AppBanner } from './views/components/AppBanner';
+import { InstallOffer } from './views/components/InstallOffer';
 import { ErrorBoundary } from './views/components/ErrorBoundary';
 import { OfflineBanner } from './views/components/OfflineBanner';
+import { ListPagePlaceholder, SearchPagePlaceholder, SongPagePlaceholder } from './views/components/Placeholders';
 import { usePageChange } from './views/components/usePageChange';
 import { CastBar } from './views/components/Cast';
 import { startCast } from './data/cast';
@@ -55,7 +58,7 @@ function App({ url }: { url: URL }) {
   const song = path.match(/^\/song\/([^/]+)\/?$/);
   if (song)
     return (
-      <ProOnly>
+      <ProOnly placeholder={<SongPagePlaceholder />}>
         <SongPage key={song[1]} songId={decodeURIComponent(song[1])} type={url.searchParams.get('type')} />
       </ProOnly>
     );
@@ -63,7 +66,7 @@ function App({ url }: { url: URL }) {
   const artist = path.match(/^\/artist\/([^/]+)\/?$/);
   if (artist)
     return (
-      <ProOnly>
+      <ProOnly placeholder={<ListPagePlaceholder />}>
         <ArtistPage key={artist[1]} artistId={decodeURIComponent(artist[1])} />
       </ProOnly>
     );
@@ -80,19 +83,19 @@ function App({ url }: { url: URL }) {
   const browseLetter = isLetter(letter) ? letter : undefined;
   if (/^\/songs\/?$/.test(path))
     return (
-      <ProOnly>
+      <ProOnly placeholder={<ListPagePlaceholder />}>
         <BrowseSongsPage key={browseLetter} letter={browseLetter} />
       </ProOnly>
     );
   if (/^\/artists\/?$/.test(path))
     return (
-      <ProOnly>
+      <ProOnly placeholder={<ListPagePlaceholder artists={false} />}>
         <BrowseArtistsPage key={browseLetter} letter={browseLetter} />
       </ProOnly>
     );
   if (/^\/search\/?$/.test(path))
     return (
-      <ProOnly>
+      <ProOnly placeholder={<SearchPagePlaceholder />}>
         <SearchPage query={url.searchParams.get('q') ?? ''} kinds={searchKinds(url)} />
       </ProOnly>
     );
@@ -151,11 +154,12 @@ function FullPageLoad() {
 
 /**
  * Search, browse, artist and song pages are only for signed-in Pro accounts, and aren't advertised:
- * everyone else gets the home page, which points them to the app.
+ * everyone else gets the home page, which points them to the app. `placeholder` stands for the page until it's known
+ * whether the account has Pro.
  */
-function ProOnly({ children }: { children: ComponentChildren }) {
+function ProOnly({ placeholder, children }: { placeholder: ComponentChildren; children: ComponentChildren }) {
   const { isPlus, plusKnown } = useAccount();
-  if (!plusKnown) return <p class="status">Loading…</p>;
+  if (!plusKnown) return <>{placeholder}</>;
   return isPlus ? <>{children}</> : <HomePage />;
 }
 
@@ -289,6 +293,7 @@ function Root() {
   return (
     <>
       <AppBanner />
+      <InstallOffer path={url.pathname} />
       <OfflineBanner />
       <Header path={url.pathname} />
       <CastBar />
@@ -322,6 +327,7 @@ if (TV_CAST_PATH.test(location.pathname)) {
   startOfflineSync();
   startPrivateTabCleanup();
   registerServiceWorker();
+  startInstallPrompt();
   interceptLinks();
   // iOS only shows pressed styles (:active) on pages that listen for touches
   document.addEventListener('touchstart', () => {}, { passive: true });
