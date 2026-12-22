@@ -14,6 +14,7 @@ import { db } from '../firebase';
 import { prefixEnd, queryVariants, rankSongs, songArtistSplits, type SongHit } from '../model/search';
 import { str } from '../model/parse';
 import { APPROVED, toTab, type Tab } from '../model/tab';
+import { rememberTabNames } from './tabs';
 
 export type Song = SongHit;
 
@@ -33,7 +34,9 @@ export async function fetchSongVersions(songId: string): Promise<Tab[]> {
   // would need one, so sort here.
   const q = query(collection(db, 'tabs'), where('status', '==', APPROVED), where('song_id', '==', songId), limit(100));
   const snapshot = await getDocs(q);
-  return snapshot.docs.map((d) => toTab(d.data(), d.id)).sort(byRatingThenVotes);
+  const versions = snapshot.docs.map((d) => toTab(d.data(), d.id)).sort(byRatingThenVotes);
+  for (const tab of versions) rememberTabNames([tab.id], tab);
+  return versions;
 }
 
 /** Best first: the rating pulled toward an average one until a version has enough votes to trust. */

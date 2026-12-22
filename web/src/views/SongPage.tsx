@@ -7,6 +7,7 @@ import { selectedType, typeCounts, versionsOfType } from '../model/versions';
 import { navigate } from '../router';
 import { LoadProblem } from './components/LoadProblem';
 import { NotFound } from './components/NotFound';
+import { SongPagePlaceholder } from './components/Placeholders';
 import { useTitle } from './components/useTitle';
 import { createTabUrl, tabUrl } from './routes';
 import { capitalize } from './text';
@@ -51,7 +52,7 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
 
   switch (state.kind) {
     case 'loading':
-      return <p class="status">Loading…</p>;
+      return <SongPagePlaceholder />;
     case 'notFound':
       return <NotFound title="This song couldn't be found" />;
     case 'error':
