@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { displayChord, type ChordNotation } from '../../model/chord';
 import { pianoVoicings } from '../../model/pianoChord';
-import type { ChordChoice } from '../../model/chordInstruments';
+import { isStringInstrument, stringLabels, type ChordChoice } from '../../model/chordInstruments';
 import type { Preferences } from '../../store/settings';
 import { ChordInstrumentPicker } from './ChordInstrumentPicker';
 import { Modal } from './Modal';
@@ -52,6 +52,7 @@ export function ChordDialog({
   const missing = !piano && state.kind === 'loaded' && (!shapes.length || state.simplerChord) ? state : null;
   // the chord the diagrams are of; the info icon says which one was asked for
   const drawn = missing?.simplerChord ? displayChord(missing.simplerChord, notation) : shown;
+  const stringNames = isStringInstrument(instrument) && tuning ? stringLabels(instrument, tuning) : undefined;
   const count = piano ? piano.length : shapes.length;
 
   return (
@@ -94,7 +95,7 @@ export function ChordDialog({
           <>
             {state.kind === 'loading' && <p class="status">Loading…</p>}
             {state.kind === 'error' && <p class="status error">Couldn't load this chord.</p>}
-            {diagram && <ChordDiagram diagram={diagram} label={`${drawn} chord diagram`} />}
+            {diagram && <ChordDiagram diagram={diagram} label={`${drawn} chord diagram`} stringNames={stringNames} />}
           </>
         )}
       </div>

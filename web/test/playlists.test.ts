@@ -5,6 +5,7 @@ import {
   emptyLibrary,
   FAVORITES_ID,
   importPlaylistFile,
+  insertEntry,
   isFavorite,
   moveEntry,
   parseLibrary,
@@ -62,7 +63,11 @@ describe('playlist edits', () => {
     const p = make().playlists[0];
     expect(moveEntry(p, 0, 2, 5).entries.map((e) => e.tabId)).toEqual(['b', 'c', 'a']);
     expect(moveEntry(p, 0, -1)).toBe(p);
-    expect(removeEntry(p, 1, 5).entries.map((e) => e.tabId)).toEqual(['a', 'c']);
+    const removed = removeEntry(p, 1, 5);
+    expect(removed.entries.map((e) => e.tabId)).toEqual(['a', 'c']);
+    // undone, even if the playlist got shorter since
+    expect(insertEntry(removed, 1, p.entries[1], 6).entries).toEqual(p.entries);
+    expect(insertEntry({ ...p, entries: [] }, 1, p.entries[1], 6).entries).toEqual([p.entries[1]]);
   });
 });
 

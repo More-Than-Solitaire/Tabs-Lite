@@ -125,6 +125,13 @@ export function removeEntry(playlist: Playlist, index: number, now = Date.now())
   return touch({ ...playlist, entries: playlist.entries.filter((_, i) => i !== index) }, now);
 }
 
+/** Puts `entry` back at `index`, or at the end if the playlist has become shorter: undoes `removeEntry`. */
+export function insertEntry(playlist: Playlist, index: number, entry: PlaylistEntry, now = Date.now()): Playlist {
+  const entries = [...playlist.entries];
+  entries.splice(index, 0, entry);
+  return touch({ ...playlist, entries }, now);
+}
+
 export function moveEntry(playlist: Playlist, from: number, to: number, now = Date.now()): Playlist {
   if (to < 0 || to >= playlist.entries.length || from === to) return playlist;
   const entries = [...playlist.entries];

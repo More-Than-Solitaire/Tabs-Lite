@@ -81,6 +81,18 @@ export const standardTuning = (instrument: StringInstrument): ChordTuning => TUN
 /** "Drop D (D A D G B E)", or just the notes for a tuning without a name. */
 export const tuningLabel = (t: ChordTuning): string => (t.name ? `${t.name} (${t.notes})` : t.notes);
 
+/**
+ * The names under a chord diagram's strings, leftmost first: the tuning's notes, with the highest string in lower case
+ * when another string has the same note. Same rule as the app's `ChordTuning.stringLabels`.
+ */
+export function stringLabels(instrument: StringInstrument, tuning: ChordTuning): string[] {
+  const names = tuning.notes.split(' ');
+  // the 5-string banjo's short 5th string is its highest; on the others it's string 1
+  const highest = instrument === 'banjo' ? 0 : names.length - 1;
+  const repeated = names.some((name, i) => i !== highest && name === names[highest]);
+  return names.map((name, i) => (i === highest && repeated ? name.toLowerCase() : name));
+}
+
 /** Whether someone can show chords in this instrument and tuning. */
 export function isAvailable(instrument: ChordInstrument, tuning: ChordTuning | null, isPlus: boolean): boolean {
   return isPlus || (!instrumentInfo(instrument).pro && !tuning?.pro);
