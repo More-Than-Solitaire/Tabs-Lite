@@ -65,7 +65,7 @@ pasteboard). `SharedStubsTV` builds `SharedStubs` for it under the same module n
   or tvOS scrolls to it, so tablature that's too wide shrinks to fit (`fitsTablature`) rather than scrolling sideways.
 - **Casting.** `BonjourLineServer` advertises `_tabslite._tcp` while the app is on screen and gives Kotlin each phone's
   connection (`LineServerBridge`). `TvTabRemote` applies the phone's commands to the tab screen and tells it what's shown.
-- **Launch arguments.** `-fakes` for sample data, `-tab <id>` to open a tab, `-page <name>` to start on `popular`, `playlists`, `search` or `settings`, and
+- **Launch arguments.** `-fakes` for sample data, `-tab <id>` to open a tab, `-query <text>` to search for it (with `-page search`), `-page <name>` to start on `popular`, `playlists`, `search` or `settings`, and
   `-castPort <port>` to fix the server's port.
 
 ## 1. The `Shared` framework

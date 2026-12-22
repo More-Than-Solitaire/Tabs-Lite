@@ -17,7 +17,6 @@ struct TVSettingsPage: View {
                         label: L.s("chord_notation_title"), options: ChordNotation.allCases, selected: viewModel.state.chordNotation, name: \.label,
                         onSelect: { viewModel.setChordNotation(notation: $0) }
                     )
-                    Text(L.s("chord_notation_description")).font(.callout).foregroundStyle(.secondary)
                 }
             }
             .frame(maxWidth: 1100)
