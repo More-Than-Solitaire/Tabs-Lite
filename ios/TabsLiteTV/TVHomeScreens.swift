@@ -71,7 +71,8 @@ struct TVCard: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(title).font(.headline).lineLimit(1)
-                Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                // a space keeps the cards of a row as high as each other
+                Text(subtitle.isEmpty ? " " : subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -125,14 +126,15 @@ struct TVSongsPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 40) {
-                HStack {
-                    TVCastHint()
-                    Spacer()
+                // the button first, above the first song
+                HStack(spacing: 40) {
                     if !songList.songs.isEmpty {
                         TVSortMenu(options: SortBy.allCases, selected: songList.sortBy, label: \.label) { sort in
                             list == .favorites ? viewModel.sortFavorites(sortBy: sort) : viewModel.sortPopular(sortBy: sort)
                         }
                     }
+                    TVCastHint()
+                    Spacer()
                 }
                 .focusSection()
                 if songList.songs.isEmpty {
@@ -175,12 +177,12 @@ struct TVPlaylistsPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 40) {
-                HStack {
+                HStack(spacing: 40) {
                     Button { creating = true } label: { Label(L.s("title_create_playlist_dialog"), systemImage: "plus") }
-                    Spacer()
                     if state.playlists.count > 1 {
                         TVSortMenu(options: PlaylistsSortBy.allCases, selected: state.playlistsSortBy, label: \.label) { viewModel.sortPlaylists(sortBy: $0) }
                     }
+                    Spacer()
                 }
                 .focusSection()
                 LazyVGrid(columns: tvCardColumns, spacing: 40) {
