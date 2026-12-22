@@ -22,13 +22,13 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * Asks whether to suggest a fix to this tab (or, if [onEditOwn] isn't null, edit the user's own tab in place) or
- * write a new version of the song from it.
+ * Asks whether to suggest a fix to this tab (left out if [onSuggestFix] is null) or, if [onEditOwn] isn't null, edit
+ * the user's own tab in place, or write a new version of the song from it.
  */
 @Composable
 fun EditTabChoiceDialog(
     title: String = stringResource(id = R.string.title_edit_tab_choice),
-    onSuggestFix: () -> Unit,
+    onSuggestFix: (() -> Unit)?,
     onAddNewVersion: () -> Unit,
     onDismiss: () -> Unit,
     /** Change the user's own private or pending tab in place, or null if this isn't one */
@@ -46,7 +46,7 @@ fun EditTabChoiceDialog(
                         description = stringResource(id = R.string.description_edit_own_tab),
                         onClick = onEditOwn,
                     )
-                } else {
+                } else if (onSuggestFix != null) {
                     EditTabChoice(
                         icon = Icons.Default.Edit,
                         title = stringResource(id = R.string.action_suggest_fix),

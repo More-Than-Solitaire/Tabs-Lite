@@ -188,6 +188,27 @@ class RemovingPeopleTest {
     }
 
     @Test
+    fun aListOfPeopleThatDidntLoadCanBeTriedAgain() = app.scenario {
+        signInWithPro("alice")
+        val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice", readers = listOf("bob"))
+        newTabScreen(tab.tabId).state.shown()
+        val share = newTabShareDialog(tab.tabId)
+        share.state.shown()
+
+        backend.failure = FakeTabsBackend.Failure.Offline
+        share.loadPeople()
+        val failed = share.state.shown()
+        assertEquals(Message.SharingNoInternet, failed.peopleError)
+        assertFalse(failed.isLoadingPeople)
+        assertNull(failed.people)
+
+        backend.failure = null
+        share.loadPeople()
+        assertNull(share.state.shown().peopleError)
+        assertEquals(1, share.state.shown().people?.size)
+    }
+
+    @Test
     fun removingSomeoneTakesThemOffATabWaitingForReview() = app.scenario {
         val privateTab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
         val (playlist, _) = bobJoinsAlicesPlaylist(privateTab)

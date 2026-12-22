@@ -36,7 +36,11 @@ import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.data.sync.SharingException
 import com.gbros.tabslite.data.sync.SharingProblem
 import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.data.sync.WriteQueuedException
+import com.gbros.tabslite.data.sync.withQueuedWriteTimeout
 import com.gbros.tabslite.data.sync.withWriteTimeout
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.concurrent.atomics.AtomicReference
@@ -72,22 +76,26 @@ class TabRepository(
     suspend fun isDownloaded(tabId: String): Boolean = dataAccess.existsWithContent(tabId)
 
     /**
-     * A stored private tab that [viewerUid] didn't write is downloaded again each time, since its
-     * author can stop sharing it: throws [AccessLostException] if the user can't read it any more.
+     * A stored private tab, or one [viewerUid] wrote that isn't approved, is downloaded again each time, since it may
+     * have changed: throws [AccessLostException] if its author stopped sharing it. The author always keeps their copy.
      */
     suspend fun load(tabId: String, forceDownload: Boolean = false, viewerUid: String? = null): Tab {
         val stored = if (dataAccess.existsWithContent(tabId)) dataAccess.getTabInstance(tabId) else null
-        val recheckAccess = stored != null && stored.isPrivate && !stored.isWrittenBy(viewerUid)
-        if (stored != null && !forceDownload && !recheckAccess) {
+        val own = stored?.takeIf { it.isUnpublishedBy(viewerUid) }
+        val recheckAccess = stored != null && stored.isPrivate && own == null
+        if (stored != null && !forceDownload && !recheckAccess && own == null) {
             return if (stored.hasUnknownDetails) loadLatest(tabId, viewerUid) else stored
         }
 
         AppLog.d(TAG, "Fetching tab $tabId from internet (force = $forceDownload, private = ${stored?.isPrivate})")
         return try {
-            backend.fetchTab(tabId).also { dataAccess.upsert(it) }
-        } catch (ex: TabsBackend.NoInternetException) {
-            if (recheckAccess && !forceDownload) stored else throw ex
+            // the author's own copy is worth showing without a long wait for a server that doesn't answer
+            val fetched = if (own != null && !forceDownload) withTimeoutOrNull(OWN_TAB_RECHECK_TIMEOUT_MS) { backend.fetchTab(tabId) } ?: return own else backend.fetchTab(tabId)
+            fetched.also { dataAccess.upsert(it) }
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: NotFoundException) {
+            if (own != null) return keepOwnCopy(own)
             // a private tab whose content was already forgotten (e.g. the user left it) is still known
             val known = stored ?: dataAccess.getTabs(listOf(tabId)).firstOrNull()
             if (known?.isPrivate != true) throw ex
@@ -95,7 +103,27 @@ class TabRepository(
             AppLog.i(TAG, "Private tab $tabId isn't readable any more; forgetting its content")
             dataAccess.upsert(known.copy(content = "", readers = emptyList(), sharedVia = emptyList()))
             throw AccessLostException("Private tab $tabId isn't readable any more", ex)
+        } catch (ex: Exception) {
+            if (forceDownload) throw ex
+            if (own != null) {
+                AppLog.i(TAG, "Couldn't check the user's own tab $tabId; showing the stored copy", ex)
+                own
+            } else if (recheckAccess && ex is TabsBackend.NoInternetException) {
+                stored
+            } else {
+                throw ex
+            }
         }
+    }
+
+    /**
+     * For the user's own tab [stored] that the server won't return: its content is kept, as this may be the last copy.
+     * One that was pending was declined, since every other status is readable by its author.
+     */
+    private suspend fun keepOwnCopy(stored: Tab): Tab {
+        AppLog.i(TAG, "The user's own ${stored.status} tab ${stored.tabId} isn't readable any more; keeping the stored copy")
+        if (stored.status != Tab.STATUS_PENDING) return stored
+        return stored.copy(status = Tab.STATUS_REJECTED).also { dataAccess.upsert(it) }
     }
 
     /**
@@ -404,39 +432,91 @@ class TabRepository(
     suspend fun createArtist(artistName: String): String = withWriteTimeout { backend.createArtist(artistName) }
 
     /**
-     * @throws TabsBackend.NoInternetException if the server didn't answer in time. It may still get
-     * the tab later, so to try again, send the tab with the ID [tab] was given, which doesn't add it twice.
+     * Runs [write] in the app's scope, since Firestore can't take a write back: when it arrives late, or after the
+     * screen closed, what [write] does next (storing it) must still happen, or this device would show it as unsent.
+     * @throws WriteQueuedException if the server hasn't answered in time; a failure after that is reported as [what]
      */
-    suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab =
-        withWriteTimeout { backend.createTab(tab, isPrivate) }.also { dataAccess.upsert(it) }
-
-    /** Changes the signed in user's own tab on the server and stores the change */
-    suspend fun updateOwnTab(update: TabEditRequestType) {
-        withWriteTimeout { backend.updateOwnTab(update) }
-        val stored = dataAccess.getTabInstance(update.tab_id)
-        dataAccess.upsert(
-            stored.copy(
-                content = update.content,
-                versionDescription = update.version_description,
-                difficulty = update.difficulty,
-                // a blank tuning marks a stored tab whose details aren't known (Tab.hasUnknownDetails), as TabRequestType.toTab avoids too
-                tuning = update.tuning.ifBlank { TabTuning.Standard.notes },
-                capo = update.capo,
-            )
-        )
+    private suspend fun <T> sendOwn(what: String, logMessage: String, write: suspend () -> T): T {
+        val answer = CompletableDeferred<T>()
+        val waiting = AtomicBoolean(true)
+        scope.launch {
+            try {
+                answer.complete(write())
+            } catch (ex: CancellationException) {
+                answer.cancel(ex)
+                throw ex
+            } catch (ex: Exception) {
+                answer.completeExceptionally(ex)
+                if (!waiting.load()) ErrorReports.unexpected(TAG, logMessage, ex, what)
+            }
+        }
+        return try {
+            withQueuedWriteTimeout { answer.await() }
+        } finally {
+            waiting.store(false)
+        }
     }
 
-    /** Changes the status of the user's own [tab] on the server and stores it; making it private adds its author to its readers */
-    suspend fun setOwnTabStatus(tab: Tab, status: OwnTabStatus) {
-        withWriteTimeout { backend.setOwnTabStatus(tab.tabId, status) }
-        val readers = if (status == OwnTabStatus.Private) (tab.readers + tab.contributorUserId).distinct() else tab.readers
-        dataAccess.upsert(dataAccess.getTabInstance(tab.tabId).copy(status = status.serverName, readers = readers))
-    }
+    /**
+     * [onSent] runs once the server has the tab, even if that's after this gave up waiting or the screen closed.
+     * @throws WriteQueuedException if the server didn't answer in time. To send it again, use the ID [tab] was given,
+     * which doesn't add it twice.
+     */
+    suspend fun createTab(tab: TabRequestType, isPrivate: Boolean, onSent: suspend (Tab) -> Unit = {}): Tab =
+        sendOwn("tab.create_late", "Couldn't create a tab after waiting for the server") {
+            backend.createTab(tab, isPrivate).also {
+                dataAccess.upsert(it)
+                onSent(it)
+            }
+        }
 
-    /** People it was shared with lose access; their copies go when they next open it */
-    suspend fun deleteOwnTab(tab: Tab) {
-        withWriteTimeout { backend.deleteOwnTab(tab.tabId) }
-        dataAccess.deleteTab(tab.tabId)
+    /**
+     * Changes the signed in user's own tab on the server and stores the change; [onSent] as for [createTab].
+     * @throws WriteQueuedException if the server didn't answer in time
+     */
+    suspend fun updateOwnTab(update: TabEditRequestType, onSent: suspend () -> Unit = {}) =
+        sendOwn("tab.save_late", "Couldn't save changes to own tab ${update.tab_id} after waiting for the server") {
+            backend.updateOwnTab(update)
+            changeStored(update.tab_id) {
+                it.copy(
+                    content = update.content,
+                    versionDescription = update.version_description,
+                    difficulty = update.difficulty,
+                    // a blank tuning marks a stored tab whose details aren't known (Tab.hasUnknownDetails), as TabRequestType.toTab avoids too
+                    tuning = update.tuning.ifBlank { TabTuning.Standard.notes },
+                    capo = update.capo,
+                )
+            }
+            onSent()
+        }
+
+    /**
+     * Changes the status of the user's own [tab] on the server and stores it; making it private adds its author to its readers.
+     * @throws WriteQueuedException if the server didn't answer in time
+     */
+    suspend fun setOwnTabStatus(tab: Tab, status: OwnTabStatus) =
+        sendOwn("tab.set_status_late", "Couldn't set tab ${tab.tabId} to ${status.serverName} after waiting for the server") {
+            backend.setOwnTabStatus(tab.tabId, status)
+            changeStored(tab.tabId) {
+                val readers = if (status == OwnTabStatus.Private) (it.readers + it.contributorUserId).distinct() else it.readers
+                it.copy(status = status.serverName, readers = readers)
+            }
+        }
+
+    /**
+     * People it was shared with lose access; their copies go when they next open it. [onSent] as for [createTab].
+     * @throws WriteQueuedException if the server didn't answer in time
+     */
+    suspend fun deleteOwnTab(tab: Tab, onSent: suspend () -> Unit = {}) =
+        sendOwn("tab.delete_late", "Couldn't delete tab ${tab.tabId} after waiting for the server") {
+            backend.deleteOwnTab(tab.tabId)
+            dataAccess.deleteTab(tab.tabId)
+            onSent()
+        }
+
+    /** Stores [change] to the tab with [tabId], if it's still stored: it may have been deleted while a write was on its way */
+    private suspend fun changeStored(tabId: String, change: (Tab) -> Tab) {
+        dataAccess.getTabs(listOf(tabId)).firstOrNull()?.let { dataAccess.upsert(change(it)) }
     }
 
     /**
@@ -515,8 +595,15 @@ class TabRepository(
         dataAccess.upsert(stored.copy(readers = stored.readers - readerUid))
     }
 
-    /** Submits [edit] as the signed in user's suggested fix to its tab */
-    suspend fun submitEdit(edit: TabEditRequestType) = withWriteTimeout { backend.submitTabEdit(edit) }
+    /**
+     * Submits [edit] as the signed in user's suggested fix to its tab; [onSent] as for [createTab].
+     * @throws WriteQueuedException if the server didn't answer in time
+     */
+    suspend fun submitEdit(edit: TabEditRequestType, onSent: suspend () -> Unit = {}) =
+        sendOwn("tab.submit_fix_late", "Couldn't submit a fix to tab ${edit.tab_id} after waiting for the server") {
+            backend.submitTabEdit(edit)
+            onSent()
+        }
 
     /** The signed in user's suggested fix to the tab, or null if there isn't one or nobody is signed in */
     suspend fun fetchMyEdit(tabId: String): TabEditRequestType? = backend.fetchMyTabEdit(tabId)
@@ -591,6 +678,9 @@ class TabRepository(
     }
 
     companion object {
+        /** How long opening the user's own unapproved tab waits for its latest version, in milliseconds */
+        private const val OWN_TAB_RECHECK_TIMEOUT_MS = 5_000L
+
         /** At most this many recordings wait to be uploaded */
         const val MAX_PENDING_RECORDINGS = 3
 

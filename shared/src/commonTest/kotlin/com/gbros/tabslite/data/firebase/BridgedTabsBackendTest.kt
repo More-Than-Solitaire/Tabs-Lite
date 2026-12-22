@@ -2,6 +2,7 @@ package com.gbros.tabslite.data.firebase
 
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.utilities.AccessDeniedException
@@ -131,6 +132,24 @@ class BridgedTabsBackendTest {
         firestore.queryError = FirebaseBridgeError(FirebaseBridgeException.UNAVAILABLE, "offline")
 
         assertFailsWith<TabsBackend.NoInternetException> { backend.fetchTabs(listOf("t1")) }
+    }
+
+    @Test
+    fun offlineNothingIsAddedForAnArtistSongOrTabThatCantBeLookedUp() = runTest {
+        uid = "u1"
+        val offline = FirebaseBridgeError(FirebaseBridgeException.UNAVAILABLE, "offline")
+        firestore.queryError = offline
+        firestore.documentError = offline
+        val song = SongRequestType(song_name = "Wonderwall", artist_name = "Oasis", artist_id = "a1", song_genre = "rock")
+
+        assertFailsWith<TabsBackend.NoInternetException> { backend.fetchArtistId("Oasis") }
+        assertFailsWith<TabsBackend.NoInternetException> { backend.createSong(song) }
+        assertFailsWith<TabsBackend.NoInternetException> { backend.createTab(TabRequestType(song_id = "s1", content = "G"), isPrivate = true) }
+
+        // from the server: Firestore's cache would answer offline that there's no such artist or song
+        assertEquals(listOf(true, true), firestore.queries.map { it.second })
+        assertEquals(listOf("songs/s1" to true), firestore.reads)
+        assertTrue(firestore.sets.isEmpty())
     }
 
     @Test

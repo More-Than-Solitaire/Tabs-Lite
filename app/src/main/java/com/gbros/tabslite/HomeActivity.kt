@@ -169,7 +169,7 @@ class HomeActivity : FragmentActivity() {
     }
 
     /**
-     * The app opens every tabslite.com link, but an edition without accounts can't sign a TV in: send
+     * The app opens tabslite.com's /tv links in every edition, but one without accounts can't sign a TV in: send
      * the link the TV shows on to the website, which can
      */
     private fun openOnWebsiteWithoutAccounts(intent: Intent) {

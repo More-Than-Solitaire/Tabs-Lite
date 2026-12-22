@@ -19,6 +19,7 @@ import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
+import com.gbros.tabslite.data.sync.WriteQueuedException
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabDifficulty
@@ -1098,15 +1099,20 @@ class CreateTabViewModel(
                 tuning = tuningToSend(current),
                 capo = current.capo,
             )
+            val sent = sentNow(current.copy(songId = songId, newSongGenre = null))
             try {
-                val completedTab = tabs.createTab(newTab, isPrivate = current.keepPrivate)
-                // search shows neither private nor pending tabs, so Favorites is where the user finds it again
-                playlists.edit { addToFavorites(completedTab.tabId, 0) }
+                val completedTab = tabs.createTab(newTab, isPrivate = current.keepPrivate) { created ->
+                    // search shows neither private nor pending tabs, so Favorites is where the user finds it again
+                    playlists.edit { addToFavorites(created.tabId, 0) }
+                    onArrived(sent, created.tabId)
+                }
                 unansweredTab = null
                 form.update { it.copy(createdTabId = completedTab.tabId, submissionStatus = LoadingState.Success) }
-                deleteSavedDraft()
             } catch (ex: CancellationException) {
                 throw ex
+            } catch (ex: WriteQueuedException) {
+                AppLog.i(TAG, "The server hasn't answered yet about a new tab", ex)
+                showQueued(sent)
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Error submitting tab (private ${current.keepPrivate})", ex, if (current.keepPrivate) "tab.save_private" else "create_tab.submit")
                 // only a tab that wasn't answered may have arrived
@@ -1114,6 +1120,67 @@ class CreateTabViewModel(
                 form.update { it.copy(submissionStatus = submissionError(ex, Message.TabCreationFailed)) }
             }
         }
+    }
+
+    /** What was submitted, to tell once it has arrived, maybe much later, whether the user has written more since */
+    private class Sent(
+        /** The fields as sent */
+        val snapshot: Snapshot,
+        /** [Form.keepPrivate] as sent */
+        val keepPrivate: Boolean,
+        /** The saved draft it was written in, as stored when it was sent; null if there was none */
+        val draft: String?,
+    ) {
+        /** Set on the main thread once the server has it, so a timeout just before doesn't show it as waiting */
+        var arrived = false
+    }
+
+    /** What's being submitted now, with the fields in [current] */
+    private suspend fun sentNow(current: Form): Sent = Sent(
+        snapshot = snapshotOf(current, markup.value, details.value),
+        keepPrivate = current.keepPrivate,
+        // an imported file opens without the saved draft, which is then another tab's
+        draft = if (current.isSavedDraft) storedDraft() else null,
+    )
+
+    /** The server has what was [sent], maybe after the screen closed: deletes its draft, and shows it's done if nothing changed since */
+    private suspend fun onArrived(sent: Sent, createdTabId: String? = null) {
+        deleteSentDraft(sent)
+        // on the main thread, which the saved state needs; does nothing once the screen has closed
+        viewModelScope.launch {
+            sent.arrived = true
+            val now = form.value
+            if (now.keepPrivate != sent.keepPrivate || snapshotOf(now, markup.value, details.value) != sent.snapshot) return@launch
+            unansweredTab = null
+            form.update { it.copy(createdTabId = createdTabId, submissionStatus = LoadingState.Success) }
+        }
+    }
+
+    /** Shows that what was [sent] goes to the server once the device is back online, unless it just arrived */
+    private fun showQueued(sent: Sent) {
+        if (!sent.arrived) form.update { it.copy(submissionStatus = LoadingState.Error(Message.SharingQueued)) }
+    }
+
+    /** Deletes the draft saved for this if what was [sent] has all of it: one saved since then may have more */
+    private suspend fun deleteSentDraft(sent: Sent) {
+        val stored = storedDraft() ?: return
+        try {
+            if (stored == sent.draft || draftJson.decodeFromString(Draft.serializer(), stored).editing == sent.snapshot) tabs.deleteDraft(draftEditor)
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            ErrorReports.unexpected(TAG, "Couldn't delete the draft of a tab", ex, "create_tab.delete_draft")
+        }
+    }
+
+    /** The draft saved for this as it's stored, or null if there's none or it couldn't be read */
+    private suspend fun storedDraft(): String? = try {
+        tabs.draft(draftEditor)
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: Exception) {
+        ErrorReports.unexpected(TAG, "Couldn't read the saved draft of a tab", ex, "create_tab.read_draft")
+        null
     }
 
     /** The server may still get it, so submitting again sends it with the same ID rather than adding another. */
@@ -1185,12 +1252,15 @@ class CreateTabViewModel(
 
         form.update { it.copy(submissionStatus = LoadingState.Loading) }
         viewModelScope.launch {
+            val sent = sentNow(current)
             try {
-                if (editOwn) tabs.updateOwnTab(changes) else tabs.submitEdit(changes)
+                if (editOwn) tabs.updateOwnTab(changes) { onArrived(sent) } else tabs.submitEdit(changes) { onArrived(sent) }
                 form.update { it.copy(submissionStatus = LoadingState.Success) }
-                deleteSavedDraft()
             } catch (ex: CancellationException) {
                 throw ex
+            } catch (ex: WriteQueuedException) {
+                AppLog.i(TAG, "The server hasn't answered yet about changes to tab $tabId", ex)
+                showQueued(sent)
             } catch (ex: Exception) {
                 val tags = ErrorReports.tags("tab_id" to tabId)
                 if (editOwn) {
@@ -1310,7 +1380,7 @@ class CreateTabViewModel(
     private suspend fun prefill(importFile: (suspend () -> String)?) {
         try {
             if (editTabId != null) {
-                prefillFix(tabs.loadLatest(editTabId))
+                prefillFix(tabs.loadLatest(editTabId, viewerUid = account.signedInUid.value))
             } else if (startingContentTabId != null) {
                 val startingTab = tabs.load(startingContentTabId)
                 val kind = NewTabKind.of(startingTab.tabType)

@@ -259,7 +259,7 @@ private struct SharePlaylistSheet: View {
                 }
 
                 if state.memberCount > 0 || !(state.people ?? []).isEmpty {
-                    PeopleWithAccessSection(people: state.people, removing: state.removingMembers) { viewModel.removeMember(uid: $0) }
+                    PeopleWithAccessSection(people: state.people, removing: state.removingMembers, error: state.peopleError, onRetry: { viewModel.loadPeople() }) { viewModel.removeMember(uid: $0) }
                 }
             }
             .navigationTitle(L.s("playlist_action_share"))

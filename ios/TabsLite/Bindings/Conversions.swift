@@ -464,6 +464,7 @@ extension SharedStubs.PlaylistUiState {
         isCreatingInvite = state.isCreatingInvite
         people = state.people?.map(SharedStubs.SharingRules.Access.init)
         isLoadingPeople = state.isLoadingPeople
+        peopleError = state.peopleError.map(SharedStubs.MessageKey.init)
         removingMembers = state.removingMembers
         selection = SharedStubs.SongSelectionUiState(state.selection)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)

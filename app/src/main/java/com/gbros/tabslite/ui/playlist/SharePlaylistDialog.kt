@@ -22,10 +22,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.ui.common.ErrorCard
+import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.InviteSection
 import com.gbros.tabslite.ui.common.PeopleWithAccess
 import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.common.ShareLinkField
+import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
@@ -40,6 +43,7 @@ fun SharePlaylistDialog(
     onStopSharing: () -> Unit,
     onCreateInvite: () -> Unit,
     onRemoveMember: (uid: String) -> Unit,
+    onRetryPeople: () -> Unit,
     onGetPro: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -85,8 +89,19 @@ fun SharePlaylistDialog(
                     onGetPro = onGetPro,
                     enabled = link == null,
                 )
+                // here rather than in the screen's snackbar, which this dialog covers
+                state.userMessage?.let { message ->
+                    val text = stringResource(message.message.stringRes())
+                    if (message.isError) ErrorCard(text) else InfoCard(text)
+                }
                 if (state.memberCount > 0 || !state.people.isNullOrEmpty()) {
-                    PeopleWithAccess(people = state.people, removing = state.removingMembers, onRemove = onRemoveMember)
+                    PeopleWithAccess(
+                        people = state.people,
+                        removing = state.removingMembers,
+                        onRemove = onRemoveMember,
+                        error = state.peopleError?.let { stringResource(it.stringRes()) },
+                        onRetry = onRetryPeople,
+                    )
                 }
             }
         },
@@ -101,7 +116,7 @@ fun SharePlaylistDialog(
 @Composable @Preview
 private fun SharePlaylistDialogLinkPreview() {
     AppTheme {
-        SharePlaylistDialog(PlaylistUiState(isPlus = true, shareLink = "https://tabslite.com/playlist/abc123"), {}, {}, {}, {}, {}, {}, {})
+        SharePlaylistDialog(PlaylistUiState(isPlus = true, shareLink = "https://tabslite.com/playlist/abc123"), {}, {}, {}, {}, {}, {}, {}, {})
     }
 }
 
@@ -115,7 +130,7 @@ private fun SharePlaylistDialogPeoplePreview() {
                 memberCount = 2,
                 people = listOf(SharingRules.Access("1", "Ada", 0, null), SharingRules.Access("2", "Grace", 0, null)),
             ),
-            {}, {}, {}, {}, {}, {}, {},
+            {}, {}, {}, {}, {}, {}, {}, {},
         )
     }
 }

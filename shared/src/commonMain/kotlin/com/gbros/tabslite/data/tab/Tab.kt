@@ -96,6 +96,9 @@ data class Tab(
     /** Approved tabs only change through a suggested fix. */
     fun isEditableBy(uid: String?): Boolean = isWrittenBy(uid) && (status == STATUS_PRIVATE || status == STATUS_PENDING)
 
+    /** Whether the account with [uid] wrote it and it isn't approved, so its status may have changed on the server since it was stored */
+    fun isUnpublishedBy(uid: String?): Boolean = isEditableBy(uid) || (isWrittenBy(uid) && status == STATUS_REJECTED)
+
     /** In [COLUMNS] order, for writing tabs with raw SQL ([com.gbros.tabslite.data.AppDatabase.upsertTabs]) */
     fun toBindArgs(): List<Any> = listOf(
         tabId, songId, songName, songGenre, artistName, artistId, type, instrument, part, version, votes, rating,
@@ -132,6 +135,9 @@ data class Tab(
 
         /** The status of a tab taken down for legal reasons, which only its signed-in author can see */
         const val STATUS_TAKEDOWN = "takedown"
+
+        /** The status of a tab moderators declined, which nobody can read any more: only copies on devices are left */
+        const val STATUS_REJECTED = "rejected"
 
         /** Writes the list columns for [toBindArgs] */
         private val converters = Converters()

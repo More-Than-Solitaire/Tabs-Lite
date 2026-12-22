@@ -194,14 +194,21 @@ struct InviteSection: View {
 }
 
 /// Who a private tab or playlist is shared with, by the name each person chose, for its owner, with a button to
-/// remove each (`PeopleWithAccess.kt`). A `Form` section; `people` is nil while loading.
+/// remove each (`PeopleWithAccess.kt`). A `Form` section; `people` is nil until loaded, with `error` and a button to
+/// try again if that failed.
 struct PeopleWithAccessSection: View {
     let people: [SharingRules.Access]?
     let removing: Set<String>
+    let error: MessageKey?
+    let onRetry: () -> Void
     let onRemove: (_ uid: String) -> Void
 
     var body: some View {
         Section(L.s("label_people_with_access")) {
+            if let error {
+                Label(L.s(error.rawValue), systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                Button(L.s("generic_action_try_again"), action: onRetry)
+            }
             if let people {
                 if people.isEmpty {
                     Text(L.s("people_with_access_empty")).foregroundStyle(.secondary)
@@ -225,7 +232,7 @@ struct PeopleWithAccessSection: View {
                         }
                     }
                 }
-            } else {
+            } else if error == nil {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
@@ -267,7 +274,7 @@ struct TabShareSheet: View {
                     }
                 }
                 if state.isAuthor {
-                    PeopleWithAccessSection(people: state.people, removing: state.removing) { viewModel.removePerson(uid: $0) }
+                    PeopleWithAccessSection(people: state.people, removing: state.removing, error: state.peopleError, onRetry: { viewModel.loadPeople() }) { viewModel.removePerson(uid: $0) }
                 } else {
                     Section {
                         Text(L.s("description_leave_shared_tab"))

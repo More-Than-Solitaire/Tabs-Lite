@@ -104,6 +104,7 @@ extension SharedStubs.TabSharingUiState {
         isCreatingInvite = state.isCreatingInvite
         people = state.people?.map(SharedStubs.SharingRules.Access.init)
         isLoadingPeople = state.isLoadingPeople
+        peopleError = state.peopleError.map(SharedStubs.MessageKey.init)
         removing = state.removing
         isLeaving = state.isLeaving
         hasLeft = state.hasLeft

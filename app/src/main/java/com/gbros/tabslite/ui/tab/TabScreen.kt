@@ -1319,10 +1319,13 @@ fun TabScreen(
     if (showEditChoice && tab != null) {
         EditTabChoiceDialog(
             title = stringResource(if (importUri != null) R.string.title_import_as else R.string.title_edit_tab_choice),
-            onSuggestFix = {
-                showEditChoice = false
-                val onWeb = state.suggestFixOnWebUrl
-                if (onWeb == null) onSuggestFixClick(tab.songId, tab.tabId, importUri) else context.openWebPage(onWeb)
+            // a declined tab isn't on the server any more to be fixed
+            onSuggestFix = if (tab.status == Tab.STATUS_REJECTED) null else {
+                {
+                    showEditChoice = false
+                    val onWeb = state.suggestFixOnWebUrl
+                    if (onWeb == null) onSuggestFixClick(tab.songId, tab.tabId, importUri) else context.openWebPage(onWeb)
+                }
             },
             onAddNewVersion = {
                 showEditChoice = false

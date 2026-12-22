@@ -74,7 +74,7 @@ class CreateTest {
     fun submittingWhenTheServerNeverAnswersGivesUp() = app.scenario {
         signIn("alice")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Verse]\n{ch:Em7}Today is gona be the day", difficulty = "novice")
-        val noAnswer = LoadingState.Error(Message.SharingNoInternet)
+        val noAnswer = LoadingState.Error(Message.SharingQueued)
 
         val newTab = newCreateTab(wonderwall.songId)
         newTab.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day")
@@ -119,7 +119,7 @@ class CreateTest {
 
         backend.failure = FakeTabsBackend.Failure.AnswerLost
         screen.submitTab()
-        assertEquals(LoadingState.Error(Message.SharingNoInternet), screen.state.shown().submissionStatus)
+        assertEquals(LoadingState.Error(Message.SharingQueued), screen.state.shown().submissionStatus)
 
         backend.failure = null
         screen.typeContent("[Verse]\n{ch:Em7}Today is gonna be the day that")

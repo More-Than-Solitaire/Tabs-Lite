@@ -265,9 +265,14 @@ fun PlaylistScreen(
             onStopSharing = sharingActions.onStopSharing,
             onCreateInvite = sharingActions.onInvite,
             onRemoveMember = sharingActions.onRemoveMember,
+            onRetryPeople = sharingActions.onLoadPeople,
             onGetPro = { showShareDialog = false; sharingActions.onDismissRemoveMember(); onNavigateToAccount() },
             // a removal it was asking about goes with it, rather than showing when it's opened again
-            onDismiss = { showShareDialog = false; sharingActions.onDismissRemoveMember() },
+            onDismiss = {
+                showShareDialog = false
+                sharingActions.onDismissRemoveMember()
+                actions.onUserMessageShown()  // the dialog showed it
+            },
         )
         state.confirmingRemoval?.let { asking ->
             RemovePersonDialog(
@@ -302,7 +307,8 @@ fun PlaylistScreen(
     }
 
     UserMessageSnackbarHost(
-        message = state.userMessage,
+        // the share dialog shows it while it's open, as it covers the snackbar
+        message = state.userMessage.takeUnless { showShareDialog },
         onMessageShown = actions.onUserMessageShown,
     )
 
