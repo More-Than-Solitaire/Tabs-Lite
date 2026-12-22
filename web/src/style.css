@@ -160,8 +160,7 @@ button:not(:disabled):active,
 
 /* Apart from the rule above, which browsers without :has() would skip along with this one */
 .song-list li:has(> a:active),
-.version-list li:has(> a:active),
-.song-result h3:has(> a:first-child:active) {
+.version-list li:has(> a:active) {
   background-image: linear-gradient(color-mix(in srgb, currentColor 14%, transparent) 0 0);
 }
 
@@ -1009,35 +1008,108 @@ button[aria-pressed='true'] {
 }
 
 .song-result {
-  padding: 0.75rem 0 0.5rem;
   border-bottom: 1px solid var(--border);
 }
 
-.song-result h3 {
+/* Two lines, with the rating at the right and then the button for the song's other versions */
+.result-row {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 0.6rem;
-  margin: 0;
-  font-size: 1.05rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3.5rem;
+  padding: 0.25rem 0;
 }
 
-.song-result h3 a {
+.result-row:has(.result-link:active) {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 14%, transparent) 0 0);
+}
+
+.result-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.song-result h3,
+.result-text .song-meta {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* a phone's headings have more room above them */
+.song-result h3 {
+  padding: 0;
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+.result-link {
+  color: var(--fg);
   text-decoration: none;
 }
 
-.song-result h3 .song-artist {
-  font-weight: normal;
+/* the whole row opens the tab, except what sits on top of it */
+.result-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
-.song-result .version-list li {
-  padding: 0.3rem 0 0.3rem 0.75rem;
-  border-bottom: none;
+.result-text .song-artist {
+  position: relative;
+  z-index: 1;
+  text-decoration: none;
+}
+
+.result-link:hover,
+.result-text .song-artist:hover {
+  text-decoration: underline;
+}
+
+.result-rating {
+  flex: none;
+  min-width: 3.5rem;
+  text-align: right;
+}
+
+.result-rating small {
+  display: block;
+  color: var(--muted);
 }
 
 .more-versions {
-  margin: 0.1rem 0 0 0.75rem;
-  font-size: 0.9rem;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  width: 3.5rem;
+  padding: 0.4rem 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+}
+
+span.more-versions {
+  z-index: 0;
+}
+
+.more-versions .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.more-versions[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
+.other-versions {
+  margin: 0;
+  padding: 0 0 0.25rem 1rem;
+  list-style: none;
 }
 
 .load-more {
@@ -3277,8 +3349,7 @@ fieldset.card legend {
   .settings fieldset p a,
   .library-banner p a,
   .tab-note a,
-  .tab-rating a,
-  .song-result h3 > a.song-artist {
+  .tab-rating a {
     margin-block: -0.75rem;
     padding-block: 0.75rem;
   }
@@ -3336,16 +3407,14 @@ fieldset.card legend {
 
   /* List rows: the link covers its whole row, and the row's other controls sit on top of it */
   .song-list li,
-  .version-list li,
-  .song-result h3 {
+  .version-list li {
     position: relative;
     align-content: center;
     min-height: 48px;
   }
 
   .song-list li > a::after,
-  .version-list li > a::after,
-  .song-result h3 > a:first-child::after {
+  .version-list li > a::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -3353,8 +3422,7 @@ fieldset.card legend {
 
   .song-list li > .row-actions,
   .song-list li > .drag-handle,
-  .song-list li > .shared-badge,
-  .song-result h3 > .song-artist {
+  .song-list li > .shared-badge {
     position: relative;
     z-index: 1;
   }
@@ -3372,15 +3440,6 @@ fieldset.card legend {
 
   .entry-list li > a {
     padding-block: 0.4rem;
-  }
-
-  .song-result {
-    padding-block: 0.25rem;
-  }
-
-  .more-versions {
-    display: block;
-    margin-block: 0.75rem;
   }
 }
 
@@ -4404,4 +4463,85 @@ fieldset.card legend {
 
 .tv-cast-link {
   margin-top: 2rem;
+}
+
+/* ---- Touches on a tab (useTabGestures.ts) ---- */
+
+/* The browser only scrolls: two fingers change the text size, and in a playlist, a sideways swipe goes to another song.
+   Everywhere else, and once the page is zoomed, its own zoom still works. */
+[data-gestures] .tab-content {
+  touch-action: pan-x pan-y;
+}
+
+[data-gestures='swipe'] .tab-content {
+  touch-action: pan-y;
+}
+
+[data-zoomed] .tab-content {
+  touch-action: auto;
+}
+
+/* ---- Page transitions (pageTransition.ts) ---- */
+
+/* Taps go to the new page, rather than being lost on the animation */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 0.2s;
+}
+
+/* What stays put while the page under it changes. Only during a transition: a name makes the header a stacking context,
+   which would put its search suggestions behind the page. */
+[data-page-move] .phone-nav,
+[data-page-move] .tab-bottom {
+  view-transition-name: bottom-bar;
+}
+
+[data-page-move] .tab-top {
+  view-transition-name: top-bar;
+}
+
+[data-page-move] .site-header {
+  view-transition-name: site-header;
+}
+
+[data-page-move] {
+  --page-shift: 2rem;
+}
+
+/* the songs of a playlist are side by side, so one pushes the other out */
+[data-page-move='next'],
+[data-page-move='previous'] {
+  --page-shift: 100vw;
+}
+
+[data-page-move='back'],
+[data-page-move='previous'] {
+  --page-shift-sign: -1;
+}
+
+[data-page-move]:not([data-page-move='fade'])::view-transition-old(root) {
+  animation: page-out 0.2s ease-out both;
+}
+
+[data-page-move]:not([data-page-move='fade'])::view-transition-new(root) {
+  animation: page-in 0.2s ease-out both;
+}
+
+@keyframes page-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--page-shift) * var(--page-shift-sign, 1) * -1));
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--page-shift) * var(--page-shift-sign, 1)));
+  }
 }

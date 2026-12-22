@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type StateUpdater } from 'preact/hooks';
 import { EntryStore } from './model/entryStore';
+import { animatesPages, changePage, moveOf, pageRendered, type PageMove } from './pageTransition';
 
 /**
  * Client-side navigation with the History API; Hosting rewrites every path to index.html.
@@ -65,22 +66,22 @@ document.addEventListener('visibilitychange', () => {
 
 /**
  * Goes to `url` in the app. `replace` takes the current page's place in the history, so Back skips it; when only the
- * page's parameters change, that also keeps its scroll position.
+ * page's parameters change, that also keeps its scroll position. `move` is how the new page comes in.
  */
-export function navigate(url: string, replace = false) {
+export function navigate(url: string, replace = false, move: PageMove = 'forward') {
   const samePage = replace && new URL(url, location.href).pathname === location.pathname;
   const leave = samePage
     ? () => {
         replaceUrl(url);
         window.dispatchEvent(new Event('locationchange'));
       }
-    : () => atPage(() => go(url, replace));
+    : () => atPage(() => go(url, replace, move));
   if (guardAllows(leave)) leave();
 }
 
 /** Goes to `url` in place of the current page, opening it at the top even if it's the same page. */
-export function replacePage(url: string) {
-  const leave = () => atPage(() => go(url, true));
+export function replacePage(url: string, move: PageMove = 'forward') {
+  const leave = () => atPage(() => go(url, true, move));
   if (guardAllows(leave)) leave();
 }
 
@@ -99,16 +100,19 @@ export function replaceUrl(url: string) {
   current.href = location.href;
 }
 
-function go(url: string, replace: boolean) {
+function go(url: string, replace: boolean, move: PageMove) {
   keepEntry();
   const state: EntryState = { id: newId(), overlays: 0, depth: replace ? current.depth : current.depth + 1 };
   if (replace) history.replaceState(state, '', url);
   else history.pushState(state, '', url);
   current = { ...state, href: location.href };
   traversed = false;
-  window.dispatchEvent(new Event('locationchange'));
   stopRestoring();
-  window.scrollTo(0, 0);
+  changePage(move, () => {
+    window.dispatchEvent(new Event('locationchange'));
+    // going Back before the page changed has its own place to scroll to
+    if (current.id === state.id) window.scrollTo(0, 0);
+  });
 }
 
 let guard: ((leave: () => void) => boolean) | null = null;
@@ -237,6 +241,7 @@ window.addEventListener('popstate', (event) => {
   }
   keepEntry();
   overlays.length = 0;
+  const { depth } = current;
   current = { ...(state ?? { id: newId(), overlays: 0, depth: current.depth + 1 }), href: location.href };
   if (!state) {
     // a #hash typed in the address bar, which the browser scrolls to
@@ -246,6 +251,12 @@ window.addEventListener('popstate', (event) => {
   }
   traversed = true;
   restoreScroll(store.scrollOf(current.id) ?? 0);
+  // iOS's edge swipe, for one, already showed the page sliding in
+  if (animatesPages() && !event.hasUAVisualTransition) {
+    // pages hear of it once the old one's picture is taken
+    event.stopImmediatePropagation();
+    changePage(current.depth < depth ? 'back' : 'forward', () => window.dispatchEvent(new Event('locationchange')));
+  }
   matchOverlays(); // reached the entry of something that was open over the page when it was left
 });
 
@@ -314,6 +325,7 @@ function pageShown() {
   shownId = current.id;
   cancelAnimationFrame(restoreFrame);
   stepRestore();
+  pageRendered();
 }
 
 /** Re-renders when the URL changes. For the app's root, which this scrolls to where the page was left on Back. */
@@ -369,6 +381,8 @@ export function interceptLinks() {
       return;
     }
     if (link.href === location.href) return;
-    (link.dataset.replace === undefined ? navigate : replacePage)(link.pathname + link.search + link.hash);
+    const url = link.pathname + link.search + link.hash;
+    if (link.dataset.replace === undefined) navigate(url, false, moveOf(link));
+    else replacePage(url, moveOf(link));
   });
 }

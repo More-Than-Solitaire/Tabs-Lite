@@ -191,11 +191,11 @@ function PopularSongs() {
       </div>
       {popular === null && (
         <Loading>
-          <SongResultsPlaceholder rows={POPULAR_SHOWN} versionsShown={1} />
+          <SongResultsPlaceholder rows={POPULAR_SHOWN} />
         </Loading>
       )}
       {popular === 'error' && <LoadProblem onRetry={() => setAttempt((n) => n + 1)}>Couldn't load popular songs.</LoadProblem>}
-      {Array.isArray(popular) && <SongResults songs={popular} versionsShown={1} />}
+      {Array.isArray(popular) && <SongResults songs={popular} />}
     </section>
   );
 }
