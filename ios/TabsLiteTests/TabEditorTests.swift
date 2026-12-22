@@ -263,6 +263,12 @@ final class EditorContentTests: XCTestCase {
         XCTAssertEqual(inserted.lines.last?.line.text, "two")
     }
 
+    func testInsertingAStaffFromInsideAnotherPutsItBelowThatStaff() {
+        let (inserted, cursor) = content("e|--0--|", "B|--1--|").insertStaff(line: 0, staff: ["e|---|", "B|---|"])
+        XCTAssertEqual(inserted.lines.map(\.line.text), ["e|--0--|", "B|--1--|", "", "e|---|", "B|---|"])
+        XCTAssertEqual(cursor, DocPosition(line: 3, column: 0))
+    }
+
     func testAddMoveRenameAndRemoveAChord() {
         var c = content("abc")
         c = c.addChord(line: 0, column: 1, name: " {G} ")

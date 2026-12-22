@@ -205,20 +205,46 @@ public struct EditorContent: Hashable, Sendable {
             newLines[line] = header
             headerAt = line
         } else {
-            headerAt = min(line + 1, lines.count)
+            headerAt = indexBelow(line)
             newLines.insert(header, at: headerAt)
         }
         newLines.insert(empty, at: headerAt + 1)
         return (EditorContent(lines: newLines), DocPosition(line: headerAt + 1, column: 0))
     }
 
-    /// Insert `staff` lines of tablature below `line`. Returns the new content and the start of the staff.
+    /// Insert `staff` lines of tablature below `line`, or below its whole staff if it's in one. Returns the new content
+    /// and the start of the staff.
     public func insertStaff(line: Int, staff: [String]) -> (EditorContent, DocPosition) {
-        let at = (line + 1).clamped(0, lines.count)
+        let at = indexBelow(line)
         let origin = lines.indices.contains(line) && lines[line].origin.inTab ? lines[line].origin : LineOrigin(block: nextBlockId(), inTab: true)
         var newLines = lines
-        newLines.insert(contentsOf: staff.map { DocLine(line: .raw(RawLine($0)), origin: origin) }, at: at)
-        return (EditorContent(lines: newLines), DocPosition(line: at, column: 0))
+        // staves without an empty line between them count as one, so writing in either would change both
+        let gap = DocLine(line: .chord(ChordLine("")), origin: origin)
+        let gapBefore = isStaffLine(at - 1) ? [gap] : []
+        let gapAfter = isStaffLine(at) ? [gap] : []
+        newLines.insert(contentsOf: gapBefore + staff.map { DocLine(line: .raw(RawLine($0)), origin: origin) } + gapAfter, at: at)
+        return (EditorContent(lines: newLines), DocPosition(line: at + gapBefore.count, column: 0))
+    }
+
+    /// Where a line inserted below `line` goes: after the whole staff if `line` is in one
+    private func indexBelow(_ line: Int) -> Int {
+        var index = (line + 1).clamped(0, lines.count)
+        if isStaffLine(line) { while isStaffLine(index) { index += 1 } }
+        return index
+    }
+
+    /// Whether the line at `index` is tablature; false if there's no such line
+    private func isStaffLine(_ index: Int) -> Bool {
+        guard lines.indices.contains(index), case .raw(let raw) = lines[index].line else { return false }
+        return TabMarkup.isTablatureLine(raw.text)
+    }
+
+    /// Put `removed` back at `index` of `afterRemoval`, the content just after it was removed, which may have been
+    /// edited since. Returns where it is now too.
+    public func restoreLines(index: Int, removed: [DocLine], afterRemoval: EditorContent) -> (EditorContent, Int) {
+        let unchangedBefore = zip(lines, afterRemoval.lines).prefix { $0.0.line == $0.1.line }.count
+        let at = index <= unchangedBefore ? index : max(lines.count - (afterRemoval.lines.count - index), unchangedBefore)
+        return (EditorContent(lines: Array(lines[..<at]) + removed + Array(lines[at...])), at)
     }
 
     /// Replace the lines from `start` with `texts`, one for one, as tablature (raw lines)

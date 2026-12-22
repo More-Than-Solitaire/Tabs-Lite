@@ -744,6 +744,18 @@
         }
       }
     },
+    "action_load_latest_version": {
+      "comment": "Button beside message_tab_changed_since_draft, which drops the user's draft and shows the tab as it is now",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load latest version"
+          }
+        }
+      }
+    },
     "action_lower_capo": {
       "comment": "Accessibility label for the button in the create-tab editor that moves the capo down one fret",
       "extractionState": "manual",
@@ -5591,6 +5603,18 @@
         }
       }
     },
+    "message_tab_changed_since_draft": {
+      "comment": "Shown above the create-tab editor when it opened with the draft the user saved of changes to a tab, and someone has changed the tab since. Beside it is the button action_load_latest_version.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This tab has changed since you saved this draft."
+          }
+        }
+      }
+    },
     "message_tab_creation_failed": {
       "comment": "Error message displayed when a tab couldn't be created due to unknown or other reasons. %s represents the error message returned by the system.",
       "extractionState": "manual",
@@ -5887,6 +5911,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "This tab is waiting for review. Until it's approved or declined, it doesn't appear in search. You can take it back to private while you wait."
+          }
+        }
+      }
+    },
+    "message_tablature_deleted": {
+      "comment": "Message shown for a few seconds after deleting a block of guitar tablature in the tab editor, with an Undo button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tablature deleted"
+          }
+        }
+      }
+    },
+    "message_tuning_deleted": {
+      "comment": "Message shown for a few seconds after deleting one of the user's own tunings for the instrument tuner, with an Undo button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tuning deleted"
           }
         }
       }

@@ -313,6 +313,8 @@ public final class FakeTabViewModel: TabViewModeling {
             autoscroll.sliderPosition = before.sliderPosition
             transpose = before.transpose
             refreshContent()
+        // nothing on this screen posts it
+        case .undoDelete: break
         }
     }
 
