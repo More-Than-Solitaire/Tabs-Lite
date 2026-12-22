@@ -3,12 +3,15 @@ package com.gbros.tabslite.utilities
 import com.gbros.tabslite.data.AccountsUnavailableException
 import com.gbros.tabslite.data.firebase.FirebaseBridgeException
 import com.gbros.tabslite.utilities.TabsBackend.NoInternetException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Expected failures (no internet, a cancelled coroutine) are only logged, so issues stay about bugs.
- * Never put search queries, emails or account IDs in a message or tag; tab and playlist IDs are fine.
+ * Never put search queries, emails or account IDs in a message or tag; tab and playlist IDs are fine. Which account
+ * a report comes from is only told with [setAccount].
  */
 object ErrorReports {
     /** Where reports go; the full edition sets it when the app starts */
@@ -58,12 +61,31 @@ object ErrorReports {
         capture { reporter.removeTag(key) }
     }
 
+    /** Says which account later errors and logs come from: its ID while signed in, or null when signed out */
+    fun setAccount(accountId: String?) {
+        if (accountId != null) seenAccountIds.update { it + accountId }
+        capture { reporter.setUser(accountId) }
+    }
+
+    /** The accounts signed in since the app started, for [scrub]: Firestore still warns about one's documents after it signs out */
+    private val seenAccountIds = MutableStateFlow<Set<String>>(emptySet())
+
     /** Tags for a report, leaving out those whose value is null */
     fun tags(vararg tags: Pair<String, Any?>): Map<String, String> =
         tags.mapNotNull { (key, value) -> value?.let { key to it.toString() } }.toMap()
 
-    /** Network errors often quote the tabslite.com URL they failed on, with the search query. */
-    fun scrub(text: String): String = SEARCH_PARAMETER.replace(text, "$1[query]")
+    /**
+     * [text] without search queries, which network errors quote in the tabslite.com URL they failed on, and account IDs,
+     * which Firestore's warnings and errors quote in the paths and queries that failed.
+     */
+    fun scrub(text: String): String {
+        val withoutQueries = SEARCH_PARAMETER.replace(text, "$1[query]")
+        val withoutPaths = ACCOUNT_PATH.replace(withoutQueries, "$1[account]")
+        return seenAccountIds.value.fold(withoutPaths) { scrubbed, accountId -> scrubbed.replace(accountId, "[account]") }
+    }
+
+    /** A Firestore path up to the account ID in it: collections with a document per account, and per-account ones under a tab or playlist */
+    private val ACCOUNT_PATH = Regex("""\b((?:entitlements|users|notes|ratings|reviewPrompts|stripeCustomers|(?:tabs|playlists)/[^/\s]+/(?:edits|access))/)[^/\s,;:)\]'"]+""")
 
     /** The query parameter of a search or suggestions URL (`q`), with its value */
     private val SEARCH_PARAMETER = Regex("""([?&]q=)[^&\s'"]*""")
