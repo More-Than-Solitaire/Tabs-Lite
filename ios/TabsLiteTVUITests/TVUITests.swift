@@ -237,7 +237,7 @@ final class TVUITests: XCTestCase {
 
     func testProIsOffered() {
         launch("-page", "settings")
-        moveFocus(to: app.buttons["Account and Pro"], .down)
+        moveFocus(to: app.buttons["Account & Pro"], .down)
         remote.press(.select)
         let subscribe = button("Subscribe for")
         moveFocus(to: subscribe, .down)
