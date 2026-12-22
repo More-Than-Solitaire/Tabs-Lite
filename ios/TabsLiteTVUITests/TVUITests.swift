@@ -229,7 +229,7 @@ final class TVUITests: XCTestCase {
         let dark = anything("Dark")
         moveFocus(to: dark)
         remote.press(.select)
-        XCTAssertTrue(dark.waitForNonExistence(timeout: Self.wait))
+        XCTAssertTrue(anything("Appearance, Dark").waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-app-settings-dark")
     }
 }
