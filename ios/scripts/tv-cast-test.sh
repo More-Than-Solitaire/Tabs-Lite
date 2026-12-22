@@ -20,7 +20,7 @@ save_log() {
 trap save_log EXIT
 
 xcrun simctl install "$DEVICE" "$APP"
-xcrun simctl launch "$DEVICE" "$BUNDLE" -castPort "$PORT"
+xcrun simctl launch "$DEVICE" "$BUNDLE" -page popular -castPort "$PORT"
 sleep 12
 xcrun simctl io "$DEVICE" screenshot "$OUT/live-popular.png"
 

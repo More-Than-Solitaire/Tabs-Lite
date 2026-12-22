@@ -43,7 +43,8 @@
 				<string>35F9.1</string>
 			</array>
 		</dict>
-		<!-- the ID phones know this TV by for casting (BonjourLineServer) -->
+		<!-- the ID phones know this TV by for casting (BonjourLineServer), and the copy of the user's playlists and
+		     settings (DatabaseBackup) -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>

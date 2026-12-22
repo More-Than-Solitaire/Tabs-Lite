@@ -4,7 +4,8 @@ import SwiftUI
 /// A tab with its controls above it and its chords beside it. The remote scrolls the tab once it's moved down to it, and
 /// its play button runs autoscroll from anywhere.
 struct TVTabScreen: View {
-    let tabId: String
+    /// The tab to show, or the playlist entry it's in
+    let route: TVRoute
     @State private var model: TVTabModel?
 
     var body: some View {
@@ -14,7 +15,7 @@ struct TVTabScreen: View {
         .toolbar(.hidden, for: .tabBar)
         .keepsScreenOn()
         .onAppear {
-            if model == nil { model = TVScreens.tab(tabId) }
+            if model == nil { model = TVScreens.tab(route) }
             model?.opened()
         }
         .onDisappear { model?.closed() }
@@ -23,7 +24,9 @@ struct TVTabScreen: View {
 
 private struct TVTabContent: View {
     let model: TVTabModel
+    @Environment(TVRouter.self) private var router
     @FocusState private var playFocused: Bool
+    @State private var addingToPlaylist = false
 
     private var viewModel: any TabViewModeling { model.viewModel }
     private var state: TabUiState { viewModel.state }
@@ -63,7 +66,8 @@ private struct TVTabContent: View {
         }
         .onChange(of: speed, initial: true) { _, speed in model.scroller.driver.pointsPerSecond = speed }
         .onChange(of: state.fontSizeSp, initial: true) { _, size in model.scroller.lineHeight = CGFloat(size) * 1.4 }
-        .overlay(alignment: .bottom) { message }
+        .tvMessage(state.userMessage) { viewModel.onUserMessageShown() }
+        .sheet(isPresented: $addingToPlaylist) { TVAddToPlaylist(viewModel: viewModel) }
     }
 
     private var speed: Double {
@@ -71,12 +75,35 @@ private struct TVTabContent: View {
     }
 
     private func header(_ tab: SharedStubs.Tab) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 24) {
-            Text(tab.songName).font(.title3).lineLimit(1)
-            Text(tab.artistName).foregroundStyle(.secondary).lineLimit(1)
+        HStack(spacing: 24) {
+            HStack(alignment: .firstTextBaseline, spacing: 24) {
+                Text(tab.songName).font(.title3).lineLimit(1)
+                Text(tab.artistName).foregroundStyle(.secondary).lineLimit(1)
+            }
             Spacer()
-            if tab.capo > 0 { Text(L.s("tab_capo", L.capo(tab.capo))).foregroundStyle(.secondary) }
+            if tab.capo > 0 { Text(L.s("tab_capo", L.capo(tab.capo))).foregroundStyle(.secondary).lineLimit(1) }
+            if let playlist = state.playlist { playlistControls(playlist) }
+            // a tab a phone sent isn't stored, so it can't be kept
+            if !state.isCopyFromPhone {
+                iconButton(state.isFavorite ? "heart.fill" : "heart", L.s("tab_favorite_button_accessibility_text")) { viewModel.onFavoriteButtonClick() }
+                    .accessibilityAddTraits(state.isFavorite ? .isSelected : [])
+                iconButton("text.badge.plus", L.s("title_add_to_playlist_dialog")) { addingToPlaylist = true }
+            }
         }
+        .focusSection()
+    }
+
+    /// The playlist's name between buttons for its previous and next songs
+    @ViewBuilder private func playlistControls(_ playlist: TabPlaylistUiState) -> some View {
+        iconButton("backward.end.fill", L.s("shortcut_previous_song")) { openEntry(playlist.previousEntryId) }
+            .disabled(playlist.previousEntryId == nil)
+        Text(playlist.title).foregroundStyle(.secondary).lineLimit(1)
+        iconButton("forward.end.fill", L.s("shortcut_next_song")) { openEntry(playlist.nextEntryId) }
+            .disabled(playlist.nextEntryId == nil)
+    }
+
+    private func openEntry(_ entryId: Int?) {
+        if let entryId { router.replaceTop(with: .playlistEntry(entryId: entryId)) }
     }
 
     private var controls: some View {
@@ -108,6 +135,7 @@ private struct TVTabContent: View {
                 viewModel.onChordsPinnedToggled(pinChords: !state.chords.pinnedInLandscape, landscape: true)
             }
         }
+        .focusSection()
     }
 
     private func iconButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
@@ -167,19 +195,6 @@ private struct TVTabContent: View {
         VStack(spacing: 4) {
             Text(state.chords.chordNotation.display(chordId)).font(.caption.bold())
             diagram()
-        }
-    }
-
-    /// What the ViewModel wants said, for a few seconds
-    @ViewBuilder private var message: some View {
-        if let message = state.userMessage {
-            Text(L.message(message))
-                .padding(24)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-                .task(id: message.id) {
-                    try? await Task.sleep(for: .seconds(4))
-                    if !Task.isCancelled { viewModel.onUserMessageShown() }
-                }
         }
     }
 }

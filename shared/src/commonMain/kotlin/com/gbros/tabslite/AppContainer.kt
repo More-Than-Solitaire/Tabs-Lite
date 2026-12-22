@@ -193,7 +193,7 @@ open class AppContainer(
     }
 
     /** The app went to the background: sends the tab views the backend is holding, before the app may be stopped */
-    fun onAppBackground() {
+    open fun onAppBackground() {
         appScope.launch { backend.flushTabViews() }
     }
 

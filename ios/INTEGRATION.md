@@ -46,11 +46,15 @@ ask: `SharedApp` (the edition, and no purchases or cast transport), and `TabsLit
 
 ### The Apple TV app: `TabsLiteTV`
 
-`ios/TabsLiteTV` is a tvOS app with the iPhone app's bundle ID, so both are one app on the App Store. It has Popular,
-search, a song's versions and a tab screen for the remote, and phones can cast to it. It has no accounts, so it needs no
+`ios/TabsLiteTV` is a tvOS app with the iPhone app's bundle ID, so both are one app on the App Store. It has Favorites,
+playlists, Popular, search, a song's versions and a tab screen for the remote, and phones can cast to it. It has no accounts, so it needs no
 Firebase, Sentry or StoreKit: `createTvAppContainer` (`shared/src/tvosMain`) gives it `Edition.FOSS` on tabslite.com's
-API. Its database is in Caches, the only place tvOS lets an app write, so nothing the user can't get back may be
-saved only there.
+API.
+
+Its database is in Caches, the only folder tvOS lets an app write to, which the system may empty while the app is
+closed. `DatabaseBackup` therefore keeps a copy of Favorites, the playlists and the settings in the app's user defaults,
+which last but may be 500 KB at most, and restores it when the app starts on an empty database. The tabs themselves are
+downloaded again. Anything else the user can't get back needs to go in that copy (`SavedData`).
 
 It uses the iPhone app's adapters, strings and tab drawing (`TabContentView`, `ChordDiagrams`, `AutoscrollDriver`), which
 `project.yml` lists one by one: a file both use can't have what tvOS lacks (`Slider`, sheets with detents, UIKit's
@@ -60,7 +64,7 @@ pasteboard). `SharedStubsTV` builds `SharedStubs` for it under the same module n
   goes to the controls. Nothing inside the tab may take focus, or tvOS scrolls to it.
 - **Casting.** `BonjourLineServer` advertises `_tabslite._tcp` while the app is on screen and gives Kotlin each phone's
   connection (`LineServerBridge`). `TvTabRemote` applies the phone's commands to the tab screen and tells it what's shown.
-- **Launch arguments.** `-fakes` for sample data, `-tab <id>` to open a tab, `-search` for the search page, and
+- **Launch arguments.** `-fakes` for sample data, `-tab <id>` to open a tab, `-page <name>` to start on `popular`, `playlists` or `search`, and
   `-castPort <port>` to fix the server's port.
 
 ## 1. The `Shared` framework

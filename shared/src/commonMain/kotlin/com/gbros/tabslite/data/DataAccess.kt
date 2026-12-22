@@ -450,6 +450,61 @@ interface DataAccess {
     @Query("SELECT (SELECT COUNT(*) FROM playlist) + (SELECT COUNT(*) FROM playlist_entry)")
     fun observePlaylistChanges(): Flow<Int>
 
+    /** Emits whenever something in [getSavedData] may have changed; the value itself means nothing */
+    @Query("SELECT (SELECT COUNT(*) FROM playlist) + (SELECT COUNT(*) FROM playlist_entry) + (SELECT COUNT(*) FROM preferences) + (SELECT COUNT(*) FROM sync_state)")
+    fun observeSavedDataChanges(): Flow<Int>
+
+    /** The stored preferences */
+    @Query("SELECT * FROM preferences")
+    suspend fun getPreferences(): List<Preference>
+
+    /** What [DatabaseBackup] keeps a copy of */
+    @Transaction
+    suspend fun getSavedData(): SavedData {
+        val syncedHashes = getSyncStates().associate { it.syncId to it.lastSyncedHash }
+        val favorites = findPlaylist(FAVORITES_PLAYLIST_ID)
+        return SavedData(
+            playlists = (listOfNotNull(favorites) + getPlaylists()).map { playlist ->
+                SavedData.SavedPlaylist(
+                    syncId = playlist.syncId,
+                    title = playlist.title,
+                    description = playlist.description,
+                    created = playlist.dateCreated,
+                    modified = playlist.dateModified,
+                    syncedHash = syncedHashes[playlist.syncId],
+                    entries = getOrderedEntriesInPlaylist(playlist.playlistId).map { SavedData.SavedEntry(it.tabId, it.transpose, it.dateAdded) },
+                )
+            },
+            preferences = getPreferences().filter { it.name != Preference.PENDING_SIGN_IN_EMAIL }.associate { it.name to it.value },
+        )
+    }
+
+    /** Stores [data] if this database is new, without even a Favorites playlist; returns whether it was */
+    @Transaction
+    suspend fun restoreIfNew(data: SavedData): Boolean {
+        if (findPlaylist(FAVORITES_PLAYLIST_ID) != null) return false
+        for (saved in data.playlists) {
+            val isFavorites = saved.syncId == PlaylistSync.FAVORITES_SYNC_ID
+            val playlist = Playlist(
+                playlistId = if (isFavorites) FAVORITES_PLAYLIST_ID else 0,
+                userCreated = true,
+                title = saved.title,
+                dateCreated = saved.created,
+                dateModified = saved.modified,
+                description = saved.description,
+                syncId = saved.syncId,
+            )
+            val insertedId = insert(playlist).toInt()
+            val playlistId = if (isFavorites) FAVORITES_PLAYLIST_ID else insertedId
+            relink(saved.entries.map { entry ->
+                insert(PlaylistEntry(playlistId = playlistId, tabId = entry.t, nextEntryId = null, prevEntryId = null, dateAdded = entry.d, transpose = entry.s)).toInt()
+            })
+            if (saved.syncedHash != null) upsert(SyncState(saved.syncId, saved.syncedHash))
+        }
+        upsertPreferences(data.preferences.map { (name, value) -> Preference(name, value) })
+        return true
+    }
+
     /** Sets both links of the entry (null for none) */
     @Query("UPDATE playlist_entry SET prev_entry_id = :prevEntryId, next_entry_id = :nextEntryId WHERE entry_id = :entryId")
     suspend fun setLinks(entryId: Int, prevEntryId: Int?, nextEntryId: Int?)

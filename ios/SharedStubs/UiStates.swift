@@ -353,6 +353,8 @@ public struct TabUiState: Hashable, Sendable {
     public var hasChords = true
     public var transpose = 0
     public var isFavorite = false
+    /// The tab came from the phone casting to this TV and isn't stored, so it can't go in Favorites or a playlist
+    public var isCopyFromPhone = false
     public var songVersions: [Tab] = []
     public var playlist: TabPlaylistUiState? = nil
     public var myRating: Int? = nil
