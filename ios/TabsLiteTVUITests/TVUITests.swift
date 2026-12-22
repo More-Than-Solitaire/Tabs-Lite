@@ -28,20 +28,31 @@ final class TVUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
     }
 
-    /// Presses the remote's `direction` until `element` has focus
-    private func moveFocus(to element: XCUIElement, _ direction: XCUIRemote.Button, file: StaticString = #filePath, line: UInt = #line) {
+    /// Presses the remote's arrows toward `element` until it has focus, wherever tvOS moves it on the way
+    private func moveFocus(to element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: Self.wait), "\(element) isn't there", file: file, line: line)
-        for _ in 0..<10 where !element.hasFocus {
-            remote.press(direction)
-            usleep(500_000)
+        for _ in 0..<25 where !element.hasFocus {
+            remote.press(direction(to: element))
+            usleep(600_000)
         }
         XCTAssertTrue(element.hasFocus, "\(element) didn't get focus", file: file, line: line)
+    }
+
+    /// Up or down to the row `element` is in, then left or right along it
+    private func direction(to element: XCUIElement) -> XCUIRemote.Button {
+        let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        guard focused.exists else { return .down }
+        let from = focused.frame
+        let to = element.frame
+        if to.midY > from.maxY || (to.minY >= from.maxY) { return .down }
+        if to.midY < from.minY || (to.maxY <= from.minY) { return .up }
+        return to.midX > from.midX ? .right : .left
     }
 
     func testAPopularTabOpensWithTheRemote() {
         launch("-page", "popular")
         let song = button("Scarborough Fair")
-        moveFocus(to: song, .down)
+        moveFocus(to: song)
         keepScreenshot("tv-popular")
         remote.press(.select)
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: Self.wait))
@@ -86,7 +97,7 @@ final class TVUITests: XCTestCase {
     func testFavoritesOpenWithTheirNextSong() {
         launch()
         let song = button("Amazing Grace")
-        moveFocus(to: song, .down)
+        moveFocus(to: song)
         keepScreenshot("tv-favorites")
         remote.press(.select)
         let next = app.buttons["Next song in playlist"]
@@ -98,28 +109,28 @@ final class TVUITests: XCTestCase {
 
     func testAPlaylistsSongsMoveAndPlayInOrder() {
         launch("-page", "playlists")
-        moveFocus(to: app.buttons["Create playlist"], .down)
+        moveFocus(to: app.buttons["Create playlist"])
         keepScreenshot("tv-playlists")
         remote.press(.down)
-        moveFocus(to: button("Campfire"), .right)
+        moveFocus(to: button("Campfire"))
         remote.press(.select)
         let first = button("1. Oh! Susanna")
-        moveFocus(to: first, .down)
+        moveFocus(to: first)
         keepScreenshot("tv-playlist")
         remote.press(.select, forDuration: 1.5)
         let moveDown = app.buttons["Move down"]
         XCTAssertTrue(moveDown.waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-playlist-menu")
-        moveFocus(to: moveDown, .down)
+        moveFocus(to: moveDown)
         remote.press(.select)
         XCTAssertTrue(button("2. Oh! Susanna").waitForExistence(timeout: Self.wait))
         XCTAssertFalse(first.exists)
 
-        moveFocus(to: button("1. "), .up)
+        moveFocus(to: button("1. "))
         remote.press(.select)
         let next = app.buttons["Next song in playlist"]
         XCTAssertTrue(next.waitForExistence(timeout: Self.wait))
-        moveFocus(to: next, .right)
+        moveFocus(to: next)
         remote.press(.select)
         XCTAssertTrue(app.staticTexts["Oh! Susanna"].waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-playlist-next")
@@ -131,11 +142,11 @@ final class TVUITests: XCTestCase {
     func testATabIsAddedToAPlaylist() {
         launch("-tab", "sample-home-range")
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: Self.wait))
-        moveFocus(to: app.buttons["Add to playlist"], .right)
+        moveFocus(to: app.buttons["Add to playlist"])
         remote.press(.select)
         XCTAssertTrue(app.buttons["Campfire"].waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-add-to-playlist")
-        moveFocus(to: app.buttons["Campfire"], .down)
+        moveFocus(to: app.buttons["Campfire"])
         remote.press(.select)
         XCTAssertTrue(app.buttons["Campfire"].waitForNonExistence(timeout: Self.wait))
         XCTAssertTrue(app.buttons["Add to playlist"].waitForExistence(timeout: Self.wait))
@@ -143,11 +154,11 @@ final class TVUITests: XCTestCase {
 
     func testTheSettingsPanelChangesTheTab() {
         launch("-tab", "sample-amazing-grace")
-        moveFocus(to: app.buttons["Settings"], .right)
+        moveFocus(to: app.buttons["Settings"])
         remote.press(.select)
         let transposeUp = app.buttons["Transpose up"]
         XCTAssertTrue(transposeUp.waitForExistence(timeout: Self.wait))
-        moveFocus(to: transposeUp, .right)
+        moveFocus(to: transposeUp)
         remote.press(.select)
         remote.press(.select)
         XCTAssertTrue(app.staticTexts["+2"].waitForExistence(timeout: Self.wait))
@@ -161,13 +172,13 @@ final class TVUITests: XCTestCase {
         launch("-tab", "sample-amazing-grace")
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: Self.wait))
         let surface = app.descendants(matching: .any)["tab-surface"].firstMatch
-        moveFocus(to: surface, .down)
+        moveFocus(to: surface)
         let chord = app.buttons["G"]
         XCTAssertTrue(chord.waitForExistence(timeout: Self.wait))
         remote.press(.right)
         sleep(1)
         XCTAssertFalse(surface.hasFocus, "Right goes from the tab to its chords")
-        moveFocus(to: chord, .down)
+        moveFocus(to: chord)
         remote.press(.select)
         let instrument = button("Instrument")
         XCTAssertTrue(instrument.waitForExistence(timeout: Self.wait))
