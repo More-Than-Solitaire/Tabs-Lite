@@ -1,0 +1,7 @@
+Tabs Lite 5.0.7: fixes and small improvements.
+- Tab editor: staves stay whole, deletes can be undone, and drafts no longer get lost or replace each other
+- Your own tabs: late changes are kept, and tabs that weren't approved say so
+- Pinned chords: drag to resize them in portrait too
+- Adding a tab to a playlist keeps your place
+- Backups export correctly over an older file
+- Better with large text, screen readers and rotation
