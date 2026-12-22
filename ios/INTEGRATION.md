@@ -68,7 +68,7 @@ pasteboard). `SharedStubsTV` builds `SharedStubs` for it under the same module n
   Apple is deleted in the iPhone app, which confirms it with Apple.
 - **Casting.** `BonjourLineServer` advertises `_tabslite._tcp` while the app is on screen and gives Kotlin each phone's
   connection (`LineServerBridge`). `TvTabRemote` applies the phone's commands to the tab screen and tells it what's shown.
-- **Launch arguments.** `-fakes` for sample data (with `-signedOut` for nobody signed in), `-tab <id>` to open a tab, `-page <name>` to start on `popular`, `playlists`, `search` or `settings`, and
+- **Launch arguments.** `-fakes` for sample data (with `-signedOut` for nobody signed in), `-tab <id>` to open a tab, `-query <text>` to search for it (with `-page search`), `-page <name>` to start on `popular`, `playlists`, `search` or `settings`, and
   `-castPort <port>` to fix the server's port.
 
 ## 1. The `Shared` framework
