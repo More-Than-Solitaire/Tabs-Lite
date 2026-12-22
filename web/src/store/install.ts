@@ -1,0 +1,39 @@
+/** Installing the site as an app: the browser's own install dialog, and whether it's already installed. */
+
+/** Chrome and Edge's event for a site that can be installed; `prompt()` works once. */
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+let promptEvent: BeforeInstallPromptEvent | null = null;
+let installedNow = false;
+
+/** Starts listening for the browser's offer to install the site. Call it at startup: the event isn't repeated. */
+export function startInstallPrompt(): void {
+  addEventListener('beforeinstallprompt', (event) => {
+    // otherwise Chrome on Android shows a bar of its own, on top of the Android app's banner
+    event.preventDefault();
+    promptEvent = event as BeforeInstallPromptEvent;
+  });
+  addEventListener('appinstalled', () => {
+    installedNow = true;
+    promptEvent = null;
+  });
+}
+
+/** Whether `promptInstall` can show the browser's install dialog. */
+export const canPromptInstall = (): boolean => promptEvent !== null;
+
+/** Shows the browser's install dialog, once; it does nothing if the browser hasn't offered one. */
+export async function promptInstall(): Promise<void> {
+  const event = promptEvent;
+  promptEvent = null;
+  await event?.prompt();
+}
+
+/** Whether the site is running as an installed app, or was installed since the page loaded. */
+export function isInstalled(): boolean {
+  // `navigator.standalone` is Safari's, from before it knew the media query
+  const standalone = (navigator as { standalone?: boolean }).standalone === true;
+  return installedNow || standalone || matchMedia('(display-mode: standalone)').matches;
+}

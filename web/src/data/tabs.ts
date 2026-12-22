@@ -21,6 +21,23 @@ export function normalizeTabId(tabId: string): string {
 /** Tabs already loaded by this page. Saved copies (IndexedDB) and Firestore come after it. */
 const tabCache = new Map<string, Tab>();
 
+/** A tab's song and artist, as lists show them */
+export type TabNames = Pick<Tab, 'songName' | 'artistName'>;
+
+/** The names of public tabs listed on this page (search results, versions), whose tabs may not be loaded */
+const listedNames = new Map<string, TabNames>();
+
+/** Remembers the names of the public tabs a list shows, so one opened from it can show them while it loads. */
+export function rememberTabNames(tabIds: string[], { songName, artistName }: TabNames) {
+  for (const id of tabIds) listedNames.set(normalizeTabId(id), { songName, artistName });
+}
+
+/** The song and artist of a tab this page has loaded or listed, or null if it hasn't. */
+export function knownTabNames(tabId: string): TabNames | null {
+  const id = normalizeTabId(tabId);
+  return tabCache.get(id) ?? listedNames.get(id) ?? null;
+}
+
 /**
  * A tab by ID: from this page's cache, then the copy saved on this device, then Firestore. Every tab
  * downloaded is saved, like the app's local tab cache, so it opens offline next time. A saved private

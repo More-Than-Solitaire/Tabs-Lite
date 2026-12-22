@@ -285,6 +285,8 @@ function measure(article: HTMLElement | null, sticky: HTMLElement | null): { hea
   // pinned chords stick together with the toolbar, in a wrapper
   const stuck = sticky?.parentElement?.classList.contains('pinned') ? sticky.parentElement : sticky;
   const rect = stuck?.getBoundingClientRect();
-  const lineOffset = rect && rect.top <= 1 ? Math.max(0, rect.bottom) : 0;
+  // it sticks below the notch, where there is one
+  const stuckTop = stuck ? parseFloat(getComputedStyle(stuck).top) || 0 : 0;
+  const lineOffset = rect && rect.top <= stuckTop + 1 ? Math.max(0, rect.bottom) : 0;
   return { headerTop: article.getBoundingClientRect().top + scrollY, blocks, lineOffset };
 }

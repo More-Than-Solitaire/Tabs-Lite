@@ -11,6 +11,7 @@ import { navigate } from '../router';
 import { getLibrary, updateLibrary } from '../store/library';
 import { JoinInvite } from './components/JoinInvite';
 import { LoadProblem } from './components/LoadProblem';
+import { ListPagePlaceholder } from './components/Placeholders';
 import { SignInLink } from './components/SignInLink';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { useTitle } from './components/useTitle';
@@ -71,7 +72,7 @@ export function SharedPlaylistPage({ shareId, invite }: { shareId: string; invit
 
   switch (state.kind) {
     case 'loading':
-      return <p class="status">Loading…</p>;
+      return <ListPagePlaceholder />;
     case 'missing':
       return (
         <p class="status">

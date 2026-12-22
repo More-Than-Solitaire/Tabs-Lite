@@ -9,6 +9,7 @@ import { usePreferences, type SortBy } from '../store/settings';
 import { occurrenceKeys } from '../model/reorder';
 import { LibraryBanner, useLocalOnlyGuard } from './components/LocalOnly';
 import { PlaylistDialog } from './components/PlaylistDialog';
+import { TextPlaceholder } from './components/Placeholders';
 import { useTitle } from './components/useTitle';
 import { playlistTabUrl } from './routes';
 import { ShareButton } from './components/ShareButton';
@@ -173,7 +174,7 @@ function EntryRow({
   handle?: ReturnType<ReturnType<typeof useDragReorder>['handleProps']>;
 }) {
   const transpose = entry.transpose ? ` · ${entry.transpose > 0 ? '+' : ''}${entry.transpose}` : '';
-  const name = tab?.songName ?? (loading ? 'Loading…' : entry.tabId);
+  const name = tab?.songName ?? (loading ? 'song' : entry.tabId);
   return (
     <li class={dragging ? 'dragging' : undefined} style={style}>
       {handle && (
@@ -184,7 +185,8 @@ function EntryRow({
         </button>
       )}
       <a href={href}>
-        <span class="song-name">{name}</span>
+        <span class="song-name">{loading && !tab ? <TextPlaceholder width={14} label="Loading…" /> : name}</span>
+        {loading && !tab && <TextPlaceholder width={9} />}
         {tab && <span class="song-artist">{tab.artistName}</span>}
         {tab && (
           <span class="song-meta">
