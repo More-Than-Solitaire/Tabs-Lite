@@ -90,7 +90,11 @@ private final class CastListener: NSObject, Shared.TvCastListener {
 @MainActor
 enum TVScreens {
     static let useFakes = ProcessInfo.processInfo.arguments.contains("-fakes")
-    private static let fakes = FakeViewModelFactory()
+    private static let fakes: FakeViewModelFactory = {
+        // as `Edition.FOSS`
+        FakeStore.shared.proAvailable = false
+        return FakeViewModelFactory()
+    }()
     private static var kotlin: Shared.IosViewModels { TVSharedApp.shared.viewModels }
 
     static func home() -> any HomeViewModeling { useFakes ? fakes.home() : HomeAdapter(kotlin.home()) }

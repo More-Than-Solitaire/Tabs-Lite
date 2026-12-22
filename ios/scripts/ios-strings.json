@@ -138,22 +138,6 @@
     "value": "Ready to cast. This TV is “%@” in the Cast menu of Tabs Lite.",
     "comment": "Apple TV: how to show a tab here from a phone. %@ is the TV's name"
   },
-  "ios_tv_slower": {
-    "value": "Scroll slower",
-    "comment": "Apple TV: button that slows autoscroll down"
-  },
-  "ios_tv_faster": {
-    "value": "Scroll faster",
-    "comment": "Apple TV: button that speeds autoscroll up"
-  },
-  "ios_tv_smaller_text": {
-    "value": "Smaller text",
-    "comment": "Apple TV: button that makes the tab's text smaller"
-  },
-  "ios_tv_larger_text": {
-    "value": "Larger text",
-    "comment": "Apple TV: button that makes the tab's text larger"
-  },
   "ios_tv_remove_favorite": {
     "value": "Remove from Favorites",
     "comment": "Apple TV: menu item of a song in Favorites, shown by holding the select button on it"
@@ -169,5 +153,9 @@
   "ios_tv_playlist_empty": {
     "value": "To add songs, open one and choose Add to playlist.",
     "comment": "Apple TV: on the page of a playlist with no songs"
+  },
+  "ios_tv_tuning": {
+    "value": "Tuning",
+    "comment": "Apple TV: label of the setting that picks the tuning chord diagrams are for"
   }
 }

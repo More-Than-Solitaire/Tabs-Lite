@@ -1,0 +1,250 @@
+import SharedStubs
+import SwiftUI
+
+/// The tab's settings, in a panel at the end of the screen with the tab beside it to see what they change
+/// (`TvTabSettingsPanel` on Android TV): the key, text size, speed, chords, font and the song's other versions
+struct TVTabSettings: View {
+    let viewModel: any TabViewModeling
+    let onOpenVersion: (_ tabId: String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private var state: TabUiState { viewModel.state }
+
+    /// How far one press moves the speed, on its slider of 0 to 1
+    private static let speedStep = 0.1
+    private static let zoomStep = 1.1
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Spacer()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    steppers
+                    if state.hasChords { chordSettings }
+                    Toggle(L.s("tab_use_monospace"), isOn: Binding(
+                        get: { state.fontStyle == .mono },
+                        set: { viewModel.onFontStyleChange(style: $0 ? .mono : .modern) }
+                    ))
+                    Button {
+                        viewModel.onReload()
+                        dismiss()
+                    } label: {
+                        Label(L.s("generic_action_reload"), systemImage: "arrow.clockwise").frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    versions
+                }
+                .padding(60)
+            }
+            .frame(width: 800)
+            .background(.regularMaterial)
+        }
+        .ignoresSafeArea()
+        .presentationBackground(.clear)
+        .onPlayPauseCommand { viewModel.onAutoscrollButtonClick() }
+    }
+
+    @ViewBuilder private var steppers: some View {
+        if state.hasChords {
+            TVStepper(
+                label: L.s("tab_remote_transpose_label"), value: state.transpose > 0 ? "+\(state.transpose)" : "\(state.transpose)",
+                lessLabel: L.s("tab_remote_transpose_down"), moreLabel: L.s("tab_remote_transpose_up"),
+                onLess: { viewModel.onTransposeDownClick() }, onMore: { viewModel.onTransposeUpClick() }
+            )
+        }
+        TVStepper(
+            label: L.s("tab_remote_text_size"), value: "\(Int(state.fontSizeSp.rounded()))",
+            lessLabel: L.s("tab_remote_text_smaller"), moreLabel: L.s("tab_remote_text_bigger"),
+            onLess: { zoom(1 / Self.zoomStep) }, onMore: { zoom(Self.zoomStep) }
+        )
+        TVStepper(
+            label: L.s("tab_remote_speed_label"), value: "\(Int((state.autoscroll.sliderPosition * 10).rounded()))",
+            lessLabel: L.s("tab_remote_speed_slower"), moreLabel: L.s("tab_remote_speed_faster"),
+            onLess: { changeSpeed(by: -Self.speedStep) }, onMore: { changeSpeed(by: Self.speedStep) }
+        )
+    }
+
+    @ViewBuilder private var chordSettings: some View {
+        Divider()
+        let simplify = state.chords.simplify
+        TVOptionMenu(
+            label: L.s("tab_simplify"),
+            options: Array((0...SimplifyChordsUiState.originalLevel).reversed()),
+            selected: simplify.level,
+            name: { L.s("simplify_level_\($0)") },
+            onSelect: { viewModel.onSimplifyLevelChange(level: $0) }
+        )
+        TVChordSettings(viewModel: viewModel, from: .menu)
+        Divider()
+    }
+
+    @ViewBuilder private var versions: some View {
+        // last, since a popular song has dozens
+        let others = state.songVersions.filter { $0.tabId != state.tab?.tabId }
+        if !others.isEmpty {
+            Text(L.s("tab_tv_versions")).font(.headline).foregroundStyle(.secondary).padding(.top, 20)
+            ForEach(others, id: \.tabId) { version in
+                Button {
+                    dismiss()
+                    onOpenVersion(version.tabId)
+                } label: {
+                    HStack {
+                        Text(L.s("tab_version_number", version.version))
+                        Spacer()
+                        Text(version.ratingSummary).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private func zoom(_ factor: Double) {
+        viewModel.onZoom(zoomFactor: factor)
+        viewModel.onZoomFinished()
+    }
+
+    private func changeSpeed(by step: Double) {
+        viewModel.onAutoscrollSliderValueChange(newValue: min(max(state.autoscroll.sliderPosition + step, 0), 1))
+        viewModel.onAutoscrollSliderValueChangeFinished()
+    }
+}
+
+/// The instrument, tuning, flats and names of the chords. An edition without Pro has no Pro instruments or tunings here.
+struct TVChordSettings: View {
+    let viewModel: any TabViewModeling
+    let from: UseFlatsToggleLocation
+
+    private var chords: TabChordsUiState { viewModel.state.chords }
+
+    var body: some View {
+        TVOptionMenu(
+            label: L.s("ios_tuner_instrument"), options: chords.instrumentOptions, selected: chords.instrument, name: \.label,
+            onSelect: { viewModel.onInstrumentSelected(instrument: $0) }
+        )
+        if let tuning = chords.tuning, chords.tuningOptions.count > 1 {
+            TVOptionMenu(
+                label: L.s("ios_tv_tuning"), options: chords.tuningOptions, selected: tuning, name: \.label,
+                onSelect: { viewModel.onTuningSelected(tuning: $0) }
+            )
+        }
+        TVOptionMenu(
+            label: L.s("chord_notation_title"), options: ChordNotation.allCases, selected: chords.chordNotation, name: \.label,
+            onSelect: { viewModel.onChordNotationChange(notation: $0) }
+        )
+        Toggle(L.s("tab_use_flats"), isOn: Binding(get: { chords.useFlats }, set: { viewModel.onUseFlatsToggled(useFlats: $0, from: from) }))
+    }
+}
+
+/// Every shape of a chord, with the instrument and tuning they're for
+struct TVChordDetails: View {
+    let viewModel: any TabViewModeling
+
+    private var chords: TabChordsUiState { viewModel.state.chords }
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 40, alignment: .top), count: 4)
+
+    var body: some View {
+        ZStack {
+            if let details = viewModel.state.chordDetails {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 40) {
+                        Text(chords.chordNotation.display(details.simplerChord ?? details.chord)).font(.title2)
+                        HStack(alignment: .top, spacing: 60) {
+                            VStack(alignment: .leading, spacing: 20) { TVChordSettings(viewModel: viewModel, from: .chordSheet) }
+                                .frame(width: 600)
+                                .focusSection()
+                            shapes(details)
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                                .focusSection()
+                        }
+                    }
+                    .padding(80)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func shapes(_ details: ChordDetailsUiState) -> some View {
+        if let error = L.error(details.loadingState) {
+            Text(error).foregroundStyle(.secondary)
+        } else if details.loadingState != .success {
+            ProgressView()
+        } else {
+            VStack(alignment: .leading, spacing: 40) {
+                if let note = missingNote(details) { Text(note).foregroundStyle(.secondary) }
+                // focusable, so the remote can scroll through them
+                if chords.instrument == .piano {
+                    ForEach(details.pianoVoicings, id: \.self) { voicing in
+                        PianoKeyboardView(voicing: voicing).frame(width: 500).padding(20).focusable()
+                    }
+                } else {
+                    LazyVGrid(columns: columns, spacing: 40) {
+                        ForEach(details.variations) { variation in
+                            ChordDiagramView(variation: variation, stringLabels: chords.tuning?.stringLabels, labelSize: 22)
+                                .padding(12)
+                                .focusable()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Why the shapes aren't of the chord itself, or there are none; nil when they are
+    private func missingNote(_ details: ChordDetailsUiState) -> String? {
+        let chord = chords.chordNotation.display(details.chord)
+        let missing: String
+        if let simpler = details.simplerChord {
+            missing = L.s("chord_missing_simpler_shown", chord, chords.chordNotation.display(simpler))
+        } else if chords.instrument != .piano && details.variations.isEmpty {
+            missing = L.s("chord_missing", chord)
+        } else {
+            return nil
+        }
+        return details.missingReported ? missing + " " + L.s("chord_missing_reported") : missing
+    }
+}
+
+/// A setting changed a step at a time: its name, then − value +
+private struct TVStepper: View {
+    let label: String
+    let value: String
+    let lessLabel: String
+    let moreLabel: String
+    let onLess: () -> Void
+    let onMore: () -> Void
+
+    var body: some View {
+        HStack(spacing: 20) {
+            Text(label)
+            Spacer()
+            Button(action: onLess) { Image(systemName: "minus") }.accessibilityLabel(lessLabel)
+            Text(value).monospacedDigit().frame(minWidth: 70)
+            Button(action: onMore) { Image(systemName: "plus") }.accessibilityLabel(moreLabel)
+        }
+        .focusSection()
+    }
+}
+
+/// A row that names a setting and its choice, and opens a menu of the choices
+struct TVOptionMenu<Option: Hashable>: View {
+    let label: String
+    let options: [Option]
+    let selected: Option
+    let name: (Option) -> String
+    let onSelect: (Option) -> Void
+
+    var body: some View {
+        Menu {
+            ForEach(options, id: \.self) { option in
+                Button { onSelect(option) } label: {
+                    if option == selected { Label(name(option), systemImage: "checkmark") } else { Text(name(option)) }
+                }
+            }
+        } label: {
+            HStack {
+                Text(label)
+                Spacer()
+                Text(name(selected)).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+    }
+}

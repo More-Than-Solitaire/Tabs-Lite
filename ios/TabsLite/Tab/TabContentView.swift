@@ -24,6 +24,8 @@ struct TabContentView: View {
     let fontStyle: FontStyle
     let notation: ChordNotation
     let onChordClick: (String) -> Void
+    /// Shrinks tablature that's wider than the view to fit it, for a TV, where nothing can scroll it sideways
+    var fitsTablature = false
     /// Where each block is in the `TabContentView.coordinateSpace`, for following chords (`FollowChordsScroller`)
     var onBlockFrames: (([Int: CGRect]) -> Void)? = nil
     @Environment(\.openURL) private var openURL
@@ -59,15 +61,7 @@ struct TabContentView: View {
     /// Each line has a `FollowAnchor` id, which `ScrollViewReader` scrolls to while following chords
     @ViewBuilder private func blockView(_ block: TabContentBlock, index: Int) -> some View {
         if block.tab && block.monospace {
-            ScrollView(.horizontal, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(TabLineLayout.lines(block).enumerated()), id: \.offset) { line, content in
-                        MonospacedLine(line: content, font: monospaced, notation: notation)
-                            .id(FollowAnchor(block: index, line: line))
-                    }
-                }
-                .padding(.trailing)
-            }
+            MonospacedBlock(lines: TabLineLayout.lines(block), index: index, size: scaledSize, fits: fitsTablature, notation: notation)
         } else if block.tab {
             // a VStack, so the block is one view for its frame (`onBlockFrames`)
             VStack(alignment: .leading, spacing: 4) {
@@ -87,6 +81,43 @@ struct TabContentView: View {
     private var monospaced: Font { .system(size: scaledSize, design: .monospaced) }
     private var textFont: Font { fontStyle == .mono ? monospaced : .system(size: scaledSize) }
     private var chordFont: Font { (fontStyle == .mono ? Font.system(size: scaledSize, design: .monospaced) : .system(size: scaledSize)).bold() }
+}
+
+/// Tablature or a chord chart, which scrolls sideways if it's wider than the view, or shrinks if it `fits`
+private struct MonospacedBlock: View {
+    let lines: [TabLine]
+    let index: Int
+    let size: CGFloat
+    let fits: Bool
+    let notation: ChordNotation
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        let font = Font.system(size: fits ? fittedSize : size, design: .monospaced)
+        ScrollView(.horizontal, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { line, content in
+                    MonospacedLine(line: content, font: font, notation: notation)
+                        .id(FollowAnchor(block: index, line: line))
+                }
+            }
+            .padding(.trailing, fits ? 0 : nil)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded() } action: { width = $0 }
+    }
+
+    private var fittedSize: CGFloat {
+        let longest = lines.map { max($0.text.trimmingCharacters(in: .newlines).count, chordRowLength($0)) }.max() ?? 0
+        guard width > 0, longest > 0 else { return size }
+        // every character is as wide as the others
+        let character = ("0" as NSString).size(withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: size, weight: .regular)]).width
+        // a little less, so rounding doesn't cut off the last one
+        return min(size, size * width / (character * CGFloat(longest)) * 0.98)
+    }
+
+    private func chordRowLength(_ line: TabLine) -> Int {
+        TabLineLayout.chordRow(line.chords, display: notation.display).last.map { $0.column + notation.display($0.name).count } ?? 0
+    }
 }
 
 /// A line of tablature or a chord chart, with its chords on a row above it, column for column
