@@ -17,13 +17,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -199,11 +197,7 @@ fun SearchScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 8.dp),
-            leadingIcon = {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(id = R.string.generic_action_back))
-                }
-            },
+            leadingIcon = { SearchBarBackButton(searchBar, onNavigateBack) },
             state = searchBar,
             onSearch = onNavigateToSearch,
             onNavigateToTab = onNavigateToTab,
@@ -282,8 +276,9 @@ fun SearchScreen(
         }
     }
 
-    // Back goes home from here, not to the screen before (an earlier search, or a tab searched from)
-    BackHandler {
+    // Back goes home from here, not to the screen before (an earlier search, or a tab searched from); while the
+    // search bar is open, Back is left to it, to close it
+    BackHandler(enabled = !searchBar.expanded) {
         onNavigateBack()
     }
 }

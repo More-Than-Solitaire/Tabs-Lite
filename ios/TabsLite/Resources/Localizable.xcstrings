@@ -1273,49 +1273,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search TabsLite"
+            "value": "Search Tabs Lite"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Cerca su TabsLite"
-          }
-        }
-      }
-    },
-    "app_icon_description_filled_star": {
-      "comment": "Accessibility text for a full star icon",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filled star"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stella piena"
-          }
-        }
-      }
-    },
-    "app_icon_description_half_star": {
-      "comment": "Accessibility text for a half star icon",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Half star"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mezza stella"
           }
         }
       }
@@ -7897,6 +7861,18 @@
         }
       }
     },
+    "tab_not_rated": {
+      "comment": "What a screen reader says for the stars of a tab nobody has rated",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not rated yet"
+          }
+        }
+      }
+    },
     "tab_note_hint": {
       "comment": "Hint text in the empty note field, explaining that the note is private to the user",
       "extractionState": "manual",
@@ -7974,9 +7950,33 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Rate %lld star"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Rate %lld stars"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "tab_rating_description": {
+      "comment": "What a screen reader says for a tab's stars, e.g. Rated 3.5 out of 5, 120 votes. %1$@ is the average rating, %2$@ the number of votes (tab_votes)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rate %lld stars"
+            "value": "Rated %1$@ out of 5, %2$@"
           }
         }
       }
@@ -8543,6 +8543,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Versione %lld"
+          }
+        }
+      }
+    },
+    "tab_votes": {
+      "comment": "How many people rated a tab, used in tab_rating_description",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vote"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld votes"
+                }
+              }
+            }
           }
         }
       }
