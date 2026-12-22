@@ -531,6 +531,15 @@ class AccountRepository(
         return SHA256().digest(uid.encodeToByteArray()).toHexString()
     }
 
+    /** Asks the store again for a Pro purchase, and links it to the signed in account if it hasn't been */
+    suspend fun restorePurchases(): StoreRestoreResult {
+        val known = purchases.purchase.value
+        val result = purchases.restore()
+        // [start] links a purchase it hadn't seen; one it couldn't link before needs another try
+        if (known != null && purchases.purchase.value == known && !isPlus.value) retryLink()
+        return result
+    }
+
     /** Links this device's purchase again, if there is one and someone is signed in */
     fun retryLink() {
         val purchase = purchases.purchase.value ?: return

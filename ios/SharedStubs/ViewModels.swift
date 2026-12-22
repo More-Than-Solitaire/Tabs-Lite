@@ -23,6 +23,10 @@ public protocol HomeViewModeling: AnyObject, Observable {
     func sortPopular(sortBy: SortBy)
     func sortPlaylists(sortBy: PlaylistsSortBy)
     func createPlaylist(title: String, description: String)
+    func deletePlaylist(playlistId: Int)
+    func removeFavorite(entry: PlaylistEntry)
+    /// Fetch the Popular list again, until it's done; a failure is shown in `HomeUiState.userMessage`
+    func refreshPopular() async
     func toggleSongSelected(entryId: Int)
     func clearSongSelection()
     func chooseSelectionTargetPlaylist(playlist: Playlist)
@@ -51,6 +55,8 @@ public protocol SongVersionViewModeling: AnyObject, Observable {
     var state: SongVersionUiState { get }
     var tabSearchBarViewModel: any TabSearchBarViewModeling { get }
     func onTypeSelected(type: TabType)
+    /// Fetch the versions again, after an error
+    func onRetry()
 }
 
 /// `ui.cast.CastBarViewModel`
@@ -283,6 +289,8 @@ public protocol AccountViewModeling: AnyObject, Observable {
     var state: AccountUiState { get }
     /// Buy Pro with StoreKit (`subscribe(activity)` on Android)
     func subscribe()
+    /// Look for a subscription bought before with this App Store account
+    func restorePurchases()
     func signInWithApple(idToken: String, rawNonce: String)
     func signInWithGoogle()
     func sendEmailLink(email: String)

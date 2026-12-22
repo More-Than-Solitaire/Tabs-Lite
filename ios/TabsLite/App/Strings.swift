@@ -92,9 +92,9 @@ extension PlaylistsSortBy {
 extension ThemeSelection {
     var label: String {
         switch self {
-        case .system: L.s("theme_selection_system")
-        case .forceDark: L.s("theme_selection_dark")
-        case .forceLight: L.s("theme_selection_light")
+        case .system: L.s("ios_appearance_automatic")
+        case .forceDark: L.s("ios_appearance_dark")
+        case .forceLight: L.s("ios_appearance_light")
         }
     }
 

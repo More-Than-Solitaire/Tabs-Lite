@@ -48,7 +48,7 @@ struct ChordCalibrationPanel: View {
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.tintProminent)
                 .disabled(state.nextChord == nil)
                 .padding(.top, 4)
                 HStack {
@@ -62,8 +62,8 @@ struct ChordCalibrationPanel: View {
         }
         .padding(16)
         .frame(maxWidth: 480)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-        .shadow(radius: 3, y: 1)
+        // the shadow is the background's: on the panel itself, the material lets its text cast one too
+        .background { RoundedRectangle(cornerRadius: 16).fill(.regularMaterial).shadow(radius: 3, y: 1) }
         .accessibilityElement(children: .contain)
     }
 

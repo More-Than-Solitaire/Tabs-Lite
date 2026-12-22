@@ -5,6 +5,8 @@ import SwiftUI
 /// button to stop. A tap opens the remote.
 struct CastBar: View {
     let state: CastBarUiState
+    /// Whether it's in the tab bar's accessory, which has its own background
+    var inAccessory = false
     let onOpen: () -> Void
 
     var body: some View {
@@ -26,8 +28,8 @@ struct CastBar: View {
             #endif
         }
         .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(.bar)
+        .padding(.vertical, inAccessory ? 0 : 8)
+        .background(inAccessory ? AnyShapeStyle(.clear) : AnyShapeStyle(.bar))
     }
 
     private var subtitle: String {

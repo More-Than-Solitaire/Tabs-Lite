@@ -159,6 +159,7 @@ public final class FakeAccountViewModel: AccountViewModeling {
     private var errorMessage: String?
     private var emailLinkSentTo: String?
     private var purchaseFailed = false
+    private var nothingToRestore = false
 
     public init(store: FakeStore = .shared, billing: StoreBilling = FakeStoreBilling(), googleSignIn: GoogleSignInProvider = FakeGoogleSignIn()) {
         self.store = store
@@ -177,6 +178,7 @@ public final class FakeAccountViewModel: AccountViewModeling {
         state.hasStoreSubscription = store.hasPro
         state.plusPrice = billing.plusPrice
         state.purchaseFailed = purchaseFailed
+        state.nothingToRestore = nothingToRestore
         state.linkState = store.hasPro ? .linked : .idle
         state.emailLinkSentTo = emailLinkSentTo
         state.isBusy = isBusy
@@ -192,6 +194,8 @@ public final class FakeAccountViewModel: AccountViewModeling {
             isBusy = false
         }
     }
+
+    public func restorePurchases() { nothingToRestore = !store.hasPro }
 
     public func signInWithApple(idToken: String, rawNonce: String) { store.signedInEmail = "you@privaterelay.appleid.com" }
 
@@ -213,7 +217,7 @@ public final class FakeAccountViewModel: AccountViewModeling {
     public func retryLink() {}
     public func signOut() { store.signedInEmail = nil; store.isPlus = false }
     public func deleteAccount() { signOut() }
-    public func dismissError() { errorMessage = nil; purchaseFailed = false }
+    public func dismissError() { errorMessage = nil; purchaseFailed = false; nothingToRestore = false }
 }
 
 // MARK: - Fake platform services

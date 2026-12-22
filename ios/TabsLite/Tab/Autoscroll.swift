@@ -19,6 +19,8 @@ final class AutoscrollDriver: NSObject {
     private var position: Double = 0
     /// Until when a page turner's animated scroll is moving the tab, which autoscroll leaves to finish
     private var animatingUntil: CFTimeInterval = 0
+    /// Called when the user starts dragging the tab
+    var onUserScroll: (() -> Void)?
     /// When the user last dragged the tab (`CACurrentMediaTime`)
     private(set) var lastUserScroll: CFTimeInterval?
 
@@ -35,6 +37,7 @@ final class AutoscrollDriver: NSObject {
 
     @objc private func userPanned(_ recognizer: UIPanGestureRecognizer) {
         lastUserScroll = CACurrentMediaTime()
+        if recognizer.state == .began { onUserScroll?() }
     }
 
     func start() {
@@ -119,13 +122,17 @@ struct ScrollViewFinder: UIViewRepresentable {
 }
 
 /// The autoscroll button, with a speed button that shows the slider (`AutoscrollFloatingActionButton.kt`). While
-/// scrolling the buttons fade to the opacity set in advanced settings.
+/// scrolling the buttons fade to the opacity set in advanced settings, which can be none at all, until `revealed`.
 struct AutoscrollControls: View {
     let autoscroll: AutoscrollUiState
+    /// Shows the buttons in full while scrolling
+    var revealed = false
     let onToggle: () -> Void
     let onSpeedChange: (Double) -> Void
     let onSpeedChangeFinished: () -> Void
     @State private var showingSpeed = false
+
+    private var isFaded: Bool { !autoscroll.paused && !showingSpeed && !revealed }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -166,13 +173,13 @@ struct AutoscrollControls: View {
                     .font(.title2)
                     .frame(width: 56, height: 56)
                     .background(.tint, in: Circle())
-                    .foregroundStyle(.white)
+                    .onTint()
                     .shadow(radius: 3, y: 1)
             }
             .accessibilityLabel(autoscroll.paused ? L.s("generic_action_play") : L.s("generic_action_pause"))
         }
-        .opacity(autoscroll.paused || showingSpeed ? 1 : max(autoscroll.buttonOpacity, 0.05))
-        .allowsHitTesting(autoscroll.paused || showingSpeed || autoscroll.buttonOpacity > 0)
+        .opacity(isFaded ? autoscroll.buttonOpacity : 1)
+        .allowsHitTesting(!isFaded || autoscroll.buttonOpacity > 0)
         .animation(.easeInOut(duration: 0.2), value: autoscroll.paused)
     }
 }

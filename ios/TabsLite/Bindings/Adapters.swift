@@ -118,6 +118,10 @@ final class HomeAdapter: HomeViewModeling {
     func sortPopular(sortBy: SharedStubs.SortBy) { kotlin.sortPopular(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
     func sortPlaylists(sortBy: SharedStubs.PlaylistsSortBy) { kotlin.sortPlaylists(sortBy: sortBy.sameCase(in: Shared.PlaylistsSortBy.self)) }
     func createPlaylist(title: String, description: String) { kotlin.createPlaylist(title: title, description: description) }
+    func deletePlaylist(playlistId: Int) { kotlin.deletePlaylist(playlistId: Int32(playlistId)) }
+    func removeFavorite(entry: SharedStubs.PlaylistEntry) { kotlin.removeFavorite(entry: entry.kotlin) }
+    // it only throws when the refresh indicator is cancelled; the fetch itself carries on
+    func refreshPopular() async { try? await kotlin.refreshPopular() }
     func toggleSongSelected(entryId: Int) { kotlin.toggleSongSelected(entryId: Int32(entryId)) }
     func clearSongSelection() { kotlin.clearSongSelection() }
     func chooseSelectionTargetPlaylist(playlist: SharedStubs.Playlist) { kotlin.chooseSelectionTargetPlaylist(playlist: playlist.kotlin) }
@@ -176,6 +180,7 @@ final class SongVersionAdapter: SongVersionViewModeling {
 
     deinit { lifetime.clear() }
 
+    func onRetry() { kotlin.onRetry() }
     func onTypeSelected(type: SharedStubs.TabType) { kotlin.onTypeSelected(type: type.sameCase(in: Shared.TabType.self)) }
 }
 

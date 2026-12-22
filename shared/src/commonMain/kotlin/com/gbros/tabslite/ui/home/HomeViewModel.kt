@@ -17,6 +17,7 @@ import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistBackup
+import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 import com.gbros.tabslite.utilities.ErrorReports
@@ -24,6 +25,7 @@ import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongSelection
 import com.gbros.tabslite.ui.common.SongSelectionUiState
@@ -295,6 +297,37 @@ class HomeViewModel(
     fun createPlaylist(title: String, description: String) {
         val tag = TAG
         playlists.edit { createUserPlaylist(title, description, from = "home", logTag = tag) }
+    }
+
+    /** Deletes one of the user's playlists and its entries */
+    fun deletePlaylist(playlistId: Int) {
+        playlists.edit { deletePlaylist(playlistId) }
+    }
+
+    /** Removes a song from Favorites */
+    fun removeFavorite(entry: PlaylistEntry) {
+        playlists.edit { removeEntry(entry) }
+    }
+
+    /**
+     * Fetches the Popular list again, returning once it's done; a failure is shown in [HomeUiState.userMessage].
+     * Cancelling the caller (the list's refresh indicator went away) doesn't stop the fetch.
+     */
+    suspend fun refreshPopular() {
+        viewModelScope.launch {
+            val problem = try {
+                playlists.replaceTopTabs()
+                null
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: TabsBackend.NoInternetException) {
+                Message.SearchNoInternet
+            } catch (ex: Exception) {
+                ErrorReports.unexpected(TAG, "Couldn't refresh the Popular list: ${ex.message}", ex, "playlist.top_tabs")
+                Message.SharingNoInternet
+            }
+            if (problem != null) progress.update { it.copy(userMessage = UserMessage(problem, isError = true)) }
+        }.join()
     }
 
     /** So returning to the screen or rotating it doesn't count again */

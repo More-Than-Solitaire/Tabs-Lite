@@ -34,15 +34,61 @@ final class MainFlowsUITests: XCTestCase {
         launch()
         // iPad (iPadOS 18's tab bar at the top) shows the tabs as buttons named for their icons, with the last ones
         // behind "Next Page" when they don't fit; iPhone has a tab bar
-        let icons = ["heart", "flame", "music.note.list", "tuningfork", "gearshape"]
+        let icons = ["heart", "flame", "music.note.list", "tuningfork", "magnifyingglass"]
         for (index, icon) in icons.enumerated() {
-            let item = isPad ? app.buttons.matching(identifier: icon).firstMatch : app.tabBars.buttons.element(boundBy: index)
+            // the search tab has a button of its own beside the others, named Search
+            let named = NSPredicate(format: "identifier == %@ OR (%@ == 'magnifyingglass' AND label == 'Search')", icon, icon)
+            let item = isPad ? app.buttons.matching(named).firstMatch : app.tabBars.buttons.element(boundBy: index)
             if isPad, !item.waitForExistence(timeout: 5), app.buttons["Next Page"].exists {
                 app.buttons["Next Page"].tap()
             }
             XCTAssertTrue(item.waitForExistence(timeout: Self.wait), "no tab for \(icon)")
             item.tap()
         }
+    }
+
+    func testSettingsOpenFromTheGearAndClose() {
+        launch()
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: Self.wait), "Favorites has no Settings button")
+        settings.tap()
+        let advanced = app.buttons["Advanced settings"].firstMatch
+        XCTAssertTrue(advanced.waitForExistence(timeout: Self.wait), "the settings didn't open")
+        app.buttons["Done"].firstMatch.tap()
+        waitUntilGone(advanced)
+    }
+
+    /// With the bars hidden and the autoscroll button invisible, tapping the tab brings them back, which is the only
+    /// way to stop
+    func testTappingTheTabShowsTheHiddenAutoscrollButton() throws {
+        // they hide again after 3 seconds, which can pass before the CI iPad simulator answers a query
+        try XCTSkipIf(isPad)
+        launch("-pro", "-hiddenAutoscroll", "-route", "tabslite://tab/sample-amazing-grace")
+        let play = app.buttons["Play"].firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: Self.wait))
+        play.tap()
+        let back = app.navigationBars.buttons.firstMatch
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: back)
+        waitForExpectations(timeout: Self.wait)
+
+        let pause = app.buttons["Pause"].firstMatch
+        for _ in 0..<5 where play.exists == false {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)).tap()
+            if pause.waitForExistence(timeout: 2), pause.isHittable { pause.tap() }
+        }
+        XCTAssertTrue(play.exists, "there's no way to stop autoscroll")
+    }
+
+    /// On an iPad in landscape: the tab beside the list, then with the list hidden to play
+    func testTheListBesideTheTabHides() throws {
+        try XCTSkipUnless(isPad)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch("-route", "tabslite://entry/1")
+        XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
+        keepScreenshot("ipad-landscape-list-and-tab")
+        app.buttons["Hide the list"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Show the list"].firstMatch.waitForExistence(timeout: Self.wait))
+        keepScreenshot("ipad-landscape-tab")
     }
 
     func testSearchResultLeadsToItsVersions() {

@@ -9,6 +9,25 @@ enum SearchPurpose: Hashable {
     case artist
 }
 
+/// The Search tab's first screen: the search field, with its suggestions while the user types
+struct SearchHomeScreen: View {
+    let viewModel: any HomeViewModeling
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(L.s("ios_search_title"), systemImage: "magnifyingglass")
+        } description: {
+            Text(L.s("ios_search_description"))
+        } actions: {
+            Button(L.s("menu_action_create_tab")) { router.push(.createTab(importUri: nil)) }
+        }
+        .navigationTitle(L.s("app_action_description_search"))
+        .tabSearch(viewModel.tabSearchBarViewModel, placement: .automatic) { router.push(.search(query: $0)) }
+        .toolbar { ToolbarItem(placement: .topBarLeading) { SettingsButton() } }
+    }
+}
+
 /// Search results, one row per song with how many versions of each kind it has (`SearchScreen.kt`)
 struct SearchResultsScreen: View {
     let viewModel: any SearchViewModeling
@@ -201,6 +220,7 @@ struct SongVersionScreen: View {
                 NavigationLink(value: Route.tab(tabId: version.tabId)) {
                     VStack(alignment: .leading, spacing: 4) {
                         SongRow(tab: version, showVersion: true)
+                            .tabMenu(version)
                         if !version.versionDescription.isEmpty {
                             Text(version.versionDescription)
                                 .font(.caption)
@@ -209,12 +229,28 @@ struct SongVersionScreen: View {
                         }
                     }
                 }
+                .highlightedWhenOpen(.tab(tabId: version.tabId))
             }
         }
         .readableWidth(listMaxWidth)
         .listStyle(.plain)
         .overlay {
-            if state.versions.isEmpty { ProgressView() }
+            // after an error, versions already on the device are still listed
+            if state.versions.isEmpty {
+                if let error = L.error(state.loadingState) {
+                    ContentUnavailableView {
+                        Label(L.s("error"), systemImage: "wifi.exclamationmark")
+                    } description: {
+                        Text(error)
+                    } actions: {
+                        Button(L.s("generic_action_try_again")) { viewModel.onRetry() }
+                    }
+                } else if state.loadingState == .success {
+                    ContentUnavailableView(L.s("message_no_search_results"), systemImage: "magnifyingglass")
+                } else {
+                    ProgressView()
+                }
+            }
         }
         .navigationTitle(state.songName)
         .navigationBarTitleDisplayMode(.inline)

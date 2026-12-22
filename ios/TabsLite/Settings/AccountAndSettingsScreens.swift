@@ -13,7 +13,7 @@ struct AdvancedSettingsScreen: View {
     var body: some View {
         Form {
             Section {
-                Picker(L.s("theme_selection_title"), selection: Binding(get: { state.appTheme }, set: { viewModel.setAppTheme(theme: $0) })) {
+                Picker(L.s("ios_appearance_title"), selection: Binding(get: { state.appTheme }, set: { viewModel.setAppTheme(theme: $0) })) {
                     ForEach(ThemeSelection.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 // chord following is a beta for signed-in users, so the picker is locked until sign-in
@@ -21,8 +21,11 @@ struct AdvancedSettingsScreen: View {
                     ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
                 } label: {
                     VStack(alignment: .leading) {
-                        HStack { Text(L.s("autoscroll_mode_selection_title")); BetaBadge() }
-                        Text(L.s("smart_scroll_description")).font(.caption).foregroundStyle(.secondary)
+                        Text(L.s("autoscroll_mode_selection_title"))
+                        // what the chosen mode does; the beta's name says it's one
+                        Text(state.autoscrollMode == .followChords ? L.s("smart_scroll_description") : state.autoscrollMode.detail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .disabled(!state.signedIn)
@@ -51,8 +54,8 @@ struct AdvancedSettingsScreen: View {
             Section {
                 Link(destination: URL(string: "https://tabslite.com/dmca")!) {
                     VStack(alignment: .leading) {
-                        Text(L.s("advanced_settings_copyright"))
-                        Text(L.s("advanced_settings_copyright_description")).font(.caption).foregroundStyle(.secondary)
+                        Text(L.s("advanced_settings_copyright")).foregroundStyle(Color.primary)
+                        Text(L.s("advanced_settings_copyright_description")).font(.caption).foregroundStyle(Color.secondary)
                     }
                 }
             }
@@ -79,7 +82,7 @@ struct AdvancedSettingsScreen: View {
             Toggle(isOn: Binding(get: { state.isPlus && state.autoscrollHideSystemBars }, set: { viewModel.setAutoscrollHideSystemBars(hide: $0) })) {
                 VStack(alignment: .leading) {
                     HStack { Text(L.s("autoscroll_hide_system_bars_title")); ProBadge(isPlus: state.isPlus) }
-                    Text(L.s("autoscroll_hide_system_bars_description")).font(.caption).foregroundStyle(.secondary)
+                    Text(L.s("ios_autoscroll_hide_bars_description")).font(.caption).foregroundStyle(.secondary)
                 }
             }
             .disabled(!state.isPlus)
@@ -126,16 +129,22 @@ struct AccountScreen: View {
     @State private var email = ""
     @State private var confirmingDelete = false
     @State private var appleNonce = ""
+    @Environment(\.colorScheme) private var colorScheme
 
     private var state: AccountUiState { viewModel.state }
 
     var body: some View {
         Form {
-            if state.proAvailable { proSection } else { freeSection }
+            if state.proAvailable {
+                proSection
+                if !state.isPlus { purchaseDetailsSection }
+            } else {
+                freeSection
+            }
             if state.isSignedIn { signedInSection } else { signInSection }
         }
         .readableWidth()
-        .navigationTitle(L.s(state.proAvailable ? "plus_title" : "ios_account_title"))
+        .navigationTitle(L.s(state.proAvailable ? "ios_account_and_pro_title" : "ios_account_title"))
         .navigationBarTitleDisplayMode(.inline)
         .disabled(state.isBusy)
         .overlay { if state.isBusy { ProgressView() } }
@@ -143,6 +152,11 @@ struct AccountScreen: View {
             Button(L.s("generic_action_dismiss"), role: .cancel) { viewModel.dismissError() }
         } message: {
             Text(state.errorMessage.map { L.s("account_error", $0) } ?? L.s("ios_plus_purchase_failed"))
+        }
+        .alert(L.s("ios_restore_nothing_title"), isPresented: Binding(get: { state.nothingToRestore }, set: { if !$0 { viewModel.dismissError() } })) {
+            Button(L.s("generic_action_dismiss"), role: .cancel) { viewModel.dismissError() }
+        } message: {
+            Text(L.s("ios_restore_nothing_message"))
         }
         .confirmationDialog(L.s("account_delete_confirm_title"), isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button(L.s("account_action_delete"), role: .destructive) { viewModel.deleteAccount() }
@@ -206,7 +220,7 @@ struct AccountScreen: View {
                         Text(L.s("plus_action_subscribe", price))
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.tintProminent)
                 } else {
                     // the App Store didn't give the price (offline, or no App Store account)
                     Text(L.s("ios_plus_purchase_unavailable")).font(.footnote).foregroundStyle(.secondary)
@@ -234,6 +248,22 @@ struct AccountScreen: View {
         }
     }
 
+    /// What App Review asks for beside a subscription (guidelines 3.1.1 and 3.1.2): that it renews, restoring one bought
+    /// before, and the terms and privacy policy. The terms are Apple's standard ones, which apps without their own use.
+    private var purchaseDetailsSection: some View {
+        Section {
+            Button { viewModel.restorePurchases() } label: { ActionRowLabel(L.s("ios_restore_purchases"), systemImage: "arrow.clockwise") }
+            Link(destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!) {
+                ActionRowLabel(L.s("ios_terms_of_use"), systemImage: "doc.text")
+            }
+            Link(destination: URL(string: "https://tabslite.com/privacy")!) {
+                ActionRowLabel(L.s("feedback_privacy_policy"), systemImage: "hand.raised")
+            }
+        } footer: {
+            if let price = state.plusPrice { Text(L.s("ios_subscription_terms", price)) }
+        }
+    }
+
     private var signInSection: some View {
         Section {
             SignInWithAppleButton(.signIn) { request in
@@ -248,13 +278,19 @@ struct AccountScreen: View {
                     viewModel.signInWithApple(idToken: token, rawNonce: appleNonce)
                 }
             }
-            .signInWithAppleButtonStyle(.black)
+            .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+            // the style is only read when the button is made
+            .id(colorScheme)
             .frame(height: 48)
             .listRowInsets(EdgeInsets())
 
             Button { viewModel.signInWithGoogle() } label: {
-                Label(L.s("account_action_sign_in_google"), systemImage: "globe")
-                    .frame(maxWidth: .infinity)
+                Label {
+                    Text(L.s("account_action_sign_in_google"))
+                } icon: {
+                    Image("GoogleLogo").resizable().scaledToFit().frame(width: 18, height: 18)
+                }
+                .frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
 

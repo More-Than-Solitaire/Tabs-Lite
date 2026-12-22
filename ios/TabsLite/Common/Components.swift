@@ -26,28 +26,121 @@ struct SongRow: View {
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
-        .openInNewWindow(tabId: tab.tabId)
     }
 }
 
 extension View {
-    /// On an iPad, an "Open in New Window" item in the long-press menu, which opens the tab in a window of its own
-    func openInNewWindow(tabId: String) -> some View { modifier(OpenInNewWindow(tabId: tabId)) }
+    /// The long-press menu of a tab in a list: the list's own `items`, sharing the tab's link, and on an iPad opening
+    /// it in a window of its own
+    func tabMenu(_ tab: Tab, @ViewBuilder items: @escaping () -> some View) -> some View {
+        modifier(TabMenu(tab: tab, items: items))
+    }
+
+    /// The long-press menu of a tab in a list that adds nothing of its own to it
+    func tabMenu(_ tab: Tab) -> some View { tabMenu(tab) { EmptyView() } }
+
+    /// Marks the row of the tab showing beside the list on a wide window, where nothing else says which it is
+    func highlightedWhenOpen(_ route: Route) -> some View { modifier(HighlightedWhenOpen(route: route)) }
 }
 
-private struct OpenInNewWindow: ViewModifier {
-    let tabId: String
+private struct TabMenu<Items: View>: ViewModifier {
+    let tab: Tab
+    @ViewBuilder let items: () -> Items
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @Environment(\.openWindow) private var openWindow
 
     func body(content: Content) -> some View {
-        if supportsMultipleWindows, let link = URL(string: "tabslite://tab/\(tabId)") {
-            content.contextMenu {
+        content.contextMenu {
+            items()
+            // a private tab's link only opens for the people it's shared with, which its own share sheet arranges
+            if !tab.isPrivate, let link = URL(string: TabLink.link(tabId: tab.tabId)) {
+                ShareLink(item: link, subject: Text(tab.title)) {
+                    Label(L.s("generic_action_share"), systemImage: "square.and.arrow.up")
+                }
+            }
+            if supportsMultipleWindows, let link = URL(string: "tabslite://tab/\(tab.tabId)") {
                 Button(L.s("ios_open_in_new_window"), systemImage: "macwindow.badge.plus") { openWindow(value: link) }
             }
-        } else {
-            content
         }
+    }
+}
+
+private struct HighlightedWhenOpen: ViewModifier {
+    let route: Route
+    @Environment(Router.self) private var router
+
+    private var isOpen: Bool { router.isSplit && router.detail(router.selectedTab) == route }
+
+    func body(content: Content) -> some View {
+        content
+            .listRowBackground(isOpen ? Color.accentColor.opacity(0.15) : nil)
+            .accessibilityAddTraits(isOpen ? .isSelected : [])
+    }
+}
+
+/// Opens the settings, on each tab's first screen
+struct SettingsButton: View {
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        Button { router.showingSettings = true } label: {
+            Label(L.s("menu_section_settings"), systemImage: "gearshape")
+        }
+    }
+}
+
+/// What a row that does something says, with an optional line under it. The icon has the accent colour and the text
+/// doesn't, since a form of rows that are all accent colour is hard to read. Its colours aren't `.primary` and
+/// `.secondary`, which in a button are shades of the accent colour.
+struct ActionRowLabel: View {
+    let title: String
+    var detail: String?
+    let systemImage: String
+
+    init(_ title: String, detail: String? = nil, systemImage: String) {
+        self.title = title
+        self.detail = detail
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading) {
+                Text(title).foregroundStyle(Color.primary)
+                if let detail { Text(detail).font(.caption).foregroundStyle(Color.secondary) }
+            }
+        } icon: {
+            Image(systemName: systemImage).foregroundStyle(.tint)
+        }
+    }
+}
+
+/// `.borderedProminent` with a label that can be read in dark mode, whose accent colour is a bright yellow that the
+/// system's white label has almost no contrast with
+struct TintProminentButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button(role: configuration.role, action: configuration.trigger) {
+            configuration.label.onTint()
+        }
+        .buttonStyle(.borderedProminent)
+    }
+}
+
+extension PrimitiveButtonStyle where Self == TintProminentButtonStyle {
+    static var tintProminent: TintProminentButtonStyle { TintProminentButtonStyle() }
+}
+
+extension View {
+    /// The colour of text and icons on the accent colour: white in light mode, black in dark mode
+    func onTint() -> some View { modifier(OnTint()) }
+}
+
+private struct OnTint: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        // a disabled button isn't filled with the accent colour
+        content.foregroundStyle(isEnabled ? AnyShapeStyle(Color(uiColor: .systemBackground)) : AnyShapeStyle(.secondary))
     }
 }
 
@@ -148,27 +241,12 @@ struct ProBadge: View {
     }
 }
 
-/// Marks a feature that's still in progress (`BetaBadge.kt`): "Beta", outlined like a locked [ProBadge]
-struct BetaBadge: View {
-    var body: some View {
-        Text(L.s("beta_badge"))
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .foregroundStyle(.secondary)
-            .background { Capsule().strokeBorder(.quaternary, lineWidth: 1) }
-            .fixedSize()
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(L.s("beta_badge_description"))
-    }
-}
-
 /// The lock beside a tuner option that needs Tabs Lite Pro (the tuner uses a lock rather than the badge, as
 /// on Android)
 struct ProLock: View {
     var body: some View {
         Image(systemName: "lock.fill")
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.secondary)
             .accessibilityLabel(L.s("tuner_plus_locked"))
     }
 }
@@ -279,9 +357,9 @@ struct AddToPlaylistSheet: View {
                         Button { onSelect(playlist) } label: {
                             HStack {
                                 VStack(alignment: .leading) {
-                                    Text(playlist.title).foregroundStyle(.primary)
+                                    Text(playlist.title).foregroundStyle(Color.primary)
                                     if !playlist.description.isEmpty {
-                                        Text(playlist.description).font(.caption).foregroundStyle(.secondary)
+                                        Text(playlist.description).font(.caption).foregroundStyle(Color.secondary)
                                     }
                                 }
                                 Spacer()

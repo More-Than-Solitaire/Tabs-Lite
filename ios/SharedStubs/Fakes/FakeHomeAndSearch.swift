@@ -60,6 +60,10 @@ public final class FakeHomeViewModel: HomeViewModeling {
     public func sortPlaylists(sortBy: PlaylistsSortBy) { store.settings.playlistSort = sortBy }
     public func createPlaylist(title: String, description: String) { store.createPlaylist(title: title, description: description) }
 
+    public func deletePlaylist(playlistId: Int) { store.deletePlaylist(playlistId) }
+    public func removeFavorite(entry: PlaylistEntry) { store.removeEntry(entry.entryId) }
+    public func refreshPopular() async {}
+
     public func toggleSongSelected(entryId: Int) {
         if selectedEntryIds.contains(entryId) { selectedEntryIds.remove(entryId) } else { selectedEntryIds.insert(entryId) }
     }
@@ -174,6 +178,9 @@ public final class FakeSongVersionViewModel: SongVersionViewModeling {
         self.tabSearchBarViewModel = FakeTabSearchBarViewModel(store: store, initialQuery: name)
     }
 
+    /// A stand-in for versions that can't be fetched, to show the error state
+    private var isOffline: Bool { songId == "offline" }
+
     public var state: SongVersionUiState {
         let versions = store.tabs.values.filter { $0.songId == songId && $0.tabType != nil }
         var counts: [TabType: Int] = [:]
@@ -183,9 +190,11 @@ public final class FakeSongVersionViewModel: SongVersionViewModeling {
             songName: versions.first?.songName ?? "",
             typeCounts: counts,
             selectedType: selected,
-            versions: versions.filter { $0.tabType == selected }.sorted { $0.votes > $1.votes }
+            versions: versions.filter { $0.tabType == selected }.sorted { $0.votes > $1.votes },
+            loadingState: isOffline ? .error(message: .messageSearchNoInternet) : .success
         )
     }
 
     public func onTypeSelected(type: TabType) { chosenType = type }
+    public func onRetry() {}
 }

@@ -273,7 +273,8 @@ Agreed with tabslite-backend, which implements it; its functions must be deploye
    once they're published.
 2. **`linkAppStorePurchase` callable**, signed in, with `{ signedTransaction: transaction.jwsRepresentation }`. The
    app calls it (through `AccountFunctions`) whenever StoreKit reports a verified Pro transaction this account
-   doesn't have Pro from yet: after a purchase, at launch from `Transaction.currentEntitlements` (restores), and
+   doesn't have Pro from yet: after a purchase, at launch from `Transaction.currentEntitlements`, after the account
+   screen's Restore purchases (`AppStore.sync`), and
    on `Transaction.updates`. It returns `{ active, expiresAt }`, which the app doesn't use: Pro status comes only
    from `entitlements/{uid}` through `EntitlementSource`, as with Play, never from StoreKit alone.
 3. **Renewals, expiry and refunds** reach the backend through App Store Server Notifications V2
