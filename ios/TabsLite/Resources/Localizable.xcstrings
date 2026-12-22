@@ -1273,49 +1273,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search TabsLite"
+            "value": "Search Tabs Lite"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Cerca su TabsLite"
-          }
-        }
-      }
-    },
-    "app_icon_description_filled_star": {
-      "comment": "Accessibility text for a full star icon",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filled star"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stella piena"
-          }
-        }
-      }
-    },
-    "app_icon_description_half_star": {
-      "comment": "Accessibility text for a half star icon",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Half star"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mezza stella"
           }
         }
       }
@@ -1656,6 +1620,30 @@
         }
       }
     },
+    "cast_open_app_on": {
+      "comment": "Shown after picking an Apple TV to cast to while Tabs Lite is closed on it, which only the person at the TV can open; the phone connects once it's open. %1$@ is the TV's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Tabs Lite on %1$@"
+          }
+        }
+      }
+    },
+    "cast_picker_apple_tv_hint": {
+      "comment": "Hint in the cast dialog's list of TVs: an Apple TV only shows up while Tabs Lite is open on it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On an Apple TV, open Tabs Lite and it appears here."
+          }
+        }
+      }
+    },
     "cast_picker_casting_to": {
       "comment": "Title of the cast dialog while the phone is showing tabs on a TV. %1$@ is the TV's name",
       "extractionState": "manual",
@@ -1764,6 +1752,30 @@
         }
       }
     },
+    "cast_picker_forget": {
+      "comment": "Accessibility description of the button in the cast dialog that removes a TV cast to before from the list. %1$@ is the TV's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forget %1$@"
+          }
+        }
+      }
+    },
+    "cast_picker_needs_opening": {
+      "comment": "Shown in the cast dialog under the name of an Apple TV on which Tabs Lite is closed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Tabs Lite on this TV first"
+          }
+        }
+      }
+    },
     "cast_picker_searching": {
       "comment": "Shown in the cast dialog while it looks for Google Cast TVs on the Wi-Fi network",
       "extractionState": "manual",
@@ -1796,6 +1808,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cast to a TV"
+          }
+        }
+      }
+    },
+    "cast_picker_waiting": {
+      "comment": "Shown in the cast dialog under the name of the Apple TV picked, until the user opens Tabs Lite on it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Tabs Lite on this TV. It connects by itself."
           }
         }
       }
@@ -7933,6 +7957,18 @@
         }
       }
     },
+    "tab_not_rated": {
+      "comment": "What a screen reader says for the stars of a tab nobody has rated",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not rated yet"
+          }
+        }
+      }
+    },
     "tab_note_hint": {
       "comment": "Hint text in the empty note field, explaining that the note is private to the user",
       "extractionState": "manual",
@@ -8010,9 +8046,33 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Rate %lld star"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Rate %lld stars"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "tab_rating_description": {
+      "comment": "What a screen reader says for a tab's stars, e.g. Rated 3.5 out of 5, 120 votes. %1$@ is the average rating, %2$@ the number of votes (tab_votes)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rate %lld stars"
+            "value": "Rated %1$@ out of 5, %2$@"
           }
         }
       }
@@ -8579,6 +8639,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Versione %lld"
+          }
+        }
+      }
+    },
+    "tab_votes": {
+      "comment": "How many people rated a tab, used in tab_rating_description",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vote"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld votes"
+                }
+              }
+            }
           }
         }
       }

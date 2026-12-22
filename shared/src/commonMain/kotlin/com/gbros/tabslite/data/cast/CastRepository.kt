@@ -41,7 +41,7 @@ class CastRepository(
         .map {
             when (it) {
                 CastConnection.Disconnected -> CastUiState.Idle
-                is CastConnection.Connecting -> CastUiState.Connecting(it.tvName)
+                is CastConnection.Connecting -> CastUiState.Connecting(it.tvName, it.waitingForApp)
                 is CastConnection.Connected -> CastUiState.Connected(it.tvName)
                 is CastConnection.Reconnecting -> CastUiState.Reconnecting(it.tvName)
                 is CastConnection.Failed -> CastUiState.Error(it.message, it.reason, it.kind)
@@ -169,6 +169,9 @@ class CastRepository(
 
     /** Searches for TVs while [on], for the picker */
     fun discover(on: Boolean) = transport.discover(on)
+
+    /** Stops listing the saved TV [deviceId] when it isn't found */
+    suspend fun forget(deviceId: String) = transport.forget(deviceId)
 
     /** Starts a session with the TV page showing [code] */
     suspend fun connectWithCode(code: String) = transport.connectWithCode(code)

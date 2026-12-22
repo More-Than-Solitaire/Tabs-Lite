@@ -123,6 +123,8 @@ fun PlaylistHeader(
         TextField(
             value = descriptionField.text,
             onValueChange = descriptionField::edit,
+            // a longer description scrolls inside the field, so it leaves room for the songs
+            maxLines = 4,
             placeholder = { Text(stringResource(R.string.placeholder_playlist_description)) },
             colors = TextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.background),
             modifier = Modifier

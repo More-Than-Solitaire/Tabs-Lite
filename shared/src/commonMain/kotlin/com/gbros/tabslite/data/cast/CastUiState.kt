@@ -4,8 +4,8 @@ package com.gbros.tabslite.data.cast
 sealed interface CastUiState {
     /** Not casting */
     data object Idle : CastUiState
-    /** The session with [tvName] is starting, while the TV app opens */
-    data class Connecting(val tvName: String) : CastUiState
+    /** The session with [tvName] is starting, while the TV app opens; if [waitingForApp], the user has to open it on the TV */
+    data class Connecting(val tvName: String, val waitingForApp: Boolean = false) : CastUiState
     /** Casting to [tvName] */
     data class Connected(val tvName: String) : CastUiState
 

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -58,6 +59,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -98,6 +100,9 @@ data object HomeRoute
 
 /** The width of a Material navigation rail, which Home shows on tablet-sized windows */
 private val NAVIGATION_RAIL_WIDTH = 80.dp
+
+/** The sizes a page's name on its tab shrinks through until it fits; the largest is what tabs use by default */
+private val TabNameSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 14.sp, stepSize = 0.5.sp)
 
 /** Goes back to Home, or opens it if it isn't on the back stack */
 fun NavController.popUpToHome() {
@@ -324,12 +329,13 @@ private fun ColumnScope.HomeSearchBar(
                 .fillMaxWidth(),
             leadingIcon = {
                 IconButton(onClick = onOpenMenu) {
-                    Box(modifier = Modifier) {
+                    // only during an import or export, or a screen reader would always read out its progress
+                    if (state.importProgress > 0f) {
                         CircularProgressIndicator(progress = { state.importProgress })
                     }
                     Icon(
                         imageVector = ImageVector.vectorResource(id = R.drawable.ic_launcher_foreground),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.generic_action_menu),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -531,7 +537,8 @@ private fun HomePhoneLayout(
                     val item = page.navigationItem()
                     Tab(
                         icon = { Icon(imageVector = if (selected) item.activeIcon else item.inactiveIcon, contentDescription = null) },
-                        text = { Text(item.title) },
+                        // with large text a name can be wider than its tab, and would break in the middle of the word
+                        text = { Text(item.title, autoSize = TabNameSize, maxLines = 1, softWrap = false) },
                         selected = selected,
                         onClick = { scope.launch { pagerState.animateScrollToPage(page.ordinal) } }
                     )

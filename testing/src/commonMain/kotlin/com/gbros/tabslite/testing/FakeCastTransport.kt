@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * A TV app on the other end of the Cast channel. [connect] succeeds at once with [tvName];
@@ -47,8 +48,13 @@ class FakeCastTransport(private val tvName: String = "Living room TV") : CastTra
     /** Make the next [connect] stop at [CastConnection.Connecting], as while the TV app opens, until [tvAppOpens] */
     var holdNextConnect = false
 
+    override suspend fun forget(deviceId: String) = foundDevices.update { devices -> devices.filter { it.id != deviceId } }
+
     override suspend fun connect(deviceId: String) {
-        _connection.value = CastConnection.Connecting(tvName)
+        // a TV whose app only the user can open keeps the phone waiting, like holdNextConnect
+        val needsOpening = foundDevices.value.any { it.id == deviceId && it.needsOpening }
+        if (needsOpening) holdNextConnect = true
+        _connection.value = CastConnection.Connecting(tvName, waitingForApp = needsOpening)
         val failure = failNextConnectWith
         failNextConnectWith = null
         if (holdNextConnect) {

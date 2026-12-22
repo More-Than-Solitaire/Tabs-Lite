@@ -1043,4 +1043,52 @@ class CastToTvTest {
         assertEquals(emptyList<CastCommand>(), castTransport.commands)
         assertEquals(1, tab.state.shown().transpose)
     }
+
+    @Test
+    fun aTvWhoseAppIsClosedShowsTheTabOnceTheAppIsOpened() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        castTransport.foundDevices.value = listOf(CLOSED_APPLE_TV)
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        val picker = CastPickerViewModel(cast)
+        picker.opened()
+        picker.connect(picker.state.shown().devices.single())
+        settle()
+        picker.closed()
+
+        assertEquals(CastUiState.Connecting("Living room TV", waitingForApp = true), picker.state.shown().cast)
+        assertTrue(tab.state.shown().cast.remote?.waitingForApp == true)
+        assertTrue(castTransport.sent.isEmpty())
+
+        castTransport.tvAppOpens()
+        settle()
+        assertFalse(tab.state.shown().cast.remote?.waitingForApp == true)
+        assertEquals(tabId, castTransport.commands.filterIsInstance<CastCommand.OpenTab>().first().tabId)
+    }
+
+    @Test
+    fun waitingForAClosedTvAppCanBeCancelledAndTheTvForgotten() = app.scenario {
+        castTransport.foundDevices.value = listOf(CLOSED_APPLE_TV)
+        signInWithPro("pro-user")
+        val bar = CastBarViewModel(cast)
+        val picker = CastPickerViewModel(cast)
+        picker.opened()
+        picker.connect(CLOSED_APPLE_TV)
+        settle()
+        assertTrue(bar.state.shown().waitingForApp)
+
+        picker.stop()
+        settle()
+        assertEquals(CastUiState.Idle, picker.state.shown().cast)
+        assertFalse(bar.state.shown().visible)
+
+        picker.forget(CLOSED_APPLE_TV)
+        settle()
+        assertTrue(picker.state.shown().devices.isEmpty())
+    }
+
+    private companion object {
+        /** An Apple TV that was cast to before, on which the app is closed */
+        val CLOSED_APPLE_TV = CastDevice("apple-tv", "Living room TV", CastDeviceKind.APPLE_TV, saved = true, needsOpening = true)
+    }
 }

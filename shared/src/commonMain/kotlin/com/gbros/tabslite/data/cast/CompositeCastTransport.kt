@@ -50,6 +50,8 @@ class CompositeCastTransport(
         transport.connectWithCode(code)
     }
 
+    override suspend fun forget(deviceId: String) = transports.forEach { it.forget(deviceId) }
+
     override suspend fun send(message: String) {
         transports.firstOrNull { it.connection.value is CastConnection.Connected }?.send(message)
     }

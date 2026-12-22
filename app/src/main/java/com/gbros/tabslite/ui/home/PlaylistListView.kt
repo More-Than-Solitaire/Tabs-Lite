@@ -181,7 +181,8 @@ private fun PlaylistList(
                     }
                 }
                 item {
-                    Spacer(modifier = Modifier.height(height = 24.dp))
+                    // so the last playlist can scroll clear of the 56dp + button and the 16dp around it
+                    Spacer(modifier = Modifier.height(height = 88.dp))
                     Spacer(modifier = Modifier.windowInsetsPadding(WindowInsets(
                         bottom = WindowInsets.safeDrawing.getBottom(LocalDensity.current)
                     )))
