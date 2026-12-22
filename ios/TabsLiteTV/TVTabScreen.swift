@@ -1,36 +1,5 @@
-import Shared
 import SharedStubs
 import SwiftUI
-
-/// What a tab screen keeps while it's open: its ViewModel, its scrolling, and the phone's hold on both
-@MainActor
-final class TVTabModel {
-    let viewModel: any TabViewModeling
-    let scroller = TVTabScroller()
-    private let makeRemote: ((TVTabScroller) -> Shared.TvTabRemote)?
-    private var remote: Shared.TvTabRemote?
-
-    /// `makeRemote` lets a phone control the tab; nil on the fakes
-    init(viewModel: any TabViewModeling, makeRemote: ((TVTabScroller) -> Shared.TvTabRemote)? = nil) {
-        self.viewModel = viewModel
-        self.makeRemote = makeRemote
-    }
-
-    func opened() {
-        viewModel.onScreenShown()
-        guard remote == nil, let remote = makeRemote?(scroller) else { return }
-        self.remote = remote
-        scroller.onScrolled = { progress, position in remote.onScrolled(progress: progress, position: position) }
-    }
-
-    func closed() {
-        viewModel.onScreenHidden()
-        scroller.driver.stop()
-        scroller.onScrolled = nil
-        remote?.close()
-        remote = nil
-    }
-}
 
 /// A tab with its controls above it and its chords beside it. The remote scrolls the tab once it's moved down to it, and
 /// its play button runs autoscroll from anywhere.
