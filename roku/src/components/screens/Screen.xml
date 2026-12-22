@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- What MainScene needs of every screen -->
+<component name="Screen" extends="Group">
+    <interface>
+        <!-- What to show; each screen says what's in it -->
+        <field id="args" type="assocarray" />
+        <!-- Set to true when the screen comes to the front, to take the remote's focus -->
+        <field id="shown" type="boolean" alwaysNotify="true" />
+        <!-- Set by the screen to open another: {screen, args}, and replace to have it in this one's place -->
+        <field id="navigate" type="assocarray" alwaysNotify="true" />
+        <!-- Set to true by the screen to close itself -->
+        <field id="finished" type="boolean" alwaysNotify="true" />
+        <!-- Set to true by the screen once it has something to show -->
+        <field id="ready" type="boolean" />
+    </interface>
+</component>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Listens with the remote's microphone while its OK button is held, and says what it hears. Run a new one for each press. -->
+<component name="TunerTask" extends="Task">
+    <interface>
+        <!-- Set for each stretch of sound: {pitch}, as from FindPitch -->
+        <field id="heard" type="assocarray" alwaysNotify="true" />
+        <!-- Set to true once the button is let go, or if there's no microphone or it isn't allowed -->
+        <field id="done" type="boolean" />
+        <!-- Whether anything could be heard at all -->
+        <field id="opened" type="boolean" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/TabText.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Transpose.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Simplify.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Chords.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Tuner.brs" />
+    <script type="text/brightscript" uri="TunerTask.brs" />
+</component>

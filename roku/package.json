@@ -1,0 +1,21 @@
+{
+  "name": "tabslite-roku",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "bslint --project bsconfig.json",
+    "test": "node scripts/unit-tests.mjs && node scripts/app-test.mjs",
+    "test:unit": "node scripts/unit-tests.mjs",
+    "test:app": "node scripts/app-test.mjs",
+    "package": "node scripts/package.mjs",
+    "artwork": "node scripts/artwork.mjs"
+  },
+  "devDependencies": {
+    "@rokucommunity/bslint": "^0.8.50",
+    "brighterscript": "^0.73.10",
+    "brs-node": "^2.7.3",
+    "fflate": "^0.8.4",
+    "jsqr": "^1.4.0",
+    "playwright": "^1.66.0"
+  }
+}

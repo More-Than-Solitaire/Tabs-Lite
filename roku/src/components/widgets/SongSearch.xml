@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A SongList of the songs a search finds, which loads more as its end comes near -->
+<component name="SongSearch" extends="SongList">
+    <interface>
+        <!-- What to find: {text, artist, kinds, empty}. A blank text lists all songs by artist; empty is the message if there are none. -->
+        <field id="query" type="assocarray" alwaysNotify="true" onChange="Search" />
+        <!-- The songs found so far, as from ReadSongs -->
+        <field id="songs" type="array" alwaysNotify="true" />
+        <!-- Stops searching and shows a message in place of the songs -->
+        <function name="Clear" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
+    <script type="text/brightscript" uri="SongSearch.brs" />
+</component>

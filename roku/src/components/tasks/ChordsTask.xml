@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Looks up how to play chords. Set its fields, then control = "RUN"; result is set once. -->
+<component name="ChordsTask" extends="Task">
+    <interface>
+        <!-- English chord names, as from ChordsIn -->
+        <field id="chords" type="array" />
+        <!-- The API's names of the instrument and tuning -->
+        <field id="instrument" type="string" />
+        <field id="tuning" type="string" />
+        <!-- How to write the names: an ID from Notations -->
+        <field id="notation" type="string" value="english" />
+        <!-- The chords that have a shape, each {name, note, diagram}: note is "" or, as in "(G)", the simpler chord shown in its place, and diagram is from ToDiagram -->
+        <field id="result" type="array" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Http.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/TabText.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Transpose.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Simplify.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Chords.brs" />
+    <script type="text/brightscript" uri="ChordsTask.brs" />
+</component>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Adds a tab to a playlist, or to a new one; args is {entry}, an entry of Library.brs -->
+<component name="PickPlaylistScreen" extends="Screen">
+    <children>
+        <Label id="heading" text="Add to playlist" translation="[96, 60]" width="1728" font="font:LargeBoldSystemFont" />
+        <Label id="song" translation="[96, 124]" width="1728" font="font:MediumSystemFont" />
+        <SongList id="playlists" translation="[96, 200]" width="1728" visibleRows="7" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Library.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Dialogs.brs" />
+    <script type="text/brightscript" uri="PickPlaylistScreen.brs" />
+</component>

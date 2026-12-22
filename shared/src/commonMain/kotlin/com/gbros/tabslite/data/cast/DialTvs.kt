@@ -45,7 +45,7 @@ interface DialSearch {
 }
 
 /**
- * The TVs on the network that have the Tabs Lite app and can launch it with DIAL (Fire TV). Anything on the Wi-Fi can answer
+ * The TVs on the network that have the Tabs Lite app and can launch it with DIAL (Fire TV, Roku). Anything on the Wi-Fi can answer
  * a search, so a device may only point to itself, and only a little of what it answers is read.
  */
 class DialTvs(
@@ -87,9 +87,8 @@ class DialTvs(
             search.answers().collect { answer ->
                 if (asked.size < MAX_DEVICES && asked.add(answer.location)) {
                     launch {
-                        val name = findApp(answer) ?: return@launch
+                        val device = findApp(answer) ?: return@launch
                         found.update { it + answer.location }
-                        val device = CastDevice(answer.location, name, CastDeviceKind.DIAL)
                         _devices.update { devices -> if (devices.any { it.id == device.id }) devices.map { if (it.id == device.id) device else it } else devices + device }
                     }
                 }
@@ -97,17 +96,17 @@ class DialTvs(
         }
     }
 
-    /** The name of the TV that sent [answer], after noting where its app is; null if it doesn't have the app */
-    private suspend fun findApp(answer: DialAnswer): String? = try {
+    /** The TV that sent [answer], after noting where its app is; null if it doesn't have the app */
+    private suspend fun findApp(answer: DialAnswer): CastDevice? = try {
         val location = Url(answer.location).takeIf { it.host == answer.address }
         location?.let { url ->
-            val (base, name) = http.prepareGet(url) { limitTime() }.execute { response ->
-                response.headers["Application-URL"] to friendlyName(response.text())
+            val (base, description) = http.prepareGet(url) { limitTime() }.execute { response ->
+                response.headers["Application-URL"] to response.text()
             }
             val app = base?.let { Url(it.trimEnd('/') + "/" + APP_NAME) }?.takeIf { it.host == answer.address }
             if (app != null && http.prepareGet(app) { limitTime(); fromTabsLite() }.execute { it.status } == HttpStatusCode.OK) {
                 apps.update { it + (answer.location to app) }
-                name ?: "TV"
+                CastDevice(answer.location, friendlyName(description) ?: "TV", if (isRoku(description)) CastDeviceKind.ROKU else CastDeviceKind.DIAL)
             } else null
         }
     } catch (ex: CancellationException) {
@@ -164,7 +163,7 @@ class DialTvs(
     private fun HttpRequestBuilder.fromTabsLite() = header(HttpHeaders.Origin, "package:com.gbros.tabslite")
 
     companion object {
-        /** The app's DIAL name, as in the TV app's `whisperplay.xml` */
+        /** The app's DIAL name, as in the Fire TV app's `whisperplay.xml` and the Roku app's `manifest` */
         const val APP_NAME = "TabsLite"
 
         /** How long TVs found earlier stay listed without answering a new search, in ms */
@@ -178,6 +177,12 @@ class DialTvs(
 
         /** The device's name in its UPnP description */
         private val FRIENDLY_NAME = Regex("<friendlyName>\\s*([^<]+?)\\s*</friendlyName>")
+
+        /** Who made the device, in its UPnP description */
+        private val MANUFACTURER = Regex("<manufacturer>\\s*([^<]+?)\\s*</manufacturer>")
+
+        /** Whether the device with the UPnP [description] is a Roku, whoever sells the TV it's in */
+        internal fun isRoku(description: String): Boolean = MANUFACTURER.find(description)?.groupValues?.get(1)?.contains("roku", ignoreCase = true) == true
 
         /** The body, up to [MAX_DESCRIPTION_BYTES] */
         private suspend fun HttpResponse.text(): String = bodyAsChannel().readRemaining(MAX_DESCRIPTION_BYTES).readByteArray().decodeToString()

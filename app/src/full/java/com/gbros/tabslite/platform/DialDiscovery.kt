@@ -2,6 +2,7 @@ package com.gbros.tabslite.platform
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import com.gbros.tabslite.data.cast.DialAnswer
@@ -31,7 +32,7 @@ internal fun dialHttpClient(): HttpClient = HttpClient(CIO) {
     expectSuccess = false
 }
 
-/** Searches the Wi-Fi for DIAL devices, such as Fire TVs, with SSDP */
+/** Searches the Wi-Fi for DIAL devices, such as Fire TVs and Rokus, with SSDP */
 class DialDiscovery(context: Context) : DialSearch {
     /** The application context, which outlives every screen */
     private val app = context.applicationContext
@@ -42,7 +43,7 @@ class DialDiscovery(context: Context) : DialSearch {
         lock?.acquire()
         try {
             DatagramSocket().use { socket ->
-                lan()?.bindSocket(socket)
+                lan(app)?.bindSocket(socket)
                 socket.soTimeout = RECEIVE_TIMEOUT_MS
                 var searchedAt = 0L
                 while (currentCoroutineContext().isActive) {
@@ -72,16 +73,6 @@ class DialDiscovery(context: Context) : DialSearch {
         }
         val location = location(String(packet.data, 0, packet.length, Charsets.UTF_8)) ?: return null
         return DialAnswer(location, packet.address.hostAddress ?: return null)
-    }
-
-    /** The Wi-Fi or Ethernet network, as the default one may be a VPN or mobile data; null if there's none */
-    private fun lan() = app.getSystemService(ConnectivityManager::class.java)?.let { connectivity ->
-        @Suppress("DEPRECATION") // the replacement is a callback, and the network is needed once
-        connectivity.allNetworks.firstOrNull { network ->
-            val capabilities = connectivity.getNetworkCapabilities(network)
-            capabilities != null && !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
-                (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
-        }
     }
 
     internal companion object {
@@ -115,5 +106,15 @@ class DialDiscovery(context: Context) : DialSearch {
             val headers = lines.drop(1).filter { ':' in it }.associate { it.substringBefore(':').trim().lowercase() to it.substringAfter(':').trim() }
             return headers["location"]?.takeIf { headers["st"] == DIAL_SERVICE }
         }
+    }
+}
+
+/** The Wi-Fi or Ethernet network, as the default one may be a VPN or mobile data; null if there's none */
+internal fun lan(context: Context): Network? = context.getSystemService(ConnectivityManager::class.java)?.let { connectivity ->
+    @Suppress("DEPRECATION") // the replacement is a callback, and the network is needed once
+    connectivity.allNetworks.firstOrNull { network ->
+        val capabilities = connectivity.getNetworkCapabilities(network)
+        capabilities != null && !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+            (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
     }
 }

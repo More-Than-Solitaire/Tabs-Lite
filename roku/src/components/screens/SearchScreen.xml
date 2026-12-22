@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A keyboard on the left, which takes voice too, and the songs that match on the right -->
+<component name="SearchScreen" extends="Screen">
+    <children>
+        <Label id="heading" text="Search" translation="[96, 60]" font="font:LargeBoldSystemFont" />
+        <DynamicMiniKeyboard id="keyboard" translation="[96, 172]" />
+        <SongSearch id="songs" translation="[760, 172]" width="1064" visibleRows="7" />
+        <Label id="hint" translation="[760, 976]" width="1064" font="font:SmallSystemFont" />
+        <Timer id="pause" duration="0.7" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
+    <script type="text/brightscript" uri="SearchScreen.brs" />
+</component>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The app's window: a stack of screens, the last of which shows -->
+<component name="MainScene" extends="Scene">
+    <interface>
+        <!-- Set once when the app opens: {tabId, hasMicrophone}, tabId being a deep link's tab or "" -->
+        <field id="start" type="assocarray" onChange="OnStart" />
+        <!-- The ID of a tab to open while the app runs -->
+        <field id="openTab" type="string" alwaysNotify="true" onChange="OnOpenTab" />
+        <!-- Set to true when the TV is short of memory -->
+        <field id="lowMemory" type="boolean" alwaysNotify="true" onChange="OnLowMemory" />
+        <!-- Set to true once another theme has been saved -->
+        <field id="themeChanged" type="boolean" alwaysNotify="true" onChange="OnThemeChanged" />
+        <!-- Set to true to close the app -->
+        <field id="exitApp" type="boolean" />
+    </interface>
+    <children>
+        <Rectangle id="background" width="1920" height="1080" />
+        <AccountManager id="account" />
+        <CastReceiver id="cast" />
+        <Group id="screens" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="MainScene.brs" />
+</component>

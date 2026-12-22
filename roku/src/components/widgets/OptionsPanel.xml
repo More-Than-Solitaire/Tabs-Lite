@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Options in a panel. Up and down move between them, scrolling when there are more than fit; left, right and OK change one. -->
+<component name="OptionsPanel" extends="Group">
+    <interface>
+        <!-- Each {id, label, value}. Setting them keeps the highlight where it is. -->
+        <field id="options" type="array" onChange="ShowOptions" />
+        <!-- What the panel is headed with -->
+        <field id="title" type="string" value="Options" onChange="ShowTitle" />
+        <!-- How many options show at once -->
+        <field id="visibleRows" type="integer" value="8" />
+        <!-- Whether the highlight shows, as it should while the panel has the focus -->
+        <field id="active" type="boolean" value="true" onChange="PlaceFocus" />
+        <!-- Set when an option is to change: {id, step, ok}, with a step of -1 or 1, and ok set if the OK button asked -->
+        <field id="change" type="assocarray" alwaysNotify="true" />
+        <!-- Moves the highlight back to the first option -->
+        <function name="Reset" />
+    </interface>
+    <children>
+        <Rectangle id="panel" width="660" height="1080" />
+        <Label id="heading" translation="[48, 60]" font="font:LargeBoldSystemFont" />
+        <Rectangle id="focus" width="612" height="100" />
+        <Group id="rows" translation="[48, 160]" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="OptionsPanel.brs" />
+</component>

@@ -163,3 +163,6 @@ web/node_modules/
 web/dist/
 web/.env.local
 .firebase/
+
+# Memory dumps Java writes when a build runs out of memory; they can hold secrets
+*.hprof

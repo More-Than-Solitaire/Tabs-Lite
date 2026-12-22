@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A row of a SongList: a title and, under it, a subtitle if there is one -->
+<component name="SongItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="ShowItem" />
+        <field id="width" type="float" onChange="ShowItem" />
+        <field id="height" type="float" onChange="ShowItem" />
+    </interface>
+    <children>
+        <Label id="title" translation="[28, 14]" font="font:MediumBoldSystemFont" />
+        <Label id="subtitle" translation="[28, 58]" font="font:SmallSystemFont" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="SongItem.brs" />
+</component>

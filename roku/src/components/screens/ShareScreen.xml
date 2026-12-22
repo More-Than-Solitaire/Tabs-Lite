@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Sharing a playlist of the account's with a link or with people (Tabs Lite Pro); args is {playlistId, title} -->
+<component name="ShareScreen" extends="Screen">
+    <children>
+        <Label id="title" translation="[96, 60]" width="1728" font="font:LargeBoldSystemFont" />
+        <SongList id="actions" translation="[96, 180]" width="760" visibleRows="7" />
+        <Label id="text" translation="[940, 190]" width="884" wrap="true" lineSpacing="10" font="font:MediumSystemFont" />
+        <QrCode id="code" translation="[940, 430]" size="460" />
+        <Label id="link" translation="[940, 910]" width="884" wrap="true" font="font:SmallSystemFont" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Dialogs.brs" />
+    <script type="text/brightscript" uri="ShareScreen.brs" />
+</component>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The first screen: a menu on the left, and what's highlighted in it on the right. args is {section}, the one to start with, or empty. -->
+<component name="HomeScreen" extends="Screen">
+    <children>
+        <Label id="logo" text="Tabs Lite" translation="[96, 84]" font="font:LargeBoldSystemFont" />
+        <LabelList id="menu" translation="[96, 200]" itemSize="[380, 84]" itemSpacing="[0, 8]" numRows="9" vertFocusAnimationStyle="floatingFocus" font="font:MediumSystemFont" focusedFont="font:MediumBoldSystemFont" />
+        <Label id="heading" translation="[560, 84]" width="1264" font="font:LargeBoldSystemFont" />
+        <SongList id="songs" translation="[560, 172]" width="1264" visibleRows="7" />
+        <Label id="hint" translation="[560, 976]" width="1264" font="font:SmallSystemFont" />
+        <Label id="text" translation="[560, 190]" width="1264" wrap="true" lineSpacing="12" font="font:MediumSystemFont" visible="false" />
+        <OptionsPanel id="settings" translation="[512, 0]" title="Settings" active="false" visible="false" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/TabText.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Transpose.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Simplify.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Chords.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Library.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Settings.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Dialogs.brs" />
+    <script type="text/brightscript" uri="HomeScreen.brs" />
+</component>

@@ -4,6 +4,8 @@ An open source guitar tablature application built for Android.  Over a million s
 
 [Get the app](https://play.google.com/store/apps/details?id=com.gbros.tabslite) on Google Play, or download it from GitHub releases!
 
+There's also an app for Roku in [roku/](roku/), which isn't in the Roku store yet.
+
 # About
 
 ![Tabs Lite](docs/img/screenshot/Tabs-Lite-Feature-Graphic.png "Tabs Lite Featured Image")

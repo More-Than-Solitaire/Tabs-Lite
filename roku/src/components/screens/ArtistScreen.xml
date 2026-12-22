@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- An artist's songs; args is {artist} -->
+<component name="ArtistScreen" extends="Screen">
+    <children>
+        <Label id="artist" translation="[96, 60]" width="1728" font="font:LargeBoldSystemFont" />
+        <SongSearch id="songs" translation="[96, 160]" width="1728" visibleRows="7" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
+    <script type="text/brightscript" uri="ArtistScreen.brs" />
+</component>

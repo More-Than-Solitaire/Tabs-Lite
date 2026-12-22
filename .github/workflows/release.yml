@@ -108,6 +108,8 @@ jobs:
           cp app/build/outputs/apk/full/release/app-full-release.apk "$out/tabslite-$VERSION_NAME.apk"
           cp app/build/outputs/apk/foss/release/app-foss-release.apk "$out/tabslite-foss-$VERSION_NAME.apk"
           cp app/build/outputs/apk/amazon/release/app-amazon-release.apk "$out/tabslite-amazon-$VERSION_NAME.apk"
+          # the Roku app is only zipped source; the Developer Dashboard signs it
+          (cd roku/src && zip -qr "$out/tabslite-roku-$VERSION_NAME.zip" .)
           # the full build's, for the Play upload and for reading its stack traces
           cp app/build/outputs/mapping/fullRelease/mapping.txt "$out/mapping.txt"
           echo "dir=$out" >> "$GITHUB_OUTPUT"

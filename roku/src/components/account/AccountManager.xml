@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The account, Tabs Lite Pro, favorites and playlists, for every screen: MainScene puts the only one in m.global.account.
+Without Pro, favorites and playlists are kept on this Roku; with it, in the account, which all of its devices share. -->
+<component name="AccountManager" extends="Group">
+    <interface>
+        <!-- {signedIn, email, pro, until, onRoku}: pro is whether Tabs Lite Pro is on, and until and onRoku are as from ReadEntitlement -->
+        <field id="state" type="assocarray" alwaysNotify="true" />
+        <!-- The favorites and playlists (see Library.brs) -->
+        <field id="library" type="assocarray" alwaysNotify="true" />
+        <!-- "ready", "loading" (from the account; it can't be changed yet) or "error" (it couldn't be loaded) -->
+        <field id="libraryStatus" type="string" value="ready" alwaysNotify="true" />
+        <!-- What came of something a screen asked for: a result from AccountWorker, or one of "email" ({data: {email}}, "" if they'd rather type it), "price" ({data: {name, cost}}) and "buy" -->
+        <field id="answer" type="assocarray" alwaysNotify="true" />
+        <!-- Starts the account's session, if there is one -->
+        <function name="Start" />
+        <!-- Asks to use the email address of the Roku account: "signin" or "signup". Answers "email". -->
+        <function name="AskForEmail" />
+        <!-- Passes {action, ...} to AccountWorker: signIn, signUp and resetPassword, rate, myRating, tab or deleteAccount, or those of Sharing.brs. Answers with that action. -->
+        <function name="Ask" />
+        <!-- Signs out; what's in the account stays there -->
+        <function name="SignOut" />
+        <!-- Loads the account's favorites and playlists again, to see what other devices changed -->
+        <function name="Reload" />
+        <!-- Changes a playlist: {playlistId, change}, with a change for ChangePlaylist. Returns "" or why it can't be. -->
+        <function name="Edit" />
+        <!-- Adds a playlist with a title and perhaps a first entry, {title, entry}. Returns "" or why it can't be. -->
+        <function name="Create" />
+        <!-- Deletes the playlist with that ID. Returns "" or why it can't be. -->
+        <function name="Remove" />
+        <!-- Looks up what Pro costs on this Roku. Answers "price". -->
+        <function name="LoadPrice" />
+        <!-- Sells Pro for a year with Roku Pay. Answers "buy". -->
+        <function name="Buy" />
+    </interface>
+    <children>
+        <ChannelStore id="store" />
+        <AccountWorker id="worker" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Library.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Store.brs" />
+    <script type="text/brightscript" uri="AccountManager.brs" />
+</component>

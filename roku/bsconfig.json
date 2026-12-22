@@ -1,0 +1,7 @@
+{
+  "rootDir": "src",
+  "files": ["manifest", "source/**/*", "components/**/*", "images/**/*", "fonts/**/*"],
+  "createPackage": false,
+  "copyToStaging": false,
+  "plugins": ["@rokucommunity/bslint"]
+}

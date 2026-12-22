@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A scrolling list of songs or versions, or a message in its place while there's nothing to list -->
+<component name="SongList" extends="Group">
+    <interface>
+        <field id="width" type="float" value="1000" onChange="SizeList" />
+        <!-- How many rows show at once -->
+        <field id="visibleRows" type="integer" value="8" onChange="SizeList" />
+        <!-- Each {title, subtitle}; an empty array clears the list. Adding to the end of what it has keeps the place in it. -->
+        <field id="items" type="array" onChange="ShowItems" />
+        <!-- Shown while items is empty -->
+        <field id="message" type="string" onChange="ShowMessage" />
+        <!-- The position in items of the one picked with OK -->
+        <field id="picked" type="integer" alwaysNotify="true" />
+        <!-- The position in items of the one highlighted -->
+        <field id="focused" type="integer" alwaysNotify="true" />
+        <!-- Set to a position in items to highlight it -->
+        <field id="jumpTo" type="integer" alwaysNotify="true" onChange="JumpToItem" />
+        <!-- Set to true to move the remote's focus here; ignored while the list is empty -->
+        <field id="takeFocus" type="boolean" alwaysNotify="true" onChange="TakeFocus" />
+    </interface>
+    <children>
+        <MarkupList id="list" itemComponentName="SongItem" itemSpacing="[0, 8]" vertFocusAnimationStyle="floatingFocus" />
+        <Label id="message" wrap="true" font="font:MediumSystemFont" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="SongList.brs" />
+</component>

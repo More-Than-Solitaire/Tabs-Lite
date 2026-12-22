@@ -28,14 +28,14 @@ Deleting your account permanently removes the following from our systems:
 - your account, including your email address and unique account ID
 - your synced playlists and favorites (Tabs Lite Pro)
 - every playlist you shared (Tabs Lite Pro), which means the shared links (`https://tabslite.com/playlist/...`) stop working
-- your subscription records, if you subscribed (whether your subscription is active, when it expires, and the record linking your Google Play purchase to your account)
+- your subscription records, if you subscribed (whether your subscription is active, when it expires, and the record linking your Google Play or Roku purchase to your account)
 
 Deletion cannot be undone. Your data may remain in Google Cloud's backups for a limited time before it is overwritten.
 
 ## What is not deleted
 
 - **Data on your devices.** Playlists and favorites already stored on your phone stay there until you remove them or uninstall the app.
-- **Your Google Play subscription.** Deleting your account does not cancel your subscription or refund a payment. If you have Tabs Lite Pro, cancel it in Google Play under *Payments & subscriptions > Subscriptions*, ideally before you delete your account. Google handles all payments and keeps its own billing records under [Google's privacy policy](https://policies.google.com/privacy).
+- **Your subscription in a store.** Deleting your account does not cancel your subscription or refund a payment. If you have Tabs Lite Pro, cancel it in Google Play under *Payments & subscriptions > Subscriptions*, or if you bought it on a Roku, in your Roku account at my.roku.com, ideally before you delete your account. The store handles all payments and keeps its own billing records under its own privacy policy, such as [Google's](https://policies.google.com/privacy).
 - **Anonymous diagnostics.** Crash reports and anonymous usage statistics sent to our diagnostics provider are not linked to your account, so they can't be deleted by account.
 
 ## Questions

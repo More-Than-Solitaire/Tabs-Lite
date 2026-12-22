@@ -2,6 +2,8 @@
 
 const ANDROID_PACKAGE = 'com.gbros.tabslite';
 export const PLAY_STORE_URL = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`;
+/** Where someone who subscribed in the Roku app cancels it, signed in to their Roku account */
+export const ROKU_SUBSCRIPTIONS_URL = 'https://my.roku.com/subscriptions';
 export const PLAY_SUBSCRIPTIONS_URL = `https://play.google.com/store/account/subscriptions?package=${ANDROID_PACKAGE}`;
 export const SOURCE_CODE_URL = 'https://github.com/More-Than-Solitaire/Tabs-Lite';
 export const SUPPORT_EMAIL = 'support@tabslite.com';
