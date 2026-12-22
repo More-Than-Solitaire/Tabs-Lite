@@ -8,22 +8,33 @@
         <field id="fontSize" type="integer" value="32" />
         <!-- The rows from LayoutTab. Setting them keeps the place in the tab. -->
         <field id="rows" type="array" onChange="ShowRows" />
+        <!-- The index of each content block's first row, as from LayoutTab; set before rows -->
+        <field id="blockRows" type="array" />
         <!-- Autoscroll speed in pixels a second; 0 stops it -->
         <field id="autoscroll" type="float" onChange="OnAutoscroll" />
         <!-- Set to true by the reader when autoscroll has reached the end -->
         <field id="atEnd" type="boolean" alwaysNotify="true" />
         <function name="ScrollLines" />
         <function name="ScrollPages" />
+        <function name="ScrollScreens" />
         <function name="ScrollToTop" />
         <function name="Columns" />
+        <!-- Where the reader is: {progress, position}. progress is 0 to 1; position is the index of the content block at the top plus how far through it that is, which means the same on screens of other sizes. -->
+        <function name="WhereNow" />
+        <!-- Goes to a {position}, or without one to a {percent} from 0 to 1 -->
+        <function name="SeekTo" />
     </interface>
     <children>
         <Group id="content" />
         <Animation id="scroll" easeFunction="linear">
             <Vector2DFieldInterpolator id="path" key="[0, 1]" fieldToInterp="content.translation" />
         </Animation>
+        <Animation id="glide" duration="0.15" easeFunction="linear">
+            <Vector2DFieldInterpolator id="glidePath" key="[0, 1]" fieldToInterp="content.translation" />
+        </Animation>
         <Timer id="refresh" duration="0.4" repeat="true" />
     </children>
     <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
     <script type="text/brightscript" uri="TabReader.brs" />
 </component>

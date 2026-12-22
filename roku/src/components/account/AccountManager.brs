@@ -102,6 +102,9 @@ sub OnResult(event as object)
             Answer("buy", result.status, result.message)
         end if
         return
+    else if action = "shareLink" or action = "stopLink" or action = "removeMember"
+        ' the library says how each playlist is shared
+        if result.status = "ok" then Reload()
     else if action = "deleteAccount"
         if result.status = "ok" then EndSession()
     end if

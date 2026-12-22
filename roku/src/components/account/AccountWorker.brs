@@ -63,6 +63,12 @@ function Serve(request as object) as object
     if action = "rate" then return RateTab(request.tabId, request.stars)
     if action = "myRating" then return LoadMyRating(request.tabId)
     if action = "tab" then return LoadPrivateTab(request.tabId)
+    if action = "sharing" then return LoadSharing(request.playlistId)
+    if action = "shareLink" then return ShareWithLink(request.playlistId)
+    if action = "stopLink" then return StopLink(request.playlistId)
+    if action = "invite" then return InvitePeople(request.playlistId)
+    if action = "cancelInvites" then return CancelInvites(request.playlistId)
+    if action = "removeMember" then return RemoveMember(request.playlistId, request.uid)
     return DeleteAccount()
 end function
 
@@ -160,18 +166,15 @@ end function
 function LoadLibrary(localLibrary as object) as object
     moved = MoveIntoAccount(localLibrary)
     if FindFavorites(false) = "error" then return NoConnection()
-    answer = SendRequest(FirestoreUrl() + ":runQuery", JsonHeaders(m.idToken), FormatJson(PlaylistsQuery(m.uid)))
-    if answer.code <> 200 or GetInterface(answer.json, "ifArray") = invalid then return NoConnection()
+    documents = QueryDocuments("", PlaylistsQuery(m.uid), m.idToken)
+    if documents = invalid then return NoConnection()
     library = EmptyLibrary()
-    for each item in answer.json
-        ' an answer without a document only says when the query ran
-        if item.document <> invalid and item.document.fields <> invalid
-            id = DocumentId(item.document.name)
-            if id = m.favoritesDocument
-                library.favorites = ReadPlaylist(FavoritesId(), item.document.fields)
-            else
-                library.playlists.Push(ReadPlaylist(id, item.document.fields))
-            end if
+    for each document in documents
+        id = DocumentId(document.name)
+        if id = m.favoritesDocument
+            library.favorites = ReadPlaylist(FavoritesId(), document.fields)
+        else
+            library.playlists.Push(ReadPlaylist(id, document.fields))
         end if
     end for
     library.moved = moved
@@ -212,6 +215,7 @@ function EditPlaylist(playlistId as string, change as object) as object
         found = GetDocument("playlists/" + document, m.idToken)
         only = ["entries"]
         if change.op = "rename" then only = ["title"]
+        if change.op = "describe" then only = ["description"]
         if found.status = "ok"
             if found.doc.fields.deleted <> invalid and found.doc.fields.deleted.booleanValue = true then return { status: "stale" }
             playlist = ReadPlaylist(playlistId, found.doc.fields)
@@ -234,6 +238,8 @@ function EditPlaylist(playlistId as string, change as object) as object
             chosen[name] = fields[name]
         end for
         status = CommitWrites([PlaylistWrite(document, chosen, only, precondition)], m.idToken)
+        ' a private tab added to a playlist shared with people is shared with them too
+        if status = "ok" and change.op = "add" and playlist.shared = "people" then ShareTabsThrough(playlistId, [change.entry.tabId])
         if status <> "conflict" then return WriteResult(status)
         ' changed on another device since it was read: make the change in what's there now
     end for

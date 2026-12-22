@@ -155,8 +155,38 @@ sub TestSimplifyChord()
 end sub
 
 sub TestSimplifyContent()
-    Check(SimplifyContent("{ch:G}a {ch:G7}b {ch:C}c" + Chr(10) + "{ch:C}d", 0), "{ch:G}a b {ch:C}c" + Chr(10) + "{ch:C}d")
-    Check(SimplifyContent("{ch:G7} {ch:G7}", 4), "{ch:G7} {ch:G7}")
+    Check(SimplifyContent("{ch:G}a {ch:G7}b {ch:C}c" + Chr(10) + "{ch:C}d", ProfileForLevel(0)), "{ch:G}a b {ch:C}c" + Chr(10) + "{ch:C}d")
+    Check(SimplifyContent("{ch:G9} {ch:G9}", ProfileForLevel(4)), "{ch:G9} {ch:G9}")
+end sub
+
+sub TestCustomSimplify()
+    custom = WithQuality(WithQuality(NoCustomization(), "maj7", true), "minor", false)
+    custom.bass = "keep"
+    profile = CustomProfile(1, custom)
+    Check([SimplifyChord("Cmaj7/G", profile), SimplifyChord("Am7", profile), SimplifyChord("D7", profile)], ["Cmaj7/G", "A", "D"])
+    Check(IsCustomized(WithQuality(NoCustomization(), "dim", true)), true)
+    Check(WithQuality(custom, "minor", true).removed, [])
+    ' every kind can be dropped but major, which everything becomes in the end
+    Check(CustomProfile(4, WithQuality(NoCustomization(), "major", false)).kept.major, true)
+    ' the changes need Pro, and none leave chords as written
+    settings = DefaultSettings()
+    Check(SimplifyProfile(settings, true), invalid)
+    settings.simplifyRemoved = ["dom7"]
+    Check(SimplifyProfile(settings, false), invalid)
+    Check(SimplifyChord("D7", SimplifyProfile(settings, true)), "D")
+end sub
+
+sub TestPhoneCustomization()
+    custom = ReadPhoneCustomization("{""added"":[""SEVEN_SUS4"",""NEW_KIND""],""removed"":[""MINOR""],""keepBass"":true,""keepRepeats"":null}")
+    Check([custom.added[0], custom.removed[0], custom.bass, custom.repeats], ["sevensus4", "minor", "keep", ""])
+    Check(SimplifyChord("C7sus4/G", CustomProfile(1, custom)), "C7sus4/G")
+    Check(IsCustomized(ReadPhoneCustomization("nonsense")), false)
+end sub
+
+sub TestBlockRows()
+    starts = []
+    rows = LayoutTab(ParseTabContent("one" + Chr(10) + "two[tab]a{ch:C}b[/tab]three"), 40, starts)
+    Check([starts, rows.Count()], [[0, 2, 3], 4])
 end sub
 
 sub TestDisplayChord()

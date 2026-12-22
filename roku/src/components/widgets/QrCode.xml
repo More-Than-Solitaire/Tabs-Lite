@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A QR code of a link, dark on light whatever the theme, since many phones can't read the opposite -->
+<component name="QrCode" extends="Group">
+    <interface>
+        <!-- What the code says, or "" for no code -->
+        <field id="text" type="string" onChange="ShowCode" />
+        <!-- The width and height, with the light border -->
+        <field id="size" type="integer" value="420" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/lib/Qr.brs" />
+    <script type="text/brightscript" uri="QrCode.brs" />
+</component>

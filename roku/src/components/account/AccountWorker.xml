@@ -13,4 +13,5 @@
     <script type="text/brightscript" uri="pkg:/source/lib/Firebase.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/Library.brs" />
     <script type="text/brightscript" uri="AccountWorker.brs" />
+    <script type="text/brightscript" uri="Sharing.brs" />
 </component>

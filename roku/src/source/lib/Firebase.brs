@@ -75,17 +75,40 @@ function PlaylistWrite(id as string, fields as object, only as object, precondit
     }
 end function
 
+' The documents a query finds below a document ("" for the whole database), each {name, fields}; invalid if it couldn't be asked
+function QueryDocuments(parent as string, query as object, idToken as string) as object
+    url = FirestoreUrl()
+    if parent <> "" then url = url + "/" + parent
+    answer = SendRequest(url + ":runQuery", JsonHeaders(idToken), FormatJson({ "structuredQuery": query }))
+    if answer.code <> 200 or GetInterface(answer.json, "ifArray") = invalid then return invalid
+    documents = []
+    for each item in answer.json
+        ' an answer without a document only says when the query ran
+        if item.document <> invalid and item.document.fields <> invalid then documents.Push(item.document)
+    end for
+    return documents
+end function
+
+' A query for up to `limit` documents of a collection whose field compares with value by op, such as "EQUAL"
+function FieldQuery(collection as string, field as string, op as string, value as object, limit as integer) as object
+    return {
+        "from": [{ "collectionId": collection }],
+        "where": { "fieldFilter": { "field": { "fieldPath": field }, "op": op, "value": value } },
+        "limit": limit
+    }
+end function
+
 ' The query for an account's playlists that aren't deleted
 function PlaylistsQuery(uid as string) as object
     equals = function(field as string, value as object) as object
         return { "fieldFilter": { "field": { "fieldPath": field }, "op": "EQUAL", "value": value } }
     end function
-    return { "structuredQuery": {
+    return {
         "from": [{ "collectionId": "playlists" }],
         "where": { "compositeFilter": { "op": "AND", "filters": [equals("ownerUid", { "stringValue": uid }), equals("deleted", { "booleanValue": false })] } },
         ' as many as the website reads
         "limit": 1000
-    } }
+    }
 end function
 
 ' The last part of a document's name: its ID

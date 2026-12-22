@@ -13,11 +13,16 @@ sub Init()
     m.text.color = colors.text
     m.menu.color = colors.muted
     m.menu.focusedColor = colors.text
+    m.menu.focusBitmapUri = FocusImage()
+    m.menu.focusFootprintBitmapUri = FootprintImage()
 
     m.account = m.global.account
     m.settings = LoadSettings()
-    m.sections = ["Popular", "Favorites", "Playlists", "Search", "Settings", "About"]
-    if HasAccounts() then m.sections = ["Popular", "Favorites", "Playlists", "Search", "Account", "Settings", "About"]
+    m.sections = ["Popular", "Favorites", "Playlists", "Search"]
+    ' as on Android, only with a microphone to hear with
+    if m.global.hasMicrophone then m.sections.Push("Tuner")
+    if HasAccounts() then m.sections.Push("Account")
+    m.sections.Append(["Settings", "About"])
     content = CreateObject("roSGNode", "ContentNode")
     for each section in m.sections
         content.CreateChild("ContentNode").title = section
@@ -36,9 +41,23 @@ sub Init()
     m.account.ObserveField("libraryStatus", "OnAccountChange")
     m.account.ObserveField("state", "OnAccountChange")
     m.account.ObserveField("answer", "OnAccountAnswer")
+    m.top.ObserveField("args", "OnArgs")
     m.top.ObserveField("shown", "OnShown")
     ShowSection()
     LoadPopular()
+end sub
+
+' Starts with the section asked for
+sub OnArgs()
+    if m.top.args.section = invalid then return
+    for i = 0 to m.sections.Count() - 1
+        if m.sections[i] = m.top.args.section
+            m.section = m.sections[i]
+            m.menu.jumpToItem = i
+            m.contentFocused = true
+        end if
+    end for
+    ShowSection()
 end sub
 
 ' What About says
@@ -93,10 +112,11 @@ sub ShowSection()
     library = m.account.library
     if m.section = "Popular"
         if m.popular <> invalid
-            for each song in m.popular
+            for each song in SortedSongs(m.popular, m.settings.sortPopular)
                 items.Push({ title: song.title, subtitle: song.artist })
                 m.routes.Push(SongRoute(song))
             end for
+            m.hint.text = "*: sort   Sorted by " + LCase(m.settings.sortPopular)
         else if m.popularFailed
             m.songs.message = "Couldn't load the popular songs. Check the internet connection, then press OK to try again."
         else
@@ -119,10 +139,16 @@ sub ShowSection()
         m.hint.text = "*: new playlist, sort"
     else if m.section = "Search"
         m.songs.message = "Press OK to search for a song or artist."
+    else if m.section = "Tuner"
+        m.songs.message = "Press OK to tune your instrument with the remote's microphone."
     else if m.section = "Account"
         m.text.text = AccountText()
     else if m.section = "Settings"
-        m.settingsPanel.options = SettingRows(m.settings, m.account.state.pro)
+        rows = SettingRows(m.settings, m.account.state.pro)
+        shade = "Dark"
+        if ThemeName() = "light" then shade = "Light"
+        rows.Push({ id: "theme", label: "Theme", value: shade })
+        m.settingsPanel.options = rows
     else
         m.text.text = AboutText()
     end if
@@ -150,6 +176,8 @@ end sub
 sub OnMenuSelected()
     if m.section = "Search"
         m.top.navigate = { screen: "SearchScreen", args: {} }
+    else if m.section = "Tuner"
+        m.top.navigate = { screen: "TunerScreen", args: {} }
     else if m.section = "Account"
         m.top.navigate = { screen: "AccountScreen", args: {} }
     else if m.section = "Popular" and m.popularFailed
@@ -191,6 +219,17 @@ end sub
 ' Changes a setting
 sub OnSettingChange()
     change = m.settingsPanel.change
+    if change.id = "theme"
+        other = "light"
+        if ThemeName() = "light" then other = "dark"
+        SaveThemeName(other)
+        m.top.GetScene().themeChanged = true
+        return
+    else if change.id = "customize"
+        ' left and right are for values, and would open it by accident
+        if change.ok then m.top.navigate = CustomizeRoute(m.account.state.pro)
+        return
+    end if
     if StepSetting(m.settings, change.id, change.step, m.account.state.pro) then SaveSettings(m.settings)
     ShowSection()
 end sub
@@ -218,7 +257,7 @@ end sub
 
 ' Sorts, or for playlists offers to make one too
 sub ShowListOptions()
-    if m.section = "Favorites"
+    if m.section = "Favorites" or m.section = "Popular"
         SortNext()
     else if m.section = "Playlists"
         ShowMessage("Playlists", [], ["New playlist", "Sort differently", "Cancel"], "OnListOption")
@@ -247,6 +286,9 @@ sub SortNext()
     if m.section = "Playlists"
         setting = "sortPlaylists"
         names = PlaylistSortNames()
+    else if m.section = "Popular"
+        setting = "sortPopular"
+        names = PopularSortNames()
     end if
     index = 0
     for i = 0 to names.Count() - 1

@@ -4,6 +4,8 @@ sub Init()
     m.message = m.top.FindNode("message")
     m.message.color = Theme().muted
     m.list.drawFocusFeedbackOnTop = false
+    m.list.focusBitmapUri = FocusImage()
+    m.list.focusFootprintBitmapUri = FootprintImage()
     m.list.ObserveField("itemSelected", "OnItemSelected")
     m.list.ObserveField("itemFocused", "OnItemFocused")
     SizeList()

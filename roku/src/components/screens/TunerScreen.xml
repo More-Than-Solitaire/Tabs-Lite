@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The tuner, which hears the instrument through the remote's microphone while OK is held -->
+<component name="TunerScreen" extends="Screen">
+    <children>
+        <Label id="heading" text="Tuner" translation="[96, 60]" font="font:LargeBoldSystemFont" />
+        <Label id="tuning" translation="[96, 124]" width="1728" font="font:MediumSystemFont" />
+        <Label id="note" translation="[0, 260]" width="1920" horizAlign="center" />
+        <Label id="advice" translation="[0, 480]" width="1920" horizAlign="center" font="font:LargeBoldSystemFont" />
+        <Rectangle id="track" translation="[460, 610]" width="1000" height="8" />
+        <Rectangle id="middle" translation="[957, 580]" width="6" height="68" />
+        <Rectangle id="needle" translation="[950, 560]" width="20" height="108" visible="false" />
+        <Group id="strings" translation="[0, 740]" />
+        <Label id="hint" translation="[96, 976]" width="1728" font="font:SmallSystemFont" />
+        <OptionsPanel id="options" translation="[1260, 0]" visible="false" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/TabText.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Transpose.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Simplify.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Chords.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Settings.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Tuner.brs" />
+    <script type="text/brightscript" uri="TunerScreen.brs" />
+</component>

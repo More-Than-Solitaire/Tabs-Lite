@@ -46,6 +46,9 @@ enum class CastDeviceKind {
 
     /** A Fire TV with the Tabs Lite app, found and launched with DIAL and talked to over WebRTC */
     DIAL,
+
+    /** A Roku with the Tabs Lite app, found and launched with DIAL and talked to over a plain connection */
+    ROKU,
     ;
 
     /** The name metrics give it */

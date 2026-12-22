@@ -4,6 +4,8 @@ sub Init()
     m.scroll = m.top.FindNode("scroll")
     m.path = m.top.FindNode("path")
     m.refresh = m.top.FindNode("refresh")
+    m.glide = m.top.FindNode("glide")
+    m.glidePath = m.top.FindNode("glidePath")
     m.scroll.ObserveField("state", "OnScrollState")
     m.refresh.ObserveField("fire", "DrawVisibleRows")
     m.drawn = {}
@@ -71,6 +73,7 @@ end function
 sub MoveTo(position as float)
     if position > LastPosition() then position = LastPosition()
     if position < 0 then position = 0
+    m.glide.control = "stop"
     m.content.translation = [0, -position]
     DrawVisibleRows()
 end sub
@@ -144,6 +147,11 @@ sub ScrollPages(count as integer)
     ScrollBy(count * m.top.height * 0.85)
 end sub
 
+' Scrolls by a share of the screen, as the phone says it; negative scrolls up
+sub ScrollScreens(share as float)
+    ScrollBy(share * m.top.height)
+end sub
+
 ' Goes back to the start of the tab
 sub ScrollToTop()
     ScrollBy(-m.contentHeight)
@@ -154,6 +162,54 @@ sub ScrollBy(distance as float)
     wasRunning = m.running
     StopScroll()
     MoveTo(CurrentPosition() + distance)
+    if wasRunning then StartScroll()
+end sub
+
+' Where the reader is
+function WhereNow(_nothing = invalid as dynamic) as object
+    place = { progress: 0.0, position: 0.0 }
+    if m.tops.Count() = 0 then return place
+    if LastPosition() > 0 then place.progress = CurrentPosition() / LastPosition()
+    if place.progress > 1 then place.progress = 1.0
+    blocks = m.top.blockRows
+    for i = 0 to blocks.Count() - 1
+        top = BlockTop(i)
+        bottom = BlockTop(i + 1)
+        if CurrentPosition() >= top and CurrentPosition() < bottom then place.position = i + (CurrentPosition() - top) / (bottom - top)
+    end for
+    return place
+end function
+
+' How far down a content block starts, in pixels; past the last one, the end of the tab
+function BlockTop(index as integer) as float
+    if index <= 0 then return 0
+    if index >= m.top.blockRows.Count() then return m.contentHeight
+    row = m.top.blockRows[index]
+    if row >= m.tops.Count() then return m.contentHeight
+    return m.tops[row]
+end function
+
+' Goes to a place the phone asks for. It asks often while its user drags or plays, so short ways are moved smoothly.
+sub SeekTo(place as object)
+    if m.tops.Count() = 0 then return
+    if IsNumber(place.position)
+        block = Int(place.position)
+        target = BlockTop(block) + (place.position - block) * (BlockTop(block + 1) - BlockTop(block))
+    else
+        target = place.percent * LastPosition()
+    end if
+    if target > LastPosition() then target = LastPosition()
+    if target < 0 then target = 0
+    wasRunning = m.running
+    StopScroll()
+    if wasRunning or Abs(target - CurrentPosition()) > m.top.height
+        MoveTo(target)
+    else
+        m.glidePath.keyValue = [m.content.translation, [0, -target]]
+        m.glide.control = "start"
+        ' the rows drawn reach a screen further, so there's time for the ones it uncovers
+        m.refresh.control = "start"
+    end if
     if wasRunning then StartScroll()
 end sub
 
@@ -181,6 +237,7 @@ end sub
 sub StopScroll()
     m.running = false
     m.scroll.control = "stop"
+    m.glide.control = "stop"
     m.refresh.control = "stop"
 end sub
 

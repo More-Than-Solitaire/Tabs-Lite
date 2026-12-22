@@ -23,8 +23,11 @@ function Benefits() as string
     bullet = Chr(10) + Chr(8226) + " "
     text = "Tabs Lite Pro, for all your devices:"
     text = text + bullet + "Favorites and playlists synced to your account"
-    text = text + bullet + "Chord diagrams in alternate tunings and for tenor banjo"
-    text = text + bullet + "In the phone app: sharing playlists, page turners and foot pedals, and more tunings in the tuner"
+    text = text + bullet + "Sharing playlists with a link or with people you invite"
+    text = text + bullet + "Showing tabs here from your phone, as a remote"
+    text = text + bullet + "Chord diagrams in alternate tunings and for tenor banjo, and picking which chords simplifying keeps"
+    text = text + bullet + "More instruments and tunings in the tuner"
+    text = text + bullet + "In the phone app: page turners and foot pedals"
     return text + bullet + "Priority support"
 end function
 

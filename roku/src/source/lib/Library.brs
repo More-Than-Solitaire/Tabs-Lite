@@ -1,5 +1,5 @@
 ' Favorites and playlists: a library is {favorites, playlists}, favorites being a playlist and playlists an array of them.
-' A playlist is {id, title, description, dateCreated, entries}, and an entry {tabId, transpose, dateAdded, song, artist}.
+' A playlist is {id, title, description, dateCreated, entries}, with shared (see SharedAs) if it's in an account, and an entry {tabId, transpose, dateAdded, song, artist}.
 ' Dates are epoch milliseconds as text, since they're too long for this language's usual numbers.
 
 ' The ID of Favorites here, whatever its ID in an account
@@ -46,13 +46,16 @@ end function
 
 ' Makes a change in playlist; false if it no longer applies, as when the playlist was changed on another device. A change is
 ' one of {op: "add", entry}, {op: "remove", tabId, index}, {op: "move", tabId, index, by}, {op: "transpose", tabId, index,
-' value} and {op: "rename", title}; index is where the entry was, in case the tab is there twice.
+' value}, {op: "rename", title} and {op: "describe", description}; index is where the entry was, in case the tab is there twice.
 function ChangePlaylist(playlist as object, change as object) as boolean
     if change.op = "add"
         playlist.entries.Push(change.entry)
         return true
     else if change.op = "rename"
         playlist.title = change.title
+        return true
+    else if change.op = "describe"
+        playlist.description = change.description
         return true
     end if
 
@@ -81,10 +84,35 @@ function EntryTitle(entry as object) as string
     return entry.song
 end function
 
-' How many songs a playlist has, as text
+' How many songs a playlist has and how it's shared, as text
 function SongCount(playlist as object) as string
-    if playlist.entries.Count() = 1 then return "1 song"
-    return playlist.entries.Count().ToStr() + " songs"
+    count = playlist.entries.Count().ToStr() + " songs"
+    if playlist.entries.Count() = 1 then count = "1 song"
+    if playlist.shared = "link" then return count + ", shared with a link"
+    if playlist.shared = "people" then return count + ", shared with people"
+    return count
+end function
+
+' The names Home can order the popular songs by
+function PopularSortNames() as object
+    return ["Popularity", "Title", "Artist"]
+end function
+
+' The popular songs in the order to list them; by popularity is how they come
+function SortedSongs(songs as object, sortBy as string) as object
+    if sortBy = "Popularity" then return songs
+    rows = []
+    for each song in songs
+        key = LCase(song.title) + " " + LCase(song.artist)
+        if sortBy = "Artist" then key = LCase(song.artist) + " " + LCase(song.title)
+        rows.Push({ song: song, key: key })
+    end for
+    rows.SortBy("key")
+    sorted = []
+    for each row in rows
+        sorted.Push(row.song)
+    end for
+    return sorted
 end function
 
 ' The names Home can order playlists by
@@ -172,6 +200,7 @@ function ReadPlaylist(id as string, fields as object) as object
         title: FieldText(fields.title),
         description: FieldText(fields.description),
         dateCreated: FieldInteger(fields.dateCreated),
+        shared: SharedAs(fields),
         entries: []
     }
     if id = FavoritesId() then playlist.title = "Favorites"
@@ -192,6 +221,19 @@ function ReadPlaylist(id as string, fields as object) as object
         end if
     end for
     return playlist
+end function
+
+' How the playlist in a Firestore document's fields is shared: "link", "people" (someone has joined it) or ""
+function SharedAs(fields as object) as string
+    if FieldText(fields.visibility) = "link" then return "link"
+    if FieldValues(fields.members).Count() > 0 then return "people"
+    return ""
+end function
+
+' The Firestore values in an array value; none if it isn't one
+function FieldValues(value as dynamic) as object
+    if value = invalid or value.arrayValue = invalid or value.arrayValue.values = invalid then return []
+    return value.arrayValue.values
 end function
 
 ' The text in a Firestore value, or "" if it holds none

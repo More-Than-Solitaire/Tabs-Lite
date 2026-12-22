@@ -45,8 +45,10 @@ const images = [
   ['src/images/splash_fhd.jpg', 1920, 1080, banner(DARK, YELLOW, 0.7)],
   ['src/images/splash_hd.jpg', 1280, 720, banner(DARK, YELLOW, 0.7)],
   ['src/images/splash_sd.jpg', 720, 480, banner(DARK, YELLOW, 0.7)],
-  ['src/images/focus.9.png', 42, 42, ninePatch('#53452A', YELLOW)],
-  ['src/images/footprint.9.png', 42, 42, ninePatch('#2B2620', '')],
+  ['src/images/focus_dark.9.png', 42, 42, ninePatch('#53452A', YELLOW)],
+  ['src/images/focus_light.9.png', 42, 42, ninePatch('#E6CD94', '#795900')],
+  ['src/images/footprint_dark.9.png', 42, 42, ninePatch('#2B2620', '')],
+  ['src/images/footprint_light.9.png', 42, 42, ninePatch('#DDD6CB', '')],
   ['src/images/dot.png', 48, 48, '<body style="margin:0;background:transparent"><div style="width:48px;height:48px;border-radius:50%;background:#fff"></div></body>'],
   ['store/poster.png', 540, 405, banner(YELLOW, '#000', 0.92)],
 ];

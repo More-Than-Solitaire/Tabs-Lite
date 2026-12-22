@@ -10,11 +10,11 @@
         <field id="useFlats" type="boolean" />
         <!-- How many characters fit across the screen -->
         <field id="columns" type="integer" />
-        <!-- How far to simplify chords: a level of LevelNames -->
-        <field id="simplify" type="integer" value="4" />
+        <!-- How to simplify chords: a profile from CustomProfile, or invalid to leave them as written -->
+        <field id="profile" type="assocarray" />
         <!-- How to write chord names: an ID from Notations -->
         <field id="notation" type="string" value="english" />
-        <!-- {rows, chords}, as LayoutTab and ChordsIn return them; set once -->
+        <!-- {rows, blockRows, chords}, as LayoutTab and ChordsIn return them; set once -->
         <field id="result" type="assocarray" />
     </interface>
     <script type="text/brightscript" uri="pkg:/source/lib/TabText.brs" />

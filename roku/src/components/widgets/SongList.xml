@@ -19,7 +19,7 @@
         <field id="takeFocus" type="boolean" alwaysNotify="true" onChange="TakeFocus" />
     </interface>
     <children>
-        <MarkupList id="list" itemComponentName="SongItem" itemSpacing="[0, 8]" vertFocusAnimationStyle="floatingFocus" focusBitmapUri="pkg:/images/focus.9.png" focusFootprintBitmapUri="pkg:/images/footprint.9.png" />
+        <MarkupList id="list" itemComponentName="SongItem" itemSpacing="[0, 8]" vertFocusAnimationStyle="floatingFocus" />
         <Label id="message" wrap="true" font="font:MediumSystemFont" />
     </children>
     <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />

@@ -8,6 +8,7 @@
         <TabReader id="reader" translation="[96, 156]" width="1728" height="830" />
         <ChordRail id="chords" translation="[1444, 156]" width="380" height="830" />
         <Label id="hint" translation="[96, 1002]" width="1728" font="font:SmallSystemFont" />
+        <Timer id="tell" duration="0.15" repeat="true" />
         <OptionsPanel id="options" translation="[1260, 0]" visible="false" />
     </children>
     <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />

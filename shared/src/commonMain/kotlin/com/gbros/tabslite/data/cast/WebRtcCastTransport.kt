@@ -10,10 +10,13 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlin.concurrent.Volatile
@@ -61,7 +64,10 @@ class WebRtcCastTransport(
     /** Connecting, then following the channel, for the session */
     @Volatile private var session: Job? = null
 
-    override val devices: StateFlow<List<CastDevice>> = dial?.tvs?.devices ?: MutableStateFlow(emptyList())
+    override val devices: StateFlow<List<CastDevice>> = dial?.tvs?.devices
+        ?.map { found -> found.filter { it.kind == CastDeviceKind.DIAL } }
+        ?.stateIn(scope, SharingStarted.Eagerly, emptyList())
+        ?: MutableStateFlow(emptyList())
 
     override fun discover(on: Boolean) {
         dial?.tvs?.discover(on)

@@ -5,8 +5,9 @@
         <Label id="title" translation="[96, 60]" width="1728" font="font:LargeBoldSystemFont" />
         <Label id="description" translation="[96, 128]" width="1728" font="font:SmallSystemFont" />
         <SongList id="songs" translation="[96, 190]" width="1728" visibleRows="7" />
-        <Label id="hint" text="OK: open   *: move, remove, rename or delete" translation="[96, 976]" width="1728" font="font:SmallSystemFont" />
+        <Label id="hint" text="OK: open   *: move, remove, share, rename or delete" translation="[96, 976]" width="1728" font="font:SmallSystemFont" />
     </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Config.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
     <script type="text/brightscript" uri="pkg:/source/lib/Library.brs" />

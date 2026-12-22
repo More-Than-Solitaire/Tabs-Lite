@@ -17,10 +17,11 @@ Search for a song, an artist or a line of the lyrics, by typing or with your voi
 - Transpose any tab, simplify its chords, and pick your instrument for the diagrams
 - Autoscroll at the speed you like, with the text as large as you like
 - Save favorites and make playlists for practice or a gig
+- Tune your instrument with the microphone in your remote
 - Rate tabs with a free account
 
-Tabs Lite Pro, a yearly subscription, keeps your favorites and playlists the same on all your devices and adds chord diagrams in alternate tunings.
+Tabs Lite Pro, a yearly subscription, keeps your favorites and playlists the same on all your devices lets you share playlists, shows tabs from your phone, and adds chord diagrams in alternate tunings.
 
 ## Notes for certification
 
-Everything but the account works without signing in. To try the account: Account, Create a free account. Tabs Lite Pro is sold with Roku Pay only. The app plays no audio or video.
+Everything but the account works without signing in. To try the account: Account, Create a free account. Tabs Lite Pro is sold with Roku Pay only. The app plays no audio or video. The tuner uses the remote's microphone while OK is held; without a remote that has one, it isn't in the menu. Showing tabs from the phone needs the Android app with Tabs Lite Pro.

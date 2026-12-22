@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { connect } from 'node:net';
 import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +17,7 @@ import { fakeFirebase } from './firebase.mjs';
 import { answer } from './fixtures.mjs';
 import { appFiles, brs, DEVICE, ROOT } from './simulator.mjs';
 
+const jsQR = createRequire(import.meta.url)('jsqr');
 const { createCanvas } = createRequire(createRequire(import.meta.url).resolve('brs-node'))('canvas');
 const out = join(ROOT, 'out');
 mkdirSync(out, { recursive: true });
@@ -36,7 +38,8 @@ const SETTLE_MS = 2_000;
 const READ_MS = 5_000;
 
 /** What the app is changed to talk to in a test, by file: this computer in place of the internet, and Roku Pay's test mode */
-const testVersion = (host) => ({
+const testVersion = (host, castPort) => ({
+  'source/lib/Cast.brs': (text) => text.replace('return 8791', `return ${castPort}`),
   'source/lib/Api.brs': (text) => text.replace('https://tabslite.com/api/v1', host),
   'source/lib/Config.brs': (text) =>
     text
@@ -66,7 +69,7 @@ const ROKU_PAY = {
 };
 
 /** Runs the app until `steps` is done, with `deepLink` as its launch parameters */
-async function run(name, { deepLink = {}, online = () => true, firebase = fakeFirebase(), startingWith = {} }, steps) {
+async function run(name, { deepLink = {}, online = () => true, firebase = fakeFirebase(), startingWith = {}, microphone = false }, steps) {
   const requests = [];
   const problems = [];
   let output = '';
@@ -82,7 +85,24 @@ async function run(name, { deepLink = {}, online = () => true, firebase = fakeFi
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 
   const api = `http://127.0.0.1:${server.address().port}`;
-  const files = appFiles(testVersion(api));
+  // a port nothing uses now, as the scenarios run side by side
+  const spare = createServer().listen(0, '127.0.0.1');
+  await once(spare, 'listening');
+  const castPort = spare.address().port;
+  spare.close();
+  const files = appFiles({
+    ...testVersion(api, castPort),
+    ...(microphone && {
+      'source/main.brs': (text) => text.replace('return microphone.CanRecord()', 'return true'),
+      'components/tasks/TunerTask.brs': (text) =>
+        text.replace('    microphone = CreateObject("roMicrophone")', `    m.top.opened = true
+    for each hz in [80, 80, 80, 80, 82.41, 82.41, 82.41, 82.41, 82.41, 82.41, 82.41, 82.41]
+        m.top.heard = { pitch: { hz: hz, clarity: 0.99 } }
+        Sleep(400)
+    end for
+    microphone = invalid`),
+    }),
+  });
   for (const [path, text] of Object.entries(ROKU_PAY)) files.set(path, new Blob([text]));
   const saved = new Map(Object.entries(startingWith));
   const payload = await brs.createPayloadFromFileMap(files, { ...DEVICE, registry: saved }, new Map(Object.entries(deepLink)));
@@ -160,6 +180,42 @@ async function run(name, { deepLink = {}, online = () => true, firebase = fakeFi
         await sleep(150);
       }
       await app.until(what, check);
+    },
+    /** Whether there are chord names in the accent color where a tab's chord diagrams go, in the dark theme */
+    showsDiagrams() {
+      const { data, width } = frame;
+      for (let y = 160; y < 960; y += 2) {
+        for (let x = 1460; x < 1820; x += 2) {
+          const at = (Math.round((y * width) / 1920) * width + Math.round((x * width) / 1920)) * 4;
+          if (data[at] > 200 && data[at + 2] < 80) return true;
+        }
+      }
+      return false;
+    },
+    /** What the QR code on the screen says, as a phone reads it, or undefined if there's none */
+    qrCode: () => jsQR(new Uint8ClampedArray(frame.data), frame.width, frame.height)?.data,
+    /** Connects as the phone app does; `heard` has the messages the TV has sent */
+    async phone() {
+      let socket;
+      await app.until('the app to take phones', () => {
+        socket ??= connect(castPort, '127.0.0.1').on('error', () => (socket = undefined));
+        return socket?.readyState === 'open';
+      });
+      const heard = [];
+      let rest = '';
+      socket.on('data', (data) => {
+        const lines = (rest + data).split('\n');
+        rest = lines.pop();
+        heard.push(...lines.filter(Boolean).map((line) => JSON.parse(line).message));
+      });
+      return {
+        heard,
+        /** The last state the TV sent */
+        state: () => heard.findLast((m) => m.type.endsWith('.State')),
+        /** Sends a CastCommand */
+        send: (type, fields = {}) => socket.write(`${JSON.stringify({ v: 1, message: { type: `com.gbros.tabslite.data.cast.CastCommand.${type}`, ...fields } })}\n`),
+        close: () => socket.destroy(),
+      };
     },
     /** The screen's pixels now */
     pixels: () => Buffer.from(frame.data),
@@ -263,7 +319,11 @@ scenario('playlists', () => run('playlists on this Roku', {}, async (app) => {
   await app.press('back', 'back', 'back', 'back');
 }));
 
-scenario('account', async () => {
+/** What a Roku has saved that EMAIL is signed in on, by the simulator's names: the developer's ID, section and key */
+const SAVED_SESSION = { [`${DEVICE.developerId}.account.session`]: JSON.stringify({ email: EMAIL, refreshToken: 'refresh-u1', uid: 'u1' }) };
+
+/** A Firebase with an account that has a playlist from another device; from the website, which leaves names out */
+function accountOnServer() {
   const firebase = fakeFirebase();
   firebase.accounts.set(EMAIL, { uid: 'u1', password: PASSWORD });
   // another device's playlist, from the website, which leaves names out
@@ -276,6 +336,18 @@ scenario('account', async () => {
     deleted: { booleanValue: false },
     entries: { arrayValue: { values: ['1-7', '1-8'].map(entry) } },
   });
+  return firebase;
+}
+
+/** That account with Pro, and what's saved on a Roku that's signed in to it */
+function signedInWithPro() {
+  const firebase = accountOnServer();
+  firebase.write('entitlements/u1', { active: { booleanValue: true }, expiresAt: { timestampValue: '9999-12-31T00:00:00Z' } });
+  return { firebase, startingWith: SAVED_SESSION };
+}
+
+scenario('account', async () => {
+  const firebase = accountOnServer();
   let session = '';
   await run('sign in, buy Pro and sync', { firebase }, async (app) => {
     await app.popular();
@@ -333,6 +405,127 @@ scenario('account', async () => {
   });
 });
 
+scenario('share', async () => {
+  const { firebase, startingWith } = signedInWithPro();
+  await run('share a playlist', { firebase, startingWith }, async (app) => {
+    await app.until('the playlists', () => app.requests.includes('/tabs?ids=1-8,1-7') || app.requests.some((r) => r.startsWith('/tabs?ids=')));
+    await app.press('down', 'down', 'right', 'OK', 'options');
+    // Share playlist, under Move down and Remove
+    await app.press('down', 'down', 'OK');
+    await app.until('how it is shared', () => app.requests.some((r) => r.endsWith(':runQuery') && r.includes('/playlists/')));
+    await app.screenshot('share');
+    await app.press('down', 'OK');
+    const id = firebase.idOf('Campfire');
+    await app.until('the link', () => firebase.fields(`playlists/${id}`).visibility?.stringValue === 'link');
+    await app.screenshot('share-link');
+    assert.equal(app.qrCode(), `https://tabslite.com/playlist/${id}`);
+    assert.deepEqual(firebase.playlist('Campfire'), ['1-7+0', '1-8+0'], 'sharing keeps the songs');
+    assert.match(JSON.stringify(firebase.fields(`playlists/${id}`)), /Danny Boy/, 'the link shows names');
+    await app.press('OK');
+    await app.until('the link to stop', () => firebase.fields(`playlists/${id}`).visibility.stringValue === 'private');
+    await app.screenshot('share-stopped');
+    await app.press('OK');
+    await app.until('the invite', () => firebase.below(`playlists/${id}/invites`).length === 1);
+    await app.screenshot('share-invite');
+    const [, secret] = /invites\/([\w-]{43})$/.exec(firebase.below(`playlists/${id}/invites`)[0]);
+    assert.equal(app.qrCode(), `https://tabslite.com/playlist/${id}?invite=${secret}`);
+    // someone joins with it, and is removed
+    firebase.write(`playlists/${id}`, { ...firebase.fields(`playlists/${id}`), members: { arrayValue: { values: [{ stringValue: 'u2' }] } } });
+    firebase.write(`playlists/${id}/access/u2`, { uid: { stringValue: 'u2' }, name: { stringValue: 'Sam' }, joinedAt: { timestampValue: '2026-12-01T00:00:00Z' } });
+    // the invites are canceled, which also shows who joined
+    await app.press('down', 'down', 'OK');
+    await app.until('no invites', () => firebase.below(`playlists/${id}/invites`).length === 0);
+    await app.screenshot('share-people');
+    await app.press('down', 'OK');
+    await app.screenshot('share-remove');
+    await app.press('OK');
+    await app.until('Sam to be removed', () => firebase.below(`playlists/${id}/access`).length === 0);
+    assert.deepEqual(firebase.fields(`playlists/${id}`).members.arrayValue.values, []);
+    await app.press('back', 'back', 'back', 'back');
+  });
+});
+
+scenario('customize', async () => {
+  const { firebase, startingWith } = signedInWithPro();
+  await run('customize and the light theme', { firebase, startingWith }, async (app) => {
+    await app.until('the playlists', () => app.requests.some((r) => r.endsWith(':runQuery')));
+    await app.press('down', 'down', 'down', 'down', 'down', 'OK', 'down', 'down', 'down', 'down', 'down');
+    await app.press('OK', 'down', 'OK');
+    await app.until('sevenths to go', () => /simplifyremoved[^\]]*dom7/i.test(app.registry()));
+    await app.screenshot('customize');
+    await app.press('back', 'up', 'up', 'up', 'up', 'up', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'down', 'OK');
+    await app.until('the light theme', () => app.registry().includes('light'));
+    await app.screenshot('light-settings');
+    await app.press('back', 'up', 'up', 'up', 'up', 'up', 'right');
+    await app.open('1-1', 'OK', 'OK');
+    await app.screenshot('light-tab');
+    await app.press('back', 'back', 'back', 'back');
+  });
+});
+
+scenario('cast', () => run('show what a phone casts', {}, async (app) => {
+  await app.popular();
+  const phone = await app.phone();
+  await app.until('the TV to say it shows nothing', () => phone.state()?.tabId === null);
+  phone.send('OpenTab', { tabId: '1-5', transpose: 2, instrument: 'guitar', tuning: 'E A D G B E', simplify: true, simplifyLevel: 1, simplifyCustomization: null, useFlats: false, session: 'abc' });
+  await app.until('the tab', () => phone.state()?.tabId === '1-5' && phone.state().chords?.length > 0);
+  const { title, transpose, simplify, simplifyLevel, chords, fontSizeSp, position } = phone.state();
+  assert.deepEqual({ title, transpose, simplify, simplifyLevel, chords, fontSizeSp, position }, { title: 'House of the Rising Sun', transpose: 2, simplify: true, simplifyLevel: 1, chords: ['A', 'D', 'F#m', 'E'], fontSizeSp: 16, position: 0 });
+  await app.until('the diagrams', app.showsDiagrams);
+  await app.screenshot('cast');
+
+  phone.send('Transpose', { steps: 0 });
+  phone.send('Simplify', { enabled: false });
+  await app.until('the chords as written', () => phone.state().chords?.includes('G7') && !phone.state().simplify);
+  phone.send('Zoom', { fontSizeSp: 24 });
+  await app.until('larger text', () => phone.state().fontSizeSp === 24);
+  // block 3 is the second line of the first verse, wherever that is on this screen
+  phone.send('SeekTo', { percent: 0.9, position: 3.5 });
+  await app.until('the place asked for', () => Math.abs(phone.state().position - 3.5) < 0.05);
+  phone.send('Autoscroll', { speed: 0.9, running: true });
+  await app.until('autoscroll', () => phone.state().autoscroll && Math.abs(phone.state().autoscrollSpeed - 0.9) < 0.001 && phone.state().position > 4.5);
+  phone.send('Autoscroll', { running: false });
+  await app.until('autoscroll to stop', () => !phone.state().autoscroll);
+  phone.send('PinChords', { chords: [] });
+  await app.until('no diagrams', () => !app.showsDiagrams());
+  await app.screenshot('cast-zoomed');
+  assert.doesNotMatch(app.registry(), /fontsize/i, "the phone's settings aren't saved on the TV");
+
+  // a tab the TV can't load comes from the phone
+  phone.send('OpenTab', { tabId: 'private-1' });
+  await app.until('the TV to ask for it', () => phone.heard.some((m) => m.type.endsWith('.NeedsContent') && m.tabId === 'private-1'));
+  phone.send('ContentFallback', { tabId: 'private-1', markup: 'My {ch:Am}song', songName: 'D\u00e9j\u00e0 vu', artistName: 'Me', tabType: 'Chords', tabInstrument: 'guitar', tuning: null, capo: 0 });
+  await app.until('it to show', () => phone.state()?.tabId === 'private-1');
+  assert.equal(phone.state().title, 'D\u00e9j\u00e0 vu');
+
+  // a phone that takes over is told what's on, and stopping goes back to Home
+  const other = await app.phone();
+  await app.until('the other phone to hear', () => other.state()?.tabId === 'private-1');
+  other.send('Stop');
+  await sleep(500);
+  await app.screenshot('cast-stopped');
+  other.close();
+  phone.close();
+  await app.press('back');
+}));
+
+scenario('tuner', () => run('tune', { microphone: true }, async (app) => {
+  await app.popular();
+  await app.press('down', 'down', 'down', 'down', 'OK');
+  await app.screenshot('tuner');
+  // a stand-in for the remote's microphone hears a low E that's flat, then in tune
+  const quiet = app.pixels();
+  await app.press('OK');
+  await app.until('a reading', () => !app.pixels().equals(quiet));
+  await app.screenshot('tuner-low');
+  await sleep(4500);
+  await app.screenshot('tuner-in-tune');
+  await app.press('options', 'right', 'right');
+  await app.until('another instrument', () => /bass_standard/.test(app.registry()) || /guitar12_drop_d|guitar12_standard/.test(app.registry()));
+  await app.screenshot('tuner-options');
+  await app.press('back', 'back', 'back');
+}));
+
 scenario('search', () => run('search', {}, async (app) => {
   await app.popular();
   await app.press('down', 'down', 'down', 'OK');
@@ -368,6 +561,11 @@ scenario('offline', () => run('offline, then back', { online: () => online }, as
 const AT_ONCE = Math.max(1, Math.min(3, Math.floor(availableParallelism() / 2)));
 const [only] = process.argv.slice(2);
 if (only) {
+  if (only === 'cast' && process.platform === 'win32') {
+    // it closes them as soon as a task opens them
+    console.log("skip show what a phone casts: the simulator's sockets don't work on Windows. It runs on Linux and in CI.");
+    process.exit(0);
+  }
   await scenarios.get(only)();
   process.exit(0);
 }

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Lets a phone on the same network connect, for CastReceiver. One phone at a time: a new one takes over. -->
+<component name="CastServer" extends="Task">
+    <interface>
+        <!-- A line the phone sent -->
+        <field id="received" type="string" alwaysNotify="true" />
+        <!-- Whether a phone is connected; also set when another takes over -->
+        <field id="connected" type="boolean" alwaysNotify="true" />
+        <!-- What the TV shows, as a line for the phone. Only the newest is sent if the network is slow. -->
+        <field id="shows" type="string" alwaysNotify="true" />
+        <!-- Another line to send to the phone; lost if there's none -->
+        <field id="outgoing" type="string" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Cast.brs" />
+    <script type="text/brightscript" uri="CastServer.brs" />
+</component>

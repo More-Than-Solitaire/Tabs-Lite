@@ -33,17 +33,92 @@ function ChordQualities() as object
     }
 end function
 
-' The kinds of chord a level below the original keeps, and whether it keeps the bass notes of slash chords
+' What a level of simplifying does, a profile: {kept, keepBass, keepExtras, removeRepeats}. Kinds of chord that aren't in kept
+' become simpler ones, bass notes and extensions (the 9 of G9) go unless they're kept, and a chord that's then the same as the
+' one before it on its line is removed with removeRepeats.
 function ProfileForLevel(level as integer) as object
-    if level <= 0 then return { kept: { major: true }, keepBass: false }
-    if level = 1 then return { kept: { major: true, minor: true }, keepBass: false }
-    return { kept: { major: true, minor: true, dom7: true, min7: true, sus4: true }, keepBass: level >= 3 }
+    if level >= OriginalLevel()
+        profile = { kept: {}, keepBass: true, keepExtras: true, removeRepeats: false }
+        for each quality in ChordQualities()
+            profile.kept[quality] = true
+        end for
+        return profile
+    end if
+    profile = { kept: { major: true }, keepBass: level >= 3, keepExtras: false, removeRepeats: true }
+    if level >= 1 then profile.kept.minor = true
+    if level >= 2 then profile.kept.Append({ dom7: true, min7: true, sus4: true })
+    return profile
 end function
 
-' content with its chords cut down to what a level keeps. A chord that's then the same as the one before it on its line is removed.
-function SimplifyContent(content as string, level as integer) as string
-    if level >= OriginalLevel() then return content
+' Changes to what a level does, with none made: {added, removed, bass, repeats}. added and removed are kinds of chord to keep or
+' not whatever the level says, and bass and repeats are "keep", "drop", or "" for what the level does.
+function NoCustomization() as object
+    return { added: [], removed: [], bass: "", repeats: "" }
+end function
+
+' The profile of a level with changes made to it
+function CustomProfile(level as integer, custom as object) as object
     profile = ProfileForLevel(level)
+    for each quality in custom.added
+        if ChordQualities().DoesExist(quality) then profile.kept[quality] = true
+    end for
+    for each quality in custom.removed
+        profile.kept.Delete(quality)
+    end for
+    profile.kept.major = true
+    if custom.bass <> "" then profile.keepBass = custom.bass = "keep"
+    if custom.repeats <> "" then profile.removeRepeats = custom.repeats = "drop"
+    return profile
+end function
+
+' Whether custom has any changes
+function IsCustomized(custom as object) as boolean
+    return custom.added.Count() > 0 or custom.removed.Count() > 0 or custom.bass <> "" or custom.repeats <> ""
+end function
+
+' custom with a kind of chord kept or not
+function WithQuality(custom as object, quality as string, keep as boolean) as object
+    changed = { added: [], removed: [], bass: custom.bass, repeats: custom.repeats }
+    for each other in custom.added
+        if other <> quality then changed.added.Push(other)
+    end for
+    for each other in custom.removed
+        if other <> quality then changed.removed.Push(other)
+    end for
+    if keep
+        changed.added.Push(quality)
+    else
+        changed.removed.Push(quality)
+    end if
+    return changed
+end function
+
+' The changes in a phone's message, whose kinds are written like SEVEN_SUS4; none if it can't be read
+function ReadPhoneCustomization(json as dynamic) as object
+    custom = NoCustomization()
+    if TextOr(json, "") = "" then return custom
+    saved = ReadJson(json)
+    if saved = invalid then return custom
+    for each list in ["added", "removed"]
+        if GetInterface(saved[list], "ifArray") <> invalid
+            for each name in saved[list]
+                if GetInterface(name, "ifString") <> invalid then custom[list].Push(LCase(name.Replace("_", "")))
+            end for
+        end if
+    end for
+    if GetInterface(saved.keepBass, "ifBoolean") <> invalid
+        custom.bass = "drop"
+        if saved.keepBass then custom.bass = "keep"
+    end if
+    if GetInterface(saved.keepRepeats, "ifBoolean") <> invalid
+        custom.repeats = "drop"
+        if saved.keepRepeats then custom.repeats = "keep"
+    end if
+    return custom
+end function
+
+' content with its chords cut down to what profile keeps
+function SimplifyContent(content as string, profile as object) as string
     lines = []
     for each line in content.Split(Chr(10))
         pieces = []
@@ -53,7 +128,7 @@ function SimplifyContent(content as string, level as integer) as string
         while found <> invalid
             pieces.Push(Left(rest, found.start - 1))
             chord = SimplifyChord(found.chord, profile)
-            if chord <> previous then pieces.Push("{ch:" + chord + "}")
+            if chord <> previous or not profile.removeRepeats then pieces.Push("{ch:" + chord + "}")
             previous = chord
             rest = Mid(rest, found.finish)
             found = NextChord(rest, 1)
@@ -75,7 +150,7 @@ function SimplifyChord(chord as string, profile as object) as string
     end while
     bass = ""
     if profile.keepBass then bass = parsed.bass
-    if quality = parsed.quality and parsed.exact
+    if quality = parsed.quality and (parsed.exact or profile.keepExtras)
         if bass = parsed.bass then return chord
         simple = parsed.root + parsed.suffix
     else

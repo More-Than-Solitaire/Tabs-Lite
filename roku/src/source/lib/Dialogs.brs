@@ -24,20 +24,7 @@ end sub
 ' Opens dialog in place of any that's open
 sub OpenDialog(dialog as object, handler as string)
     m.dialog = dialog
-    palette = CreateObject("roSGNode", "RSGPalette")
-    palette.colors = {
-        DialogBackgroundColor: Theme().surface,
-        DialogItemColor: Theme().accent,
-        DialogTextColor: Theme().text,
-        DialogFocusColor: Theme().accent,
-        DialogFocusItemColor: Theme().background,
-        DialogSecondaryTextColor: Theme().muted,
-        DialogSecondaryItemColor: Theme().focused,
-        DialogInputFieldColor: Theme().focused,
-        DialogKeyboardColor: Theme().focused,
-        DialogFootprintColor: Theme().focused
-    }
-    dialog.palette = palette
+    dialog.palette = ThemePalette()
     dialog.ObserveField("buttonSelected", handler)
     m.top.GetScene().dialog = dialog
 end sub

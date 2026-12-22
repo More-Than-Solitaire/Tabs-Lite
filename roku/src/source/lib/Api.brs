@@ -81,6 +81,7 @@ function ReadTab(json as dynamic) as object
     if IsNumber(found.capo) and found.capo > 0 then info.Push("Capo " + Int(found.capo).ToStr())
     if TextOr(found.tuning, "") <> "" then info.Push("Tuning " + found.tuning)
     if TextOr(found.tonality_name, "") <> "" then info.Push("Key " + found.tonality_name)
+    if TextOr(found.difficulty, "") <> "" then info.Push(UCase(Left(found.difficulty, 1)) + Mid(found.difficulty, 2))
     return {
         id: found.id,
         songId: TextOr(found.song_id, ""),

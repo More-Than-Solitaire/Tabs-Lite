@@ -12,8 +12,14 @@ sub Init()
     m.message.color = Theme().muted
     m.hint.color = Theme().muted
 
+    m.tell = m.top.FindNode("tell")
     m.account = m.global.account
+    m.cast = m.global.cast
     m.settings = LoadSettings()
+    ' settings the phone casting here chose, by the names of the settings they replace; for this tab only
+    m.phone = {}
+    m.chords = []
+    m.wantsContent = false
     m.transpose = 0
     ' the account's rating of the tab: -1 until it's known, 0 for none, and the stars picked but not saved yet
     m.myStars = -1
@@ -27,7 +33,19 @@ sub Init()
     m.reader.ObserveField("atEnd", "OnEnd")
     m.options.ObserveField("change", "OnChange")
     m.account.ObserveField("answer", "OnAccountAnswer")
+    m.cast.ObserveField("command", "OnCastCommand")
+    m.cast.ObserveField("casting", "OnCasting")
+    m.tell.ObserveField("fire", "TellPhone")
+    OnCasting()
 end sub
+
+' The settings to show the tab with: the TV's, with the phone's in their place
+function View() as object
+    merged = {}
+    merged.Append(m.settings)
+    merged.Append(m.phone)
+    return merged
+end function
 
 ' Downloads the tab
 sub LoadTab()
@@ -48,13 +66,24 @@ sub OnTab()
             ' it may be a private tab of the account's
             m.account.CallFunc("Ask", { action: "tab", tabId: m.top.args.tabId })
         else
-            ShowFailure("This tab isn't available any more, or it's private.", false)
+            TabMissing()
         end if
     else if result.status <> "ok"
         ShowFailure("Couldn't load the tab. Check the internet connection, then press OK to try again.", true)
     else
         ShowTab(result.data)
         CountView()
+    end if
+end sub
+
+' The tab can't be read here; a phone casting it may have it
+sub TabMissing()
+    if m.cast.casting
+        m.wantsContent = true
+        m.message.text = "Getting the tab from your phone..."
+        m.cast.CallFunc("AskForContent", m.top.args.tabId)
+    else
+        ShowFailure("This tab isn't available any more, or it's private.", false)
     end if
 end sub
 
@@ -83,6 +112,7 @@ sub ShowTab(song as object)
     if place <> invalid then m.transpose = place.entry.transpose
     m.title.text = m.song.title
     if m.song.artist <> "" then m.title.text = m.song.title + " by " + m.song.artist
+    TakePendingOpen()
     if InPlaylist() <> invalid then m.title.text = m.title.text + "   (" + (m.top.args.index + 1).ToStr() + " of " + InPlaylist().entries.Count().ToStr() + ")"
     LayOut()
 end sub
@@ -113,21 +143,23 @@ end function
 
 ' Lays the tab out for the current transposition and text size
 sub LayOut()
+    settings = View()
     m.info.text = m.song.info
     if m.transpose <> 0 then m.info.text = m.song.info + "   Transposed " + SignedNumber(m.transpose)
     if m.layout <> invalid
         m.layout.UnobserveField("result")
         m.layout.control = "STOP"
     end if
-    m.reader.fontSize = m.settings.fontSize
+    m.reader.fontSize = settings.fontSize
     m.reader.width = 1728
-    if m.settings.showChords and m.hasChords <> false then m.reader.width = 1308
+    if settings.showChords and m.hasChords <> false then m.reader.width = 1308
     m.layout = CreateObject("roSGNode", "LayoutTask")
     m.layout.content = m.song.content
     m.layout.transpose = m.transpose
-    m.layout.useFlats = m.settings.useFlats
-    m.layout.simplify = m.settings.simplify
-    m.layout.notation = m.settings.notation
+    m.layout.useFlats = settings.useFlats
+    ' the phone's own Pro lets it customize; without it, it doesn't send any
+    m.layout.profile = SimplifyProfile(settings, m.account.state.pro or m.phone.DoesExist("simplify"))
+    m.layout.notation = settings.notation
     m.layout.columns = m.reader.CallFunc("Columns")
     m.layout.ObserveField("result", "OnLayout")
     m.layout.control = "RUN"
@@ -138,22 +170,26 @@ sub OnLayout()
     result = m.layout.result
     hadChords = m.hasChords
     m.hasChords = result.chords.Count() > 0
-    if not m.hasChords and hadChords = invalid and m.settings.showChords
+    if not m.hasChords and hadChords = invalid and View().showChords
         ' there's nothing to show beside it, so it can have the whole width
         LayOut()
         return
     end if
     m.message.text = ""
+    m.reader.blockRows = result.blockRows
     m.reader.rows = result.rows
+    m.chords = result.chords
     ShowChords(result.chords)
     ShowHint()
+    TellPhone()
 end sub
 
 ' Shows how to play the chords beside the tab, unless that's off
 sub ShowChords(chords as object)
-    m.rail.visible = m.settings.showChords and chords.Count() > 0
+    settings = View()
+    m.rail.visible = settings.showChords and chords.Count() > 0
     if not m.rail.visible then return
-    choice = ChordChoice(m.settings.instrument, m.settings.tuning, m.account.state.pro)
+    choice = ChordChoice(settings.instrument, settings.tuning, m.account.state.pro or m.phone.DoesExist("instrument"))
     ' as each lookup is a request, only look up what isn't shown already
     wanted = choice.instrument.id + "|" + choice.tuning.notes + "|" + m.settings.notation + "|" + chords.Join("|")
     if wanted = m.shownChords then return
@@ -182,10 +218,15 @@ function SignedNumber(value as integer) as string
     return value.ToStr()
 end function
 
+' The autoscroll speed, which the phone sets more finely than this remote
+function SpeedText() as string
+    return (Int(View().speed * 10 + 0.5) / 10).ToStr()
+end function
+
 ' Says what the remote does now
 sub ShowHint()
     if m.song = invalid then return
-    speed = "speed " + m.settings.speed.ToStr()
+    speed = "speed " + SpeedText()
     if m.playing
         m.hint.text = "Autoscroll on, " + speed + "   Left/Right: speed   Play/Pause: stop   *: options"
     else
@@ -197,11 +238,12 @@ end sub
 sub SetPlaying(playing as boolean)
     m.playing = playing
     if playing
-        m.reader.autoscroll = AutoscrollPixelsPerSecond(m.settings.speed)
+        m.reader.autoscroll = AutoscrollPixelsPerSecond(View().speed)
     else
         m.reader.autoscroll = 0
     end if
     ShowHint()
+    TellPhone()
 end sub
 
 ' Autoscroll reached the end of the tab
@@ -211,12 +253,28 @@ end sub
 
 ' Changes the autoscroll speed by a step, between 1 and 9
 sub ChangeSpeed(stepBy as integer)
+    TakeOver("speed")
     speed = m.settings.speed + stepBy
     if speed < 1 or speed > 9 then return
     m.settings.speed = speed
     SaveSettings(m.settings)
     if m.playing then m.reader.autoscroll = AutoscrollPixelsPerSecond(speed)
     ShowHint()
+    TellPhone()
+end sub
+
+' Makes the phone's value of a setting this TV's own, for its remote to go on from
+sub TakeOver(id as string)
+    keys = [id]
+    if id = "simplify" or id = "customize" then keys = ["simplify", "simplifyAdded", "simplifyRemoved", "simplifyBass", "simplifyRepeats"]
+    if id = "instrument" or id = "tuning" then keys = ["instrument", "tuning"]
+    for each key in keys
+        if m.phone.DoesExist(key)
+            m.settings[key] = m.phone[key]
+            if key = "speed" then m.settings.speed = Int(m.phone.speed + 0.5)
+            m.phone.Delete(key)
+        end if
+    end for
 end sub
 
 ' Shows the options with their current values
@@ -234,8 +292,11 @@ sub ShowOptions()
         if m.top.args.index > 0 and playlist.entries[m.top.args.index - 1] <> invalid then rows.Push({ id: "previous", label: "Previous in playlist", value: EntryTitle(playlist.entries[m.top.args.index - 1]) })
     end if
     rows.Push({ id: "transpose", label: "Transpose", value: SignedNumber(m.transpose) })
-    rows.Append(SettingRows(m.settings, pro))
-    if HasAccounts() then rows.Push({ id: "rate", label: "Your rating", value: RatingText() })
+    settings = View()
+    settings.speed = Int(settings.speed + 0.5)
+    rows.Append(SettingRows(settings, pro))
+    ' while casting, rating is on the phone
+    if HasAccounts() and not m.cast.casting then rows.Push({ id: "rate", label: "Your rating", value: RatingText() })
     if m.song.artist <> "" and m.song.songId <> "" then rows.Push({ id: "versions", label: "Other versions", value: "Show..." })
     if m.song.artist <> "" then rows.Push({ id: "artist", label: "More by", value: m.song.artist })
     m.options.options = rows
@@ -269,18 +330,16 @@ sub OnChange()
         LayOut()
     else if change.id = "rate"
         ChangeRating(change)
-    else if change.id = "playlist" or change.id = "next" or change.id = "previous" or change.id = "versions" or change.id = "artist"
+    else if change.id = "playlist" or change.id = "next" or change.id = "previous" or change.id = "versions" or change.id = "artist" or change.id = "customize"
         ' left and right are for values, and would open these by accident
         if change.ok then OpenOption(change.id)
         return
-    else if StepSetting(m.settings, change.id, change.step, m.account.state.pro)
-        SaveSettings(m.settings)
-        if change.id = "speed"
-            if m.playing then m.reader.autoscroll = AutoscrollPixelsPerSecond(m.settings.speed)
-            ShowHint()
-        else
-            LayOut()
-        end if
+    else if change.id = "speed"
+        ChangeSpeed(change.step)
+    else
+        TakeOver(change.id)
+        if StepSetting(m.settings, change.id, change.step, m.account.state.pro) then SaveSettings(m.settings)
+        LayOut()
     end if
     ShowOptions()
     if problem <> "" then ShowMessage("Tabs Lite", [problem], ["OK"])
@@ -294,6 +353,10 @@ sub OpenOption(id as string)
         m.top.navigate = { screen: "PickPlaylistScreen", args: { entry: NewEntry(m.song, m.transpose) } }
     else if id = "versions"
         m.top.navigate = { screen: "VersionsScreen", args: { id: m.song.songId, title: m.song.title, artist: m.song.artist } }
+    else if id = "customize"
+        TakeOver(id)
+        SaveSettings(m.settings)
+        m.top.navigate = CustomizeRoute(m.account.state.pro)
     else if id = "artist"
         m.top.navigate = { screen: "ArtistScreen", args: { artist: m.song.artist } }
     else
@@ -309,6 +372,129 @@ sub CloseOptions()
     m.options.visible = false
     m.top.SetFocus(true)
 end sub
+
+' The phone came or went: while it's there, it's told what the TV shows
+sub OnCasting()
+    m.tell.control = "stop"
+    if m.cast.casting then m.tell.control = "start"
+    TellPhone()
+end sub
+
+' Tells the phone what the TV shows, if this is the screen in front
+sub TellPhone()
+    if not m.cast.casting or m.song = invalid or not m.top.visible or m.layout = invalid or m.layout.result = invalid then return
+    settings = View()
+    place = m.reader.CallFunc("WhereNow", invalid)
+    simplified = m.layout.profile <> invalid
+    level = invalid
+    if simplified then level = settings.simplify
+    m.cast.CallFunc("Publish", {
+        tabId: m.song.id,
+        title: m.song.title,
+        transpose: PositiveMod(m.transpose, 12),
+        simplify: simplified,
+        autoscroll: m.playing,
+        progress: place.progress,
+        ' the phone's text sizes are for a TV 540 units high
+        fontSizeSp: settings.fontSize / 2,
+        autoscrollSpeed: settings.speed / 10,
+        useFlats: settings.useFlats,
+        chords: m.chords,
+        simplifyLevel: level,
+        position: place.position
+    })
+end sub
+
+' Takes over the settings the phone opened this tab with, if it did and they haven't been yet
+sub TakePendingOpen()
+    open = m.cast.pendingOpen
+    if open = invalid or open.tabId <> m.top.args.tabId then return
+    m.cast.pendingOpen = {}
+    if IsNumber(open.transpose) then m.transpose = Int(open.transpose)
+    if GetInterface(open.useFlats, "ifBoolean") <> invalid then m.phone.useFlats = open.useFlats
+    if TextOr(open.instrument, "") <> ""
+        m.phone.instrument = open.instrument
+        m.phone.tuning = TextOr(open.tuning, "")
+    end if
+    SimplifyAsPhone(open.simplify = true, open.simplifyLevel, open.simplifyCustomization)
+end sub
+
+' Simplifies chords as the phone asks; a level it doesn't say is the one simplifying starts at
+sub SimplifyAsPhone(enabled as boolean, level as dynamic, changes as dynamic)
+    m.phone.simplify = OriginalLevel()
+    custom = NoCustomization()
+    if enabled
+        m.phone.simplify = 1
+        if IsNumber(level) then m.phone.simplify = Int(level)
+        if m.phone.simplify < 0 then m.phone.simplify = 0
+        if m.phone.simplify > OriginalLevel() then m.phone.simplify = OriginalLevel()
+        custom = ReadPhoneCustomization(changes)
+    end if
+    m.phone.simplifyAdded = custom.added
+    m.phone.simplifyRemoved = custom.removed
+    m.phone.simplifyBass = custom.bass
+    m.phone.simplifyRepeats = custom.repeats
+end sub
+
+' Does what the phone casting here asks
+sub OnCastCommand(event as object)
+    if not m.top.visible then return
+    command = event.GetData()
+    kind = command.type
+    if kind = "ContentFallback"
+        if m.wantsContent and command.tabId = m.top.args.tabId and TextOr(command.markup, "") <> ""
+            m.wantsContent = false
+            ShowTab(TabFromPhone(command))
+        end if
+        return
+    end if
+    if m.song = invalid then return
+    if kind = "OpenTab"
+        if command.tabId <> m.song.id then return
+        TakePendingOpen()
+        LayOut()
+    else if kind = "Transpose" and IsNumber(command.steps)
+        ' for this showing only, as on Android TV: the phone saves its own
+        m.transpose = Int(command.steps)
+        LayOut()
+    else if kind = "Simplify"
+        SimplifyAsPhone(command.enabled = true, command.level, command.customization)
+        LayOut()
+    else if kind = "UseFlats"
+        m.phone.useFlats = command.enabled = true
+        LayOut()
+    else if kind = "PinChords"
+        m.phone.showChords = GetInterface(command.chords, "ifArray") <> invalid and command.chords.Count() > 0
+        LayOut()
+    else if kind = "Zoom" and IsNumber(command.fontSizeSp)
+        size = Int(command.fontSizeSp * 2 + 0.5)
+        if size < MinFontSize() then size = MinFontSize()
+        if size > MaxFontSize() then size = MaxFontSize()
+        m.phone.fontSize = size
+        LayOut()
+    else if kind = "Autoscroll"
+        if IsNumber(command.speed)
+            m.phone.speed = command.speed * 10
+            if m.phone.speed < 0 then m.phone.speed = 0
+            if m.phone.speed > 10 then m.phone.speed = 10
+        end if
+        playing = m.playing
+        if GetInterface(command.running, "ifBoolean") <> invalid then playing = command.running
+        if IsNumber(command.speed) or playing <> m.playing then SetPlaying(playing)
+    else if kind = "ScrollBy"
+        if IsNumber(command.pages) and command.pages <> 0 then m.reader.CallFunc("ScrollScreens", command.pages)
+        if IsNumber(command.lines) and command.lines <> 0 then m.reader.CallFunc("ScrollLines", Int(command.lines))
+    else if kind = "SeekTo" and IsNumber(command.percent)
+        m.reader.CallFunc("SeekTo", { percent: command.percent, position: command.position })
+    end if
+    TellPhone()
+end sub
+
+' The tab in a ContentFallback, as from ReadTab
+function TabFromPhone(command as object) as object
+    found = ReadTab({ tabs: [{ id: command.tabId, content: command.markup, song_name: command.songName, artist_name: command.artistName, type: command.tabType, tuning: command.tuning, capo: command.capo }] })
+    return found
+end function
 
 ' Adds the tab to the favorites, or takes it out; "" or why it couldn't
 function ToggleFavorite() as string
@@ -345,7 +531,7 @@ sub OnAccountAnswer()
         if answer.data.song <> invalid
             ShowTab(answer.data.song)
         else if answer.status = "ok"
-            ShowFailure("This tab isn't available any more, or it's private.", false)
+            TabMissing()
         else
             ShowFailure("Couldn't load the tab. Check the internet connection, then press OK to try again.", true)
         end if

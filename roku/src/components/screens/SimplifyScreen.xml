@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Picks which kinds of chord simplifying keeps, starting from the level chosen (Tabs Lite Pro) -->
+<component name="SimplifyScreen" extends="Screen">
+    <children>
+        <OptionsPanel id="options" title="Chords to keep" />
+        <Label id="text" translation="[760, 160]" width="1064" wrap="true" lineSpacing="10" font="font:MediumSystemFont" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Config.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Theme.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/TabText.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Transpose.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Simplify.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Chords.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Settings.brs" />
+    <script type="text/brightscript" uri="SimplifyScreen.brs" />
+</component>

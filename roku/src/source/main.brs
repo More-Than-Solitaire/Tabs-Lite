@@ -16,7 +16,7 @@ sub Main(args as dynamic)
     scene = screen.CreateScene("MainScene")
     screen.Show()
     scene.ObserveField("exitApp", port)
-    scene.start = { tabId: DeepLinkTab(args) }
+    scene.start = { tabId: DeepLinkTab(args), hasMicrophone: HasMicrophone() }
 
     while true
         message = Wait(0, port)
@@ -33,6 +33,13 @@ sub Main(args as dynamic)
         end if
     end while
 end sub
+
+' Whether the remote has a microphone that apps can use
+function HasMicrophone() as boolean
+    microphone = CreateObject("roMicrophone")
+    if microphone = invalid then return false
+    return microphone.CanRecord()
+end function
 
 ' The tab a deep link asks for, or "" if it isn't one of ours. Every mediaType opens the tab, the only kind of content there is.
 function DeepLinkTab(params as dynamic) as string

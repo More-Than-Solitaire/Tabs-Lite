@@ -1,4 +1,4 @@
-' The settings for showing tabs, which Home and an open tab change with the same rows
+' The settings for showing tabs and the tuner, which Home and an open tab change with the same rows
 
 ' What each setting is until it's changed
 function DefaultSettings() as object
@@ -7,10 +7,18 @@ function DefaultSettings() as object
         speed: 5,
         useFlats: false,
         simplify: OriginalLevel(),
+        simplifyAdded: [],
+        simplifyRemoved: [],
+        simplifyBass: "",
+        simplifyRepeats: "",
         showChords: true,
         instrument: "guitar",
         tuning: "",
         notation: "english",
+        tunerTuning: "guitar_standard",
+        tunerChromatic: false,
+        tunerA4: 440,
+        sortPopular: "Popularity",
         sortFavorites: "Date added",
         sortPlaylists: "Title"
     }
@@ -29,6 +37,8 @@ function LoadSettings() as object
                 if IsNumber(saved[key]) then settings[key] = Int(saved[key])
             else if GetInterface(settings[key], "ifString") <> invalid
                 if GetInterface(saved[key], "ifString") <> invalid then settings[key] = saved[key]
+            else if GetInterface(settings[key], "ifArray") <> invalid
+                if GetInterface(saved[key], "ifArray") <> invalid then settings[key] = saved[key]
             else if GetInterface(saved[key], "ifBoolean") <> invalid
                 settings[key] = saved[key]
             end if
@@ -68,18 +78,44 @@ function SettingRows(settings as object, pro as boolean) as object
     for each other in Notations()
         if other.id = settings.notation then notation = other.label
     end for
+    level = LevelNames()[settings.simplify]
+    if pro and IsCustomized(Customization(settings)) then level = level + " (custom)"
+    customize = "Customize..."
+    if not pro then customize = "Needs Tabs Lite Pro"
     rows = [
-        { id: "simplify", label: "Simplify chords", value: LevelNames()[settings.simplify] },
+        { id: "simplify", label: "Simplify chords", value: level },
         { id: "useFlats", label: "Sharps or flats", value: spelling },
         { id: "notation", label: "Chord names", value: notation },
         { id: "showChords", label: "Chord diagrams", value: shown },
         { id: "instrument", label: "Instrument", value: choice.instrument.label }
     ]
+    ' a build without accounts has no way to get Pro
+    if pro or HasAccounts()
+        rows.Push({ id: "customize", label: "Chords to keep", value: customize })
+    end if
     ' the other tunings need Pro, so without it there's nothing to choose
     if pro and choice.instrument.tunings.Count() > 1 then rows.Push({ id: "tuning", label: "Chord tuning", value: choice.tuning.name })
     rows.Push({ id: "fontSize", label: "Text size", value: settings.fontSize.ToStr() })
     rows.Push({ id: "speed", label: "Autoscroll speed", value: settings.speed.ToStr() })
     return rows
+end function
+
+' Where "Chords to keep" leads: to picking them, or to getting Pro, which that needs
+function CustomizeRoute(pro as boolean) as object
+    if pro then return { screen: "SimplifyScreen", args: {} }
+    return { screen: "AccountScreen", args: {} }
+end function
+
+' The changes made to what the simplify level does, for CustomProfile
+function Customization(settings as object) as object
+    return { added: settings.simplifyAdded, removed: settings.simplifyRemoved, bass: settings.simplifyBass, repeats: settings.simplifyRepeats }
+end function
+
+' How to simplify chords as settings say, a profile for LayoutTask, or invalid to leave them as written. Changes to a level need Pro.
+function SimplifyProfile(settings as object, pro as boolean) as object
+    if pro and IsCustomized(Customization(settings)) then return CustomProfile(settings.simplify, Customization(settings))
+    if settings.simplify >= OriginalLevel() then return invalid
+    return ProfileForLevel(settings.simplify)
 end function
 
 ' Changes the setting of a row by a step of -1 or 1; false if id isn't a setting's, or it's at its limit
@@ -112,8 +148,9 @@ function StepSetting(settings as object, id as string, stepBy as integer, pro as
     return true
 end function
 
-' How fast autoscroll moves at a speed from 1 to 9, in 1080p pixels a second: the Android TV app's curve (AutoscrollSpeed.kt), whose middle is 5
-function AutoscrollPixelsPerSecond(speed as integer) as float
+' How fast autoscroll moves at a speed from 0, stopped, to 10, in 1080p pixels a second: the Android TV app's curve (AutoscrollSpeed.kt), whose middle is 5
+function AutoscrollPixelsPerSecond(speed as float) as float
+    if speed <= 0 then return 0
     exponent = Log(73 / 14) / Log(2)
     delayMs = 1 + 73 * ((1 - speed / 10) ^ exponent)
     return 1000 / delayMs * 2 / 2.75

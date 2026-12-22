@@ -89,6 +89,8 @@ Try it on a Roku first:
 1. On the Roku's home screen, press Home 3 times, Up twice, then Right, Left, Right, Left, Right. Turn on the installer and choose a password.
 2. Open the address it shows in a browser, sign in as `rokudev`, and upload the zip.
 3. Check what the simulator can't: how fast it starts (Roku allows 15 seconds) and scrolls, voice in the keyboards, dialogs and where the highlight goes when they close, pressing buttons quickly (in the simulator, presses can get lost while a screen is closing), a long tab on an older Roku, and the Roku screensaver during a long autoscroll (Roku doesn't let apps turn it off).
+4. Check **casting** with a phone on the same Wi-Fi that has Pro and the full build: the Roku should be in the Cast picker, and picking it should open the app and the tab. Roku documents DIAL and `dial_title`, but none of this has been tried: whether a sideloaded app is found, what a launch does to an app that's open, and whether the Wi-Fi lets the phone reach port 8791. Opening the app by hand first leaves DIAL out of the last part.
+5. Check the **tuner** with a remote that has a microphone: that it hears a string held close, how fast it answers (finding a pitch is slow work for an old Roku), and what Roku shows meanwhile.
 
 Once, before the first release:
 

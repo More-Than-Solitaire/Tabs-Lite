@@ -42,12 +42,29 @@ export function fakeFirebase() {
   function commit(uid, writes) {
     if (!isPro(uid)) return failure(403, 'Missing or insufficient permissions.', 'PERMISSION_DENIED');
     for (const { update, currentDocument } of writes) {
+      if (!update) continue;
       const now = documents.get(update.name.slice(DOCUMENTS.length));
       if (currentDocument?.exists === false && now) return failure(409, 'exists', 'ALREADY_EXISTS');
       if (currentDocument?.exists === true && !now) return failure(404, 'missing', 'NOT_FOUND');
       if (currentDocument?.updateTime && currentDocument.updateTime !== now?.updateTime) return failure(400, 'changed', 'FAILED_PRECONDITION');
     }
-    for (const { update, updateMask } of writes) {
+    for (const { update, updateMask, transform, delete: deleted } of writes) {
+      if (deleted) {
+        documents.delete(deleted.slice(DOCUMENTS.length));
+        continue;
+      }
+      if (transform) {
+        const path = transform.document.slice(DOCUMENTS.length);
+        const fields = { ...documents.get(path).fields };
+        for (const { fieldPath, appendMissingElements: add, removeAllFromArray: remove } of transform.fieldTransforms) {
+          const text = (values) => (values ?? []).map((v) => v.stringValue);
+          const before = text(fields[fieldPath]?.arrayValue?.values);
+          const after = add ? [...before, ...text(add.values)] : before.filter((v) => !text(remove?.values).includes(v));
+          if (add || remove) fields[fieldPath] = { arrayValue: { values: after.map((stringValue) => ({ stringValue })) } };
+        }
+        write(path, fields);
+        continue;
+      }
       const path = update.name.slice(DOCUMENTS.length);
       const fields = updateMask ? { ...documents.get(path)?.fields } : {};
       for (const name of updateMask?.fieldPaths ?? Object.keys(update.fields)) {
@@ -78,9 +95,15 @@ export function fakeFirebase() {
     write,
     /** A new playlist document ID */
     newId: () => randomBytes(16).toString('hex'),
+    /** The paths of the documents below `path` */
+    below: (path) => [...documents.keys()].filter((p) => p.startsWith(`${path}/`)),
+    /** The ID of the playlist titled `title` */
+    idOf: (title) => [...documents].find(([path, d]) => path.startsWith('playlists/') && d.fields.title?.stringValue === title)[0].split('/')[1],
+    /** The fields of the document at `path`, or undefined */
+    fields: (path) => documents.get(path)?.fields,
     /** The entries of the playlist titled `title`, as "tab ID+transposition", or null if there's none */
     playlist(title) {
-      const found = [...documents].find(([path, d]) => path.startsWith('playlists/') && d.fields.title.stringValue === title && !d.fields.deleted.booleanValue);
+      const found = [...documents].find(([path, d]) => path.startsWith('playlists/') && d.fields.title?.stringValue === title && !d.fields.deleted.booleanValue);
       return found ? (found[1].fields.entries.arrayValue.values ?? []).map(({ mapValue: { fields: f } }) => `${f.tabId.stringValue}+${f.transpose.integerValue}`) : null;
     },
     /** The answer to a request below /firebase, as {status, body} */
@@ -100,6 +123,18 @@ export function fakeFirebase() {
       if (pathname === '/firestore:runQuery') {
         const mine = [...documents].filter(([p, d]) => p.startsWith('playlists/') && d.fields.ownerUid?.stringValue === uid && d.fields.deleted?.booleanValue === false);
         return { status: 200, body: [...mine.map(([p, d]) => ({ document: { name: DOCUMENTS + p, ...d } })), { readTime: 'now' }] };
+      }
+      const parent = /^\/firestore\/(.+):runQuery$/.exec(pathname)?.[1];
+      if (parent) {
+        // the app only compares dates here, which compare as text
+        const { from, where } = JSON.parse(body).structuredQuery;
+        const { field, value } = where.fieldFilter;
+        const wanted = Object.values(value)[0];
+        const found = [...documents].filter(([p, d]) => {
+          const has = d.fields[field.fieldPath] && Object.values(d.fields[field.fieldPath])[0];
+          return p.startsWith(`${parent}/${from[0].collectionId}/`) && (where.fieldFilter.op === 'EQUAL' ? has === wanted : has > wanted);
+        });
+        return { status: 200, body: [...found.map(([p, d]) => ({ document: { name: DOCUMENTS + p, ...d } })), { readTime: 'now' }] };
       }
       const name = pathname.slice('/firestore/'.length);
       if (!mayRead(uid, name)) return failure(403, 'PERMISSION_DENIED');

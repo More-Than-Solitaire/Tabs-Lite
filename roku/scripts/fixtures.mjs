@@ -70,10 +70,11 @@ export function answer(url) {
     return { status: 200, body: { songs: SONGS.filter((s) => [...query].every((letter) => s.song_name.toLowerCase().includes(letter)) && s.artist_name.includes(artist)), hasMore: false, fuzzy: false } };
   }
   if (pathname === '/tabs') {
-    const id = searchParams.get('ids').split(',')[0];
-    const found = SONGS.find((s) => s.versions.some((v) => v.id === id));
-    const tab = found && { ...found.versions.find((v) => v.id === id), song_id: found.song_id, song_name: found.song_name, artist_name: found.artist_name, capo: 2, tuning: 'E A D G B E', tonality_name: 'G', content: AMAZING_GRACE };
-    return { status: 200, body: { tabs: tab ? [tab] : [] } };
+    const tabs = searchParams.get('ids').split(',').flatMap((id) => {
+      const found = SONGS.find((s) => s.versions.some((v) => v.id === id));
+      return found ? [{ ...found.versions.find((v) => v.id === id), song_id: found.song_id, song_name: found.song_name, artist_name: found.artist_name, capo: 2, tuning: 'E A D G B E', tonality_name: 'G', content: AMAZING_GRACE }] : [];
+    });
+    return { status: 200, body: { tabs } };
   }
   if (pathname.startsWith('/chords/')) {
     const names = searchParams.get('names').split(',');

@@ -65,7 +65,8 @@ sub ShowActions()
         if m.index < entries.Count() - 1 then m.actions.Push("Move down")
         m.actions.Push("Remove from playlist")
     end if
-    m.actions.Append(["Rename playlist", "Delete playlist", "Cancel"])
+    if HasAccounts() then m.actions.Push("Share playlist")
+    m.actions.Append(["Rename playlist", "Change description", "Delete playlist", "Cancel"])
     ShowMessage(ShownPlaylist().title, message, m.actions, "OnAction")
 end sub
 
@@ -74,6 +75,14 @@ sub OnAction()
     action = m.actions[DialogButton()]
     if action = "Rename playlist"
         AskForText("Rename playlist", [], "generic", ShownPlaylist().title, "Rename", "OnRename")
+    else if action = "Change description"
+        AskForText("Description", [], "generic", ShownPlaylist().description, "Save", "OnDescribe")
+    else if action = "Share playlist"
+        if m.account.state.pro
+            m.top.navigate = { screen: "ShareScreen", args: { playlistId: m.top.args.playlistId, title: ShownPlaylist().title } }
+        else
+            ShowMessage("Share playlist", ["Sharing playlists needs Tabs Lite Pro. You can get it under Account on the first screen."], ["OK"])
+        end if
     else if action = "Delete playlist"
         ShowMessage("Delete playlist?", ["This deletes """ + ShownPlaylist().title + """ for good."], ["Delete", "Cancel"], "OnDelete")
     else if action = "Remove from playlist"
@@ -107,6 +116,12 @@ end sub
 sub OnRename()
     title = DialogText().Trim()
     if DialogButton() = 0 and title <> "" then SaveChange({ op: "rename", title: title })
+end sub
+
+' Changes the description
+sub OnDescribe()
+    description = DialogText().Trim()
+    if DialogButton() = 0 then SaveChange({ op: "describe", description: description })
 end sub
 
 ' Deletes the playlist

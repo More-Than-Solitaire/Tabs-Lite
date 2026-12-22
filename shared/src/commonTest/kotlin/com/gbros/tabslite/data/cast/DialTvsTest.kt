@@ -100,6 +100,13 @@ class DialTvsTest {
     }
 
     @Test
+    fun knowsARokuByItsMaker() {
+        assertTrue(DialTvs.isRoku("<device><friendlyName>Den</friendlyName><manufacturer> Roku </manufacturer></device>"))
+        assertTrue(!DialTvs.isRoku("<device><friendlyName>My Roku</friendlyName><manufacturer>Amazon</manufacturer></device>"))
+        assertTrue(!DialTvs.isRoku("<device/>"))
+    }
+
+    @Test
     fun leavesOutATvWithoutTheApp() = runTest {
         appStatus = HttpStatusCode.NotFound
         val tvs = tvs()

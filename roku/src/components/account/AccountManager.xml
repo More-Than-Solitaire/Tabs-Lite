@@ -15,7 +15,7 @@ Without Pro, favorites and playlists are kept on this Roku; with it, in the acco
         <function name="Start" />
         <!-- Asks to use the email address of the Roku account: "signin" or "signup". Answers "email". -->
         <function name="AskForEmail" />
-        <!-- Passes {action, ...} to AccountWorker: signIn, signUp and resetPassword, rate, myRating, tab or deleteAccount. Answers with that action. -->
+        <!-- Passes {action, ...} to AccountWorker: signIn, signUp and resetPassword, rate, myRating, tab or deleteAccount, or those of Sharing.brs. Answers with that action. -->
         <function name="Ask" />
         <!-- Signs out; what's in the account stays there -->
         <function name="SignOut" />

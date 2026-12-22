@@ -15,3 +15,5 @@ splash_min_time=0
 ui_resolutions=fhd
 rsg_version=1.3
 supports_input_launch=1
+# The name phones find and open the app by (DialTvs.APP_NAME in the phone app)
+dial_title=TabsLite

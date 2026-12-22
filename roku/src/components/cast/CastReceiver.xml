@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The TV's end of casting from the phone app, as its CastReceiver.kt: takes the phone's commands and tells it what the TV
+shows, which the phone follows. MainScene puts the only one in m.global.cast. -->
+<component name="CastReceiver" extends="Group">
+    <interface>
+        <!-- Each thing the phone asks for, as from ReadCastCommand -->
+        <field id="command" type="assocarray" alwaysNotify="true" />
+        <!-- The last OpenTab, whose settings the tab's screen hasn't applied yet; empty if there's none. That screen may open after the command arrived. -->
+        <field id="pendingOpen" type="assocarray" />
+        <!-- Whether a phone is casting: connected, and it hasn't said stop -->
+        <field id="casting" type="boolean" value="false" alwaysNotify="true" />
+        <!-- Starts taking phones -->
+        <function name="Start" />
+        <!-- Says what the TV shows: the fields of EmptyCastState -->
+        <function name="Publish" />
+        <!-- Says the TV shows no tab any more -->
+        <function name="ShowNothing" />
+        <!-- Asks the phone for the content of the tab with that ID -->
+        <function name="AskForContent" />
+    </interface>
+    <children>
+        <CastServer id="server" />
+        <Timer id="wait" duration="0.1" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/lib/Api.brs" />
+    <script type="text/brightscript" uri="pkg:/source/lib/Cast.brs" />
+    <script type="text/brightscript" uri="CastReceiver.brs" />
+</component>

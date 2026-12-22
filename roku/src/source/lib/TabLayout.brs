@@ -1,11 +1,12 @@
 ' Lays out parsed tab content (TabText.brs) in rows of a fixed-width font. Positions are in characters from 0.
 
 ' The rows of blocks on a screen `columns` characters wide, as an array of {text, above, inline, gap}: above has the chords
-' over the text and inline those in it, each {column, chord}; gap is whether there's space above the row.
-function LayoutTab(blocks as object, columns as integer) as object
+' over the text and inline those in it, each {column, chord}; gap is whether there's space above the row. Adds the index of each block's first row to blockRows.
+function LayoutTab(blocks as object, columns as integer, blockRows = [] as object) as object
     rows = []
     for each block in blocks
         first = rows.Count()
+        blockRows.Push(first)
         if block.tabbed and block.lines.Count() > 1
             LayoutAlignedLines(rows, block.lines, columns)
         else
