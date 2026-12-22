@@ -34,9 +34,8 @@ data class CastScrollSync(
 private const val FOLLOW_TIME_CONSTANT_MS = 80f
 
 /**
- * Scrolls [scrollState] along with the TV, and moves the TV to wherever the user scrolls it, or while [phoneLeads]
- * (Smart Scroll following chords on the phone) only the latter. Content blocks start at the item [firstBlockItemIndex];
- * [coveredIndex] is the pinned chords' item, which covers the top of the tab once stuck.
+ * Scrolls [scrollState] along with the TV, and the TV to wherever the user scrolls it; while [phoneLeads], only the latter.
+ * Content blocks start at item [firstBlockItemIndex]; [coveredIndex] is the pinned chords' item, which covers the tab's top once stuck.
  */
 @Composable
 internal fun CastScrollSyncEffects(sync: CastScrollSync, scrollState: LazyListState, firstBlockItemIndex: Int, coveredIndex: Int?, phoneLeads: Boolean = false) {

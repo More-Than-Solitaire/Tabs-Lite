@@ -31,11 +31,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 
 /**
- * An in-memory stand-in for the internet: the songs, tabs and chord fingerings that "exist online".
- * Put content online with [addTab] and [addChord], and make the network misbehave with [failure].
- *
- * It behaves like the real servers rather than recording calls: tests check what the user sees, not
- * what was requested.
+ * An in-memory stand-in for the internet: put songs, tabs and chords online with [addTab] and [addChord], and break the network with [failure].
+ * It behaves like the real servers rather than recording calls: tests check what the user sees, not what was requested.
  */
 class FakeTabsBackend : TabsBackend {
 

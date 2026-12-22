@@ -3427,17 +3427,6 @@
         }
       }
     },
-    "generic_action_continue": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continue"
-          }
-        }
-      }
-    },
     "generic_action_copy": {
       "extractionState": "manual",
       "localizations": {
@@ -4731,17 +4720,6 @@
         }
       }
     },
-    "label_song_genre": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Song Genre"
-          }
-        }
-      }
-    },
     "label_song_genre_not_set": {
       "comment": "The genre field when adding a new song, while no genre is chosen",
       "extractionState": "manual",
@@ -5821,30 +5799,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "You're not connected to the internet."
-          }
-        }
-      }
-    },
-    "message_search_suggestion_no_internet": {
-      "comment": "Informational message displayed when additional search suggestions can't be fetched because we're not connected to the internet.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You're not connected to the internet."
-          }
-        }
-      }
-    },
-    "message_search_suggestion_unexpected_error": {
-      "comment": "Error message displayed when additional search suggestions can't be loaded because of an unknown/unexpected issue.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unexpected error fetching more search suggestions."
           }
         }
       }

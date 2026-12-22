@@ -16,9 +16,8 @@ private const val LINES_PER_PRESS = 3f
 private val PLAY_KEYS = setOf(Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause)
 
 /**
- * Handles a TV remote key on the tab screen, true if consumed: Up/Down scroll lines (or at [atTop]/[atEnd] go to the
- * buttons), Left goes to Back and Right to the buttons at the other end of the top bar, Page Up/Down and Channel
- * Up/Down scroll a page, Select and Play toggle autoscroll; only Play while [onControl].
+ * Handles a TV remote key on the tab screen (scrolling, autoscroll and going to the buttons), and returns whether it was consumed.
+ * Up at [atTop] and Down at [atEnd] go to the buttons; while [onControl], only Play is handled.
  */
 internal fun handleTvRemoteKeyEvent(
     event: KeyEvent,

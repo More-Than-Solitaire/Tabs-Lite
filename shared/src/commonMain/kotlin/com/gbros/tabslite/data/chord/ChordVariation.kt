@@ -5,7 +5,7 @@ import androidx.room.Entity
 import kotlin.math.max
 import kotlin.math.min
 
-/** [tuning] is a [ChordTuning.notes]. */
+/** One way to play a chord on a fretted instrument, as stored; [tuning] is a [ChordTuning.notes] */
 @Entity(
     tableName = "chord_variation",
     primaryKeys = ["id", "instrument", "tuning"],

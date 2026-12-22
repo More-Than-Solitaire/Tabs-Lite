@@ -31,9 +31,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * A fretboard diagram of [variation] over its [ChordVariation.fretRange]: notes and bars, fret numbers, open and muted
- * markers above the strings, and optionally finger numbers and the tuning's notes below the strings. Screen readers
- * get what to do on each string.
+ * A fretboard diagram of [variation] over its [ChordVariation.fretRange], optionally with finger numbers and the tuning's notes.
+ * Screen readers get what to do on each string.
  */
 @Composable
 fun ChordDiagram(

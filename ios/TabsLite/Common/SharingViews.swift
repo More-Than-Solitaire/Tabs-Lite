@@ -147,7 +147,7 @@ extension View {
 
 // MARK: - Inviting people
 
-/// Making an invite link (Pro), and the link once it's made (`InviteSection` in `TabShareDialog.kt`). Rows of a
+/// Making an invite link (Pro), and the link once it's made (`InviteSection.kt`). Rows of a
 /// `Form` section.
 struct InviteSection: View {
     let isPro: Bool

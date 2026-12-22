@@ -569,10 +569,6 @@ interface DataAccess {
     @Query("DELETE FROM sync_state WHERE sync_id = :syncId")
     suspend fun deleteSyncState(syncId: String)
 
-    /** The sync state of [syncId], or null if there's none */
-    @Query("SELECT * FROM sync_state WHERE sync_id = :syncId")
-    suspend fun getSyncState(syncId: String): SyncState?
-
     /** Deletes every sync state */
     @Query("DELETE FROM sync_state")
     suspend fun clearSyncStates()

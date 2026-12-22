@@ -73,7 +73,6 @@ import com.gbros.tabslite.ui.common.labelResId
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.AppLinks
 import com.gbros.tabslite.utilities.tvFieldKeys
-import com.gbros.tabslite.ui.common.BetaBadge
 import com.gbros.tabslite.utilities.hasMicrophone
 import com.gbros.tabslite.utilities.openWebPage
 import kotlin.math.roundToInt
@@ -239,9 +238,8 @@ private fun ThemeSelection.labelResId(): Int = when (this) {
 }
 
 /**
- * Smart Scroll: autoscroll follows the chords being played instead of a set speed. A beta that needs
- * an account, so it's locked with a sign-in button while [signedIn] is false. The autoscroll button
- * on the tab screen switches it too.
+ * Smart Scroll: autoscroll follows the chords being played. A beta that needs an account, so it's locked with a sign-in button
+ * while [signedIn] is false.
  */
 @Composable
 private fun SmartScrollSetting(
