@@ -3329,7 +3329,6 @@ article:not([data-tablet]) .chord-rail .piano {
   .site-footer a,
   .create-song-link a,
   .home-contribute a,
-  .settings fieldset > a,
   .settings fieldset p a,
   .library-banner p a,
   .tab-note a,
@@ -3342,6 +3341,10 @@ article:not([data-tablet]) .chord-rail .piano {
   /* links that wrap onto more lines, each clear of the ones above and below */
   .about-links {
     line-height: 2.75;
+  }
+
+  .settings fieldset > a {
+    padding-block: 0.75rem;
   }
 
   label.check,
