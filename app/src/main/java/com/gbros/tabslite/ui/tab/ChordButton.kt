@@ -64,8 +64,7 @@ fun ChordButton(
 }
 
 /**
- * [ChordButton] for a [name] already laid out with [chordNameStyle], which looks and behaves the same; a tab has many,
- * and sharing each name's layout keeps them cheap to show (a [BasicText] each made the TV miss frames as it scrolled).
+ * [ChordButton] for a [name] already laid out with [chordNameStyle]: a tab has many, and a [BasicText] each made the TV miss frames.
  * With [onLongClick] (while following chords), a tap follows from the chord and a long press opens its chart.
  */
 @Composable

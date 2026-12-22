@@ -148,5 +148,3 @@ val md_theme_dark_surfaceContainerHigh = Color(0xFF2D2924)
 /** The dark color scheme's `surfaceContainerHighest` */
 val md_theme_dark_surfaceContainerHighest = Color(0xFF38342E)
 
-/** The theme's seed color, not used in code; the same as the dark scheme's `primary` */
-val seed = Color(0xFFF8BD2A)

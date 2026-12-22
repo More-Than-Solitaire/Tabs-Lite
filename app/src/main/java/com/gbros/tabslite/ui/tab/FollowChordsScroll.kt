@@ -68,10 +68,8 @@ class FollowedChordPosition {
 }
 
 /**
- * While [following], scrolls so [currentChord] stays on a reading line near the top; when following starts or the
- * user stops scrolling by hand, calls [onFollowPositionSet] with the index in [sequence] of the chord on that line,
- * and calls [onLastVisibleChanged] with the last chord wholly on screen (null if none) whenever it changes. It scrolls
- * by each of [scrolls] (pixels, from a page turner or a cast remote), then follows from there as from a scroll by hand.
+ * While [following], keeps [currentChord] on a reading line near the top, and scrolls by each of [scrolls] (pixels). [onFollowPositionSet]
+ * gets the index of the chord a scroll by hand leaves on that line, and [onLastVisibleChanged] the last one wholly on screen.
  */
 @Composable
 fun FollowChordsScroll(
@@ -155,8 +153,7 @@ fun FollowChordsScroll(
                     // let a fling finish, then give the player a moment
                     snapshotFlow { scrollState.isScrollInProgress }.first { !it }
                     delay(MANUAL_SCROLL_SETTLE_MS)
-                    // follow from the line they left on the reading line, even with the chord being played still in view,
-                    // or the tab scrolls back to where they were (ANDROID-7G); a nudge that didn't change the line changes nothing
+                    // even with the chord being played still in view, or the tab scrolls back to where they were (ANDROID-7G);
                     // simplifying the chords meanwhile can leave fewer of them, so neither index may be there any more
                     val start = readingChordAtStart?.let { currentSequence.events.getOrNull(it)?.line }
                     chordAtReadingLine()?.let { index ->

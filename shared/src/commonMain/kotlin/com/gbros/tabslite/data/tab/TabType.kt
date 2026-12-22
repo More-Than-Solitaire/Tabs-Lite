@@ -1,10 +1,8 @@
 package com.gbros.tabslite.data.tab
 
 /**
- * A tab's kind, from its form ([form]) and the instrument it's written for ([instrument]). Other
- * kinds (Guitar Pro, Power Tab, video lessons) need a player the app doesn't have, so they're
- * never searched for or listed. The names are what tabslite.com's search takes in `kinds`, and
- * [serverName] the combined name UG's tabs (and those written before the `instrument` field) use.
+ * A tab's kind, from its [form] and [instrument]; kinds that need a player the app doesn't have (Guitar Pro, video lessons) are left out.
+ * The names are what tabslite.com's search takes in `kinds`; [serverName] is the combined name UG's and older tabs use.
  */
 enum class TabType(val serverName: String, val form: String, val instrument: String?) {
     Chords("Chords", form = FORM_CHORDS, instrument = null),
@@ -19,10 +17,8 @@ enum class TabType(val serverName: String, val form: String, val instrument: Str
         val DEFAULT_SEARCH_TYPES: Set<TabType> = setOf(Chords)
 
         /**
-         * The kind of a tab whose `type` is [type] and `instrument` is [instrument] (null or blank
-         * for guitar). [type] may also be an old combined name like "Ukulele Chords". A form on an
-         * instrument with no kind of its own (piano chords) counts as that form; null if the app
-         * can't show it.
+         * The kind of a tab whose `type` is [type] (or an old combined name like "Ukulele Chords") and `instrument` is [instrument] (null or blank
+         * for guitar). An instrument with no kind of its own (piano) counts as the form's; null if the app can't show it.
          */
         fun of(type: String, instrument: String? = null): TabType? {
             val trimmed = type.trim()

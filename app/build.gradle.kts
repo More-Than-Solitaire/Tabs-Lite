@@ -14,10 +14,8 @@ kotlin {
     }
 }
 
-// Release signing comes from the environment (set by .github/workflows/release.yml, or by hand
-// locally). Without it, the full release build falls back to the debug key so PR/local builds need
-// no secrets, and the foss release build is left unsigned, so F-Droid (which builds it without
-// these variables and signs it itself) never gets a debug-signed APK. See the flavors below.
+// Release signing comes from the environment (set by .github/workflows/release.yml). Without it, full falls back to the debug key,
+// and foss stays unsigned, so F-Droid (which signs it itself) never gets a debug-signed APK.
 val releaseKeystorePath: String? = providers.environmentVariable("TABSLITE_KEYSTORE_FILE").orNull
 // Sentry uploads (mapping files, source context) only run when credentials are available:
 // SENTRY_AUTH_TOKEN in CI, or a developer-local (gitignored) sentry.properties.
@@ -55,12 +53,8 @@ android {
         versionName = "5.0.6"
     }
 
-    // Two editions with the same application ID (see Edition in :shared). `full` is the Google
-    // Play build, with Firebase, accounts, Tabs Lite Pro and Sentry; `foss` (F-Droid, GitHub
-    // Releases) has none of them and reads public data through https://tabslite.com/api.
-    // `amazon` is the full edition for Fire TV (Amazon Appstore), without what needs Google Play.
-    // A second dimension (store) would rename the foss tasks, which F-Droid's recipe and CI use.
-    // Each flavor's source set has its own platform/EditionServices.kt.
+    // The editions, with one application ID (see Edition in :shared, and CLAUDE.md for each flavor); each has its own platform/EditionServices.kt.
+    // `amazon` is a flavor, not a second dimension (store), as that would rename the foss tasks F-Droid's recipe and CI use.
     flavorDimensions += "edition"
     productFlavors {
         create("full") {
@@ -92,8 +86,8 @@ android {
 
     buildTypes {
         debug {
-            // keep debug data separate in Sentry so it doesn't skew usage statistics (the full
-            // flavor's manifest reads it)
+            // keep debug data separate in Sentry so it doesn't skew usage statistics (app/src/firebase's
+            // manifest reads it)
             manifestPlaceholders["sentryEnvironment"] = "debug"
         }
         release {

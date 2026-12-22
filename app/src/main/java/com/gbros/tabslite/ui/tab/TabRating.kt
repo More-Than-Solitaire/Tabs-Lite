@@ -16,7 +16,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
-import com.gbros.tabslite.ui.common.RatingPicker
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /** Stars to give the tab your own rating, or if not [canRate] a button to sign in; the stars wrap below the label if needed. */

@@ -17,7 +17,7 @@ class EntitlementTest {
             mapOf("active" to true, "expiresAt" to expiresAt, "tier" to "plus", "sources" to mapOf("google_play" to mapOf("active" to true))),
         )
 
-        assertTrue(entitlement.isCurrent)
+        assertTrue(entitlement.grantsProAt(Clock.System.now()))
         assertEquals(expiresAt, entitlement.expiresAt?.toEpochMilliseconds())
         assertTrue(entitlement.hasPlaySubscription)
         assertFalse(entitlement.hasNoEndDate)
@@ -35,10 +35,10 @@ class EntitlementTest {
 
     @Test
     fun aLapsedOrIncompleteEntitlementIsntCurrent() {
-        assertFalse(AccountRepository.Entitlement.fromDocument(mapOf("active" to true, "expiresAt" to Clock.System.now().toEpochMilliseconds() - 1)).isCurrent)
-        assertFalse(AccountRepository.Entitlement.fromDocument(mapOf("active" to false, "expiresAt" to Clock.System.now().toEpochMilliseconds() + 60_000)).isCurrent)
+        assertFalse(AccountRepository.Entitlement.fromDocument(mapOf("active" to true, "expiresAt" to Clock.System.now().toEpochMilliseconds() - 1)).grantsProAt(Clock.System.now()))
+        assertFalse(AccountRepository.Entitlement.fromDocument(mapOf("active" to false, "expiresAt" to Clock.System.now().toEpochMilliseconds() + 60_000)).grantsProAt(Clock.System.now()))
         val empty = AccountRepository.Entitlement.fromDocument(emptyMap())
-        assertFalse(empty.isCurrent)
+        assertFalse(empty.grantsProAt(Clock.System.now()))
         assertNull(empty.expiresAt)
     }
 }
