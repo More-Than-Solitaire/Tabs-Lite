@@ -11,7 +11,6 @@ struct SongListScreen: View {
     let list: HomeList
     let viewModel: any HomeViewModeling
     @Environment(Router.self) private var router
-    @Environment(\.openURL) private var openURL
     @State private var editMode: EditMode = .inactive
     @State private var addingToPlaylist = false
     @State private var importingTab = false
@@ -52,8 +51,8 @@ struct SongListScreen: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 CreateTabMenu(
-                    onCreate: { router.push(.createTab(importUri: nil), orOpen: state.createTabOnWebUrl, with: openURL) },
-                    onImport: state.showImportTab ? { importingTab = true } : nil
+                    onCreate: { router.push(.createTab(importUri: nil)) },
+                    onImport: { importingTab = true }
                 )
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -216,7 +215,6 @@ struct PlaylistsScreen: View {
 struct SettingsScreen: View {
     let viewModel: any HomeViewModeling
     @Environment(Router.self) private var router
-    @Environment(\.openURL) private var openURL
     @State private var exporting = false
     @State private var importing = false
     /// What the file importer is picking a file for (one importer: SwiftUI shows only one per view). Kept apart
@@ -230,14 +228,12 @@ struct SettingsScreen: View {
 
     var body: some View {
         Form {
-            if state.showAccount {
-                Section {
-                    NavigationLink(value: Route.account) {
-                        HStack {
-                            Label(L.s("plus_title"), systemImage: "person.crop.circle")
-                            Spacer()
-                            if state.isPlus { ProBadge(isPlus: true) }
-                        }
+            Section {
+                NavigationLink(value: Route.account) {
+                    HStack {
+                        Label(L.s(state.proAvailable ? "plus_title" : "ios_account_title"), systemImage: "person.crop.circle")
+                        Spacer()
+                        if state.isPlus { ProBadge(isPlus: true) }
                     }
                 }
             }
@@ -253,19 +249,17 @@ struct SettingsScreen: View {
 
             Section(L.s("action_create_tab")) {
                 Button {
-                    router.push(.createTab(importUri: nil), orOpen: state.createTabOnWebUrl, with: openURL)
+                    router.push(.createTab(importUri: nil))
                 } label: {
                     Label(L.s("menu_action_create_tab"), systemImage: "square.and.pencil")
                 }
-                if state.showImportTab {
-                    Button { importKind = .tab; importing = true } label: {
-                        Label {
-                            VStack(alignment: .leading) {
-                                Text(L.s("menu_action_import_tab"))
-                                Text(L.s("menu_description_import_tab")).font(.caption).foregroundStyle(.secondary)
-                            }
-                        } icon: { Image(systemName: "square.and.arrow.down") }
-                    }
+                Button { importKind = .tab; importing = true } label: {
+                    Label {
+                        VStack(alignment: .leading) {
+                            Text(L.s("menu_action_import_tab"))
+                            Text(L.s("menu_description_import_tab")).font(.caption).foregroundStyle(.secondary)
+                        }
+                    } icon: { Image(systemName: "square.and.arrow.down") }
                 }
             }
 
@@ -286,12 +280,7 @@ struct SettingsScreen: View {
 
             Section {
                 Button {
-                    // without accounts (or Sentry), feedback is an email to support
-                    if state.sendsFeedbackByEmail {
-                        if let url = SupportEmail.url(subject: "Tabs Lite feedback") { openURL(url) }
-                    } else {
-                        sendingFeedback = true
-                    }
+                    sendingFeedback = true
                 } label: {
                     Label(L.s("menu_action_send_feedback"), systemImage: "envelope")
                 }

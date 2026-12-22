@@ -114,10 +114,10 @@ final class Router {
     }
 
     func path(_ tab: AppTab) -> Binding<[Route]> {
-        // NavigationLinks append here rather than through `push`, so they're kept to this edition's screens too,
-        // and a tab they open on a wide window goes beside the list
+        // NavigationLinks append here rather than through `push`, so a tab they open on a wide window goes beside
+        // the list
         Binding(get: { self.paths[tab] ?? [] }, set: { newValue in
-            var routes = newValue.filter(Router.isInEdition)
+            var routes = newValue
             if let last = routes.last, self.opensBeside(last, in: tab) {
                 routes.removeLast()
                 self.details[tab] = last
@@ -135,45 +135,11 @@ final class Router {
     }
 
     func push(_ route: Route) {
-        // a screen this edition doesn't have isn't opened, even if a button for it slipped through
-        guard Router.isInEdition(route) else { return }
         if opensBeside(route, in: selectedTab) {
             details[selectedTab] = route
             return
         }
         current.append(route)
-    }
-
-    /// Push `route`, or open `webUrl` in its place when the state has one: the edition without accounts writes
-    /// and edits tabs on tabslite.com
-    @MainActor
-    func push(_ route: Route, orOpen webUrl: String?, with openURL: OpenURLAction) {
-        if let webUrl, let url = URL(string: webUrl) { openURL(url) } else { push(route) }
-    }
-
-    /// Whether this edition has accounts (`Edition.accountsAvailable`)
-    static var accountsAvailable: Bool {
-        #if FOSS
-        false
-        #else
-        true
-        #endif
-    }
-
-    /// Whether this edition has the screen `route` opens. The edition without accounts (`TabsLiteFoss`) has no
-    /// account or create screens: tabs are created on tabslite.com.
-    static func isInEdition(_ route: Route) -> Bool {
-        #if FOSS
-        switch route {
-        case .account, .createTab, .createTabContent: return false
-        // listed, so a new route has to be put on one side or the other
-        case .tab, .playlistEntry, .playlist, .sharedPlaylist, .search, .artistSongs, .songVersion, .advancedSettings,
-             .tuningPicker:
-            return true
-        }
-        #else
-        return true
-        #endif
     }
 
     func pop() {
@@ -241,20 +207,14 @@ final class Router {
 
     /// The route a link opens: the deep links Android registers, plus the launch routes CI uses
     static func route(for url: URL) -> Route? {
-        guard let route = linkRoute(for: url), isInEdition(route) else { return nil }
-        return route
-    }
-
-    private static func linkRoute(for url: URL) -> Route? {
         let parts = url.pathComponents.filter { $0 != "/" }
         let host = url.host?.lowercased() ?? ""
         // https://tabslite.com/tab/{id} -> ["tab", id]; tabslite://tab/{id} -> host "tab", [id]
         let segments = url.scheme == "tabslite" ? [host] + parts : parts
         guard url.scheme == "tabslite" || host == "tabslite.com" || host == "www.tabslite.com", let first = segments.first else { return nil }
         let arg = segments.count > 1 ? segments[1] : nil
-        // the secret of an invite to a private tab or playlist (SharingRules.inviteToJoin): an edition without
-        // accounts can't join, so the link opens as one without an invite
-        let invite = Router.accountsAvailable ? SharingRules.inviteSecret(in: url) : nil
+        // the secret of an invite to a private tab or playlist (SharingRules.inviteToJoin)
+        let invite = SharingRules.inviteSecret(in: url)
         switch (first, arg) {
         case ("tab", let id?): return .tab(tabId: TabLink.normalizeTabId(id), invite: invite)
         case ("playlist", let id?): return .sharedPlaylist(shareId: id, invite: invite)

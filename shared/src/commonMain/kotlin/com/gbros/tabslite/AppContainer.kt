@@ -110,6 +110,7 @@ open class AppContainer(
             functions = accountFunctions,
             purchases = purchases(appScope),
             accountsAvailable = edition.accountsAvailable,
+            proAvailable = edition.proAvailable,
         )
     }
 

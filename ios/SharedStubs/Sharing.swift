@@ -101,13 +101,16 @@ public struct JoinUiState: Hashable, Sendable {
     public var status: JoinStatus = .idle
     /// Kotlin's: whether the Join button works (signed in, with a name, and not joining or joined already)
     public var canJoin = false
-    public init(target: SharingRules.Target = .tab, isSignedIn: Bool = false, name: String = "", nameRevision: Int = 0, status: JoinStatus = .idle, canJoin: Bool = false) {
+    /// Kotlin's: whether to say that a Pro user shared this; an edition without Pro doesn't mention it
+    public var showSharedByPro = true
+    public init(target: SharingRules.Target = .tab, isSignedIn: Bool = false, name: String = "", nameRevision: Int = 0, status: JoinStatus = .idle, canJoin: Bool = false, showSharedByPro: Bool = true) {
         self.target = target
         self.isSignedIn = isSignedIn
         self.name = name
         self.nameRevision = nameRevision
         self.status = status
         self.canJoin = canJoin
+        self.showSharedByPro = showSharedByPro
     }
 }
 
@@ -133,9 +136,7 @@ public struct TabSharingUiState: Hashable, Sendable {
     public var hasLeft = false
     /// An error to show, cleared once shown
     public var message: UserMessage? = nil
-    /// Whether Pro features are shown at all; without Pro in this edition the Pro badge is hidden
+    /// Whether Pro features are shown at all; an edition without Pro can't invite people
     public var proAvailable = true
-    /// Kotlin's: whether inviting people is marked as a Pro feature
-    public var showProBadge = true
     public init() {}
 }

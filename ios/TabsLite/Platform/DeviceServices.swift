@@ -319,17 +319,6 @@ final class IosTabPdfWriter: NSObject, Shared.TabPdfWriter {
     }
 }
 
-/// Feedback as an email to support, for the edition without Sentry (`TabsLiteFoss`). Its screens send
-/// feedback by email themselves (`SupportEmail`), so this only opens Mail if something sends feedback anyway.
-final class EmailFeedbackSender: NSObject, Shared.FeedbackSender {
-    func send(feedback: Shared.UserFeedback, screenshot: (any Shared.Screenshot)?) -> Bool {
-        let message = feedback.message
-        guard let url = SupportEmail.url(subject: "Tabs Lite feedback", message: message) else { return false }
-        DispatchQueue.main.async { UIApplication.shared.open(url) }
-        return true
-    }
-}
-
 extension KotlinByteArray {
     var data: Data {
         var data = Data(count: Int(size))

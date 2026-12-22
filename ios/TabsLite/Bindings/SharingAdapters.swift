@@ -88,7 +88,8 @@ extension SharedStubs.JoinUiState {
             name: state.name,
             nameRevision: Int(state.nameRevision),
             status: SharedStubs.JoinStatus(state.status),
-            canJoin: state.canJoin
+            canJoin: state.canJoin,
+            showSharedByPro: state.showSharedByPro
         )
     }
 }
@@ -108,6 +109,5 @@ extension SharedStubs.TabSharingUiState {
         hasLeft = state.hasLeft
         message = state.message.map(SharedStubs.UserMessage.init)
         proAvailable = state.proAvailable
-        showProBadge = state.showProBadge
     }
 }

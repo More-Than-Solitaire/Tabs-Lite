@@ -290,11 +290,7 @@ extension SharedStubs.HomeUiState {
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
         selection = SharedStubs.SongSelectionUiState(state.selection)
         storageFull = state.storageFull
-        accountsAvailable = state.accountsAvailable
-        showAccount = state.showAccount
-        showImportTab = state.showImportTab
-        createTabOnWebUrl = state.createTabOnWebUrl
-        sendsFeedbackByEmail = state.sendsFeedbackByEmail
+        proAvailable = state.proAvailable
     }
 }
 
@@ -311,9 +307,7 @@ extension SharedStubs.SearchUiState {
             results: state.results.map(SharedStubs.SongSearchResult.init),
             selectedTypes: state.selectedTypes.map { Set($0.map { $0.sameCase(in: SharedStubs.TabType.self) }) },
             loadingState: SharedStubs.LoadingState(state.loadingState),
-            allResultsLoaded: state.allResultsLoaded,
-            accountsAvailable: state.accountsAvailable,
-            createTabOnWebUrl: state.createTabOnWebUrl
+            allResultsLoaded: state.allResultsLoaded
         )
     }
 }
@@ -449,14 +443,9 @@ extension SharedStubs.TabUiState {
         currentChord = state.currentChord.map(SharedStubs.ChordEvent.init)
         calibration = state.calibration.map(SharedStubs.ChordCalibrationUiState.init)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
-        accountsAvailable = state.accountsAvailable
         wantsMicrophone = state.wantsMicrophone
         showRating = state.showRating
-        showNote = state.showNote
         sharesPrivateTab = state.sharesPrivateTab
-        newVersionOnWebUrl = state.newVersionOnWebUrl
-        suggestFixOnWebUrl = state.suggestFixOnWebUrl
-        reportsProblemsByEmail = state.reportsProblemsByEmail
     }
 }
 
@@ -478,7 +467,6 @@ extension SharedStubs.PlaylistUiState {
         removingMembers = state.removingMembers
         selection = SharedStubs.SongSelectionUiState(state.selection)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
-        accountsAvailable = state.accountsAvailable
         canShare = state.canShare
     }
 }

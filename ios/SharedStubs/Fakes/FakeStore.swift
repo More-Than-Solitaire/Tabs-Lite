@@ -58,9 +58,11 @@ public final class FakeStore {
     public var tvTabId: String? = nil
     /// The tab screens in front, each a remote while casting
     var tabScreens: Set<ObjectIdentifier> = []
-    /// Whether the edition has accounts (`Edition.accountsAvailable`); the `TabsLiteFoss` target turns it off,
-    /// so its screens on the fakes look as they do on the shared code
-    public var accountsAvailable = true
+    /// Whether the edition has Pro (`Edition.proAvailable`); the `TabsLiteFree` target turns it off, so its screens
+    /// on the fakes look as they do on the shared code
+    public var proAvailable = true
+    /// Whether Pro works: the account has it, and so does the edition (`AccountRepository.isPlus`)
+    public var hasPro: Bool { isPlus && proAvailable }
     public var signedInEmail: String? = "you@example.com"
     public var sharedSyncIds: Set<String> = ["sync-campfire"]
     public var ratings: [String: Int] = [:]
@@ -273,5 +275,5 @@ public final class FakeStore {
     public var allTunings: [Tuning] { TuningPresets.all + customTunings }
 
     /// The tuner's tuning: a free one in place of the saved one when that needs Pro the account doesn't have
-    public var selectedTuning: Tuning { TuningPresets.current(savedId: settings.tuningId, customTunings: customTunings, isPlus: isPlus) }
+    public var selectedTuning: Tuning { TuningPresets.current(savedId: settings.tuningId, customTunings: customTunings, isPlus: hasPro) }
 }

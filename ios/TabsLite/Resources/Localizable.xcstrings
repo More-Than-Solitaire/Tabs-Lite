@@ -3813,6 +3813,42 @@
         }
       }
     },
+    "ios_account_delete_confirm_message_free": {
+      "comment": "Body of the dialog that confirms deleting the account, in the version of the app without Tabs Lite Pro",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This permanently deletes your account and the playlists synced to it. Favorites and playlists on this device are kept. If you have a Tabs Lite Pro subscription, it isn't cancelled automatically; cancel it where you bought it."
+          }
+        }
+      }
+    },
+    "ios_account_free_prompt": {
+      "comment": "Shown above the sign-in options to signed out users, in the version of the app without Tabs Lite Pro",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in with a free Tabs Lite account to rate tabs, keep notes, write your own tabs, use Smart Scroll and open what others share with you."
+          }
+        }
+      }
+    },
+    "ios_account_title": {
+      "comment": "Title of the account screen, and of its entry in the settings, in the version of the app without Tabs Lite Pro",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        }
+      }
+    },
     "ios_open_in_new_window": {
       "comment": "Long-press menu item on a song in a list, on an iPad: opens the tab in a window of its own",
       "extractionState": "manual",
@@ -3857,6 +3893,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tabs Lite Pro can't be bought from the App Store right now. Check your connection, then come back to this screen."
+          }
+        }
+      }
+    },
+    "ios_pro_unavailable": {
+      "comment": "Shown on the account screen to a Tabs Lite Pro subscriber, in the version of the app without Tabs Lite Pro",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your account has Tabs Lite Pro, but this version of the app doesn't include Pro features. Your playlists here stay on this device. Pro still works everywhere else you're signed in."
           }
         }
       }

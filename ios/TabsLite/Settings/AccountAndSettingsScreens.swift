@@ -17,19 +17,17 @@ struct AdvancedSettingsScreen: View {
                     ForEach(ThemeSelection.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 // chord following is a beta for signed-in users, so the picker is locked until sign-in
-                if state.showSmartScroll {
-                    Picker(selection: Binding(get: { state.autoscrollMode }, set: { viewModel.setAutoscrollMode(mode: $0) })) {
-                        ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
-                    } label: {
-                        VStack(alignment: .leading) {
-                            HStack { Text(L.s("autoscroll_mode_selection_title")); BetaBadge() }
-                            Text(L.s("smart_scroll_description")).font(.caption).foregroundStyle(.secondary)
-                        }
+                Picker(selection: Binding(get: { state.autoscrollMode }, set: { viewModel.setAutoscrollMode(mode: $0) })) {
+                    ForEach(AutoscrollMode.allCases, id: \.self) { Text($0.label).tag($0) }
+                } label: {
+                    VStack(alignment: .leading) {
+                        HStack { Text(L.s("autoscroll_mode_selection_title")); BetaBadge() }
+                        Text(L.s("smart_scroll_description")).font(.caption).foregroundStyle(.secondary)
                     }
-                    .disabled(!state.signedIn)
-                    if !state.signedIn {
-                        Button(L.s("smart_scroll_sign_in")) { router.push(.account) }
-                    }
+                }
+                .disabled(!state.signedIn)
+                if !state.signedIn {
+                    Button(L.s("smart_scroll_sign_in")) { router.push(.account) }
                 }
             }
 
@@ -121,7 +119,7 @@ struct AdvancedSettingsScreen: View {
 }
 
 /// The account and Tabs Lite Pro (`AccountScreen.kt`): signing in with Apple, Google or an email link, and
-/// buying Pro with StoreKit instead of Google Play
+/// buying Pro with StoreKit instead of Google Play. An edition without Pro only has the account.
 struct AccountScreen: View {
     let viewModel: any AccountViewModeling
     @Environment(\.openURL) private var openURL
@@ -133,11 +131,11 @@ struct AccountScreen: View {
 
     var body: some View {
         Form {
-            proSection
+            if state.proAvailable { proSection } else { freeSection }
             if state.isSignedIn { signedInSection } else { signInSection }
         }
         .readableWidth()
-        .navigationTitle(L.s("plus_title"))
+        .navigationTitle(L.s(state.proAvailable ? "plus_title" : "ios_account_title"))
         .navigationBarTitleDisplayMode(.inline)
         .disabled(state.isBusy)
         .overlay { if state.isBusy { ProgressView() } }
@@ -149,7 +147,17 @@ struct AccountScreen: View {
         .confirmationDialog(L.s("account_delete_confirm_title"), isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button(L.s("account_action_delete"), role: .destructive) { viewModel.deleteAccount() }
         } message: {
-            Text(L.s("account_delete_confirm_message"))
+            Text(L.s(state.proAvailable ? "account_delete_confirm_message" : "ios_account_delete_confirm_message_free"))
+        }
+    }
+
+    /// What the screen starts with in an edition without Pro: what an account is for, or for a Pro subscriber, that
+    /// Pro does nothing here. No price or link, which App Review would take for selling Pro outside the App Store.
+    @ViewBuilder private var freeSection: some View {
+        if state.hasUnavailablePro {
+            Section { Text(L.s("ios_pro_unavailable")).font(.subheadline) }
+        } else if !state.isSignedIn {
+            Section { Text(L.s("ios_account_free_prompt")).font(.subheadline) }
         }
     }
 

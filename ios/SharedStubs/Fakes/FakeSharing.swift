@@ -30,7 +30,7 @@ public final class FakeJoinViewModel: JoinViewModeling {
     }
 
     public var state: JoinUiState {
-        var state = JoinUiState(target: target, isSignedIn: store.isSignedIn, name: name, nameRevision: 1, status: status)
+        var state = JoinUiState(target: target, isSignedIn: store.isSignedIn, name: name, nameRevision: 1, status: status, showSharedByPro: store.proAvailable)
         state.fillDerivedValues()
         return state
     }
@@ -71,19 +71,18 @@ public final class FakeTabSharingViewModel: TabSharingViewModeling {
     public var state: TabSharingUiState {
         var state = TabSharingUiState()
         state.isAuthor = tab?.isWrittenBy(store.uid) == true
-        state.isPro = store.isPlus
+        state.isPro = store.hasPro
         state.readerCount = tab?.readers.count ?? 0
         state.inviteLink = inviteLink
         state.people = peopleLoaded ? store.tabAccess[tabId] ?? [] : nil
         state.hasLeft = hasLeft
         state.message = message
-        state.proAvailable = store.accountsAvailable
-        state.fillDerivedValues()
+        state.proAvailable = store.proAvailable
         return state
     }
 
     public func createInvite(onCreated: @escaping (_ link: String) -> Void) {
-        guard store.isPlus else {
+        guard store.hasPro else {
             message = UserMessage(.messageInviteProNeeded, isError: true)
             return
         }

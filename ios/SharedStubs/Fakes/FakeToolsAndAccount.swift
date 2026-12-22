@@ -32,8 +32,8 @@ public final class FakeTunerViewModel: TunerViewModeling {
         state.hapticsEnabled = store.settings.tunerHaptics
         state.useFlats = store.settings.useFlats
         state.notation = store.settings.chordNotation
-        state.isPlus = store.isPlus
-        state.proAvailable = store.accountsAvailable
+        state.isPlus = store.hasPro
+        state.proAvailable = store.proAvailable
         state.microphoneError = microphoneError
         state.fillDerivedValues()
         return state
@@ -68,9 +68,9 @@ public final class FakeTunerViewModel: TunerViewModeling {
     public func selectString(index: Int) { selectedString = index }
     public func playReferenceTone(stringIndex: Int?) {}
     /// The reference pitch, a Pro setting: 440 Hz without Pro
-    private var a4Hz: Double { store.isPlus ? store.settings.tunerA4Hz : Note.defaultA4Hz }
+    private var a4Hz: Double { store.hasPro ? store.settings.tunerA4Hz : Note.defaultA4Hz }
     public func setA4(hz: Double) {
-        guard store.isPlus else { return }
+        guard store.hasPro else { return }
         store.settings.tunerA4Hz = min(max(hz, 430), 450)
     }
     public func setHapticsEnabled(enabled: Bool) { store.settings.tunerHaptics = enabled }
@@ -95,8 +95,8 @@ public final class FakeTuningPickerViewModel: TuningPickerViewModeling {
         state.instrument = instrument
         state.useFlats = store.settings.useFlats
         state.notation = store.settings.chordNotation
-        state.isPlus = store.isPlus
-        state.proAvailable = store.accountsAvailable
+        state.isPlus = store.hasPro
+        state.proAvailable = store.proAvailable
         state.fillDerivedValues()
         return state
     }
@@ -104,11 +104,11 @@ public final class FakeTuningPickerViewModel: TuningPickerViewModeling {
     public func showInstrument(instrument: TunerInstrument) { self.instrument = instrument }
     public func showInstrumentList() { instrument = nil }
     public func selectTuning(tuning: Tuning) {
-        guard tuning.isAvailable(isPlus: store.isPlus) else { return }
+        guard tuning.isAvailable(isPlus: store.hasPro) else { return }
         store.settings.tuningId = tuning.id
     }
     public func saveCustomTuning(tuning: Tuning) {
-        guard store.isPlus else { return }
+        guard store.hasPro else { return }
         if let index = store.customTunings.firstIndex(where: { $0.id == tuning.id }) {
             store.customTunings[index] = tuning
         } else {
@@ -133,10 +133,10 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
         state.autoscrollMode = store.settings.autoscrollMode
         state.autoscrollButtonOpacity = store.settings.autoscrollButtonOpacity
         state.autoscrollHideSystemBars = store.settings.autoscrollHideSystemBars
-        state.pageTurnerMode = store.isPlus ? store.settings.pageTurnerMode : .off
-        state.isPlus = store.isPlus
+        state.pageTurnerMode = store.hasPro ? store.settings.pageTurnerMode : .off
+        state.isPlus = store.hasPro
         state.signedIn = store.isSignedIn
-        state.proAvailable = store.accountsAvailable
+        state.proAvailable = store.proAvailable
         state.chordNotation = store.settings.chordNotation
         state.fillDerivedValues()
         return state
@@ -146,7 +146,7 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
     public func setAutoscrollMode(mode: AutoscrollMode) { if store.isSignedIn { store.settings.autoscrollMode = mode } }
     public func setAutoscrollButtonOpacity(opacity: Double) { store.settings.autoscrollButtonOpacity = min(max(opacity, 0), 1) }
     public func setAutoscrollHideSystemBars(hide: Bool) { store.settings.autoscrollHideSystemBars = hide }
-    public func setPageTurnerMode(mode: PageTurnerMode) { if store.isPlus { store.settings.pageTurnerMode = mode } }
+    public func setPageTurnerMode(mode: PageTurnerMode) { if store.hasPro { store.settings.pageTurnerMode = mode } }
     public func setChordNotation(notation: ChordNotation) { store.settings.chordNotation = notation }
 }
 
@@ -170,12 +170,14 @@ public final class FakeAccountViewModel: AccountViewModeling {
         var state = AccountUiState()
         state.signedInEmail = store.signedInEmail
         state.isSignedIn = store.isSignedIn
-        state.isPlus = store.isPlus
-        state.plusExpiresAt = store.isPlus ? Date(timeIntervalSince1970: Double(SampleData.now) / 1000 + 30 * 86_400) : nil
-        state.hasStoreSubscription = store.isPlus
+        state.isPlus = store.hasPro
+        state.proAvailable = store.proAvailable
+        state.hasUnavailablePro = store.isPlus && !store.proAvailable
+        state.plusExpiresAt = store.hasPro ? Date(timeIntervalSince1970: Double(SampleData.now) / 1000 + 30 * 86_400) : nil
+        state.hasStoreSubscription = store.hasPro
         state.plusPrice = billing.plusPrice
         state.purchaseFailed = purchaseFailed
-        state.linkState = store.isPlus ? .linked : .idle
+        state.linkState = store.hasPro ? .linked : .idle
         state.emailLinkSentTo = emailLinkSentTo
         state.isBusy = isBusy
         state.errorMessage = errorMessage

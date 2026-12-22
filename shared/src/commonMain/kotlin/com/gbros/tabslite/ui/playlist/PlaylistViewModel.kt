@@ -56,6 +56,8 @@ data class PlaylistUiState(
     val accountEmail: String? = null,
     /** Whether this edition has accounts */
     val accountsAvailable: Boolean = true,
+    /** Whether this edition has Pro */
+    val proAvailable: Boolean = true,
     /** The link the playlist is shared at, or null if it isn't shared with a link */
     val shareLink: String? = null,
     /** Whether the playlist is being shared or unshared */
@@ -85,8 +87,8 @@ data class PlaylistUiState(
     /** A message to show the user, or null; cleared once shown */
     val userMessage: UserMessage? = null,
 ) {
-    /** Whether the playlist has a Share button; playlists can't be shared without accounts */
-    val canShare: Boolean get() = accountsAvailable
+    /** Whether the playlist has a Share button; sharing is a Pro feature, so an edition without Pro has none */
+    val canShare: Boolean get() = proAvailable
     /** Whether Send feedback is an email (without accounts) rather than the feedback form */
     val sendsFeedbackByEmail: Boolean get() = !accountsAvailable
     /** Whether the playlist has been read and has no songs */
@@ -153,6 +155,7 @@ class PlaylistViewModel(
             songs = songs,
             isPlus = isPlus,
             accountsAvailable = account.accountsAvailable,
+            proAvailable = account.proAvailable,
             shareLink = shareLink,
             isUpdatingShare = share.isUpdating,
             shareError = share.error,
@@ -170,7 +173,7 @@ class PlaylistViewModel(
     /** What the playlist screen shows */
     val state: StateFlow<PlaylistUiState> = combine(playlistState, selection.state, userMessage, account.currentUser) { playlist, selection, message, user ->
         playlist.copy(selection = selection, userMessage = message, accountEmail = user?.email)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(isLoading = true, accountsAvailable = account.accountsAvailable))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(isLoading = true, accountsAvailable = account.accountsAvailable, proAvailable = account.proAvailable))
 
     /** Shares the playlist with a link, or gets its link if it's already shared; the link is then in [PlaylistUiState.linkToSend] */
     fun share() = updateShare {

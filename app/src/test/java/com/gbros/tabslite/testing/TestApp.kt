@@ -691,7 +691,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 googleSignIn = googleAccounts,
                 entitlements = accountServer,
                 functions = accountServer,
-                purchases = playStore,
+                purchases = if (edition.proAvailable) playStore else NoProPurchases,
+                proAvailable = edition.proAvailable,
                 clock = clock,
                 waitUntil = { time -> timerClockMs.first { it >= time.toEpochMilliseconds() } },
             )

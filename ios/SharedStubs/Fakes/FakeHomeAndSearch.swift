@@ -42,13 +42,12 @@ public final class FakeHomeViewModel: HomeViewModeling {
         state.playlistsSharedWithPeople = Set(store.playlistMembers.filter { !$0.value.isEmpty }.keys)
         state.appTheme = settings.appTheme
         state.fontStyle = settings.fontStyle
-        state.isPlus = store.isPlus
+        state.isPlus = store.hasPro
         state.importProgress = importProgress
         state.userMessage = userMessage
         state.selection = SongSelectionUiState(selectedEntryIds: selectedEntryIds, playlists: store.playlists, targetPlaylist: store.playlists.first { $0.playlistId == targetPlaylistId } ?? store.playlists.first)
         state.storageFull = storage.startedFull
-        state.accountsAvailable = store.accountsAvailable
-        state.fillDerivedValues()
+        state.proAvailable = store.proAvailable
         return state
     }
 
@@ -143,9 +142,7 @@ public final class FakeSearchViewModel: SearchViewModeling {
         } else {
             tabs = store.search(query: query, types: types)
         }
-        var state = SearchUiState(query: query, results: SongSearchResult.groupBySong(tabs), selectedTypes: letUserChooseTypes ? types : nil, loadingState: loadingState, allResultsLoaded: true, accountsAvailable: store.accountsAvailable)
-        state.fillDerivedValues()
-        return state
+        return SearchUiState(query: query, results: SongSearchResult.groupBySong(tabs), selectedTypes: letUserChooseTypes ? types : nil, loadingState: loadingState, allResultsLoaded: true)
     }
 
     public func onMoreSearchResultsNeeded() {}

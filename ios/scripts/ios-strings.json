@@ -38,5 +38,21 @@
   "ios_plus_purchase_failed": {
     "value": "Couldn't buy Tabs Lite Pro from the App Store. Please try again.",
     "comment": "Shown in an alert on the Tabs Lite Pro screen after buying the subscription from the App Store failed"
+  },
+  "ios_account_title": {
+    "value": "Account",
+    "comment": "Title of the account screen, and of its entry in the settings, in the version of the app without Tabs Lite Pro"
+  },
+  "ios_account_free_prompt": {
+    "value": "Sign in with a free Tabs Lite account to rate tabs, keep notes, write your own tabs, use Smart Scroll and open what others share with you.",
+    "comment": "Shown above the sign-in options to signed out users, in the version of the app without Tabs Lite Pro"
+  },
+  "ios_pro_unavailable": {
+    "value": "Your account has Tabs Lite Pro, but this version of the app doesn't include Pro features. Your playlists here stay on this device. Pro still works everywhere else you're signed in.",
+    "comment": "Shown on the account screen to a Tabs Lite Pro subscriber, in the version of the app without Tabs Lite Pro"
+  },
+  "ios_account_delete_confirm_message_free": {
+    "value": "This permanently deletes your account and the playlists synced to it. Favorites and playlists on this device are kept. If you have a Tabs Lite Pro subscription, it isn't cancelled automatically; cancel it where you bought it.",
+    "comment": "Body of the dialog that confirms deleting the account, in the version of the app without Tabs Lite Pro"
   }
 }

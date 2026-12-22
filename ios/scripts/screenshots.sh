@@ -3,18 +3,19 @@
 # screens bound to the shared Kotlin code on the real backends (Ultimate Guitar, and Firestore on the local
 # emulator with ios/scripts/seed-emulator.mjs), then every
 # screen on the fake ViewModels and sample data (-fakes).
-# With `foss`, it screenshots the free software edition (the TabsLiteFoss target) instead: the screens that
-# differ without accounts or Pro, mostly on the fakes, since its tabs come from the tabslite.com API.
+# With `free`, it screenshots the free edition (the TabsLiteFree target) instead: the screens that differ without
+# Tabs Lite Pro, on the fakes. It has the full edition's bundle ID, so it replaces it on the simulator.
 # With `tablet` (on an iPad simulator), it takes a few shots of the main screens on the fakes, to show the
 # tablet layouts without doubling the time CI spends on screenshots.
-#   ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder> [foss|tablet]
+#   ios/scripts/screenshots.sh <simulator udid> <path to TabsLite.app> <output folder> [free|tablet]
 set -euo pipefail
 DEVICE="$1"
 APP="$2"
 OUT="$3"
 EDITION="${4:-full}"
+# the fakes' invite secret (SampleData.inviteSecret)
+INVITE=fakeInviteSecret0123456789abcdefghijklmnopq
 BUNDLE=com.gbros.tabslite
-if [ "$EDITION" = foss ]; then BUNDLE=com.gbros.tabslite.foss; fi
 mkdir -p "$OUT"
 
 xcrun simctl bootstatus "$DEVICE" -b
@@ -37,20 +38,19 @@ shoot() {
   echo "$name"
 }
 
-foss_shots() {
-  # real data from Ultimate Guitar: give the network time to answer
-  WAIT=12 shoot foss-live-01-popular -tab popular
-  WAIT=12 shoot foss-live-02-search -route tabslite://search/wonderwall
-  # sample data, as this edition shows it: no account, Pro, rating, notes, sharing or importing
-  shoot foss-01-settings -fakes -tab settings
-  shoot foss-02-tab -fakes -route tabslite://tab/sample-amazing-grace
-  shoot foss-03-chord-sheet -fakes -route tabslite://tab/sample-amazing-grace -openChord G
-  shoot foss-04-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
-  shoot foss-05-playlist -fakes -tab playlists -route tabslite://myplaylist/1
-  shoot foss-06-shared-playlist-not-found -fakes -tab playlists -route tabslite://playlist/missing
-  shoot foss-07-tuner-settings -fakes -tab tuner -openSheet tunerSettings
-  shoot foss-08-tuning-picker -fakes -tab tuner -route tabslite://tunings/guitar
-  shoot foss-09-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
+free_shots() {
+  shoot free-01-settings -fakes -tab settings
+  shoot free-02-account -fakes -route tabslite://account
+  # a Pro subscriber's account, which says Pro isn't in this edition
+  shoot free-03-account-pro -fakes -pro -route tabslite://account
+  shoot free-04-chord-sheet -fakes -route tabslite://tab/sample-amazing-grace -openChord G
+  shoot free-05-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
+  shoot free-06-playlist -fakes -tab playlists -route tabslite://myplaylist/1
+  shoot free-07-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"
+  shoot free-08-private-tab-share -fakes -route tabslite://tab/sample-wayfaring-stranger -openSheet shareTab
+  shoot free-09-tuner-settings -fakes -tab tuner -openSheet tunerSettings
+  shoot free-10-tuning-picker -fakes -tab tuner -route tabslite://tunings/guitar
+  shoot free-11-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
 }
 
 tablet_shots() {
@@ -68,8 +68,8 @@ if [ "$EDITION" = tablet ]; then
   tablet_shots
   exit 0
 fi
-if [ "$EDITION" = foss ]; then
-  foss_shots
+if [ "$EDITION" = free ]; then
+  free_shots
   exit 0
 fi
 
@@ -108,8 +108,7 @@ shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
 # a new tab: the editor opens at once, and its song is picked in a sheet
 shoot 24-new-tab -fakes -route "tabslite://create?q=amazing"
 shoot 25-song-picker -fakes -route "tabslite://create?q=amazing" -openSheet songPicker
-# sharing private tabs and playlists with people (the fakes' invite secret is SampleData.inviteSecret)
-INVITE=fakeInviteSecret0123456789abcdefghijklmnopq
+# sharing private tabs and playlists with people
 shoot 20-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"
 shoot 21-join-playlist -fakes -tab playlists -route "tabslite://playlist/choir-practice?invite=$INVITE"
 shoot 22-private-tab -fakes -route tabslite://tab/sample-wayfaring-stranger

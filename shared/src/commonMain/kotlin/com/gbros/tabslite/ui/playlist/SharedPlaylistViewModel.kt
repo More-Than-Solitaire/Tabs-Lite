@@ -32,14 +32,17 @@ data class SharedPlaylistUiState(
      */
     val accountsAvailable: Boolean = true,
 
+    /** Whether this edition has Pro */
+    val proAvailable: Boolean = true,
+
     /** For the screen to open once; call [SharedPlaylistViewModel.onSavedCopyOpened] after opening it */
     val savedCopyPlaylistId: Int? = null,
 
     /** Call [SharedPlaylistViewModel.onUserMessageShown] once it has been shown */
     val userMessage: UserMessage? = null,
 ) {
-    /** Without accounts there's no Pro to mention */
-    val showSharedByPro: Boolean get() = accountsAvailable
+    /** An edition without Pro doesn't mention it */
+    val showSharedByPro: Boolean get() = proAvailable
 
     /** A playlist shared with people can't be opened by an edition without accounts */
     val notFoundMayBePrivate: Boolean get() = !accountsAvailable
@@ -111,9 +114,9 @@ class SharedPlaylistViewModel(
 
     /** What the shared playlist screen shows */
     val state: StateFlow<SharedPlaylistUiState> = combine(status, isSaving, savedCopy, userMessage) { status, isSaving, savedCopy, message ->
-        SharedPlaylistUiState(status, isSaving, account.accountsAvailable, savedCopy, message)
+        SharedPlaylistUiState(status, isSaving, account.accountsAvailable, account.proAvailable, savedCopy, message)
     }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SharedPlaylistUiState(accountsAvailable = account.accountsAvailable))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SharedPlaylistUiState(accountsAvailable = account.accountsAvailable, proAvailable = account.proAvailable))
 
     /** Loads the playlist again */
     fun retry() {

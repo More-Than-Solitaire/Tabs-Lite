@@ -11,42 +11,37 @@ command line, see `ViewModelSource`).
 Only `Bindings`, `Platform` and a few tests import `Shared`. Section 4 lists what implements each platform
 interface.
 
-### Two editions: `TabsLite` and `TabsLiteFoss`
+### Two editions: `TabsLite` and `TabsLiteFree`
 
-`project.yml` builds the app twice from the same `TabsLite` sources, as the Android app has its `full` and
-`foss` flavors (`Edition` in `:shared`):
+`project.yml` builds the app twice from the same `TabsLite` sources (`Edition` in `:shared`): the full edition, and a
+free one with nothing to buy, for a developer account that only publishes free apps (Apple waives the membership fee
+of nonprofits that sell nothing in their apps; RELEASING.md). The Android `foss` edition has no iOS version.
 
-| | `TabsLite` (scheme `TabsLite`) | `TabsLiteFoss` (scheme `TabsLite FOSS`) |
+| | `TabsLite` (scheme `TabsLite`) | `TabsLiteFree` (scheme `TabsLite Free`) |
 | --- | --- | --- |
-| Edition | `Edition.FULL` | `Edition.FOSS` |
-| Bundle ID | `com.gbros.tabslite` | `com.gbros.tabslite.foss` (two apps can't share one) |
-| Container | `createIosAppContainer(...)` with the platform services above | `createIosFossAppContainer(documents, tabPdfWriter, feedback, newAudioInput, newAudioOutput)` |
-| Tabs, songs, chord shapes, shared playlists | Firestore (`BridgedTabsBackend`, `BridgedRemotePlaylistStore`) | the read-only tabslite.com API (`ProxyTabsBackend`, `ProxyRemotePlaylistStore` in `shared/.../data/proxy`); only playlists shared with a link open |
-| Search, suggestions, Popular | the tabslite.com API (`TabsLiteSearch`), and anonymous view counts of the songs opened | the tabslite.com API (`TabsLiteSearch`); no view counts |
-| Accounts, Pro | Firebase Auth, Google and Apple sign-in, StoreKit | none: the `No*` stand-ins (`data/NoAccounts.kt`) |
-| Error reports, metrics, feedback | Sentry | none; feedback and problem reports are an email to support@tabslite.com (`SupportEmail`) |
-| Swift packages | Firebase, GoogleSignIn, Sentry, GoogleCast | none linked (see below) |
-| Links | `applinks:tabslite.com` and `tabslite://` | `tabslite://` only |
+| Edition | `Edition.FULL` | `Edition.FREE` |
+| Accounts, ratings, notes, creating tabs, Smart Scroll, opening invites | yes | yes |
+| Tabs Lite Pro | bought with StoreKit | none: its features are hidden, even for an account that has Pro |
+| Cast to TV | Google Cast (Pro) | none |
+| Error reports, metrics, feedback | Sentry | Sentry |
+| Swift packages | Firebase, GoogleSignIn, Sentry, GoogleCast | Firebase, GoogleSignIn, Sentry |
+| Bundle ID | `com.gbros.tabslite` | `com.gbros.tabslite` |
 
-The `packages:` in `project.yml` are declared for the whole project, so Xcode still resolves (downloads) Firebase,
-GoogleSignIn and Sentry when it builds the `TabsLite FOSS` scheme, though `TabsLiteFoss` doesn't link any of
-them; the iOS workflow checks the built app has none of their classes. Both targets register the `tabslite://`
-URL scheme, so with both installed on one device, iOS picks which one opens a `tabslite://` link.
+They share the bundle ID (and with it the Firebase app and the links), so only one can be on a device or the App Store
+at a time, and either can replace the other as an update that keeps the user's data. App Review doesn't allow the same
+app under two bundle IDs (guideline 4.3(a)).
 
-`TabsLiteFoss` leaves out `Platform/FirebaseBridges.swift`, `Platform/AuthBridges.swift`,
-`Platform/SentryServices.swift`, `Platform/StoreKitService.swift`, `Platform/GoogleCast.swift` and `GoogleService-Info.plist`, and compiles with
-`SWIFT_ACTIVE_COMPILATION_CONDITIONS` `FOSS`. Swift uses `#if FOSS` only where code needs those files or has no
-state to ask: `SharedApp` (which container), `SignInLinks` (no sign-in links), `Router.isInEdition` (no account or
-create routes: links, `push` and NavigationLinks never open them, even if a button for one slipped through) and `TabsLiteApp` (the fakes' `FakeStore.accountsAvailable`, so `-fakes` screenshots look like this
-edition). Everything else the screens hide comes from the UI states: fields in `SharedStubs/UiStates.swift`
-copied from the Kotlin getters (section 3): `HomeUiState.showAccount`/`showImportTab`/`createTabOnWebUrl`/`sendsFeedbackByEmail`,
-`TabUiState.showRating`/`showNote`/`newVersionOnWebUrl`/`suggestFixOnWebUrl`/`reportsProblemsByEmail`,
-`TabChordsUiState.instrumentOptions`/`tuningOptions`, `SimplifyChordsUiState.showCustomize`,
-`TunerUiState.showA4`, `TuningPickerUiState.shows`/`presetsFor`/`customTuningsFor`/`showCustomTunings`,
-`AdvancedSettingsUiState.showProSettings`, `PlaylistUiState.canShare`,
-`SharedPlaylistUiState.notFoundMayBePrivate` and `SearchUiState.createTabOnWebUrl`. Creating and editing a tab
-open tabslite.com (`CreateOnWeb`: `/create`, `/create?q=`, `/create/tab?song=&from=`, `/create/tab?song=&fix=`) in
-the browser.
+Pro bought elsewhere does nothing in the free edition because App Review only allows features bought on another platform
+if the app sells them too (guideline 3.1.3(b)). That includes syncing a subscriber's playlists. The account screen tells
+a subscriber so (`AccountUiState.hasUnavailablePro`), without a price or a link.
+
+`TabsLiteFree` leaves out `Platform/StoreKitService.swift` and `Platform/GoogleCast.swift`, and compiles with
+`SWIFT_ACTIVE_COMPILATION_CONDITIONS` `FREE`. Swift uses `#if FREE` only where code needs those files or has no state to
+ask: `SharedApp` (the edition, and no purchases or cast transport), the Cast buttons, and `TabsLiteApp` (the fakes'
+`FakeStore.proAvailable`, so `-fakes` screenshots look like this edition). Everything else comes from the UI states:
+`proAvailable`, and the Kotlin getters made from it (section 3), such as `TabChordsUiState.instrumentOptions`,
+`SimplifyChordsUiState.showCustomize`, `TunerUiState.showA4`, `AdvancedSettingsUiState.showProSettings`,
+`PlaylistUiState.canShare` and `showSharedByPro`.
 
 ## 1. The `Shared` framework
 
@@ -96,7 +91,7 @@ framework, and to get value types that are `Hashable`.
 
 What keeps the mirrors honest:
 
-- **Values Kotlin works out are copied, not worked out again.** A Kotlin UI state's getters (`showAccount`,
+- **Values Kotlin works out are copied, not worked out again.** A Kotlin UI state's getters (`showRating`,
   `tuningOptions`, `autoscroll.delayMs`, the tuning picker's presets) are stored fields in the Swift struct,
   marked "Kotlin's" in `UiStates.swift`, which the convert-init copies. The fakes fill them from their own
   copies of the rules (`SharedStubs/Fakes/FakeDerivedState.swift`). When a Kotlin state gets a new getter, add
@@ -129,7 +124,7 @@ and UI tests use; on the Kotlin code the editor state is converted and Kotlin do
 | `DocumentFiles` | Swift `PickedDocumentFiles`: files from `fileImporter`/`fileExporter`, by the URL the picker returned (kept by `PickedFiles`, since one made again from its text can't be opened on a device), inside security-scoped access |
 | `TabPdfWriter` | Swift `IosTabPdfWriter`: Kotlin's `TabContent` blocks drawn by `UIKitTabPdfRenderer` |
 | `FeedbackSender`, `ErrorReporter`, `MetricsSink` | Sentry Cocoa (`Platform/SentryServices.swift`), off without `SENTRY_DSN`; no PII, no screenshots |
-| `CastTransport` (`BridgedCastTransport` over `CastBridge`) | Google Cast iOS SDK (`Platform/GoogleCast.swift`), started at launch but only looking for TVs after the Cast button is first tapped, when iOS asks for access to the local network; none in the foss edition |
+| `CastTransport` (`BridgedCastTransport` over `CastBridge`) | Google Cast iOS SDK (`Platform/GoogleCast.swift`), started at launch but only looking for TVs after the Cast button is first tapped, when iOS asks for access to the local network; none in the free edition |
 
 Storage isn't watched on iOS: `IosViewModels.home()` passes `StorageStatus.Available`, so the storage-full
 banner never shows. `SharedStubs/Services.swift` has Swift protocols of a few of these for the fakes only.
@@ -174,14 +169,14 @@ the app's associated domains.
 The Windows machine can't run Xcode or build Kotlin/Native iOS targets. `.github/workflows/ios.yml` does both on a
 `macos-26` runner, with its default Xcode 26: it runs `:shared:iosSimulatorArm64Test` and compiles `:shared` for devices, then checks
 the string catalog is up to date, runs `xcodegen generate` and `xcodebuild build-for-testing` with the
-`TabsLite CI` scheme, which builds both editions and the tests, and checks that the FOSS app has no Firebase, Google
-sign-in, Sentry or StoreKit in it. Only then does it boot the simulators, one at a time (xcodebuild stalls for
+`TabsLite CI` scheme, which builds both editions and the tests, and checks that the free app has no StoreKit or
+Google Cast in it. Only then does it boot the simulators, one at a time (xcodebuild stalls for
 minutes while one boots): `xcodebuild test-without-building` runs the unit and UI tests (`TabsLiteUITests`, on the
 fakes) on an iPhone simulator (with iOS 26.2, since StoreKit's test sessions don't work on 26.3 to 26.5), then the UI
 tests on an iPad with the newest iOS, and `ios/scripts/screenshots.sh` opens each main screen
 with `-tab`/`-route tabslite://...` launch arguments and saves light and dark screenshots as the `ios-screenshots`
 artifact: a few on the iPad, then on the iPhone the screens that load data on the real backends, every screen on the
-fakes, and the FOSS app's (`screenshots.sh ... foss`) in `foss/`. On `master`, a second job compiles the Kotlin and
+fakes, and the free app's (`screenshots.sh ... free`) in `free/`. On `master`, a second job compiles the Kotlin and
 saves the Gradle cache PRs restore. Both app targets build the `Shared` framework themselves in a pre-build script
 (`ios/scripts/build-shared-framework.sh`), so a Mac needs JDK 21 and the job sets one up. The
 screenshots are only taken when `ios/` or `shared/` changed, or when the workflow is run by hand.

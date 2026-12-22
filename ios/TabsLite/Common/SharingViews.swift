@@ -22,9 +22,11 @@ struct JoinSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                // only Pro subscribers can make invite links
-                Section {
-                    Text(L.s(state.target == .tab ? "join_shared_by_pro_tab" : "join_shared_by_pro_playlist"))
+                // only Pro subscribers can make invite links; an edition without Pro doesn't mention it
+                if state.showSharedByPro {
+                    Section {
+                        Text(L.s(state.target == .tab ? "join_shared_by_pro_tab" : "join_shared_by_pro_playlist"))
+                    }
                 }
                 if !state.isSignedIn {
                     Section {
@@ -152,8 +154,6 @@ struct InviteSection: View {
     let inviteLink: String?
     let isCreatingInvite: Bool
     var enabled = true
-    /// Whether to mark inviting as a Pro feature (an edition without Pro hides the badge)
-    var showProBadge = true
     let onCreateInvite: () -> Void
     let onGetPro: () -> Void
 
@@ -187,7 +187,7 @@ struct InviteSection: View {
                 .disabled(!enabled || isCreatingInvite)
                 Spacer()
                 // inviting people is a Pro feature, which the user has
-                if showProBadge { ProBadge(isPlus: true) }
+                ProBadge(isPlus: true)
             }
         }
     }
@@ -248,16 +248,18 @@ struct TabShareSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Text(L.s("share_tab_invite_description"))
-                    InviteSection(
-                        isPro: state.isPro,
-                        inviteLink: state.inviteLink,
-                        isCreatingInvite: state.isCreatingInvite,
-                        showProBadge: state.showProBadge,
-                        onCreateInvite: { viewModel.createInvite { link in Task { @MainActor in presentShareSheet(for: link) } } },
-                        onGetPro: onGetPro
-                    )
+                // an edition without Pro can't invite people
+                if state.proAvailable {
+                    Section {
+                        Text(L.s("share_tab_invite_description"))
+                        InviteSection(
+                            isPro: state.isPro,
+                            inviteLink: state.inviteLink,
+                            isCreatingInvite: state.isCreatingInvite,
+                            onCreateInvite: { viewModel.createInvite { link in Task { @MainActor in presentShareSheet(for: link) } } },
+                            onGetPro: onGetPro
+                        )
+                    }
                 }
                 if let message = state.message {
                     Section {

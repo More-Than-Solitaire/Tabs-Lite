@@ -45,6 +45,8 @@ class AccountRepository(
     private val purchases: ProPurchases,
     /** Whether this edition has accounts at all ([com.gbros.tabslite.Edition.accountsAvailable]) */
     val accountsAvailable: Boolean = true,
+    /** Whether Pro features are shown at all, locked or not ([com.gbros.tabslite.Edition.proAvailable]) */
+    val proAvailable: Boolean = accountsAvailable,
     /** The time Pro's end is checked against */
     private val clock: Clock = Clock.System,
     /** Waits until [clock] reaches the time given */
@@ -53,9 +55,6 @@ class AccountRepository(
         if (wait.isPositive()) delay(wait)
     },
 ) {
-    /** Whether Pro features are shown at all, locked or not */
-    val proAvailable: Boolean get() = accountsAvailable
-
     /** Whether [start] has run */
     private var initialized = false
 
@@ -157,8 +156,14 @@ class AccountRepository(
     /** Backs [isPlus] */
     private val _isPlus = MutableStateFlow(false)
 
-    /** Whether the signed in account has Pro now */
+    /** Whether the signed in account has Pro now; always false without [proAvailable] */
     val isPlus: StateFlow<Boolean> = _isPlus.asStateFlow()
+
+    /** Backs [hasUnavailablePro] */
+    private val _hasUnavailablePro = MutableStateFlow(false)
+
+    /** Whether the signed in account has Pro now, but this edition has no Pro features ([proAvailable]) */
+    val hasUnavailablePro: StateFlow<Boolean> = _hasUnavailablePro.asStateFlow()
 
     /** Whether the entitlement has loaded or its listen failed; purchases aren't linked until then */
     private val entitlementLoaded = MutableStateFlow(false)
@@ -203,6 +208,7 @@ class AccountRepository(
                     // forget the previous account's Pro before anyone sees the new account
                     _entitlement.value = null
                     _isPlus.value = false
+                    _hasUnavailablePro.value = false
                     entitlementLoaded.value = false
                     entitlementUid.value = user?.uid
                     entitlementListenFailed.value = false
@@ -280,9 +286,11 @@ class AccountRepository(
         }
     }
 
-    /** Sets [isPlus] to whether the entitlement grants Pro now */
+    /** Sets [isPlus], or [hasUnavailablePro] without [proAvailable], to whether the entitlement grants Pro now */
     private fun recheckPro() {
-        _isPlus.value = _entitlement.value?.grantsProAt(clock.now()) ?: false
+        val hasPro = _entitlement.value?.grantsProAt(clock.now()) ?: false
+        _isPlus.value = hasPro && proAvailable
+        _hasUnavailablePro.value = hasPro && !proAvailable
     }
 
     /** Pro that ended while the app was away (or the device slept) ends here */

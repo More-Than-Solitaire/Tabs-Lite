@@ -40,10 +40,13 @@ class NoAccountsTest {
     }
 
     @Test
-    fun onlyTheFullEditionHasAccountsProAndErrorReports() {
+    fun eachEditionHasItsOwnFeatures() {
         assertTrue(Edition.FULL.accountsAvailable)
         assertTrue(Edition.FULL.proAvailable)
         assertTrue(Edition.FULL.errorReporting)
+        assertTrue(Edition.FREE.accountsAvailable)
+        assertFalse(Edition.FREE.proAvailable)
+        assertTrue(Edition.FREE.errorReporting)
         assertFalse(Edition.FOSS.accountsAvailable)
         assertFalse(Edition.FOSS.proAvailable)
         assertFalse(Edition.FOSS.errorReporting)

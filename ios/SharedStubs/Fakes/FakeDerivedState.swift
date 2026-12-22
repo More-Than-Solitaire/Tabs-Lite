@@ -3,21 +3,6 @@
 // fake calls `fillDerivedValues()` on the state it hands out. Nothing here runs in the app on the Kotlin code.
 import Foundation
 
-extension HomeUiState {
-    mutating func fillDerivedValues() {
-        showAccount = accountsAvailable
-        showImportTab = accountsAvailable
-        createTabOnWebUrl = accountsAvailable ? nil : CreateOnWeb.create()
-        sendsFeedbackByEmail = !accountsAvailable
-    }
-}
-
-extension SearchUiState {
-    mutating func fillDerivedValues() {
-        createTabOnWebUrl = accountsAvailable ? nil : CreateOnWeb.create(songQuery: query)
-    }
-}
-
 extension TabUiState {
     mutating func fillDerivedValues() {
         autoscroll.systemBarsHidden = autoscroll.hideSystemBars && !autoscroll.paused
@@ -37,17 +22,8 @@ extension TabUiState {
         chords.simplify.showCustomize = simplify.proAvailable
 
         wantsMicrophone = calibration != nil || (autoscroll.mode == .followChords && !autoscroll.paused)
-        showRating = accountsAvailable && tab?.isPrivate != true
-        showNote = accountsAvailable
-        sharesPrivateTab = accountsAvailable && tab?.isPrivate == true
-        if let tab, !accountsAvailable {
-            newVersionOnWebUrl = CreateOnWeb.newVersion(songId: tab.songId, tabId: tab.tabId)
-            suggestFixOnWebUrl = CreateOnWeb.suggestFix(songId: tab.songId, tabId: tab.tabId)
-        } else {
-            newVersionOnWebUrl = nil
-            suggestFixOnWebUrl = nil
-        }
-        reportsProblemsByEmail = !accountsAvailable
+        showRating = tab?.isPrivate != true
+        sharesPrivateTab = tab?.isPrivate == true
     }
 }
 
@@ -66,19 +42,6 @@ enum FakeAutoscrollSpeed {
     }
 }
 
-extension PlaylistUiState {
-    mutating func fillDerivedValues() {
-        canShare = accountsAvailable
-    }
-}
-
-extension SharedPlaylistUiState {
-    mutating func fillDerivedValues() {
-        showSharedByPro = accountsAvailable
-        notFoundMayBePrivate = !accountsAvailable
-    }
-}
-
 extension JoinUiState {
     mutating func fillDerivedValues() {
         let waiting: Bool
@@ -87,12 +50,6 @@ extension JoinUiState {
         case .checking, .joining, .joined: waiting = false
         }
         canJoin = isSignedIn && SharingRules.isValidName(name) && waiting
-    }
-}
-
-extension TabSharingUiState {
-    mutating func fillDerivedValues() {
-        showProBadge = proAvailable
     }
 }
 
@@ -116,7 +73,6 @@ extension TuningPickerUiState {
 extension AdvancedSettingsUiState {
     mutating func fillDerivedValues() {
         showProSettings = proAvailable
-        showSmartScroll = proAvailable
         if !signedIn { autoscrollMode = .timed }
     }
 }
