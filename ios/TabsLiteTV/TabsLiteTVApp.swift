@@ -1,5 +1,5 @@
 // The Apple TV app: Favorites, playlists, Popular, search and a tab screen for the remote, which a phone can cast to. It runs on the shared
-// Kotlin code like the iPhone app, but without accounts or Firebase (`createTvAppContainer`). See ios/INTEGRATION.md.
+// Kotlin code like the iPhone app, in its edition without Pro (`createTvAppContainer`). See ios/INTEGRATION.md.
 import Shared
 import SharedStubs
 import SwiftUI
@@ -43,7 +43,23 @@ final class TVSharedApp {
     private static let defaultFontSize: Float = 32
 
     private init() {
-        container = TvAppContainerKt.createTvAppContainer(server: server)
+        _ = FirebaseSetup.isConfigured
+        let sentry = SentrySetup.isEnabled
+        let firestore = FirebaseFirestoreBridge()
+        let functions = FirebaseFunctionsBridge()
+        let auth = BridgedAccountAuth(bridge: FirebaseAuthBridge())
+        container = TvAppContainerKt.createTvAppContainer(
+            edition: .free,
+            server: server,
+            backend: BridgedTabsBackend(firestore: firestore, functions: functions, signedInUid: { auth.currentUser.value?.uid }),
+            auth: auth,
+            entitlements: BridgedEntitlementSource(firestore: firestore),
+            accountFunctions: BridgedAccountFunctions(functions: functions),
+            remotePlaylists: BridgedRemotePlaylistStore(firestore: firestore),
+            feedback: SentryFeedbackSender(),
+            errorReporter: sentry ? SentryErrorReporter() : nil,
+            metrics: sentry ? SentryMetricsSink() : nil
+        )
         viewModels = IosViewModels(app: container, defaultFontSize: Self.defaultFontSize)
         receiver = container.castReceiver
         // the default rows and the Popular tabs
@@ -91,8 +107,9 @@ private final class CastListener: NSObject, Shared.TvCastListener {
 enum TVScreens {
     static let useFakes = ProcessInfo.processInfo.arguments.contains("-fakes")
     private static let fakes: FakeViewModelFactory = {
-        // as `Edition.FOSS`
+        // as `Edition.FREE`
         FakeStore.shared.proAvailable = false
+        if ProcessInfo.processInfo.arguments.contains("-signedOut") { FakeStore.shared.signedInEmail = nil }
         return FakeViewModelFactory()
     }()
     private static var kotlin: Shared.IosViewModels { TVSharedApp.shared.viewModels }
@@ -111,6 +128,12 @@ enum TVScreens {
         useFakes ? fakes.advancedSettings() : AdvancedSettingsAdapter(kotlin.advancedSettings())
     }
 
+    static func account() -> TVAccountModel {
+        if useFakes { return TVAccountModel(account: fakes.account()) }
+        let account = kotlin.account()
+        return TVAccountModel(account: AccountAdapter(account), kotlin: account)
+    }
+
     static func songVersions(_ songId: String) -> any SongVersionViewModeling {
         useFakes ? fakes.songVersions(songId: songId, type: nil) : SongVersionAdapter(kotlin.songVersions(songId: songId, type: nil))
     }
@@ -126,7 +149,7 @@ enum TVScreens {
         switch route {
         case .tab(let id): (tabId, entryId) = (id, nil)
         case .playlistEntry(let id): (tabId, entryId) = (nil, id)
-        case .song, .artist, .playlist: preconditionFailure("\(route) isn't a tab")
+        case .song, .artist, .playlist, .account: preconditionFailure("\(route) isn't a tab")
         }
         if useFakes {
             return TVTabModel(viewModel: entryId.map { fakes.playlistEntry(entryId: $0) } ?? fakes.tab(tabId: tabId ?? "", openedWithInvite: false))

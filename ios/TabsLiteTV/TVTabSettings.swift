@@ -5,9 +5,10 @@ import SwiftUI
 /// (`TvTabSettingsPanel` on Android TV): the key, text size, speed, chords, font and the song's other versions
 struct TVTabSettings: View {
     let viewModel: any TabViewModeling
-    /// Opens another version of the song, or the artist's songs
+    /// Opens another version of the song, the artist's songs, or the account
     let onOpen: (TVRoute) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var reporting = false
 
     private var state: TabUiState { viewModel.state }
 
@@ -26,6 +27,7 @@ struct TVTabSettings: View {
                         get: { state.fontStyle == .mono },
                         set: { viewModel.onFontStyleChange(style: $0 ? .mono : .modern) }
                     ))
+                    if state.showRating { rating }
                     if let tab = state.tab, !tab.artistId.isEmpty {
                         Button {
                             dismiss()
@@ -40,6 +42,9 @@ struct TVTabSettings: View {
                     } label: {
                         Label(L.s("generic_action_reload"), systemImage: "arrow.clockwise").frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    Button { reporting = true } label: {
+                        Label(L.s("tab_action_report_problem"), systemImage: "flag").frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     versions
                 }
                 .padding(60)
@@ -50,6 +55,9 @@ struct TVTabSettings: View {
         .ignoresSafeArea()
         .presentationBackground(.clear)
         .onPlayPauseCommand { viewModel.onAutoscrollButtonClick() }
+        .sheet(isPresented: $reporting) {
+            TVFeedbackForm(heading: L.s("feedback_title_tab")) { viewModel.sendFeedback(message: $0, email: $1) }
+        }
     }
 
     @ViewBuilder private var steppers: some View {
@@ -84,6 +92,28 @@ struct TVTabSettings: View {
         )
         TVChordSettings(viewModel: viewModel, from: .menu)
         Divider()
+    }
+
+    /// The user's stars, or a button to sign in, which rating needs
+    @ViewBuilder private var rating: some View {
+        if state.canRate {
+            HStack(spacing: 12) {
+                Text(L.s("tab_your_rating"))
+                Spacer()
+                ForEach(1...5, id: \.self) { stars in
+                    Button { viewModel.onRate(stars: stars) } label: { Image(systemName: stars <= state.myRating ?? 0 ? "star.fill" : "star") }
+                        .accessibilityLabel(L.plural("tab_rate_stars", stars))
+                }
+            }
+            .focusSection()
+        } else {
+            Button {
+                dismiss()
+                onOpen(.account)
+            } label: {
+                Label(L.s("tab_sign_in_to_rate"), systemImage: "star").frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
     }
 
     @ViewBuilder private var versions: some View {

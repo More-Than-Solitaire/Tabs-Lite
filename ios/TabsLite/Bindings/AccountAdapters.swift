@@ -10,8 +10,10 @@ final class AccountAdapter: AccountViewModeling {
     private let lifetime: ViewModelLifetime
     private(set) var state: SharedStubs.AccountUiState
     @ObservationIgnored private var collector: StateCollector?
+    #if !os(tvOS)
     /// Whether the user is confirming with Apple before their account is deleted, so a second tap doesn't ask again
     @ObservationIgnored private var isRevokingApple = false
+    #endif
 
     init(_ kotlin: Shared.AccountViewModel) {
         self.kotlin = kotlin
@@ -33,7 +35,8 @@ final class AccountAdapter: AccountViewModeling {
     func retryLink() { kotlin.retryLink() }
     func signOut() { kotlin.signOut() }
     func deleteAccount() {
-        if AppleTokenRevocation.isNeeded {
+        #if !os(tvOS)
+        if FirebaseAuthBridge.usesApple {
             guard !isRevokingApple else { return }
             isRevokingApple = true
             Task { @MainActor in
@@ -42,6 +45,7 @@ final class AccountAdapter: AccountViewModeling {
             }
             return
         }
+        #endif
         kotlin.deleteAccount()
     }
     func dismissError() { kotlin.dismissError() }

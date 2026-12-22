@@ -440,6 +440,7 @@ jobs:
             -project TabsLite.xcodeproj -scheme TabsLiteTV \
             -destination "generic/platform=tvOS Simulator" ARCHS=arm64 \
             -derivedDataPath build \
+            TABSLITE_FIREBASE_USE_PLIST=NO SENTRY_DSN= \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
             > build.log 2>&1 || { grep -E "error:| e: " build.log | sort -u; tail -n 40 build.log; exit 1; }
           grep -E "warning: .*/ios/(TabsLite|TabsLiteTV|SharedStubs)/" build.log | sort -u || true
@@ -458,6 +459,29 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -resultBundlePath build/TestResults-TV.xcresult \
             -retry-tests-on-failure -test-iterations 3
+
+      # as in the job above: the app is built for the local emulators, never production
+      - name: Start the Firebase emulators
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: .
+        run: |
+          nohup npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
+
+      - name: iPad screenshots
+        run: bash scripts/screenshots.sh "${{ steps.ipad.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots/ipad tablet
+
+      - name: Switch back to the iPhone simulator
+        run: |
+          xcrun simctl shutdown "${{ steps.ipad.outputs.udid }}"
+          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b > /dev/null
+
+      - name: Add the sample data to the Firebase emulators
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: .
+        run: |
+          for i in $(seq 1 90); do curl -s localhost:8080 > /dev/null && break; sleep 2; done
+          curl -s localhost:8080 > /dev/null || { echo "::error::The Firebase emulators didn't start"; cat emulators.log; exit 1; }
+          node ios/scripts/seed-emulator.mjs
 
       - name: Cast to it from a scripted phone
         # also when a UI test failed, to learn about both from one run

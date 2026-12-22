@@ -9,6 +9,8 @@ enum TVRoute: Hashable {
     /// A song in a playlist or Favorites, with the transposition saved there
     case playlistEntry(entryId: Int)
     case playlist(playlistId: Int)
+    /// Signing in, and the account
+    case account
 }
 
 /// A page of the home screen's tab bar
