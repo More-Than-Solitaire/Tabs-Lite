@@ -1,7 +1,8 @@
 # Renders the iOS app icon from the Android launcher icon's vector (app/src/main/res/drawable/ic_launcher_foreground.xml
 # on the @color/ic_launcher_background color), so both apps show the same guitar. Run from the repo root on Windows:
 #   powershell -ExecutionPolicy Bypass -File ios/scripts/render-app-icon.ps1
-# It writes the light, dark and tinted 1024 px PNGs into the AppIcon set of the asset catalog.
+# It writes the light, dark and tinted 1024 px PNGs into the AppIcon set of the asset catalog, and the Apple TV app's icon
+# (the guitar on a layer in front of the color, which tvOS moves apart) and top shelf images into its own.
 
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
@@ -80,17 +81,21 @@ public static class IconRenderer {
 
     // Draws the guitar centered, its longest side `fill` of the icon
     public static void Render(string data, float dx, float dy, Color background, Color foreground, double fill, string file) {
-        const int size = 1024;
+        Render(data, dx, dy, background, foreground, fill, 1024, 1024, file);
+    }
+
+    // As above, `fill` being the part of the image's height
+    public static void Render(string data, float dx, float dy, Color background, Color foreground, double fill, int width, int height, string file) {
         using (var path = Parse(data, dx, dy))
-        using (var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb))
+        using (var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb))
         using (var g = Graphics.FromImage(bitmap)) {
             g.SmoothingMode = SmoothingMode.HighQuality;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.Clear(background);
             RectangleF bounds = path.GetBounds();
-            float scale = (float)(size * fill / Math.Max(bounds.Width, bounds.Height));
+            float scale = (float)(height * fill / Math.Max(bounds.Width, bounds.Height));
             var fit = new Matrix();
-            fit.Translate(size / 2f, size / 2f);
+            fit.Translate(width / 2f, height / 2f);
             fit.Scale(scale, scale);
             fit.Translate(-(bounds.Left + bounds.Width / 2), -(bounds.Top + bounds.Height / 2));
             path.Transform(fit);
@@ -110,3 +115,21 @@ $fill = 0.72
 # tinted: a white guitar, which iOS tints
 [IconRenderer]::Render($pathData, $translateX, $translateY, [System.Drawing.Color]::Black, [System.Drawing.Color]::White, $fill, (Join-Path $out 'AppIcon-Tinted.png'))
 Write-Output "Wrote the app icons to $out"
+
+$tv = Join-Path $root 'ios\TabsLiteTV\Assets.xcassets\AppIcon.brandassets'
+$clear = [System.Drawing.Color]::Transparent
+$black = [System.Drawing.Color]::Black
+foreach ($icon in @(@('App Icon - App Store', 1280, 768, 1), @('App Icon', 400, 240, 1), @('App Icon', 400, 240, 2))) {
+    $name, $width, $height, $scale = $icon
+    $front = Join-Path $tv "$name.imagestack\Front.imagestacklayer\Content.imageset\Front@${scale}x.png"
+    $back = Join-Path $tv "$name.imagestack\Back.imagestacklayer\Content.imageset\Back@${scale}x.png"
+    [IconRenderer]::Render($pathData, $translateX, $translateY, $clear, $black, $fill, $width * $scale, $height * $scale, $front)
+    [IconRenderer]::Render($pathData, $translateX, $translateY, $yellow, $yellow, $fill, $width * $scale, $height * $scale, $back)
+}
+foreach ($shelf in @(@('Top Shelf Image Wide', 2320), @('Top Shelf Image', 1920))) {
+    foreach ($scale in 1, 2) {
+        $file = Join-Path $tv "$($shelf[0]).imageset\Shelf@${scale}x.png"
+        [IconRenderer]::Render($pathData, $translateX, $translateY, $yellow, $black, 0.6, $shelf[1] * $scale, 720 * $scale, $file)
+    }
+}
+Write-Output "Wrote the Apple TV icons to $tv"

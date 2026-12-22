@@ -621,8 +621,8 @@ class TestTuningPickerScreen internal constructor(
  * A tab being viewed. [state] is what it shows; the methods are what the user can do.
  */
 class TestTabScreen internal constructor(
-    /** The screen's ViewModel */
-    private val viewModel: TabViewModel,
+    /** The screen's ViewModel, for a test of what works on it, like the TV's end of casting */
+    internal val viewModel: TabViewModel,
     /** The device's files, for exporting the tab */
     private val documents: FakeDocuments,
 ) : OpenScreen() {

@@ -43,10 +43,10 @@ kotlin {
         }
     }
 
-    // Apple Silicon devices and simulators. There's no iosX64 (Intel simulators): androidx.lifecycle
+    // Apple Silicon devices and simulators, of the iOS app and the Apple TV app. There's no iosX64 (Intel simulators): androidx.lifecycle
     // 2.11, which the ViewModels use, no longer publishes it.
     val xcFramework = XCFramework("Shared")
-    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+    listOf(iosArm64(), iosSimulatorArm64(), tvosArm64(), tvosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "Shared"
             isStatic = true
@@ -83,7 +83,8 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
         }
-        iosMain.dependencies {
+        // iosMain and tvosMain
+        appleMain.dependencies {
             implementation(libs.ktor.client.darwin)
             implementation(libs.androidx.sqlite.bundled)
         }
@@ -98,6 +99,8 @@ dependencies {
     add("kspAndroid", libs.room.compiler)
     add("kspIosArm64", libs.room.compiler)
     add("kspIosSimulatorArm64", libs.room.compiler)
+    add("kspTvosArm64", libs.room.compiler)
+    add("kspTvosSimulatorArm64", libs.room.compiler)
 }
 
 // So `./gradlew testFullDebugUnitTest` (or testFossDebugUnitTest) runs this module's tests with the

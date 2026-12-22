@@ -129,5 +129,29 @@
   "ios_subscription_terms": {
     "value": "Tabs Lite Pro is %@ a year. It renews each year until you cancel it in your App Store subscriptions.",
     "comment": "Under the button to subscribe. %@ is the localized yearly price, e.g. $8.99"
+  },
+  "ios_tv_search": {
+    "value": "Search",
+    "comment": "Apple TV: the search page, in the bar at the top and in its text field"
+  },
+  "ios_tv_ready_to_cast": {
+    "value": "Ready to cast. This TV is “%@” in the Cast menu of Tabs Lite.",
+    "comment": "Apple TV: how to show a tab here from a phone. %@ is the TV's name"
+  },
+  "ios_tv_slower": {
+    "value": "Scroll slower",
+    "comment": "Apple TV: button that slows autoscroll down"
+  },
+  "ios_tv_faster": {
+    "value": "Scroll faster",
+    "comment": "Apple TV: button that speeds autoscroll up"
+  },
+  "ios_tv_smaller_text": {
+    "value": "Smaller text",
+    "comment": "Apple TV: button that makes the tab's text smaller"
+  },
+  "ios_tv_larger_text": {
+    "value": "Larger text",
+    "comment": "Apple TV: button that makes the tab's text larger"
   }
 }

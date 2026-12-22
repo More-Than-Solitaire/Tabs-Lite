@@ -17,7 +17,7 @@ sealed interface CastCommand {
         val tabId: String,
         /** Half steps from how the tab is written */
         val transpose: Int = 0,
-        /** An [com.gbros.tabslite.data.chord.Instrument.firestoreId] */
+        /** An [com.gbros.tabslite.data.chord.Instrument.firestoreId], so null for piano */
         val instrument: String? = null,
         /** A [com.gbros.tabslite.data.chord.ChordTuning.notes] of that instrument */
         val tuning: String? = null,

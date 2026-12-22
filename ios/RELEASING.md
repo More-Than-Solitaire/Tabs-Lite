@@ -63,3 +63,18 @@ For the free edition, skip the items below about In-App Purchase, the subscripti
   declare the required-reason APIs they use (file timestamps for SQLite and Kotlin/Native, and the system boot time for measuring elapsed time). Update them when the privacy policy
   (`web/src/content/privacy.md`) or the APIs used change, and check Xcode's privacy report (Product > Archive,
   then Generate Privacy Report in the Organizer) before each release.
+
+## The Apple TV app
+
+`TabsLiteTV` (INTEGRATION.md, "The Apple TV app") needs the developer team above, and then:
+
+- [ ] **Try it on a real Apple TV** with an Android phone that has Pro and the full build, on the same Wi-Fi. CI only runs it
+  in a simulator, with a scripted phone. Check swiping and pressing on the remote's touch pad, whether text and tablature
+  are easy to read from a sofa, that the phone lists the TV and casts to it, and that a phone waiting for the app ("Open
+  Tabs Lite on this TV first") connects when it's opened, also after the Apple TV has slept.
+- [ ] **Add tvOS** to the app in App Store Connect, with a description, screenshots (1920×1080) and privacy details that
+  match `TabsLiteTV/PrivacyInfo.xcprivacy`, and upload an archive of the `TabsLiteTV` scheme.
+- [ ] **Review notes.** Say that everything works with the remote alone. Only the Android app can cast to it so far, and that
+  needs Tabs Lite Pro, which the TV app neither sells nor mentions. The app must not name Android either (guideline 2.3.10).
+- [ ] **Once it's in the App Store**, set `APPLE_TV_APP_RELEASED` in the Android app's `ui/cast/CastPicker.kt`, so its Cast
+  menu tells people to open the app on their Apple TV.
