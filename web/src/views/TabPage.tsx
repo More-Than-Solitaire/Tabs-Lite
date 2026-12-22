@@ -5,7 +5,7 @@ import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } 
 import { fetchMyRating, rateTab } from '../data/ratings';
 import { fetchMyNote, saveMyNote } from '../data/notes';
 import { MAX_NOTE_LENGTH, normalizeNote, noteOffer, type NoteLoad } from '../model/note';
-import { cacheTab, fetchTab, fetchTabs, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
+import { cacheTab, fetchTab, fetchTabs, knownTabNames, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
 import { InviteError, joinTab } from '../account/sharing';
 import { setOwnTabStatus } from '../data/create';
 import { OfflineError } from '../model/errors';
@@ -27,6 +27,7 @@ import { JoinInvite } from './components/JoinInvite';
 import { LoadProblem } from './components/LoadProblem';
 import { MoreMenu } from './components/MoreMenu';
 import { NotFound } from './components/NotFound';
+import { TabPagePlaceholder } from './components/Placeholders';
 import { SignInLink } from './components/SignInLink';
 import { MembersIcon, TabShareDialog } from './components/Sharing';
 import { displayChord, normalizeTranspose, transposeChord, transposeContent, type ChordNotation } from '../model/chord';
@@ -135,11 +136,13 @@ export function TabPage({
     };
   }, [tabId, secret, reload]);
 
-  useTitle(state.kind === 'loaded' ? `${state.tab.songName} by ${state.tab.artistName}` : null);
+  const knownNames = useMemo(() => knownTabNames(tabId), [tabId]);
+  const names = state.kind === 'loaded' ? state.tab : state.kind === 'loading' ? knownNames : null;
+  useTitle(names && `${names.songName} by ${names.artistName}`);
 
   switch (state.kind) {
     case 'loading':
-      return <p class="status">Loading…</p>;
+      return <TabPagePlaceholder names={knownNames} />;
     case 'notFound':
       return (
         <NotFound title="This tab couldn't be found">
@@ -902,7 +905,8 @@ function TabNote({ tabId }: { tabId: string }) {
     }
   };
 
-  if (!ready) return null;
+  // keeps the note's place, so the tab doesn't move down once the account is known
+  if (!ready) return <div class="tab-note" />;
   if (!uid) {
     return (
       <div class="tab-note">
