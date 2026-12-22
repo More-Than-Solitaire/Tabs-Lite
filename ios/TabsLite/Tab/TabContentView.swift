@@ -1,6 +1,20 @@
 import SharedStubs
 import SwiftUI
 
+/// A line of tab content, as the id `TabContentView` gives it for scrolling to
+struct FollowAnchor: Hashable {
+    var block: Int
+    var line: Int
+}
+
+/// Where each block of tab content is, by its index (`TabContentView.onBlockFrames`)
+struct BlockFramesKey: PreferenceKey {
+    static let defaultValue: [Int: CGRect] = [:]
+    static func reduce(value: inout [Int: CGRect], nextValue: () -> [Int: CGRect]) {
+        value.merge(nextValue()) { $1 }
+    }
+}
+
 /// Tab content (`TabContentBlockView.kt`): tablature and chord charts in monospaced lines that scroll sideways
 /// instead of wrapping, lyric lines with chords above their letters that wrap between words, and plain text
 /// with inline chords. Chords are links that open the chord sheet; other links open with `openURL`.
@@ -203,11 +217,16 @@ private struct WordChords: View {
         )
     }
 
-    private func chord(_ wordChord: WordChord) -> some View {
+    @ViewBuilder private func chord(_ wordChord: WordChord) -> some View {
+        #if os(tvOS)
+        // a link would take the remote's focus, one chord at a time
+        Text(notation.display(wordChord.name)).font(chordFont).foregroundStyle(.tint)
+        #else
         Link(destination: TabLineLayout.chordURL(wordChord.name)) {
             Text(notation.display(wordChord.name)).font(chordFont)
         }
         .accessibilityLabel(notation.display(wordChord.name))
+        #endif
     }
 
     private var gap: some View {

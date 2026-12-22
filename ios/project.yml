@@ -5,6 +5,7 @@ options:
   bundleIdPrefix: com.gbros
   deploymentTarget:
     iOS: "17.0"
+    tvOS: "17.0"
   developmentLanguage: en
   createIntermediateGroups: true
   groupSortPosition: top
@@ -311,7 +312,108 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: TabsLite
 
+  # SharedStubs for the Apple TV app, under the same module name
+  SharedStubsTV:
+    type: framework
+    platform: tvOS
+    productName: SharedStubs
+    sources:
+      - path: SharedStubs
+    settings:
+      base:
+        PRODUCT_NAME: SharedStubs
+        PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite.SharedStubs
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+        DEFINES_MODULE: YES
+
+  # The Apple TV app: search, Popular, the tab screen and casting to it from a phone, without accounts, Firebase or
+  # Sentry (createTvAppContainer). It has the iPhone app's bundle ID, so the two are one app on the App Store.
+  TabsLiteTV:
+    type: application
+    platform: tvOS
+    sources:
+      - path: TabsLiteTV
+        excludes:
+          - Info.plist
+          - PrivacyInfo.xcprivacy
+      - path: TabsLiteTV/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      # what it shares with the iPhone app: the strings, the adapters over the Kotlin ViewModels, and drawing tabs
+      - path: TabsLite/Resources/Localizable.xcstrings
+      - path: TabsLite/App/Strings.swift
+      - path: TabsLite/Bindings/Adapters.swift
+      - path: TabsLite/Bindings/Conversions.swift
+      - path: TabsLite/Bindings/SharingAdapters.swift
+      - path: TabsLite/Common/FlowLayout.swift
+      - path: TabsLite/Platform/KeepScreenOn.swift
+      - path: TabsLite/Tab/AutoscrollDriver.swift
+      - path: TabsLite/Tab/ChordDiagrams.swift
+      - path: TabsLite/Tab/ContentPosition.swift
+      - path: TabsLite/Tab/TabContentView.swift
+      - path: TabsLite/Tab/TabLineLayout.swift
+    dependencies:
+      - target: SharedStubsTV
+    preBuildScripts:
+      - name: Build the shared Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: bash "$SRCROOT/scripts/build-shared-framework.sh"
+    info:
+      path: TabsLiteTV/Info.plist
+      properties:
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundlePackageType: $(PRODUCT_BUNDLE_PACKAGE_TYPE)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleDevelopmentRegion: $(DEVELOPMENT_LANGUAGE)
+        CFBundleDisplayName: Tabs Lite
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Automatic
+        ITSAppUsesNonExemptEncryption: false
+        # casting: the server BonjourLineServer advertises for phones
+        NSLocalNetworkUsageDescription: Tabs Lite lets phones on your Wi-Fi show tabs on this TV.
+        NSBonjourServices:
+          - _tabslite._tcp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "3"
+        CODE_SIGN_STYLE: Automatic
+        FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS: $(inherited) -framework Shared
+        # the Gradle build writes outside the sandbox
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+  # The Apple TV app with its remote, on the fakes (-fakes)
+  TabsLiteTVUITests:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources:
+      - path: TabsLiteTVUITests
+    dependencies:
+      - target: TabsLiteTV
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite.tv.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: TabsLiteTV
+
 schemes:
+  # The Apple TV app
+  TabsLiteTV:
+    build:
+      targets:
+        TabsLiteTV: all
+        TabsLiteTVUITests: [test]
+    test:
+      targets:
+        - TabsLiteTVUITests
+      gatherCoverageData: false
   TabsLite:
     build:
       targets:

@@ -2,20 +2,6 @@ import QuartzCore
 import SharedStubs
 import SwiftUI
 
-/// A line of tab content, as the id `TabContentView` gives it for scrolling to
-struct FollowAnchor: Hashable {
-    var block: Int
-    var line: Int
-}
-
-/// Where each block of tab content is, by its index (`TabContentView.onBlockFrames`)
-struct BlockFramesKey: PreferenceKey {
-    static let defaultValue: [Int: CGRect] = [:]
-    static func reduce(value: inout [Int: CGRect], nextValue: () -> [Int: CGRect]) {
-        value.merge(nextValue()) { $1 }
-    }
-}
-
 /// While following chords, keeps the line of the chord being played on a reading line about a third of the way down
 /// the screen, moving smoothly as the player moves on to the next line (`FollowChordsScroll.kt`). When the user
 /// scrolls by hand, following picks up again from the chord on the reading line once they've stopped for a moment.

@@ -8,6 +8,7 @@ on:
   pull_request:
     paths: &paths
       - 'ios/**'
+      - 'scripts/fake-phone.mjs'
       - 'shared/**'
       - 'testing/**'
       - 'gradle/**'
@@ -60,7 +61,8 @@ jobs:
       - name: Compile the shared module
         run: >-
           ./gradlew :shared:linkDebugTestIosSimulatorArm64 :shared:compileKotlinIosArm64
-          :shared:linkDebugFrameworkIosSimulatorArm64 --console=plain
+          :shared:linkDebugFrameworkIosSimulatorArm64 :shared:linkDebugTestTvosSimulatorArm64
+          :shared:compileKotlinTvosArm64 :shared:linkDebugFrameworkTvosSimulatorArm64 --console=plain
 
       - name: Save Kotlin/Native
         if: steps.konan.outputs.cache-hit != 'true'
@@ -364,4 +366,122 @@ jobs:
         with:
           name: ios-test-results
           path: ios/build/TestResults*.xcresult
+          if-no-files-found: ignore
+
+  # The Apple TV app, in a job of its own so the one above doesn't take longer
+  tvos:
+    name: Apple TV app
+    runs-on: macos-26
+    concurrency:
+      group: tvos-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # the app's Xcode build runs Gradle to build the shared Kotlin framework
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Only the job above saves this cache. setup-gradle prefers an entry saved by a job with the same ID, however
+      # old, so this job must never save one.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: true
+
+      # The Kotlin/Native compiler and its iOS dependencies, downloaded on first use. This cache (saved by the job
+      # above) and the Swift packages' (saved below) are only saved from master: a PR's entries can only be used by
+      # that PR, and at 0.4 and 1.4 GB they push master's out of the repository's 10 GB of cache.
+      - name: Restore Kotlin/Native
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
+
+      # Swift packages (Firebase)
+      - name: Restore Swift packages
+        id: spm
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ios/build/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Shared module tests on the tvOS simulator
+        working-directory: .
+        run: >-
+          ./gradlew :shared:tvosSimulatorArm64Test :shared:compileKotlinTvosArm64
+          :shared:linkDebugFrameworkTvosSimulatorArm64 --console=plain
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Pick an Apple TV simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 scripts/pick-simulator.py appletv)
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project TabsLite.xcodeproj -scheme TabsLiteTV \
+            -destination "generic/platform=tvOS Simulator" ARCHS=arm64 \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            > build.log 2>&1 || { grep -E "error:| e: " build.log | sort -u; tail -n 40 build.log; exit 1; }
+          grep -E "warning: .*/ios/(TabsLite|TabsLiteTV|SharedStubs)/" build.log | sort -u || true
+
+      - name: Stop Gradle
+        working-directory: .
+        run: ./gradlew --stop
+
+      - name: Boot the simulator
+        run: xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b > /dev/null
+
+      - name: UI tests with the remote
+        run: |
+          xcodebuild test-without-building \
+            -xctestrun "$(ls build/Build/Products/*.xctestrun)" \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath build/TestResults-TV.xcresult \
+            -retry-tests-on-failure -test-iterations 3
+
+      - name: Cast to it from a scripted phone
+        run: bash scripts/tv-cast-test.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-appletvsimulator/TabsLiteTV.app screenshots/tv
+
+      - name: Screenshots from the UI tests
+        if: always()
+        run: |
+          if [ -d build/TestResults-TV.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/TestResults-TV.xcresult --output-path screenshots/tv-ui-tests
+          fi
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tvos-screenshots
+          path: ios/screenshots/
+          if-no-files-found: ignore
+
+      - name: Upload the build log and test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tvos-logs
+          path: |
+            ios/build.log
+            ios/build/TestResults-TV.xcresult
+            shared/build/reports/tests
+          retention-days: 7
           if-no-files-found: ignore

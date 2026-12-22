@@ -54,5 +54,29 @@
   "ios_account_delete_confirm_message_free": {
     "value": "This permanently deletes your account and the playlists synced to it. Favorites and playlists on this device are kept. If you have a Tabs Lite Pro subscription, it isn't cancelled automatically; cancel it where you bought it.",
     "comment": "Body of the dialog that confirms deleting the account, in the version of the app without Tabs Lite Pro"
+  },
+  "ios_tv_search": {
+    "value": "Search",
+    "comment": "Apple TV: the search page, in the bar at the top and in its text field"
+  },
+  "ios_tv_ready_to_cast": {
+    "value": "Ready to cast. This TV is “%@” in the Cast menu of Tabs Lite.",
+    "comment": "Apple TV: how to show a tab here from a phone. %@ is the TV's name"
+  },
+  "ios_tv_slower": {
+    "value": "Scroll slower",
+    "comment": "Apple TV: button that slows autoscroll down"
+  },
+  "ios_tv_faster": {
+    "value": "Scroll faster",
+    "comment": "Apple TV: button that speeds autoscroll up"
+  },
+  "ios_tv_smaller_text": {
+    "value": "Smaller text",
+    "comment": "Apple TV: button that makes the tab's text smaller"
+  },
+  "ios_tv_larger_text": {
+    "value": "Larger text",
+    "comment": "Apple TV: button that makes the tab's text larger"
   }
 }

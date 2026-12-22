@@ -4005,6 +4005,78 @@
         }
       }
     },
+    "ios_tv_faster": {
+      "comment": "Apple TV: button that speeds autoscroll up",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll faster"
+          }
+        }
+      }
+    },
+    "ios_tv_larger_text": {
+      "comment": "Apple TV: button that makes the tab's text larger",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Larger text"
+          }
+        }
+      }
+    },
+    "ios_tv_ready_to_cast": {
+      "comment": "Apple TV: how to show a tab here from a phone. %@ is the TV's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready to cast. This TV is “%@” in the Cast menu of Tabs Lite."
+          }
+        }
+      }
+    },
+    "ios_tv_search": {
+      "comment": "Apple TV: the search page, in the bar at the top and in its text field",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search"
+          }
+        }
+      }
+    },
+    "ios_tv_slower": {
+      "comment": "Apple TV: button that slows autoscroll down",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll slower"
+          }
+        }
+      }
+    },
+    "ios_tv_smaller_text": {
+      "comment": "Apple TV: button that makes the tab's text smaller",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smaller text"
+          }
+        }
+      }
+    },
     "join_name_description": {
       "comment": "In the sheet shown for an invite link, above the name field",
       "extractionState": "manual",
