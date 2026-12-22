@@ -66,9 +66,9 @@ import com.gbros.tabslite.utilities.LocalIsTv
 
 /** Shares [shareUrl] with another app, or calls [onShareClick] instead if it isn't null (as for a private tab) */
 @Composable
-internal fun ShareTabButton(title: String, shareUrl: String, onShareClick: (() -> Unit)? = null) {
+internal fun ShareTabButton(title: String, shareUrl: String, onShareClick: (() -> Unit)? = null, enabled: Boolean = true) {
     val context = LocalContext.current
-    IconButton(onClick = onShareClick ?: { context.shareTabLink(title, shareUrl) }) {
+    IconButton(onClick = onShareClick ?: { context.shareTabLink(title, shareUrl) }, enabled = enabled) {
         Icon(
             imageVector = Icons.Default.Share,
             contentDescription = stringResource(R.string.generic_action_share),
@@ -95,6 +95,10 @@ fun TabTopAppBar(isFavorite: Boolean,
                  shareUrl: String,
                  /** Replaces sharing [shareUrl], e.g. for a private tab, which is shared with people instead */
                  onShareClick: (() -> Unit)? = null,
+                 /** Whether there's a tab to share yet */
+                 canShare: Boolean = true,
+                 /** Whether the tab has content to export yet */
+                 canExport: Boolean = true,
                  allPlaylists: List<Playlist>,
                  selectedPlaylistTitle: String?,
                  selectPlaylistConfirmButtonEnabled: Boolean,
@@ -189,7 +193,8 @@ fun TabTopAppBar(isFavorite: Boolean,
             }
             
             if (canFavorite) {
-                IconButton(onClick = onFavoriteButtonClick) {
+                // a toggle too, so a screen reader says whether the tab is in Favorites
+                IconToggleButton(checked = isFavorite, onCheckedChange = { onFavoriteButtonClick() }) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = stringResource(R.string.tab_favorite_button_accessibility_text),
@@ -199,7 +204,7 @@ fun TabTopAppBar(isFavorite: Boolean,
             }
 
             if (!isTv) {
-                ShareTabButton(title = title, shareUrl = shareUrl, onShareClick = onShareClick)
+                ShareTabButton(title = title, shareUrl = shareUrl, onShareClick = onShareClick, enabled = canShare)
             }
 
             // the menu lines up with what it's in: without this that's the whole row of buttons, not this one
@@ -287,6 +292,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                     )
                     if (!isTv) {
                         DropdownMenuItem(
+                            enabled = canExport || showImport,
                             text = {
                                 Row {
                                     Icon(imageVector = Icons.Default.ImportExport, contentDescription = null)
@@ -365,6 +371,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                 }
             } else null,
             onDismiss = { showImportExportDialog = false },
+            canExport = canExport,
         )
     }
 }

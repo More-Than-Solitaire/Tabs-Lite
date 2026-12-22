@@ -31,20 +31,29 @@ import com.gbros.tabslite.utilities.MarkPrivateWhileShown
 
 /**
  * Who a private tab or playlist is shared with, for its owner, with a button to remove each;
- * [people] is null while loading, and [removing] holds the uids being removed.
+ * [people] is null until loaded, with [error] and a button to try again if that failed, and [removing] holds the
+ * uids being removed.
  */
 @Composable
 fun PeopleWithAccess(
     people: List<SharingRules.Access>?,
     removing: Set<String>,
     onRemove: (uid: String) -> Unit,
+    error: String?,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // names and email addresses aren't sent in error reports' screenshots
     MarkPrivateWhileShown()
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(text = stringResource(R.string.label_people_with_access), style = MaterialTheme.typography.titleSmall)
+        // also when a list loaded earlier couldn't be refreshed
+        if (error != null) {
+            Text(text = error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.generic_action_try_again)) }
+        }
         when {
+            people == null && error != null -> Unit
             people == null -> CircularProgressIndicator(modifier = Modifier.padding(8.dp).size(24.dp), strokeWidth = 2.dp)
             people.isEmpty() -> Text(
                 text = stringResource(R.string.people_with_access_empty),
@@ -144,6 +153,16 @@ private fun PeopleWithAccessPreview() {
             people = listOf(SharingRules.Access("1", "Ada", 0, null), SharingRules.Access("2", "Grace", 0, "p"), SharingRules.Access("3", "", 0, null)),
             removing = setOf("2"),
             onRemove = {},
+            error = null,
+            onRetry = {},
         )
+    }
+}
+
+/** Preview of [PeopleWithAccess] when loading failed */
+@Composable @Preview(showBackground = true)
+private fun PeopleWithAccessErrorPreview() {
+    AppTheme {
+        PeopleWithAccess(people = null, removing = emptySet(), onRemove = {}, error = stringResource(R.string.message_people_load_failed), onRetry = {})
     }
 }

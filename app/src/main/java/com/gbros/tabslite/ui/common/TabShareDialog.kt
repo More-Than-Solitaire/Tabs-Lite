@@ -72,6 +72,7 @@ fun TabShareDialogHost(
         onCreateInvite = viewModel::createInvite,
         onSendLink = { link -> sendLink(context, link, title) },
         onRemovePerson = viewModel::askToRemovePerson,
+        onRetryPeople = viewModel::loadPeople,
         onLeave = viewModel::leave,
         onGetPro = { onDismiss(); onNavigateToAccount() },
         onDismiss = { viewModel.onMessageShown(); onDismiss() },
@@ -96,6 +97,7 @@ fun TabShareDialog(
     onCreateInvite: () -> Unit,
     onSendLink: (link: String) -> Unit,
     onRemovePerson: (uid: String) -> Unit,
+    onRetryPeople: () -> Unit,
     onLeave: () -> Unit,
     onGetPro: () -> Unit,
     onDismiss: () -> Unit,
@@ -118,7 +120,13 @@ fun TabShareDialog(
                 state.message?.let { ErrorCard(stringResource(it.message.stringRes())) }
                 HorizontalDivider()
                 if (state.isAuthor) {
-                    PeopleWithAccess(people = state.people, removing = state.removing, onRemove = onRemovePerson)
+                    PeopleWithAccess(
+                        people = state.people,
+                        removing = state.removing,
+                        onRemove = onRemovePerson,
+                        error = state.peopleError?.let { stringResource(it.stringRes()) },
+                        onRetry = onRetryPeople,
+                    )
                 } else {
                     Text(stringResource(R.string.description_leave_shared_tab), style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = onLeave, enabled = !state.isLeaving) {
@@ -181,7 +189,7 @@ private fun TabShareDialogAuthorPreview() {
                 inviteLink = "https://tabslite.com/tab/abc?invite=0123456789abcdefghijklmnopqrstuvwxyzABCDEFG",
                 people = listOf(SharingRules.Access("1", "Ada", 0, null), SharingRules.Access("2", "Grace", 0, null)),
             ),
-            onCreateInvite = {}, onSendLink = {}, onRemovePerson = {}, onLeave = {}, onGetPro = {}, onDismiss = {},
+            onCreateInvite = {}, onSendLink = {}, onRemovePerson = {}, onRetryPeople = {}, onLeave = {}, onGetPro = {}, onDismiss = {},
         )
     }
 }
@@ -190,6 +198,6 @@ private fun TabShareDialogAuthorPreview() {
 @Composable @Preview
 private fun TabShareDialogReaderPreview() {
     AppTheme {
-        TabShareDialog(TabSharingUiState(isPro = false), {}, {}, {}, {}, {}, {})
+        TabShareDialog(TabSharingUiState(isPro = false), {}, {}, {}, {}, {}, {}, {})
     }
 }

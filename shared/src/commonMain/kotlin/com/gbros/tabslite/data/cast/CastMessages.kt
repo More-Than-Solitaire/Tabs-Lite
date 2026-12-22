@@ -147,7 +147,7 @@ sealed interface CastTvMessage {
         val position: Float? = null,
     ) : CastTvMessage
 
-    /** Sent by the receiver page Cast opens when the TV doesn't have the app (`web/public/cast.html`, which writes this name by hand) */
+    /** Sent by the receiver page Cast opens when the TV doesn't have the app (`web/public/startcast.html`, which writes this name by hand) */
     @Serializable
     @SerialName("NotInstalled")
     data object NotInstalled : CastTvMessage

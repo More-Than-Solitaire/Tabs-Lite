@@ -51,8 +51,8 @@ import { PLAY_STORE_URL } from './views/links';
 import { headerLinks, isCurrentLink } from './views/navigation';
 import { createUrl, inviteParam, parsePlaylistContext, searchKinds, transposeParam } from './views/routes';
 
-/** The TV cast page, `/tv/cast` */
-const TV_CAST_PATH = /^\/tv\/cast\/?$/;
+/** The TV cast page: `/cast`, or `/tv/cast`, its first address, which people may have saved on their TV */
+const TV_CAST_PATH = /^(\/tv)?\/cast\/?$/;
 
 function App({ url }: { url: URL }) {
   const path = url.pathname;

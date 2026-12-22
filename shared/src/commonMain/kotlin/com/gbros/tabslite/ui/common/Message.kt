@@ -5,6 +5,7 @@ package com.gbros.tabslite.ui.common
  * other platforms can look the text up by it.
  */
 enum class Message(val key: String) {
+    AddToPlaylistFailed("message_add_to_playlist_failed"),
     ChordFollowCalibrated("message_chord_follow_calibrated"),
     ChordFollowCalibrationNotBetter("message_chord_follow_calibration_not_better"),
     ChordFollowCalibrationTooShort("message_chord_follow_calibration_too_short"),

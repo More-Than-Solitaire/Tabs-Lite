@@ -1428,6 +1428,18 @@
         }
       }
     },
+    "autoscroll_speed": {
+      "comment": "Accessibility label of the slider that sets how fast the tab scrolls",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoscroll speed"
+          }
+        }
+      }
+    },
     "beta_badge": {
       "comment": "Short label next to a feature that is still in progress (a beta). Keep it very short",
       "extractionState": "manual",
@@ -1693,7 +1705,7 @@
       }
     },
     "cast_picker_code_instructions": {
-      "comment": "Instructions in the cast dialog for TVs without Google Cast. %1$@ is the web address to open on the TV (tabslite.com/tv/cast)",
+      "comment": "Instructions in the cast dialog for TVs without Google Cast. %1$@ is the web address to open on the TV (tabslite.com/cast)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2660,6 +2672,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chord settings"
+          }
+        }
+      }
+    },
+    "chord_shape_number": {
+      "comment": "Accessibility description of the dots under a chord's diagrams, which show which of the ways to play the chord is on screen",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shape %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "chord_string_fret": {
+      "comment": "Part of the accessibility description of a chord diagram: the fret to hold this string down at. %1$lld is the string's number, 1 being the highest",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "String %1$lld, fret %2$lld"
+          }
+        }
+      }
+    },
+    "chord_string_fret_finger": {
+      "comment": "Part of the accessibility description of a chord diagram: the fret to hold this string down at, and the number of the finger to use (1 is the index finger, 4 the little finger, 5 the thumb). %1$lld is the string's number, 1 being the highest",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "String %1$lld, fret %2$lld, finger %3$lld"
+          }
+        }
+      }
+    },
+    "chord_string_muted": {
+      "comment": "Part of the accessibility description of a chord diagram: this string of the instrument isn't played. %1$lld is the string's number, 1 being the highest",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "String %1$lld not played"
+          }
+        }
+      }
+    },
+    "chord_string_open": {
+      "comment": "Part of the accessibility description of a chord diagram: this string is played without holding it down. %1$lld is the string's number, 1 being the highest",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "String %1$lld open"
           }
         }
       }
@@ -4694,6 +4766,18 @@
         }
       }
     },
+    "label_tab_not_approved": {
+      "comment": "Badge on the user's own tab that moderators declined, and the title of the dialog explaining it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not approved"
+          }
+        }
+      }
+    },
     "label_tab_under_review": {
       "comment": "Badge on the user's own tab that's waiting for moderators to approve it",
       "extractionState": "manual",
@@ -4843,6 +4927,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't change who has access. Check your internet connection and try again."
+          }
+        }
+      }
+    },
+    "message_add_to_playlist_failed": {
+      "comment": "Error shown when a song couldn't be added to a playlist, for example because the playlist was deleted. %1$@ is the playlist's title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't add to %1$@"
           }
         }
       }
@@ -6029,6 +6125,18 @@
         }
       }
     },
+    "message_tab_not_approved_info": {
+      "comment": "Explains a tab the user submitted that isn't on the server any more. Edit tab and Add a new version are the names of a menu item and an option it opens.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moderators didn't approve this tab, or you deleted it on another device, so nobody else can open it. This copy is only on this device.\n\nTo change it and submit it again, choose Edit tab, then Add a new version."
+          }
+        }
+      }
+    },
     "message_tab_not_found": {
       "comment": "Error message when loading the selected tab from the internet returns a NOT FOUND result. This shouldn't happen, so the user is directed to report the issue to the developer.",
       "extractionState": "manual",
@@ -6349,6 +6457,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Someone"
+          }
+        }
+      }
+    },
+    "piano_chord_description": {
+      "comment": "Accessibility description of a piano chord diagram. %1$@ is the notes to play, the lowest first, e.g. C, E, G",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keys: %1$@"
           }
         }
       }

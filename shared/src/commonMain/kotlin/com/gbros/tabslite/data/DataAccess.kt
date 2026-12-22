@@ -76,11 +76,11 @@ interface DataAccess {
     suspend fun existsWithContent(tabId: String): Boolean
 
     /**
-     * Leaves out pending, private and taken-down tabs (which only their link opens, if anything)
+     * Leaves out pending, private, declined and taken-down tabs (which only their link opens, if anything)
      * unless they're [includeTabId], written by [viewerUid] or in a playlist
      */
     @Query(
-        "SELECT * FROM tabs WHERE song_id = :songId AND (status NOT IN ('${Tab.STATUS_PENDING}', '${Tab.STATUS_PRIVATE}', '${Tab.STATUS_TAKEDOWN}') OR id = :includeTabId " +
+        "SELECT * FROM tabs WHERE song_id = :songId AND (status NOT IN ('${Tab.STATUS_PENDING}', '${Tab.STATUS_PRIVATE}', '${Tab.STATUS_TAKEDOWN}', '${Tab.STATUS_REJECTED}') OR id = :includeTabId " +
             "OR contributor_user_id = :viewerUid OR id IN (SELECT tab_id FROM playlist_entry))"
     )
     fun getTabsBySongId(songId: String, includeTabId: String? = null, viewerUid: String? = null): Flow<List<Tab>>

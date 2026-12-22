@@ -46,7 +46,7 @@ class TabTextTest {
     fun linksAreFoundAndGetAScheme() {
         val text = block("See www.example.com/tab or https://tabslite.com.")
         assertEquals(
-            listOf(LinkSpan(4, 23, "https://www.example.com/tab"), LinkSpan(27, 48, "https://tabslite.com.")),
+            listOf(LinkSpan(4, 23, "https://www.example.com/tab"), LinkSpan(27, 47, "https://tabslite.com")),
             text.links
         )
         assertEquals("www.example.com/tab", text.text.substring(4, 23))

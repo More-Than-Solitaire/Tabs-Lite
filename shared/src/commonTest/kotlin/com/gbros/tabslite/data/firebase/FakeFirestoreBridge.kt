@@ -12,6 +12,8 @@ internal class FakeFirestoreBridge : FirestoreBridge {
     var documentError: FirebaseBridgeError? = null
     /** If set, [setDocument] fails with it (after recording the write) */
     var writeError: FirebaseBridgeError? = null
+    /** Each [getDocument] call's path and whether it was server-only, in order */
+    val reads = mutableListOf<Pair<String, Boolean>>()
     /** Each [getQuery] call's query and whether it was server-only, in order */
     val queries = mutableListOf<Pair<FirestoreQuery, Boolean>>()
     /** Each [setDocument] call's path, fields and merge flag, in order */
@@ -32,6 +34,7 @@ internal class FakeFirestoreBridge : FirestoreBridge {
     override fun autoId(collectionPath: String): String = "id${nextId++}"
 
     override fun getDocument(path: String, serverOnly: Boolean, callback: FirestoreDocumentCallback) {
+        reads += path to serverOnly
         documentError?.let { return callback.onError(it) }
         callback.onDocument(documents[path]?.let { FirestoreDocument(path.substringAfterLast('/'), it) })
     }

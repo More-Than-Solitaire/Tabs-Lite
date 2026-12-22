@@ -28,7 +28,7 @@ struct CastPickerSheet: View {
     @State private var pickedTv = false
 
     /// Where a TV without Google Cast opens the page that shows its code
-    private static let tvPage = "tabslite.com/tv/cast"
+    private static let tvPage = "tabslite.com/cast"
 
     private var state: CastPickerUiState { viewModel.state }
 

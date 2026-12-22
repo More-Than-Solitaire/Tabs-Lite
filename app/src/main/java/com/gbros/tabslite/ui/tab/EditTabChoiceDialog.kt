@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -22,13 +23,13 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * Asks whether to suggest a fix to this tab (or, if [onEditOwn] isn't null, edit the user's own tab in place) or
- * write a new version of the song from it.
+ * Asks whether to suggest a fix to this tab (left out if [onSuggestFix] is null) or, if [onEditOwn] isn't null, edit
+ * the user's own tab in place, or write a new version of the song from it.
  */
 @Composable
 fun EditTabChoiceDialog(
     title: String = stringResource(id = R.string.title_edit_tab_choice),
-    onSuggestFix: () -> Unit,
+    onSuggestFix: (() -> Unit)?,
     onAddNewVersion: () -> Unit,
     onDismiss: () -> Unit,
     /** Change the user's own private or pending tab in place, or null if this isn't one */
@@ -46,7 +47,7 @@ fun EditTabChoiceDialog(
                         description = stringResource(id = R.string.description_edit_own_tab),
                         onClick = onEditOwn,
                     )
-                } else {
+                } else if (onSuggestFix != null) {
                     EditTabChoice(
                         icon = Icons.Default.Edit,
                         title = stringResource(id = R.string.action_suggest_fix),
@@ -70,15 +71,18 @@ fun EditTabChoiceDialog(
     )
 }
 
-/** One choice in an edit or import dialog, calling [onClick] when tapped. */
+/** How opaque Material draws a disabled control */
+private const val DISABLED_ALPHA = 0.38f
+
+/** One choice in an edit or import dialog, calling [onClick] when tapped; dimmed if it isn't [enabled]. */
 @Composable
-internal fun EditTabChoice(icon: ImageVector, title: String, description: String, onClick: () -> Unit) {
+internal fun EditTabChoice(icon: ImageVector, title: String, description: String, onClick: () -> Unit, enabled: Boolean = true) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(description) },
         leadingContent = { Icon(imageVector = icon, contentDescription = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable(enabled = enabled, onClick = onClick).alpha(if (enabled) 1f else DISABLED_ALPHA),
     )
 }
 

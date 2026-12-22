@@ -87,7 +87,7 @@ object EditionServices {
 
     /**
      * The phone's link to a TV: Google Cast to the Tabs Lite TV app, or WebRTC to the app on a Fire TV or
-     * to a TV browser showing tabslite.com/tv/cast, or a plain connection to the app on a Roku or an
+     * to a TV browser showing tabslite.com/cast, or a plain connection to the app on a Roku or an
      * Apple TV, where [savedTvs] keeps the ones cast to. A TV has none: it's the other end.
      */
     fun castTransport(context: Context, savedTvs: SavedTvs): CastTransport {

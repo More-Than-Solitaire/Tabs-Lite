@@ -223,6 +223,7 @@ public enum TabFileFormat: String, CaseIterable, Hashable, Sendable {
 /// value is the Android string's name, which is also its key in `Localizable.xcstrings`.
 public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageAccessRemoveFailed = "message_access_remove_failed"
+    case messageAddToPlaylistFailed = "message_add_to_playlist_failed"
     case messageCastAppMissing = "message_cast_app_missing"
     case messageCastFailed = "message_cast_failed"
     case messageCastTabNotShown = "message_cast_tab_not_shown"

@@ -382,6 +382,8 @@ extension SharedStubs.TabUiState {
         self.init()
         castAvailable = state.cast.available
         castRemote = state.cast.remote.map { SharedStubs.TabRemoteUiState($0) }
+        // some TVs say 1 down as 11
+        castRemote?.transpose = Int(state.castTranspose)
         loadingState = SharedStubs.LoadingState(state.loadingState)
         tab = state.tab.map(SharedStubs.Tab.init)
         content = state.content.map(SharedStubs.TabContentBlock.init)
@@ -484,6 +486,7 @@ extension SharedStubs.PlaylistUiState {
         isCreatingInvite = state.isCreatingInvite
         people = state.people?.map(SharedStubs.SharingRules.Access.init)
         isLoadingPeople = state.isLoadingPeople
+        peopleError = state.peopleError.map(SharedStubs.MessageKey.init)
         removingMembers = state.removingMembers
         selection = SharedStubs.SongSelectionUiState(state.selection)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)

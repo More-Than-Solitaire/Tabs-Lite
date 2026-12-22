@@ -52,6 +52,7 @@
     <string name="autoscroll_mode_follow_chords" translation_description="Autoscroll option: listen through the microphone to the chords being played and scroll to keep up with them">Follow chords (beta)</string>
     <string name="autoscroll_mode_timed_description" translation_description="Accessibility description for the button that makes autoscroll scroll at a set speed">Scroll at a set speed</string>
     <string name="autoscroll_mode_follow_chords_description" translation_description="Accessibility description for the button that makes autoscroll listen to the chords being played and keep up with them">Follow the chords you play (beta)</string>
+    <string name="autoscroll_speed" translation_description="Accessibility label of the slider that sets how fast the tab scrolls">Autoscroll speed</string>
     <string name="advanced_settings_title" translation_description="Title of the screen with settings most people won\x27t need to change, and of the button in the settings dialog that opens it">Advanced settings</string>
     <string name="autoscroll_button_opacity_title" translation_description="Title of the setting that chooses how visible the autoscroll button is while autoscroll is running">Autoscroll button visibility</string>
     <string name="autoscroll_button_opacity_description" translation_description="Explanation under the autoscroll button visibility setting">How visible the autoscroll button is while autoscroll is running. Scrolling the tab by hand shows it for a moment. At 0% it\'s hidden and taps go through to the tab.</string>
@@ -84,6 +85,7 @@
     <string name="song_selection_action_clear" translation_description="Screen reader label of the button that stops picking songs from a list (to add them to a playlist)">Clear selection</string>
     <string name="song_selected" translation_description="Screen reader label of the check mark on a song the user picked from a list (to add it to a playlist)">Selected</string>
     <string name="message_songs_added_to_playlist" translation_description="Short confirmation shown after the songs the user picked from a list were added to a playlist. %1$s is the playlist's title">Added to %1$s</string>
+    <string name="message_add_to_playlist_failed" translation_description="Error shown when a song couldn't be added to a playlist, for example because the playlist was deleted. %1$s is the playlist's title">Couldn\'t add to %1$s</string>
     <string name="select_playlist_dialog_no_selection" translation_description="The playlist text shown when there's no playlist selected in the Add To Playlist dialog. This can happen when no playlists have been created yet.">Select a playlist…</string>
     <string name="song_not_selected" translation_description="Screen reader label of the empty circle in front of a song that isn't picked, while other songs in the playlist are picked">Not selected</string>
     <string name="playlist_search_label" translation_description="Label of the field on the Playlists page for searching the user's playlists by name">Search playlists</string>
@@ -154,6 +156,12 @@
     <string name="chord_option_selected" translation_description="Accessibility description of the check mark next to the selected instrument or tuning">Selected</string>
     <string name="piano_root_position" translation_description="Label under a piano chord diagram showing the chord with its root note lowest">Root position</string>
     <string name="piano_inversion" translation_description="Label under a piano chord diagram showing an inversion of the chord. %d is the inversion number (1, 2, 3)">Inversion %d</string>
+    <string name="piano_chord_description" translation_description="Accessibility description of a piano chord diagram. %1$s is the notes to play, the lowest first, e.g. C, E, G">Keys: %1$s</string>
+    <string name="chord_shape_number" translation_description="Accessibility description of the dots under a chord's diagrams, which show which of the ways to play the chord is on screen">Shape %1$d of %2$d</string>
+    <string name="chord_string_muted" translation_description="Part of the accessibility description of a chord diagram: this string of the instrument isn't played. %1$d is the string's number, 1 being the highest">String %1$d not played</string>
+    <string name="chord_string_open" translation_description="Part of the accessibility description of a chord diagram: this string is played without holding it down. %1$d is the string's number, 1 being the highest">String %1$d open</string>
+    <string name="chord_string_fret" translation_description="Part of the accessibility description of a chord diagram: the fret to hold this string down at. %1$d is the string's number, 1 being the highest">String %1$d, fret %2$d</string>
+    <string name="chord_string_fret_finger" translation_description="Part of the accessibility description of a chord diagram: the fret to hold this string down at, and the number of the finger to use (1 is the index finger, 4 the little finger, 5 the thumb). %1$d is the string's number, 1 being the highest">String %1$d, fret %2$d, finger %3$d</string>
 
     <string name="capo_zero" translation_description="The capo text used when the capo is not used">None</string>
     <string name="capo_11" translation_description="The capo text used when the capo is 11">%sth Fret</string>
@@ -431,7 +439,7 @@
     <string name="cast_picker_forget" translation_description="Accessibility description of the button in the cast dialog that removes a TV cast to before from the list. %1$s is the TV\'s name">Forget %1$s</string>
     <string name="cast_picker_apple_tv_hint" translation_description="Hint in the cast dialog\'s list of TVs: an Apple TV only shows up while Tabs Lite is open on it">On an Apple TV, open Tabs Lite and it appears here.</string>
     <string name="cast_picker_code_heading" translation_description="Heading in the cast dialog of the part for TVs without Google Cast (Fire TV, Samsung, LG), which open a web page in their browser and show a code">TV without Google Cast?</string>
-    <string name="cast_picker_code_instructions" translation_description="Instructions in the cast dialog for TVs without Google Cast. %1$s is the web address to open on the TV (tabslite.com/tv/cast)">Open %1$s in the TV\'s web browser, then type the code it shows.</string>
+    <string name="cast_picker_code_instructions" translation_description="Instructions in the cast dialog for TVs without Google Cast. %1$s is the web address to open on the TV (tabslite.com/cast)">Open %1$s in the TV\'s web browser, then type the code it shows.</string>
     <string name="cast_picker_code_label" translation_description="Label of the text field in the cast dialog where the user types the code a TV\'s web page shows">Code on the TV</string>
     <string name="cast_picker_connect" translation_description="Button in the cast dialog that connects to the TV showing the code typed">Connect</string>
     <string name="cast_picker_stop" translation_description="Button in the cast dialog that stops showing tabs on the TV">Stop casting</string>
@@ -559,6 +567,8 @@
     <string name="message_private_tab_info_shared" translation_description="Explains a private tab to someone another person shared it with">Someone shared this private tab with you. Only they, and the people they share it with, can see it. It doesn\'t appear in search or in the public versions of the song.\n\nWhen they change it, you see their changes here. You can add it to your own playlists, and leave it from Share if you don\'t want it any more.</string>
     <string name="title_tab_under_review_info" translation_description="Title of the dialog explaining a tab that is waiting for review">Tab under review</string>
     <string name="message_tab_under_review_info" translation_description="Explains a tab the user submitted that is waiting for a moderator to approve it">This tab is waiting for review. Until it\'s approved or declined, it doesn\'t appear in search. You can take it back to private while you wait.</string>
+    <string name="label_tab_not_approved" translation_description="Badge on the user's own tab that moderators declined, and the title of the dialog explaining it">Not approved</string>
+    <string name="message_tab_not_approved_info" translation_description="Explains a tab the user submitted that isn't on the server any more. Edit tab and Add a new version are the names of a menu item and an option it opens.">Moderators didn\'t approve this tab, or you deleted it on another device, so nobody else can open it. This copy is only on this device.\n\nTo change it and submit it again, choose Edit tab, then Add a new version.</string>
     <string name="action_delete_tab" translation_description="Button that deletes the user's own private tab">Delete tab</string>
     <string name="title_delete_tab" translation_description="Title of the dialog asking the user to confirm deleting their private tab">Delete this tab?</string>
     <string name="message_delete_tab" translation_description="Asks the user to confirm deleting their own private tab">This deletes the tab from Tabs Lite for good, including from your other devices and from anyone you shared it with. It can\'t be undone.</string>

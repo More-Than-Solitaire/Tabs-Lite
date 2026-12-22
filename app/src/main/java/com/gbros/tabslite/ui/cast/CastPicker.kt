@@ -70,7 +70,7 @@ import com.gbros.tabslite.data.cast.CastUiState
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /** Where a TV without Google Cast opens the page that shows its code */
-private const val TV_PAGE = "tabslite.com/tv/cast"
+private const val TV_PAGE = "tabslite.com/cast"
 
 /** Whether the Apple TV app can be installed, so the picker may mention it. Set it once the app is in the App Store. */
 private const val APPLE_TV_APP_RELEASED = false

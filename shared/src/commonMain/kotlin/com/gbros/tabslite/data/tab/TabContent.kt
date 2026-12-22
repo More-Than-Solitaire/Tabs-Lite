@@ -38,8 +38,9 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
             // group 1 is the link itself, without the non-word character the pattern may match
             // before it. It ends where the match does (MatchGroup.range is only on the JVM).
             val linkGroup = hyperlink.groups[1] ?: continue
-            val end = hyperlink.range.last + 1
-            link(normalizeUrl(linkGroup.value), end - linkGroup.value.length, end)
+            val start = hyperlink.range.last + 1 - linkGroup.value.length
+            val url = trimUrlEnd(linkGroup.value)
+            link(normalizeUrl(url), start, start + url.length)
         }
     }
 
@@ -107,6 +108,24 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
                     + "[\\p{Alnum}.,%_=?&#\\-+()\\[\\]*$~@!:/{};']*))",
             setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE)
         )
+
+        /** Punctuation that ends the sentence a link is in, rather than the link */
+        private const val SENTENCE_PUNCTUATION = ".,:;!?'*"
+        /** The brackets that can be around a link or in it, each closing one with its opening one */
+        private val BRACKETS = mapOf(')' to '(', ']' to '[', '}' to '{')
+
+        /** [url] without the punctuation after it, or a closing bracket that was opened before it */
+        internal fun trimUrlEnd(url: String): String {
+            var end = url.length
+            while (end > 0) {
+                val last = url[end - 1]
+                val opening = BRACKETS[last]
+                val unbalanced = opening != null && url.take(end).let { shown -> shown.count { it == last } > shown.count { it == opening } }
+                if (last !in SENTENCE_PUNCTUATION && !unbalanced) break
+                end--
+            }
+            return url.take(end)
+        }
 
         /** Matches a URL that starts with a scheme */
         private val SCHEME_PATTERN = Regex("^[a-z][a-z0-9+.\\-]*://", RegexOption.IGNORE_CASE)

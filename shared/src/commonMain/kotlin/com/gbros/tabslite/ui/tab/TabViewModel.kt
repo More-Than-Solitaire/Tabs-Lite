@@ -64,6 +64,7 @@ import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.data.sync.WriteQueuedException
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -443,6 +444,11 @@ data class TabUiState(
     val castFollowsChords: Boolean get() = autoscroll.mode == AutoscrollMode.FollowChords && cast.remote?.scrollsWith(tab?.tabId) == true
     /** Whether the remote shows autoscroll as running: the TV's, or with [castFollowsChords] Smart Scroll on this phone too */
     val castAutoscrollRunning: Boolean get() = cast.remote?.tv?.autoscroll == true || (castFollowsChords && !autoscroll.paused)
+    /** Half steps the remote shows the tab transposed by: the TV's, which some TVs say as 11 for 1 down, or this phone's before it says */
+    val castTranspose: Int get() = cast.remote?.tv?.takeIf { it.tabId != null }
+        ?.let { tv -> tvTranspose(tv.transpose, here = transpose.takeIf { tv.tabId == tab?.tabId }) } ?: transpose
+    /** Whether the tab has content to export yet */
+    val canExport: Boolean get() = tab != null && content.isNotEmpty()
     /** Whether the rating row is shown: not for private tabs, and not without accounts */
     val showRating: Boolean get() = accountsAvailable && tab.isRated
     /** Whether the menu offers a note; there are none without accounts */
@@ -1140,7 +1146,7 @@ class TabViewModel(
                 autoscroll = sliderPosition?.let { position -> it.autoscroll.copy(sliderPosition = position) } ?: it.autoscroll,
             )
         }
-        if (transpose != null) transpose(transpose - currentTranspose())
+        if (transpose != null) transposeTo(transpose)
         if (fontSizeSp == null && sliderPosition == null) return
         viewModelScope.launch(ioDispatcher) {
             val id = resolveTabId() ?: return@launch
@@ -1325,7 +1331,11 @@ class TabViewModel(
         val notation = transposed.value?.notation ?: ChordNotation.English
         val isPdf = format == TabFileFormat.Pdf
         viewModelScope.launch(ioDispatcher) {
-            val message = try {
+            val message = if (content.isBlank()) {
+                AppLog.w(TAG, "Nothing to export: the tab has no content yet")
+                deleteExport(exportFile)
+                exportFailed(isPdf)
+            } else try {
                 val bytes = if (isPdf) {
                     pdfWriter.write("$songName - $artistName", content, notation)
                 } else {
@@ -1340,15 +1350,22 @@ class TabViewModel(
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Unexpected error during $format export", ex, "tab.export", ErrorReports.tags("format" to format))
                 UsageMetrics.exportFinished("tab", format.name.lowercase(), UsageMetrics.Outcome.ERROR)
-                // don't leave an empty or partial file behind
-                try {
-                    documents.delete(exportFile)
-                } catch (deleteEx: Exception) {
-                    AppLog.w(TAG, "Couldn't delete incomplete $format export", deleteEx)
-                }
-                UserMessage(if (isPdf) Message.PdfExportFailed else Message.ExportFailed, isError = true)
+                deleteExport(exportFile)
+                exportFailed(isPdf)
             }
             screen.update { it.copy(userMessage = message) }
+        }
+    }
+
+    /** The message saying the tab wasn't exported */
+    private fun exportFailed(isPdf: Boolean) = UserMessage(if (isPdf) Message.PdfExportFailed else Message.ExportFailed, isError = true)
+
+    /** Deletes [exportFile], which the file picker made before anything was written to it, so no empty or partial file is left behind */
+    private fun deleteExport(exportFile: String) {
+        try {
+            documents.delete(exportFile)
+        } catch (ex: Exception) {
+            AppLog.w(TAG, "Couldn't delete an incomplete export", ex)
         }
     }
 
@@ -1428,19 +1445,22 @@ class TabViewModel(
         }
     }
 
-    /** Transposes the tab back to its original key */
-    fun onTransposeResetClick() {
-        transpose(-currentTranspose())
+    /** Transposes the tab to [steps] from how it's written, here and on the TV if that shows it */
+    private fun transposeTo(steps: Int) {
+        if (castTvShowingThisTab() != null) castTransposeTo(steps) else transpose(steps - currentTranspose())
     }
+
+    /** Transposes the tab back to its original key */
+    fun onTransposeResetClick() = transposeTo(0)
 
     /** Transposes the tab up a half step */
     fun onTransposeUpClick() {
-        transpose(1)
+        if (castTvShowingThisTab() != null) onCastTranspose(1) else transpose(1)
     }
 
     /** Transposes the tab down a half step */
     fun onTransposeDownClick() {
-        transpose(-1)
+        if (castTvShowingThisTab() != null) onCastTranspose(-1) else transpose(-1)
     }
 
     /** Downloads the tab again; ignored while a reload shown over its content is running */
@@ -1496,6 +1516,12 @@ class TabViewModel(
             autoscrollUsed = true
             UsageMetrics.tabAutoscrollStarted(currentDisplayState(), autoscrollMode.value)
         }
+    }
+
+    /** Starts autoscroll where another screen of this tab left off, so it isn't counted as started again */
+    fun onContinueAutoscroll() {
+        autoscrollUsed = true
+        screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = false)) }
     }
 
     /** Autoscroll pauses so the tab doesn't keep moving out of sight. */
@@ -2025,17 +2051,25 @@ class TabViewModel(
                 throw ex
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Couldn't check whether tab ${tab.tabId} can go in playlist ${playlist.playlistId}", ex, "playlist.edit")
+                screen.update { it.copy(userMessage = UserMessage(Message.AddToPlaylistFailed, listOf(playlist.title), isError = true)) }
                 return@launch
             }
             if (canAdd) {
                 // nothing is added if the playlist was deleted meanwhile (by sync, say)
                 playlists.edit {
-                    if (addToPlaylist(playlist.playlistId, tab.tabId, transpose)) {
-                        UsageMetrics.playlistTabsAdded("tab", 1)
+                    var added = false
+                    try {
+                        added = addToPlaylist(playlist.playlistId, tab.tabId, transpose)
+                    } finally {
+                        if (!added) screen.update { it.copy(userMessage = UserMessage(Message.AddToPlaylistFailed, listOf(playlist.title), isError = true)) }
+                    }
+                    if (!added) return@edit
+                    UsageMetrics.playlistTabsAdded("tab", 1)
+                    if (openedAsEntry) {
                         // a tab opened from a playlist stays in it, rather than jumping to the other one
-                        if (!openedAsEntry) {
-                            lastEntryId(playlist.playlistId)?.let { id -> screen.update { it.copy(openPlaylistEntry = id) } }
-                        }
+                        screen.update { it.copy(userMessage = UserMessage(Message.SongsAddedToPlaylist, listOf(playlist.title))) }
+                    } else {
+                        lastEntryId(playlist.playlistId)?.let { id -> screen.update { it.copy(openPlaylistEntry = id) } }
                     }
                 }
             } else {
@@ -2060,10 +2094,13 @@ class TabViewModel(
         screen.update { it.copy(changingStatus = true) }
         viewModelScope.launch(ioDispatcher) {
             try {
-                tabs.deleteOwnTab(tab)
-                screen.update { it.copy(deleted = true) }
+                // also when the server only answers later, while the screen is still open
+                tabs.deleteOwnTab(tab) { screen.update { it.copy(deleted = true) } }
             } catch (ex: CancellationException) {
                 throw ex
+            } catch (ex: WriteQueuedException) {
+                AppLog.i(TAG, "The server hasn't answered yet about deleting tab ${tab.tabId}", ex)
+                showQueued()
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Couldn't delete tab ${tab.tabId}", ex, "tab.delete", ErrorReports.tags("tab_id" to tab.tabId))
                 screen.update { it.copy(userMessage = UserMessage(Message.TabDeleteFailed, isError = true)) }
@@ -2091,6 +2128,9 @@ class TabViewModel(
                 }
             } catch (ex: CancellationException) {
                 throw ex
+            } catch (ex: WriteQueuedException) {
+                AppLog.i(TAG, "The server hasn't answered yet about setting tab ${tab.tabId} to ${status.serverName}", ex)
+                showQueued()
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Couldn't set tab ${tab.tabId} to ${status.serverName}", ex, "tab.set_status", ErrorReports.tags("tab_id" to tab.tabId))
                 screen.update { it.copy(userMessage = UserMessage(Message.TabStatusChangeFailed, isError = true)) }
@@ -2098,6 +2138,11 @@ class TabViewModel(
                 screen.update { it.copy(changingStatus = false) }
             }
         }
+    }
+
+    /** Says that the change just made to the user's own tab is sent once the device is back online */
+    private fun showQueued() {
+        screen.update { it.copy(userMessage = UserMessage(Message.SharingQueued)) }
     }
 
     /** Creates a playlist and selects it in the add to playlist dialog */
@@ -2179,7 +2224,15 @@ class TabViewModel(
         viewModelScope.launch {
             settings.setChordSimplify(level, ChordCustomization())
             screen.update { it.copy(phoneSimplify = null) }
+            simplifyOnTv()
         }
+    }
+
+    /** Simplifies chords on the TV as the settings just saved here do, if it shows this tab */
+    private suspend fun simplifyOnTv() {
+        if (castTvShowingThisTab() == null) return
+        val simplify = simplifyUiState(settings.current(), account.isPlus.value, phone = null)
+        sendToTv(castSimplify(simplify.active, simplify))
     }
 
     /** On a TV, makes how the phone simplifies chords the TV's own setting, which is about to be changed here */
@@ -2209,6 +2262,7 @@ class TabViewModel(
                 settings.setChordSimplifyCustom(false)
             }
             if (level == ChordProfile.ORIGINAL_LEVEL) settings.setChordSimplifyLevel(SIMPLIFY_START_LEVEL)
+            simplifyOnTv()
         }
     }
 
@@ -2217,6 +2271,7 @@ class TabViewModel(
         viewModelScope.launch {
             takeOverPhoneSimplify()
             settings.setChordSimplifyCustom(customize)
+            simplifyOnTv()
         }
     }
 
@@ -2237,6 +2292,7 @@ class TabViewModel(
             val current = settings.current()
             val (level, customization) = change(current.chordCustomization).normalize(current.chordSimplifyLevel)
             settings.setChordSimplify(level, customization)
+            simplifyOnTv()
         }
     }
 
@@ -2343,7 +2399,7 @@ class TabViewModel(
             }
             viewModelScope.launch { screenShown.collect { cast.tabScreenShown(this@TabViewModel, it) } }
             viewModelScope.launch {
-                cast.tvState.collect { tv -> if (tv == null || tv.transpose == askedTranspose?.second) askedTranspose = null }
+                cast.tvState.collect { tv -> if (tv == null || askedTranspose?.second?.let { sameKey(it, tv.transpose) } == true) askedTranspose = null }
             }
             viewModelScope.launch {
                 // only a connection that fails now: the last error stays the state until the next try
@@ -2462,18 +2518,25 @@ class TabViewModel(
     /** If the TV shows this tab, it's transposed and saved here too, as the TV doesn't save it. */
     fun onCastTranspose(halfSteps: Int) {
         val tv = cast?.tvState?.value ?: return
-        val shown = askedTranspose?.takeIf { it.first == tv.tabId }?.second ?: tv.transpose
-        val steps = ((shown + halfSteps) % 12 + 12) % 12
+        val here = currentTranspose().takeIf { tv.tabId != null && tv.tabId == source.value?.tab?.tabId }
+        val shown = askedTranspose?.takeIf { it.first == tv.tabId }?.second ?: tvTranspose(tv.transpose, here)
+        castTransposeTo((shown + halfSteps) % 12)
+    }
+
+    /** Transposes the tab on the TV to [steps] from how it's written, and here too if it's this one */
+    private fun castTransposeTo(steps: Int) {
+        val tv = cast?.tvState?.value ?: return
         askedTranspose = tv.tabId to steps
         if (tv.tabId != null && tv.tabId == source.value?.tab?.tabId) transpose(steps - currentTranspose())
         sendToTv(CastCommand.Transpose(steps))
     }
 
     /** Turns simplifying chords on the TV on or off, as far as this phone simplifies them */
-    fun onCastSimplify(enabled: Boolean) {
-        val simplify = state.value.chords.simplify
-        sendToTv(if (enabled) CastCommand.Simplify(true, castSimplifyLevel(simplify), castSimplifyCustomization(simplify)) else CastCommand.Simplify(false))
-    }
+    fun onCastSimplify(enabled: Boolean) = sendToTv(castSimplify(enabled, state.value.chords.simplify))
+
+    /** The command to simplify chords on the TV as [simplify] says, or not to */
+    private fun castSimplify(enabled: Boolean, simplify: SimplifyChordsUiState): CastCommand =
+        if (enabled) CastCommand.Simplify(true, castSimplifyLevel(simplify), castSimplifyCustomization(simplify)) else CastCommand.Simplify(false)
 
     /** Simplifies the TV's chords to [level] as it is, without the phone's changes; [ChordProfile.ORIGINAL_LEVEL] shows them as written */
     fun onCastSimplifyLevel(level: Int) {

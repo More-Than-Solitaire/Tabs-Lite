@@ -125,6 +125,17 @@ class FilesAndMicrophoneTest {
     }
 
     @Test
+    fun aTabThatDidntLoadIsNotExportedAsAnEmptyFile() = app.scenario {
+        val tab = newTabScreen("missing-tab")
+        assertFalse(tab.state.shown().canExport)
+
+        val file = tab.export(TabFileFormat.ChordPro)
+
+        assertEquals(Message.ExportFailed, tab.state.shown().userMessage?.message)
+        assertFalse(documents.exists(file))
+    }
+
+    @Test
     fun followingChordsListensToTheMicrophone() = app.scenario {
         signIn("player")
         val tab = newTabScreen(backend.addTab(songName = "Hey There Delilah", artistName = "Plain White T's", content = chordTab).tabId)

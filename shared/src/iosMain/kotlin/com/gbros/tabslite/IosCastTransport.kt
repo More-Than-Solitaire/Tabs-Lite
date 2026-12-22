@@ -14,7 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 /**
- * The phone's link to a TV: Google Cast to the Tabs Lite TV app, or WebRTC to a TV browser showing tabslite.com/tv/cast.
+ * The phone's link to a TV: Google Cast to the Tabs Lite TV app, or WebRTC to a TV browser showing tabslite.com/cast.
  * Fire TVs and Rokus aren't found, as iOS only lets apps with Apple's multicast entitlement search for them.
  */
 fun createIosCastTransport(
