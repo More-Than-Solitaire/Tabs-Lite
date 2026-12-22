@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.ProPurchases
+import com.gbros.tabslite.data.StoreRestoreResult
 import com.gbros.tabslite.data.TvSignInState
 import com.gbros.tabslite.data.UiHost
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,6 +46,8 @@ data class AccountUiState(
     val purchaseFailed: Boolean = false,
     /** Whether the store has a Pro purchase on this device while the account doesn't have Pro */
     val hasUnlinkedPurchase: Boolean = false,
+    /** Whether the user asked to restore purchases and the store has none */
+    val nothingToRestore: Boolean = false,
     /** Progress of linking this device's purchase to the signed in account */
     val linkState: AccountRepository.LinkState = AccountRepository.LinkState.Idle,
     /** The address this screen last emailed a sign-in link to, or null if none was sent or the user signed out since */
@@ -74,6 +77,8 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         val errorMessage: String? = null,
         /** Whether the last purchase couldn't be started (nobody signed in, or the store refused) */
         val purchaseLaunchFailed: Boolean = false,
+        /** Whether the last restore found no purchase */
+        val nothingToRestore: Boolean = false,
     )
 
     /** Whether this edition has Pro */
@@ -147,6 +152,7 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         plusPrice = account.product?.formattedPrice,
         purchaseFailed = account.purchaseFailed || progress.purchaseLaunchFailed,
         hasUnlinkedPurchase = account.purchase != null && !account.isPlus,
+        nothingToRestore = progress.nothingToRestore,
         linkState = account.linkState,
         needsEmailToFinishSignIn = account.pendingEmailLink != null,
         emailLinkSentTo = progress.emailLinkSentTo,
@@ -170,6 +176,18 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         val started = account.launchPurchase(host)
         progress.update {
             it.copy(errorMessage = if (started) null else "The store couldn't start the purchase", purchaseLaunchFailed = !started)
+        }
+    }
+
+    /** Finds a Pro subscription bought earlier with this device's store account */
+    fun restorePurchases() = runBusy {
+        when (account.restorePurchases()) {
+            StoreRestoreResult.Done -> {
+                if (account.purchase.value == null) progress.update { it.copy(nothingToRestore = true) }
+                null
+            }
+            StoreRestoreResult.Cancelled -> null
+            StoreRestoreResult.Failed -> "The store couldn't be reached"
         }
     }
 
@@ -212,9 +230,9 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         account.deleteAccount()
     }
 
-    /** Clears [AccountUiState.errorMessage] */
+    /** Clears [AccountUiState.errorMessage] and [AccountUiState.nothingToRestore] */
     fun dismissError() {
-        progress.update { it.copy(errorMessage = null) }
+        progress.update { it.copy(errorMessage = null, nothingToRestore = false) }
     }
 
     /**

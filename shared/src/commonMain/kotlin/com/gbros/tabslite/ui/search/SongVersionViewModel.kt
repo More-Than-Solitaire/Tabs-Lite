@@ -1,15 +1,17 @@
 package com.gbros.tabslite.ui.search
 
-import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tab.tabType
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.utilities.TabsBackend
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,6 +38,9 @@ data class SongVersionUiState(
     /** Most voted first */
     val versions: List<Tab> = emptyList(),
 
+    /** Fetching the song's versions; after an error, [versions] still has the ones already on the device */
+    val loadingState: LoadingState = LoadingState.Loading,
+
     /** Goes up each time the view model sets the search bar's text itself, so the screen shows it again */
     val searchQueryRevision: Int = 0,
 )
@@ -60,8 +65,11 @@ class SongVersionViewModel(
     /** Goes up each time this sets the search bar's text itself */
     private val searchQueryRevision = MutableStateFlow(0)
 
+    /** Whether the versions are being fetched, or how that went */
+    private val loadingState = MutableStateFlow<LoadingState>(LoadingState.Loading)
+
     /** What the song versions screen shows */
-    val state: StateFlow<SongVersionUiState> = combine(versions, chosenType, searchQueryRevision) { versions, chosen, searchQueryRevision ->
+    val state: StateFlow<SongVersionUiState> = combine(versions, chosenType, loadingState, searchQueryRevision) { versions, chosen, loadingState, searchQueryRevision ->
         val byType = versions.filter { it.tabType != null }.groupBy { it.tabType!! }
         val typeCounts = TabType.entries.filter { it in byType }.associateWith { byType.getValue(it).size }
         val selected = chosen?.takeIf { it in byType } ?: typeCounts.keys.firstOrNull()
@@ -70,6 +78,7 @@ class SongVersionViewModel(
             typeCounts = typeCounts,
             selectedType = selected,
             versions = byType[selected].orEmpty().sortedByDescending { it.votes },
+            loadingState = loadingState,
             searchQueryRevision = searchQueryRevision,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongVersionUiState())
@@ -82,17 +91,31 @@ class SongVersionViewModel(
         chosenType.value = type
     }
 
-    init {
-        // search results only include some versions; this adds the rest, including ones users created
+    /** Tries again to fetch the versions; does nothing unless the last try failed */
+    fun onRetry() {
+        if (loadingState.value is LoadingState.Error) loadVersions()
+    }
+
+    /** Search results only include some versions; this adds the rest, including ones users created */
+    private fun loadVersions() {
+        loadingState.value = LoadingState.Loading
         viewModelScope.launch {
-            try {
+            loadingState.value = try {
                 tabs.refreshVersions(songId)
+                LoadingState.Success
             } catch (ex: CancellationException) {
                 throw ex
+            } catch (ex: TabsBackend.NoInternetException) {
+                LoadingState.Error(Message.SearchNoInternet)
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Error fetching all tabs for song $songId", ex, "song.versions")
+                LoadingState.Error(Message.SearchUnexpectedError)
             }
         }
+    }
+
+    init {
+        loadVersions()
 
         // unless the user has already changed the search bar, even if they cleared it again
         viewModelScope.launch {

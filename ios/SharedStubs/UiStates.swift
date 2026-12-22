@@ -87,11 +87,14 @@ public struct SongVersionUiState: Hashable, Sendable {
     public var typeCounts: [TabType: Int] = [:]
     public var selectedType: TabType? = nil
     public var versions: [Tab] = []
-    public init(songName: String = "", typeCounts: [TabType: Int] = [:], selectedType: TabType? = nil, versions: [Tab] = []) {
+    /// After an error, `versions` still has the ones already on the device
+    public var loadingState: LoadingState = .loading
+    public init(songName: String = "", typeCounts: [TabType: Int] = [:], selectedType: TabType? = nil, versions: [Tab] = [], loadingState: LoadingState = .loading) {
         self.songName = songName
         self.typeCounts = typeCounts
         self.selectedType = selectedType
         self.versions = versions
+        self.loadingState = loadingState
     }
 }
 
@@ -659,6 +662,8 @@ public struct AccountUiState: Hashable, Sendable {
     public var plusPrice: String? = nil
     public var purchaseFailed = false
     public var hasUnlinkedPurchase = false
+    /// Whether the user asked to restore purchases and the store has none
+    public var nothingToRestore = false
     public var linkState: LinkState = .idle
     public var emailLinkSentTo: String? = nil
     public var needsEmailToFinishSignIn = false

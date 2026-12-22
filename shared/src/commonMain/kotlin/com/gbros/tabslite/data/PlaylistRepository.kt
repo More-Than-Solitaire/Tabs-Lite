@@ -79,19 +79,26 @@ class PlaylistRepository(
     /** Replaces Popular with the current most popular tabs; an empty or failed fetch leaves it as it is */
     suspend fun refreshTopTabs() {
         try {
-            val topTabs = backend.fetchTopTabs()
-            if (topTabs.isEmpty()) {
-                // don't overwrite with an empty list
-                throw NotFoundException("Top tabs result was empty")
-            }
-
-            database.replaceTopTabs(topTabs)
-            AppLog.i(TAG, "Top tabs fetched successfully.")
+            replaceTopTabs()
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: TabsBackend.NoInternetException) {
             AppLog.i(TAG, "Top tabs fetch failed due to no internet connection.", ex)
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Unexpected exception during top tabs fetch: ${ex.message}", ex, "playlist.top_tabs")
         }
+    }
+
+    /** Replaces Popular with the current most popular tabs, or throws and leaves it as it is */
+    suspend fun replaceTopTabs() {
+        val topTabs = backend.fetchTopTabs()
+        if (topTabs.isEmpty()) {
+            // don't overwrite with an empty list
+            throw NotFoundException("Top tabs result was empty")
+        }
+
+        database.replaceTopTabs(topTabs)
+        AppLog.i(TAG, "Top tabs fetched successfully.")
     }
 
     /** Whether the device can reach the internet, as the system reports it */

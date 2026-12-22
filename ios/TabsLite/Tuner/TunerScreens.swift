@@ -22,7 +22,7 @@ struct TunerScreen: View {
                 NavigationLink(value: Route.tuningPicker(instrument: state.tuning.instrument)) {
                     HStack {
                         Text(L.s("tuner_current_tuning", state.tuning.instrument.label, state.tuning.label))
-                        Text(state.tuning.notes(useFlats: state.useFlats)).foregroundStyle(.secondary)
+                        Text(state.tuning.notes(useFlats: state.useFlats)).foregroundStyle(Color.secondary)
                         Image(systemName: "chevron.right").font(.caption)
                     }
                     .font(.subheadline)
@@ -60,6 +60,7 @@ struct TunerScreen: View {
         }
         .navigationTitle(L.s("tuner_title"))
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) { SettingsButton() }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showingSettings = true } label: { Label(L.s("tuner_action_settings"), systemImage: "slider.horizontal.3") }
             }
@@ -110,7 +111,7 @@ struct TunerScreen: View {
                 Button(L.s("tuner_permission_open_settings")) {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.tintProminent)
             } else {
                 Button(L.s("tuner_permission_action")) {
                     AVAudioApplication.requestRecordPermission { granted in
@@ -120,7 +121,7 @@ struct TunerScreen: View {
                         }
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.tintProminent)
             }
         }
         .padding()
@@ -424,8 +425,8 @@ struct TuningPickerScreen: View {
         } label: {
             HStack {
                 VStack(alignment: .leading) {
-                    Text(tuning.label).foregroundStyle(.primary)
-                    Text(tuning.notes(useFlats: state.useFlats)).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    Text(tuning.label).foregroundStyle(Color.primary)
+                    Text(tuning.notes(useFlats: state.useFlats)).font(.caption.monospaced()).foregroundStyle(Color.secondary)
                 }
                 Spacer()
                 if locked { ProLock() }

@@ -25,6 +25,7 @@ final class AccountAdapter: AccountViewModeling {
     deinit { lifetime.clear() }
 
     func subscribe() { kotlin.subscribe(host: NoUiHost.shared) }
+    func restorePurchases() { kotlin.restorePurchases() }
     func signInWithApple(idToken: String, rawNonce: String) { kotlin.signInWithApple(idToken: idToken, rawNonce: rawNonce) }
     func signInWithGoogle() { kotlin.signInWithGoogle(host: NoUiHost.shared) }
     func sendEmailLink(email: String) { kotlin.sendEmailLink(email: email) }
@@ -60,6 +61,7 @@ extension SharedStubs.AccountUiState {
         plusPrice = state.plusPrice
         purchaseFailed = state.purchaseFailed
         hasUnlinkedPurchase = state.hasUnlinkedPurchase
+        nothingToRestore = state.nothingToRestore
         linkState = SharedStubs.LinkState(state.linkState)
         emailLinkSentTo = state.emailLinkSentTo
         needsEmailToFinishSignIn = state.needsEmailToFinishSignIn

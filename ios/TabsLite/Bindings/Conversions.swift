@@ -318,7 +318,8 @@ extension SharedStubs.SongVersionUiState {
             songName: state.songName,
             typeCounts: typeCountsFrom(state.typeCounts),
             selectedType: state.selectedType.map { $0.sameCase(in: SharedStubs.TabType.self) },
-            versions: state.versions.map(SharedStubs.Tab.init)
+            versions: state.versions.map(SharedStubs.Tab.init),
+            loadingState: SharedStubs.LoadingState(state.loadingState)
         )
     }
 }

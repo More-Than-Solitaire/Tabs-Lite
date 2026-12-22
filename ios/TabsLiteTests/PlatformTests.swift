@@ -83,12 +83,13 @@ final class PickedFilesTests: XCTestCase {
 }
 
 final class SignInLinkTests: XCTestCase {
-    func testTheAccountScreenOpensOnTheSettingsTab() {
+    func testTheAccountScreenOpensInTheSettings() {
         let router = Router()
         router.selectedTab = .popular
         router.openAccount()
-        XCTAssertEqual(router.selectedTab, .settings)
-        XCTAssertEqual(router.paths[.settings], [.account])
+        XCTAssertTrue(router.showingSettings)
+        XCTAssertEqual(router.settingsPath, [.account])
+        XCTAssertEqual(router.selectedTab, .popular)
         XCTAssertNil(router.paths[.popular])
     }
 
@@ -96,7 +97,13 @@ final class SignInLinkTests: XCTestCase {
         let router = Router()
         router.openAccount()
         router.openAccount()
-        XCTAssertEqual(router.paths[.settings], [.account])
+        XCTAssertEqual(router.settingsPath, [.account])
+
+        // or over the settings, when it's open on a tab (to sign in and rate a tab)
+        let onATab = Router()
+        onATab.push(.account)
+        onATab.openAccount()
+        XCTAssertFalse(onATab.showingSettings)
     }
 
     func testAFailureIsAnError() {
