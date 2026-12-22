@@ -1,3 +1,4 @@
+import { FeedbackButton } from './components/Feedback';
 import { FeatureList } from './components/FeatureList';
 import { useTitle } from './components/useTitle';
 import { isAndroid, PLAY_STORE_URL, SOURCE_CODE_URL, SUPPORT_EMAIL } from './links';
@@ -35,8 +36,8 @@ export function AboutPage() {
       <section>
         <h2>Who we are</h2>
         <p>
-          Tabs Lite is run by More Than Solitaire, Inc, a 501(c)(3) nonprofit dedicated to software learning. Questions or problems? Email{' '}
-          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+          Tabs Lite is run by More Than Solitaire, Inc, a 501(c)(3) nonprofit dedicated to software learning. Questions or problems?{' '}
+          <FeedbackButton class="link-button" /> or email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
         </p>
       </section>
 

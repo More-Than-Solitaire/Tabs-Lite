@@ -9,7 +9,8 @@
  * [initSentry] as they're sent: the SDK's own `setUser` would add it to metrics, traces and sessions.
  */
 import { isExpected, routeName } from './model/errors';
-import { scrubAccountIds, scrubBreadcrumb, scrubEvent, scrubMetric, scrubSpan } from './model/scrub';
+import { feedbackResult, type FeedbackResult } from './model/feedback';
+import { scrubAccountIds, scrubBreadcrumb, scrubEvent, scrubMetric, scrubSpan, scrubUrl } from './model/scrub';
 
 type SentrySdk = typeof import('@sentry/browser');
 
@@ -79,16 +80,24 @@ export function initSentry(): void {
       beforeSendLog: (log) => ({
         ...log,
         message: scrubAccountIds(String(log.message), seenAccountIds),
-        attributes: accountId ? { ...log.attributes, 'user.id': accountId } : log.attributes,
+        attributes: {
+          // what was logged to the console as it was, whole error objects included, which the message already says
+          ...Object.fromEntries(Object.entries(log.attributes ?? {}).filter(([key]) => !key.startsWith('sentry.message.'))),
+          ...(accountId ? { 'user.id': accountId } : {}),
+        },
       }),
       // the SDK streams spans one by one, so it never calls beforeSendTransaction
       beforeSendSpan: (span) => scrubSpan(span),
       beforeSendMetric: (metric) => scrubMetric(metric),
       beforeBreadcrumb: (breadcrumb) => {
         if (breadcrumb.message) breadcrumb.message = scrubAccountIds(breadcrumb.message, seenAccountIds);
+        // what was logged to the console as it was, which the message already says
+        delete breadcrumb.data?.arguments;
         return scrubBreadcrumb(breadcrumb);
       },
     });
+    // beforeSend is only called for errors, and feedback has the page's URL too
+    Sentry.addEventProcessor((event) => ((event.type as string | undefined) === 'feedback' ? scrubEvent(event) : event));
     removeEventListener('error', onError);
     removeEventListener('unhandledrejection', onRejection);
     for (const error of early.splice(0)) {
@@ -109,6 +118,66 @@ export function reportError(error: unknown, what: string, tags: Record<string, s
   console.error(what, error);
   if (!enabled || isExpected(error, navigator.onLine)) return;
   withSentry((Sentry) => Sentry.captureException(error, { tags: { what, ...tags } }));
+}
+
+/** How long to wait for Sentry's answer to feedback, in ms */
+const FEEDBACK_TIMEOUT_MS = 30_000;
+
+/** Feedback the user wrote */
+export interface UserFeedback {
+  message: string;
+  /** Where to reply, if they gave one */
+  email?: string;
+  screenshot: File | null;
+  /** Searchable context, never who the user is; undefined values are left out */
+  tags: Record<string, string | undefined>;
+}
+
+/** Sends [feedback] to Sentry's User Feedback, as the app does. Never throws: a failure is reported and `failed`. */
+export async function sendFeedback(feedback: UserFeedback): Promise<FeedbackResult> {
+  let result: FeedbackResult;
+  try {
+    if (!sdk) throw new Error('Sentry is off');
+    const Sentry = await sdk;
+    const { screenshot } = feedback;
+    const attachments = screenshot
+      ? [{ filename: screenshot.name || 'screenshot.png', data: new Uint8Array(await screenshot.arrayBuffer()), contentType: screenshot.type }]
+      : [];
+    result = feedbackResult(await captureFeedback(Sentry, feedback, attachments), navigator.onLine);
+  } catch (e) {
+    // the error is never about what the user wrote, which mustn't be in it
+    reportError(e, 'feedback.send');
+    result = 'failed';
+  }
+  countMetric('feedback.send', {
+    outcome: result === 'sent' ? 'success' : result === 'queued' ? 'offline' : 'error',
+    screenshot: feedback.screenshot !== null,
+    email: !!feedback.email,
+  });
+  return result;
+}
+
+/**
+ * Sends feedback and returns the HTTP status Sentry answered with, or undefined if it couldn't be reached. The SDK's own
+ * `sendFeedback` isn't used because it leaves the feedback's tags on every later report.
+ */
+function captureFeedback(Sentry: SentrySdk, { message, email, tags }: UserFeedback, attachments: { filename: string; data: Uint8Array; contentType: string }[]) {
+  return new Promise<number | undefined>((resolve, reject) => {
+    const client = Sentry.getClient();
+    if (!client) return reject(new Error('Sentry has no client'));
+    let eventId = '';
+    const finish = (settle: () => void) => {
+      clearTimeout(timer);
+      stopListening();
+      settle();
+    };
+    const timer = setTimeout(() => finish(() => reject(new Error('Sentry never answered'))), FEEDBACK_TIMEOUT_MS);
+    const stopListening = client.on('afterSendEvent', (event, response) => {
+      if (event.event_id === eventId) finish(() => resolve(response?.statusCode));
+    });
+    const known = Object.fromEntries(Object.entries(tags).filter(([, value]) => value !== undefined));
+    eventId = Sentry.captureFeedback({ message, email, tags: known, url: scrubUrl(location.href), source: 'web' }, { attachments });
+  });
 }
 
 /** Tags added to every later report, e.g. whether someone is signed in; undefined removes one */

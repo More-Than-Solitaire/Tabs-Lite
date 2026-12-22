@@ -38,7 +38,7 @@ afterEach(async () => {
 
 /** Sends one of everything as signed in, returning the envelopes with an item of each type */
 async function sendEverything(): Promise<Record<string, string>> {
-  const { initSentry, setReportAccount, reportError, countMetric } = await import('./sentry');
+  const { initSentry, setReportAccount, reportError, countMetric, sendFeedback } = await import('./sentry');
   const Sentry = await import('@sentry/browser');
   initSentry();
   setReportAccount(UID);
@@ -49,7 +49,7 @@ async function sendEverything(): Promise<Record<string, string>> {
   Sentry.startSpan({ name: '/tab/:id', forceTransaction: true, attributes: { 'url.full': 'https://tabslite.com/tab/1?invite=secret' } }, () => {
     Sentry.startSpan({ name: 'GET https://tabslite.com/x?token=secret' }, () => {});
   });
-  await Promise.resolve();
+  await sendFeedback({ message: 'Hello', screenshot: null, tags: {} });
   await Sentry.flush(2000);
   const byType: Record<string, string> = {};
   for (const envelope of sent) {
@@ -67,8 +67,12 @@ it('names the account in the user field of errors and logs only', async () => {
   expect(byType.event).toContain('Write failed at entitlements/[account]');
   expect(byType.log).toContain(`"user.id":{"value":"${UID}"`);
   expect(byType.log).toContain('ownerUid==[account]');
+  // and nowhere else in them
+  expect(byType.event.split(UID)).toHaveLength(2);
+  expect(byType.log.split(UID).length - 1).toBe(byType.log.split('"user.id"').length - 1);
   expect(byType.trace_metric).toBeDefined();
   expect(byType.span).toBeDefined();
+  expect(byType.feedback).toBeDefined();
   for (const [type, envelope] of Object.entries(byType)) {
     if (type !== 'event' && type !== 'log') expect(envelope, type).not.toContain(UID);
     expect(envelope, type).not.toContain('secret');
