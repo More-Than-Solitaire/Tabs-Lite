@@ -1,6 +1,6 @@
 # Usage metrics
 
-The app (`UsageMetrics` in `:shared`) and the website (`web/src/usage.ts`, `web/src/sentry.ts`) send anonymous usage metrics to Sentry: counts and values with attributes, never search queries, names, emails, account IDs or which tabs someone views. The privacy policy (`web/src/content/privacy.md`, `docs/Privacy.md`) lists what's sent; update it when this changes.
+The app (`UsageMetrics` in `:shared`) and the website (`web/src/usage.ts`, `web/src/sentry.ts`) send anonymous usage metrics to Sentry: counts and values with attributes, never search queries, names, emails, account IDs or which tabs someone views. The privacy policy (`web/src/content/privacy.md`) lists what's sent; update it when this changes.
 
 Each platform is its own Sentry project (`android`, `web`, `ios`), so group by `project` to compare platforms. iOS sends the metrics of the shared code it runs, through `SentryMetricsSink` in `ios/TabsLite/Platform/SentryServices.swift`: `app.active` and the `library.*` stats (from `AppContainer`), and the screens' metrics as each SwiftUI screen moves onto its shared ViewModel. Screen views, home pages and search bar metrics are recorded by the Android UI (and the website's), so iOS needs its own calls for those.
 
