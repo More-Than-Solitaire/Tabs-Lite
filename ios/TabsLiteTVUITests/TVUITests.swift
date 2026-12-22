@@ -28,19 +28,36 @@ final class TVUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
     }
 
+    /// Whatever has a label that starts with `label`: tvOS doesn't show menus, their items or dialogs as buttons
+    private func anything(_ label: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+    }
+
+    /// Whether `element` has the remote's focus, or is the text of the row or menu item that has it
+    private func hasFocus(_ element: XCUIElement) -> Bool {
+        if element.hasFocus { return true }
+        let focused = focusedElement
+        guard focused.exists, focused.frame.height < 200 else { return false }
+        return focused.frame.contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
+    }
+
+    private var focusedElement: XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    }
+
     /// Presses the remote's arrows toward `element` until it has focus, wherever tvOS moves it on the way
     private func moveFocus(to element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(element.waitForExistence(timeout: Self.wait), "\(element) isn't there", file: file, line: line)
-        for _ in 0..<25 where !element.hasFocus {
+        for _ in 0..<25 where !hasFocus(element) {
             remote.press(direction(to: element))
             usleep(600_000)
         }
-        XCTAssertTrue(element.hasFocus, "\(element) didn't get focus", file: file, line: line)
+        XCTAssertTrue(hasFocus(element), "\(element) didn't get focus", file: file, line: line)
     }
 
     /// Up or down to the row `element` is in, then left or right along it
     private func direction(to element: XCUIElement) -> XCUIRemote.Button {
-        let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        let focused = focusedElement
         guard focused.exists else { return .down }
         let from = focused.frame
         let to = element.frame
@@ -118,7 +135,7 @@ final class TVUITests: XCTestCase {
         moveFocus(to: first)
         keepScreenshot("tv-playlist")
         remote.press(.select, forDuration: 1.5)
-        let moveDown = app.buttons["Move down"]
+        let moveDown = anything("Move down")
         XCTAssertTrue(moveDown.waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-playlist-menu")
         moveFocus(to: moveDown)
@@ -180,7 +197,7 @@ final class TVUITests: XCTestCase {
         XCTAssertFalse(surface.hasFocus, "Right goes from the tab to its chords")
         moveFocus(to: chord)
         remote.press(.select)
-        let instrument = button("Instrument")
+        let instrument = anything("Instrument")
         XCTAssertTrue(instrument.waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-chord")
         remote.press(.menu)
@@ -200,16 +217,16 @@ final class TVUITests: XCTestCase {
         let artist = button("Other tabs by Traditional")
         moveFocus(to: artist)
         remote.press(.select)
-        XCTAssertTrue(button("Greensleeves").waitForExistence(timeout: Self.wait))
+        XCTAssertTrue(button("Shenandoah").waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-artist")
     }
 
     func testTheThemeCanBeChosen() {
         launch("-page", "settings")
-        moveFocus(to: button("Appearance"))
+        moveFocus(to: anything("Appearance"))
         keepScreenshot("tv-app-settings")
         remote.press(.select)
-        let dark = app.buttons["Dark"]
+        let dark = anything("Dark")
         moveFocus(to: dark)
         remote.press(.select)
         XCTAssertTrue(dark.waitForNonExistence(timeout: Self.wait))
@@ -231,7 +248,7 @@ final class TVUITests: XCTestCase {
         moveFocus(to: app.buttons["Delete account"])
         keepScreenshot("tv-account")
         remote.press(.select)
-        XCTAssertTrue(app.staticTexts["Delete account?"].waitForExistence(timeout: Self.wait))
+        XCTAssertTrue(anything("Delete account?").waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-delete-account")
     }
 

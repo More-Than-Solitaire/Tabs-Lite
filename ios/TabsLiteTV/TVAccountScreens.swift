@@ -59,7 +59,8 @@ struct TVAccountScreen: View {
         HStack(spacing: 24) {
             Button(L.s("account_action_sign_out")) { model.account.signOut() }
             if !model.isDeletedOnPhone {
-                Button(L.s("account_action_delete"), role: .destructive) { confirmingDelete = true }
+                // not `.destructive`, whose red text can't be read on its red button until it has focus
+                Button(L.s("account_action_delete")) { confirmingDelete = true }
             }
             if state.isBusy { ProgressView() }
         }
