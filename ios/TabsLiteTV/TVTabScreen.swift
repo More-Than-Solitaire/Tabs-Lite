@@ -64,6 +64,7 @@ private struct TVTabContent: View {
         .onChange(of: speed, initial: true) { _, speed in model.scroller.driver.pointsPerSecond = speed }
         .onChange(of: state.fontSizeSp, initial: true) { _, size in model.scroller.lineHeight = CGFloat(size) * 1.4 }
         .overlay(alignment: .bottom) { message }
+        .onChange(of: state.chords.pinnedVariations.count, initial: true) { _, count in NSLog("%@", "D/tabslite.TVTabScreen: \(count) chord diagrams, pinned \(state.chords.pinnedInLandscape)") }  // TODO remove
     }
 
     private var speed: Double {

@@ -105,6 +105,7 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
         val fetched = unrequestable.toMutableSet()
         val documents = names.sorted().chunked(TabsLiteApi.MAX_CHORDS_PER_REQUEST).flatMap { chunk ->
             try {
+                AppLog.v(TAG, "Loading chords ${chunk.joinToString()} from tabslite.com.")
                 api.chords(instrumentId, tuning.notes, chunk).also { fetched += chunk }
             } catch (ex: CancellationException) {
                 throw ex

@@ -13,7 +13,7 @@ mkdir -p "$OUT"
 
 # the app's own log, also when a check fails
 save_log() {
-  xcrun simctl spawn "$DEVICE" log show --last 5m --style compact --predicate 'process == "TabsLiteTV" AND eventMessage CONTAINS "tabslite."' > "$OUT/app.log" 2>&1 || true
+  xcrun simctl spawn "$DEVICE" log show --last 5m --style compact --predicate 'process == "TabsLiteTV" AND eventMessage CONTAINS "/tabslite." AND NOT eventMessage CONTAINS "Application, "' > "$OUT/app.log" 2>&1 || true
   echo "The app's log:"
   cut -c1-600 "$OUT/app.log" | tail -n 60
 }
