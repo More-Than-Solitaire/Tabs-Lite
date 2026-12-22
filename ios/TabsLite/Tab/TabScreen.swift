@@ -357,9 +357,7 @@ struct TabScreen: View {
     @ToolbarContentBuilder private var toolbarItems: some ToolbarContent {
         if let tab = state.tab {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                #if !FREE
-                if state.castAvailable { CastButton() }
-                #endif
+                if state.castAvailable { CastButton(isCasting: state.castRemote != nil) }
                 if let remote = state.castRemoteOnOtherTab {
                     tvTabShareButton(remote)
                 } else {

@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /** What happens to the platform's Cast session, for [BridgedCastTransport] */
 interface CastBridgeListener {
@@ -26,12 +27,21 @@ interface CastBridgeListener {
 
     /** On [CastProtocol.NAMESPACE] */
     fun onMessage(text: String)
+
+    /** The TVs found are now [devices], all of them */
+    fun onDevices(devices: List<CastDevice>)
 }
 
-/** For the iOS app (`ios/TabsLite/Platform/GoogleCast.swift`). The SDK's own button lists the TVs and starts the session. */
+/** The Cast SDK of the iOS app (`ios/TabsLite/Platform/GoogleCast.swift`) */
 interface CastBridge {
     /** Report to [listener] from now on, for as long as the app runs */
     fun start(listener: CastBridgeListener)
+
+    /** Searches the Wi-Fi for TVs while [on]; the first time, iOS asks the user for access to the local network */
+    fun discover(on: Boolean)
+
+    /** Starts a session with the TV [deviceId], ending any other; one that can't start is reported as failed */
+    fun connect(deviceId: String)
 
     /** On [CastProtocol.NAMESPACE] */
     fun send(message: String)
@@ -49,6 +59,10 @@ class BridgedCastTransport(private val bridge: CastBridge) : CastTransport {
     /** Backs [incoming] */
     private val _incoming = MutableSharedFlow<String>(extraBufferCapacity = 64)
     override val incoming: Flow<String> = _incoming.asSharedFlow()
+
+    /** Backs [devices] */
+    private val _devices = MutableStateFlow<List<CastDevice>>(emptyList())
+    override val devices: StateFlow<List<CastDevice>> = _devices.asStateFlow()
 
     init {
         bridge.start(
@@ -76,14 +90,27 @@ class BridgedCastTransport(private val bridge: CastBridge) : CastTransport {
                 override fun onMessage(text: String) {
                     _incoming.tryEmit(text)
                 }
+
+                override fun onDevices(devices: List<CastDevice>) {
+                    _devices.value = devices
+                }
             },
         )
     }
 
-    /** The SDK's button connects, so there's nothing to do here */
-    override suspend fun connect(deviceId: String) = Unit
+    override fun discover(on: Boolean) = bridge.discover(on)
+
+    override suspend fun connect(deviceId: String) {
+        // the SDK only says it's starting a moment later
+        devices.value.firstOrNull { it.id == deviceId }?.let { _connection.value = CastConnection.Connecting(it.name) }
+        bridge.connect(deviceId)
+    }
 
     override suspend fun send(message: String) = bridge.send(message)
 
-    override fun disconnect(stopTvApp: Boolean) = bridge.disconnect(stopTvApp)
+    override fun disconnect(stopTvApp: Boolean) {
+        bridge.disconnect(stopTvApp)
+        // a failed start has no session to end, and would show again after another transport's session
+        _connection.update { if (it is CastConnection.Failed) CastConnection.Disconnected else it }
+    }
 }

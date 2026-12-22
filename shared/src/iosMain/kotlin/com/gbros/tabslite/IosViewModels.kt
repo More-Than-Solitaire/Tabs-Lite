@@ -5,6 +5,7 @@ import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.cast.CastBarViewModel
+import com.gbros.tabslite.ui.cast.CastPickerViewModel
 import com.gbros.tabslite.ui.common.JoinViewModel
 import com.gbros.tabslite.ui.common.TabSharingViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
@@ -125,6 +126,9 @@ class IosViewModels(
 
     /** The cast bar's ViewModel */
     fun castBar(): CastBarViewModel = CastBarViewModel(app.cast)
+
+    /** The cast picker's ViewModel */
+    fun castPicker(): CastPickerViewModel = CastPickerViewModel(app.cast)
 
 
     private companion object {
