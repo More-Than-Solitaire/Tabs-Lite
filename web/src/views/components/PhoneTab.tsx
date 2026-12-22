@@ -314,6 +314,9 @@ export function PhoneTab({
                 </ActionRow>
               </>
             )}
+            <ActionRow icon="feedback" onClick={closeAnd(actions.sendFeedback)}>
+              Send feedback
+            </ActionRow>
           </div>
         </Modal>
       )}
