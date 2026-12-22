@@ -192,6 +192,20 @@ class SearchTest {
     }
 
     @Test
+    fun suggestionsAreOnlyFetchedOnceTheUserPausesTyping() = app.scenario {
+        val searchBar = newSearch("Creep").searchBar
+        settle()
+        assertEquals(emptyList<String>(), backend.suggestionRequests)
+
+        for (text in listOf("w", "wo", "won")) {
+            searchBar.type(text)
+            settleFor(100)
+        }
+        settle()
+        assertEquals(listOf("won"), backend.suggestionRequests)
+    }
+
+    @Test
     fun aMisspelledSearchShowsWhatTheTypoTolerantSearchFound() = app.scenario {
         backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         backend.setTypoCorrection("Wondrwall", "Wonderwall")

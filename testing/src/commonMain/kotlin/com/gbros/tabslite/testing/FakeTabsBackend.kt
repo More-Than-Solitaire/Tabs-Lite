@@ -335,7 +335,11 @@ class FakeTabsBackend : TabsBackend {
             .values
             .map { versions -> versions.sortedByDescending { it.votes } }
 
+    /** Every query search suggestions were asked for, in order */
+    val suggestionRequests = mutableListOf<String>()
+
     override suspend fun searchSuggest(query: String): SearchSuggestions? = respond {
+        suggestionRequests += query
         val key = TabRepository.suggestionKey(query)
         if (key.isBlank()) return@respond null
         val suggestions = suggestionsByQuery[key]

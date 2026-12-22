@@ -6,6 +6,8 @@ import SwiftUI
 /// and the Next chord button
 struct ChordCalibrationPanel: View {
     let state: ChordCalibrationUiState
+    /// How chord names are written
+    var notation: ChordNotation = .english
     let onNext: () -> Void
     let onDone: () -> Void
     let onCancel: () -> Void
@@ -22,11 +24,11 @@ struct ChordCalibrationPanel: View {
                     .padding(.top, 4)
             } else {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(L.s("chord_follow_calibration_now", state.chord))
+                    Text(L.s("chord_follow_calibration_now", notation.display(state.chord)))
                         .font(.title2.bold())
                         .foregroundStyle(.tint)
                     Spacer()
-                    Text(state.nextChord.map { L.s("chord_follow_calibration_up_next", $0) } ?? L.s("chord_follow_calibration_last_chord"))
+                    Text(state.nextChord.map { L.s("chord_follow_calibration_up_next", notation.display($0)) } ?? L.s("chord_follow_calibration_last_chord"))
                         .font(.headline)
                         .foregroundStyle(.secondary)
                 }

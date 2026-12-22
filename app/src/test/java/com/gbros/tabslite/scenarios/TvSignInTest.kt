@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import androidx.lifecycle.SavedStateHandle
 import com.gbros.tabslite.data.TvApproval
 import com.gbros.tabslite.data.TvSignIn
 import com.gbros.tabslite.data.TvSignInState
@@ -136,6 +137,17 @@ class TvSignInTest {
         phone.approve()
         settle()
         assertEquals(TvApproval.Approved, phone.state.shown().result)
+    }
+
+    @Test
+    fun anEditedCodeIsStillTheOneApprovedAfterTheProcessWasStopped() = app.scenario {
+        val code = waitingTv()
+        signIn("me")
+        val saved = SavedStateHandle()
+        TvApprovalViewModel(account, linkCode = "ZZZZZZZZ", savedState = saved).onCodeChange(code)
+
+        val restored = TvApprovalViewModel(account, linkCode = "ZZZZZZZZ", savedState = saved)
+        assertEquals(code, restored.state.shown().code)
     }
 
     @Test

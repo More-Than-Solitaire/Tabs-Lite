@@ -266,8 +266,8 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
         Stepper(
             label = stringResource(R.string.tab_remote_speed_label),
             value = (speed * 10).roundToInt().toString(),
-            lessDescription = stringResource(R.string.tab_remote_speed),
-            moreDescription = stringResource(R.string.tab_remote_speed),
+            lessDescription = stringResource(R.string.tab_remote_speed_slower),
+            moreDescription = stringResource(R.string.tab_remote_speed_faster),
             onLess = { actions.onSpeed((speed - SPEED_STEP).coerceIn(0f, 1f)) },
             onMore = { actions.onSpeed((speed + SPEED_STEP).coerceIn(0f, 1f)) },
         )

@@ -24,6 +24,7 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,12 +85,15 @@ private fun TitledChordPager(
             )
         }
 
-        HorizontalIndicatorPager(
-            modifier = modifier,
-            pageCount = pageCount,
-            pageDescription = { stringResource(R.string.chord_shape_number, it + 1, pageCount) },
-        ) { pageIndex ->
-            page(pageIndex)
+        // another chord starts at its first shape, not at the page the last one was left on
+        key(title) {
+            HorizontalIndicatorPager(
+                modifier = modifier,
+                pageCount = pageCount,
+                pageDescription = { stringResource(R.string.chord_shape_number, it + 1, pageCount) },
+            ) { pageIndex ->
+                page(pageIndex)
+            }
         }
     }
 }

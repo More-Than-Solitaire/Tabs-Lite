@@ -14,7 +14,19 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.home.HomeActions
+import com.gbros.tabslite.ui.home.HomeNavigation
+import com.gbros.tabslite.ui.home.HomeScreen
+import com.gbros.tabslite.ui.home.HomeUiState
+import com.gbros.tabslite.ui.search.TabsSearchBarState
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.tuner.CustomTuningEditor
@@ -73,5 +85,51 @@ class RotationStateTest {
         restoration.emulateSavedInstanceStateRestore()
 
         compose.onNodeWithText(title).assertIsDisplayed()
+    }
+
+    @Test
+    fun aSongThatCouldntBeRemovedComesBack() {
+        compose.setContent {
+            AppTheme { SwipeToRemove(onRemove = {}, enabled = true, content = { Text("Wonderwall", Modifier.fillMaxWidth()) }) }
+        }
+        compose.onNodeWithText("Wonderwall").performTouchInput { swipeLeft() }
+        compose.onNodeWithText(compose.activity.getString(R.string.generic_action_delete)).performClick()
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onNodeWithText("Wonderwall").assertDoesNotExist()
+
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.onNodeWithText("Wonderwall").assertIsDisplayed()
+    }
+
+    @Test
+    fun homeStaysOnThePagePickedInTheOtherLayout() {
+        // not Compose state, so it only takes effect when the screen is made again, as when Android recreates the activity
+        var size = IntSize(400, 800)
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            val window = object : WindowInfo {
+                override val isWindowFocused = true
+                override val containerSize = size
+            }
+            CompositionLocalProvider(LocalWindowInfo provides window, LocalDensity provides Density(1f)) {
+                AppTheme {
+                    HomeScreen(HomeUiState(), TabsSearchBarState(query = ""), HomeActions(), SongSelectionActions(), HomeNavigation())
+                }
+            }
+        }
+        val playlists = compose.activity.getString(R.string.title_playlists_page)
+        val popular = compose.activity.getString(R.string.title_popular_playlist)
+        compose.onNodeWithText(popular).performClick()
+        compose.waitForIdle()
+
+        // opened out to a tablet's size, then folded again
+        size = IntSize(1280, 800)
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText(playlists).performClick()
+        compose.waitForIdle()
+        size = IntSize(400, 800)
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText(playlists).assertIsSelected()
     }
 }

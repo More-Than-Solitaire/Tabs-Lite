@@ -157,9 +157,11 @@ fun FollowChordsScroll(
                     delay(MANUAL_SCROLL_SETTLE_MS)
                     // follow from the line they left on the reading line, even with the chord being played still in view,
                     // or the tab scrolls back to where they were (ANDROID-7G); a nudge that didn't change the line changes nothing
-                    val start = readingChordAtStart?.let { currentSequence.events[it].line }
+                    // simplifying the chords meanwhile can leave fewer of them, so neither index may be there any more
+                    val start = readingChordAtStart?.let { currentSequence.events.getOrNull(it)?.line }
                     chordAtReadingLine()?.let { index ->
-                        if (currentSequence.events[index].line != start) currentOnFollowPositionSet(index)
+                        val line = currentSequence.events.getOrNull(index)?.line
+                        if (line != null && line != start) currentOnFollowPositionSet(index)
                     }
                     userScrolling = false
                     readingChordAtStart = null

@@ -129,8 +129,8 @@ fun TabTopAppBar(isFavorite: Boolean,
                  /** Whether the menu has notes at all (an edition without accounts has none) */
                  showNote: Boolean = true,
                  onNoteClick: () -> Unit = {},
-                 /** Whether the menu offers writing chords with flats (tabs without chords have none to write) */
-                 showUseFlats: Boolean = true,
+                 /** Whether the tab has chords, to pin and to write with flats */
+                 hasChords: Boolean = true,
                  useFlats: Boolean = false,
                  onUseFlatsToggled: (useFlats: Boolean) -> Unit = {},
                  /** Whether tabs are shown in a monospace font, which [onMonospaceToggled] switches */
@@ -141,7 +141,6 @@ fun TabTopAppBar(isFavorite: Boolean,
                  /** Replaces the Back button, e.g. with the button that hides the list beside the tab */
                  navigationIcon: (@Composable () -> Unit)? = null,
 ) {
-    val currentContext = LocalContext.current
     val isTv = LocalIsTv.current
 
     var showMenu by remember { mutableStateOf(false) }
@@ -149,7 +148,7 @@ fun TabTopAppBar(isFavorite: Boolean,
     val context = LocalContext.current
     var showAddToPlaylistDialog by rememberSaveable { mutableStateOf(false) }
 
-    var showImportExportDialog by remember { mutableStateOf(false) }
+    var showImportExportDialog by rememberSaveable { mutableStateOf(false) }
 
     var exportFormat by rememberSaveable { mutableStateOf(TabFileFormat.Pdf) }
     val exportDataFilePickerActivityLauncher = rememberLauncherForActivityResult(contract = ActivityResultContracts.StartActivityForResult()) { result ->
@@ -163,19 +162,9 @@ fun TabTopAppBar(isFavorite: Boolean,
         if (uri != null) onImportFile(uri)
     }
 
-    val topAppBarState = rememberTopAppBarState()
     TopAppBar(
-        title = {
-            Text(
-                text = if (topAppBarState.overlappedFraction > 0) title else "",
-                style = MaterialTheme.typography.headlineSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-            )
-        },
-        scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(state = topAppBarState,),
+        // the song's name is right under the bar, which scrolls away with it
+        title = {},
         navigationIcon = navigationIcon ?: {
             IconButton(onClick = onNavigateBack) {
                 Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.generic_action_back))
@@ -184,14 +173,16 @@ fun TabTopAppBar(isFavorite: Boolean,
         actions = {
             castButton?.invoke()
 
-            // a toggle, so a screen reader says whether the chords are pinned
-            IconToggleButton(checked = chordsPinned, onCheckedChange = onChordsPinnedToggled) {
-                Icon(
-                    imageVector = if (chordsPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                    contentDescription = stringResource(R.string.tab_pin_chords),
-                )
+            if (hasChords) {
+                // a toggle, so a screen reader says whether the chords are pinned
+                IconToggleButton(checked = chordsPinned, onCheckedChange = onChordsPinnedToggled) {
+                    Icon(
+                        imageVector = if (chordsPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                        contentDescription = stringResource(R.string.tab_pin_chords),
+                    )
+                }
             }
-            
+
             if (canFavorite) {
                 // a toggle too, so a screen reader says whether the tab is in Favorites
                 IconToggleButton(checked = isFavorite, onCheckedChange = { onFavoriteButtonClick() }) {
@@ -222,7 +213,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                             Row {
                                 Icon(
                                     imageVector = Icons.Default.Add,
-                                    contentDescription = stringResource(R.string.title_add_to_playlist_dialog),
+                                    contentDescription = null,
                                 )
                                 Text(text = stringResource(R.string.title_add_to_playlist_dialog), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
                             }
@@ -256,7 +247,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                             }
                         )
                     }
-                    if (showUseFlats) {
+                    if (hasChords) {
                         UseFlatsMenuItem(
                             useFlats = useFlats,
                             onClick = {
@@ -280,7 +271,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                             Row {
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
-                                    contentDescription = stringResource(R.string.generic_action_reload),
+                                    contentDescription = null,
                                 )
                                 Text(text = stringResource(R.string.generic_action_reload), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
                             }
@@ -309,7 +300,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                                 Row {
                                     Icon(
                                         imageVector = Icons.Default.Edit,
-                                        contentDescription = stringResource(R.string.action_edit_tab),
+                                        contentDescription = null,
                                     )
                                     Text(text = stringResource(R.string.action_edit_tab), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
                                 }
