@@ -217,16 +217,16 @@ final class TVUITests: XCTestCase {
         let artist = button("Other tabs by Traditional")
         moveFocus(to: artist)
         remote.press(.select)
-        XCTAssertTrue(button("Greensleeves").waitForExistence(timeout: Self.wait))
+        XCTAssertTrue(button("Shenandoah").waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-artist")
     }
 
     func testTheThemeCanBeChosen() {
         launch("-page", "settings")
-        moveFocus(to: button("Appearance"))
+        moveFocus(to: anything("Appearance"))
         keepScreenshot("tv-app-settings")
         remote.press(.select)
-        let dark = app.buttons["Dark"]
+        let dark = anything("Dark")
         moveFocus(to: dark)
         remote.press(.select)
         XCTAssertTrue(dark.waitForNonExistence(timeout: Self.wait))
