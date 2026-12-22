@@ -266,6 +266,10 @@ private struct PlainBlock: View {
             result += linked(String(decoding: utf16[cursor..<start], as: UTF16.self), lines: lines)
             var chord = AttributedString(notation.display(name))
             chord.link = TabLineLayout.chordURL(name)
+            #if os(tvOS)
+            // tvOS doesn't color links
+            chord.foregroundColor = .accentColor
+            #endif
             chord.inlinePresentationIntent = .stronglyEmphasized
             result += chord
             // the span also covers the non-breaking space after the name (`TabContent.kt`), keeping it off the next word

@@ -399,9 +399,7 @@ class TabRepository(
     /** Returns the ones that are stored now */
     private suspend fun storeChords(names: Collection<String>, tuning: ChordTuning, tabId: String?): Set<String> {
         val wanted = names.distinct()
-        AppLog.i(TAG, "TRACE finding $wanted")
         val stored = dataAccess.findAll(wanted, tuning.instrument, tuning.notes).toSet()
-        AppLog.i(TAG, "TRACE stored $stored")
         val needed = wanted.filter { it !in stored && !isMissing(it, tuning) }
         if (needed.isEmpty()) return stored
         val (found, empty) = backend.fetchChordVariations(needed, tuning, tabId).entries.partition { it.value.isNotEmpty() }

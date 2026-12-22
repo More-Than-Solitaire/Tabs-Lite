@@ -27,7 +27,7 @@ private struct TVTabContent: View {
 
     private var viewModel: any TabViewModeling { model.viewModel }
     private var state: TabUiState { viewModel.state }
-    private var showsChords: Bool { state.chords.pinnedInLandscape && !state.chords.pinnedVariations.isEmpty }
+    private var showsChords: Bool { state.chords.pinnedInLandscape && !(state.chords.pinnedVariations.isEmpty && state.chords.pinnedPianoChords.isEmpty) }
 
     /// Autoscroll's speed is for text of the iPhone app's size (`IosViewModels`), so the lines pass as fast here
     private static let phoneFontSize = 16.0
@@ -64,7 +64,6 @@ private struct TVTabContent: View {
         .onChange(of: speed, initial: true) { _, speed in model.scroller.driver.pointsPerSecond = speed }
         .onChange(of: state.fontSizeSp, initial: true) { _, size in model.scroller.lineHeight = CGFloat(size) * 1.4 }
         .overlay(alignment: .bottom) { message }
-        .onChange(of: state.chords.pinnedVariations.count, initial: true) { _, count in NSLog("%@", "D/tabslite.TVTabScreen: \(count) chord diagrams, pinned \(state.chords.pinnedInLandscape)") }  // TODO remove
     }
 
     private var speed: Double {
@@ -151,14 +150,24 @@ private struct TVTabContent: View {
     /// Every chord of the tab with its diagram; as many as fit, since nothing here scrolls
     private var chordColumn: some View {
         VStack(spacing: 10) {
-            ForEach(state.chords.pinnedVariations.prefix(5)) { variation in
-                VStack(spacing: 4) {
-                    Text(state.chords.chordNotation.display(variation.chordId)).font(.caption.bold())
-                    ChordDiagramView(variation: variation, showStringLabels: false, labelSize: 16).frame(height: 100)
+            if state.chords.instrument == .piano {
+                ForEach(state.chords.pinnedPianoChords.prefix(6), id: \.self) { voicing in
+                    namedChord(voicing.chordId) { PianoKeyboardView(voicing: voicing).frame(width: 200) }
+                }
+            } else {
+                ForEach(state.chords.pinnedVariations.prefix(5)) { variation in
+                    namedChord(variation.chordId) { ChordDiagramView(variation: variation, showStringLabels: false, labelSize: 16).frame(height: 100) }
                 }
             }
         }
-        .frame(width: 140)
+        .frame(width: state.chords.instrument == .piano ? 200 : 140)
+    }
+
+    private func namedChord(_ chordId: String, @ViewBuilder diagram: () -> some View) -> some View {
+        VStack(spacing: 4) {
+            Text(state.chords.chordNotation.display(chordId)).font(.caption.bold())
+            diagram()
+        }
     }
 
     /// What the ViewModel wants said, for a few seconds

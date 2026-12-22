@@ -763,7 +763,6 @@ class TabViewModel(
         shownChords,
         tuning,
     ) { chords, tuning -> chords to tuning }.flatMapLatest { (chords, tuning) ->
-        AppLog.i(TAG, "TRACE pinned $chords ${tuning?.notes}")
         if (tuning == null) {
             flowOf(PinnedChords(pianoVoicings = chords.mapNotNull { PianoChord.voicings(it)?.firstOrNull() }))
         } else {
@@ -1244,7 +1243,7 @@ class TabViewModel(
     /** Makes sure the shapes of [chords] in [tuning] are stored, in the background */
     private fun downloadChords(chords: List<String>, tuning: ChordTuning) {
         if (chords.isEmpty()) return
-        viewModelScope.launch(ioDispatcher) { AppLog.i(TAG, "TRACE launched"); AppLog.i(TAG, "TRACE got ${fetchChords(chords, tuning)}") }
+        viewModelScope.launch(ioDispatcher) { fetchChords(chords, tuning) }
     }
 
     /** Nothing in the result if it failed */

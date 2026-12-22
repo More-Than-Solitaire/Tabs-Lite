@@ -70,7 +70,8 @@ socket.on('data', (data) => {
 
 try {
   await expect('it shows no tab at first', (s) => !s.tabId);
-  send('OpenTab', { tabId: TAB_ID, transpose: 2 });
+  // without an instrument the phone is set to piano, and the TV remembers it
+  send('OpenTab', { tabId: TAB_ID, transpose: 2, instrument: 'guitar', tuning: 'E A D G B E' });
   await expect('it shows the tab, transposed', (s) => s.tabId === TAB_ID && s.transpose === 2);
   await expect('where the tab is scrolled', (s) => typeof s.position === 'number');
   if (onShown) execSync(onShown, { stdio: 'inherit' });
