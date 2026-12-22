@@ -8,6 +8,7 @@ import { fetchTabs, type Tab } from '../data/tabs';
 import type { Playlist } from '../model/playlists';
 import { useLibrary } from '../store/library';
 import { FeatureList } from './components/FeatureList';
+import { LoadProblem } from './components/LoadProblem';
 import { SearchBox } from './components/SearchBox';
 import type { SearchSong } from '../model/songSearch';
 import { SongResults } from './components/SongResults';
@@ -143,9 +144,12 @@ const POPULAR_SHOWN = 20;
 /** The songs most viewed on Tabs Lite in the last 30 days, each with its best chords. */
 function PopularSongs() {
   const [popular, setPopular] = useState<SearchSong[] | 'error' | null>(null);
+  /** Goes up to load the songs again after they failed */
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setPopular(null);
     fetchTopSongs().then(
       (songs) => !cancelled && setPopular(songs.slice(0, POPULAR_SHOWN)),
       (e: unknown) => {
@@ -156,7 +160,7 @@ function PopularSongs() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   return (
     <section>
@@ -165,7 +169,7 @@ function PopularSongs() {
         <a href="/songs">More songs →</a>
       </div>
       {popular === null && <p class="status">Loading…</p>}
-      {popular === 'error' && <p class="status error">Couldn't load popular songs.</p>}
+      {popular === 'error' && <LoadProblem onRetry={() => setAttempt((n) => n + 1)}>Couldn't load popular songs.</LoadProblem>}
       {Array.isArray(popular) && <SongResults songs={popular} versionsShown={1} />}
     </section>
   );

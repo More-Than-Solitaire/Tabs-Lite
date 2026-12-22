@@ -3,6 +3,7 @@ import { reportError } from '../sentry';
 import { artistsByLetterPager, fetchPopularArtists, popularSongsPager, songsByLetterPager, type ArtistItem, type Pager } from '../data/browse';
 import { LETTERS, type ArtistSummary } from '../model/browse';
 import { SongList } from './components/SongList';
+import { LoadProblem } from './components/LoadProblem';
 import { useTitle } from './components/useTitle';
 
 /** `/songs` (most voted first) and `/songs?letter=A`. Keyed on the letter, so another letter starts a new list. */
@@ -37,14 +38,16 @@ function ArtistsByLetter({ letter }: { letter: string }) {
 
 function PopularArtists() {
   const [artists, setArtists] = useState<ArtistSummary[] | 'error' | null>(null);
-  useEffect(() => {
+  const load = () => {
+    setArtists(null);
     fetchPopularArtists().then(setArtists, (e) => {
       reportError(e, 'browse.popular_artists');
       setArtists('error');
     });
-  }, []);
+  };
+  useEffect(load, []);
   if (artists === null) return <p class="status">Loading…</p>;
-  if (artists === 'error') return <p class="status error">Couldn't load artists. Check your connection.</p>;
+  if (artists === 'error') return <LoadProblem onRetry={load}>Couldn't load artists. Check your connection and try again.</LoadProblem>;
   return <ArtistList artists={artists} />;
 }
 

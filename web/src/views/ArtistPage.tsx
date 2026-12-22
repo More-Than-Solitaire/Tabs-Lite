@@ -2,6 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { reportError } from '../sentry';
 import { fetchArtistSongs, type Song } from '../data/songs';
 import { SongList } from './components/SongList';
+import { LoadProblem } from './components/LoadProblem';
+import { NotFound } from './components/NotFound';
 import { useTitle } from './components/useTitle';
 
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'loaded'; artistName: string; songs: Song[] };
@@ -9,6 +11,8 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'loaded'; artistN
 /** An artist's songs, like the app's artist song list. */
 export function ArtistPage({ artistId }: { artistId: string }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  /** Goes up to load the artist again after it failed */
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -26,18 +30,12 @@ export function ArtistPage({ artistId }: { artistId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [artistId]);
+  }, [artistId, attempt]);
   useTitle((state.kind === 'loaded' && state.artistName) || null);
 
   if (state.kind === 'loading') return <p class="status">Loading…</p>;
-  if (state.kind === 'error') return <p class="status error">Couldn't load this artist. Check your connection and try again.</p>;
-  if (state.songs.length === 0) {
-    return (
-      <section>
-        <p class="status">No songs were found for this artist.</p>
-      </section>
-    );
-  }
+  if (state.kind === 'error') return <LoadProblem onRetry={() => setAttempt((n) => n + 1)}>Couldn't load this artist. Check your connection and try again.</LoadProblem>;
+  if (state.songs.length === 0) return <NotFound title="No songs were found for this artist" />;
   return (
     <section>
       <h1>{state.artistName}</h1>

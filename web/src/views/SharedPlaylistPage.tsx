@@ -10,6 +10,8 @@ import { isSecret, tabsToJoin } from '../model/sharing';
 import { navigate } from '../router';
 import { getLibrary, updateLibrary } from '../store/library';
 import { JoinInvite } from './components/JoinInvite';
+import { LoadProblem } from './components/LoadProblem';
+import { SignInLink } from './components/SignInLink';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { useTitle } from './components/useTitle';
 import { useUidChange } from './components/useUidChange';
@@ -76,13 +78,13 @@ export function SharedPlaylistPage({ shareId, invite }: { shareId: string; invit
           This playlist is no longer shared{uid ? ' with you' : ''}.{' '}
           {!uid && (
             <>
-              If someone invited you to it, <a href="/account">sign in</a> with the account you used.
+              If someone invited you to it, <SignInLink>sign in</SignInLink> with the account you used.
             </>
           )}
         </p>
       );
     case 'error':
-      return <p class="status error">Couldn't load this playlist. Check your connection and try again.</p>;
+      return <LoadProblem onRetry={() => setReload((n) => n + 1)}>Couldn't load this playlist. Check your connection and try again.</LoadProblem>;
     case 'invite':
       return (
         <JoinInvite

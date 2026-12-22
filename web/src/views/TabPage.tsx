@@ -24,13 +24,16 @@ import {
   type PlaylistContext,
 } from './routes';
 import { JoinInvite } from './components/JoinInvite';
+import { LoadProblem } from './components/LoadProblem';
+import { NotFound } from './components/NotFound';
+import { SignInLink } from './components/SignInLink';
 import { MembersIcon, TabShareDialog } from './components/Sharing';
 import { displayChord, normalizeTranspose, transposeChord, transposeContent, type ChordNotation } from '../model/chord';
 import { customizes, effectiveProfile, simplifyContent } from '../model/chordSimplify';
 import { SimplifyChordsDialog, simplifyLabel } from './components/SimplifyChordsDialog';
 import { pageTurnerAction } from '../model/pageTurner';
 import { isApplePlatform, tabShortcut, TYPING_SELECTOR } from '../model/shortcuts';
-import { ratingSummary } from '../model/rating';
+import { ratingSummary, shortRating } from '../model/rating';
 import { ratingChange, votesBucket } from '../model/usage';
 import { tabOpenContext } from '../usage';
 import { displayOrder, FAVORITES_ID, getPlaylist, isFavorite, setEntryTranspose, toggleFavorite, updatePlaylist, type Playlist } from '../model/playlists';
@@ -60,7 +63,7 @@ type State =
   | { kind: 'loading' }
   | { kind: 'notFound' }
   | { kind: 'offline' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error' }
   /** Opened with an invite to a private tab this account can't read yet */
   | { kind: 'invite'; secret: string }
   | { kind: 'loaded'; tab: Tab };
@@ -84,6 +87,7 @@ export function TabPage({
   const secret = invite && isSecret(invite) ? invite : null;
   // Signing in may make a missing tab readable, and signing out hides private ones: load it again then.
   const [reload, setReload] = useState(0);
+  const retry = () => setReload((n) => n + 1);
   useUidChange(uid, () => {
     if (state.kind !== 'loaded' || RESTRICTED_STATUSES.includes(state.tab.status)) setReload((n) => n + 1);
   });
@@ -123,7 +127,7 @@ export function TabPage({
       .catch((e: unknown) => {
         loaded(e instanceof OfflineError ? 'offline' : failureOutcome(e));
         if (!(e instanceof OfflineError)) reportError(e, 'tab.load', { tab_id: tabId });
-        if (!cancelled) setState(e instanceof OfflineError ? { kind: 'offline' } : { kind: 'error', message: String(e) });
+        if (!cancelled) setState(e instanceof OfflineError ? { kind: 'offline' } : { kind: 'error' });
       });
     return () => {
       cancelled = true;
@@ -137,9 +141,15 @@ export function TabPage({
       return <p class="status">Loading…</p>;
     case 'notFound':
       return (
-        <p class="status">
-          This tab couldn't be found.{uid ? ' If it was a private tab someone shared with you, they may have removed your access.' : ''}
-        </p>
+        <NotFound title="This tab couldn't be found">
+          {uid ? (
+            'If it was a private tab someone shared with you, they may have removed your access.'
+          ) : (
+            <>
+              If it's a private tab, <SignInLink>sign in</SignInLink> with the account that can open it.
+            </>
+          )}
+        </NotFound>
       );
     case 'invite':
       return (
@@ -162,13 +172,13 @@ export function TabPage({
       );
     case 'offline':
       return (
-        <p class="status">
+        <LoadProblem onRetry={retry}>
           This tab isn't saved on this device yet. Connect to the internet to open it. Tabs in your favorites and playlists are saved
           automatically.
-        </p>
+        </LoadProblem>
       );
     case 'error':
-      return <p class="status error">Couldn't load this tab: {state.message}</p>;
+      return <LoadProblem onRetry={retry}>Couldn't load this tab. Check your connection and try again.</LoadProblem>;
     case 'loaded':
       return (
         <TabView
@@ -222,6 +232,8 @@ function TabView({
   const [openChord, setOpenChord] = useState<string | null>(null);
   const [scrolling, setScrolling] = useState(false);
   const [simplifying, setSimplifying] = useState(false);
+  /** The tab's shared rating, which changes when the user rates it */
+  const [rating, setRating] = useState<Rating>({ rating: tab.rating, votes: tab.votes });
 
   // Functional updates so quick repeated clicks build on each other instead of on a stale render.
   const updateSettings = (change: (current: TabSettings) => Partial<TabSettings>) =>
@@ -334,7 +346,7 @@ function TabView({
   return (
     // `data-tablet` is for the stylesheet, so it follows the same rule as the text size and the rail's width
     <article ref={article} data-tablet={isTablet(viewport.width, viewport.height) ? '' : undefined}>
-      <TabHeader tab={tab} uid={uid} isPlus={isPlus} transpose={transpose} useFlats={prefs.useFlats} notation={prefs.chordNotation} />
+      <TabHeader tab={tab} rating={rating} uid={uid} isPlus={isPlus} transpose={transpose} useFlats={prefs.useFlats} notation={prefs.chordNotation} />
       <TabActions tab={tab} uid={uid} transpose={transpose} onTabChange={onTabChange} />
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
@@ -386,7 +398,7 @@ function TabView({
       )}
 
       {/* after the content, so a tab is rated once it's been seen; private tabs can't be rated */}
-      {!isPrivate(tab) && <TabRating tab={tab} />}
+      {!isPrivate(tab) && <TabRating tab={tab} summary={rating} onSummaryChange={setRating} />}
 
       {playlist && order && context && position >= 0 && <PlaylistNavigation playlist={playlist} playlistId={context.playlistId} order={order} position={position} />}
 
@@ -408,9 +420,10 @@ function TabView({
   );
 }
 
-/** The song, its artist, whether the tab is private or waiting for review, and its details. */
+/** The song, its artist and rating, whether the tab is private or waiting for review, and its details. */
 function TabHeader({
   tab,
+  rating,
   uid,
   isPlus,
   transpose,
@@ -418,6 +431,7 @@ function TabHeader({
   notation,
 }: {
   tab: Tab;
+  rating: Rating;
   uid: string | null;
   isPlus: boolean;
   /** The half steps the tab is shown in, which move its key too */
@@ -427,6 +441,7 @@ function TabHeader({
   notation: ChordNotation;
 }) {
   const privateTab = isPrivate(tab);
+  const ratingText = privateTab ? null : shortRating(rating.rating, rating.votes);
   // untransposed, the key keeps its author's spelling (Db) whatever the sharps or flats setting
   const key = transpose === 0 ? tab.tonality : transposeChord(tab.tonality, transpose, useFlats);
   const details = [
@@ -442,19 +457,21 @@ function TabHeader({
         {tab.songName}
         {tab.version > 1 && <span class="version"> (ver {tab.version})</span>}
       </h1>
-      {isPlus ? (
-        <p class="artist">
-          <a href={artistUrl(tab.artistId, tab.artistName)}>{tab.artistName}</a>
-          {tab.songId && (
-            <>
-              {' · '}
-              <a href={songUrl(tab.songId)}>Other versions</a>
-            </>
-          )}
-        </p>
-      ) : (
-        <p class="artist">{tab.artistName}</p>
-      )}
+      <p class="artist">
+        {isPlus ? <a href={artistUrl(tab.artistId, tab.artistName)}>{tab.artistName}</a> : tab.artistName}
+        {isPlus && tab.songId && (
+          <>
+            {' · '}
+            <a href={songUrl(tab.songId)}>Other versions</a>
+          </>
+        )}
+        {ratingText && (
+          <>
+            {' · '}
+            <span class="header-rating">{ratingText}</span>
+          </>
+        )}
+      </p>
       {(privateTab || (isAuthor(tab, uid) && tab.status === PENDING)) && (
         <p class="tab-status">
           {privateTab ? <span class="private-badge">🔒 Private</span> : <span class="pending-badge">Waiting for review</span>}
@@ -689,14 +706,16 @@ function TabToolbar({
   );
 }
 
+/** A tab's average rating and how many people rated it */
+type Rating = Pick<Tab, 'rating' | 'votes'>;
+
 /**
  * The tab's shared rating, and stars to give it your own. Anyone signed in can rate (not just Pro),
  * like in the app; the backend's `rateTab` does the math and returns the new rating.
  */
-function TabRating({ tab }: { tab: Tab }) {
+function TabRating({ tab, summary, onSummaryChange }: { tab: Tab; summary: Rating; onSummaryChange: (summary: Rating) => void }) {
   const { ready, user } = useAccount();
   const uid = user?.uid ?? null;
-  const [summary, setSummary] = useState({ rating: tab.rating, votes: tab.votes });
   const [mine, setMine] = useState<number | null>(null);
   const [error, setError] = useState('');
   // Set once the user rates, so a slower load of their earlier rating doesn't overwrite it.
@@ -732,7 +751,7 @@ function TabRating({ tab }: { tab: Tab }) {
       });
     try {
       const result = await rateTab(tab.id, stars);
-      setSummary({ rating: result.rating, votes: result.votes });
+      onSummaryChange({ rating: result.rating, votes: result.votes });
       setMine(result.stars);
       // so reopening the tab shows the new rating rather than the cached one
       cacheTab({ ...tab, rating: result.rating, votes: result.votes });
@@ -764,7 +783,7 @@ function TabRating({ tab }: { tab: Tab }) {
           ))}
         </span>
       ) : (
-        ready && <a href="/account">Sign in to rate</a>
+        ready && <SignInLink>Sign in to rate</SignInLink>
       )}
       <span class="summary">{ratingSummary(summary.rating, summary.votes)}</span>
       {error &&<span class="status error">{error}</span>}
@@ -829,7 +848,7 @@ function TabNote({ tabId }: { tabId: string }) {
   if (!uid) {
     return (
       <div class="tab-note">
-        <a href="/account">Sign in to add a note</a>
+        <SignInLink>Sign in to add a note</SignInLink>
       </div>
     );
   }
