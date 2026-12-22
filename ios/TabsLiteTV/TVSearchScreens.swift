@@ -6,7 +6,8 @@ struct TVSearchScreen: View {
     /// Suggests searches and songs that are already here
     let searchBar: any TabSearchBarViewModeling
     @Environment(TVRouter.self) private var router
-    @State private var text = ""
+    /// `-query <text>` starts with it typed, for tests
+    @State private var text = UserDefaults.standard.string(forKey: "query") ?? ""
     /// The search for what was typed last, or nil before there's enough to search for
     @State private var viewModel: (any SearchViewModeling)?
 
@@ -28,7 +29,7 @@ struct TVSearchScreen: View {
             ForEach(searchBar.suggestions.searches, id: \.self) { Text($0).searchCompletion($0) }
         }
         .onAppear { searchBar.onOpened() }
-        .onChange(of: text) { _, text in searchBar.onQueryChange(newQuery: text) }
+        .onChange(of: text, initial: true) { _, text in searchBar.onQueryChange(newQuery: text) }
         .task(id: text) {
             let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard query.count >= 2 else { return viewModel = nil }
