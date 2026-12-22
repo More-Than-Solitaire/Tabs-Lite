@@ -10,6 +10,9 @@ export type PageMove = (typeof PAGE_MOVES)[number];
 /** The longest the old page stays up waiting for the new one to render, in ms */
 const RENDER_TIMEOUT_MS = 300;
 
+/** The longest it also waits for the next song of a playlist, in ms: most are saved on the device, and show almost at once */
+const SONG_TIMEOUT_MS = 150;
+
 let latest: ViewTransition | null = null;
 /** Called once the new page has rendered */
 let onRendered: (() => void) | null = null;
@@ -38,6 +41,8 @@ export function changePage(move: PageMove, update: () => void) {
     });
     update();
     await rendered;
+    // with only its placeholder, the bars would leave with the old song and come back a moment later
+    if (move === 'next' || move === 'previous') await loaded(SONG_TIMEOUT_MS);
   });
   latest = transition;
   const done = () => {
@@ -48,6 +53,12 @@ export function changePage(move: PageMove, update: () => void) {
   transition.finished.then(done, done);
   // one that another page change cuts short rejects this, though the page did change
   transition.ready.catch(() => {});
+}
+
+/** Waits until the page shows more than a placeholder (`Loading`), or `timeout` ms. */
+async function loaded(timeout: number) {
+  const until = performance.now() + timeout;
+  while (document.querySelector('main .loading') && performance.now() < until) await new Promise((resolve) => setTimeout(resolve, 10));
 }
 
 /** Tells the transition under way, if any, that the new page is there. */
