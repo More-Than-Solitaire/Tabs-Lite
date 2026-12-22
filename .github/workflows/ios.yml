@@ -467,14 +467,6 @@ jobs:
         run: |
           nohup npx -y firebase-tools@14 emulators:start --only firestore,auth --project demo-tabslite > emulators.log 2>&1 &
 
-      - name: iPad screenshots
-        run: bash scripts/screenshots.sh "${{ steps.ipad.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLite.app screenshots/ipad tablet
-
-      - name: Switch back to the iPhone simulator
-        run: |
-          xcrun simctl shutdown "${{ steps.ipad.outputs.udid }}"
-          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b > /dev/null
-
       - name: Add the sample data to the Firebase emulators
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: .
