@@ -248,7 +248,7 @@ final class TVUITests: XCTestCase {
         moveFocus(to: app.buttons["Delete account"])
         keepScreenshot("tv-account")
         remote.press(.select)
-        XCTAssertTrue(app.staticTexts["Delete account?"].waitForExistence(timeout: Self.wait))
+        XCTAssertTrue(anything("Delete account?").waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-delete-account")
     }
 

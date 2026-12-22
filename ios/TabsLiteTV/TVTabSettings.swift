@@ -97,9 +97,8 @@ struct TVTabSettings: View {
     /// The user's stars, or a button to sign in, which rating needs
     @ViewBuilder private var rating: some View {
         if state.canRate {
+            Text(L.s("tab_your_rating"))
             HStack(spacing: 12) {
-                Text(L.s("tab_your_rating"))
-                Spacer()
                 ForEach(1...5, id: \.self) { stars in
                     Button { viewModel.onRate(stars: stars) } label: { Image(systemName: stars <= state.myRating ?? 0 ? "star.fill" : "star") }
                         .accessibilityLabel(L.plural("tab_rate_stars", stars))
