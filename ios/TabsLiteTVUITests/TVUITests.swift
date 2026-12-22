@@ -217,26 +217,16 @@ final class TVUITests: XCTestCase {
     }
 
     func testSigningInShowsACode() {
-<<<<<<< HEAD
         launch("-page", "settings", "-signedOut", "-free")
         moveFocus(to: app.buttons["Account"])
-=======
-        launch("-page", "settings", "-signedOut")
-        moveFocus(to: app.buttons["Account"])
->>>>>>> task/apple-tv-accounts
         remote.press(.select)
         XCTAssertTrue(app.staticTexts["BCDF-GHJK"].waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-sign-in")
     }
 
     func testTheAccountCanBeDeleted() {
-<<<<<<< HEAD
         launch("-page", "settings", "-free")
         moveFocus(to: app.buttons["Account"])
-=======
-        launch("-page", "settings")
-        moveFocus(to: app.buttons["Account"])
->>>>>>> task/apple-tv-accounts
         remote.press(.select)
         moveFocus(to: app.buttons["Delete account"])
         keepScreenshot("tv-account")
