@@ -1,15 +1,17 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import { useBackToClose } from '../../router';
 
 /**
  * A ⋯ button that shows and hides `children` in a panel, for what doesn't fit on a phone. The panel is placed under
- * the nearest positioned ancestor, and closes on Escape, a click outside it, or when focus leaves it.
+ * the nearest positioned ancestor, and closes on Escape, Back, a click outside it, or when focus leaves it.
  */
 export function MoreMenu({ label, children }: { /** What the button and its panel are called by screen readers */ label: string; children: ComponentChildren }) {
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
+  useBackToClose(open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;

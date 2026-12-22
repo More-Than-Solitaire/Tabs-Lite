@@ -50,7 +50,7 @@ import {
 } from '../model/tabFile';
 import { insertChordTag, parseMarkup } from '../model/tabMarkup';
 import { usedChords } from '../model/tabDocument';
-import { guardNavigation, navigate } from '../router';
+import { goBack, guardNavigation, navigate } from '../router';
 import { updateLibrary } from '../store/library';
 import { usePreferences } from '../store/settings';
 import { deleteSavedDraft, keepWorkingDraft, savedDraft, saveDraft, workingDraft } from '../store/tabDrafts';
@@ -420,8 +420,8 @@ export function CreateTabPage({
     leave();
   };
 
-  const goBack = () => {
-    if (history.length > 1) history.back();
+  const leavePage = () => {
+    if (history.length > 1) goBack();
     else navigate('/', true);
   };
 
@@ -779,7 +779,7 @@ export function CreateTabPage({
                 setAskToDiscardDraft(false);
                 setIsSavedDraft(false);
                 setSaved(null);
-                discardAndLeave(goBack);
+                discardAndLeave(leavePage);
               }}
             >
               Discard

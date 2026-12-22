@@ -37,6 +37,7 @@ import {
 import { Modal } from './components/Modal';
 import { ProBadge } from './components/ProBadge';
 import { useTitle } from './components/useTitle';
+import { useWakeLock } from './components/useWakeLock';
 
 /** About 3 seconds of readings. */
 const TRAIL_LENGTH = 140;
@@ -80,6 +81,7 @@ export function TunerPage() {
   state.current.tuned = tuned;
 
   useTitle('Tuner');
+  useWakeLock();
   useEffect(() => {
     unmounted.current = false;
     return () => {
