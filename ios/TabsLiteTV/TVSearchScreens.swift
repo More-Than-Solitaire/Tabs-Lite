@@ -47,7 +47,11 @@ struct TVSearchScreen: View {
             LazyVGrid(columns: tvCardColumns, spacing: 40) {
                 ForEach(suggestions, id: \.tab.tabId) { suggestion in
                     TVCard(title: suggestion.tab.songName, subtitle: suggestion.tab.artistName, detail: suggestion.tab.tabType?.label ?? "") {
-                        router.open(suggestion.entryId.map { .playlistEntry(entryId: $0) } ?? .tab(tabId: suggestion.tab.tabId))
+                        if let entryId = suggestion.entryId, suggestion.playlistId != Playlist.topTabsPlaylistId {
+                            router.open(.playlistEntry(entryId: entryId))
+                        } else {
+                            router.open(.tab(tabId: suggestion.tab.tabId))
+                        }
                     }
                 }
             }
