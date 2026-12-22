@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import android.view.KeyEvent
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -26,7 +27,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.chord.ChordMarker
+import com.gbros.tabslite.data.AutoscrollMode
+import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.chord.ChordSequence
 import com.gbros.tabslite.data.chord.ChordVariation
+import com.gbros.tabslite.data.chord.PianoChord
+import com.gbros.tabslite.utilities.HardwareKeyEvents
 import com.gbros.tabslite.data.chord.Finger
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.tab.Tab
@@ -72,9 +78,14 @@ class TabScreenLayoutTest {
     /** How far the tab is scrolled */
     private val scrollState = LazyListState()
 
-    /** How many times autoscroll was carried on, and the tab loaded again */
+    /** How many times autoscroll was carried on */
     private var continued = 0
+
+    /** How many times the tab was loaded again */
     private var reloads = 0
+
+    /** The places in the tab chord following was moved to */
+    private val followPositions = mutableListOf<Int>()
 
     /** Shows the screen starting at [place], with text at [fontScale] */
     private fun open(place: TabPlace = TabPlace(), fontScale: Float = 1f) {
@@ -86,6 +97,7 @@ class TabScreenLayoutTest {
                         scrollState = scrollState,
                         placeKeeper = rememberTabPlaceKeeper(scrollState, place),
                         onContinueAutoscroll = { continued++ },
+                        onFollowPositionSet = { followPositions += it },
                         onNavigateBack = {}, onNavigateToTabByTabId = {}, onArtistClicked = { _, _ -> },
                         onPlaylistNextSongClick = {}, onPlaylistPreviousSongClick = {},
                         onTransposeUpClick = {}, onTransposeDownClick = {}, onTransposeResetClick = {},
@@ -178,6 +190,27 @@ class TabScreenLayoutTest {
     }
 
     @Test
+    fun aPageTurnerMovesTheChordFollowed() {
+        val sequence = ChordSequence.from(loaded.content)
+        state = loaded.copy(
+            autoscroll = AutoscrollUiState(paused = false, mode = AutoscrollMode.FollowChords, canFollowChords = true),
+            pageTurnerMode = PageTurnerMode.PageDown,
+            chordSequence = sequence,
+            currentChord = sequence.events.first(),
+        )
+        // the microphone button pulses for as long as it listens, so the screen is never idle
+        compose.mainClock.autoAdvance = false
+        open(TabPlace(item = 2))
+        compose.mainClock.advanceTimeBy(3_000)
+        followPositions.clear()
+
+        compose.runOnUiThread { HardwareKeyEvents.dispatch(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_PAGE_DOWN)) }
+        compose.mainClock.advanceTimeBy(3_000)
+
+        assertTrue("moved to $followPositions", followPositions.isNotEmpty() && followPositions.last() > 5)
+    }
+
+    @Test
     fun theHeartSaysWhetherTheTabIsAFavorite() {
         open()
         compose.onNode(hasContentDescription("Favorite") and isToggleable()).assertIsOff()
@@ -204,7 +237,7 @@ class TabScreenLayoutTest {
 
     @Test
     fun aPianoChordsNotesAreReadOut() {
-        val bb = com.gbros.tabslite.data.chord.PianoChord.voicings("Bb")!!.first()
+        val bb = PianoChord.voicings("Bb")!!.first()
         compose.setContent { AppTheme { PianoKeyboard(voicing = bb, useFlats = true) } }
         compose.onNodeWithContentDescription("Keys: Bb, D, F").assertExists()
     }
