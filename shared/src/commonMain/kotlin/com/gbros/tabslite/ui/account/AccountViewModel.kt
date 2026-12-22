@@ -2,12 +2,14 @@ package com.gbros.tabslite.ui.account
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gbros.tabslite.data.AccountError
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.StoreRestoreResult
 import com.gbros.tabslite.data.TvSignInState
 import com.gbros.tabslite.data.UiHost
+import com.gbros.tabslite.ui.common.Message
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -60,8 +62,8 @@ data class AccountUiState(
     val needsEmailToFinishSignIn: Boolean = false,
     /** Whether an account action (signing in or out, sending a sign-in link, deleting the account) is running */
     val isBusy: Boolean = false,
-    /** The last error, as text to show as it is, or null */
-    val errorMessage: String? = null,
+    /** The last error, or null */
+    val error: AccountError? = null,
 )
 
 /** The account screen: signing in and out, buying Pro, deleting the account, and signing in on a TV */
@@ -74,7 +76,7 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         /** Whether a [runBusy] action is running */
         val isBusy: Boolean = false,
         /** The error from the last action, or null */
-        val errorMessage: String? = null,
+        val error: AccountError? = null,
         /** Whether the last purchase couldn't be started (nobody signed in, or the store refused) */
         val purchaseLaunchFailed: Boolean = false,
         /** Whether the last restore found no purchase */
@@ -157,7 +159,7 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         needsEmailToFinishSignIn = account.pendingEmailLink != null,
         emailLinkSentTo = progress.emailLinkSentTo,
         isBusy = progress.isBusy,
-        errorMessage = progress.errorMessage,
+        error = progress.error,
     )
 
     /** How many times the user asked for a new TV sign-in code; each change restarts [tvSignIn] */
@@ -175,7 +177,7 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
     fun subscribe(host: UiHost) {
         val started = account.launchPurchase(host)
         progress.update {
-            it.copy(errorMessage = if (started) null else "The store couldn't start the purchase", purchaseLaunchFailed = !started)
+            it.copy(error = if (started) null else AccountError(Message.StorePurchaseFailed), purchaseLaunchFailed = !started)
         }
     }
 
@@ -187,7 +189,7 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
                 null
             }
             StoreRestoreResult.Cancelled -> null
-            StoreRestoreResult.Failed -> "The store couldn't be reached"
+            StoreRestoreResult.Failed -> AccountError(Message.StoreUnreachable)
         }
     }
 
@@ -230,9 +232,9 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         account.deleteAccount()
     }
 
-    /** Clears [AccountUiState.errorMessage] and [AccountUiState.nothingToRestore] */
+    /** Clears [AccountUiState.error] and [AccountUiState.nothingToRestore] */
     fun dismissError() {
-        progress.update { it.copy(errorMessage = null, nothingToRestore = false) }
+        progress.update { it.copy(error = null, nothingToRestore = false) }
     }
 
     /**
@@ -243,16 +245,16 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         account.dismissPendingEmailLink()
     }
 
-    /** [action] returns an error message, or null on success */
-    private fun runBusy(action: suspend () -> String?) {
+    /** [action] returns what went wrong, or null on success */
+    private fun runBusy(action: suspend () -> AccountError?) {
         if (progress.value.isBusy) return
-        progress.update { it.copy(isBusy = true, errorMessage = null) }
+        progress.update { it.copy(isBusy = true, error = null) }
         viewModelScope.launch {
-            var error: String? = null
+            var error: AccountError? = null
             try {
                 error = action()
             } finally {
-                progress.update { it.copy(isBusy = false, errorMessage = error) }
+                progress.update { it.copy(isBusy = false, error = error) }
             }
         }
     }

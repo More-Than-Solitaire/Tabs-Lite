@@ -521,6 +521,29 @@ class CreateDraftTest {
     }
 
     @Test
+    fun anUntouchedSavedDraftHasNothingToLoseAfterTheProcessStops() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val first = newCreateTab(wonderwall.songId)
+        first.typeContent("[Verse]\n{ch:Em7}Today")
+        first.saveDraft()
+        first.state.shown()
+        close(first)
+        val savedState = SavedStateHandle()
+        val reopened = newCreateTab(wonderwall.songId, savedState = savedState)
+        assertFalse(reopened.state.shown().hasUnsavedChanges)
+
+        val restoredState = stopProcess(reopened, savedState)
+        val restored = newCreateTab(wonderwall.songId, savedState = restoredState)
+        assertTrue(restored.state.shown().isSavedDraft)
+        assertFalse(restored.state.shown().hasUnsavedChanges)
+
+        restored.typeContent("[Verse]\n{ch:Em7}Today is")
+        assertTrue(restored.state.shown().hasUnsavedChanges)
+        val changed = newCreateTab(wonderwall.songId, savedState = stopProcess(restored, restoredState))
+        assertTrue(changed.state.shown().hasUnsavedChanges)
+    }
+
+    @Test
     fun aFixsDraftStillKnowsWhatChanged() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Verse]\n{ch:Em7}Today is gona be the day", capo = 2, difficulty = "intermediate")
         val savedState = SavedStateHandle()

@@ -3,7 +3,6 @@ package com.gbros.tabslite.ui.search
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -200,7 +199,6 @@ private fun SongVersionListItem(version: Tab, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .clickable(onClick = onClick)
-            .focusable()
             .fillMaxWidth()
             .padding(vertical = 2.dp)
     ) {

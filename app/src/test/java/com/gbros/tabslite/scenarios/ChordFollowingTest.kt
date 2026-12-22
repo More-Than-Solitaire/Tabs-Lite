@@ -210,6 +210,38 @@ class ChordFollowingTest {
     }
 
     @Test
+    fun theMicrophoneStaysOffAfterACalibrationThatEndsWhileTheScreenIsAway() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        tab.tapMessageAction(UserMessage.Action.CalibrateChordFollowing)
+        settle()
+        tab.setFollowPosition(0)
+        repeat(7) {
+            microphone.hearNoise(4.0)
+            settle()
+            tab.nextChordWhileCalibrating()
+        }
+        tab.finishCalibrating()
+        tab.stopListening()
+        val opened = microphone.timesOpened
+        assertNull(tab.state.shown().calibration)
+        assertEquals(opened, microphone.timesOpened)
+
+        // the screen comes back
+        tab.startListening()
+        settle()
+        assertEquals(opened + 1, microphone.timesOpened)
+    }
+
+    @Test
+    fun theMicrophoneFollowsAgainAfterACalibration() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        calibrateWithNoise(tab)
+        assertNull(tab.state.shown().calibration)
+        // to follow, to calibrate, and to follow again
+        assertEquals(3, microphone.timesOpened)
+    }
+
+    @Test
     fun eachCalibrationIsUploadedWhenSignedIn() = app.scenario {
         val tab = followChordsIn(longChordTab)
         calibrateWithNoise(tab)

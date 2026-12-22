@@ -4921,6 +4921,18 @@
         }
       }
     },
+    "message_already_signed_in": {
+      "comment": "Shown when an emailed sign-in link was opened while someone is signed in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're already signed in."
+          }
+        }
+      }
+    },
     "message_artist_checking": {
       "comment": "Under the artist field when adding a new song, while checking whether the artist is on Tabs Lite",
       "extractionState": "manual",
@@ -5253,6 +5265,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap two digits quickly for frets 10 and up."
+          }
+        }
+      }
+    },
+    "message_google_sign_in_failed": {
+      "comment": "Shown on the account screen when signing in with Google failed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google sign-in didn't work. Try again, or sign in with an email link."
+          }
+        }
+      }
+    },
+    "message_google_sign_in_no_account": {
+      "comment": "Shown on the account screen when the user tried to sign in with Google and the device has no Google account",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Google account found on this device. Add one in system settings, or sign in with an email link."
+          }
+        }
+      }
+    },
+    "message_google_sign_in_unavailable": {
+      "comment": "Shown on the account screen when this version of the app can't sign in with Google",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google sign-in isn't available in this version of the app."
           }
         }
       }
@@ -5851,6 +5899,18 @@
         }
       }
     },
+    "message_sign_in_link_used": {
+      "comment": "Shown on the account screen when an emailed sign-in link can't be used again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This sign-in link has already been used."
+          }
+        }
+      }
+    },
     "message_sign_in_to_submit": {
       "comment": "Shown to signed out users on the screens for adding songs and tabs. Accounts are free.",
       "extractionState": "manual",
@@ -5919,6 +5979,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your device is still out of storage"
+          }
+        }
+      }
+    },
+    "message_store_purchase_failed": {
+      "comment": "Shown on the account screen when buying Tabs Lite Pro couldn't be started. The store is Google Play or the App Store",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The store couldn't start the purchase."
+          }
+        }
+      }
+    },
+    "message_store_unreachable": {
+      "comment": "Shown on the account screen when restoring a purchase failed. The store is Google Play or the App Store",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The store couldn't be reached."
           }
         }
       }

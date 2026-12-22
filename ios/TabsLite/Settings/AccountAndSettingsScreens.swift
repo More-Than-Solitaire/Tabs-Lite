@@ -154,7 +154,7 @@ struct AccountScreen: View {
         .alert(L.s("error"), isPresented: Binding(get: { state.errorMessage != nil || state.purchaseFailed }, set: { if !$0 { viewModel.dismissError() } })) {
             Button(L.s("generic_action_dismiss"), role: .cancel) { viewModel.dismissError() }
         } message: {
-            Text(state.errorMessage.map { L.s("account_error", $0) } ?? L.s("ios_plus_purchase_failed"))
+            Text(state.errorMessage ?? L.s("ios_plus_purchase_failed"))
         }
         .alert(L.s("ios_restore_nothing_title"), isPresented: Binding(get: { state.nothingToRestore }, set: { if !$0 { viewModel.dismissError() } })) {
             Button(L.s("generic_action_dismiss"), role: .cancel) { viewModel.dismissError() }
