@@ -229,6 +229,7 @@ jobs:
           # what the tests run from
           XCTESTRUN=$(ls build/Build/Products/*.xctestrun)
           test -f "$XCTESTRUN" || { echo "::error::Expected one .xctestrun file, found: $XCTESTRUN"; exit 1; }
+          python3 scripts/only-test-full-app.py "$XCTESTRUN"
           echo "XCTESTRUN=$XCTESTRUN" >> "$GITHUB_ENV"
 
       - name: Upload the build log
