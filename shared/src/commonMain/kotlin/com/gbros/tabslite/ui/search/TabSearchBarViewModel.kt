@@ -8,6 +8,8 @@ import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -58,19 +60,34 @@ class TabSearchBarViewModel(
     var userEdited: Boolean = false
         private set
 
-    /** The user changed the query to [newQuery]: shows it and fetches search suggestions for it */
+    /** The fetch of search suggestions for the latest query, or null before the first */
+    private var fetching: Job? = null
+
+    /** The user changed the query to [newQuery]: shows it, and fetches search suggestions for it once they pause */
     fun onQueryChange(newQuery: String) {
         userEdited = true
-        showQuery(newQuery)
+        queries.value = newQuery
+        fetchSuggestions(newQuery, TYPING_PAUSE_MS)
     }
 
-    /** Sets the query to [newQuery] without counting it as the user's change, and fetches search suggestions for it */
+    /** Sets the query to [newQuery] without counting it as the user's change; its search suggestions wait for [onOpened] */
     fun showQuery(newQuery: String) {
+        fetching?.cancel()
         queries.value = newQuery
+    }
 
-        scope.launch {
+    /** The user opened the search bar: fetches search suggestions for the query it already has */
+    fun onOpened() = fetchSuggestions(query, delayMs = 0)
+
+    /** Fetches search suggestions for [query] in [delayMs], in place of any fetch before; none for a blank one */
+    private fun fetchSuggestions(query: String, delayMs: Long) {
+        fetching?.cancel()
+        if (query.isBlank()) return
+        fetching = scope.launch {
+            // each fetch is a request to the server, so typing a word doesn't make one per letter
+            delay(delayMs)
             try {
-                tabs.refreshSearchSuggestions(newQuery)
+                tabs.refreshSearchSuggestions(query)
             } catch (ex: TabsBackend.NoInternetException) {
                 AppLog.i(TAG, "No internet connection for search suggestions: ${ex.message}")
             } catch (ex: CancellationException) {
@@ -81,7 +98,8 @@ class TabSearchBarViewModel(
         }
     }
 
-    init {
-        showQuery(initialQuery)
+    private companion object {
+        /** How long after a key the user has paused typing, in ms; the same as the web's `SearchBox` */
+        const val TYPING_PAUSE_MS = 200L
     }
 }

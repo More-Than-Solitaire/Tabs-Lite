@@ -26,6 +26,7 @@ struct TabSearchModifier: ViewModifier {
                 takeSearchRequest()
             }
             .onDisappear { showing = false }
+            .onChange(of: searching) { _, open in if open { viewModel.onOpened() } }
             .onChange(of: router.searchRequested) { _, _ in takeSearchRequest() }
             .searchSuggestions {
                 ForEach(viewModel.suggestions.tabs) { suggestion in

@@ -69,6 +69,8 @@ final class TabSearchBarAdapter: TabSearchBarViewModeling {
         query = newQuery
         kotlin.onQueryChange(newQuery: newQuery)
     }
+
+    func onOpened() { kotlin.onOpened() }
 }
 
 // MARK: - Cast bar

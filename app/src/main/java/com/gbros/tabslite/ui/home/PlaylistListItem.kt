@@ -1,7 +1,6 @@
 package com.gbros.tabslite.ui.home
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absolutePadding
@@ -34,7 +33,6 @@ fun PlaylistListItem(playlist: Playlist, isShared: Boolean = false, isSharedWith
     Card(
         modifier = Modifier
             .clickable(onClick = onClick)
-            .focusable()
             .fillMaxWidth()
     ) {
         Row(

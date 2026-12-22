@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -83,14 +84,17 @@ class TabsSearchBarState(
 @Composable
 fun rememberTabsSearchBarState(viewModel: TabSearchBarViewModel, queryRevision: Int = 0): TabsSearchBarState {
     var query by remember(queryRevision) { mutableStateOf(viewModel.query) }
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     return TabsSearchBarState(
         query = query,
         suggestions = suggestions,
         onQueryChange = { query = it; viewModel.onQueryChange(it) },
         expanded = expanded,
-        onExpandedChange = { expanded = it },
+        onExpandedChange = {
+            if (it && !expanded) viewModel.onOpened()
+            expanded = it
+        },
     )
 }
 
@@ -120,6 +124,11 @@ fun TabsSearchBar(
     onNavigateToTab: (tabId: String) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
 ) {
+    // closed on the way, as the bar's state is saved and it would still be open on coming back
+    val leave = { navigate: () -> Unit ->
+        state.onExpandedChange(false)
+        navigate()
+    }
     val query = state.query
     val suggestions = state.suggestions
     val expanded = state.expanded
@@ -181,7 +190,7 @@ fun TabsSearchBar(
                     onSearch = { q ->
                         if (q.isNotBlank()) {
                             UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.TYPED)
-                            onSearch(q)
+                            leave { onSearch(q) }
                         }
                     },
                     expanded = expanded,
@@ -226,9 +235,9 @@ fun TabsSearchBar(
                                 // playlist's next and previous songs
                                 val entryId = suggestedTab.entryId
                                 if (entryId != null && suggestedTab.isInUserPlaylist) {
-                                    onNavigateToPlaylistEntry(entryId)
+                                    leave { onNavigateToPlaylistEntry(entryId) }
                                 } else {
-                                    onNavigateToTab(suggestedTab.tab.tabId)
+                                    leave { onNavigateToTab(suggestedTab.tab.tabId) }
                                 }
                             }
                         )
@@ -240,7 +249,7 @@ fun TabsSearchBar(
                         ) {
                             if (searchSuggestion.isNotBlank()) {
                                 UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.SUGGESTION)
-                                onSearch(searchSuggestion)
+                                leave { onSearch(searchSuggestion) }
                             }
                         }
                     }

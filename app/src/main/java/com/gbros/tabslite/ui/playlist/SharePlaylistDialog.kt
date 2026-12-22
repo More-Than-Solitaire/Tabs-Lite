@@ -91,7 +91,7 @@ fun SharePlaylistDialog(
                 )
                 // here rather than in the screen's snackbar, which this dialog covers
                 state.userMessage?.let { message ->
-                    val text = stringResource(message.message.stringRes())
+                    val text = stringResource(message.message.stringRes(), *message.formatArgs.toTypedArray())
                     if (message.isError) ErrorCard(text) else InfoCard(text)
                 }
                 if (state.memberCount > 0 || !state.people.isNullOrEmpty()) {

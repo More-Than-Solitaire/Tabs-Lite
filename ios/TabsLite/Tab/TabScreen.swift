@@ -338,6 +338,7 @@ struct TabScreen: View {
             if let calibration = state.calibration {
                 ChordCalibrationPanel(
                     state: calibration,
+                    notation: state.chords.chordNotation,
                     onNext: { viewModel.onCalibrationNext() },
                     onDone: { viewModel.onCalibrationDone() },
                     onCancel: { viewModel.onCalibrationCancel() }

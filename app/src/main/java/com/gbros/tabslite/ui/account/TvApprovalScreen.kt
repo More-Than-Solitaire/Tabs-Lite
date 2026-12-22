@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -67,7 +68,7 @@ fun NavGraphBuilder.tvApprovalScreen(onNavigateBack: () -> Unit, onNavigateToAcc
     ) { backStackEntry ->
         val account = LocalContext.current.appContainer.account
         val code = backStackEntry.toRoute<TvApprovalRoute>().code
-        val viewModel = viewModel { TvApprovalViewModel(account, code) }
+        val viewModel = viewModel { TvApprovalViewModel(account, code, createSavedStateHandle()) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         TvApprovalScreen(
             state = state,
@@ -122,7 +123,7 @@ fun TvApprovalScreen(
                 InfoCard(text = stringResource(R.string.tv_approve_done))
                 return@Column
             }
-            CodeField(code = state.code, onCodeChange = onCodeChange, onDone = { if (state.canApprove) approve() })
+            CodeField(code = state.code, onCodeChange = onCodeChange, onDone = { if (state.canApprove) approve() }, readOnly = state.isBusy)
             Text(text = stringResource(R.string.tv_approve_warning))
             state.signedInEmail?.let { Text(text = stringResource(R.string.tv_approve_account, it)) }
             when (state.result) {
@@ -140,7 +141,7 @@ fun TvApprovalScreen(
 
 /** The field keeps its own text, with any dash the user typed, so typing never lags or jumps */
 @Composable
-private fun CodeField(code: String, onCodeChange: (String) -> Unit, onDone: () -> Unit) {
+private fun CodeField(code: String, onCodeChange: (String) -> Unit, onDone: () -> Unit, readOnly: Boolean) {
     var text by rememberSaveable { mutableStateOf(TvSignIn.formatCode(code)) }
     OutlinedTextField(
         value = text,
@@ -150,6 +151,8 @@ private fun CodeField(code: String, onCodeChange: (String) -> Unit, onDone: () -
         },
         label = { Text(text = stringResource(R.string.tv_approve_code_label)) },
         singleLine = true,
+        // the ViewModel takes no changes while approving, so the code shown would no longer be the one approved
+        readOnly = readOnly,
         textStyle = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Monospace),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),

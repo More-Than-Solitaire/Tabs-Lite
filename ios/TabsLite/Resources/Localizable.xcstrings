@@ -8611,6 +8611,18 @@
         }
       }
     },
+    "tab_remote_speed_faster": {
+      "comment": "Accessibility description of the button on the TV's tab screen that makes the tab autoscroll faster",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll faster"
+          }
+        }
+      }
+    },
     "tab_remote_speed_label": {
       "comment": "Label in front of the slider on the phone's remote that sets how fast the tab on the TV autoscrolls. Keep it short.",
       "extractionState": "manual",
@@ -8619,6 +8631,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Speed"
+          }
+        }
+      }
+    },
+    "tab_remote_speed_slower": {
+      "comment": "Accessibility description of the button on the TV's tab screen that makes the tab autoscroll slower",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll slower"
           }
         }
       }

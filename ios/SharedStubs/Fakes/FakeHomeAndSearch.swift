@@ -11,6 +11,7 @@ public final class FakeTabSearchBarViewModel: TabSearchBarViewModeling {
     }
     public var suggestions: SearchSuggestionsUiState { store.suggestions(query: query) }
     public func onQueryChange(newQuery: String) { query = newQuery }
+    public func onOpened() {}
 }
 
 @Observable

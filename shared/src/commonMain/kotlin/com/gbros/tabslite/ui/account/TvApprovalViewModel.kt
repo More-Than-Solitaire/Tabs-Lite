@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.account
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountRepository
@@ -34,12 +35,17 @@ data class TvApprovalUiState(
  * Signs a TV in to this device's account by the code the TV shows. A link can fill the code in ([linkCode]) but never
  * approves it: somebody could send a link with their own TV's code, to get into the account of whoever opens it.
  */
-class TvApprovalViewModel(private val account: AccountRepository, linkCode: String?) : ViewModel() {
+class TvApprovalViewModel(
+    private val account: AccountRepository,
+    linkCode: String?,
+    /** Keeps an edited code when the process is stopped, as the screen keeps the text it shows */
+    private val savedState: SavedStateHandle = SavedStateHandle(),
+) : ViewModel() {
     /** The code, whether it's being approved, and what came of it */
     private data class Progress(val code: String, val isBusy: Boolean = false, val result: TvApproval? = null)
 
     /** This screen's own [Progress] */
-    private val progress = MutableStateFlow(Progress(TvSignIn.normalizeCode(linkCode.orEmpty())))
+    private val progress = MutableStateFlow(Progress(TvSignIn.normalizeCode(savedState[CODE_KEY] ?: linkCode.orEmpty())))
 
     /** What the screen shows */
     val state: StateFlow<TvApprovalUiState> = combine(account.currentUser, progress) { user, progress ->
@@ -51,7 +57,10 @@ class TvApprovalViewModel(private val account: AccountRepository, linkCode: Stri
     )
 
     /** Sets the code, normalized, and clears the result; ignored while approving */
-    fun onCodeChange(code: String) = progress.update { if (it.isBusy) it else it.copy(code = TvSignIn.normalizeCode(code), result = null) }
+    fun onCodeChange(code: String) {
+        progress.update { if (it.isBusy) it else it.copy(code = TvSignIn.normalizeCode(code), result = null) }
+        savedState[CODE_KEY] = progress.value.code
+    }
 
     /** Approves the code for the signed in account; does nothing while busy or if the code is incomplete */
     fun approve() {
@@ -66,5 +75,10 @@ class TvApprovalViewModel(private val account: AccountRepository, linkCode: Stri
                 progress.update { it.copy(isBusy = false, result = result) }
             }
         }
+    }
+
+    private companion object {
+        /** The saved state key of the code */
+        const val CODE_KEY = "code"
     }
 }

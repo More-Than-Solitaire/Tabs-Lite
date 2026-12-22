@@ -1,7 +1,6 @@
 package com.gbros.tabslite.ui.search
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -30,7 +29,6 @@ fun SearchResultCard(result: SongSearchResult, onClick: () -> Unit){
     Card(
         modifier = Modifier
             .clickable(onClick = onClick)
-            .focusable()
             .fillMaxWidth()
     ) {
         Column(

@@ -175,7 +175,7 @@ fun PlaylistScreen(
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     onNavigateBack: () -> Unit
 ) {
-    var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var showDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
     // saved like the confirmation of removing someone, which is in the ViewModel and shows over it
     var showShareDialog by rememberSaveable { mutableStateOf(false) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
