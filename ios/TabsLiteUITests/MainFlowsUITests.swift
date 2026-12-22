@@ -61,23 +61,22 @@ final class MainFlowsUITests: XCTestCase {
     /// With the bars hidden and the autoscroll button invisible, tapping the tab brings them back, which is the only
     /// way to stop
     func testTappingTheTabShowsTheHiddenAutoscrollButton() throws {
-        // they hide again after 3 seconds, which can pass before the CI iPad simulator answers a query
+        // they hide again after 4 seconds, which can pass before the CI iPad simulator answers a query
         try XCTSkipIf(isPad)
         launch("-pro", "-hiddenAutoscroll", "-route", "tabslite://tab/sample-amazing-grace")
         let play = app.buttons["Play"].firstMatch
         XCTAssertTrue(play.waitForExistence(timeout: Self.wait))
+        let button = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: play.frame.midX, dy: play.frame.midY))
         play.tap()
         let back = app.navigationBars.buttons.firstMatch
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: back)
         waitForExpectations(timeout: Self.wait)
 
-        let pause = app.buttons["Pause"].firstMatch
-        for _ in 0..<5 where play.exists == false {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)).tap()
-            keepScreenshot("autoscroll-revealed")
-            if pause.waitForExistence(timeout: 2), pause.isHittable { pause.tap() }
-        }
-        XCTAssertTrue(play.exists, "there's no way to stop autoscroll")
+        // tapped by its place: looking for the pause button takes CI's simulator longer than it stays. While it's
+        // hidden, a tap there goes through to the tab, so this only pauses if the first tap showed it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)).tap()
+        button.tap()
+        XCTAssertTrue(play.waitForExistence(timeout: Self.wait), "tapping the tab didn't show the pause button")
     }
 
     /// On an iPad in landscape: the tab beside the list, then with the list hidden to play

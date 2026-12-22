@@ -231,7 +231,7 @@ struct TabScreen: View {
         withAnimation { controlsRevealed = true }
         hidingControls?.cancel()
         hidingControls = Task { @MainActor in
-            do { try await Task.sleep(nanoseconds: 3_000_000_000) } catch { return }
+            do { try await Task.sleep(nanoseconds: 4_000_000_000) } catch { return }
             withAnimation { controlsRevealed = false }
         }
     }

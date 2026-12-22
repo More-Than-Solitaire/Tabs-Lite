@@ -15,8 +15,7 @@ final class AutoscrollDriver: NSObject, UIGestureRecognizerDelegate {
             scrollView?.addGestureRecognizer(tap)
         }
     }
-    /// The user tapping the tab. On the scroll view itself, since SwiftUI's tap gesture on a `ScrollView` isn't
-    /// recognized while this moves it.
+    /// The user tapping the tab, on the scroll view itself, so a tap below a short tab's end counts too
     private lazy var tap: UITapGestureRecognizer = {
         let tap = UITapGestureRecognizer(target: self, action: #selector(userTapped))
         // chords and links in the tab still get their taps
