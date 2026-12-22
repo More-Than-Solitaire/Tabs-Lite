@@ -3,9 +3,8 @@ package com.gbros.tabslite.ui.tab
 import kotlin.math.abs
 
 /**
- * Where a phone showing the tab the TV shows should be scrolled to, in content positions ([contentPosition]), so it
- * keeps up with the TV between its updates. While the user scrolls the phone it leads instead, and the TV's states
- * that were sent before the TV caught up are ignored. Times are in milliseconds, from any one clock.
+ * Where a phone showing the tab the TV shows should be scrolled to, in content positions ([contentPosition]), between the TV's updates.
+ * While the user scrolls the phone it leads, and states the TV sent before catching up are ignored. Times are in ms, from any one clock.
  */
 class CastScrollFollower(
     /** How long after the user last scrolled the TV's states are ignored, unless one shows the TV has caught up */

@@ -35,8 +35,6 @@ fun SongListItem(
     modifier: Modifier = Modifier,
     song: Tab,
     selected: Boolean = false,
-    /** Ignored: a picked song always has a check mark in front of it */
-    showSelectedIcon: Boolean = true,
 ) {
     Card(colors = songCardColors(selected)) {
         SongListItemRow(song = song, showSelectedIcon = selected, modifier = modifier)

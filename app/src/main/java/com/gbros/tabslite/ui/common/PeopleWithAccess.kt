@@ -30,9 +30,8 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.MarkPrivateWhileShown
 
 /**
- * Who a private tab or playlist is shared with, for its owner, with a button to remove each;
- * [people] is null until loaded, with [error] and a button to try again if that failed, and [removing] holds the
- * uids being removed.
+ * Who a private tab or playlist is shared with, each with a button to remove them. [people] is null until loaded, with [error]
+ * and a button to try again if that failed; [removing] holds the uids being removed.
  */
 @Composable
 fun PeopleWithAccess(

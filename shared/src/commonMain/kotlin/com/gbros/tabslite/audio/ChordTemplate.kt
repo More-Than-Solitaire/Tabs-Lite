@@ -32,9 +32,8 @@ object ChordTemplate {
     }
 
     /**
-     * Whether [pitchClass] is added to the chord's triad (a 6th, 7th, 9th, 11th or 13th), which players often leave
-     * out (G for G9). A 2nd or 4th without a third is the triad of a sus chord, and a b5 or #5 without a 7th is
-     * the triad of a diminished or augmented chord.
+     * Whether [pitchClass] is added to the chord's triad (a 6th, 7th, 9th, 11th or 13th), which players often leave out (G for G9).
+     * A 2nd or 4th without a third, and a b5 or #5 without a 7th, are part of a triad instead.
      */
     fun isExtension(pitchClass: Int, pitchClasses: Set<Int>, root: Int): Boolean {
         val intervals = pitchClasses.map { ((it - root) % 12 + 12) % 12 }.toSet()

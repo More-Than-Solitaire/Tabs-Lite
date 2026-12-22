@@ -62,9 +62,8 @@ object TabStaff {
     }
 
     /**
-     * A two-digit fret takes the cell after it too; if that cell is taken on this string (by a note or a bar), a column
-     * is inserted on every string so the staff stays aligned. So is one between a new fret and one right beside it,
-     * which would read as a single fret (5 and 7 as 57).
+     * Writes [fret] at the cursor. A column is inserted on every string if a two-digit fret's second cell is taken, and
+     * between a new fret and one right beside it, which would read as a single fret (5 and 7 as 57).
      */
     fun writeFret(lines: List<String>, cursor: StaffCursor, fret: Int): StaffEdit = write(lines, cursor, fret.coerceAtLeast(0).toString())
 

@@ -210,7 +210,7 @@ fun TabDetailSheet(
     kind: NewTabKind,
     difficulty: TabDifficulty,
     tuning: TabTuning?,
-    /** The tunings [type] can have */
+    /** The tunings [kind] can have */
     tunings: List<TabTuning>,
     capo: Int,
     versionDescription: String,

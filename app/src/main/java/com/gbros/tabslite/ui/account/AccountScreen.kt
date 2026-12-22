@@ -74,6 +74,7 @@ import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.platform.ActivityUiHost
+import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.findActivity
 import com.gbros.tabslite.utilities.LocalIsTv
@@ -182,8 +183,8 @@ fun AccountScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            state.errorMessage?.let { message ->
-                ErrorCard(text = stringResource(id = R.string.account_error, message))
+            state.error?.let { error ->
+                ErrorCard(text = stringResource(error.message.stringRes(), error.details.orEmpty()))
                 TextButton(onClick = onDismissError) { Text(stringResource(id = R.string.generic_action_dismiss)) }
             }
 

@@ -195,10 +195,10 @@ final class TVUITests: XCTestCase {
 
     func testAnArtistsOtherSongs() {
         launch("-tab", "sample-scarborough")
-        moveFocus(to: app.buttons["Settings"], .right)
+        moveFocus(to: app.buttons["Settings"])
         remote.press(.select)
         let artist = button("Other tabs by Traditional")
-        moveFocus(to: artist, .down)
+        moveFocus(to: artist)
         remote.press(.select)
         XCTAssertTrue(button("Greensleeves").waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-artist")
@@ -206,29 +206,39 @@ final class TVUITests: XCTestCase {
 
     func testTheThemeCanBeChosen() {
         launch("-page", "settings")
-        moveFocus(to: button("Appearance"), .down)
+        moveFocus(to: button("Appearance"))
         keepScreenshot("tv-app-settings")
         remote.press(.select)
         let dark = app.buttons["Dark"]
-        moveFocus(to: dark, .down)
+        moveFocus(to: dark)
         remote.press(.select)
         XCTAssertTrue(dark.waitForNonExistence(timeout: Self.wait))
         keepScreenshot("tv-app-settings-dark")
     }
 
     func testSigningInShowsACode() {
+<<<<<<< HEAD
         launch("-page", "settings", "-signedOut", "-free")
-        moveFocus(to: app.buttons["Account"], .down)
+        moveFocus(to: app.buttons["Account"])
+=======
+        launch("-page", "settings", "-signedOut")
+        moveFocus(to: app.buttons["Account"])
+>>>>>>> task/apple-tv-accounts
         remote.press(.select)
         XCTAssertTrue(app.staticTexts["BCDF-GHJK"].waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-sign-in")
     }
 
     func testTheAccountCanBeDeleted() {
+<<<<<<< HEAD
         launch("-page", "settings", "-free")
-        moveFocus(to: app.buttons["Account"], .down)
+        moveFocus(to: app.buttons["Account"])
+=======
+        launch("-page", "settings")
+        moveFocus(to: app.buttons["Account"])
+>>>>>>> task/apple-tv-accounts
         remote.press(.select)
-        moveFocus(to: app.buttons["Delete account"], .right)
+        moveFocus(to: app.buttons["Delete account"])
         keepScreenshot("tv-account")
         remote.press(.select)
         XCTAssertTrue(app.staticTexts["Delete account?"].waitForExistence(timeout: Self.wait))
@@ -237,21 +247,21 @@ final class TVUITests: XCTestCase {
 
     func testATabIsRated() {
         launch("-tab", "sample-scarborough")
-        moveFocus(to: app.buttons["Settings"], .right)
+        moveFocus(to: app.buttons["Settings"])
         remote.press(.select)
         let stars = app.buttons["Rate 4 stars"]
-        moveFocus(to: app.buttons["Rate 1 star"], .down)
-        moveFocus(to: stars, .right)
+        moveFocus(to: app.buttons["Rate 1 star"])
+        moveFocus(to: stars)
         remote.press(.select)
         keepScreenshot("tv-rating")
     }
 
     func testProIsOffered() {
         launch("-page", "settings")
-        moveFocus(to: app.buttons["Account & Pro"], .down)
+        moveFocus(to: app.buttons["Account & Pro"])
         remote.press(.select)
         let subscribe = button("Subscribe for")
-        moveFocus(to: subscribe, .down)
+        moveFocus(to: subscribe)
         keepScreenshot("tv-pro-offer")
         remote.press(.select)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Pro is active until")).firstMatch.waitForExistence(timeout: Self.wait))
@@ -260,9 +270,9 @@ final class TVUITests: XCTestCase {
 
     func testAProInstrumentLeadsToPro() {
         launch("-tab", "sample-amazing-grace")
-        moveFocus(to: app.buttons["Settings"], .right)
+        moveFocus(to: app.buttons["Settings"])
         remote.press(.select)
-        moveFocus(to: button("Customize"), .down)
+        moveFocus(to: button("Customize"))
         keepScreenshot("tv-settings-locked")
         remote.press(.select)
         XCTAssertTrue(button("Subscribe for").waitForExistence(timeout: Self.wait))

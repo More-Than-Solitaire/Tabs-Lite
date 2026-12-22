@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.playlist.PlaylistUiState
 import com.gbros.tabslite.ui.playlist.SharePlaylistDialog
+import com.gbros.tabslite.ui.tab.TabShareDialog
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule

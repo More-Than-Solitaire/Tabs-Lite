@@ -11,4 +11,3 @@
     volatile <fields>;
 }
 
-# Classes Firestore serializes by reflection live in :shared, whose consumer-rules.pro keeps them

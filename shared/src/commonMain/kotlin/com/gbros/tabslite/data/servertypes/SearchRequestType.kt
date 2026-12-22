@@ -38,9 +38,8 @@ class SearchRequestType(
         }
 
         /**
-         * Each song in [songs] (`{"song_id", "song_name", "artist_id", "artist_name", "versions": [...]}`)
-         * as its versions; a song with none is left out. Throws [IllegalArgumentException] if one has the
-         * wrong shape.
+         * Each song in [songs] (`{"song_id", "song_name", "artist_id", "artist_name", "versions": [...]}`) as its versions; a song with none
+         * is left out. Throws [IllegalArgumentException] if one has the wrong shape.
          */
         fun songsFromFields(songs: List<*>): List<List<Tab>> = songs.mapNotNull { item ->
             val song = item as? Map<*, *> ?: throw IllegalArgumentException("Expected objects in 'songs' from tabslite.com")

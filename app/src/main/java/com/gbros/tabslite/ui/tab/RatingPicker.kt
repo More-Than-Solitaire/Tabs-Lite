@@ -1,4 +1,4 @@
-package com.gbros.tabslite.ui.common
+package com.gbros.tabslite.ui.tab
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row

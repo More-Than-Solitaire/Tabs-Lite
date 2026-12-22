@@ -239,17 +239,6 @@
     </issue>
 
     <issue
-        id="UnusedResources"
-        message="The resource `R.string.label_song_genre` appears to be unused"
-        errorLine1="    &lt;string name=&quot;label_song_genre&quot;>Song Genre&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="103"
-            column="13"/>
-    </issue>
-
-    <issue
         id="TypographyEllipsis"
         message="Replace &quot;...&quot; with ellipsis character (…, &amp;#8230;) ?"
         errorLine1="    &lt;string name=&quot;message_error_fetching_artist_id&quot; translation_description=&quot;Error message displayed when an unexpected error occurs during artist name validation.&quot;>Whoops! Not sure what happened there... Please send a screenshot of this message to the developer: %s&lt;/string>"

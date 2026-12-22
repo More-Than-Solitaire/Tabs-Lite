@@ -32,9 +32,8 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.viewFile
 
 /**
- * Shows [message] as a snackbar at the bottom (error-styled for [UserMessage.isError], with an X, a View button
- * for a [UserMessage.file], and a button calling [onAction] for a [UserMessage.action]), then calls [onMessageShown]
- * once it's dismissed; place it as an overlay filling the screen.
+ * Shows [message] as a snackbar at the bottom, with a button calling [onAction] if it has an action, then calls [onMessageShown]
+ * once it's dismissed. Place it as an overlay filling the screen.
  */
 @Composable
 fun UserMessageSnackbarHost(
