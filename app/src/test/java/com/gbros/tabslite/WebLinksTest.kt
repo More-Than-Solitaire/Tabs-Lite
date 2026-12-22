@@ -29,14 +29,16 @@ class WebLinksTest {
             "https://tabslite.com/playlist/abc123?invite=secret",
             TvSignIn.APPROVE_URL,
             TvSignIn.approveLink("ABCD-EFGH"),
-            "https://tabslite.com/open-app",  // web/src/views/links.ts
+            // the app's home, which the website's Open in app also uses (web/src/views/links.ts)
+            "https://tabslite.com",
+            "https://tabslite.com/",
         )
         assertEquals(links, links.filter(::opensInApp))
     }
 
     @Test
     fun theBrowserOpensTheRestOfTheWebsite() {
-        val links = listOf("", "/", "/dmca", "/privacy", "/account", "/search?q=wonderwall", "/tv/cast", "/tabs", "/playlists").map { "https://tabslite.com$it" }
+        val links = listOf("/dmca", "/privacy", "/account", "/search?q=wonderwall", "/tv/cast", "/tabs", "/playlists").map { "https://tabslite.com$it" }
         assertEquals(emptyList<String>(), links.filter(::opensInApp))
     }
 }

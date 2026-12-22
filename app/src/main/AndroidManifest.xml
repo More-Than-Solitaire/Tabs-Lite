@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- targetSandboxVersion stays: Android refuses an update that lowers it -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:targetSandboxVersion="2">
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -52,8 +53,9 @@
                 <data android:pathPrefix="/tab/" />
                 <data android:pathPrefix="/playlist/" />
                 <data android:path="/tv" />
-                <!-- just opens the app: the website's Open in app button on pages with no screen here -->
-                <data android:path="/open-app" />
+                <!-- the website's home page opens the app's; an address without the slash has an empty path -->
+                <data android:path="/" />
+                <data android:path="" tools:ignore="AppLinkUrlError" />
             </intent-filter>
             <!-- the full flavor's manifest adds the email sign-in links -->
         </activity>

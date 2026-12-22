@@ -14,7 +14,7 @@ import { HomePlaceholder, Loading, SongResultsPlaceholder, TextPlaceholder } fro
 import { SearchBox } from './components/SearchBox';
 import type { SearchSong } from '../model/songSearch';
 import { SongResults } from './components/SongResults';
-import { isAndroid, openInAppUrl, PLAY_STORE_URL } from './links';
+import { isAndroid, openInAppUrl } from './links';
 import { playlistUrl, tabUrl } from './routes';
 
 /**
@@ -32,10 +32,12 @@ export function HomePage() {
   return isPlus ? <DiscoveryHome /> : <AppPromoHome />;
 }
 
-/** For everyone without Pro: finding tabs happens in the Android app, so this points people to it. */
+/** For everyone without Pro: finding tabs happens in the Android app, so this points people on Android to it. */
 function AppPromoHome() {
   const account = useAccount();
   const signedIn = account.ready && !!account.user;
+  const android = isAndroid();
+  const accountButton = android ? 'button small' : 'button primary large';
 
   return (
     <div class="home">
@@ -47,19 +49,25 @@ function AppPromoHome() {
             <p class="tagline">Guitar tabs and chords for any song, in any key. Free, with no ads.</p>
           </div>
         </div>
-        <p class="hero-text">Search over a million tabs, save your favorites and build setlists in the Android app.</p>
+        <p class="hero-text">
+          {android
+            ? 'Search over a million tabs, save your favorites and build setlists in the Android app.'
+            : 'Save your favorites, build setlists and tune your instrument here. Searching over a million tabs is in the Android app.'}
+        </p>
         <div class="hero-actions">
-          {/* on Android, opens the app if it's installed and the Play Store otherwise */}
-          <a class="button primary large" href={isAndroid() ? openInAppUrl('/') : PLAY_STORE_URL}>
-            Get it on Google Play
-          </a>
+          {/* opens the app if it's installed and the Play Store otherwise; there's no app for other devices */}
+          {android && (
+            <a class="button primary large" href={openInAppUrl('/')}>
+              Get it on Google Play
+            </a>
+          )}
           {account.ready &&
             (signedIn ? (
-              <a class="button small" href="/account">
+              <a class={accountButton} href="/account">
                 Account
               </a>
             ) : (
-              <a class="button small" href="/sign-in">
+              <a class={accountButton} href="/sign-in">
                 Sign in / Sign up
               </a>
             ))}

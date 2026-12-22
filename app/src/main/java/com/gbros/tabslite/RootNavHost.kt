@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.toRoute
 import com.gbros.tabslite.data.cast.CastCommand
+import com.gbros.tabslite.data.isSiteHomeLink
 import com.gbros.tabslite.ui.cast.CastBar
 import com.gbros.tabslite.ui.cast.CastBarViewModel
 import androidx.compose.foundation.layout.Column
@@ -92,7 +93,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             // opened over what's open, so Back returns to it. handleDeepLink would clear the back
             // stack, or with FLAG_ACTIVITY_NEW_TASK restart the whole task.
             val uri = intent.data ?: return@collect
-            if (navController.graph.hasDeepLink(uri)) navController.navigate(uri)
+            if (isSiteHomeLink(uri.toString())) navController.popUpToHome()
+            else if (navController.graph.hasDeepLink(uri)) navController.navigate(uri)
         }
     }
 

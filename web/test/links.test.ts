@@ -11,9 +11,9 @@ describe('Open in app', () => {
     }
   });
 
-  it('just opens the app from the rest, whose links it leaves to the browser', () => {
+  it('opens the home page of the app from the rest, whose links it leaves to the browser', () => {
     for (const path of ['/', '/dmca', '/search?q=oasis', '/tv/cast', '/account', '/playlists', '/sign-in']) {
-      expect(pathOf(openInAppUrl(path))).toBe('/open-app');
+      expect(pathOf(openInAppUrl(path))).toBe('/');
     }
   });
 });
