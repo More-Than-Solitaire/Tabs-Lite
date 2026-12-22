@@ -780,7 +780,8 @@ button[aria-pressed='true'] {
   background: none;
 }
 
-.type-pills button[aria-checked='true'] {
+.type-pills button[aria-checked='true'],
+.type-pills button[aria-pressed='true'] {
   background: var(--secondary-container);
   border-color: var(--secondary-container);
   color: var(--on-secondary-container);
@@ -876,10 +877,6 @@ button[aria-pressed='true'] {
 .more-versions {
   margin: 0.1rem 0 0 0.75rem;
   font-size: 0.9rem;
-}
-
-.search-page .type-pills button[aria-pressed='true'] {
-  font-weight: 600;
 }
 
 .load-more {
@@ -1202,6 +1199,22 @@ button[aria-pressed='true'] {
   margin-top: 2em;
 }
 
+/* A staff too wide for the screen is cut into rows, every string at the same column (TabContentBlocks) */
+.staff-row {
+  font-family: var(--mono);
+}
+
+.staff-row + .staff-row {
+  margin-top: 0.75em;
+}
+
+/* Measured for how many characters of tablature fit across; never seen */
+.column-probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+}
+
 /* Lines with chords get room above every row (including wrapped rows) for the chords. */
 .lyric-line.has-chords {
   line-height: calc(var(--tab-line-height) * 2);
@@ -1359,9 +1372,12 @@ button[aria-pressed='true'] {
   color: var(--chord);
 }
 
+/* A tuning's name can be wider than a phone in some fonts, so the picker may be narrower than its selects */
 .chord-instrument-picker {
   display: flex;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 0.5rem;
 }
@@ -1618,6 +1634,8 @@ select {
 .settings fieldset {
   display: flex;
   flex-direction: column;
+  /* a fieldset is otherwise at least as wide as its widest select */
+  min-width: 0;
   gap: 0.4rem;
   margin: 0 0 1rem;
   padding: 0.75rem 1rem;
@@ -1823,6 +1841,12 @@ button.danger {
   gap: 0.75rem;
   align-items: center;
   justify-content: space-between;
+}
+
+/* a tuning's name can be wider than a phone */
+.tuner-controls label {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .tuner-controls select {

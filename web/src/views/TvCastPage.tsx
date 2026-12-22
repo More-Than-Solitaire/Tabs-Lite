@@ -30,6 +30,7 @@ import {
 } from '../model/tvView';
 import { countMetric, reportError, setReportTags } from '../sentry';
 import { TabContentBlocks } from './components/TabContentBlocks';
+import { useWakeLock } from './components/useWakeLock';
 import { useTitle } from './components/useTitle';
 
 /** How long to wait before trying again after getting a code failed, in ms */
@@ -211,29 +212,6 @@ function ConnectedScreen({ receiver }: { receiver: CastReceiver }) {
     );
   }
   return <TvTab key={tabId} tabId={tabId} receiver={receiver} />;
-}
-
-/** Keeps the TV's screen on while the page shows something, where the browser allows it */
-function useWakeLock() {
-  useEffect(() => {
-    let lock: WakeLockSentinel | undefined;
-    let released = false;
-    const request = () => {
-      if (document.visibilityState !== 'visible') return;
-      navigator.wakeLock
-        ?.request('screen')
-        .then((l) => (released ? void l.release() : (lock = l)))
-        .catch(() => {});
-    };
-    request();
-    // the browser lets go of it whenever the page is hidden
-    document.addEventListener('visibilitychange', request);
-    return () => {
-      released = true;
-      document.removeEventListener('visibilitychange', request);
-      void lock?.release().catch(() => {});
-    };
-  }, []);
 }
 
 /** How the TV shows the tab: what the phone's remote changes */
