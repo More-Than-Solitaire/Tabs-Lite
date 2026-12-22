@@ -45,6 +45,7 @@ fun CastBar(state: CastBarUiState, onOpen: () -> Unit, modifier: Modifier = Modi
                 }
                 Text(
                     text = when {
+                        state.waitingForApp -> stringResource(R.string.cast_open_app_on, state.tvName)
                         state.connecting -> stringResource(R.string.tab_remote_connecting, state.tvName)
                         state.reconnecting -> stringResource(R.string.tab_remote_reconnecting, state.tvName)
                         title != null -> stringResource(R.string.tab_remote_casting_to, state.tvName)

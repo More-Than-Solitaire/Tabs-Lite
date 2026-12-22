@@ -92,9 +92,9 @@ class LanCastTransportTest {
         }
         val tvs = DialTvs(object : DialSearch { override fun answers() = heard }, { http }, scope)
         val transport = LanCastTransport(
-            tvs,
+            RokuTvs(tvs, scope),
             { host, port ->
-                assertEquals("192.168.1.30" to LanCastTransport.PORT, host to port)
+                assertEquals("192.168.1.30" to RokuTvs.PORT, host to port)
                 if (appOpen) FakeLine().also { connections += it } else null
             },
             scope,

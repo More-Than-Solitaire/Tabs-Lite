@@ -12,6 +12,7 @@ import com.gbros.tabslite.data.cast.CastReceiverTransport
 import com.gbros.tabslite.data.cast.CastTransport
 import com.gbros.tabslite.data.cast.NoCastReceiverTransport
 import com.gbros.tabslite.data.cast.NoCastTransport
+import com.gbros.tabslite.data.cast.SavedTvs
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.gbros.tabslite.data.GoogleSignIn
@@ -72,7 +73,7 @@ object EditionServices {
     fun recordingStore(): ChordFollowRecordingStore = ChordFollowRecordingStore.None
 
     /** Casting needs Google's Cast SDK, which this edition doesn't have */
-    fun castTransport(context: Context): CastTransport = NoCastTransport
+    fun castTransport(context: Context, savedTvs: SavedTvs): CastTransport = NoCastTransport
 
     /** None: casting needs Google's Cast SDK, which this edition doesn't have */
     fun castReceiverTransport(context: Context): CastReceiverTransport = NoCastReceiverTransport

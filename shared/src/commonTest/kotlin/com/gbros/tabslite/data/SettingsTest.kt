@@ -12,6 +12,7 @@ import com.gbros.tabslite.data.tuner.TunerMode
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SortBy
 import kotlin.test.assertEquals
+import com.gbros.tabslite.data.cast.SavedTv
 import kotlin.test.Test
 
 /** Tests of reading [Settings] from stored preferences ([Settings.fromPreferences]) */
@@ -65,6 +66,7 @@ class SettingsTest {
             Preference.AUTOSCROLL_BUTTON_OPACITY to "0.0",
             Preference.AUTOSCROLL_HIDE_SYSTEM_BARS to "true",
             Preference.IMPORT_TAB_FORMATS_DISMISSED to "true",
+            Preference.SAVED_APPLE_TVS to """[{"id":"apple-tv","name":"Den","added":"later"}]""",
             Preference.TUNER_TUNING_ID to "drop-d",
             Preference.TUNER_A4 to "432.0",
             Preference.TUNER_HAPTICS to "false",
@@ -86,6 +88,7 @@ class SettingsTest {
         assertEquals(0f, settings.autoscrollButtonOpacity)
         assertEquals(true, settings.autoscrollHideSystemBars)
         assertEquals(true, settings.importTabFormatsDismissed)
+        assertEquals(listOf(SavedTv("apple-tv", "Den")), settings.savedAppleTvs)
         assertEquals("drop-d", settings.tunerTuningId)
         assertEquals(432.0, settings.tunerA4Hz, 0.0)
         assertEquals(false, settings.tunerHaptics)

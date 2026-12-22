@@ -9,8 +9,8 @@ import kotlinx.coroutines.flow.emptyFlow
 sealed interface CastConnection {
     /** No session */
     data object Disconnected : CastConnection
-    /** The TV app is being launched, which can take a few seconds */
-    data class Connecting(val tvName: String) : CastConnection
+    /** The TV app is being launched, which can take a few seconds; or, if [waitingForApp], only the user can open it, on the TV */
+    data class Connecting(val tvName: String, val waitingForApp: Boolean = false) : CastConnection
     /** A session with [tvName] is running, over [kind] */
     data class Connected(val tvName: String, val kind: CastDeviceKind = CastDeviceKind.GOOGLE_CAST) : CastConnection
 
@@ -49,14 +49,28 @@ enum class CastDeviceKind {
 
     /** A Roku with the Tabs Lite app, found and launched with DIAL and talked to over a plain connection */
     ROKU,
+
+    /** An Apple TV with the Tabs Lite app, found with Bonjour while the app is open and talked to over a plain connection */
+    APPLE_TV,
     ;
 
     /** The name metrics give it */
     val metricName: String get() = name.lowercase()
 }
 
-/** A TV the picker lists; [id] is what [CastTransport.connect] takes */
-data class CastDevice(val id: String, val name: String, val kind: CastDeviceKind)
+/** A TV the picker lists */
+data class CastDevice(
+    /** What [CastTransport.connect] takes */
+    val id: String,
+    /** The name its owner gave it */
+    val name: String,
+    /** How it's connected to */
+    val kind: CastDeviceKind,
+    /** Whether it was cast to before and can be forgotten ([CastTransport.forget]) */
+    val saved: Boolean = false,
+    /** Whether the user has to open the app on the TV, as it can't be opened from here and isn't open now */
+    val needsOpening: Boolean = false,
+)
 
 /**
  * Discovery may be the platform's (the Cast dialog on iOS), so a session can also start or end outside
@@ -89,6 +103,9 @@ interface CastTransport {
 
     /** Connects to the TV page showing [code]; does nothing unless [connectsWithCode] */
     suspend fun connectWithCode(code: String) = Unit
+
+    /** Stops listing the TV [deviceId] when it isn't found, if it's one that was saved ([CastDevice.saved]) */
+    suspend fun forget(deviceId: String) = Unit
 
     /** Sends [message] to the TV app */
     suspend fun send(message: String)

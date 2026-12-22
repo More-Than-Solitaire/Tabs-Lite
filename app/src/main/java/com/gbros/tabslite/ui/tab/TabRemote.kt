@@ -314,6 +314,7 @@ private fun RemoteBar(
             Text(text = title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 text = when {
+                    remote.waitingForApp -> stringResource(R.string.cast_open_app_on, remote.tvName)
                     remote.connecting -> stringResource(R.string.tab_remote_connecting, remote.tvName)
                     remote.reconnecting -> stringResource(R.string.tab_remote_reconnecting, remote.tvName)
                     remote.ready -> stringResource(R.string.tab_remote_casting_to, remote.tvName)
@@ -460,6 +461,7 @@ private fun RemoteStatus(state: TabUiState, remote: TabRemoteUiState, actions: T
         ) {
             Text(
                 text = when {
+                    remote.waitingForApp -> stringResource(R.string.cast_open_app_on, remote.tvName)
                     remote.connecting -> stringResource(R.string.tab_remote_connecting, remote.tvName)
                     remote.reconnecting -> stringResource(R.string.tab_remote_reconnecting, remote.tvName)
                     problem != null -> stringResource(problem.stringRes())

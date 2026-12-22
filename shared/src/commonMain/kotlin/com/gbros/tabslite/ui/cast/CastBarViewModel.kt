@@ -19,6 +19,8 @@ data class CastBarUiState(
     val title: String? = null,
     /** Whether the cast session is still connecting */
     val connecting: Boolean = false,
+    /** While [connecting]: the user has to open the app on the TV, as it can't be opened from here */
+    val waitingForApp: Boolean = false,
     /** Whether the cast session is reconnecting */
     val reconnecting: Boolean = false,
     /** The tab a tap opens: the TV's, else the one this phone last asked for, or null if neither */
@@ -45,6 +47,7 @@ class CastBarViewModel(private val cast: CastRepository) : ViewModel() {
             tvName = tvName,
             title = tv?.title,
             connecting = ui is CastUiState.Connecting,
+            waitingForApp = (ui as? CastUiState.Connecting)?.waitingForApp == true,
             reconnecting = ui is CastUiState.Reconnecting,
             tabId = tabId,
             entryId = cast.requestedEntryId.takeIf { tabId == cast.requestedTabId },
