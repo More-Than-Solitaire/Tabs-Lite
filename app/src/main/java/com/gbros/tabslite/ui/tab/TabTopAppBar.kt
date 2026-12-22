@@ -3,7 +3,6 @@ package com.gbros.tabslite.ui.tab
 import androidx.compose.material3.IconToggleButton
 import com.gbros.tabslite.utilities.launchFilePicker
 import android.app.Activity.RESULT_OK
-import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -11,7 +10,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -32,12 +30,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,11 +45,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
@@ -62,7 +54,6 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.AddToPlaylistDialog
-import com.gbros.tabslite.utilities.LocalIsTv
 
 /** Shares [shareUrl] with another app, or calls [onShareClick] instead if it isn't null (as for a private tab) */
 @Composable
@@ -87,7 +78,7 @@ internal fun Context.shareTabLink(title: String, shareUrl: String) {
     startActivity(Intent.createChooser(sendIntent, null))
 }
 
-/** The tab screen's top bar: Back, Cast, pin chords, Favorite, Share and a menu of the rest, with their dialogs. */
+/** The tab screen's top bar on a phone or tablet (a TV has [TvTabTopBar]): Back, Cast, pin chords, Favorite, Share and a menu of the rest, with their dialogs. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabTopAppBar(isFavorite: Boolean,
@@ -141,8 +132,6 @@ fun TabTopAppBar(isFavorite: Boolean,
                  /** Replaces the Back button, e.g. with the button that hides the list beside the tab */
                  navigationIcon: (@Composable () -> Unit)? = null,
 ) {
-    val isTv = LocalIsTv.current
-
     var showMenu by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
@@ -189,14 +178,12 @@ fun TabTopAppBar(isFavorite: Boolean,
                     Icon(
                         imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = stringResource(R.string.tab_favorite_button_accessibility_text),
-                        tint = Color(4294925653)
+                        tint = FAVORITE_RED
                     )
                 }
             }
 
-            if (!isTv) {
-                ShareTabButton(title = title, shareUrl = shareUrl, onShareClick = onShareClick, enabled = canShare)
-            }
+            ShareTabButton(title = title, shareUrl = shareUrl, onShareClick = onShareClick, enabled = canShare)
 
             // the menu lines up with what it's in: without this that's the whole row of buttons, not this one
             Box {
@@ -281,36 +268,34 @@ fun TabTopAppBar(isFavorite: Boolean,
                             onReloadClick()
                         }
                     )
-                    if (!isTv) {
-                        DropdownMenuItem(
-                            enabled = canExport || showImport,
-                            text = {
-                                Row {
-                                    Icon(imageVector = Icons.Default.ImportExport, contentDescription = null)
-                                    Text(text = stringResource(R.string.action_import_export), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                                }
-                            },
-                            onClick = {
-                                showMenu = false
-                                showImportExportDialog = true
+                    DropdownMenuItem(
+                        enabled = canExport || showImport,
+                        text = {
+                            Row {
+                                Icon(imageVector = Icons.Default.ImportExport, contentDescription = null)
+                                Text(text = stringResource(R.string.action_import_export), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
                             }
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Row {
-                                    Icon(
-                                        imageVector = Icons.Default.Edit,
-                                        contentDescription = null,
-                                    )
-                                    Text(text = stringResource(R.string.action_edit_tab), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
-                                }
-                            },
-                            onClick = {
-                                showMenu = false
-                                onEditTabClick()
+                        },
+                        onClick = {
+                            showMenu = false
+                            showImportExportDialog = true
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Row {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = null,
+                                )
+                                Text(text = stringResource(R.string.action_edit_tab), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
                             }
-                        )
-                    }
+                        },
+                        onClick = {
+                            showMenu = false
+                            onEditTabClick()
+                        }
+                    )
                     DropdownMenuItem(
                         text = {
                             Row {
