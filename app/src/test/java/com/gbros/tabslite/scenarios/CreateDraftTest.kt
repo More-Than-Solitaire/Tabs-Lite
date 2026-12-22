@@ -180,6 +180,15 @@ class CreateDraftTest {
     }
 
     @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun theStaffBeingWrittenIsScrolledIntoView() {
+        val lyrics = List(30) { "Line $it" }.joinToString("\n")
+        val content = EditorContent.fromMarkup("$lyrics\n[tab]e|--0--|\nB|--1--|[/tab]")
+        showScreen({ CreateTabUiState(editor = DocumentEditorState(content = content, selection = DocSelection(DocPosition(30, 2)), fretPadOpen = true)) }, onClosePad = {})
+        compose.onNodeWithText("e|--0--|", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun theFretPadIsUnderTheStaffOnAPhoneInPortrait() {
         showScreen({ writingAStaff }, onClosePad = {})
         val staff = compose.onNodeWithText("e|--0--|", substring = true).assertIsDisplayed().getBoundsInRoot()
