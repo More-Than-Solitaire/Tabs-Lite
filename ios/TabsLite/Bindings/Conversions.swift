@@ -318,7 +318,8 @@ extension SharedStubs.SongVersionUiState {
             songName: state.songName,
             typeCounts: typeCountsFrom(state.typeCounts),
             selectedType: state.selectedType.map { $0.sameCase(in: SharedStubs.TabType.self) },
-            versions: state.versions.map(SharedStubs.Tab.init)
+            versions: state.versions.map(SharedStubs.Tab.init),
+            loadingState: SharedStubs.LoadingState(state.loadingState)
         )
     }
 }
@@ -381,6 +382,8 @@ extension SharedStubs.TabUiState {
         self.init()
         castAvailable = state.cast.available
         castRemote = state.cast.remote.map { SharedStubs.TabRemoteUiState($0) }
+        // some TVs say 1 down as 11
+        castRemote?.transpose = Int(state.castTranspose)
         loadingState = SharedStubs.LoadingState(state.loadingState)
         tab = state.tab.map(SharedStubs.Tab.init)
         content = state.content.map(SharedStubs.TabContentBlock.init)

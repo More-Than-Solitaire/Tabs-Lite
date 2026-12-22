@@ -1,15 +1,36 @@
 import { useState } from 'preact/hooks';
 import { useShareLinks } from '../../account/sharing';
-import { appendEntry, createPlaylist, MAX_PLAYLIST_TITLE_LENGTH, updatePlaylist } from '../../model/playlists';
-import { getLibrary, updateLibrary, useLibrary } from '../../store/library';
+import { appendEntry, createPlaylist, deletePlaylist, MAX_PLAYLIST_TITLE_LENGTH, updatePlaylist, type Playlist } from '../../model/playlists';
+import { updateLibrary, useLibrary } from '../../store/library';
+import { ActionRow } from './ActionRow';
 import { Modal } from './Modal';
+import { showSnackbar } from './Snackbar';
 
-/** The playlist picker's option for making a new playlist, which no playlist's ID can be */
-const NEW_PLAYLIST = '__new';
+/** What a playlist is called in a message */
+const titleOf = (playlist: Playlist) => playlist.title || 'Untitled playlist';
+
+/** Adds the tab to `playlist` and offers to undo it, which also deletes the playlist if it was made for this (`isNew`). */
+function addTab(playlist: Playlist, tabId: string, transpose: number, isNew: boolean) {
+  const now = Date.now();
+  updateLibrary((lib) => updatePlaylist(lib, playlist.id, (p) => appendEntry(p, tabId, transpose, now)));
+  showSnackbar(`Added to ${titleOf(playlist)}`, {
+    label: 'Undo',
+    run: () =>
+      updateLibrary((lib) =>
+        isNew
+          ? deletePlaylist(lib, playlist.id)
+          : updatePlaylist(lib, playlist.id, (p) => ({
+              ...p,
+              entries: p.entries.filter((e) => e.tabId !== tabId || e.dateAdded !== now),
+              dateModified: Date.now(),
+            })),
+      ),
+  });
+}
 
 /**
- * Adds a tab to an existing or new playlist, like the app's Add to playlist dialog. A private tab
- * can't go in a playlist shared with a link, which anyone can open.
+ * Adds a tab to the playlist tapped, or to a new one named here. A private tab can't go in a playlist shared with a
+ * link, which anyone can open.
  */
 export function AddToPlaylistDialog({
   tabId,
@@ -22,78 +43,83 @@ export function AddToPlaylistDialog({
   isPrivate?: boolean;
   onClose: () => void;
 }) {
-  const library = useLibrary();
+  const { playlists } = useLibrary();
   const linkShared = useShareLinks();
-  const [selected, setSelected] = useState(library.playlists[0]?.id ?? '');
+  const [naming, setNaming] = useState(playlists.length === 0);
   const [newTitle, setNewTitle] = useState('');
-  const [added, setAdded] = useState<string | null>(null);
-  const creating = library.playlists.length === 0 || selected === NEW_PLAYLIST;
-  const blockedHere = isPrivate && !creating && linkShared.has(selected);
 
-  const add = () => {
-    const current = getLibrary();
-    const [withPlaylist, playlist] = creating ? createPlaylist(current, newTitle) : [current, current.playlists.find((p) => p.id === selected)];
-    if (!playlist) return;
-    updateLibrary(() => updatePlaylist(withPlaylist, playlist.id, (p) => appendEntry(p, tabId, transpose)));
-    setAdded(playlist.title);
+  const pick = (playlist: Playlist) => {
+    onClose();
+    if (playlist.entries.some((e) => e.tabId === tabId)) {
+      showSnackbar(`Already in ${titleOf(playlist)}`, { label: 'Add again', run: () => addTab(playlist, tabId, transpose, false) });
+    } else addTab(playlist, tabId, transpose, false);
+  };
+  const create = () => {
+    let created: Playlist | undefined;
+    updateLibrary((lib) => {
+      const [library, playlist] = createPlaylist(lib, newTitle);
+      created = playlist;
+      return library;
+    });
+    onClose();
+    if (created) addTab(created, tabId, transpose, true);
   };
 
   return (
     <Modal title="Add to playlist" onClose={onClose}>
-      {added !== null ? (
-        <>
-          <p>Added to {added || 'the playlist'}.</p>
-          <div class="actions">
-            <a class="button" href="/playlists">
-              Open playlists
-            </a>
-            <button type="button" onClick={onClose}>
-              Done
-            </button>
-          </div>
-        </>
-      ) : (
+      {naming ? (
         <form
-          class="stack"
+          class="name-row"
           onSubmit={(e) => {
             e.preventDefault();
-            add();
+            create();
           }}
         >
-          {library.playlists.length > 0 && (
-            <label>
-              Playlist
-              <select value={selected} onChange={(e) => setSelected(e.currentTarget.value)}>
-                {library.playlists.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title || 'Untitled playlist'}
-                  </option>
-                ))}
-                <option value={NEW_PLAYLIST}>New playlist…</option>
-              </select>
-            </label>
-          )}
-          {blockedHere && (
-            <p class="status error">
-              This playlist is shared with a link that anyone can open, so private tabs can't be added to it. Invite people to it instead.
-            </p>
-          )}
-          {creating && (
-            <label>
-              New playlist name
-              <input type="text" value={newTitle} required maxLength={MAX_PLAYLIST_TITLE_LENGTH} autoFocus onInput={(e) => setNewTitle(e.currentTarget.value)} />
-            </label>
-          )}
-          <div class="actions">
-            <button type="button" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="submit" class="primary" disabled={blockedHere}>
-              Add
-            </button>
-          </div>
+          <input
+            type="text"
+            aria-label="New playlist name"
+            placeholder="New playlist name"
+            value={newTitle}
+            required
+            maxLength={MAX_PLAYLIST_TITLE_LENGTH}
+            // focused as it's put on the page, whether that's as the dialog opens or later
+            ref={focusOnce}
+            onInput={(e) => setNewTitle(e.currentTarget.value)}
+          />
+          <button type="submit" class="primary">
+            Create
+          </button>
         </form>
+      ) : (
+        <div class="action-list">
+          <ActionRow icon="add" onClick={() => setNaming(true)}>
+            <strong>New playlist</strong>
+          </ActionRow>
+        </div>
+      )}
+      {playlists.length > 0 && (
+        <div class="action-list ruled">
+          {playlists.map((p) => {
+            const count = p.entries.length === 1 ? '1 song' : `${p.entries.length} songs`;
+            const here = p.entries.some((e) => e.tabId === tabId);
+            const blocked = isPrivate && linkShared.has(p.id);
+            return (
+              <ActionRow
+                key={p.id}
+                icon={here ? 'check' : 'playlist'}
+                disabled={blocked}
+                detail={blocked ? "Shared with a link that anyone can open, so private tabs can't be added. Invite people to it instead." : here ? `Already in it · ${count}` : count}
+                onClick={() => pick(p)}
+              >
+                {titleOf(p)}
+              </ActionRow>
+            );
+          })}
+        </div>
       )}
     </Modal>
   );
 }
+
+/** Focuses a field when it's put on the page. A dialog that's still opening moves focus itself, so it waits for that. */
+const focusOnce = (field: HTMLInputElement | null) => void (field && setTimeout(() => field.focus()));

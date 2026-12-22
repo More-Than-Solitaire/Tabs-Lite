@@ -36,4 +36,22 @@ interface ProPurchases {
      * account that bought it. Returns false if the purchase sheet couldn't be shown.
      */
     fun launchPurchase(host: UiHost, obfuscatedAccountId: String): Boolean
+
+    /**
+     * Asks the store again for this store account's purchases, which [purchase] then has. Google Play keeps
+     * [purchase] current by itself, so only the App Store does anything here.
+     */
+    suspend fun restore(): StoreRestoreResult = StoreRestoreResult.Done
+}
+
+/** How asking the store for earlier purchases went */
+enum class StoreRestoreResult {
+    /** The store answered; there may be no purchase */
+    Done,
+
+    /** The user closed the store's sign-in */
+    Cancelled,
+
+    /** The store couldn't be reached */
+    Failed,
 }

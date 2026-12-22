@@ -55,13 +55,15 @@ export function draggedChordRailColumns(startColumns: number, distance: number, 
   return Math.max(1, Math.min(widest, Math.round(startColumns + distance / columnWidth)));
 }
 
-/**
- * Whether the viewport is as narrow as a phone held upright, where the tab page keeps its less used buttons in menus.
- * The stylesheet's `max-width: 599.98px` rules are for the same widths.
- */
-export function isPhoneWidth(width: number): boolean {
-  return width < TABLET_MIN_SIZE;
-}
+/** A phone's layout: `bar` upright, with controls at the bottom; `rail` on its side, with navigation at the left */
+export type PhoneLayout = 'bar' | 'rail';
+
+/** The media queries of the phone layouts. The stylesheet repeats them, so change both. */
+export const PHONE_QUERIES: Record<PhoneLayout, string> = {
+  bar: '(max-width: 599.98px)',
+  // only touch screens: a computer's window can be this short too
+  rail: '(min-width: 600px) and (max-height: 499.98px) and (pointer: coarse)',
+};
 
 /** Whether the viewport is a tablet's, for the styles that follow the rules above. */
 export function isTablet(width: number, height: number): boolean {

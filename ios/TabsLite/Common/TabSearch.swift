@@ -5,6 +5,7 @@ import SwiftUI
 /// searches fill the field, and submitting opens search results
 struct TabSearchModifier: ViewModifier {
     let viewModel: any TabSearchBarViewModeling
+    let placement: SearchFieldPlacement
     let onSearch: (String) -> Void
     @Environment(Router.self) private var router
     /// Whether the search field is active (focused), so ⌘F can activate it
@@ -17,8 +18,8 @@ struct TabSearchModifier: ViewModifier {
             .searchable(
                 text: Binding(get: { viewModel.query }, set: { viewModel.onQueryChange(newQuery: $0) }),
                 isPresented: $searching,
-                placement: .navigationBarDrawer(displayMode: .always),
-                prompt: L.s("app_action_search")
+                placement: placement,
+                prompt: L.s("ios_search_prompt")
             )
             .onAppear {
                 showing = true
@@ -37,8 +38,8 @@ struct TabSearchModifier: ViewModifier {
                     } label: {
                         Label {
                             VStack(alignment: .leading) {
-                                Text(suggestion.tab.songName).foregroundStyle(.primary)
-                                Text(suggestion.tab.artistName).font(.caption).foregroundStyle(.secondary)
+                                Text(suggestion.tab.songName).foregroundStyle(Color.primary)
+                                Text(suggestion.tab.artistName).font(.caption).foregroundStyle(Color.secondary)
                             }
                         } icon: {
                             Image(systemName: suggestion.entryId == nil ? "music.note" : "heart")
@@ -64,7 +65,12 @@ struct TabSearchModifier: ViewModifier {
 }
 
 extension View {
-    func tabSearch(_ viewModel: any TabSearchBarViewModeling, onSearch: @escaping (String) -> Void) -> some View {
-        modifier(TabSearchModifier(viewModel: viewModel, onSearch: onSearch))
+    /// `placement`: always shown under the title, unless the screen is the Search tab's, where the system puts it
+    func tabSearch(
+        _ viewModel: any TabSearchBarViewModeling,
+        placement: SearchFieldPlacement = .navigationBarDrawer(displayMode: .always),
+        onSearch: @escaping (String) -> Void
+    ) -> some View {
+        modifier(TabSearchModifier(viewModel: viewModel, placement: placement, onSearch: onSearch))
     }
 }

@@ -1428,6 +1428,18 @@
         }
       }
     },
+    "autoscroll_speed": {
+      "comment": "Accessibility label of the slider that sets how fast the tab scrolls",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autoscroll speed"
+          }
+        }
+      }
+    },
     "beta_badge": {
       "comment": "Short label next to a feature that is still in progress (a beta). Keep it very short",
       "extractionState": "manual",
@@ -2664,6 +2676,66 @@
         }
       }
     },
+    "chord_shape_number": {
+      "comment": "Accessibility description of the dots under a chord's diagrams, which show which of the ways to play the chord is on screen",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shape %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "chord_string_fret": {
+      "comment": "Part of the accessibility description of a chord diagram: the fret to hold this string down at. %1$lld is the string's number, 1 being the highest",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "String %1$lld, fret %2$lld"
+          }
+        }
+      }
+    },
+    "chord_string_fret_finger": {
+      "comment": "Part of the accessibility description of a chord diagram: the fret to hold this string down at, and the number of the finger to use (1 is the index finger, 4 the little finger, 5 the thumb). %1$lld is the string's number, 1 being the highest",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "String %1$lld, fret %2$lld, finger %3$lld"
+          }
+        }
+      }
+    },
+    "chord_string_muted": {
+      "comment": "Part of the accessibility description of a chord diagram: this string of the instrument isn't played. %1$lld is the string's number, 1 being the highest",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "String %1$lld not played"
+          }
+        }
+      }
+    },
+    "chord_string_open": {
+      "comment": "Part of the accessibility description of a chord diagram: this string is played without holding it down. %1$lld is the string's number, 1 being the highest",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "String %1$lld open"
+          }
+        }
+      }
+    },
     "chord_tuning_menu_description": {
       "comment": "Accessibility description of the arrow that opens the menu of tunings chord diagrams can be shown in",
       "extractionState": "manual",
@@ -3849,6 +3921,18 @@
         }
       }
     },
+    "ios_account_and_pro_title": {
+      "comment": "Title of the screen for signing in and subscribing to Tabs Lite Pro, and of its entry in the settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account & Pro"
+          }
+        }
+      }
+    },
     "ios_account_delete_confirm_message_free": {
       "comment": "Body of the dialog that confirms deleting the account, in the version of the app without Tabs Lite Pro",
       "extractionState": "manual",
@@ -3881,6 +3965,90 @@
           "stringUnit": {
             "state": "translated",
             "value": "Account"
+          }
+        }
+      }
+    },
+    "ios_appearance_automatic": {
+      "comment": "Option of the Appearance setting that follows the iPhone's light or dark mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
+          }
+        }
+      }
+    },
+    "ios_appearance_dark": {
+      "comment": "Option of the Appearance setting that is always dark mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dark"
+          }
+        }
+      }
+    },
+    "ios_appearance_light": {
+      "comment": "Option of the Appearance setting that is always light mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light"
+          }
+        }
+      }
+    },
+    "ios_appearance_title": {
+      "comment": "Label of the setting that chooses light or dark mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance"
+          }
+        }
+      }
+    },
+    "ios_autoscroll_hide_bars_description": {
+      "comment": "Explanation under the setting that goes full screen while autoscroll is running",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide the status bar and toolbars while autoscroll is running. Tap the tab to show them for a moment."
+          }
+        }
+      }
+    },
+    "ios_create_section": {
+      "comment": "Heading in the settings above the buttons that create a tab or import one from a file",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create"
+          }
+        }
+      }
+    },
+    "ios_hide_list": {
+      "comment": "Accessibility label of the button that hides the list of songs beside a tab on an iPad",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide the list"
           }
         }
       }
@@ -3945,6 +4113,84 @@
         }
       }
     },
+    "ios_restore_nothing_message": {
+      "comment": "Shown in an alert when restoring purchases found none",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There's no active Tabs Lite Pro subscription on this Apple Account."
+          }
+        }
+      }
+    },
+    "ios_restore_nothing_title": {
+      "comment": "Title of the alert shown when restoring purchases found none",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing to restore"
+          }
+        }
+      }
+    },
+    "ios_restore_purchases": {
+      "comment": "Button that looks for a Tabs Lite Pro subscription bought before with the user's App Store account",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore purchases"
+          }
+        }
+      }
+    },
+    "ios_search_description": {
+      "comment": "Under the title in the middle of the Search tab, above a Create tab button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find a song or an artist, or write a tab of your own."
+          }
+        }
+      }
+    },
+    "ios_search_prompt": {
+      "comment": "The placeholder text of the search field",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Songs and artists"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canzoni e artisti"
+          }
+        }
+      }
+    },
+    "ios_search_title": {
+      "comment": "Title in the middle of the Search tab before anything is searched for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search Tabs Lite"
+          }
+        }
+      }
+    },
     "ios_settings_version": {
       "comment": "Footer of the settings screen. %@ is the app version, e.g. 4.3.0",
       "extractionState": "manual",
@@ -3953,6 +4199,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Version %@"
+          }
+        }
+      }
+    },
+    "ios_show_list": {
+      "comment": "Accessibility label of the button that shows the list of songs beside a tab on an iPad",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the list"
           }
         }
       }
@@ -3969,6 +4227,18 @@
         }
       }
     },
+    "ios_subscription_terms": {
+      "comment": "Under the button to subscribe. %@ is the localized yearly price, e.g. $8.99",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabs Lite Pro is %@ a year. It renews each year until you cancel it in your App Store subscriptions."
+          }
+        }
+      }
+    },
     "ios_tab_details": {
       "comment": "Button that shows or hides the difficulty, tuning and capo fields while writing a tab",
       "extractionState": "manual",
@@ -3981,6 +4251,18 @@
         }
       }
     },
+    "ios_tab_info": {
+      "comment": "Button on a tab that shows or hides who wrote it, its tuning, and rating it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details"
+          }
+        }
+      }
+    },
     "ios_tab_type": {
       "comment": "Accessibility label of the picker choosing which kind of tab (chords, tabs, ukulele) to list",
       "extractionState": "manual",
@@ -3989,6 +4271,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kind of tab"
+          }
+        }
+      }
+    },
+    "ios_terms_of_use": {
+      "comment": "Link to the terms of use, beside the button to subscribe",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terms of use"
           }
         }
       }
@@ -4561,6 +4855,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't change who has access. Check your internet connection and try again."
+          }
+        }
+      }
+    },
+    "message_add_to_playlist_failed": {
+      "comment": "Error shown when a song couldn't be added to a playlist, for example because the playlist was deleted. %1$@ is the playlist's title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't add to %1$@"
           }
         }
       }
@@ -6079,6 +6385,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Someone"
+          }
+        }
+      }
+    },
+    "piano_chord_description": {
+      "comment": "Accessibility description of a piano chord diagram. %1$@ is the notes to play, the lowest first, e.g. C, E, G",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keys: %1$@"
           }
         }
       }

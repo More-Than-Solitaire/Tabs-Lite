@@ -149,6 +149,16 @@ class TestHomeScreen internal constructor(
      */
     fun createPlaylist(title: String, description: String = "") = viewModel.createPlaylist(title, description)
 
+    /** Delete [playlist] from the list of playlists (a swipe on iOS) */
+    fun deletePlaylist(playlist: Playlist) = viewModel.deletePlaylist(playlist.playlistId)
+
+    /** Remove the song named [songName] from the Favorites list (a swipe on iOS) */
+    fun removeFavorite(songName: String) =
+        viewModel.removeFavorite(state.value.favorites.songs.first { it.tab.songName == songName }.entry)
+
+    /** Pull the Popular list down to fetch it again, returning whether it finished */
+    suspend fun refreshPopular() = viewModel.refreshPopular()
+
     /**
      * Pick the song in Favorites or Popular named [songName] (a long press on the first, then taps),
      * or unpick it if it's picked
@@ -395,6 +405,9 @@ class TestSongVersionScreen internal constructor(
      * Tap the tab for [type], showing the versions of that type
      */
     fun chooseType(type: TabType) = viewModel.onTypeSelected(type)
+
+    /** Tap Try again, after the versions couldn't be fetched */
+    fun retry() = viewModel.onRetry()
 }
 
 /**
@@ -436,6 +449,9 @@ class TestAccountScreen internal constructor(
      * Tap Subscribe and finish the store's purchase sheet
      */
     fun subscribe() = viewModel.subscribe(TestUiHost)
+
+    /** Tap Restore purchases, which the iOS app has */
+    fun restorePurchases() = viewModel.restorePurchases()
 
     /**
      * Tap Sign out
@@ -697,6 +713,16 @@ class TestTabScreen internal constructor(
      * Transpose the tab up a half step
      */
     fun transposeUp() = viewModel.onTransposeUpClick()
+
+    /**
+     * Tap the button that transposes down a half step
+     */
+    fun transposeDown() = viewModel.onTransposeDownClick()
+
+    /**
+     * Tap the button that transposes back to the original key
+     */
+    fun resetTranspose() = viewModel.onTransposeResetClick()
 
     /**
      * Check or uncheck "Use flats" in the three-dot menu

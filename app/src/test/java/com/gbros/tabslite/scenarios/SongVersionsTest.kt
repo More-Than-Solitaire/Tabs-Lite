@@ -216,4 +216,20 @@ class SongVersionsTest {
         assertEquals(LoadingState.Success, state.loadingState)
         assertEquals(listOf(tab.tabId), state.songVersions.map { it.tabId })
     }
+
+    @Test
+    fun versionsThatCantBeFetchedSaySoAndCanBeTriedAgain() = app.scenario {
+        val tab = backend.addTab(songName = "Creep", artistName = "Radiohead")
+        backend.failure = FakeTabsBackend.Failure.Offline
+        val screen = newSongVersions(tab.songId)
+
+        assertEquals(LoadingState.Error(Message.SearchNoInternet), screen.state.shown().loadingState)
+        assertEquals(emptyList<String>(), screen.state.shown().versions.map { it.tabId })
+
+        backend.failure = null
+        screen.retry()
+
+        assertEquals(LoadingState.Success, screen.state.shown().loadingState)
+        assertEquals(listOf(tab.tabId), screen.state.shown().versions.map { it.tabId })
+    }
 }

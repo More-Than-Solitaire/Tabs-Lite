@@ -1,7 +1,8 @@
 import SharedStubs
 import SwiftUI
 
-/// The tab's details above its content (`TabSummary.kt`, `TabDescription.kt`, `TabRating.kt`, `TabNote.kt`)
+/// The tab's details above its content (`TabSummary.kt`, `TabDescription.kt`, `TabRating.kt`, `TabNote.kt`): what a
+/// player needs before starting, in a few lines so the music is on the first screen, with the rest under Details
 struct TabHeader: View {
     let state: TabUiState
     let tab: Tab
@@ -10,64 +11,114 @@ struct TabHeader: View {
     let onVersion: (Tab) -> Void
     let onSignIn: () -> Void
     let onEditNote: () -> Void
-    @State private var descriptionExpanded = false
+    @State private var showingDetails = false
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    /// An iPhone in landscape, which has room for very few lines
+    private var isShort: Bool { verticalSizeClass == .compact }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(tab.songName)
-                .font(.largeTitle.bold())
-                .accessibilityAddTraits(.isHeader)
-            Button(action: onArtist) {
-                Text(tab.artistName).font(.title3)
+        VStack(alignment: .leading, spacing: 6) {
+            if isShort {
+                HStack(alignment: .firstTextBaseline, spacing: 10) { title; artist }
+                HStack(spacing: 12) { facts; summary }
+            } else {
+                VStack(alignment: .leading, spacing: 2) { title; artist }
+                facts
             }
+            if !tab.versionDescription.isEmpty {
+                Text(tab.versionDescription)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(showingDetails ? nil : 1)
+            }
+            if !isShort { summary }
+            if showingDetails { details }
+            note
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var title: some View {
+        Text(tab.songName)
+            .font(isShort ? .title2.bold() : .title.bold())
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var artist: some View {
+        Button(action: onArtist) { Text(tab.artistName) }
             .buttonStyle(.plain)
             .hoverEffect()
             .foregroundStyle(.tint)
+    }
 
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) { details }
-                VStack(alignment: .leading, spacing: 4) { details }
-            }
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+    /// The kind of tab, and what sets how it's played: its key, and a capo or tuning that isn't the usual one
+    private var facts: some View {
+        FlowLayout(spacing: 10) {
+            if let type = tab.tabType { TabTypeLabel(type: type) }
+            if !tab.tonalityName.isEmpty { Text(L.s("tab_key", tab.tonalityName)) }
+            if tab.capo > 0 { Text(L.s("tab_capo", L.capo(tab.capo))) }
+            if !hasUsualTuning { Text(L.s("tab_tuning", tab.tuning)) }
+            if !tab.difficulty.isEmpty { Text(tab.difficultyLabel) }
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+    }
 
-            if !tab.versionDescription.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(tab.versionDescription)
-                        .font(.callout)
-                        .lineLimit(descriptionExpanded ? nil : 3)
-                    if tab.versionDescription.count > 160 || tab.versionDescription.contains("\n") {
-                        Button(descriptionExpanded ? L.s("action_collapse_tab_description") : L.s("action_expand_tab_description")) {
-                            withAnimation { descriptionExpanded.toggle() }
-                        }
-                        .font(.footnote)
-                    }
-                }
-            }
+    /// Whether the tab says nothing about its tuning, or is in a guitar's standard one
+    private var hasUsualTuning: Bool { tab.tuning.isEmpty || tab.tuning == "E A D G B E" }
 
+    /// The version menu, the rating, and the button that shows the details, on two lines when large text needs them
+    private var summary: some View {
+        ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) {
-                if state.songVersions.count > 1 {
-                    Menu {
-                        ForEach(state.songVersions) { version in
-                            Button { onVersion(version) } label: {
-                                Text(Self.versionLabel(version))
-                            }
-                            .disabled(version.tabId == tab.tabId)
-                        }
-                    } label: {
-                        Label(L.s("tab_version_abbreviation", String(tab.version)), systemImage: "square.stack")
-                    }
-                    .menuStyle(.button)
-                    .buttonStyle(.bordered)
+                versionMenu
+                RatingStars(rating: tab.rating, votes: tab.votes)
+                if !isShort { Spacer(minLength: 0) }
+                detailsButton
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 12) {
+                    versionMenu
+                    detailsButton
                 }
                 RatingStars(rating: tab.rating, votes: tab.votes)
             }
-
-            // private tabs aren't rated
-            if state.showRating { ratingRow }
-            noteRow
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: isShort, vertical: false)
+    }
+
+    @ViewBuilder private var versionMenu: some View {
+        if state.songVersions.count > 1 {
+            Menu {
+                ForEach(state.songVersions) { version in
+                    Button { onVersion(version) } label: {
+                        Text(Self.versionLabel(version))
+                    }
+                    .disabled(version.tabId == tab.tabId)
+                }
+            } label: {
+                Label(L.s("tab_version_abbreviation", String(tab.version)), systemImage: "square.stack")
+            }
+            .menuStyle(.button)
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .fixedSize()
+        }
+    }
+
+    private var detailsButton: some View {
+        Button { withAnimation { showingDetails.toggle() } } label: {
+            HStack(spacing: 4) {
+                Text(L.s("ios_tab_info"))
+                Image(systemName: showingDetails ? "chevron.up" : "chevron.down").imageScale(.small)
+            }
+            .fixedSize()
+        }
+        .font(.subheadline)
+        .hoverEffect()
+        .accessibilityAddTraits(showingDetails ? .isSelected : [])
+        .accessibilityIdentifier("tab-details")
     }
 
     /// A version in the versions menu: its type, number and rating
@@ -78,28 +129,36 @@ struct TabHeader: View {
         return "\(type) · \(number) · ★ \(rating)"
     }
 
-    @ViewBuilder private var details: some View {
-        if let type = tab.tabType { TabTypeLabel(type: type) }
-        // left out when they aren't known
-        if !tab.difficulty.isEmpty { Text(L.s("tab_difficulty", tab.difficultyLabel)) }
-        if !tab.tuning.isEmpty { Text(L.s("tab_tuning", tab.tuning)) }
-        Text(L.s("tab_capo", L.capo(tab.capo)))
-        if !tab.tonalityName.isEmpty { Text(L.s("tab_key", tab.tonalityName)) }
-        Text(L.s("tab_author", tab.contributorUserName))
+    /// Who wrote the tab, the usual tuning the facts leave out, and rating it and writing a note
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if hasUsualTuning && !tab.tuning.isEmpty { Text(L.s("tab_tuning", tab.tuning)).foregroundStyle(.secondary) }
+            if !tab.contributorUserName.isEmpty { Text(L.s("tab_author", tab.contributorUserName)).foregroundStyle(.secondary) }
+            // private tabs aren't rated
+            if state.showRating { ratingRow }
+            if !state.canEditNote {
+                Button(L.s("tab_sign_in_to_add_note"), action: onSignIn)
+            } else if state.myNote == nil && state.noteState != .loading && state.noteState != .failed {
+                Button(action: onEditNote) { Label(L.s("tab_add_note"), systemImage: "note.text.badge.plus") }
+            }
+        }
+        .font(.subheadline)
+        .padding(.vertical, 4)
     }
 
     @ViewBuilder private var ratingRow: some View {
         if state.canRate {
             HStack {
-                Text(L.s("tab_your_rating")).font(.subheadline)
+                Text(L.s("tab_your_rating"))
                 RatingPicker(myRating: state.myRating) { viewModel.onRate(stars: $0) }
             }
         } else {
-            Button(L.s("tab_sign_in_to_rate"), action: onSignIn).font(.subheadline)
+            Button(L.s("tab_sign_in_to_rate"), action: onSignIn)
         }
     }
 
-    @ViewBuilder private var noteRow: some View {
+    /// The user's own note, which is always shown since it's there to be seen while playing
+    @ViewBuilder private var note: some View {
         if state.canEditNote && state.noteState == .loading {
             Label(L.s("tab_note_loading"), systemImage: "note.text").font(.subheadline).foregroundStyle(.secondary)
         } else if state.canEditNote && state.noteState == .failed {
@@ -111,22 +170,19 @@ struct TabHeader: View {
             }
         } else if let note = state.myNote {
             Button(action: onEditNote) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label(L.s("tab_note_title"), systemImage: "note.text").font(.caption.bold())
-                    Text(note).font(.callout).multilineTextAlignment(.leading)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "note.text").accessibilityLabel(L.s("tab_note_title"))
+                    Text(note).multilineTextAlignment(.leading)
                 }
-                .padding(10)
+                .font(.subheadline)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.yellow.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
             }
             .buttonStyle(.plain)
             .hoverEffect()
             .accessibilityHint(L.s("tab_edit_note"))
-        } else if state.canEditNote {
-            Button(action: onEditNote) { Label(L.s("tab_add_note"), systemImage: "note.text.badge.plus") }
-                .font(.subheadline)
-        } else {
-            Button(L.s("tab_sign_in_to_add_note"), action: onSignIn).font(.subheadline)
         }
     }
 }
@@ -137,25 +193,39 @@ struct TransposeBar: View {
     let viewModel: any TabViewModeling
     let onSimplify: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
-        HStack {
-            Stepper {
-                Text(L.s("tab_transpose", state.transpose)).monospacedDigit()
-            } onIncrement: {
-                viewModel.onTransposeUpClick()
-            } onDecrement: {
-                viewModel.onTransposeDownClick()
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) { stepper; simplifyButton }
+        } else {
+            HStack {
+                stepper
+                Spacer(minLength: 16)
+                simplifyButton
             }
-            .contextMenu {
-                Button(L.s("generic_action_clear")) { viewModel.onTransposeResetClick() }
-            }
-            .accessibilityValue(String(state.transpose))
-            Spacer(minLength: 16)
-            Button(action: onSimplify) {
-                Label(L.s("tab_simplify"), systemImage: state.chords.simplify.active ? "wand.and.stars.inverse" : "wand.and.stars")
-            }
-            .buttonStyle(.bordered)
         }
+    }
+
+    private var stepper: some View {
+        Stepper {
+            Text(L.s("tab_transpose", state.transpose)).monospacedDigit()
+        } onIncrement: {
+            viewModel.onTransposeUpClick()
+        } onDecrement: {
+            viewModel.onTransposeDownClick()
+        }
+        .contextMenu {
+            Button(L.s("generic_action_clear")) { viewModel.onTransposeResetClick() }
+        }
+        .accessibilityValue(String(state.transpose))
+    }
+
+    private var simplifyButton: some View {
+        Button(action: onSimplify) {
+            Label(L.s("tab_simplify"), systemImage: state.chords.simplify.active ? "wand.and.stars.inverse" : "wand.and.stars")
+        }
+        .buttonStyle(.bordered)
     }
 }
 

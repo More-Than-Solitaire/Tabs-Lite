@@ -12,6 +12,7 @@ import { FeatureList } from './components/FeatureList';
 import { LoadProblem } from './components/LoadProblem';
 import { HomePlaceholder, Loading, SongResultsPlaceholder, TextPlaceholder } from './components/Placeholders';
 import { SearchBox } from './components/SearchBox';
+import { usePhone } from './components/usePhone';
 import type { SearchSong } from '../model/songSearch';
 import { SongResults } from './components/SongResults';
 import { isAndroid, openInAppUrl } from './links';
@@ -38,17 +39,24 @@ function AppPromoHome() {
   const signedIn = account.ready && !!account.user;
   const android = isAndroid();
   const accountButton = android ? 'button small' : 'button primary large';
+  const phone = usePhone();
 
   return (
     <div class="home">
+      {/* on phones the heading shares its row with the avatar, like the other main pages */}
+      {phone && <h1>Tabs Lite</h1>}
       <section class="hero">
-        <div class="hero-title">
-          <img src="/icon.png" alt="" width="64" height="64" />
-          <div>
-            <h1>Tabs Lite</h1>
-            <p class="tagline">Guitar tabs and chords for any song, in any key. Free, with no ads.</p>
+        {phone ? (
+          <h2>Guitar tabs and chords for any song, in any key. Free, with no ads.</h2>
+        ) : (
+          <div class="hero-title">
+            <img src="/icon.png" alt="" width="64" height="64" />
+            <div>
+              <h1>Tabs Lite</h1>
+              <p class="tagline">Guitar tabs and chords for any song, in any key. Free, with no ads.</p>
+            </div>
           </div>
-        </div>
+        )}
         <p class="hero-text">
           {android
             ? 'Search over a million tabs, save your favorites and build setlists in the Android app.'
@@ -113,6 +121,7 @@ const QUICK_LINKS = [
  */
 function DiscoveryHome() {
   const library = useLibrary();
+  const phone = usePhone();
   const hasLibrary = library.favorites.entries.length > 0 || library.playlists.length > 0;
 
   return (
@@ -125,7 +134,8 @@ function DiscoveryHome() {
             <p class="tagline">What are you playing today?</p>
           </div>
         </div>
-        <SearchBox autoFocus large />
+        {/* on phones a focused search covers the screen, so it waits to be tapped */}
+        <SearchBox autoFocus={!phone} large />
       </section>
 
       <nav class="quick-links" aria-label="Browse">

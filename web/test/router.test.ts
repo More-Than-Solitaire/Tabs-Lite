@@ -266,3 +266,23 @@ it('does not ask the guard when Back only closes something', async () => {
   await settle();
   expect(asked).not.toHaveBeenCalled();
 });
+
+it('knows whether there is a page of its own to go back to', async () => {
+  const { navigate, show, open, canGoBack } = await load();
+  expect(canGoBack()).toBe(false);
+  // Previous and Next in a playlist replace the page, so there's still nothing behind it
+  navigate('/tab/1', true);
+  show();
+  expect(canGoBack()).toBe(false);
+  navigate('/tab/2');
+  show();
+  expect(canGoBack()).toBe(true);
+  open(() => {});
+  await settle();
+  fake.back();
+  await settle();
+  expect(canGoBack()).toBe(true);
+  fake.back();
+  await settle();
+  expect(canGoBack()).toBe(false);
+});

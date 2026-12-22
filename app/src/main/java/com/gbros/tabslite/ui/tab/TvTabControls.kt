@@ -155,7 +155,7 @@ internal fun TvTabTopBar(
                     }
                 }
                 if (canFavorite) {
-                    IconButton(onClick = onFavoriteClick) {
+                    IconToggleButton(checked = isFavorite, onCheckedChange = { onFavoriteClick() }) {
                         Icon(
                             imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             contentDescription = stringResource(R.string.tab_favorite_button_accessibility_text),

@@ -48,8 +48,10 @@ struct PlaylistScreen: View {
                 ForEach(state.songs) { song in
                     NavigationLink(value: Route.playlistEntry(entryId: song.entry.entryId)) {
                         SongRow(tab: song.tab)
+                            .tabMenu(song.tab)
                     }
                     .tag(song.entry.entryId)
+                    .highlightedWhenOpen(.playlistEntry(entryId: song.entry.entryId))
                 }
                 .onMove { from, to in
                     // by entry IDs, as Android does: the ViewModel's list may already be newer than the one shown here
@@ -302,7 +304,7 @@ struct SharedPlaylistScreen: View {
                         Text(L.s("shared_playlist_join_to_open"))
                     } actions: {
                         Button(L.s("action_join_shared")) { showingJoin = true }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.tintProminent)
                     }
                 } else {
                     ContentUnavailableView(
@@ -349,6 +351,7 @@ struct SharedPlaylistScreen: View {
                                 NavigationLink(value: Route.tab(tabId: entry.tabId)) {
                                     EntryRow(entry: entry)
                                 }
+                                .highlightedWhenOpen(.tab(tabId: entry.tabId))
                             }
                         }
                     }

@@ -2,6 +2,7 @@ package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.ProPurchases
+import com.gbros.tabslite.data.StoreRestoreResult
 import com.gbros.tabslite.testing.TestApp
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -312,5 +313,44 @@ class AccountTest {
         settle()
 
         assertFalse(newAccountScreen().state.shown().isSignedIn)
+    }
+
+    @Test
+    fun restoringFindsAnEarlierPurchase() = app.scenario {
+        playStore.earlierPurchase = ProPurchases.Purchase("signed-transaction", ProPurchases.Store.AppStore)
+        val screen = newAccountScreen()
+        signIn("buyer")
+        assertFalse(screen.state.shown().isPlus)
+
+        screen.restorePurchases()
+
+        val state = screen.state.shown()
+        assertTrue(state.isPlus)
+        assertFalse(state.nothingToRestore)
+        assertFalse(state.isBusy)
+    }
+
+    @Test
+    fun restoringSaysWhenThereIsNothingToRestore() = app.scenario {
+        val screen = newAccountScreen()
+        signIn("buyer")
+
+        screen.restorePurchases()
+        assertTrue(screen.state.shown().nothingToRestore)
+
+        screen.dismissError()
+        assertFalse(screen.state.shown().nothingToRestore)
+    }
+
+    @Test
+    fun closingTheStoresSignInWhileRestoringSaysNothing() = app.scenario {
+        playStore.restoreResult = StoreRestoreResult.Cancelled
+        val screen = newAccountScreen()
+
+        screen.restorePurchases()
+
+        val state = screen.state.shown()
+        assertFalse(state.nothingToRestore)
+        assertNull(state.errorMessage)
     }
 }

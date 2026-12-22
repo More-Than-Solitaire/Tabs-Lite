@@ -1,10 +1,9 @@
 import SharedStubs
 import SwiftUI
 
-/// The tab bar: Favorites, Popular and Playlists (the Android home screen's three pages), the tuner, and
-/// settings (the Android home menu). Each tab has its own navigation stack of `Route`s. On iPad (iPadOS 18
-/// and later) the tabs are a sidebar the user can turn into a tab bar, as Android tablets get a navigation
-/// rail; on iPhone they stay a tab bar.
+/// The tab bar: Favorites, Popular and Playlists (the Android home screen's three pages), the tuner, and search, each
+/// with its own navigation stack of `Route`s. The settings (the Android home menu) open in a sheet from the gear on
+/// each tab's first screen.
 struct RootView: View {
     let factory: any ViewModelFactory
     @Environment(Router.self) private var router
@@ -13,18 +12,24 @@ struct RootView: View {
 
     var body: some View {
         let home = homeBox.get { factory.home() }
+        let castBar = castBarBox.get { factory.castBar() }
         let selection = Binding(get: { router.selectedTab }, set: { router.selectedTab = $0 })
         Group {
             if #available(iOS 18.0, *) {
+                // not `.sidebarAdaptable`: its sidebar would have a second, identical button beside the one that
+                // hides the list of songs, for the same five tabs
                 TabView(selection: selection) {
-                    ForEach(AppTab.allCases, id: \.self) { tab in
+                    ForEach(AppTab.allCases.filter { $0 != .search }, id: \.self) { tab in
                         // SwiftUI's Tab: the app's `Tab` is the tab model (Strings.swift)
                         SwiftUI.Tab(Self.title(tab), systemImage: Self.icon(tab), value: tab) {
                             screen(tab, home: home)
                         }
                     }
+                    SwiftUI.Tab(Self.title(.search), systemImage: Self.icon(.search), value: AppTab.search, role: .search) {
+                        screen(.search, home: home)
+                    }
                 }
-                .tabViewStyle(.sidebarAdaptable)
+                .castBarAccessory(isVisible: castBar.state.isVisible) { castBarView(castBar, inAccessory: true) }
             } else {
                 TabView(selection: selection) {
                     ForEach(AppTab.allCases, id: \.self) { tab in
@@ -34,6 +39,9 @@ struct RootView: View {
                     }
                 }
             }
+        }
+        .sheet(isPresented: Binding(get: { router.showingSettings }, set: { router.showingSettings = $0 }), onDismiss: { router.settingsPath = [] }) {
+            SettingsSheet(home: home, factory: factory)
         }
         .preferredColorScheme(home.state.appTheme.colorScheme)
         .onChange(of: isWide, initial: true) { _, isWide in
@@ -48,22 +56,29 @@ struct RootView: View {
         }
     }
 
-    /// Each tab's root screen, with what the TV shows under it while casting
+    /// Each tab's root screen, with what the TV shows under it while casting on an iOS whose tab bar has no accessory
+    @ViewBuilder
     private func screen(_ tab: AppTab, home: any HomeViewModeling) -> some View {
-        let castBar = castBarBox.get { factory.castBar() }
-        return rootScreen(tab, home: home)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if castBar.state.isVisible {
-                    CastBar(state: castBar.state) {
-                        router.openRemote = true
-                        if let entryId = castBar.state.entryId {
-                            router.openPlaylistEntry(entryId: entryId)
-                        } else if let tabId = castBar.state.tabId {
-                            router.push(.tab(tabId: tabId))
-                        }
-                    }
+        if #available(iOS 26.1, *) {
+            rootScreen(tab, home: home)
+        } else {
+            let castBar = castBarBox.get { factory.castBar() }
+            rootScreen(tab, home: home)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if castBar.state.isVisible { castBarView(castBar, inAccessory: false) }
                 }
+        }
+    }
+
+    private func castBarView(_ castBar: any CastBarViewModeling, inAccessory: Bool) -> some View {
+        CastBar(state: castBar.state, inAccessory: inAccessory) {
+            router.openRemote = true
+            if let entryId = castBar.state.entryId {
+                router.openPlaylistEntry(entryId: entryId)
+            } else if let tabId = castBar.state.tabId {
+                router.push(.tab(tabId: tabId))
             }
+        }
     }
 
     /// Each tab's root screen, in its own navigation stack
@@ -74,7 +89,7 @@ struct RootView: View {
         case .popular: stack(.popular) { SongListScreen(list: .popular, viewModel: home) }
         case .playlists: stack(.playlists) { PlaylistsScreen(viewModel: home) }
         case .tuner: stack(.tuner) { WithViewModel(make: { factory.tuner() }) { TunerScreen(viewModel: $0) } }
-        case .settings: stack(.settings) { SettingsScreen(viewModel: home) }
+        case .search: stack(.search) { SearchHomeScreen(viewModel: home) }
         }
     }
 
@@ -84,7 +99,7 @@ struct RootView: View {
         case .popular: L.s("title_popular_playlist")
         case .playlists: L.s("title_playlists_page")
         case .tuner: L.s("tuner_title")
-        case .settings: L.s("menu_section_settings")
+        case .search: L.s("app_action_description_search")
         }
     }
 
@@ -94,7 +109,7 @@ struct RootView: View {
         case .popular: "flame"
         case .playlists: "music.note.list"
         case .tuner: "tuningfork"
-        case .settings: "gearshape"
+        case .search: "magnifyingglass"
         }
     }
 
@@ -103,6 +118,29 @@ struct RootView: View {
 
     /// Wide enough for a tab beside the list: an iPad (not a large iPhone in landscape, which is too short)
     private var isWide: Bool { horizontalSizeClass == .regular && verticalSizeClass == .regular }
+
+    /// How wide the list beside the tab is
+    private static let listWidth: CGFloat = 340
+
+    /// The tab beside the list, or what to do to see one, with the button that hides the list
+    private func detail(_ tab: AppTab) -> some View {
+        Group {
+            if let route = router.detail(tab) {
+                // a new identity for each tab, so it gets its own ViewModel
+                RouteDestination(route: route, factory: factory).id(route)
+            } else {
+                ContentUnavailableView(L.s("list_detail_no_tab_picked"), systemImage: "music.note.list")
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { withAnimation { router.listHidden.toggle() } } label: {
+                    Label(L.s(router.listHidden ? "ios_show_list" : "ios_hide_list"), systemImage: "sidebar.leading")
+                }
+            }
+        }
+    }
 
     @ViewBuilder
     private func stack<Content: View>(_ tab: AppTab, @ViewBuilder root: () -> Content) -> some View {
@@ -114,30 +152,53 @@ struct RootView: View {
             }
         }
         if Router.splitTabs.contains(tab) && isWide {
-            // a wide window (iPad): the tab picked from the list shows beside it, and the sidebar button hides the
-            // list for playing (TabListDetail on Android)
-            NavigationSplitView(columnVisibility: Binding(
-                get: { router.listHidden ? .detailOnly : .all },
-                set: { router.listHidden = $0 == .detailOnly }
-            )) {
-                list.navigationSplitViewColumnWidth(min: 320, ideal: 360, max: 420)
-            } detail: {
-                NavigationStack {
-                    if let route = router.detail(tab) {
-                        // a new identity for each tab, so it gets its own ViewModel
-                        RouteDestination(route: route, factory: factory).id(route)
-                    } else {
-                        Text(L.s("list_detail_no_tab_picked"))
-                            .font(.body)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(32)
-                    }
+            // a wide window (iPad): the tab picked from the list shows beside it, and a button on it hides the list for
+            // playing (TabListDetail on Android). Not a NavigationSplitView: inside a tab view, iPadOS starts its
+            // sidebar below an empty band as high as the tab bar.
+            HStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    list.frame(width: Self.listWidth)
+                    Divider().ignoresSafeArea(edges: .bottom)
                 }
+                // moved off the edge rather than removed, so the list keeps its place while it's hidden
+                .padding(.leading, router.listHidden ? -(Self.listWidth + 1) : 0)
+                .disabled(router.listHidden)
+                .accessibilityHidden(router.listHidden)
+                NavigationStack { detail(tab) }
             }
-            .navigationSplitViewStyle(.balanced)
         } else {
             list
+        }
+    }
+}
+
+/// The settings in their own navigation stack, over the tabs
+private struct SettingsSheet: View {
+    let home: any HomeViewModeling
+    let factory: any ViewModelFactory
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        NavigationStack(path: Binding(get: { router.settingsPath }, set: { router.settingsPath = $0 })) {
+            SettingsScreen(viewModel: home)
+                .navigationDestination(for: Route.self) { route in
+                    RouteDestination(route: route, factory: factory).id(route)
+                }
+        }
+        .modifier(SignInNoticeModifier(inSettings: true))
+        // a sheet doesn't follow the window when the theme changes while it's open
+        .preferredColorScheme(home.state.appTheme.colorScheme)
+    }
+}
+
+private extension View {
+    /// Shows `bar` above the tab bar, where Music has its player, on an iOS that has a place for it (26.1)
+    @ViewBuilder
+    func castBarAccessory(isVisible: Bool, @ViewBuilder bar: () -> some View) -> some View {
+        if #available(iOS 26.1, *) {
+            tabViewBottomAccessory(isEnabled: isVisible, content: bar)
+        } else {
+            self
         }
     }
 }

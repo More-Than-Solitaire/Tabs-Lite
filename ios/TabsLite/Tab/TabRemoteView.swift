@@ -161,7 +161,7 @@ struct TabRemotePanel: View {
                 .font(large ? .largeTitle : .title2)
                 .frame(width: large ? 64 : 44, height: large ? 64 : 44)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.tintProminent)
         .buttonBorderShape(.circle)
         .disabled(!remote.isReady)
         .accessibilityLabel(L.s(remote.isAutoscrolling ? "tab_remote_pause" : "tab_remote_play"))

@@ -33,6 +33,12 @@ struct TabScreen: View {
     /// The space for the tab, under the bars too, which says whether the pinned chords go down the side
     @State private var space = CGSize.zero
     @FocusState private var focused: Bool
+    /// Whether the user tapped or scrolled the tab while it autoscrolls, which shows the faded button and the hidden
+    /// bars for a moment
+    @State private var controlsRevealed = false
+    @State private var hidingControls: Task<Void, Never>?
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
     /// Whether this screen is the one showing, so only it takes the Tab menu's keyboard shortcuts
     @State private var showing = false
     /// The pinch in progress, reset when it ends or is cancelled
@@ -59,7 +65,7 @@ struct TabScreen: View {
                     // a private tab opened from an invite can't be read until the user joins it
                     if case .error(.messageTabJoinToOpen, _) = state.loadingState, join != nil {
                         Button(L.s("action_join_shared")) { showingJoin = true }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.tintProminent)
                     }
                     Button(L.s("generic_action_reload")) { viewModel.onReload() }
                 }
@@ -71,8 +77,10 @@ struct TabScreen: View {
         .navigationTitle(state.castRemote == nil ? "" : state.castTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarItems }
-        .toolbar(state.autoscroll.systemBarsHidden ? .hidden : .automatic, for: .navigationBar, .tabBar)
-        .statusBarHidden(state.autoscroll.systemBarsHidden)
+        .toolbar(barsHidden ? .hidden : .automatic, for: .navigationBar)
+        // the tab bar would cover the music, as in the editor; beside a list it's how the user gets around
+        .toolbar(barsHidden || !router.isSplit ? .hidden : .automatic, for: .tabBar)
+        .statusBarHidden(barsHidden)
         .focusedSceneValue(\.tabCommands, showing && state.tab != nil ? keyboardCommands : nil)
     }
 
@@ -80,6 +88,7 @@ struct TabScreen: View {
         view
         .onAppear {
             showing = true
+            autoscroll.onUserTouch = { revealControls() }
             viewModel.onScreenShown()
             if router.openRemote {
                 router.openRemote = false
@@ -114,7 +123,11 @@ struct TabScreen: View {
                 listenIfAllowed()
             }
         }
-        .onChange(of: state.autoscroll.paused, initial: true) { _, _ in updateAutoscroll() }
+        .onChange(of: state.autoscroll.paused, initial: true) { _, _ in
+            updateAutoscroll()
+            hidingControls?.cancel()
+            controlsRevealed = false
+        }
         // switching to following chords stops timed scrolling, and refusing the microphone falls back to timed
         // scrolling while still playing
         .onChange(of: state.autoscroll.mode) { _, _ in updateAutoscroll() }
@@ -206,6 +219,23 @@ struct TabScreen: View {
         castSync.update(remote: showing ? state.castRemote : nil, tabId: state.tab?.tabId)
     }
 
+    /// Whether the autoscroll button and the bars are kept shown while the tab autoscrolls. Always for someone who
+    /// can't tap the tab to bring them back.
+    private var controlsShown: Bool { controlsRevealed || voiceOverEnabled || switchControlEnabled }
+    private var barsHidden: Bool { state.autoscroll.systemBarsHidden && !controlsShown }
+
+    /// Shows the autoscroll button and the bars for a few seconds, if the tab is autoscrolling: with the bars hidden
+    /// and the button faded out, it's the only way to stop
+    private func revealControls() {
+        guard !state.autoscroll.paused else { return }
+        withAnimation { controlsRevealed = true }
+        hidingControls?.cancel()
+        hidingControls = Task { @MainActor in
+            do { try await Task.sleep(nanoseconds: 4_000_000_000) } catch { return }
+            withAnimation { controlsRevealed = false }
+        }
+    }
+
     /// Portrait and landscape each remember whether the chords are pinned
     private var landscape: Bool { TabPageLayout.isLandscape(width: space.width, height: space.height) }
     private var chordsPinned: Bool { state.chords.isPinned(landscape: landscape) && state.hasChords }
@@ -243,7 +273,7 @@ struct TabScreen: View {
 
     private func scrollingContent(_ tab: Tab) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) {
                 TabHeader(
                     state: state,
                     tab: tab,
@@ -281,7 +311,8 @@ struct TabScreen: View {
                 )
                 Spacer(minLength: 96)
             }
-            .padding()
+            .padding(.horizontal)
+            .padding(.vertical, 8)
             // the scroll view's content coordinates, where the blocks report their frames
             .coordinateSpace(.named(TabContentView.coordinateSpace))
             .background(ScrollViewFinder { autoscroll.scrollView = $0 })
@@ -296,18 +327,6 @@ struct TabScreen: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if chordsPinned && !chordsInRail {
                 PinnedChordsStrip(chords: state.chords) { viewModel.onChordClick(chord: $0) }
-            }
-        }
-        // in landscape they'd take height from the tab, so they go down the side
-        .safeAreaInset(edge: .trailing, spacing: 0) {
-            if chordsInRail {
-                ChordRail(chords: state.chords, space: space, bottomClearance: 96) {
-                    viewModel.onChordClick(chord: $0)
-                } onColumnsChange: {
-                    viewModel.onPinnedChordColumnsChange(columns: $0)
-                } onUnpin: {
-                    viewModel.onChordsPinnedToggled(pinChords: false, landscape: landscape)
-                }
             }
         }
         .overlay(alignment: .bottomTrailing) {
@@ -328,6 +347,19 @@ struct TabScreen: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: state.calibration == nil)
+        // in landscape they'd take height from the tab, so they go down the side. After the autoscroll button, which
+        // then sits beside them rather than over the last chord.
+        .safeAreaInset(edge: .trailing, spacing: 0) {
+            if chordsInRail {
+                ChordRail(chords: state.chords, space: space) {
+                    viewModel.onChordClick(chord: $0)
+                } onColumnsChange: {
+                    viewModel.onPinnedChordColumnsChange(columns: $0)
+                } onUnpin: {
+                    viewModel.onChordsPinnedToggled(pinChords: false, landscape: landscape)
+                }
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if state.castRemote != nil {
                 // the remote's bar covers this much; its playlist buttons replace the bar here
@@ -347,6 +379,7 @@ struct TabScreen: View {
     private var autoscrollControls: some View {
         AutoscrollControls(
             autoscroll: state.autoscroll,
+            revealed: controlsShown,
             onToggle: { viewModel.onAutoscrollButtonClick() },
             onSpeedChange: { viewModel.onAutoscrollSliderValueChange(newValue: $0) },
             onSpeedChangeFinished: { viewModel.onAutoscrollSliderValueChangeFinished() }

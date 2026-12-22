@@ -11,6 +11,8 @@ interface EntryState {
   id: string;
   /** How many overlays are open in this entry; 0 for the page itself */
   overlays: number;
+  /** How many of the app's pages are behind this one, for Back to go to; 0 when it was opened from outside */
+  depth: number;
 }
 
 /** How many pages back keep their data and scroll position */
@@ -30,11 +32,14 @@ const newId = () => `${Date.now().toString(36)}-${(entryCount++).toString(36)}`;
 /** The state the router gave the current history entry, or null for one it didn't make (a `#hash` typed in the address bar) */
 function readState(): EntryState | null {
   const state = history.state as Partial<EntryState> | null;
-  return typeof state?.id === 'string' && typeof state.overlays === 'number' ? { id: state.id, overlays: state.overlays } : null;
+  if (typeof state?.id !== 'string' || typeof state.overlays !== 'number') return null;
+  return { id: state.id, overlays: state.overlays, depth: state.depth ?? 0 };
 }
 
 /** The entry the user is on. `href` is the URL to go back to when they decline to leave it with Back. */
-let current = { ...(readState() ?? { id: newId(), overlays: 0 }), href: location.href };
+let current = { ...(readState() ?? { id: newId(), overlays: 0, depth: 0 }), href: location.href };
+/** The current entry's state, as it's kept in the history */
+const entryState = (): EntryState => ({ id: current.id, overlays: current.overlays, depth: current.depth });
 /** The entry whose page is on screen, which is behind `current` until the page has rendered */
 let shownId = current.id;
 /** Whether the current page was reached with Back or Forward */
@@ -42,7 +47,7 @@ let traversed = false;
 
 // The router scrolls itself: browsers do it before a page has its content, or not at all.
 history.scrollRestoration = 'manual';
-history.replaceState({ id: current.id, overlays: current.overlays }, '', location.href);
+history.replaceState(entryState(), '', location.href);
 try {
   store.restoreScrolls(sessionStorage.getItem(SCROLLS_KEY));
 } catch {
@@ -84,16 +89,19 @@ export function goBack() {
   atPage(() => history.back());
 }
 
+/** Whether the page before this one is the app's own, rather than another site or nothing (opened from a link). */
+export const canGoBack = () => current.depth > 0;
+
 /** Changes the current page's URL without navigating. */
 export function replaceUrl(url: string) {
   // under an open overlay, the page's own entry gets it once Back reaches it (see `popstate`)
-  history.replaceState({ id: current.id, overlays: current.overlays }, '', url);
+  history.replaceState(entryState(), '', url);
   current.href = location.href;
 }
 
 function go(url: string, replace: boolean) {
   keepEntry();
-  const state: EntryState = { id: newId(), overlays: 0 };
+  const state: EntryState = { id: newId(), overlays: 0, depth: replace ? current.depth : current.depth + 1 };
   if (replace) history.replaceState(state, '', url);
   else history.pushState(state, '', url);
   current = { ...state, href: location.href };
@@ -172,7 +180,7 @@ function matchOverlays() {
   }
   while (current.overlays < overlays.length) {
     current.overlays++;
-    history.pushState({ id: current.id, overlays: current.overlays }, '', location.href);
+    history.pushState(entryState(), '', location.href);
   }
 }
 
@@ -223,16 +231,16 @@ window.addEventListener('popstate', (event) => {
   leavingPast = false;
   if (!allowed) {
     current.overlays = 0;
-    history.pushState({ id: current.id, overlays: 0 }, '', current.href);
+    history.pushState(entryState(), '', current.href);
     queueMicrotask(matchOverlays);
     return;
   }
   keepEntry();
   overlays.length = 0;
-  current = { ...(state ?? { id: newId(), overlays: 0 }), href: location.href };
+  current = { ...(state ?? { id: newId(), overlays: 0, depth: current.depth + 1 }), href: location.href };
   if (!state) {
     // a #hash typed in the address bar, which the browser scrolls to
-    history.replaceState({ id: current.id, overlays: 0 }, '', location.href);
+    history.replaceState(entryState(), '', location.href);
     shownId = current.id;
     return;
   }
@@ -353,9 +361,9 @@ export function interceptLinks() {
       const { hash } = link;
       atPage(() => {
         keepEntry();
-        current = { id: newId(), overlays: 0, href: link.href };
+        current = { id: newId(), overlays: 0, depth: current.depth + 1, href: link.href };
         shownId = current.id;
-        history.pushState({ id: current.id, overlays: 0 }, '', hash);
+        history.pushState(entryState(), '', hash);
         scrollToAnchor(hash);
       });
       return;

@@ -155,4 +155,17 @@ class PlaylistsTest {
 
         assertEquals(listOf("Practice"), newHome().state.shown().playlists.map { it.title })
     }
+
+    @Test
+    fun aPlaylistIsDeletedFromTheListOfPlaylists() = app.scenario {
+        val home = newHome()
+        home.createPlaylist("Campfire")
+        home.createPlaylist("Wedding")
+        settle()
+
+        home.deletePlaylist(home.state.shown().playlists.first { it.title == "Campfire" })
+        settle()
+
+        assertEquals(listOf("Wedding"), home.state.shown().playlists.map { it.title })
+    }
 }

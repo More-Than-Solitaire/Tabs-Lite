@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.cast.CastCommand
@@ -967,6 +968,80 @@ class CastToTvTest {
         settle()
         assertEquals("tv-1", castTransport.connectedTo)
         assertEquals(CastUiState.Connected("Living room TV"), picker.state.shown().cast)
+    }
+
+    @Test
+    fun transposingInThePhonesHeaderTransposesTheTvToo() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = tabId, transpose = 0))
+        castTransport.sent.clear()
+
+        tab.transposeDown()
+        settle()
+        assertEquals(listOf<CastCommand>(CastCommand.Transpose(-1)), castTransport.commands)
+        assertEquals(-1, tab.state.shown().transpose)
+
+        // a TV that counts from 0 to 11 says it has it, and the next step is still from -1
+        tvSays(CastTvMessage.State(tabId = tabId, transpose = 11))
+        assertEquals(-1, tab.state.shown().castTranspose)
+        tab.transposeDown()
+        settle()
+        assertEquals(CastCommand.Transpose(-2), castTransport.commands.last())
+
+        tvSays(CastTvMessage.State(tabId = tabId, transpose = 10))
+        tab.resetTranspose()
+        settle()
+        assertEquals(CastCommand.Transpose(0), castTransport.commands.last())
+        assertEquals(0, tab.state.shown().transpose)
+    }
+
+    @Test
+    fun simplifyingOnThePhoneSimplifiesOnTheTvToo() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G7}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = tabId))
+        castTransport.sent.clear()
+        fun lastSimplify() = castTransport.commands.filterIsInstance<CastCommand.Simplify>().last()
+
+        tab.openSimplify()
+        settle()
+        assertEquals(CastCommand.Simplify(true, 1), lastSimplify())
+
+        tab.setSimplifyLevel(0)
+        settle()
+        assertEquals(CastCommand.Simplify(true, 0), lastSimplify())
+
+        tab.setCustomizeSimplify(true)
+        tab.keepChordQuality(ChordQuality.DOM7, keep = true)
+        settle()
+        assertTrue(lastSimplify().enabled)
+        assertNotNull(lastSimplify().customization)
+
+        tab.setSimplifyLevel(ChordProfile.ORIGINAL_LEVEL)
+        settle()
+        assertFalse(lastSimplify().enabled)
+    }
+
+    @Test
+    fun aTabTheTvDoesntShowIsOnlyChangedOnThePhone() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = "picked-on-tv", transpose = 4))
+        castTransport.sent.clear()
+
+        tab.transposeUp()
+        tab.setSimplifyLevel(0)
+        settle()
+
+        assertEquals(emptyList<CastCommand>(), castTransport.commands)
+        assertEquals(1, tab.state.shown().transpose)
     }
 
     @Test

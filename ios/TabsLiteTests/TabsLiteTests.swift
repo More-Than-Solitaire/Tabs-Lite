@@ -299,6 +299,18 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(firstChord, "A")
     }
 
+    func testRemovingAFavoriteAndDeletingAPlaylist() throws {
+        let store = FakeStore()
+        let home = FakeHomeViewModel(store: store)
+        let favorite = try XCTUnwrap(home.state.favorites.songs.first)
+        home.removeFavorite(entry: favorite.entry)
+        XCTAssertFalse(home.state.favorites.songs.contains { $0.entry.entryId == favorite.entry.entryId })
+
+        let playlist = try XCTUnwrap(home.state.playlists.first)
+        home.deletePlaylist(playlistId: playlist.playlistId)
+        XCTAssertFalse(home.state.playlists.contains { $0.playlistId == playlist.playlistId })
+    }
+
     func testReorderingAPlaylist() {
         let store = FakeStore()
         let playlist = FakePlaylistViewModel(store: store, playlistId: 1)
@@ -493,6 +505,41 @@ final class RouterTests: XCTestCase {
         router.setSplit(true)
         XCTAssertEqual(router.paths[.favorites] ?? [], [])
         XCTAssertEqual(router.detail(.favorites), .tab(tabId: "a"))
+    }
+
+    func testTheSettingsKeepTheirOwnScreensAndCloseForTheOthers() {
+        let router = Router()
+        router.showingSettings = true
+        router.push(.advancedSettings)
+        XCTAssertEqual(router.settingsPath, [.advancedSettings])
+        XCTAssertNil(router.paths[.favorites])
+        router.pop()
+        XCTAssertEqual(router.settingsPath, [])
+
+        // creating a tab from the settings opens the editor on the tab behind them
+        router.push(.createTab(importUri: nil))
+        XCTAssertFalse(router.showingSettings)
+        XCTAssertEqual(router.paths[.favorites], [.createTab(importUri: nil)])
+    }
+
+    func testSearchingOpensTheSearchTab() {
+        let router = Router()
+        router.push(.tab(tabId: "a"))
+        router.requestSearch()
+        XCTAssertEqual(router.selectedTab, .search)
+        XCTAssertTrue(router.searchRequested)
+        XCTAssertEqual(router.paths[.favorites], [.tab(tabId: "a")])
+
+        // a screen with a search field of its own keeps it
+        let results = Router()
+        results.push(.artistSongs(artistId: "1"))
+        results.requestSearch()
+        XCTAssertEqual(results.selectedTab, .favorites)
+
+        let link = Router()
+        link.open(URL(string: "tabslite://search/creep")!)
+        XCTAssertEqual(link.selectedTab, .search)
+        XCTAssertEqual(link.paths[.search], [.search(query: "creep")])
     }
 
     func testTheTunerHasNoSplitView() {

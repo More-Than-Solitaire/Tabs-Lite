@@ -11,11 +11,16 @@ struct TabsLiteApp: App {
     init() {
         // the fakes start with a free account; screenshots of the Pro states launch with `-pro`
         if LaunchArguments.current.pro { FakeStore.shared.isPlus = true }
+        if LaunchArguments.current.signedOut { FakeStore.shared.signedInEmail = nil }
         if LaunchArguments.current.casting {
             FakeStore.shared.castingTo = "Living Room TV"
             FakeStore.shared.tvTabId = LaunchArguments.current.tvTab
         }
         if LaunchArguments.current.pinChords { FakeStore.shared.settings.pinChords = true }
+        if LaunchArguments.current.hiddenAutoscroll {
+            FakeStore.shared.settings.autoscrollHideSystemBars = true
+            FakeStore.shared.settings.autoscrollButtonOpacity = 0
+        }
         FakeStore.shared.chordCalibration = LaunchArguments.current.chordCalibration
         #if FREE
         // the edition without Pro, on the fakes too
@@ -50,7 +55,7 @@ struct WindowRoot: View {
 
     var body: some View {
         RootView(factory: factory)
-            .modifier(SignInNoticeModifier())
+            .modifier(SignInNoticeModifier(inSettings: false))
             .environment(router)
             .onOpenURL { url in
                 if !SignInLinks.handle(url, router: router) { router.open(url) }

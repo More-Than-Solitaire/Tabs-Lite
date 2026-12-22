@@ -1,7 +1,10 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -29,10 +32,13 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/** How many half steps the tab is transposed by, with buttons to reset it and transpose down or up. */
+/** How many half steps the tab is transposed by, with buttons to reset it and transpose down or up, below it if they don't fit beside it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TabTransposeSection(currentTransposition: Int, onTransposeResetClick: () -> Unit, onTransposeDownClick: () -> Unit, onTransposeUpClick: () -> Unit) {
-    Row(
+    FlowRow(
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets(
@@ -42,32 +48,31 @@ fun TabTransposeSection(currentTransposition: Int, onTransposeResetClick: () -> 
                     LayoutDirection.Ltr)
             ))
     ) {
-        Text(
-            text = stringResource(id = R.string.tab_transpose, currentTransposition),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(vertical = 12.dp)
-        )
-        IconButton(
-            onClick = onTransposeResetClick,
-            modifier = Modifier
-        ) {
-            Icon(imageVector = Icons.Default.Clear, contentDescription = stringResource(R.string.tab_transpose_reset),
-                tint = MaterialTheme.colorScheme.primary)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(id = R.string.tab_transpose, currentTransposition),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            IconButton(onClick = onTransposeResetClick) {
+                Icon(imageVector = Icons.Default.Clear, contentDescription = stringResource(R.string.tab_transpose_reset),
+                    tint = MaterialTheme.colorScheme.primary)
+            }
         }
-        Spacer(modifier = Modifier.weight(1f))
-        Button(
-            onClick = onTransposeDownClick,
-            Modifier.padding(horizontal = 8.dp)
-        ) {
-            Icon(imageVector = ImageVector.vectorResource(id = R.drawable.ic_remove),
-                contentDescription = stringResource(R.string.tab_transpose_down))
-        }
-        Button(
-            onClick = onTransposeUpClick,
-            Modifier.padding(horizontal = 8.dp)
-        ) {
-            Icon(imageVector = Icons.Default.Add, contentDescription = stringResource(R.string.tab_transpose_up))
+        Row {
+            Button(
+                onClick = onTransposeDownClick,
+                Modifier.padding(horizontal = 8.dp)
+            ) {
+                Icon(imageVector = ImageVector.vectorResource(id = R.drawable.ic_remove),
+                    contentDescription = stringResource(R.string.tab_transpose_down))
+            }
+            Button(
+                onClick = onTransposeUpClick,
+                Modifier.padding(horizontal = 8.dp)
+            ) {
+                Icon(imageVector = Icons.Default.Add, contentDescription = stringResource(R.string.tab_transpose_up))
+            }
         }
     }
 }

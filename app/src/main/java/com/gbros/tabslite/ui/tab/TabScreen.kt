@@ -1,5 +1,11 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import kotlinx.coroutines.flow.merge
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.background
+import com.gbros.tabslite.ui.common.TabPlace
 import android.annotation.SuppressLint
 import android.net.Uri
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -189,7 +195,16 @@ data class PlaylistEntryRoute(
     val entryId: Int,
     /** Where it was opened from (a [UsageMetrics.TabSource] value), for usage metrics */
     val source: String? = null,
-)
+    /** Where in the tab to start ([TabPlace.item]) */
+    val placeItem: Int = 0,
+    /** [TabPlace.offsetPx] of [placeItem] */
+    val placeOffsetPx: Int = 0,
+    /** Whether to start autoscrolling ([TabPlace.autoscrolling]) */
+    val autoscrolling: Boolean = false,
+) {
+    /** Where in the tab to start */
+    val place: TabPlace get() = TabPlace(placeItem, placeOffsetPx, autoscrolling)
+}
 
 /** Opens the tab with [tabId], from [source]. */
 fun NavController.navigateToTab(tabId: String, source: UsageMetrics.TabSource = UsageMetrics.TabSource.LINK) {
@@ -206,9 +221,11 @@ fun NavController.navigateToPlaylistEntry(entryId: Int, source: UsageMetrics.Tab
     navigateReplacingCurrent<PlaylistEntryRoute>(PlaylistEntryRoute(entryId, source?.value))
 }
 
-/** Shows the tab on this screen as the playlist entry [entryId] it was just added as, in place of the screen, so Back skips it */
-fun NavController.swapToPlaylistEntry(entryId: Int) {
-    navigateReplacingCurrent<TabRoute>(PlaylistEntryRoute(entryId, UsageMetrics.TabSource.ADDED_TO_PLAYLIST.value))
+/** Shows the tab on this screen as the playlist entry [entryId] it was just added as, still at [place], in place of the screen, so Back skips it */
+fun NavController.swapToPlaylistEntry(entryId: Int, place: TabPlace) {
+    navigateReplacingCurrent<TabRoute>(
+        PlaylistEntryRoute(entryId, UsageMetrics.TabSource.ADDED_TO_PLAYLIST.value, place.item, place.offsetPx, place.autoscrolling)
+    )
 }
 
 /** Navigates to [route], first taking the current screen (only that one) off the back stack if it's a [T] */
@@ -226,7 +243,7 @@ fun NavGraphBuilder.tabScreen(
     onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
     onNavigateToTabVersionById: (id: String, source: UsageMetrics.TabSource) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
-    onOpenAsPlaylistEntry: (entryId: Int) -> Unit,
+    onOpenAsPlaylistEntry: (entryId: Int, place: TabPlace) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
@@ -262,6 +279,7 @@ fun NavGraphBuilder.tabScreen(
             tabId = null,
             entryId = route.entryId,
             source = UsageMetrics.TabSource.fromValue(route.source),
+            place = route.place,
             lifecycleOwner = backStackEntry,
             onNavigateBack = onNavigateBack,
             onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
@@ -294,6 +312,7 @@ fun tabPane(
             is TabTarget.Tab -> target.source
             is TabTarget.PlaylistEntry -> target.source
         },
+        place = (target as? TabTarget.PlaylistEntry)?.place ?: TabPlace(),
         lifecycleOwner = LocalLifecycleOwner.current,
         onNavigateBack = controls.onClose,
         onNavigateToArtistIdSongList = onNavigateToArtistIdSongList,
@@ -301,8 +320,8 @@ fun tabPane(
         onNavigateToPlaylistEntry = {
             controls.onOpen(TabTarget.PlaylistEntry(it, UsageMetrics.TabSource.PLAYLIST_NAVIGATION))
         },
-        onOpenAsPlaylistEntry = {
-            controls.onOpen(TabTarget.PlaylistEntry(it, UsageMetrics.TabSource.ADDED_TO_PLAYLIST))
+        onOpenAsPlaylistEntry = { entryId, place ->
+            controls.onOpen(TabTarget.PlaylistEntry(entryId, UsageMetrics.TabSource.ADDED_TO_PLAYLIST, place))
         },
         onNavigateToNewVersion = onNavigateToNewVersion,
         onNavigateToSuggestFix = onNavigateToSuggestFix,
@@ -335,12 +354,13 @@ private fun TabDestination(
     entryId: Int?,
     invite: String? = null,
     source: UsageMetrics.TabSource? = null,
+    place: TabPlace = TabPlace(),
     lifecycleOwner: LifecycleOwner,
     onNavigateBack: () -> Unit,
     onNavigateToArtistIdSongList: (artistId: String, artistName: String) -> Unit,
     onNavigateToTabVersionById: (id: String, source: UsageMetrics.TabSource) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
-    onOpenAsPlaylistEntry: (entryId: Int) -> Unit,
+    onOpenAsPlaylistEntry: (entryId: Int, place: TabPlace) -> Unit,
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
@@ -395,12 +415,18 @@ private fun TabDestination(
             viewModel.onReviewAsked()
         }
     }
+    // a TV is slow to lay out a screen of the tab, which made paging from the phone stutter, so it keeps the next one
+    // ready while it's idle
+    val tabScrollState = if (LocalIsTv.current) rememberLazyListState(cacheWindow = TV_CACHE_WINDOW) else rememberLazyListState()
+    val placeKeeper = rememberTabPlaceKeeper(tabScrollState, place)
     // a tab just added to a playlist goes on as that playlist's entry, with its next and previous songs; a TV's tab
     // stays as it is, since the phone that opened it follows it by its ID
     LaunchedEffect(state.openPlaylistEntry) {
         val added = state.openPlaylistEntry ?: return@LaunchedEffect
         viewModel.onPlaylistEntryOpened()
-        if (!isTv && lifecycleOwner.lifecycle.currentState == Lifecycle.State.RESUMED) onOpenAsPlaylistEntry(added)
+        if (!isTv && lifecycleOwner.lifecycle.currentState == Lifecycle.State.RESUMED) {
+            onOpenAsPlaylistEntry(added, placeKeeper.place.copy(autoscrolling = !state.autoscroll.paused))
+        }
     }
     // on a TV, a phone can control it (Cast)
     val tvRemote = if (LocalIsTv.current) rememberTvRemote(app.castReceiver, tabId, viewModel, state) else null
@@ -451,9 +477,6 @@ private fun TabDestination(
         }
     }
     val remote = state.cast.remote
-    // a TV is slow to lay out a screen of the tab, which made paging from the phone stutter, so it keeps the next one
-    // ready while it's idle
-    val tabScrollState = if (LocalIsTv.current) rememberLazyListState(cacheWindow = TV_CACHE_WINDOW) else rememberLazyListState()
     // pulled up when casting starts, and when the tab is opened from the cast bar, which is how the remote is reached;
     // the next song in a playlist keeps it as it was, so moving through a set doesn't fold it away each time
     var remoteExpanded by rememberSaveable {
@@ -484,6 +507,8 @@ private fun TabDestination(
         TabScreen(
             state = state,
             scrollState = tabScrollState,
+            placeKeeper = placeKeeper,
+            onContinueAutoscroll = viewModel::onContinueAutoscroll,
             onNavigateBack = onNavigateBack,
             onNavigateToTabByTabId = { onNavigateToTabVersionById(it, UsageMetrics.TabSource.VERSION) },
             onArtistClicked = onNavigateToArtistIdSongList,
@@ -665,6 +690,10 @@ fun TabScreen(
     onCancelReview: () -> Unit = {},
     /** How far the tab is scrolled, which the caller keeps when the screen is left for a while (casting) */
     scrollState: LazyListState = rememberLazyListState(),
+    /** Where in the tab to start, and where the user is after that */
+    placeKeeper: TabPlaceKeeper = rememberTabPlaceKeeper(scrollState),
+    /** Starts autoscroll, which was running where [placeKeeper] starts */
+    onContinueAutoscroll: () -> Unit = {},
     onDeleteTab: () -> Unit = {},
     /** Opens the share dialog of a private tab, which shares it with people rather than with its link */
     onSharePrivateTab: () -> Unit = {},
@@ -816,6 +845,7 @@ fun TabScreen(
     // the header is the first item, then the pinned chords if they're shown
     val stickyHeaderItemIndex = if (chordsInHeader) 1 else null
     val firstBlockItemIndex = if (chordsInHeader) 2 else 1
+    RestoreTabPlace(placeKeeper, contentShown = state.content.isNotEmpty(), chordsInList = chordsInHeader, onContinueAutoscroll)
     var startedAtContent by rememberSaveable { mutableStateOf(false) }
     if (startAtContent && !startedAtContent && state.content.isNotEmpty()) {
         LaunchedEffect(Unit) {
@@ -849,6 +879,8 @@ fun TabScreen(
 
     val lineHeightPx = with(LocalDensity.current) { state.fontSizeSp.sp.toPx() } * LINE_HEIGHT_FACTOR
     val coroutineScope = rememberCoroutineScope()
+    // distances to scroll while following chords, which then carries on from there rather than scrolling back
+    val followScrolls = remember { MutableSharedFlow<Float>(extraBufferCapacity = 4) }
     if (tvRemote != null) TvRemoteEffects(tvRemote, scrollState, lineHeightPx, firstBlockItemIndex)
     if (castSync != null) CastScrollSyncEffects(castSync, scrollState, firstBlockItemIndex, stickyHeaderItemIndex, phoneLeads = followingChords)
     OnKeyboardShortcut { event ->
@@ -861,7 +893,7 @@ fun TabScreen(
             viewportHeightPx = scrollState.layoutInfo.viewportSize.height,
             lineHeightPx = lineHeightPx,
             onToggleAutoscroll = onAutoscrollButtonClick,
-            scrollBy = { px -> coroutineScope.launch { scrollState.animateScrollBy(px) } },
+            scrollBy = { px -> if (followingChords) followScrolls.tryEmit(px) else coroutineScope.launch { scrollState.animateScrollBy(px) } },
         )
     }
 
@@ -923,11 +955,18 @@ fun TabScreen(
     // the chord rail is at the end, and keeps clear of the system bars itself
     val railOnRight = layoutDirection == LayoutDirection.Ltr
     val blockTextMeasurer = rememberTabTextMeasurer()
+    val sideMargins = WindowInsets(
+        left = if (chordsInRail && !railOnRight) minSideMargin else leftMargin,
+        right = if (chordsInRail && railOnRight) minSideMargin else rightMargin,
+    )
+    // beside the tab, at the end: the pinned chords or a chord's details
+    val panelAtEnd = chordPanelOpen || chordsInRail
     Row(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
     LazyColumn (
         state = scrollState,
         modifier = Modifier
-            .weight(1f)
+            .fillMaxSize()
             .onGloballyPositioned { followedChordPosition.listTop = it.positionInWindow().y }
             .pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -951,12 +990,7 @@ fun TabScreen(
                     }
                 }
             }
-            .windowInsetsPadding(
-                WindowInsets(
-                    left = if (chordsInRail && !railOnRight) minSideMargin else leftMargin,
-                    right = if (chordsInRail && railOnRight) minSideMargin else rightMargin,
-                )
-            )
+            .windowInsetsPadding(sideMargins)
     )
     {
         item {
@@ -967,6 +1001,8 @@ fun TabScreen(
                 selectedPlaylistTitle = state.addToPlaylist.selected?.title,
                 shareUrl = TabLink.link(tab?.tabId.orEmpty()),
                 onShareClick = if (state.sharesPrivateTab) onSharePrivateTab else null,
+                canShare = tab != null,
+                canExport = state.canExport,
                 isFavorite = state.isFavorite,
                 chordsPinned = chordsPinned,
                 onNavigateBack = onNavigateBack,
@@ -1187,9 +1223,16 @@ fun TabScreen(
                     if (loadingState is LoadingState.Error) {
                         ErrorCard(
                             text = String.format(stringResource(loadingState.message.stringRes()), loadingState.errorDetails),
-                            action = if (loadingState.message == Message.TabJoinToOpen && onJoinClick != null) {
-                                { TextButton(onClick = onJoinClick) { Text(stringResource(R.string.action_join_shared)) } }
-                            } else null,
+                            action = when {
+                                loadingState.message == Message.TabJoinToOpen && onJoinClick != null -> {
+                                    { TextButton(onClick = onJoinClick) { Text(stringResource(R.string.action_join_shared)) } }
+                                }
+                                // taken down, so it would only fail again
+                                loadingState.message == Message.TabUnavailableForLegalReasons -> null
+                                else -> {
+                                    { TextButton(onClick = onReload) { Text(stringResource(R.string.generic_action_try_again)) } }
+                                }
+                            },
                         )
                     } else {
                         CircularProgressIndicator()
@@ -1197,6 +1240,35 @@ fun TabScreen(
                 }
             }
         }
+    }
+
+    // the tab scrolls up under the status bar, which would leave its text and the toolbar's buttons behind the clock
+    Box(
+        Modifier
+            .fillMaxWidth()
+            // as wide as the pinned chords, whose color it takes once they're stuck
+            .windowInsetsPadding(sideMargins)
+            .windowInsetsTopHeight(WindowInsets.statusBars)
+            .background(pinnedChordsColor(pinnedChordsStuckFraction))
+    )
+
+    if (state.calibration == null && castSync == null) {
+        // while casting, the remote's play button runs the TV's autoscroll, which this tab follows
+        AutoscrollFloatingActionButton(
+            sliderValue = state.autoscroll.sliderPosition,
+            onButtonClick = onAutoscrollButtonClick,
+            onValueChange = onAutoscrollSliderValueChange,
+            paused = state.autoscroll.paused,
+            onValueChangeFinished = onAutoscrollSliderValueChangeFinished,
+            mode = state.autoscroll.mode,
+            canFollowChords = state.autoscroll.canFollowChords,
+            followStatus = state.autoscroll.followStatus,
+            onModeChange = onAutoscrollModeChange,
+            runningOpacity = state.autoscroll.buttonOpacity,
+            revealed = rememberRevealOnManualScroll(scrollState, enabled = !state.autoscroll.paused),
+            atScreenEnd = !panelAtEnd,
+        )
+    }
     }
 
     if (chordPanelOpen) {
@@ -1213,6 +1285,7 @@ fun TabScreen(
             maxColumns = if (isTv) maxOf(TV_CHORD_COLUMNS, TabPageLayout.maxChordRailColumns(smallestScreenWidthDp)) else TabPageLayout.maxChordRailColumns(smallestScreenWidthDp),
             chosenColumns = state.chords.pinnedColumns ?: if (isTv) TV_CHORD_COLUMNS else null,
             maxWidth = maxChordRailWidth,
+            bottomClearance = 8.dp + bottomClearance,
             onColumnsChange = onPinnedChordColumnsChange,
             onUnpin = { onChordsPinnedToggled(false, landscape) },
             onChordClick = onTextClick
@@ -1355,25 +1428,7 @@ fun TabScreen(
 
     if (!chordDetailsDocked) chordSheet(false)
 
-    val calibration = state.calibration
-    if (calibration != null) {
-        ChordCalibrationPanel(calibration, calibrationActions)
-    } else if (castSync == null) {
-        // while casting, the remote's play button runs the TV's autoscroll, which this tab follows
-        AutoscrollFloatingActionButton(
-            sliderValue = state.autoscroll.sliderPosition,
-            onButtonClick = onAutoscrollButtonClick,
-            onValueChange = onAutoscrollSliderValueChange,
-            paused = state.autoscroll.paused,
-            onValueChangeFinished = onAutoscrollSliderValueChangeFinished,
-            mode = state.autoscroll.mode,
-            canFollowChords = state.autoscroll.canFollowChords,
-            followStatus = state.autoscroll.followStatus,
-            onModeChange = onAutoscrollModeChange,
-            runningOpacity = state.autoscroll.buttonOpacity,
-            revealed = rememberRevealOnManualScroll(scrollState, enabled = !state.autoscroll.paused),
-        )
-    }
+    state.calibration?.let { ChordCalibrationPanel(it, calibrationActions) }
 
     if (showFeedbackSheet) {
         FeedbackSheet(
@@ -1415,7 +1470,7 @@ fun TabScreen(
         position = followedChordPosition,
         onFollowPositionSet = onFollowPositionSet,
         onLastVisibleChanged = onFollowVisibleRangeChanged,
-        pages = castSync?.pages ?: emptyFlow(),
+        scrolls = remember(castSync?.pages) { merge(followScrolls, castSync?.pages?.toScrolls(scrollState) ?: emptyFlow()) },
     )
 
     if (!state.autoscroll.paused && state.autoscroll.mode == AutoscrollMode.Timed && castSync == null) {

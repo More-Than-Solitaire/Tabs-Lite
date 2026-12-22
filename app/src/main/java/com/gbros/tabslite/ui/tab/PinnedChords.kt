@@ -114,7 +114,7 @@ fun PinnedChords(
     val fraction = stuckFraction.coerceIn(0f, 1f)
     val topPadding = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() * fraction
     val stuck = fraction >= 1f
-    val background = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceContainer, fraction)
+    val background = pinnedChordsColor(fraction)
     val dividerAlpha by animateFloatAsState(if (stuck) 1f else 0f, label = "pinned chords divider")
     val scrollState = rememberScrollState()
     val piano = instrument == Instrument.Piano
@@ -154,7 +154,7 @@ fun PinnedChords(
         ) {
             val chips: List<@Composable () -> Unit> = if (piano) {
                 pianoChords.map { voicing ->
-                    { PianoChordChip(voicing = voicing, title = notation.display(voicing.chordId), onClick = { onChordClick(voicing.chordId) }) }
+                    { PianoChordChip(voicing = voicing, title = notation.display(voicing.chordId), notation = notation, onClick = { onChordClick(voicing.chordId) }) }
                 }
             } else {
                 chords.map { chord ->
@@ -187,10 +187,14 @@ fun PinnedChords(
     }
 }
 
+/** The background of [PinnedChords] at [stuckFraction]: the tab's own at 0, so the status bar's matches it all the way */
+@Composable
+internal fun pinnedChordsColor(stuckFraction: Float): Color =
+    lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceContainer, stuckFraction.coerceIn(0f, 1f))
 
 /**
  * A scrolling column of chords down the side, [chosenColumns] across (dragged with a handle, capped by [maxWidth])
- * or, if null, up to [maxColumns] as needed to fit them all; it leaves [bottomClearance] for the autoscroll button.
+ * or, if null, up to [maxColumns] as needed to fit them all; it leaves [bottomClearance] below them.
  * Dragging the handle shut calls [onUnpin].
  */
 @Composable
@@ -203,7 +207,7 @@ fun ChordRail(
     maxColumns: Int = 1,
     chosenColumns: Int? = null,
     maxWidth: Dp = Dp.Infinity,
-    bottomClearance: Dp = RAIL_BOTTOM_CLEARANCE,
+    bottomClearance: Dp = 8.dp,
     onColumnsChange: (Int) -> Unit = {},
     onUnpin: () -> Unit = {},
     onChordClick: (String) -> Unit = {}
@@ -256,6 +260,7 @@ fun ChordRail(
                                 PianoChordChip(
                                     voicing = voicing,
                                     title = notation.display(voicing.chordId),
+                                    notation = notation,
                                     onClick = { onChordClick(voicing.chordId) }
                                 )
                             }
@@ -456,13 +461,13 @@ private val ROWS_HANDLE_HEIGHT = 24.dp
 /** The width of the drag handle on [ChordRail]'s edge, which reaches over the tab and the chords, so it's only as big as a finger needs */
 private val HANDLE_TOUCH_WIDTH = 32.dp
 
+/** A flat root or bass note in a chord's (English) name */
+private val FLAT_NOTE = Regex("[A-G]b")
+
 /** How opaque the pinned chords are while dragged shut, about to be unpinned */
 private const val SHUT_ALPHA = 0.4f
 /** The height of the drag handle on [ChordRail]'s edge, and the width of the one under [PinnedChords] */
 private val HANDLE_TOUCH_HEIGHT = 72.dp
-
-/** Room left below the last chord in [ChordRail], so it can scroll clear of the autoscroll button */
-private val RAIL_BOTTOM_CLEARANCE = 96.dp
 
 /** How wide [fadingEdges] fades each edge */
 private val FADE_WIDTH = 24.dp
@@ -524,12 +529,16 @@ private fun ChordCard(
 private fun PianoChordChip(
     voicing: PianoChordVoicing,
     title: String,
+    notation: ChordNotation,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
     ChordCard(title = title, width = PIANO_CHORD_WIDTH, onClick = onClick, modifier = modifier) {
         PianoKeyboard(
             voicing = voicing,
+            // the names are only read out, spelled as the chord's is
+            useFlats = FLAT_NOTE.containsMatchIn(voicing.chordId),
+            notation = notation,
             modifier = Modifier
                 .width(106.dp)
                 .height(60.dp)
