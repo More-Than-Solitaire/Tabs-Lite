@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -377,16 +378,21 @@ class PlaylistRepository(
         return entriesToImport.map { it.tabId }
     }
 
-    /** The sync IDs of the playlists the signed in account shares with a link; empty when signed out */
-    val sharedSyncIds: Flow<Set<String>> = sharing.shared
+    /** The sync IDs of the playlists the signed in account shares with a link; empty when signed out or without Pro */
+    val sharedSyncIds: Flow<Set<String>> = whileSharing(sharing.shared, emptySet())
 
-    /** The link the playlist is shared at, or null if it isn't shared with a link */
+    /** [shared] with Pro, or [none] without it: the server pauses sharing until the account has Pro again */
+    private fun <T> whileSharing(shared: Flow<T>, none: T): Flow<T> =
+        combine(shared, account.isSharingOn) { value, isOn -> if (isOn) value else none }.distinctUntilChanged()
+
+    /** The link the playlist is shared at, or null if it isn't shared with a link or the account has no Pro */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeShareLink(playlistId: Int): Flow<String?> = dataAccess.observePlaylist(playlistId)
         .map { playlist -> playlist?.syncId }
         .distinctUntilChanged()
         .flatMapLatest { syncId ->
-            if (syncId == null) flowOf(null) else sharing.isShared(syncId).map { shared -> if (shared) SharedPlaylist.link(syncId) else null }
+            if (syncId == null) flowOf(null)
+            else whileSharing(sharing.isShared(syncId).map { shared -> if (shared) SharedPlaylist.link(syncId) else null }, null)
         }
 
     /**
@@ -404,15 +410,15 @@ class PlaylistRepository(
      */
     suspend fun loadShared(shareId: String): SharedPlaylist.Snapshot? = sharing.load(shareId)
 
-    /** The sync IDs of the signed in account's playlists that are shared with people */
-    val sharedWithPeopleSyncIds: Flow<Set<String>> = sharing.members.map { it.keys }.distinctUntilChanged()
+    /** The sync IDs of the signed in account's playlists that are shared with people; empty without Pro */
+    val sharedWithPeopleSyncIds: Flow<Set<String>> = whileSharing(sharing.members.map { it.keys }, emptySet())
 
-    /** Their uids */
+    /** Their uids; empty without Pro */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeMembers(playlistId: Int): Flow<List<String>> = dataAccess.observePlaylist(playlistId)
         .map { playlist -> playlist?.syncId }
         .distinctUntilChanged()
-        .flatMapLatest { syncId -> if (syncId == null) flowOf(emptyList()) else sharing.membersOf(syncId) }
+        .flatMapLatest { syncId -> if (syncId == null) flowOf(emptyList()) else whileSharing(sharing.membersOf(syncId), emptyList()) }
 
     /**
      * Needs a signed in Pro account, and a playlist that isn't shared with a link.

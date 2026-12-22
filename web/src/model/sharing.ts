@@ -267,11 +267,3 @@ export function tabsSharedThrough(tabs: PrivateTabInfo[], inPlaylist: ReadonlySe
 export function cameThroughPlaylist(access: Access | null, playlistId: string): boolean {
   return !!access && access.playlist === playlistId;
 }
-
-/**
- * Whether the share button opens the sharing dialog, rather than the account page: with Pro, or for a
- * playlist that's already shared, which its owner can stop without Pro (the rules allow only that).
- */
-export function opensShareDialog(signedIn: boolean, isPlus: boolean, share: { link: boolean; members: number } | null): boolean {
-  return signedIn && (isPlus || (share !== null && (share.link || share.members > 0)));
-}

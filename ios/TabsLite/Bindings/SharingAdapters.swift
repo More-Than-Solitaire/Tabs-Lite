@@ -110,5 +110,6 @@ extension SharedStubs.TabSharingUiState {
         hasLeft = state.hasLeft
         message = state.message.map(SharedStubs.UserMessage.init)
         proAvailable = state.proAvailable
+        isPaused = state.isPaused
     }
 }

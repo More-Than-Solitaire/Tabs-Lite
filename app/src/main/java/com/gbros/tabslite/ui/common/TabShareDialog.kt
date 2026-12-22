@@ -50,8 +50,8 @@ fun TabShareDialogHost(
     val viewModel = viewModel(key = "share-$tabId") { TabSharingViewModel(tabId, app.tabs, app.playlists, app.account) }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(state.isAuthor) {
-        if (state.isAuthor) viewModel.loadPeople()
+    LaunchedEffect(state.showsPeople) {
+        if (state.showsPeople) viewModel.loadPeople()
     }
     // sent from here, with the current activity, once the ViewModel made the link
     LaunchedEffect(state.linkToSend) {
@@ -118,8 +118,8 @@ fun TabShareDialog(
                     onGetPro = onGetPro,
                 )
                 state.message?.let { ErrorCard(stringResource(it.message.stringRes())) }
-                HorizontalDivider()
-                if (state.isAuthor) {
+                if (state.showsPeople) {
+                    HorizontalDivider()
                     PeopleWithAccess(
                         people = state.people,
                         removing = state.removing,
@@ -127,7 +127,8 @@ fun TabShareDialog(
                         error = state.peopleError?.let { stringResource(it.stringRes()) },
                         onRetry = onRetryPeople,
                     )
-                } else {
+                } else if (!state.isAuthor) {
+                    HorizontalDivider()
                     Text(stringResource(R.string.description_leave_shared_tab), style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = onLeave, enabled = !state.isLeaving) {
                         Text(stringResource(R.string.action_leave_shared_tab), color = MaterialTheme.colorScheme.error)

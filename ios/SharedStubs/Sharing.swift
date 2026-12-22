@@ -140,5 +140,9 @@ public struct TabSharingUiState: Hashable, Sendable {
     public var message: UserMessage? = nil
     /// Whether Pro features are shown at all; an edition without Pro can't invite people
     public var proAvailable = true
+    /// Whether the author has no Pro, so nobody they shared the tab with can open it until they have it again
+    public var isPaused = false
+    /// Whether to show who has access, and let the author remove them
+    public var showsPeople: Bool { isAuthor && !isPaused }
     public init() {}
 }

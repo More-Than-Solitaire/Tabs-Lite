@@ -10,7 +10,6 @@ import {
   usePlaylistShare,
 } from '../../account/sharing';
 import { shareLink } from '../../model/sharedPlaylist';
-import { opensShareDialog } from '../../model/sharing';
 import { navigate } from '../../router';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
@@ -19,7 +18,6 @@ import { CopyableLink, InviteLink, MembersIcon, peopleCount, PeopleWithAccess } 
 /**
  * Shares a playlist, like the app (Pro only): with a link anyone can open, which follows later
  * edits, or with specific people through invite links, who can then also open the private tabs in it.
- * Without Pro, the owner of a playlist that's already shared can still stop sharing it.
  */
 export function ShareButton({
   playlistId,
@@ -35,7 +33,6 @@ export function ShareButton({
   const share = usePlaylistShare(playlistId);
   const link = share?.link ? shareLink(playlistId) : null;
   const members = share?.members ?? 0;
-  const opensDialog = opensShareDialog(!!account.user, account.isPlus, share);
   const [open, setOpen] = useState(false);
   /** How often the invite links were cancelled, so a cancelled link isn't still shown */
   const [cancelled, setCancelled] = useState(0);
@@ -58,7 +55,7 @@ export function ShareButton({
 
   const onClick = () => {
     setError(null);
-    if (!opensDialog) return navigate('/account');
+    if (!account.user || !account.isPlus) return navigate('/account');
     setOpen(true);
   };
 
@@ -73,25 +70,16 @@ export function ShareButton({
         class={iconOnly ? 'icon-button' : compact ? (link || members ? 'shared-badge' : 'shared-badge share-action') : undefined}
         onClick={onClick}
         aria-label={compact ? `${describe}: ${title || 'Untitled playlist'}` : undefined}
-        title={opensDialog ? describe : 'Sharing playlists is part of Tabs Lite Pro'}
+        title={account.isPlus ? describe : 'Sharing playlists is part of Tabs Lite Pro'}
       >
         {iconOnly ? <Icon name="share" /> : label}
         {!compact && members > 0 && ' Shared'}
       </button>
-      {open && (
+      {open && account.isPlus && (
         <Modal title="Share playlist" onClose={() => setOpen(false)}>
           {link ? (
             <>
-              <p>
-                Anyone with this link can view this playlist and save a copy.
-                {account.isPlus && ' The link shows your latest changes.'}
-              </p>
-              {!account.isPlus && (
-                <p class="hint">
-                  Without Tabs Lite Pro, the link doesn't show your latest changes, and once you stop sharing you can't share the playlist
-                  again. <a href="/account">Get Pro</a>
-                </p>
-              )}
+              <p>Anyone with this link can view this playlist and save a copy. The link shows your latest changes.</p>
               <CopyableLink link={link} title={title} label="Link" error={error} onError={setError} disabled={busy}>
                 <button
                   type="button"
@@ -105,11 +93,9 @@ export function ShareButton({
             </>
           ) : (
             <div class="stack">
-              {account.isPlus && <h3>Invite people</h3>}
+              <h3>Invite people</h3>
               <InviteLink key={cancelled} title={title} what="playlist" create={() => invitePlaylist(playlistId)} />
-              {account.isPlus && (
-                <p class="hint">People you invite can also open your private tabs in this playlist, including ones you add later.</p>
-              )}
+              <p class="hint">People you invite can also open your private tabs in this playlist, including ones you add later.</p>
               <PeopleWithAccess
                 what="playlist"
                 id={playlistId}
@@ -119,7 +105,7 @@ export function ShareButton({
                 load={() => playlistAccessList(playlistId)}
                 remove={(uid) => removePlaylistMember(playlistId, uid)}
               />
-              {account.isPlus && members === 0 && (
+              {members === 0 && (
                 <>
                   <h3>Anyone with the link</h3>
                   <p>Or share a link that anyone can open without signing in. Playlists with private tabs can't be shared this way.</p>
