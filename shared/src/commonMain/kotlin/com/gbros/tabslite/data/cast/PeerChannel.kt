@@ -20,7 +20,7 @@ enum class PeerChannelState {
 
 /**
  * One WebRTC peer connection with one data channel, which carries [CastProtocol]'s messages as text. The platform
- * implements it (Android's WebRTC library); signaling is [CastSignaling]'s.
+ * implements it (Android's WebRTC library, or [BridgedPeerChannel] on iOS); signaling is [CastSignaling]'s.
  */
 interface PeerChannel {
     /** Where the link stands */

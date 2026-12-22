@@ -61,6 +61,7 @@ tablet_shots() {
   shoot tablet-05-search -fakes -route tabslite://search/amazing%20grace
   shoot tablet-06-settings -fakes -tab settings
   shoot tablet-07-cast-remote -fakes -pro -casting -route tabslite://tab/sample-amazing-grace -openSheet remote
+  shoot tablet-07b-cast-picker -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet cast
   shoot tablet-08-chord-calibration -fakes -chordCalibration calibrating -route tabslite://tab/sample-amazing-grace
 }
 
@@ -104,6 +105,7 @@ shoot 18b-cast-remote -fakes -pro -casting -route tabslite://tab/sample-home-ran
 shoot 18e-cast-remote-bar -fakes -pro -casting -route tabslite://tab/sample-home-range
 shoot 18c-cast-remote-other-tab -fakes -pro -casting -tvTab sample-greensleeves -route tabslite://tab/sample-amazing-grace
 shoot 18d-cast-bar -fakes -pro -casting -tvTab sample-greensleeves -tab favorites
+shoot 18f-cast-picker -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet cast
 shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
 # a new tab: the editor opens at once, and its song is picked in a sheet
 shoot 24-new-tab -fakes -route "tabslite://create?q=amazing"

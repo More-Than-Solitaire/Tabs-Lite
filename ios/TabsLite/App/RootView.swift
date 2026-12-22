@@ -39,6 +39,13 @@ struct RootView: View {
         .onChange(of: isWide, initial: true) { _, isWide in
             router.setSplit(isWide)
         }
+        // here rather than on the Cast button, whose toolbar changes as casting starts
+        .sheet(isPresented: Binding(get: { router.castPickerOpen }, set: { router.castPickerOpen = $0 })) {
+            WithViewModel(make: { factory.castPicker() }) { CastPickerSheet(viewModel: $0) }
+        }
+        .onAppear {
+            if LaunchArguments.current.sheet == .cast { router.castPickerOpen = true }
+        }
     }
 
     /// Each tab's root screen, with what the TV shows under it while casting

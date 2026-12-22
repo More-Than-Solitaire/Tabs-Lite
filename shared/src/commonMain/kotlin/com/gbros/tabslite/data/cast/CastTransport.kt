@@ -73,8 +73,8 @@ data class CastDevice(
 )
 
 /**
- * Discovery may be the platform's (the Cast dialog on iOS), so a session can also start or end outside
- * [connect] and [disconnect]; [connection] says where it stands.
+ * A session can also start or end outside [connect] and [disconnect] (one that outlived the process, or was stopped from
+ * the TV); [connection] says where it stands.
  */
 interface CastTransport {
     /** False hides the feature */
@@ -83,7 +83,7 @@ interface CastTransport {
     /** Where the link to the TV stands */
     val connection: StateFlow<CastConnection>
 
-    /** The TVs found on the network, for the picker; empty where the platform's own dialog lists them */
+    /** The TVs found on the network, for the picker */
     val devices: StateFlow<List<CastDevice>> get() = NO_DEVICES
 
     /** Whether [connectWithCode] can connect to a TV browser showing a code */

@@ -58,6 +58,19 @@ public protocol CastBarViewModeling: AnyObject, Observable {
     var state: CastBarUiState { get }
 }
 
+/// `ui.cast.CastPickerViewModel`
+public protocol CastPickerViewModeling: AnyObject, Observable {
+    var state: CastPickerUiState { get }
+    /// The picker opened: search for TVs, and start with an empty code
+    func opened()
+    /// The picker closed: stop searching
+    func closed()
+    func onCodeChanged(code: String)
+    func connectWithCode()
+    func connect(deviceId: String)
+    func stop()
+}
+
 /// `ui.tab.TabViewModel`, shared by `TabRoute` and `PlaylistEntryRoute`
 public protocol TabViewModeling: AnyObject, Observable {
     var state: TabUiState { get }
@@ -321,6 +334,8 @@ public protocol ViewModelFactory: AnyObject {
     func tabSharing(tabId: String) -> any TabSharingViewModeling
     /// The bar shown while casting
     func castBar() -> any CastBarViewModeling
+    /// The picker of TVs the Cast button opens
+    func castPicker() -> any CastPickerViewModeling
 }
 
 extension ViewModelFactory {

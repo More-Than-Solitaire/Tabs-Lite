@@ -158,13 +158,13 @@ class CastRepository(
         }
     }
 
-    /** The TVs found, for the picker; empty where the platform's own dialog lists them (iOS) */
+    /** The TVs found, for the picker */
     val devices: StateFlow<List<CastDevice>> get() = transport.devices
 
     /** Whether a TV browser showing a code can be connected to with [connectWithCode] */
     val connectsWithCode: Boolean get() = transport.connectsWithCode
 
-    /** Starts a session with the TV [deviceId], if the transport connects itself ([BridgedCastTransport] doesn't) */
+    /** Starts a session with the TV [deviceId] */
     suspend fun connect(deviceId: String) = transport.connect(deviceId)
 
     /** Searches for TVs while [on], for the picker */

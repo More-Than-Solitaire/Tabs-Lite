@@ -11,6 +11,7 @@ final class KotlinMirrorAgreementTests: XCTestCase {
     func testMirrorEnumsHaveTheKotlinCasesInOrder() {
         assertSameCases(Shared.ArtistMatch.self, SharedStubs.ArtistMatch.self)
         assertSameCases(Shared.AutoscrollMode.self, SharedStubs.AutoscrollMode.self)
+        assertSameCases(Shared.CastCodeError.self, SharedStubs.CastCodeError.self)
         assertSameCases(Shared.ChordCommonness.self, SharedStubs.ChordCommonness.self)
         assertSameCases(Shared.ChordFollowStatus.self, SharedStubs.ChordFollowStatus.self)
         assertSameCases(Shared.ChordNotation.self, SharedStubs.ChordNotation.self)

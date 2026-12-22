@@ -296,6 +296,52 @@ public struct CastBarUiState: Hashable, Sendable {
     public init() {}
 }
 
+/// `ui.cast.CastCodeError`: why the code typed didn't connect
+public enum CastCodeError: CaseIterable, Hashable, Sendable {
+    /// It isn't a code, or no TV shows it
+    case notFound
+    /// The TV didn't answer
+    case timedOut
+    /// Something else went wrong
+    case failed
+}
+
+/// `ui.cast.CastPickerUiState`: the TVs to cast to, and the code of a TV browser
+public struct CastPickerUiState: Hashable, Sendable {
+    /// A TV found on the Wi-Fi (`data.cast.CastDevice`)
+    public struct Device: Hashable, Sendable, Identifiable {
+        public let id: String
+        public let name: String
+        public init(id: String, name: String) {
+            self.id = id
+            self.name = name
+        }
+    }
+
+    /// Whether this phone is casting (`data.cast.CastUiState`)
+    public enum Session: Hashable, Sendable {
+        case idle
+        case connecting(tvName: String)
+        case connected(tvName: String)
+        case reconnecting(tvName: String)
+        case failed
+    }
+
+    public var devices: [Device] = []
+    public var session: Session = .idle
+    /// Whether a TV browser can be connected to with its code
+    public var connectsWithCode = false
+    /// The code as typed
+    public var code = ""
+    /// Goes up when the ViewModel changes `code` itself, so the field takes it again
+    public var codeRevision = 0
+    /// Whether `code` could be a code, so connecting with it can be tried
+    public var codeComplete = false
+    /// Why the last code didn't connect, or nil
+    public var codeError: CastCodeError? = nil
+    public init() {}
+}
+
 /// `ui.tab.TabUiState`
 public struct TabUiState: Hashable, Sendable {
     public var loadingState: LoadingState = .loading

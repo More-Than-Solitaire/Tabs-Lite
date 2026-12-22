@@ -19,9 +19,24 @@ class BridgedCastTransportTest {
         val sent = mutableListOf<String>()
         /** Whether [disconnect] was called */
         var ended = false
+        /** Whether there's a session for [disconnect] to end */
+        var hasSession = true
 
         override fun start(listener: CastBridgeListener) {
             this.listener = listener
+        }
+
+        /** The last [discover] */
+        var discovering = false
+        /** The TV [connect] was last asked for, or null */
+        var connectingTo: String? = null
+
+        override fun discover(on: Boolean) {
+            discovering = on
+        }
+
+        override fun connect(deviceId: String) {
+            connectingTo = deviceId
         }
 
         override fun send(message: String) {
@@ -29,8 +44,9 @@ class BridgedCastTransportTest {
         }
 
         override fun disconnect(stopTvApp: Boolean) {
+            // like the SDK, which only reports the end of a session there was
+            if (!ended && hasSession) listener.onDisconnected()
             ended = true
-            listener.onDisconnected()
         }
     }
 
@@ -63,5 +79,25 @@ class BridgedCastTransportTest {
         transport.send("from the phone")
         assertEquals(listOf("from the TV"), received)
         assertEquals(listOf("from the phone"), bridge.sent)
+    }
+
+    @Test
+    fun listsAndConnectsToTheTvsFound() = runTest {
+        transport.discover(true)
+        assertEquals(true, bridge.discovering)
+        val den = CastDevice("den", "Den TV", CastDeviceKind.GOOGLE_CAST)
+        bridge.listener.onDevices(listOf(den))
+        assertEquals(listOf(den), transport.devices.value)
+        transport.connect("den")
+        assertEquals("den", bridge.connectingTo)
+        assertEquals(CastConnection.Connecting("Den TV"), transport.connection.value)
+    }
+
+    @Test
+    fun disconnectingClearsAFailedStart() {
+        bridge.hasSession = false
+        bridge.listener.onFailed("timeout")
+        transport.disconnect()
+        assertEquals(CastConnection.Disconnected, transport.connection.value)
     }
 }
