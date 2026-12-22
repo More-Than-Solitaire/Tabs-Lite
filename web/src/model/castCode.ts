@@ -1,5 +1,5 @@
 /**
- * The code the TV page (`/tv/cast`) shows for a phone to connect with, and how long it lasts. The app's
+ * The code the TV page (`/cast`) shows for a phone to connect with, and how long it lasts. The app's
  * `WebRtcCastTransport` reads the same `castPairings/{code}` document, so keep the two in step.
  */
 

@@ -15,7 +15,7 @@ const VIEWPORTS = [
   { name: 'tablet-portrait', width: 820, height: 1180 },
   { name: 'tablet-landscape', width: 1180, height: 820 },
   // a TV's browser only opens the cast page
-  { name: 'tv', width: 1920, height: 1080, only: ['/tv/cast'] },
+  { name: 'tv', width: 1920, height: 1080, only: ['/cast'] },
 ];
 
 const PAGES = [
@@ -29,7 +29,7 @@ const PAGES = [
   ['account', '/account'],
   ['tv', '/tv?code=BCDFGHJK'],
   // without Firebase it can't get a code, so it shows that it's trying again
-  ['tv-cast', '/tv/cast'],
+  ['tv-cast', '/cast'],
   ['about', '/about'],
   ['privacy', '/privacy'],
 ];

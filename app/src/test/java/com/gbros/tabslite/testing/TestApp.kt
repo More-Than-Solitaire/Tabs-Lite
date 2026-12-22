@@ -106,7 +106,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     /** The TV app on the other end of the Cast link, only connected by a test that casts */
     val castTransport = FakeCastTransport("Living room TV")
 
-    /** The TV browsers showing tabslite.com/tv/cast, by the codes they show; none unless a test adds one */
+    /** The TV browsers showing tabslite.com/cast, by the codes they show; none unless a test adds one */
     val tvBrowsers = FakeCastSignaling()
 
     /** The WebRTC connections the phone made to [tvBrowsers] */

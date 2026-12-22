@@ -8,7 +8,7 @@ import kotlinx.coroutines.tasks.await
 
 /**
  * The Firebase the TV answers phones through: signed in anonymously, in a Firebase app of its own, so the rest of the
- * app never sees that as somebody's account (as on tabslite.com/tv/cast).
+ * app never sees that as somebody's account (as on tabslite.com/cast).
  */
 internal class CastSignalingFirebase(context: Context) {
     /** The Firebase app, made the first time a phone casts */

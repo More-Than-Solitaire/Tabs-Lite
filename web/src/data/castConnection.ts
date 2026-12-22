@@ -1,5 +1,5 @@
 /**
- * The TV page's WebRTC connection to a phone (`/tv/cast`): it answers the phone's offer, takes the data channel the
+ * The TV page's WebRTC connection to a phone (`/cast`): it answers the phone's offer, takes the data channel the
  * phone opens, and carries the same text messages as Google Cast does to the Android TV app. Signaling is
  * non-trickle: every ICE candidate is in the offer and the answer, so one Firestore write each way is enough.
  */

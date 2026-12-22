@@ -47,13 +47,13 @@ scripts/check-foss-deps.sh
 The same AAB runs on Android TV, so a release to Google Play reaches TVs once the TV form factor is turned on. Once, before the first release with TV support:
 
 1. **Try it on a TV**, with an Android TV that has Google Cast built in and a phone on the same Wi-Fi, using release builds, since R8 only runs there. Already checked on a real TV with debug and release builds: discovery, launching from the screensaver, opening and switching tabs, every control both ways, stopping from either end, the phone's Wi-Fi going off, and the phone app being killed. Still to check:
-   - casting to a TV without the app, once `cast.html` is deployed (it should offer to install it)
+   - casting to a TV without the app, once `startcast.html` is deployed and the console points to it (step 2; it should offer to install it)
    - waking a TV that's off
    - moving to the playlist's next song from the phone
    - a private tab sent to a TV that isn't signed in
    - a physical remote: the D-pad through every screen, typing a search, scrolling and autoscroll
    - an Android 17 phone, and an iPhone as the remote
-2. **Publish the Cast application** in the [Google Cast console](https://cast.google.com/publish): `57B97574`. A TV with the app runs it under another ID (`624D42D1`), which the Cast backend makes from the Android TV settings of `57B97574`; it may show up in the console as a second application, which can be deleted (checked on 2026-12-17: casting still worked after deleting it and restarting the TV). Until then only TVs registered there as test devices can be cast to, and everyone else's Cast button finds nothing.
+2. **Publish the Cast application** in the [Google Cast console](https://cast.google.com/publish): `57B97574`. Its receiver application URL must be `https://tabslite.com/startcast` (it was `/cast`, which is now the page for TV browsers): the page a TV without the app shows. A TV with the app runs it under another ID (`624D42D1`), which the Cast backend makes from the Android TV settings of `57B97574`; it may show up in the console as a second application, which can be deleted (checked on 2026-12-17: casting still worked after deleting it and restarting the TV). Until then only TVs registered there as test devices can be cast to, and everyone else's Cast button finds nothing.
 3. **Turn on Android TV in the Play Console** (Test and release → Advanced settings → Form factors), and add the TV banner (`fastlane/metadata/android/en-US/images/tvBanner.png`, 1280 × 720) and the screenshots in `fastlane/metadata/android/en-US/images/tvScreenshots` to the store listing. Google reviews the app against its TV quality guidelines.
 4. **Delete expired TV sign-in codes** automatically, as the privacy policy says happens, with a TTL policy on `tvSignIns` (the command is in the backend repository's README).
 
@@ -61,7 +61,7 @@ F-Droid builds the foss edition, which runs on Android TV but has no Google Cast
 
 ## Fire TV (Amazon Appstore)
 
-The `amazon` flavor is the TV app for Fire TV, which has no Google Play or Google Cast. The phone finds it with DIAL (`DialTvs` in `:shared`), which Fire OS answers for the app from `app/src/amazon/res/xml/whisperplay.xml`, and launches it with the ID of a pairing document. The two then talk over WebRTC. Fire TVs on Vega OS don't run Android apps; they can use tabslite.com/tv/cast in their browser.
+The `amazon` flavor is the TV app for Fire TV, which has no Google Play or Google Cast. The phone finds it with DIAL (`DialTvs` in `:shared`), which Fire OS answers for the app from `app/src/amazon/res/xml/whisperplay.xml`, and launches it with the ID of a pairing document. The two then talk over WebRTC. Fire TVs on Vega OS don't run Android apps; they can use tabslite.com/cast in their browser.
 
 Once, before the first release:
 

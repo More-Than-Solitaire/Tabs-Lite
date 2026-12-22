@@ -1,5 +1,5 @@
 /**
- * The Firestore side of connecting a phone to the TV page (`/tv/cast`): one `castPairings/{code}` document per code,
+ * The Firestore side of connecting a phone to the TV page (`/cast`): one `castPairings/{code}` document per code,
  * which the TV creates, the phone writes its WebRTC offer to, and the TV answers in. It uses the full Firestore SDK
  * for its listener, so only the TV page imports this (as `livePlaylists.ts` is only imported on demand).
  */
