@@ -1,12 +1,12 @@
 // Stands in for a phone casting to the Apple TV app, to check the app's end: it opens a tab the TV can't download, sends
 // it the tab, scrolls and plays it, and stops, and fails if the TV doesn't say it did each.
-//   node scripts/fake-phone.mjs <host> <port> [--shown "<command to run while the tab is shown>"]
+//   node scripts/fake-phone.mjs <host> <port> [--shown "<command to run while the tab is shown, with $NAME for what's shown>"]
 import { execSync } from 'node:child_process';
 import net from 'node:net';
 
 const [host, port] = process.argv.slice(2);
 const flag = process.argv.indexOf('--shown');
-/** Run once the TV shows the tab, for a screenshot */
+/** Run with guitar and then piano chords beside the tab, for screenshots */
 const onShown = flag > 0 ? process.argv[flag + 1] : null;
 const COMMAND = 'com.gbros.tabslite.data.cast.CastCommand.';
 /** Not a tab on tabslite.com, so the TV has to ask the phone for it */
@@ -74,7 +74,7 @@ try {
   send('OpenTab', { tabId: TAB_ID, transpose: 2, instrument: 'guitar', tuning: 'E A D G B E' });
   await expect('it shows the tab, transposed', (s) => s.tabId === TAB_ID && s.transpose === 2);
   await expect('where the tab is scrolled', (s) => typeof s.position === 'number');
-  if (onShown) execSync(onShown, { stdio: 'inherit' });
+  if (onShown) execSync(onShown, { stdio: 'inherit', env: { ...process.env, NAME: 'cast-tab' } });
   const top = state.position;
   send('ScrollBy', { pages: 0.8 });
   await expect('it scrolled a page', (s) => s.position > top + 1);
@@ -88,6 +88,13 @@ try {
   await expect('it paused', (s) => !s.autoscroll);
   await new Promise((resolve) => setTimeout(resolve, 7000));
   if (heartbeats < 2) throw new Error(`The TV sent ${heartbeats} empty lines to say it's still there`);
+  if (onShown) {
+    // no instrument is piano
+    send('OpenTab', { tabId: TAB_ID, transpose: 2 });
+    execSync(onShown, { stdio: 'inherit', env: { ...process.env, NAME: 'cast-piano' } });
+    send('OpenTab', { tabId: TAB_ID, transpose: 2, instrument: 'guitar', tuning: 'E A D G B E' });
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
   send('Stop');
   await expect('it closed the tab', (s) => !s.tabId);
   process.exit(0);
