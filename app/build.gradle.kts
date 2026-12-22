@@ -86,8 +86,8 @@ android {
 
     buildTypes {
         debug {
-            // keep debug data separate in Sentry so it doesn't skew usage statistics (the full
-            // flavor's manifest reads it)
+            // keep debug data separate in Sentry so it doesn't skew usage statistics (app/src/firebase's
+            // manifest reads it)
             manifestPlaceholders["sentryEnvironment"] = "debug"
         }
         release {
