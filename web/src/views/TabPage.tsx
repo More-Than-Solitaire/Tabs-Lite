@@ -11,7 +11,7 @@ import { setOwnTabStatus } from '../data/create';
 import { OfflineError } from '../model/errors';
 import { canEditDirectly, isAuthor, isPrivate, isSecret } from '../model/sharing';
 import { PENDING, PRIVATE } from '../model/tab';
-import { navigate } from '../router';
+import { replacePage } from '../router';
 import {
   createTabUrl,
   dropInvite,
@@ -47,6 +47,7 @@ import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
 import { DEFAULT_FONT_SIZE, loadTabSettings, saveTabSettings, usePreferences, type Preferences, type SortBy, type TabSettings } from '../store/settings';
+import { autoscrollStep } from '../model/autoscroll';
 import { chordChoice, FIRESTORE_IDS, isStringInstrument } from '../model/chordInstruments';
 import { sendToTv } from '../data/cast';
 import { tvAutoscrollSpeed } from '../model/cast';
@@ -139,6 +140,8 @@ export function TabPage({
   const knownNames = useMemo(() => knownTabNames(tabId), [tabId]);
   const names = state.kind === 'loaded' ? state.tab : state.kind === 'loading' ? knownNames : null;
   useTitle(names && `${names.songName} by ${names.artistName}`);
+  // from before it has loaded, while the tap that opened it still lets Safari allow it
+  useWakeLock(state.kind === 'loading' || state.kind === 'loaded');
 
   switch (state.kind) {
     case 'loading':
@@ -314,7 +317,7 @@ function TabView({
     else changeFontSize(delta);
   };
 
-  useAutoscroll(scrolling, pixelsPerSecond(settings.scrollSpeed), () => setScrolling(false));
+  useAutoscroll(scrolling, pixelsPerSecond(settings.scrollSpeed), article, () => setScrolling(false));
   // Page turner and foot pedal support is a Pro feature, like in the app.
   usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', fontSize, toggleScrolling);
   // Moving through the playlist from the keyboard goes with the page turner as a Pro feature; the links are for everyone.
@@ -1009,7 +1012,7 @@ function usePlaylistOrder(playlist: Playlist | undefined, sortBy: SortBy): numbe
   return useMemo(() => (playlist && (!byName || tabs) ? displayOrder(playlist, sortBy, tabs) : null), [playlist, sortBy, byName, tabs]);
 }
 
-/** Previous/next links through the playlist the tab was opened from. */
+/** Previous/next links through the playlist the tab was opened from. They replace the page, so Back returns to the playlist. */
 function PlaylistNavigation({ playlist, playlistId, order, position }: { playlist: Playlist; playlistId: string; order: number[]; position: number }) {
   const previous = playlistEntryUrl(playlist, playlistId, order, position - 1);
   const next = playlistEntryUrl(playlist, playlistId, order, position + 1);
@@ -1017,7 +1020,7 @@ function PlaylistNavigation({ playlist, playlistId, order, position }: { playlis
   return (
     <nav class="playlist-nav" aria-label="Playlist">
       {previous ? (
-        <a class="button" href={previous} rel="prev">
+        <a class="button" href={previous} rel="prev" data-replace>
           ‹ Previous
         </a>
       ) : (
@@ -1027,7 +1030,7 @@ function PlaylistNavigation({ playlist, playlistId, order, position }: { playlis
         {name} · {position + 1} of {playlist.entries.length}
       </a>
       {next ? (
-        <a class="button" href={next} rel="next">
+        <a class="button" href={next} rel="next" data-replace>
           Next ›
         </a>
       ) : (
@@ -1115,7 +1118,7 @@ function useTabShortcuts(actions: TabShortcutActions) {
         const url = shortcut === 'nextSong' ? a.nextSong : a.previousSong;
         if (!url) return; // left to the browser (⌘← is Back in some)
         event.preventDefault();
-        navigate(url);
+        replacePage(url);
         return;
       }
       event.preventDefault();
@@ -1131,34 +1134,37 @@ function useTabShortcuts(actions: TabShortcutActions) {
 /** The longest pause between frames autoscroll makes up for, in ms: after a longer one (another browser tab) it carries on from where it was */
 const MAX_FRAME_MS = 100;
 
-/** Scrolls the window while `active`, keeping the screen awake where the browser allows it. */
-function useAutoscroll(active: boolean, speed: number, onEnd: () => void) {
+/** Scrolls the window at `speed` (CSS px per second) while `active`; the tab in `article` is drawn up to a pixel further along, to move smoothly. */
+function useAutoscroll(active: boolean, speed: number, article: RefObject<HTMLElement | null>, onEnd: () => void) {
   const speedRef = useRef(speed);
   speedRef.current = speed;
   const onEndRef = useRef(onEnd);
   onEndRef.current = onEnd;
-  useWakeLock(active);
-
   useEffect(() => {
-    if (!active) return;
+    const content = article.current?.querySelector<HTMLElement>('.tab-content');
+    if (!active || !content) return;
     let frame = 0;
     let last = performance.now();
-    let carry = 0; // sub-pixel distance not scrolled yet
+    let carry = 0;
+    // a layer of its own, so moving it doesn't redraw the text every frame
+    content.style.willChange = 'transform';
 
     const step = (now: number) => {
-      carry += (Math.min(MAX_FRAME_MS, now - last) / 1000) * speedRef.current;
+      const move = autoscrollStep(carry, Math.min(MAX_FRAME_MS, now - last), speedRef.current, window.devicePixelRatio);
       last = now;
-      const px = Math.floor(carry);
-      if (px > 0) {
-        carry -= px;
-        window.scrollBy(0, px);
-      }
+      carry = move.carry;
+      if (move.scroll > 0) window.scrollBy(0, move.scroll);
+      content.style.transform = `translateY(${-move.offset}px)`;
       const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1;
       if (atBottom) onEndRef.current();
       else frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
 
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      content.style.transform = '';
+      content.style.willChange = '';
+    };
   }, [active]);
 }

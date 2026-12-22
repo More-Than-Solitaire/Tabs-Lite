@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useAccount } from '../../account/account';
-import { PLAY_STORE_URL } from '../links';
+import { isAndroid, PLAY_STORE_URL } from '../links';
 import { Modal } from './Modal';
 
 /** Set once someone chooses Continue, so the warning shows once per visit (per browser tab). */
@@ -67,26 +67,33 @@ export function useLocalOnlyGuard() {
   return { guard, dialog };
 }
 
-/** Top of the Favorites and Playlists pages: the app is the full experience. */
+/** Top of the Favorites and Playlists pages without Pro, where they're only in this browser: how to keep them. Nothing with Pro. */
 export function LibraryBanner() {
-  const { isPlus } = useAccount();
+  const { isPlus, plusKnown } = useAccount();
+  if (isPlus || !plusKnown) return null;
   return (
     <aside class="library-banner">
-      <p>
-        {isPlus
-          ? 'Your favorites and playlists sync with your account. '
-          : 'Your favorites and playlists are saved only in this browser. '}
-        Get the Android app for the full experience.
-        {!isPlus && (
-          <>
-            {' '}
-            Or <a href="/account">get Pro</a> to sync them.
-          </>
-        )}
-      </p>
-      <a class="button primary" href={PLAY_STORE_URL}>
-        Get the app
-      </a>
+      {isAndroid() ? (
+        <>
+          <p>
+            Your favorites and playlists are saved only in this browser. Get the Android app for the full experience, or{' '}
+            <a href="/account">get Pro</a> to sync them.
+          </p>
+          <a class="button primary" href={PLAY_STORE_URL}>
+            Get the app
+          </a>
+        </>
+      ) : (
+        <>
+          <p>
+            Your favorites and playlists are saved only in this browser. Get Pro to sync them to your other devices. There's also a free{' '}
+            <a href={PLAY_STORE_URL}>Android app</a>.
+          </p>
+          <a class="button primary" href="/account">
+            Get Pro
+          </a>
+        </>
+      )}
     </aside>
   );
 }

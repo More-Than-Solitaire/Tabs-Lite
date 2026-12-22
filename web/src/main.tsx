@@ -9,7 +9,7 @@ import { startOfflineSync } from './data/offlineSync';
 import { startPrivateTabCleanup } from './data/tabs';
 import { FAVORITES_ID, getPlaylist } from './model/playlists';
 import { getLibrary } from './store/library';
-import { interceptLinks, navigate, useLocation } from './router';
+import { interceptLinks, navigate, replaceUrl, useShownLocation } from './router';
 import { isApplePlatform, searchShortcut, TYPING_SELECTOR } from './model/shortcuts';
 import { initSentry, setReportTags } from './sentry';
 import { startUsageMetrics } from './usage';
@@ -142,7 +142,7 @@ function App({ url }: { url: URL }) {
  * URL changes without navigating, since `children` is already that page.
  */
 function ReplaceUrl({ to, children }: { to: string; children: ComponentChildren }) {
-  useEffect(() => history.replaceState(null, '', to), [to]);
+  useEffect(() => replaceUrl(to), [to]);
   return <>{children}</>;
 }
 
@@ -239,6 +239,7 @@ function Header({ path }: { path: string }) {
   );
 }
 
+/** The site's other pages. The stylesheet hides it on phones, where Settings links to them. */
 function Footer() {
   const { isPlus } = useAccount();
   return (
@@ -286,7 +287,7 @@ function startSearchShortcut() {
 }
 
 function Root() {
-  const url = useLocation();
+  const url = useShownLocation();
   const main = useRef<HTMLElement>(null);
   const announcement = usePageChange(url.pathname, main);
   return (
@@ -328,6 +329,8 @@ if (TV_CAST_PATH.test(location.pathname)) {
   registerServiceWorker();
   startInstallPrompt();
   interceptLinks();
+  // iOS only shows pressed styles (:active) on pages that listen for touches
+  document.addEventListener('touchstart', () => {}, { passive: true });
   startSearchShortcut();
   startUsageMetrics();
   render(<Root />, document.getElementById('root')!);
