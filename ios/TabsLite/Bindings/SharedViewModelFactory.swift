@@ -5,8 +5,8 @@ import Shared
 import SharedStubs
 
 /// The shared Kotlin `AppContainer` for this process, made at launch with the iOS implementations of the
-/// platform interfaces (`createIosAppContainer`). The `TabsLiteFree` target has no StoreKit or Google Cast. INTEGRATION.md,
-/// section 4, says how each is implemented.
+/// platform interfaces (`createIosAppContainer`). The `TabsLiteFree` target has no StoreKit, Google Cast or
+/// WebRTC. INTEGRATION.md, section 4, says how each is implemented.
 final class SharedApp {
     static let shared = SharedApp()
 
@@ -16,6 +16,9 @@ final class SharedApp {
     private init() {
         _ = FirebaseSetup.isConfigured
         let sentry = SentrySetup.isEnabled
+        let firestore = FirebaseFirestoreBridge()
+        let functions = FirebaseFunctionsBridge()
+        let auth = BridgedAccountAuth(bridge: FirebaseAuthBridge())
         #if FREE
         // no Pro, so nothing to buy or cast with
         let edition = Shared.Edition.free
@@ -25,11 +28,13 @@ final class SharedApp {
         GoogleCastSetup.start()
         let edition = Shared.Edition.full
         let purchases: (any Shared.ProPurchases)? = BridgedProPurchases(bridge: StoreKitService())
-        let castTransport: (any Shared.CastTransport)? = BridgedCastTransport(bridge: GoogleCastBridge())
+        let castTransport: (any Shared.CastTransport)? = IosCastTransportKt.createIosCastTransport(
+            googleCast: GoogleCastBridge(),
+            peers: WebRtcPeerConnections(),
+            firestore: firestore,
+            signedInUid: { auth.currentUser.value?.uid }
+        )
         #endif
-        let firestore = FirebaseFirestoreBridge()
-        let functions = FirebaseFunctionsBridge()
-        let auth = BridgedAccountAuth(bridge: FirebaseAuthBridge())
         let backend = BridgedTabsBackend(firestore: firestore, functions: functions, signedInUid: { auth.currentUser.value?.uid })
         container = IosAppContainerKt.createIosAppContainer(
             edition: edition,
@@ -115,4 +120,5 @@ final class SharedViewModelFactory: ViewModelFactory {
     }
     func tabSharing(tabId: String) -> any TabSharingViewModeling { TabSharingAdapter(kotlin.tabSharing(tabId: tabId)) }
     func castBar() -> any CastBarViewModeling { CastBarAdapter(kotlin.castBar()) }
+    func castPicker() -> any CastPickerViewModeling { CastPickerAdapter(kotlin.castPicker()) }
 }

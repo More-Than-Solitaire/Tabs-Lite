@@ -9,6 +9,10 @@ import XCTest
 private final class TestCastBridge: NSObject, Shared.CastBridge {
     private(set) var listener: (any Shared.CastBridgeListener)?
     func start(listener: any Shared.CastBridgeListener) { self.listener = listener }
+    private(set) var discovering = false
+    private(set) var connectingTo: String?
+    func discover(on: Bool) { discovering = on }
+    func connect(deviceId: String) { connectingTo = deviceId }
     func send(message: String) {}
     func disconnect(stopTvApp: Bool) {}
 }
@@ -31,6 +35,11 @@ final class GoogleCastTests: XCTestCase {
             // and that's a method of the SDK's listener
             let method = protocol_getMethodDescription(GCKSessionManagerListener.self, selector, false, true)
             XCTAssertNotNil(method.name, name)
+        }
+        for name in ["didUpdateDeviceList", "didHaveDiscoveredDeviceWhenStartingDiscovery"] {
+            let selector = NSSelectorFromString(name)
+            XCTAssertTrue(bridge.responds(to: selector), name)
+            XCTAssertNotNil(protocol_getMethodDescription(GCKDiscoveryManagerListener.self, selector, false, true).name, name)
         }
     }
 
@@ -98,6 +107,37 @@ final class GoogleCastTests: XCTestCase {
         await Task.yield()
         XCTAssertTrue(bar.state.isVisible)
         XCTAssertEqual(bar.state.tvName, "Den")
+    }
+
+    /// The picker over the Kotlin ViewModel lists the SDK's TVs and connects to the one picked
+    @MainActor
+    func testThePickerListsAndConnectsToTvs() async throws {
+        let bridge = TestCastBridge()
+        let cast = Shared.CastRepository(transport: BridgedCastTransport(bridge: bridge), scope: Shared.GlobalScope.shared, seekIntervalMs: 100, newSessionId: { "test-session" })
+        let picker = CastPickerAdapter(Shared.CastPickerViewModel(cast: cast))
+        picker.opened()
+        XCTAssertTrue(bridge.discovering)
+        XCTAssertFalse(picker.state.connectsWithCode)
+
+        let listener = try XCTUnwrap(bridge.listener)
+        listener.onDevices(devices: [Shared.CastDevice(id: "den", name: "Den", kind: .googleCast)])
+        try await waitUntil { picker.state.devices == [.init(id: "den", name: "Den")] }
+        picker.connect(deviceId: "den")
+        try await waitUntil { picker.state.session == .connecting(tvName: "Den") && bridge.connectingTo == "den" }
+        listener.onConnected(tvName: "Den")
+        try await waitUntil { picker.state.session == .connected(tvName: "Den") }
+
+        picker.onCodeChanged(code: "abc 234")
+        try await waitUntil { picker.state.codeComplete }
+        picker.closed()
+        XCTAssertFalse(bridge.discovering)
+    }
+
+    /// Waits up to 10 seconds for `condition`, which the Kotlin flows make true
+    @MainActor
+    private func waitUntil(line: UInt = #line, _ condition: () -> Bool) async throws {
+        for _ in 0..<200 where !condition() { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(condition(), line: line)
     }
 
     func testTheRemoteNamesTheSongOnTheTv() {
