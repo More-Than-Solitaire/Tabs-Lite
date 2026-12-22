@@ -11,6 +11,14 @@ PORT=52917
 SCRIPTS="$(cd "$(dirname "$0")/../../scripts" && pwd)"
 mkdir -p "$OUT"
 
+# the app's own log, also when a check fails
+save_log() {
+  xcrun simctl spawn "$DEVICE" log show --last 5m --style compact --predicate 'process == "TabsLiteTV" AND eventMessage CONTAINS "tabslite."' > "$OUT/app.log" 2>&1 || true
+  echo "The app's log:"
+  cut -c1-600 "$OUT/app.log" | tail -n 60
+}
+trap save_log EXIT
+
 xcrun simctl install "$DEVICE" "$APP"
 xcrun simctl launch "$DEVICE" "$BUNDLE" -castPort "$PORT"
 sleep 12
@@ -34,3 +42,9 @@ xcrun simctl launch "$DEVICE" "$BUNDLE"
 sleep 3
 nc -z -w 2 127.0.0.1 "$PORT" || { echo "::error::The app doesn't take connections after coming back"; exit 1; }
 echo "Casting works"
+
+# a public tab the TV downloads itself, with its chord shapes
+xcrun simctl terminate "$DEVICE" "$BUNDLE"
+xcrun simctl launch "$DEVICE" "$BUNDLE" -tab 7567-4169
+sleep 12
+xcrun simctl io "$DEVICE" screenshot "$OUT/live-tab.png"
