@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL } from '../src/model/chordSimplify';
-import { parsePreferences, parseTabSettings, type Preferences } from '../src/store/settings';
+import { parsePreferences, parseTabSettings, THEME_COLORS, type Preferences } from '../src/store/settings';
 
 const defaults = parsePreferences(undefined);
 
@@ -53,5 +54,17 @@ describe('parseTabSettings', () => {
     expect(parseTabSettings(undefined)).toEqual({ transpose: 0, scrollSpeed: 5 });
     expect(parseTabSettings({ transpose: -2, fontSize: 18, scrollSpeed: 7 })).toEqual({ transpose: -2, fontSize: 18, scrollSpeed: 7 });
     expect(parseTabSettings({ transpose: '3', fontSize: null })).toEqual({ transpose: 0, scrollSpeed: 5 });
+  });
+});
+
+describe('THEME_COLORS', () => {
+  const file = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+  it("matches the page background in style.css, and index.html's status bar colors", () => {
+    const css = file('../src/style.css');
+    expect(css.match(/^:root \{\s+--bg: (#\w+)/m)?.[1]).toBe(THEME_COLORS.light);
+    expect(css.match(/^:root\[data-theme='dark'\] \{\s+--bg: (#\w+)/m)?.[1]).toBe(THEME_COLORS.dark);
+    const html = file('../index.html');
+    for (const [theme, color] of Object.entries(THEME_COLORS)) expect(html).toContain(`media="(prefers-color-scheme: ${theme})" content="${color}"`);
   });
 });
