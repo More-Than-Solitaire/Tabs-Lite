@@ -1,23 +1,111 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type StateUpdater } from 'preact/hooks';
+import { EntryStore } from './model/entryStore';
 
-/** Client-side navigation with the History API; Hosting rewrites every path to index.html. */
+/**
+ * Client-side navigation with the History API; Hosting rewrites every path to index.html.
+ *
+ * Every history entry carries an ID, which its scroll position and loaded data are kept under. What opens over a page
+ * (`useBackToClose`) has an entry of its own above the page's, with the same ID and URL, for Back to close it.
+ */
+interface EntryState {
+  id: string;
+  /** How many overlays are open in this entry; 0 for the page itself */
+  overlays: number;
+}
+
+/** How many pages back keep their data and scroll position */
+const KEPT_ENTRIES = 30;
+/** Where the scroll positions are kept for a reload, or for a phone closing the page in the background */
+const SCROLLS_KEY = 'tabslite:scroll';
+/** How long to wait for a page to load enough to scroll back to where it was, in ms */
+const RESTORE_SCROLL_MS = 4_000;
+/** How long to wait for the browser to go back before carrying on without it, in ms */
+const TRAVERSE_TIMEOUT_MS = 1_000;
+
+const store = new EntryStore(KEPT_ENTRIES);
+let entryCount = 0;
+// entries outlive a reload, so the IDs have to differ between page loads
+const newId = () => `${Date.now().toString(36)}-${(entryCount++).toString(36)}`;
+
+/** The state the router gave the current history entry, or null for one it didn't make (a `#hash` typed in the address bar) */
+function readState(): EntryState | null {
+  const state = history.state as Partial<EntryState> | null;
+  return typeof state?.id === 'string' && typeof state.overlays === 'number' ? { id: state.id, overlays: state.overlays } : null;
+}
+
+/** The entry the user is on. `href` is the URL to go back to when they decline to leave it with Back. */
+let current = { ...(readState() ?? { id: newId(), overlays: 0 }), href: location.href };
+/** The entry whose page is on screen, which is behind `current` until the page has rendered */
+let shownId = current.id;
+/** Whether the current page was reached with Back or Forward */
+let traversed = false;
+
+// The router scrolls itself: browsers do it before a page has its content, or not at all.
+history.scrollRestoration = 'manual';
+history.replaceState({ id: current.id, overlays: current.overlays }, '', location.href);
+try {
+  store.restoreScrolls(sessionStorage.getItem(SCROLLS_KEY));
+} catch {
+  // storage is blocked: a reload opens at the top
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'hidden') return;
+  keepEntry();
+  try {
+    sessionStorage.setItem(SCROLLS_KEY, store.scrollsJson());
+  } catch {
+    // storage is blocked or full
+  }
+});
+
+/**
+ * Goes to `url` in the app. `replace` takes the current page's place in the history, so Back skips it; when only the
+ * page's parameters change, that also keeps its scroll position.
+ */
 export function navigate(url: string, replace = false) {
-  if (!guardAllows(() => go(url, replace))) return;
-  go(url, replace);
+  const samePage = replace && new URL(url, location.href).pathname === location.pathname;
+  const leave = samePage
+    ? () => {
+        replaceUrl(url);
+        window.dispatchEvent(new Event('locationchange'));
+      }
+    : () => atPage(() => go(url, replace));
+  if (guardAllows(leave)) leave();
+}
+
+/** Goes to `url` in place of the current page, opening it at the top even if it's the same page. */
+export function replacePage(url: string) {
+  const leave = () => atPage(() => go(url, true));
+  if (guardAllows(leave)) leave();
+}
+
+/** Goes back to the page before this one, asking the navigation guard first. */
+export function goBack() {
+  atPage(() => history.back());
+}
+
+/** Changes the current page's URL without navigating. */
+export function replaceUrl(url: string) {
+  // under an open overlay, the page's own entry gets it once Back reaches it (see `popstate`)
+  history.replaceState({ id: current.id, overlays: current.overlays }, '', url);
+  current.href = location.href;
 }
 
 function go(url: string, replace: boolean) {
-  if (replace) history.replaceState(null, '', url);
-  else history.pushState(null, '', url);
+  keepEntry();
+  const state: EntryState = { id: newId(), overlays: 0 };
+  if (replace) history.replaceState(state, '', url);
+  else history.pushState(state, '', url);
+  current = { ...state, href: location.href };
+  traversed = false;
   window.dispatchEvent(new Event('locationchange'));
-  if (!replace) window.scrollTo(0, 0);
+  stopRestoring();
+  window.scrollTo(0, 0);
 }
 
 let guard: ((leave: () => void) => boolean) | null = null;
 /** Set while leaving after the guard first declined, so going Back again isn't questioned */
 let leavingPast = false;
-/** The URL of the page the user is on, to go back to when they decline to leave it with Back */
-let settledHref = location.href;
 
 /** Whether the page may be left now: true unless a guard is set and the user declines */
 function guardAllows(leave: () => void): boolean {
@@ -37,22 +125,199 @@ export function guardNavigation(confirmLeave: (leave: () => void) => boolean): (
   };
 }
 
+/** Closes something open over the page */
+type Overlay = { close: () => void };
+/** What's open over the page, the topmost last */
+const overlays: Overlay[] = [];
+/** While the router itself is going back through the history: what to do once it has. Null otherwise. */
+let afterTraverse: (() => void)[] | null = null;
+
+/** Goes back `steps` entries of the current page, then runs what's in `afterTraverse`. */
+function traverseBack(steps: number, then: (() => void)[]) {
+  const waiting = then;
+  afterTraverse = waiting;
+  history.go(-steps);
+  // a browser that ignores it mustn't leave links dead
+  setTimeout(() => afterTraverse === waiting && finishTraverse(), TRAVERSE_TIMEOUT_MS);
+}
+
+function finishTraverse() {
+  const waiting = afterTraverse ?? [];
+  afterTraverse = null;
+  waiting.forEach((action) => action());
+  matchOverlays();
+}
+
+/** Runs `action` with the history at the page's own entry, first leaving the entries of anything open over it. */
+function atPage(action: () => void) {
+  overlays.length = 0;
+  if (afterTraverse) afterTraverse.push(() => atPage(action));
+  else if (current.overlays > 0) {
+    const steps = current.overlays;
+    traverseBack(steps, [
+      () => {
+        current.overlays = 0;
+        action();
+      },
+    ]);
+  } else action();
+}
+
+/** Makes the history have an entry for each open overlay, and none for closed ones. */
+function matchOverlays() {
+  if (afterTraverse) return;
+  if (overlays.length < current.overlays) {
+    traverseBack(current.overlays - overlays.length, []);
+    return;
+  }
+  while (current.overlays < overlays.length) {
+    current.overlays++;
+    history.pushState({ id: current.id, overlays: current.overlays }, '', location.href);
+  }
+}
+
+/**
+ * While `open`, Back calls `close` instead of leaving the page. For what covers the page, such as a dialog or a menu;
+ * closing it any other way leaves no history entry behind.
+ */
+export function useBackToClose(open: boolean, close: () => void) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  // a layout effect, so one dialog closing as another opens is seen as one change
+  useLayoutEffect(() => {
+    if (!open) return;
+    const overlay: Overlay = { close: () => closeRef.current() };
+    overlays.push(overlay);
+    queueMicrotask(matchOverlays);
+    return () => {
+      const index = overlays.indexOf(overlay);
+      if (index < 0) return; // closed by Back, or the page was left
+      overlays.splice(index, 1);
+      queueMicrotask(matchOverlays);
+    };
+  }, [open]);
+}
+
 // Registered before any useLocation listener, so a declined Back is undone before pages see it.
-window.addEventListener('popstate', () => {
-  if (location.href === settledHref) return;
+window.addEventListener('popstate', (event) => {
+  const state = readState();
+  if (state?.id === current.id) {
+    // between the page and what's open over it: the page itself hasn't changed
+    event.stopImmediatePropagation();
+    current.overlays = state.overlays;
+    if (location.href !== current.href) history.replaceState(state, '', current.href);
+    if (afterTraverse) finishTraverse();
+    else if (state.overlays > overlays.length) matchOverlays(); // Forward to something that was closed
+    else for (const overlay of overlays.splice(state.overlays).reverse()) overlay.close();
+    return;
+  }
+  afterTraverse = null;
   const allowed =
     leavingPast ||
-    guardAllows(() => {
-      leavingPast = true;
-      history.back();
-    });
+    guardAllows(() =>
+      atPage(() => {
+        leavingPast = true;
+        history.back();
+      }),
+    );
   leavingPast = false;
-  if (allowed) settledHref = location.href;
-  else history.pushState(null, '', settledHref);
+  if (!allowed) {
+    current.overlays = 0;
+    history.pushState({ id: current.id, overlays: 0 }, '', current.href);
+    queueMicrotask(matchOverlays);
+    return;
+  }
+  keepEntry();
+  overlays.length = 0;
+  current = { ...(state ?? { id: newId(), overlays: 0 }), href: location.href };
+  if (!state) {
+    // a #hash typed in the address bar, which the browser scrolls to
+    history.replaceState({ id: current.id, overlays: 0 }, '', location.href);
+    shownId = current.id;
+    return;
+  }
+  traversed = true;
+  restoreScroll(store.scrollOf(current.id) ?? 0);
+  matchOverlays(); // reached the entry of something that was open over the page when it was left
 });
-window.addEventListener('locationchange', () => {
-  settledHref = location.href;
-});
+
+/** Whether the current page was reached with Back or Forward, rather than a link. */
+export const cameBack = () => traversed;
+
+/** Saves what components keep with the entry on screen (`useEntryState`) */
+const keepers = new Set<(id: string) => void>();
+
+/** Remembers the page on screen, before leaving it. */
+function keepEntry() {
+  // going back twice at once leaves an entry whose page was never shown
+  if (shownId !== current.id) return;
+  store.setScroll(current.id, restoring ?? window.scrollY);
+  keepers.forEach((keep) => keep(current.id));
+}
+
+/**
+ * `useState` whose value is kept with the history entry, so coming back to the page shows it at once. Opening the page
+ * anew starts from `initial`. `key` tells the page's values apart and mustn't change while the component is mounted.
+ */
+export function useEntryState<T>(key: string, initial: T | (() => T)): [T, Dispatch<StateUpdater<T>>] {
+  const [value, setValue] = useState<T>(() => {
+    const kept = store.dataOf(current.id, key) as T | undefined;
+    if (kept !== undefined) return kept;
+    return typeof initial === 'function' ? (initial as () => T)() : initial;
+  });
+  const latest = useRef(value);
+  latest.current = value;
+  useLayoutEffect(() => {
+    const keep = (id: string) => store.setData(id, key, latest.current);
+    keepers.add(keep);
+    return () => void keepers.delete(keep);
+  }, [key]);
+  return [value, setValue];
+}
+
+/** Where the page is being scrolled back to, in CSS px, until it has loaded enough to get there; null otherwise */
+let restoring: number | null = null;
+let restoreUntil = 0;
+let restoreFrame = 0;
+
+function restoreScroll(y: number) {
+  stopRestoring();
+  restoring = y;
+  restoreUntil = performance.now() + RESTORE_SCROLL_MS;
+}
+
+function stopRestoring() {
+  restoring = null;
+  cancelAnimationFrame(restoreFrame);
+}
+
+function stepRestore() {
+  if (restoring === null) return;
+  window.scrollTo({ top: restoring, behavior: 'instant' });
+  if (Math.abs(window.scrollY - restoring) <= 1 || performance.now() > restoreUntil) stopRestoring();
+  else restoreFrame = requestAnimationFrame(stepRestore);
+}
+
+// scrolling or tapping while the page still loads says where they want to be
+for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.addEventListener(type, stopRestoring, { passive: true });
+
+/** Called by the app once the page for the current URL has rendered: scrolls it back to where it was. */
+function pageShown() {
+  shownId = current.id;
+  cancelAnimationFrame(restoreFrame);
+  stepRestore();
+}
+
+/** Re-renders when the URL changes. For the app's root, which this scrolls to where the page was left on Back. */
+export function useShownLocation(): URL {
+  const url = useLocation();
+  useLayoutEffect(pageShown, [url]);
+  return url;
+}
+
+// after a reload
+if (!location.hash) restoreScroll(store.scrollOf(current.id) ?? 0);
+matchOverlays();
 
 /** Re-renders when the URL changes. */
 export function useLocation(): URL {
@@ -76,7 +341,7 @@ export function scrollToAnchor(hash: string) {
   (document.getElementById(name) ?? document.getElementsByName(name)[0])?.scrollIntoView();
 }
 
-/** Turns plain clicks on same-origin links into in-app navigation. */
+/** Turns plain clicks on same-origin links into in-app navigation; one with `data-replace` replaces the current page. */
 export function interceptLinks() {
   document.addEventListener('click', (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -85,10 +350,17 @@ export function interceptLinks() {
     event.preventDefault();
     // in-page anchors scroll without re-rendering or jumping to the top
     if (link.hash && link.pathname === location.pathname && link.search === location.search) {
-      history.pushState(null, '', link.hash);
-      scrollToAnchor(link.hash);
+      const { hash } = link;
+      atPage(() => {
+        keepEntry();
+        current = { id: newId(), overlays: 0, href: link.href };
+        shownId = current.id;
+        history.pushState({ id: current.id, overlays: 0 }, '', hash);
+        scrollToAnchor(hash);
+      });
       return;
     }
-    if (link.href !== location.href) navigate(link.pathname + link.search + link.hash);
+    if (link.href === location.href) return;
+    (link.dataset.replace === undefined ? navigate : replacePage)(link.pathname + link.search + link.hash);
   });
 }

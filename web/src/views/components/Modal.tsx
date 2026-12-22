@@ -1,7 +1,8 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
+import { useBackToClose } from '../../router';
 
-/** A modal `<dialog>` that closes on Escape, the ✕ button or a backdrop click. `class` is for a dialog styled differently. */
+/** A modal `<dialog>` that closes on Escape, Back, the ✕ button or a backdrop click. `class` is for a dialog styled differently. */
 export function Modal({
   title,
   titleAction,
@@ -20,6 +21,8 @@ export function Modal({
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
+  // Chrome on Android closes dialogs on Back by itself; one that's closed already ignores close()
+  useBackToClose(true, () => dialog.current?.close());
   return (
     <dialog
       ref={dialog}

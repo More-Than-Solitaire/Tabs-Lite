@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { fetchSuggestions } from '../../data/search';
 import { highlightMatch } from '../../model/search';
 import type { SearchKind } from '../../model/songSearch';
-import { navigate } from '../../router';
+import { navigate, useBackToClose } from '../../router';
 import { countMetric } from '../../sentry';
 import { clearRecentSearches, forgetSearch, getRecentSearches, rememberSearch } from '../../store/recentSearches';
 import { searchUrl } from '../routes';
@@ -15,6 +15,9 @@ const FILL_ICON = 'M5 15h2V8.41L18.59 20 20 18.59 8.41 7H15V5H5z';
 const BACK_ICON = 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z';
 const REMOVE_ICON =
   'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z';
+
+/** Where an open search covers the whole screen, as in style.css */
+const FULL_SCREEN = '(max-width: 40rem)';
 
 function Icon({ path, class: className }: { path: string; class?: string }) {
   return (
@@ -87,6 +90,15 @@ export function SearchBox({
     setActive(-1);
   };
 
+  /** Closes the list and undoes the edit, so the field matches the page again */
+  const cancel = () => {
+    setText(initial);
+    setTyped(initial);
+    close();
+    input.current?.blur();
+  };
+  useBackToClose(open && matchMedia(FULL_SCREEN).matches, cancel);
+
   const type = (value: string) => {
     setText(value);
     setTyped(value);
@@ -146,13 +158,7 @@ export function SearchBox({
         class="search-back icon-button"
         aria-label="Close search"
         title="Close search"
-        onClick={() => {
-          // cancel the edit, so the field matches the page again
-          setText(initial);
-          setTyped(initial);
-          close();
-          input.current?.blur();
-        }}
+        onClick={cancel}
       >
         <Icon path={BACK_ICON} />
       </button>

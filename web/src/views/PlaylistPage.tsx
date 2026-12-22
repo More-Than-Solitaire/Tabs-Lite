@@ -3,7 +3,7 @@ import { typeOf } from '../model/versions';
 import { reportError } from '../sentry';
 import { fetchTabs, type Tab } from '../data/tabs';
 import { deletePlaylist, displayOrder, FAVORITES_ID, getPlaylist, moveEntry, removeEntry, updatePlaylist, type PlaylistEntry } from '../model/playlists';
-import { navigate } from '../router';
+import { navigate, useEntryState } from '../router';
 import { updateLibrary, useLibrary } from '../store/library';
 import { usePreferences, type SortBy } from '../store/settings';
 import { occurrenceKeys } from '../model/reorder';
@@ -20,7 +20,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const library = useLibrary();
   const playlist = getPlaylist(library, playlistId);
   const isFavorites = playlistId === FAVORITES_ID;
-  const [tabs, setTabs] = useState<Map<string, Tab> | null>(null);
+  const [tabs, setTabs] = useEntryState<Map<string, Tab> | null>('tabs', null);
   const [error, setError] = useState(false);
   const [editing, setEditing] = useState(false);
   const [{ favoritesSort: sortBy }, updatePreferences] = usePreferences();
