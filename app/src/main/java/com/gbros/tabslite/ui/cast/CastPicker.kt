@@ -69,7 +69,7 @@ import com.gbros.tabslite.data.cast.CastUiState
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /** Where a TV without Google Cast opens the page that shows its code */
-private const val TV_PAGE = "tabslite.com/tv/cast"
+private const val TV_PAGE = "tabslite.com/cast"
 
 /** Screens shorter than this (a phone on its side), in dp, show the TVs and the code side by side */
 private const val SIDE_BY_SIDE_BELOW_HEIGHT_DP = 480

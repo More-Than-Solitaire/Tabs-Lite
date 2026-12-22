@@ -41,7 +41,7 @@ enum class CastDeviceKind {
     /** A Google Cast device (Android TV, Google TV, Chromecast) */
     GOOGLE_CAST,
 
-    /** A TV's web browser showing tabslite.com/tv/cast, reached with its code over WebRTC; never listed as a device */
+    /** A TV's web browser showing tabslite.com/cast, reached with its code over WebRTC; never listed as a device */
     TV_BROWSER,
 
     /** A Fire TV with the Tabs Lite app, found and launched with DIAL and talked to over WebRTC */

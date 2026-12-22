@@ -111,7 +111,7 @@ export function decodeTvMessage(text: string): TvMessage | null {
       return { type: 'State', state: readState(m) };
     case TV_MESSAGE + 'NeedsContent':
       return typeof m.tabId === 'string' ? { type: 'NeedsContent', tabId: m.tabId } : null;
-    // the receiver page writes this name by hand (`web/public/cast.html`)
+    // the receiver page writes this name by hand (`web/public/install.html`)
     case 'NotInstalled':
       return { type: 'NotInstalled' };
     default:

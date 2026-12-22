@@ -1,5 +1,5 @@
 /**
- * How the TV page (`/tv/cast`) shows a tab the way the Android TV app does: its units, text sizes and autoscroll
+ * How the TV page (`/cast`) shows a tab the way the Android TV app does: its units, text sizes and autoscroll
  * speeds, ported from the app's `AutoscrollSpeed.kt` and `TabViewModel.kt` (keep them in step).
  */
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, QUALITIES, type ChordCustomization, type ChordQuality } from './chordSimplify';

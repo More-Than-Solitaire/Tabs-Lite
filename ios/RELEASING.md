@@ -48,7 +48,7 @@ For the free edition, skip the items below about In-App Purchase, the subscripti
   iOS Firestore calls (INTEGRATION.md, section 7) to `CLIENT_OPERATIONS` in tabslite-backend.
 - [x] **Sentry.** Done: project `ios` in org `more-than-solitaire`; its DSN is `SENTRY_DSN` in `project.yml` (CI builds
   with it empty, so Sentry is off there).
-- [ ] **Casting.** Try it on a real iPhone with a Google Cast TV and with a TV browser showing tabslite.com/tv/cast:
+- [ ] **Casting.** Try it on a real iPhone with a Google Cast TV and with a TV browser showing tabslite.com/cast:
   the simulator tests connect over WebRTC only inside the app. Upload a full-edition build early too: the WebRTC
   library contains camera code the app never uses, for which App Store Connect may ask for an
   `NSCameraUsageDescription`.

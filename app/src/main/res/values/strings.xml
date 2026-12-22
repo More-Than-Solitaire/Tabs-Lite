@@ -416,7 +416,7 @@
     <string name="cast_picker_casting_to" translation_description="Title of the cast dialog while the phone is showing tabs on a TV. %1$s is the TV\'s name">Casting to %1$s</string>
     <string name="cast_picker_searching" translation_description="Shown in the cast dialog while it looks for Google Cast TVs on the Wi-Fi network">Looking for TVs on your Wi-Fi…</string>
     <string name="cast_picker_code_heading" translation_description="Heading in the cast dialog of the part for TVs without Google Cast (Fire TV, Samsung, LG), which open a web page in their browser and show a code">TV without Google Cast?</string>
-    <string name="cast_picker_code_instructions" translation_description="Instructions in the cast dialog for TVs without Google Cast. %1$s is the web address to open on the TV (tabslite.com/tv/cast)">Open %1$s in the TV\'s web browser, then type the code it shows.</string>
+    <string name="cast_picker_code_instructions" translation_description="Instructions in the cast dialog for TVs without Google Cast. %1$s is the web address to open on the TV (tabslite.com/cast)">Open %1$s in the TV\'s web browser, then type the code it shows.</string>
     <string name="cast_picker_code_label" translation_description="Label of the text field in the cast dialog where the user types the code a TV\'s web page shows">Code on the TV</string>
     <string name="cast_picker_connect" translation_description="Button in the cast dialog that connects to the TV showing the code typed">Connect</string>
     <string name="cast_picker_stop" translation_description="Button in the cast dialog that stops showing tabs on the TV">Stop casting</string>

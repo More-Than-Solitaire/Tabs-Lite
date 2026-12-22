@@ -1693,7 +1693,7 @@
       }
     },
     "cast_picker_code_instructions": {
-      "comment": "Instructions in the cast dialog for TVs without Google Cast. %1$@ is the web address to open on the TV (tabslite.com/tv/cast)",
+      "comment": "Instructions in the cast dialog for TVs without Google Cast. %1$@ is the web address to open on the TV (tabslite.com/cast)",
       "extractionState": "manual",
       "localizations": {
         "en": {

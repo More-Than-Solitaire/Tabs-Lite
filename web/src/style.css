@@ -3564,7 +3564,7 @@ article:not([data-tablet]) .chord-rail .piano {
   letter-spacing: 0.1em;
 }
 
-/* The TV cast page (/tv/cast), seen from across a room: big text, no site around it, and nothing that moves on its own */
+/* The TV cast page (/cast), seen from across a room: big text, no site around it, and nothing that moves on its own */
 
 .tv-cast {
   min-height: 100vh;
