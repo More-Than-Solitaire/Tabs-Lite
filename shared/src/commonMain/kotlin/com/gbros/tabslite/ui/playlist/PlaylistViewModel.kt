@@ -78,6 +78,8 @@ data class PlaylistUiState(
     val people: List<SharingRules.Access>? = null,
     /** Whether [people] is being loaded */
     val isLoadingPeople: Boolean = false,
+    /** Why [people] couldn't be loaded, or null; [PlaylistViewModel.loadPeople] tries again */
+    val peopleError: Message? = null,
     /** The uids of the people being removed */
     val removingMembers: Set<String> = emptySet(),
     /** Asking before removing someone, or null */
@@ -125,6 +127,8 @@ class PlaylistViewModel(
         val people: List<SharingRules.Access>? = null,
         /** Whether [people] is being loaded */
         val isLoadingPeople: Boolean = false,
+        /** Why [people] couldn't be loaded, or null */
+        val peopleError: Message? = null,
         /** The uids of the people being removed */
         val removingMembers: Set<String> = emptySet(),
         /** Asking before removing someone, or null */
@@ -165,6 +169,7 @@ class PlaylistViewModel(
             linkToSend = share.linkToSend,
             people = share.people,
             isLoadingPeople = share.isLoadingPeople,
+            peopleError = share.peopleError,
             removingMembers = share.removingMembers,
             confirmingRemoval = share.confirmingRemoval?.copy(canMakeNewLink = isPlus),
         )
@@ -228,6 +233,7 @@ class PlaylistViewModel(
     fun invite() {
         if (shareProgress.value.isCreatingInvite) return
         shareProgress.update { it.copy(isCreatingInvite = true) }
+        userMessage.value = null  // the share dialog shows the last try's error until now
         viewModelScope.launch {
             try {
                 val link = playlists.invite(playlistId)
@@ -245,7 +251,7 @@ class PlaylistViewModel(
     /** Loads who the playlist is shared with into [PlaylistUiState.people] */
     fun loadPeople() {
         if (shareProgress.value.isLoadingPeople) return
-        shareProgress.update { it.copy(isLoadingPeople = true) }
+        shareProgress.update { it.copy(isLoadingPeople = true, peopleError = null) }
         viewModelScope.launch {
             try {
                 val people = playlists.peopleWithAccess(playlistId)
@@ -254,8 +260,7 @@ class PlaylistViewModel(
                 throw ex
             } catch (ex: Exception) {
                 val message = sharingFailureMessage(ex, TAG, "Couldn't load who has access to playlist $playlistId", "access.list", Message.PeopleLoadFailed)
-                shareProgress.update { it.copy(isLoadingPeople = false) }
-                userMessage.value = UserMessage(message, isError = true)
+                shareProgress.update { it.copy(isLoadingPeople = false, peopleError = message) }
             }
         }
     }

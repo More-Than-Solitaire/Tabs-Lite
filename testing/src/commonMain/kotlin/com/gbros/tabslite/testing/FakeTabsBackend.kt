@@ -27,6 +27,8 @@ import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.data.sync.SharingRules
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 
 /**
  * An in-memory stand-in for the internet: the songs, tabs and chord fingerings that "exist online".
@@ -50,6 +52,9 @@ class FakeTabsBackend : TabsBackend {
         /** The server does what it's asked, but its answer never arrives */
         AnswerLost,
 
+        /** Requests wait, as Firestore's writes do offline, and are answered once [failure] is changed */
+        Late,
+
         /** The server says the requested content doesn't exist */
         NotFound,
 
@@ -63,8 +68,14 @@ class FakeTabsBackend : TabsBackend {
     /**
      * How requests fail, or null for a working network
      */
-    @Volatile
-    var failure: Failure? = null
+    var failure: Failure?
+        get() = failures.value
+        set(value) {
+            failures.value = value
+        }
+
+    /** What [failure] is, for requests waiting for it to change */
+    private val failures = MutableStateFlow<Failure?>(null)
 
     private val tabs = linkedMapOf<String, Tab>()
     private val takenDown = mutableSetOf<String>()  // tab IDs search lists but Firestore doesn't have
@@ -204,6 +215,12 @@ class FakeTabsBackend : TabsBackend {
      */
     @Synchronized
     fun tab(tabId: String): Tab? = tabs[tabId]
+
+    /** A moderator sets the status of the tab with [tabId], such as `approved` or `rejected` */
+    @Synchronized
+    fun review(tabId: String, status: String) {
+        tabs[tabId] = tabs.getValue(tabId).copy(status = status)
+    }
 
     /**
      * The tab's content changes on the server, as when someone's suggested fix is approved
@@ -703,6 +720,10 @@ class FakeTabsBackend : TabsBackend {
             }
             Failure.Offline -> throw TabsBackend.NoInternetException("Fake network is offline")
             Failure.Timeout -> awaitCancellation()
+            Failure.Late -> {
+                failures.first { it != Failure.Late }
+                return respond(answer)
+            }
             Failure.NotFound -> throw NotFoundException("Fake server: not found")
             Failure.UnavailableForLegalReasons -> throw TabsBackend.UnavailableForLegalReasonsException("Fake server: 451")
             Failure.Unexpected -> throw IllegalStateException("Fake server: unexpected error")

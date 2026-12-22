@@ -1,6 +1,6 @@
 import { FeatureList } from './components/FeatureList';
 import { useTitle } from './components/useTitle';
-import { PLAY_STORE_URL, SOURCE_CODE_URL, SUPPORT_EMAIL } from './links';
+import { isAndroid, PLAY_STORE_URL, SOURCE_CODE_URL, SUPPORT_EMAIL } from './links';
 
 /** What Tabs Lite does, who runs it, and where to get the app (`/about`). */
 export function AboutPage() {
@@ -40,16 +40,18 @@ export function AboutPage() {
         </p>
       </section>
 
-      <section class="get-app">
-        <img src="/icon.png" alt="" width="48" height="48" />
-        <div>
-          <h2>Take it offline</h2>
-          <p>The Android app keeps your favorites and playlists on your phone, so they work without a connection.</p>
-        </div>
-        <a class="button primary" href={PLAY_STORE_URL}>
-          Get it on Google Play
-        </a>
-      </section>
+      {isAndroid() && (
+        <section class="get-app">
+          <img src="/icon.png" alt="" width="48" height="48" />
+          <div>
+            <h2>Take it offline</h2>
+            <p>The Android app keeps your favorites and playlists on your phone, so they work without a connection.</p>
+          </div>
+          <a class="button primary" href={PLAY_STORE_URL}>
+            Get it on Google Play
+          </a>
+        </section>
+      )}
     </div>
   );
 }

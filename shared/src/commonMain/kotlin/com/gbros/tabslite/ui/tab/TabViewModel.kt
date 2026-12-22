@@ -64,6 +64,7 @@ import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.utilities.TAG
+import com.gbros.tabslite.data.sync.WriteQueuedException
 import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -2093,10 +2094,13 @@ class TabViewModel(
         screen.update { it.copy(changingStatus = true) }
         viewModelScope.launch(ioDispatcher) {
             try {
-                tabs.deleteOwnTab(tab)
-                screen.update { it.copy(deleted = true) }
+                // also when the server only answers later, while the screen is still open
+                tabs.deleteOwnTab(tab) { screen.update { it.copy(deleted = true) } }
             } catch (ex: CancellationException) {
                 throw ex
+            } catch (ex: WriteQueuedException) {
+                AppLog.i(TAG, "The server hasn't answered yet about deleting tab ${tab.tabId}", ex)
+                showQueued()
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Couldn't delete tab ${tab.tabId}", ex, "tab.delete", ErrorReports.tags("tab_id" to tab.tabId))
                 screen.update { it.copy(userMessage = UserMessage(Message.TabDeleteFailed, isError = true)) }
@@ -2124,6 +2128,9 @@ class TabViewModel(
                 }
             } catch (ex: CancellationException) {
                 throw ex
+            } catch (ex: WriteQueuedException) {
+                AppLog.i(TAG, "The server hasn't answered yet about setting tab ${tab.tabId} to ${status.serverName}", ex)
+                showQueued()
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Couldn't set tab ${tab.tabId} to ${status.serverName}", ex, "tab.set_status", ErrorReports.tags("tab_id" to tab.tabId))
                 screen.update { it.copy(userMessage = UserMessage(Message.TabStatusChangeFailed, isError = true)) }
@@ -2131,6 +2138,11 @@ class TabViewModel(
                 screen.update { it.copy(changingStatus = false) }
             }
         }
+    }
+
+    /** Says that the change just made to the user's own tab is sent once the device is back online */
+    private fun showQueued() {
+        screen.update { it.copy(userMessage = UserMessage(Message.SharingQueued)) }
     }
 
     /** Creates a playlist and selects it in the add to playlist dialog */

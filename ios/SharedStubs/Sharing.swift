@@ -129,6 +129,8 @@ public struct TabSharingUiState: Hashable, Sendable {
     /// Who the tab is shared with (besides its author), for its author; nil until loaded
     public var people: [SharingRules.Access]? = nil
     public var isLoadingPeople = false
+    /// Why `people` couldn't be loaded, or nil; `loadPeople` tries again
+    public var peopleError: MessageKey? = nil
     /// The uids of the people being removed
     public var removing: Set<String> = []
     public var isLeaving = false

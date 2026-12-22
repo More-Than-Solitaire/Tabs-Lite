@@ -40,6 +40,8 @@ data class TabSharingUiState(
     val people: List<SharingRules.Access>? = null,
     /** Whether [people] is loading */
     val isLoadingPeople: Boolean = false,
+    /** Why [people] couldn't be loaded, or null; [TabSharingViewModel.loadPeople] tries again */
+    val peopleError: Message? = null,
     /** The uids of the people being removed */
     val removing: Set<String> = emptySet(),
     /** Asking before removing someone, or null */
@@ -78,6 +80,8 @@ class TabSharingViewModel(
         val people: List<SharingRules.Access>? = null,
         /** Whether [people] is loading */
         val isLoadingPeople: Boolean = false,
+        /** Why [people] couldn't be loaded, or null */
+        val peopleError: Message? = null,
         /** The uids of the people being removed */
         val removing: Set<String> = emptySet(),
         /** Asking before removing someone, or null */
@@ -109,6 +113,7 @@ class TabSharingViewModel(
             linkToSend = progress.linkToSend,
             people = progress.people,
             isLoadingPeople = progress.isLoadingPeople,
+            peopleError = progress.peopleError,
             removing = progress.removing,
             confirmingRemoval = progress.confirmingRemoval?.copy(canMakeNewLink = isPro),
             isLeaving = progress.isLeaving,
@@ -121,7 +126,7 @@ class TabSharingViewModel(
     fun createInvite() {
         val tab = tab.value ?: return
         if (progress.value.isCreatingInvite) return
-        progress.update { it.copy(isCreatingInvite = true) }
+        progress.update { it.copy(isCreatingInvite = true, message = null) }
         viewModelScope.launch {
             try {
                 val link = tabs.invite(tab, account.signedInUid.value, account.isPlus.value)
@@ -139,7 +144,7 @@ class TabSharingViewModel(
     fun loadPeople() {
         val tab = tab.value ?: return
         if (!tab.isWrittenBy(account.signedInUid.value) || progress.value.isLoadingPeople) return
-        progress.update { it.copy(isLoadingPeople = true) }
+        progress.update { it.copy(isLoadingPeople = true, peopleError = null) }
         viewModelScope.launch {
             try {
                 val people = tabs.peopleWithAccess(tab)
@@ -148,7 +153,7 @@ class TabSharingViewModel(
                 throw ex
             } catch (ex: Exception) {
                 val message = sharingFailureMessage(ex, TAG, "Couldn't load who has access to tab $tabId", "access.list", Message.PeopleLoadFailed)
-                progress.update { it.copy(isLoadingPeople = false, message = UserMessage(message, isError = true)) }
+                progress.update { it.copy(isLoadingPeople = false, peopleError = message) }
             }
         }
     }
