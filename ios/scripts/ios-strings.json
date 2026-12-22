@@ -153,5 +153,21 @@
   "ios_tv_larger_text": {
     "value": "Larger text",
     "comment": "Apple TV: button that makes the tab's text larger"
+  },
+  "ios_tv_remove_favorite": {
+    "value": "Remove from Favorites",
+    "comment": "Apple TV: menu item of a song in Favorites, shown by holding the select button on it"
+  },
+  "ios_tv_edit_playlist": {
+    "value": "Edit name and description",
+    "comment": "Apple TV: button on a playlist's page, and the heading of the form it opens"
+  },
+  "ios_tv_playlist_hint": {
+    "value": "Hold the select button on a song to move or remove it.",
+    "comment": "Apple TV: on a playlist's page, how to change its songs with the remote. The select button is the middle of the remote's clickpad"
+  },
+  "ios_tv_playlist_empty": {
+    "value": "To add songs, open one and choose Add to playlist.",
+    "comment": "Apple TV: on the page of a playlist with no songs"
   }
 }

@@ -4300,6 +4300,18 @@
         }
       }
     },
+    "ios_tv_edit_playlist": {
+      "comment": "Apple TV: button on a playlist's page, and the heading of the form it opens",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit name and description"
+          }
+        }
+      }
+    },
     "ios_tv_faster": {
       "comment": "Apple TV: button that speeds autoscroll up",
       "extractionState": "manual",
@@ -4324,6 +4336,30 @@
         }
       }
     },
+    "ios_tv_playlist_empty": {
+      "comment": "Apple TV: on the page of a playlist with no songs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To add songs, open one and choose Add to playlist."
+          }
+        }
+      }
+    },
+    "ios_tv_playlist_hint": {
+      "comment": "Apple TV: on a playlist's page, how to change its songs with the remote. The select button is the middle of the remote's clickpad",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold the select button on a song to move or remove it."
+          }
+        }
+      }
+    },
     "ios_tv_ready_to_cast": {
       "comment": "Apple TV: how to show a tab here from a phone. %@ is the TV's name",
       "extractionState": "manual",
@@ -4332,6 +4368,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ready to cast. This TV is “%@” in the Cast menu of Tabs Lite."
+          }
+        }
+      }
+    },
+    "ios_tv_remove_favorite": {
+      "comment": "Apple TV: menu item of a song in Favorites, shown by holding the select button on it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from Favorites"
           }
         }
       }

@@ -390,6 +390,7 @@ extension SharedStubs.TabUiState {
         hasChords = state.hasChords
         transpose = Int(state.transpose)
         isFavorite = state.isFavorite
+        isCopyFromPhone = state.isCopyFromPhone
         songVersions = state.songVersions.map(SharedStubs.Tab.init)
         playlist = state.playlist.map { playlist in
             SharedStubs.TabPlaylistUiState(

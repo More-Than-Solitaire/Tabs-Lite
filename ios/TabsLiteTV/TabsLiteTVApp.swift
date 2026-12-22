@@ -1,4 +1,4 @@
-// The Apple TV app: search, Popular and a tab screen for the remote, which a phone can cast to. It runs on the shared
+// The Apple TV app: Favorites, playlists, Popular, search and a tab screen for the remote, which a phone can cast to. It runs on the shared
 // Kotlin code like the iPhone app, but without accounts or Firebase (`createTvAppContainer`). See ios/INTEGRATION.md.
 import Shared
 import SharedStubs
@@ -103,9 +103,23 @@ enum TVScreens {
         useFakes ? fakes.songVersions(songId: songId, type: nil) : SongVersionAdapter(kotlin.songVersions(songId: songId, type: nil))
     }
 
-    static func tab(_ tabId: String) -> TVTabModel {
-        if useFakes { return TVTabModel(viewModel: fakes.tab(tabId: tabId, openedWithInvite: false)) }
-        let tab = kotlin.tab(tabId: tabId, openedWithInvite: false)
+    static func playlist(_ playlistId: Int) -> any PlaylistViewModeling {
+        useFakes ? fakes.playlist(playlistId: playlistId) : PlaylistAdapter(kotlin.playlist(playlistId: Int32(playlistId)))
+    }
+
+    /// The tab screen of a `.tab` or `.playlistEntry` route
+    static func tab(_ route: TVRoute) -> TVTabModel {
+        let tabId: String?
+        let entryId: Int?
+        switch route {
+        case .tab(let id): (tabId, entryId) = (id, nil)
+        case .playlistEntry(let id): (tabId, entryId) = (nil, id)
+        case .song, .playlist: preconditionFailure("\(route) isn't a tab")
+        }
+        if useFakes {
+            return TVTabModel(viewModel: entryId.map { fakes.playlistEntry(entryId: $0) } ?? fakes.tab(tabId: tabId ?? "", openedWithInvite: false))
+        }
+        let tab = entryId.map { kotlin.playlistEntry(entryId: Int32($0)) } ?? kotlin.tab(tabId: tabId ?? "", openedWithInvite: false)
         return TVTabModel(viewModel: TabAdapter(tab)) { scroller in
             Shared.TvTabRemote(receiver: TVSharedApp.shared.receiver, tabId: tabId, viewModel: tab, scroller: scroller)
         }

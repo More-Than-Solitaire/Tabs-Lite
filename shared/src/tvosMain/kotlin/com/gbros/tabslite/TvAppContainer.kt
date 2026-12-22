@@ -3,6 +3,8 @@ package com.gbros.tabslite
 import com.gbros.tabslite.audio.AudioInput
 import com.gbros.tabslite.audio.AudioOutput
 import com.gbros.tabslite.data.AppDatabase
+import com.gbros.tabslite.data.BackupStorage
+import com.gbros.tabslite.data.DatabaseBackup
 import com.gbros.tabslite.data.NoAccountAuth
 import com.gbros.tabslite.data.NoAccountFunctions
 import com.gbros.tabslite.data.NoEntitlements
@@ -21,13 +23,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import platform.Foundation.NSCachesDirectory
+import platform.Foundation.NSUserDefaults
+
+/** The [AppContainer] of the Apple TV app; call once, at app start. Phones cast to it through [server]. */
+fun createTvAppContainer(server: LineServerBridge): AppContainer = TvAppContainer(server)
 
 /**
- * The Apple TV app's container; call once, at app start. It has no accounts, so it reads public tabs through
- * tabslite.com's API and needs no Firebase. Phones cast to it through [server].
+ * The Apple TV app has no accounts, so it reads public tabs through tabslite.com's API and needs no Firebase. The system
+ * may empty the folder its database is in, so [DatabaseBackup] keeps a copy of the user's data.
  */
-fun createTvAppContainer(server: LineServerBridge): AppContainer = AppContainer(
+private class TvAppContainer(server: LineServerBridge) : AppContainer(
     edition = Edition.FOSS,
     database = AppDatabase.create(NSCachesDirectory),
     backend = ProxyTabsBackend(),
@@ -44,7 +51,35 @@ fun createTvAppContainer(server: LineServerBridge): AppContainer = AppContainer(
     newAudioOutput = { NoSpeaker },
     compactDatabase = {},
     castReceiverTransport = LanCastReceiverTransport(BridgedLineServer(server), CoroutineScope(SupervisorJob() + Dispatchers.Default)),
-)
+) {
+    /** The copy of the user's data */
+    private val backup = DatabaseBackup(database.dataAccess(), UserDefaultsBackupStorage())
+
+    /** Restores the user's data first: the default rows and sync would take an emptied database for the real one */
+    override fun startWork() {
+        appScope.launch {
+            backup.restoreIfEmptied()
+            super.startWork()
+            backup.keepUpdated()
+        }
+    }
+
+    override fun onAppBackground() {
+        super.onAppBackground()
+        // the system may stop the app before a change has settled
+        appScope.launch { backup.update() }
+    }
+}
+
+/** The app's defaults, the only place tvOS keeps for good (500 KB at most) */
+internal class UserDefaultsBackupStorage(
+    /** The key the text is saved under */
+    private val key: String = "databaseBackup",
+) : BackupStorage {
+    override fun read(): String? = NSUserDefaults.standardUserDefaults.stringForKey(key)
+
+    override fun write(text: String) = NSUserDefaults.standardUserDefaults.setObject(text, key)
+}
 
 /** An Apple TV has no files to pick */
 private object NoDocuments : DocumentFiles {

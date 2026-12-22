@@ -29,8 +29,8 @@ interface TvTabScroller {
 class TvTabRemote(
     /** The TV's end of casting */
     private val receiver: CastReceiver,
-    /** The tab the screen was opened for */
-    private val tabId: String,
+    /** The tab the screen was opened for, or null for a playlist entry, whose tab a phone didn't ask for */
+    private val tabId: String?,
     /** The tab screen's ViewModel */
     private val viewModel: TabViewModel,
     /** The screen's scrolling */
@@ -38,7 +38,7 @@ class TvTabRemote(
     scope: CoroutineScope,
 ) {
     /** Runs on the main thread */
-    constructor(receiver: CastReceiver, tabId: String, viewModel: TabViewModel, scroller: TvTabScroller) :
+    constructor(receiver: CastReceiver, tabId: String?, viewModel: TabViewModel, scroller: TvTabScroller) :
         this(receiver, tabId, viewModel, scroller, MainScope())
 
     /** How far through the tab the screen is scrolled, 0 to 1, and its content position */
@@ -69,7 +69,7 @@ class TvTabRemote(
         launch {
             // a tab this TV can't load may come from the phone, each time it asks for it
             viewModel.state.map { it.tab == null && it.loadingState.phoneMayHaveTab() }.distinctUntilChanged().collectLatest { missing ->
-                if (!missing) return@collectLatest
+                if (!missing || tabId == null) return@collectLatest
                 if (receiver.pendingOpen.value?.tabId == tabId) receiver.requestContent(tabId)
                 receiver.commands.collect { if (it is CastCommand.OpenTab && it.tabId == tabId) receiver.requestContent(tabId) }
             }

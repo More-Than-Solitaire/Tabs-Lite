@@ -5,11 +5,16 @@ import SwiftUI
 enum TVRoute: Hashable {
     case song(songId: String, name: String)
     case tab(tabId: String)
+    /// A song in a playlist or Favorites, with the transposition saved there
+    case playlistEntry(entryId: Int)
+    case playlist(playlistId: Int)
 }
 
 /// A page of the home screen's tab bar
-enum TVPage: Hashable {
+enum TVPage: String, Hashable {
+    case favorites
     case popular
+    case playlists
     case search
 }
 
@@ -17,30 +22,44 @@ enum TVPage: Hashable {
 @MainActor
 @Observable
 final class TVRouter {
-    var page = TVPage.popular
-    var popularPath: [TVRoute] = []
-    var searchPath: [TVRoute] = []
+    var page = TVPage.favorites
+    /// The screens on top of each page; none for a page that isn't in it
+    var paths: [TVPage: [TVRoute]] = [:]
 
     /// The screens on top of the page shown
     private var path: [TVRoute] {
-        get { page == .popular ? popularPath : searchPath }
-        set { if page == .popular { popularPath = newValue } else { searchPath = newValue } }
+        get { paths[page] ?? [] }
+        set { paths[page] = newValue }
     }
 
     init() {
-        // `-tab <id>` opens a tab at launch, for screenshots
+        // `-page <name>` starts on another page and `-tab <id>` opens a tab, for tests and screenshots
         let arguments = ProcessInfo.processInfo.arguments
-        if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count { popularPath = [.tab(tabId: arguments[index + 1])] }
-        if arguments.contains("-search") { page = .search }
+        func value(after name: String) -> String? {
+            guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else { return nil }
+            return arguments[index + 1]
+        }
+        if let page = value(after: "-page").flatMap(TVPage.init(rawValue:)) { self.page = page }
+        if let tabId = value(after: "-tab") { path = [.tab(tabId: tabId)] }
     }
+
+    /// Opens a screen on top of the one shown
+    func open(_ route: TVRoute) { path.append(route) }
+
+    /// Shows a screen in place of the one shown, so Back doesn't go through every song of a playlist
+    func replaceTop(with route: TVRoute) {
+        if path.isEmpty { path = [route] } else { path[path.count - 1] = route }
+    }
+
+    /// Closes the screen shown
+    func back() { if !path.isEmpty { path.removeLast() } }
 
     /// Shows the tab a phone casts, in place of the tab shown if there's one, so Back doesn't go through them all
     func showCast(tabId: String) {
-        if case .tab(let shown) = path.last {
-            if shown == tabId { return }
-            path[path.count - 1] = .tab(tabId: tabId)
-        } else {
-            path.append(.tab(tabId: tabId))
+        switch path.last {
+        case .tab(let shown) where shown == tabId: break
+        case .tab, .playlistEntry: replaceTop(with: .tab(tabId: tabId))
+        default: open(.tab(tabId: tabId))
         }
     }
 
