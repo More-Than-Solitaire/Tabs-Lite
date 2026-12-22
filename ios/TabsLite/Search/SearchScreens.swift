@@ -14,7 +14,6 @@ struct SearchResultsScreen: View {
     let viewModel: any SearchViewModeling
     let purpose: SearchPurpose
     @Environment(Router.self) private var router
-    @Environment(\.openURL) private var openURL
     /// The results whose rows are on screen
     @State private var visibleIds: Set<String> = []
 
@@ -96,7 +95,7 @@ struct SearchResultsScreen: View {
 
     private var writeTabButton: some View {
         Button {
-            router.push(.createTab(importUri: nil, songQuery: state.query), orOpen: state.createTabOnWebUrl, with: openURL)
+            router.push(.createTab(importUri: nil, songQuery: state.query))
         } label: {
             Label(L.s("action_write_tab_for", state.query.trimmingCharacters(in: .whitespaces)), systemImage: "square.and.pencil")
         }

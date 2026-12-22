@@ -63,9 +63,9 @@ struct TabHeader: View {
                 RatingStars(rating: tab.rating, votes: tab.votes)
             }
 
-            // there's no rating or note without accounts
+            // private tabs aren't rated
             if state.showRating { ratingRow }
-            if state.showNote { noteRow }
+            noteRow
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

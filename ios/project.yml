@@ -17,6 +17,32 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_EMIT_LOC_STRINGS: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+settingGroups:
+  # Both editions of the app
+  app:
+    PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+    OTHER_LDFLAGS: $(inherited) -framework Shared
+    # the Gradle build writes outside the sandbox
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    # Firebase: the app's GoogleService-Info.plist (production). CI builds with
+    # TABSLITE_FIREBASE_USE_PLIST=NO, which uses the local emulators of the demo-tabslite project below
+    # instead, so CI never touches production (ios.yml starts them).
+    TABSLITE_FIREBASE_USE_PLIST: YES
+    TABSLITE_FIREBASE_PROJECT_ID: demo-tabslite
+    TABSLITE_FIREBASE_APP_ID: "1:123456789012:ios:0000000000000000"
+    TABSLITE_FIREBASE_API_KEY: demo-api-key
+    TABSLITE_FIREBASE_SENDER_ID: "123456789012"
+    TABSLITE_FIREBASE_EMULATOR_HOST: localhost
+    # REVERSED_CLIENT_ID from GoogleService-Info.plist
+    TABSLITE_GOOGLE_REVERSED_CLIENT_ID: com.googleusercontent.apps.442430777802-2vkbp8g27irf36u8bbhjob182aue3ivs
+    # the ios project in Sentry (a DSN isn't a secret); CI builds with it empty, which turns Sentry off
+    SENTRY_DSN: https://d8f348e63f6e19f653200736de440123@o4510925368393728.ingest.us.sentry.io/4512579095822336
+
 packages:
   # Firestore and Functions for the shared Kotlin code's bridges (ios/TabsLite/Platform/FirebaseBridges.swift)
   Firebase:
@@ -57,8 +83,8 @@ targets:
     sources:
       - path: TabsLite
         excludes:
-          # the TabsLiteFoss target's
-          - Info-FOSS.plist
+          # the TabsLiteFree target's
+          - Info-Free.plist
       # the App Store privacy manifest: required-reason APIs and the data this edition collects (RELEASING.md)
       - path: PrivacyManifests/Full/PrivacyInfo.xcprivacy
         buildPhase: resources
@@ -146,65 +172,46 @@ targets:
         com.apple.developer.applesignin:
           - Default
     settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        TARGETED_DEVICE_FAMILY: "1,2"
-        CODE_SIGN_STYLE: Automatic
-        FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
-        OTHER_LDFLAGS: $(inherited) -framework Shared
-        # the Gradle build writes outside the sandbox
-        ENABLE_USER_SCRIPT_SANDBOXING: NO
-        # Firebase: the app's GoogleService-Info.plist (production). CI builds with
-        # TABSLITE_FIREBASE_USE_PLIST=NO, which uses the local emulators of the demo-tabslite project below
-        # instead, so CI never touches production (ios.yml starts them).
-        TABSLITE_FIREBASE_USE_PLIST: YES
-        TABSLITE_FIREBASE_PROJECT_ID: demo-tabslite
-        TABSLITE_FIREBASE_APP_ID: "1:123456789012:ios:0000000000000000"
-        TABSLITE_FIREBASE_API_KEY: demo-api-key
-        TABSLITE_FIREBASE_SENDER_ID: "123456789012"
-        TABSLITE_FIREBASE_EMULATOR_HOST: localhost
-        # REVERSED_CLIENT_ID from GoogleService-Info.plist
-        TABSLITE_GOOGLE_REVERSED_CLIENT_ID: com.googleusercontent.apps.442430777802-2vkbp8g27irf36u8bbhjob182aue3ivs
-        # the ios project in Sentry (a DSN isn't a secret); CI builds with it empty, which turns Sentry off
-        SENTRY_DSN: https://d8f348e63f6e19f653200736de440123@o4510925368393728.ingest.us.sentry.io/4512579095822336
+      groups: [app]
 
-  # The free software edition (Edition.FOSS): the same app without Firebase, Google sign-in, Sentry or
-  # StoreKit, so without accounts or Tabs Lite Pro. It reads tabs, chord shapes and linked playlists through
-  # the tabslite.com API (createIosFossAppContainer), and its code differs from TabsLite's only behind
-  # `#if FOSS`. Its own bundle ID, since two apps can't share one.
-  TabsLiteFoss:
+  # The free edition (Edition.FREE): the same app with accounts and what they give for free, but no Tabs Lite Pro,
+  # so no StoreKit or Google Cast, for a developer account that only publishes free apps. Its code differs from
+  # TabsLite's only behind `#if FREE`. It has TabsLite's bundle ID, so only one of them can be on the App Store
+  # (or a device) at a time, and one can replace the other as an update.
+  TabsLiteFree:
     type: application
     platform: iOS
     sources:
       - path: TabsLite
         excludes:
-          # the Firebase, Google sign-in, Sentry and StoreKit code, and the full edition's Info.plist and
-          # entitlements
-          - Platform/FirebaseBridges.swift
-          - Platform/AuthBridges.swift
-          - Platform/AppleTokenRevocation.swift
-          - Platform/SentryServices.swift
+          # the StoreKit and Google Cast code, and the full edition's Info.plist
           - Platform/StoreKitService.swift
           - Platform/GoogleCast.swift
-          - GoogleService-Info.plist
           - Info.plist
-          - TabsLite.entitlements
-          - Info-FOSS.plist
-      # its privacy manifest, which collects nothing
-      - path: PrivacyManifests/FOSS/PrivacyInfo.xcprivacy
+          - Info-Free.plist
+      # the App Store privacy manifest: required-reason APIs and the data this edition collects (RELEASING.md)
+      - path: PrivacyManifests/Free/PrivacyInfo.xcprivacy
         buildPhase: resources
-    # no Swift packages
     dependencies:
       - target: SharedStubs
-    # the shared Kotlin framework, as for TabsLite
+      - package: Firebase
+        product: FirebaseFirestore
+      - package: Firebase
+        product: FirebaseFunctions
+      - package: Firebase
+        product: FirebaseAuth
+      - package: GoogleSignIn
+        product: GoogleSignIn
+      - package: Sentry
+        product: Sentry
+    # The shared Kotlin code (:shared) as the static Shared.framework, built by Gradle for this build's
+    # configuration and SDK (Kotlin Multiplatform's embedAndSignAppleFrameworkForXcode). Needs a JDK 21.
     preBuildScripts:
       - name: Build the shared Kotlin framework
         basedOnDependencyAnalysis: false
         script: bash "$SRCROOT/scripts/build-shared-framework.sh"
     info:
-      path: TabsLite/Info-FOSS.plist
+      path: TabsLite/Info-Free.plist
       properties:
         CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
         CFBundleExecutable: $(EXECUTABLE_NAME)
@@ -232,24 +239,37 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSMicrophoneUsageDescription: Tabs Lite listens to your instrument to tune it and to follow the chords you play.
         ITSAppUsesNonExemptEncryption: false
-        # the app's own links (no Google sign-in redirect). https://tabslite.com links don't open it: its
-        # bundle ID isn't in tabslite.com's apple-app-site-association, and it has no associated domains.
+        # Firebase: GoogleService-Info.plist, unless TABSLITE_FIREBASE_USE_PLIST is NO (CI), which uses the
+        # TABSLITE_FIREBASE_* settings instead (see FirebaseSetup)
+        TabsLiteFirebaseUsePlist: $(TABSLITE_FIREBASE_USE_PLIST)
+        TabsLiteFirebaseProjectID: $(TABSLITE_FIREBASE_PROJECT_ID)
+        TabsLiteFirebaseAppID: $(TABSLITE_FIREBASE_APP_ID)
+        TabsLiteFirebaseAPIKey: $(TABSLITE_FIREBASE_API_KEY)
+        TabsLiteFirebaseSenderID: $(TABSLITE_FIREBASE_SENDER_ID)
+        TabsLiteFirebaseEmulatorHost: $(TABSLITE_FIREBASE_EMULATOR_HOST)
+        # Sentry is off when this is empty (ios/RELEASING.md)
+        SentryDSN: $(SENTRY_DSN)
         CFBundleURLTypes:
           - CFBundleURLName: com.gbros.tabslite
             CFBundleURLSchemes:
               - tabslite
+          # Google sign-in's redirect back to the app: REVERSED_CLIENT_ID from GoogleService-Info.plist
+          - CFBundleURLName: com.gbros.tabslite.google-sign-in
+            CFBundleURLSchemes:
+              - $(TABSLITE_GOOGLE_REVERSED_CLIENT_ID)
+    entitlements:
+      path: TabsLite/TabsLite.entitlements
+      properties:
+        com.apple.developer.associated-domains:
+          - applinks:tabslite.com
+          # Firebase email sign-in links (AccountRepository.EMAIL_LINK_CONTINUE_URL)
+          - applinks:tabslite.firebaseapp.com
+        com.apple.developer.applesignin:
+          - Default
     settings:
+      groups: [app]
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite.foss
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) FOSS
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        TARGETED_DEVICE_FAMILY: "1,2"
-        CODE_SIGN_STYLE: Automatic
-        FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
-        OTHER_LDFLAGS: $(inherited) -framework Shared
-        # the Gradle build writes outside the sandbox
-        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) FREE
 
   TabsLiteTests:
     type: bundle.unit-test
@@ -298,17 +318,17 @@ schemes:
         - TabsLiteTests
         - TabsLiteUITests
       gatherCoverageData: false
-  # The free software edition (the TabsLiteFoss target)
-  TabsLite FOSS:
+  # The free edition, without Tabs Lite Pro
+  TabsLite Free:
     build:
       targets:
-        TabsLiteFoss: all
+        TabsLiteFree: all
   # Both editions and the tests, for ios.yml to build in one xcodebuild call
   TabsLite CI:
     build:
       targets:
         TabsLite: all
-        TabsLiteFoss: all
+        TabsLiteFree: all
         TabsLiteTests: [test]
         TabsLiteUITests: [test]
     test:

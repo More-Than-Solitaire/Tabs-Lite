@@ -674,49 +674,39 @@ final class SharingTests: XCTestCase {
     }
 }
 
-/// What the edition without accounts (the `TabsLiteFoss` target, `Edition.FOSS`) shows, on the fakes with
-/// `accountsAvailable` off, against the full edition's (`FossEditionTest.kt`)
+/// What the edition without Pro (the `TabsLiteFree` target, `Edition.FREE`) shows, on the fakes with
+/// `proAvailable` off, against the full edition's (`FreeEditionTest.kt`)
 final class EditionTests: XCTestCase {
-    private func store(accounts: Bool) -> FakeStore {
+    /// A subscriber's account, whose Pro only works in the full edition
+    private func store(pro: Bool) -> FakeStore {
         let store = FakeStore()
-        store.accountsAvailable = accounts
+        store.isPlus = true
+        store.proAvailable = pro
         return store
     }
 
-    func testHomeMenuCreatesOnTheWebAndSendsFeedbackByEmail() {
-        for accounts in [false, true] {
-            let state = FakeHomeViewModel(store: store(accounts: accounts)).state
-            XCTAssertEqual(state.showAccount, accounts)
-            XCTAssertEqual(state.showImportTab, accounts)
-            XCTAssertEqual(state.createTabOnWebUrl, accounts ? nil : "https://tabslite.com/create")
-            XCTAssertEqual(state.sendsFeedbackByEmail, !accounts)
+    func testAccountSaysProIsUnavailable() {
+        for pro in [false, true] {
+            let state = FakeAccountViewModel(store: store(pro: pro)).state
+            XCTAssertTrue(state.isSignedIn)
+            XCTAssertEqual(state.proAvailable, pro)
+            XCTAssertEqual(state.isPlus, pro)
+            XCTAssertEqual(state.hasUnavailablePro, !pro)
+            XCTAssertEqual(FakeHomeViewModel(store: store(pro: pro)).state.proAvailable, pro)
         }
-    }
-
-    func testTabHasNoRatingOrNoteAndEditsOnTheWeb() {
-        for accounts in [false, true] {
-            let state = FakeTabViewModel(store: store(accounts: accounts), tabId: "sample-amazing-grace").state
-            let tab = state.tab!
-            XCTAssertEqual(state.showRating, accounts)
-            XCTAssertEqual(state.showNote, accounts)
-            XCTAssertEqual(state.reportsProblemsByEmail, !accounts)
-            XCTAssertEqual(state.newVersionOnWebUrl, accounts ? nil : "https://tabslite.com/create/tab?song=\(tab.songId)&from=\(tab.tabId)")
-            XCTAssertEqual(state.suggestFixOnWebUrl, accounts ? nil : "https://tabslite.com/create/tab?song=\(tab.songId)&fix=\(tab.tabId)")
-        }
-    }
-
-    func testWebLinksEncodeTheirParameters() {
-        XCTAssertEqual(CreateOnWeb.create(songQuery: " Amazing Grace "), "https://tabslite.com/create?q=Amazing%20Grace")
-        XCTAssertEqual(CreateOnWeb.create(), "https://tabslite.com/create")
-        XCTAssertEqual(CreateOnWeb.suggestFix(songId: "a&b", tabId: "1/2"), "https://tabslite.com/create/tab?song=a%26b&fix=1%2F2")
+        let free = store(pro: false)
+        free.isPlus = false
+        XCTAssertFalse(FakeAccountViewModel(store: free).state.hasUnavailablePro)
     }
 
     func testProFeaturesAreLeftOut() {
-        let store = store(accounts: false)
-        let chords = FakeTabViewModel(store: store, tabId: "sample-amazing-grace").state.chords
-        XCTAssertFalse(chords.instrumentOptions.contains { $0.isPlus })
-        XCTAssertFalse(chords.tuningOptions.contains { $0.isPlus })
-        XCTAssertFalse(chords.simplify.showCustomize)
+        let store = store(pro: false)
+        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace").state
+        XCTAssertFalse(tab.castAvailable)
+        XCTAssertTrue(tab.showRating)
+        XCTAssertFalse(tab.chords.instrumentOptions.contains { $0.isPlus })
+        XCTAssertFalse(tab.chords.tuningOptions.contains { $0.isPlus })
+        XCTAssertFalse(tab.chords.simplify.showCustomize)
         XCTAssertFalse(FakeTunerViewModel(store: store).state.showA4)
         XCTAssertFalse(FakeAdvancedSettingsViewModel(store: store).state.showProSettings)
 
@@ -728,13 +718,15 @@ final class EditionTests: XCTestCase {
         XCTAssertEqual(picker.customTuningsFor(.guitar), [])
     }
 
-    func testPlaylistsCantBeSharedAndPrivateOnesArentFound() {
-        for accounts in [false, true] {
-            let store = store(accounts: accounts)
-            XCTAssertEqual(FakePlaylistViewModel(store: store, playlistId: store.playlists[0].playlistId).state.canShare, accounts)
-            let shared = FakeSharedPlaylistViewModel(store: store, shareId: "missing").state
-            XCTAssertEqual(shared.status, .notFound)
-            XCTAssertEqual(shared.notFoundMayBePrivate, !accounts)
+    func testSharingWithoutProOnlyOpensWhatOthersShare() {
+        for pro in [false, true] {
+            let store = store(pro: pro)
+            XCTAssertEqual(FakePlaylistViewModel(store: store, playlistId: store.playlists[0].playlistId).state.canShare, pro)
+            XCTAssertEqual(FakeSharedPlaylistViewModel(store: store, shareId: "folk-night").state.showSharedByPro, pro)
+            let join = FakeJoinViewModel(store: store, target: .tab, id: SampleData.invitedTabId, secret: SampleData.inviteSecret)
+            XCTAssertEqual(join.state.showSharedByPro, pro)
+            join.join()
+            XCTAssertEqual(join.state.status, .joined)
         }
     }
 }

@@ -47,9 +47,14 @@ data class JoinUiState(
     val nameRevision: Int = 0,
     /** Where joining stands */
     val status: JoinStatus = JoinStatus.Idle,
+    /** Whether this edition has Pro */
+    val proAvailable: Boolean = true,
 ) {
     /** True when signed in, with a valid name, and not checking, joining or joined */
     val canJoin: Boolean get() = isSignedIn && SharingRules.isValidName(name) && (status == JoinStatus.Idle || status is JoinStatus.Failed)
+
+    /** Whether to say that a Pro user shared this; an edition without Pro doesn't mention it */
+    val showSharedByPro: Boolean get() = proAvailable
 }
 
 /** Joins the signed in user to tab or playlist [id] with the invite [secret]; on sign-in, first checks whether they can already open it */
@@ -76,8 +81,8 @@ class JoinViewModel(
 
     /** What the screen shows */
     val state: StateFlow<JoinUiState> = combine(account.signedInUid, form) { uid, form ->
-        JoinUiState(target, isSignedIn = uid != null, name = form.name, nameRevision = form.nameRevision, status = form.status)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), JoinUiState(target))
+        JoinUiState(target, isSignedIn = uid != null, name = form.name, nameRevision = form.nameRevision, status = form.status, proAvailable = account.proAvailable)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), JoinUiState(target, proAvailable = account.proAvailable))
 
     init {
         viewModelScope.launch {

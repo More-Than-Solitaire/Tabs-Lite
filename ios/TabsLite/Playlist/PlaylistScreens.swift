@@ -87,7 +87,7 @@ struct PlaylistScreen: View {
                 Menu {
                     // sharing needs Pro: without it, Share opens the Pro screen (as on Android), unless the playlist
                     // is already shared, whose owner can still see and remove the people it's shared with. An
-                    // edition without accounts can't share playlists.
+                    // edition without Pro can't share playlists.
                     if state.canShare {
                         Button {
                             if !state.isPlus && state.shareLink == nil && state.memberCount == 0 { router.push(.account) } else { showingShare = true }
@@ -305,11 +305,10 @@ struct SharedPlaylistScreen: View {
                             .buttonStyle(.borderedProminent)
                     }
                 } else {
-                    // without accounts, a playlist shared only with people can't be opened either
                     ContentUnavailableView(
                         L.s("shared_playlist_title"),
                         systemImage: "link.badge.plus",
-                        description: Text(L.s(state.notFoundMayBePrivate ? "shared_playlist_not_found_or_private" : "shared_playlist_not_found"))
+                        description: Text(L.s("shared_playlist_not_found"))
                     )
                 }
             case .error:
@@ -326,7 +325,7 @@ struct SharedPlaylistScreen: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(playlist.title).font(.title2.bold())
                             if !playlist.description.isEmpty { Text(playlist.description).foregroundStyle(.secondary) }
-                            // only Pro subscribers can share playlists; an edition without accounts has no Pro
+                            // only Pro subscribers can share playlists; an edition without Pro doesn't mention it
                             if state.showSharedByPro {
                                 Text(L.s("shared_playlist_shared_by_pro")).font(.subheadline)
                             }

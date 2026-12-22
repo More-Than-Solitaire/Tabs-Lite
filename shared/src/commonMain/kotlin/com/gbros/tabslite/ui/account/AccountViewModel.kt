@@ -26,6 +26,10 @@ data class AccountUiState(
     val isSignedIn: Boolean = false,
     /** Whether the signed in account has Pro now */
     val isPlus: Boolean = false,
+    /** Whether this edition has Pro; without it the screen is only about the account */
+    val proAvailable: Boolean = true,
+    /** Whether the account has Pro that this edition can't use, which the screen says */
+    val hasUnavailablePro: Boolean = false,
     /** When the account's Pro entitlement expires, or null if it has none or no expiry */
     val plusExpiresAt: Instant? = null,
     /** Whether Pro was granted by hand with no end date, so there's no expiry to show */
@@ -72,6 +76,9 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         val purchaseLaunchFailed: Boolean = false,
     )
 
+    /** Whether this edition has Pro */
+    private val proAvailable = account.proAvailable
+
     /** This screen's own [Progress] */
     private val progress = MutableStateFlow(Progress())
 
@@ -83,6 +90,8 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         val entitlement: AccountRepository.Entitlement?,
         /** Whether the account has Pro now */
         val isPlus: Boolean,
+        /** Whether the account has Pro that this edition can't use */
+        val hasUnavailablePro: Boolean,
         /** Pro as the store sells it, or null until it loads or if the store isn't available */
         val product: ProPurchases.Product?,
         /** The store's Pro purchase on this device, or null */
@@ -99,9 +108,9 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
     private val accountState = combine(
         combine(account.currentUser, account.entitlement, account.isPlus, ::Triple),
         combine(account.plusProduct, account.purchase, account.purchaseFailed, ::Triple),
-        combine(account.linkState, account.pendingEmailLink, ::Pair),
-    ) { (user, entitlement, isPlus), (product, purchase, purchaseFailed), (linkState, pendingEmailLink) ->
-        Account(user, entitlement, isPlus, product, purchase, purchaseFailed, linkState, pendingEmailLink)
+        combine(account.linkState, account.pendingEmailLink, account.hasUnavailablePro, ::Triple),
+    ) { (user, entitlement, isPlus), (product, purchase, purchaseFailed), (linkState, pendingEmailLink, hasUnavailablePro) ->
+        Account(user, entitlement, isPlus, hasUnavailablePro, product, purchase, purchaseFailed, linkState, pendingEmailLink)
     }
 
     /**
@@ -112,6 +121,7 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         user = account.currentUser.value,
         entitlement = account.entitlement.value,
         isPlus = account.isPlus.value,
+        hasUnavailablePro = account.hasUnavailablePro.value,
         product = account.plusProduct.value,
         purchase = account.purchase.value,
         purchaseFailed = account.purchaseFailed.value,
@@ -128,6 +138,8 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         signedInEmail = account.user?.email,
         isSignedIn = account.user != null,
         isPlus = account.isPlus,
+        proAvailable = proAvailable,
+        hasUnavailablePro = account.hasUnavailablePro,
         plusExpiresAt = account.entitlement?.expiresAt,
         plusHasNoEndDate = account.entitlement?.hasNoEndDate ?: false,
         hasPlaySubscription = account.entitlement?.hasPlaySubscription ?: false,

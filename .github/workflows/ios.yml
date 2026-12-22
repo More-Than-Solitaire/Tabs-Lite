@@ -203,8 +203,8 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       # Both editions in one call (the TabsLite CI scheme), since each xcodebuild spends about a minute on the
-      # package graph and the build plan before it compiles anything. The free software edition (the TabsLiteFoss
-      # target) is the same sources without Firebase, Google sign-in, Sentry or StoreKit.
+      # package graph and the build plan before it compiles anything. The free edition (the TabsLiteFree target) is
+      # the same sources without StoreKit or Google Cast.
       - name: Build
         run: |
           # the full log is long; on failure, print the errors and the end of the log. No index store: nothing
@@ -240,33 +240,32 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      - name: Check the FOSS edition has no Firebase, Google sign-in, Google Cast, Sentry or StoreKit
+      - name: Check the free edition has no StoreKit or Google Cast
         run: |
           PRODUCTS=build/Build/Products/Debug-iphonesimulator
-          APP=$PRODUCTS/TabsLiteFoss.app
+          APP=$PRODUCTS/TabsLiteFree.app
           FULL=$PRODUCTS/TabsLite.app
           test -d "$APP" || { echo "::error::$APP wasn't built"; exit 1; }
           test -d "$FULL" || { echo "::error::$FULL wasn't built"; exit 1; }
-          # the SDKs' classes, linked in statically, and the StoreKit framework, linked dynamically. The full
-          # app must match both checks, which shows they find what they look for.
-          SDKS="FIRFirestore|FIRAuth|GIDSignIn|SentrySDK|GCKCastContext"
+          # The full app must match both checks, which shows they find what they look for.
           links_storekit() {
             # grep reads all of otool's output (no -q), so pipefail doesn't see otool cut off
             find "$1" -type f \( -name "$2" -o -name '*.dylib' \) -exec otool -L {} \; | grep StoreKit > /dev/null
           }
-          grep -rlaqE "$SDKS" "$FULL" || { echo "::error::The check found no SDK classes in the full app"; exit 1; }
+          grep -rlaq GCKCastContext "$FULL" || { echo "::error::The check found no Google Cast in the full app"; exit 1; }
           links_storekit "$FULL" TabsLite || { echo "::error::The check found no StoreKit in the full app"; exit 1; }
-          # each edition's own privacy manifest (ios/PrivacyManifests): the full one declares data, FOSS none
+          # each edition's own privacy manifest (ios/PrivacyManifests): the free one declares no purchases
           plutil -lint "$FULL/PrivacyInfo.xcprivacy" "$APP/PrivacyInfo.xcprivacy"
-          grep -q NSPrivacyCollectedDataTypeCrashData "$FULL/PrivacyInfo.xcprivacy" || { echo "::error::The full app has the wrong privacy manifest"; exit 1; }
-          if grep -q NSPrivacyCollectedDataTypeCrashData "$APP/PrivacyInfo.xcprivacy"; then
-            echo "::error::The FOSS app has the full edition's privacy manifest"; exit 1
+          grep -q NSPrivacyCollectedDataTypePurchaseHistory "$FULL/PrivacyInfo.xcprivacy" || { echo "::error::The full app has the wrong privacy manifest"; exit 1; }
+          grep -q NSPrivacyCollectedDataTypeCrashData "$APP/PrivacyInfo.xcprivacy" || { echo "::error::The free app has the wrong privacy manifest"; exit 1; }
+          if grep -q NSPrivacyCollectedDataTypePurchaseHistory "$APP/PrivacyInfo.xcprivacy"; then
+            echo "::error::The free app has the full edition's privacy manifest"; exit 1
           fi
-          if grep -rlaE "$SDKS" "$APP"; then
-            echo "::error::The FOSS app contains Firebase, Google sign-in or Sentry code"; exit 1
+          if grep -rla GCKCastContext "$APP"; then
+            echo "::error::The free app contains Google Cast"; exit 1
           fi
-          if links_storekit "$APP" TabsLiteFoss; then
-            echo "::error::The FOSS app links StoreKit"; exit 1
+          if links_storekit "$APP" TabsLiteFree; then
+            echo "::error::The free app links StoreKit"; exit 1
           fi
 
       # Nothing below uses Gradle, and its daemon keeps up to 4 GB of the runner's memory
@@ -342,9 +341,9 @@ jobs:
         if: steps.shots.outputs.take == 'true'
         run: xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path screenshots/ui-tests
 
-      - name: FOSS edition screenshots
+      - name: Free edition screenshots
         if: steps.shots.outputs.take == 'true'
-        run: bash scripts/screenshots.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLiteFoss.app screenshots/foss foss
+        run: bash scripts/screenshots.sh "${{ steps.sim.outputs.udid }}" build/Build/Products/Debug-iphonesimulator/TabsLiteFree.app screenshots/free free
 
       - name: Upload screenshots
         if: always()

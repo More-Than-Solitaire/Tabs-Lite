@@ -47,16 +47,8 @@ public struct HomeUiState: Hashable, Sendable {
     public var userMessage: UserMessage? = nil
     public var selection = SongSelectionUiState()
     public var storageFull = false
-    /// Whether this edition has accounts (false in the `TabsLiteFoss` target)
-    public var accountsAvailable = true
-    /// Kotlin's: whether the menu has the account entry (Tabs Lite Pro)
-    public var showAccount = true
-    /// Kotlin's: whether the menu offers importing a tab file, which needs sign-in to submit
-    public var showImportTab = true
-    /// Kotlin's: where Create tab goes without accounts (the website), or nil for the app's own create screen
-    public var createTabOnWebUrl: String? = nil
-    /// Kotlin's: whether Send feedback is an email to support (without accounts) rather than the feedback form
-    public var sendsFeedbackByEmail = false
+    /// Whether this edition has Pro (false in the `TabsLiteFree` target), which the account entry is then named after
+    public var proAvailable = true
     public init() {}
 }
 
@@ -79,18 +71,12 @@ public struct SearchUiState: Hashable, Sendable {
     public var selectedTypes: Set<TabType>? = nil
     public var loadingState: LoadingState = .loading
     public var allResultsLoaded = false
-    /// Whether this edition has accounts. Without them tabs are written on tabslite.com.
-    public var accountsAvailable = true
-    /// Kotlin's: where "Write a tab" goes without accounts (the website), or nil for the app's own create screen
-    public var createTabOnWebUrl: String? = nil
-    public init(query: String = "", results: [SongSearchResult] = [], selectedTypes: Set<TabType>? = nil, loadingState: LoadingState = .loading, allResultsLoaded: Bool = false, accountsAvailable: Bool = true, createTabOnWebUrl: String? = nil) {
+    public init(query: String = "", results: [SongSearchResult] = [], selectedTypes: Set<TabType>? = nil, loadingState: LoadingState = .loading, allResultsLoaded: Bool = false) {
         self.query = query
         self.results = results
         self.selectedTypes = selectedTypes
         self.loadingState = loadingState
         self.allResultsLoaded = allResultsLoaded
-        self.accountsAvailable = accountsAvailable
-        self.createTabOnWebUrl = createTabOnWebUrl
     }
 }
 
@@ -340,27 +326,12 @@ public struct TabUiState: Hashable, Sendable {
     /// Calibrating chord following, which shows its panel in place of the autoscroll button; nil when not
     public var calibration: ChordCalibrationUiState? = nil
     public var userMessage: UserMessage? = nil
-    /// Whether this edition has accounts. Without them there's no rating row or notes, Edit tab opens the
-    /// website, and problems are reported by email.
-    public var accountsAvailable = true
     /// Kotlin's: whether the microphone is needed now (following chords and playing, or calibrating)
     public var wantsMicrophone = false
-    /// Kotlin's: whether the "your rating" row is shown under the tab: not for private tabs, and not without
-    /// accounts, where nothing is rated
+    /// Kotlin's: whether the "your rating" row is shown under the tab: not for private tabs
     public var showRating = true
-    /// Kotlin's: whether a note (or signing in to write one) is offered; there are none without accounts
-    public var showNote = true
-    /// Kotlin's: Share opens a private tab's share sheet (inviting people) rather than sharing its link;
-    /// there's no inviting without accounts
+    /// Kotlin's: Share opens a private tab's share sheet (inviting people) rather than sharing its link
     public var sharesPrivateTab = false
-    /// Kotlin's: where Edit tab's "Add a new version" goes without accounts (the website), or nil for the
-    /// create screen
-    public var newVersionOnWebUrl: String? = nil
-    /// Kotlin's: where Edit tab's "Suggest a fix" goes without accounts (the website), or nil for the create
-    /// screen
-    public var suggestFixOnWebUrl: String? = nil
-    /// Kotlin's: whether Report a problem is an email to support (without accounts) rather than the feedback form
-    public var reportsProblemsByEmail = false
     /// Whether to offer the Cast button (`TabUiState.cast.available`)
     public var castAvailable = false
     /// Set while connected to a TV: the screen then is a remote for it (`TabUiState.cast.remote`)
@@ -391,9 +362,7 @@ public struct PlaylistUiState: Hashable, Sendable {
     public var removingMembers: Set<String> = []
     public var selection = SongSelectionUiState()
     public var userMessage: UserMessage? = nil
-    /// Whether this edition has accounts. Without them the playlist can't be shared.
-    public var accountsAvailable = true
-    /// Kotlin's: whether the playlist has a Share button; playlists can't be shared without accounts
+    /// Kotlin's: whether the playlist has a Share button; sharing is a Pro feature, so an edition without Pro has none
     public var canShare = true
     public init() {}
 }
@@ -412,19 +381,12 @@ public struct SharedPlaylistUiState: Hashable, Sendable {
     }
     public var status: Status = .loading
     public var isSaving = false
-    /// Whether this edition has accounts. Without them a playlist shared with people (not a link) is `notFound`.
-    public var accountsAvailable = true
-    /// Kotlin's: whether the playlist says a Pro user shared it; without accounts there's no Pro to mention
+    /// Kotlin's: whether the playlist says a Pro user shared it; an edition without Pro doesn't mention it
     public var showSharedByPro = true
-    /// Kotlin's: the not found message says the playlist may be private, which an edition without accounts
-    /// can't open
-    public var notFoundMayBePrivate = false
-    public init(status: Status = .loading, isSaving: Bool = false, accountsAvailable: Bool = true, showSharedByPro: Bool = true, notFoundMayBePrivate: Bool = false) {
+    public init(status: Status = .loading, isSaving: Bool = false, showSharedByPro: Bool = true) {
         self.status = status
         self.isSaving = isSaving
-        self.accountsAvailable = accountsAvailable
         self.showSharedByPro = showSharedByPro
-        self.notFoundMayBePrivate = notFoundMayBePrivate
     }
 }
 
@@ -628,8 +590,6 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     /// Kotlin's: whether the Pro settings (autoscroll button opacity, hiding the system bars, page turner) are
     /// shown, locked or not
     public var showProSettings = true
-    /// Kotlin's: whether Smart Scroll is shown, locked until sign-in or not; an edition without accounts hides it
-    public var showSmartScroll = true
     public init() {}
 }
 
@@ -638,6 +598,10 @@ public struct AccountUiState: Hashable, Sendable {
     public var signedInEmail: String? = nil
     public var isSignedIn = false
     public var isPlus = false
+    /// Whether this edition has Pro; without it the screen is only about the account
+    public var proAvailable = true
+    /// Whether the account has Pro that this edition can't use, which the screen says
+    public var hasUnavailablePro = false
     public var plusExpiresAt: Date? = nil
     public var plusHasNoEndDate = false
     /// `hasPlaySubscription` on Android: whether the store (App Store here) has an active subscription

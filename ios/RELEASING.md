@@ -4,6 +4,19 @@ The iOS app builds and its tests run in CI without any of this: CI uses the Fire
 section 7), and the services below stay off or unavailable until they're set up. Each item says where its value goes. Values that aren't secrets go in
 `ios/project.yml` (or a gitignored `ios/Local.xcconfig` if you'd rather not commit them); files go where noted.
 
+## Which edition
+
+The `TabsLite Free` scheme builds the edition with nothing to buy (INTEGRATION.md, "Two editions"), and `TabsLite` the
+full one with Tabs Lite Pro. Both have the bundle ID `com.gbros.tabslite`, so release one of them at a time.
+
+The free edition can be published by a nonprofit whose membership fee Apple
+[waives](https://developer.apple.com/help/account/membership/fee-waivers/). The nonprofit has to be a legal entity
+recognized by its government (the IRS in the US), not an individual or a single-person business. It must not have signed
+the Paid Applications Agreement or sell digital goods or services through any of its apps. Releasing the full edition
+from that account needs that agreement, which ends the waiver.
+
+For the free edition, skip the items below about In-App Purchase, the subscription and the App Store functions.
+
 ## Checklist
 
 - [ ] **Apple developer team and bundle ID.** Set `DEVELOPMENT_TEAM` in `project.yml` to the team ID, and register
@@ -41,9 +54,8 @@ section 7), and the services below stay off or unavailable until they're set up.
   a new iOS environment); never expose it to PR workflows.
 - [ ] **App Store listing**: screenshots, privacy details (the same data as the Android Data safety form), and the
   microphone usage text in `project.yml` (`NSMicrophoneUsageDescription`). The privacy details must match the
-  apps' privacy manifests (`ios/PrivacyManifests`, one per edition): the full edition's lists the Sentry
-  diagnostics and usage statistics (not linked to the user) and the account data (linked), and the FOSS
-  edition's collects nothing. Both declare the required-reason APIs they use (file timestamps for SQLite and
-  Kotlin/Native, and the system boot time for measuring elapsed time). Update them when the privacy policy
+  apps' privacy manifests (`ios/PrivacyManifests`, one per edition): both list the Sentry diagnostics and usage
+  statistics (not linked to the user) and the account data (linked), and only the full edition's lists purchases. Both
+  declare the required-reason APIs they use (file timestamps for SQLite and Kotlin/Native, and the system boot time for measuring elapsed time). Update them when the privacy policy
   (`web/src/content/privacy.md`) or the APIs used change, and check Xcode's privacy report (Product > Archive,
   then Generate Privacy Report in the Organizer) before each release.

@@ -386,34 +386,6 @@ public enum TabLink {
     }
 }
 
-/// `com.gbros.tabslite.ui.common.CreateOnWeb`: the tabslite.com pages for creating and editing tabs, which the
-/// edition without accounts opens instead of its own create screens
-public enum CreateOnWeb {
-    private static let origin = "https://tabslite.com"
-
-    /// Creating a tab, starting with a search for its song named `songQuery` (empty to pick it there)
-    public static func create(songQuery: String = "") -> String {
-        let query = songQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        return query.isEmpty ? origin + "/create" : origin + "/create?q=" + encode(query)
-    }
-
-    /// Writing a new version of the song with `songId`, starting from the content of the tab with `tabId`
-    public static func newVersion(songId: String, tabId: String) -> String {
-        origin + "/create/tab?song=" + encode(songId) + "&from=" + encode(tabId)
-    }
-
-    /// Suggesting a fix to the tab with `tabId` of the song with `songId`, which replaces it once approved
-    public static func suggestFix(songId: String, tabId: String) -> String {
-        origin + "/create/tab?song=" + encode(songId) + "&fix=" + encode(tabId)
-    }
-
-    /// Ktor's `encodeURLParameter`: everything but unreserved ASCII characters is percent-encoded
-    private static let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
-    private static func encode(_ value: String) -> String {
-        value.addingPercentEncoding(withAllowedCharacters: unreserved) ?? value
-    }
-}
-
 // MARK: - Settings
 
 /// `com.gbros.tabslite.ui.common.SortBy`

@@ -17,9 +17,9 @@ struct TabsLiteApp: App {
         }
         if LaunchArguments.current.pinChords { FakeStore.shared.settings.pinChords = true }
         FakeStore.shared.chordCalibration = LaunchArguments.current.chordCalibration
-        #if FOSS
-        // the edition without accounts, on the fakes too
-        FakeStore.shared.accountsAvailable = false
+        #if FREE
+        // the edition without Pro, on the fakes too
+        FakeStore.shared.proAvailable = false
         #endif
         KeyWindow.startTracking()
     }

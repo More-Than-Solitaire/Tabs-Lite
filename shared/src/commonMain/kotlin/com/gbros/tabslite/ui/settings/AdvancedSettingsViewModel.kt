@@ -38,13 +38,15 @@ data class AdvancedSettingsUiState(
 
     /** Without Pro in this edition, the autoscroll and page turner settings are hidden rather than locked. */
     val proAvailable: Boolean = true,
+    /** Whether this edition has accounts */
+    val accountsAvailable: Boolean = true,
     /** How chord and note names are written */
     val chordNotation: ChordNotation = Settings().chordNotation,
 ) {
     /** Whether the Pro settings (autoscroll button opacity, hiding the system bars and page turner) are shown, locked or not */
     val showProSettings: Boolean get() = proAvailable
     /** Whether Smart Scroll is shown, locked until sign-in or not; an edition without accounts hides it */
-    val showSmartScroll: Boolean get() = proAvailable
+    val showSmartScroll: Boolean get() = accountsAvailable
 }
 
 /** The advanced settings screen: theme, autoscroll, the Pro settings and chord notation */
@@ -65,9 +67,10 @@ class AdvancedSettingsViewModel(
             pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             isPlus = isPlus,
             proAvailable = account.proAvailable,
+            accountsAvailable = account.accountsAvailable,
             chordNotation = settings.chordNotation,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(proAvailable = account.proAvailable))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(proAvailable = account.proAvailable, accountsAvailable = account.accountsAvailable))
 
     /** Saves the app's theme */
     fun setAppTheme(theme: ThemeSelection) {

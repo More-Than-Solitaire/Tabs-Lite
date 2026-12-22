@@ -172,6 +172,5 @@ extension SharedStubs.AdvancedSettingsUiState {
         chordNotation = state.chordNotation.sameCase(in: SharedStubs.ChordNotation.self)
         showProSettings = state.showProSettings
         signedIn = state.signedIn
-        showSmartScroll = state.showSmartScroll
     }
 }

@@ -68,7 +68,6 @@ public final class FakeTabViewModel: TabViewModeling {
     public var state: TabUiState {
         var state = TabUiState()
         let settings = store.settings
-        state.accountsAvailable = store.accountsAvailable
         guard let tab else {
             state.loadingState = .error(message: entryId == nil ? .messageTabNotFound : .messageTabPlaylistEntryNotFound)
             state.fillDerivedValues()
@@ -85,7 +84,7 @@ public final class FakeTabViewModel: TabViewModeling {
         state.content = content
         state.hasChords = content.contains { block in block.spans.contains { $0.kind.isChord } }
         state.transpose = transpose
-        state.castAvailable = store.isPlus && store.accountsAvailable
+        state.castAvailable = store.hasPro
         if state.castAvailable, let tvName = store.castingTo {
             var remote = TabRemoteUiState(tvName: tvName)
             let shownTab = store.tvTabId.flatMap { store.tabs[$0] } ?? tab
@@ -113,7 +112,7 @@ public final class FakeTabViewModel: TabViewModeling {
         state.canEditOwn = store.isSignedIn && tab.contributorUserName == "you" && (tab.status == "private" || tab.status == "pending")
         state.fontSizeSp = fontSize
         state.fontStyle = settings.fontStyle
-        state.pageTurnerMode = store.isPlus ? settings.pageTurnerMode : .off
+        state.pageTurnerMode = store.hasPro ? settings.pageTurnerMode : .off
 
         var autoscroll = self.autoscroll
         autoscroll.mode = settings.autoscrollMode
@@ -127,8 +126,8 @@ public final class FakeTabViewModel: TabViewModeling {
         chords.tuning = chordTuning
         chords.useFlats = settings.useFlats
         chords.chordNotation = settings.chordNotation
-        chords.isPlus = store.isPlus
-        chords.proAvailable = store.accountsAvailable
+        chords.isPlus = store.hasPro
+        chords.proAvailable = store.proAvailable
         chords.pinnedInPortrait = settings.pinChords
         chords.pinnedInLandscape = settings.pinChordsInLandscape
         chords.pinnedColumns = settings.pinnedChordColumns
@@ -142,8 +141,8 @@ public final class FakeTabViewModel: TabViewModeling {
         simplify.level = settings.chordSimplifyLevel
         simplify.customize = settings.chordSimplifyCustom
         simplify.customization = settings.chordCustomization
-        simplify.isPlus = store.isPlus
-        simplify.proAvailable = store.accountsAvailable
+        simplify.isPlus = store.hasPro
+        simplify.proAvailable = store.proAvailable
         simplify.notation = settings.chordNotation
         chords.simplify = simplify
         state.chords = chords
@@ -402,26 +401,26 @@ public final class FakeTabViewModel: TabViewModeling {
     /// The chords' instrument: a Pro one falls back to guitar without Pro, as `TabViewModel.instrument` does
     private var instrument: Instrument {
         let preferred = store.settings.instrument
-        return preferred.isPlus && !store.isPlus ? .guitar : preferred
+        return preferred.isPlus && !store.hasPro ? .guitar : preferred
     }
 
     /// The tuning chosen for `instrument`, or its standard one when that needs Pro the user doesn't have
     /// (`Settings.chordTuning`)
     private var chordTuning: ChordTuning? {
         let instrument = self.instrument
-        if let saved = store.settings.chordTuning, saved.instrument == instrument, saved.isAvailable(isPlus: store.isPlus) { return saved }
+        if let saved = store.settings.chordTuning, saved.instrument == instrument, saved.isAvailable(isPlus: store.hasPro) { return saved }
         return ChordTuning.standard(instrument)
     }
 
     public func onInstrumentSelected(instrument: Instrument) {
-        guard !instrument.isPlus || store.isPlus else { return }
+        guard !instrument.isPlus || store.hasPro else { return }
         store.settings.instrument = instrument
         store.settings.chordTuning = ChordTuning.standard(instrument)
         if let chord = chordDetails?.chord { onChordClick(chord: chord) }
     }
 
     public func onTuningSelected(tuning: ChordTuning) {
-        guard tuning.isAvailable(isPlus: store.isPlus) else { return }
+        guard tuning.isAvailable(isPlus: store.hasPro) else { return }
         store.settings.chordTuning = tuning
     }
     public func onUseFlatsToggled(useFlats: Bool, from: UseFlatsToggleLocation) { store.settings.useFlats = useFlats; refreshContent() }
@@ -441,11 +440,11 @@ public final class FakeTabViewModel: TabViewModeling {
     }
     public func onSimplifyCustomizeToggled(customize: Bool) { store.settings.chordSimplifyCustom = customize }
     public func onSimplifyQualityToggled(quality: ChordQuality, keep: Bool) {
-        guard store.isPlus else { return }
+        guard store.hasPro else { return }
         var c = store.settings.chordCustomization
         if keep { c.added.insert(quality); c.removed.remove(quality) } else { c.added.remove(quality); c.removed.insert(quality) }
         store.settings.chordCustomization = c
     }
-    public func onSimplifyKeepBassToggled(keep: Bool) { if store.isPlus { store.settings.chordCustomization.keepBass = keep } }
-    public func onSimplifyKeepRepeatsToggled(keep: Bool) { if store.isPlus { store.settings.chordCustomization.keepRepeats = keep } }
+    public func onSimplifyKeepBassToggled(keep: Bool) { if store.hasPro { store.settings.chordCustomization.keepBass = keep } }
+    public func onSimplifyKeepRepeatsToggled(keep: Bool) { if store.hasPro { store.settings.chordCustomization.keepRepeats = keep } }
 }

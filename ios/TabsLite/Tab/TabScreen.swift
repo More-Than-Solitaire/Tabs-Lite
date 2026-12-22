@@ -16,7 +16,6 @@ struct TabScreen: View {
     /// The join sheet, open at first when the tab was opened from an invite link
     @State private var showingJoin = true
     @State private var showingShare = false
-    @Environment(\.openURL) private var openURL
     @State private var autoscroll = AutoscrollDriver()
     @State private var followChords = FollowChordsScroller()
     /// Keeps the tab in step with the TV's while casting
@@ -358,7 +357,7 @@ struct TabScreen: View {
     @ToolbarContentBuilder private var toolbarItems: some ToolbarContent {
         if let tab = state.tab {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                #if !FOSS
+                #if !FREE
                 if state.castAvailable { CastButton() }
                 #endif
                 if let remote = state.castRemoteOnOtherTab {
@@ -409,8 +408,11 @@ struct TabScreen: View {
             }
             if state.sharesPrivateTab && makeSharing != nil {
                 // a private tab is shared with people rather than with its link
-                Button { showingShare = true } label: {
-                    Label(L.s("generic_action_share"), systemImage: "person.badge.plus")
+                // (inviting them needs Pro, so an edition without it only shows who already has access)
+                if state.chords.proAvailable || tab.isSharedWithOthers {
+                    Button { showingShare = true } label: {
+                        Label(L.s("generic_action_share"), systemImage: "person.badge.plus")
+                    }
                 }
             } else {
                 ShareLink(item: URL(string: TabLink.link(tabId: tab.tabId))!, subject: Text(tab.title)) {
@@ -426,7 +428,6 @@ struct TabScreen: View {
                 Label(L.s("label_export"), systemImage: "square.and.arrow.up.on.square")
             }
             Menu {
-                // without accounts, both open the tab on tabslite.com's create page
                 if state.canEditOwn {
                     // the user's own private or pending tab is changed in place (`navigateToEditOwnTab`)
                     Button {
@@ -436,21 +437,13 @@ struct TabScreen: View {
                     }
                 } else {
                     Button {
-                        router.push(
-                            .createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil),
-                            orOpen: state.suggestFixOnWebUrl,
-                            with: openURL
-                        )
+                        router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil))
                     } label: {
                         Label(L.s("action_suggest_fix"), systemImage: "pencil")
                     }
                 }
                 Button {
-                    router.push(
-                        .createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil),
-                        orOpen: state.newVersionOnWebUrl,
-                        with: openURL
-                    )
+                    router.push(.createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil))
                 } label: {
                     Label(L.s("action_add_new_version"), systemImage: "plus.square.on.square")
                 }
@@ -471,12 +464,7 @@ struct TabScreen: View {
             Divider()
             Button { viewModel.onReload() } label: { Label(L.s("generic_action_reload"), systemImage: "arrow.clockwise") }
             Button {
-                // without accounts (or Sentry), a problem is reported by email
-                if state.reportsProblemsByEmail {
-                    if let url = SupportEmail.url(subject: "Problem with a tab", about: "Tab: " + TabLink.link(tabId: tab.tabId)) { openURL(url) }
-                } else {
-                    showingFeedback = true
-                }
+                showingFeedback = true
             } label: { Label(L.s("tab_action_report_problem"), systemImage: "exclamationmark.bubble") }
         } label: {
             Label(L.s("generic_action_more"), systemImage: "ellipsis.circle")

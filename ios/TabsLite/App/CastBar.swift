@@ -21,7 +21,7 @@ struct CastBar: View {
             .disabled(state.tabId == nil)
             .accessibilityHint(L.s("cast_bar_open"))
             .accessibilityIdentifier("castBar")
-            #if !FOSS
+            #if !FREE
             CastButton()
             #endif
         }

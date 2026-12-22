@@ -92,6 +92,8 @@ data class HomeUiState(
     val accountEmail: String? = null,
     /** Whether this edition has accounts */
     val accountsAvailable: Boolean = true,
+    /** Whether this edition has Pro, which the account entry is then named after */
+    val proAvailable: Boolean = true,
 
     /** From 0 to 1 (0 when there's none) */
     val importProgress: Float = 0f,
@@ -233,6 +235,7 @@ class HomeViewModel(
             userMessage = progress.userMessage ?: import.userMessage,
             storageFull = storage.startedFull,
             accountsAvailable = account.accountsAvailable,
+            proAvailable = account.proAvailable,
         )
     }.stateIn(
         viewModelScope,
@@ -242,6 +245,7 @@ class HomeViewModel(
             popular = SongListUiState(sortBy = Settings().popularSort, isLoading = true),
             storageFull = storage.startedFull,
             accountsAvailable = account.accountsAvailable,
+            proAvailable = account.proAvailable,
         ),
     )
 

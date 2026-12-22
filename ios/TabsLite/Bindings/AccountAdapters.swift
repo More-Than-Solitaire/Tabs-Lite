@@ -32,7 +32,6 @@ final class AccountAdapter: AccountViewModeling {
     func retryLink() { kotlin.retryLink() }
     func signOut() { kotlin.signOut() }
     func deleteAccount() {
-        #if !FOSS
         if AppleTokenRevocation.isNeeded {
             guard !isRevokingApple else { return }
             isRevokingApple = true
@@ -42,7 +41,6 @@ final class AccountAdapter: AccountViewModeling {
             }
             return
         }
-        #endif
         kotlin.deleteAccount()
     }
     func dismissError() { kotlin.dismissError() }
@@ -54,6 +52,8 @@ extension SharedStubs.AccountUiState {
         signedInEmail = state.signedInEmail
         isSignedIn = state.isSignedIn
         isPlus = state.isPlus
+        proAvailable = state.proAvailable
+        hasUnavailablePro = state.hasUnavailablePro
         plusExpiresAt = state.plusExpiresAt.map { Date(timeIntervalSince1970: Double($0.toEpochMilliseconds()) / 1000) }
         plusHasNoEndDate = state.plusHasNoEndDate
         hasStoreSubscription = state.hasAppStoreSubscription
@@ -133,9 +133,7 @@ extension SharedStubs.SharedPlaylistUiState {
         self.init(
             status: status,
             isSaving: state.isSaving,
-            accountsAvailable: state.accountsAvailable,
-            showSharedByPro: state.showSharedByPro,
-            notFoundMayBePrivate: state.notFoundMayBePrivate
+            showSharedByPro: state.showSharedByPro
         )
     }
 }

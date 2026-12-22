@@ -32,14 +32,13 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
     public var state: PlaylistUiState {
         var state = PlaylistUiState()
         // the edition is known before the playlist arrives
-        state.accountsAvailable = store.accountsAvailable
-        state.fillDerivedValues()
+        state.canShare = store.proAvailable
         guard loaded else { return state }
         let playlist = store.playlist(playlistId)
         state.title = playlist?.title ?? ""
         state.description = playlist?.description ?? ""
         state.songs = store.playlistTabs(playlistId)
-        state.isPlus = store.isPlus
+        state.isPlus = store.hasPro
         if let syncId = playlist?.syncId, store.sharedSyncIds.contains(syncId) {
             state.shareLink = SharedPlaylist.link(shareId: syncId)
         }
@@ -57,7 +56,7 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
 
     public func share(onShared: @escaping (_ link: String) -> Void) {
         // sharing needs Pro (`PlaylistSharing.share` refuses without it); the screen opens the Pro screen instead
-        guard store.isPlus else { return }
+        guard store.hasPro else { return }
         guard let syncId = store.playlist(playlistId)?.syncId else { return }
         // a playlist is shared one way at a time
         if !(store.playlistMembers[syncId] ?? []).isEmpty {
@@ -69,7 +68,7 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
     }
     public func invite(onInvited: @escaping (_ link: String) -> Void) {
         guard let syncId = store.playlist(playlistId)?.syncId else { return }
-        if !store.isPlus {
+        if !store.hasPro {
             userMessage = UserMessage(.messageInviteProNeeded, isError: true)
         } else if store.sharedSyncIds.contains(syncId) {
             userMessage = UserMessage(.messagePlaylistSharedWithLink, isError: true)
@@ -125,8 +124,7 @@ public final class FakeSharedPlaylistViewModel: SharedPlaylistViewModeling {
     public init(store: FakeStore = .shared, shareId: String) {
         self.store = store
         self.shareId = shareId
-        state = SharedPlaylistUiState(accountsAvailable: store.accountsAvailable)
-        state.fillDerivedValues()
+        state = SharedPlaylistUiState(showSharedByPro: store.proAvailable)
         retry()
     }
 
