@@ -4383,6 +4383,18 @@
         }
       }
     },
+    "ios_tv_search_yours": {
+      "comment": "Apple TV: heading of the songs already downloaded that match what's typed in the search field",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this Apple TV"
+          }
+        }
+      }
+    },
     "ios_tv_tuning": {
       "comment": "Apple TV: label of the setting that picks the tuning chord diagrams are for",
       "extractionState": "manual",

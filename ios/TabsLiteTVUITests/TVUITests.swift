@@ -181,4 +181,27 @@ final class TVUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-tablature")
     }
+
+    func testAnArtistsOtherSongs() {
+        launch("-tab", "sample-scarborough")
+        moveFocus(to: app.buttons["Settings"], .right)
+        remote.press(.select)
+        let artist = button("Other tabs by Traditional")
+        moveFocus(to: artist, .down)
+        remote.press(.select)
+        XCTAssertTrue(button("Greensleeves").waitForExistence(timeout: Self.wait))
+        keepScreenshot("tv-artist")
+    }
+
+    func testTheThemeCanBeChosen() {
+        launch("-page", "settings")
+        moveFocus(to: button("Appearance"), .down)
+        keepScreenshot("tv-app-settings")
+        remote.press(.select)
+        let dark = app.buttons["Dark"]
+        moveFocus(to: dark, .down)
+        remote.press(.select)
+        XCTAssertTrue(dark.waitForNonExistence(timeout: Self.wait))
+        keepScreenshot("tv-app-settings-dark")
+    }
 }

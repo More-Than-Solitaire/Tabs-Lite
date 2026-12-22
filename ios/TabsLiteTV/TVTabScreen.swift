@@ -69,7 +69,7 @@ private struct TVTabContent: View {
         .tvMessage(state.userMessage) { viewModel.onUserMessageShown() }
         .sheet(isPresented: $addingToPlaylist) { TVAddToPlaylist(viewModel: viewModel) }
         .fullScreenCover(isPresented: $showingSettings) {
-            TVTabSettings(viewModel: viewModel) { router.open(.tab(tabId: $0)) }
+            TVTabSettings(viewModel: viewModel) { router.open($0) }
         }
         .fullScreenCover(isPresented: Binding(get: { state.chordDetails != nil }, set: { if !$0 { viewModel.onChordDetailsDismiss() } })) {
             TVChordDetails(viewModel: viewModel)

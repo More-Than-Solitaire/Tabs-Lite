@@ -157,5 +157,9 @@
   "ios_tv_tuning": {
     "value": "Tuning",
     "comment": "Apple TV: label of the setting that picks the tuning chord diagrams are for"
+  },
+  "ios_tv_search_yours": {
+    "value": "On this Apple TV",
+    "comment": "Apple TV: heading of the songs already downloaded that match what's typed in the search field"
   }
 }
