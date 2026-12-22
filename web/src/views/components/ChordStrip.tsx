@@ -18,6 +18,10 @@ interface Props {
   pinned: boolean;
   onPinnedChange: (pinned: boolean) => void;
   onChord: (chord: string) => void;
+  /** Whether the diagrams say which finger plays each note */
+  fingers?: boolean;
+  /** Whether the pin button is left out, where something else pins the diagrams */
+  hidePin?: boolean;
   /** Shown as a column at the side of the tab (pinned, in landscape) instead of a row above it. */
   rail?: boolean;
   /** In the rail, the most diagrams across it can be until the user chooses; it only goes wider than one if they don't fit on screen. */
@@ -36,6 +40,8 @@ export function ChordStrip({
   pinned,
   onPinnedChange,
   onChord,
+  fingers = true,
+  hidePin = false,
   rail = false,
   railMaxColumns = 1,
   railColumns: chosenColumns = null,
@@ -58,21 +64,23 @@ export function ChordStrip({
           <li key={chord}>
             <button type="button" class="chord-strip-item" onClick={() => onChord(chord)} title={`Show ${displayChord(chord, notation)} shapes`}>
               <span class="chord-strip-name">{displayChord(chord, notation)}</span>
-              <ChordPreview chord={chord} choice={choice} useFlats={useFlats} notation={notation} />
+              <ChordPreview chord={chord} choice={choice} useFlats={useFlats} notation={notation} fingers={fingers} />
             </button>
           </li>
         ))}
       </ul>
-      <button
-        type="button"
-        class="icon-button pin-button"
-        aria-pressed={pinned}
-        aria-label={pinLabel}
-        title={pinLabel}
-        onClick={() => onPinnedChange(!pinned)}
-      >
-        <PinIcon filled={pinned} />
-      </button>
+      {!hidePin && (
+        <button
+          type="button"
+          class="icon-button pin-button"
+          aria-pressed={pinned}
+          aria-label={pinLabel}
+          title={pinLabel}
+          onClick={() => onPinnedChange(!pinned)}
+        >
+          <PinIcon filled={pinned} />
+        </button>
+      )}
     </div>
   );
 }
@@ -211,11 +219,13 @@ function ChordPreview({
   choice,
   useFlats,
   notation,
+  fingers,
 }: {
   chord: string;
   choice: ChordChoice;
   useFlats: boolean;
   notation: ChordNotation;
+  fingers: boolean;
 }) {
   const shown = displayChord(chord, notation);
   const { instrument } = choice;
@@ -235,7 +245,7 @@ function ChordPreview({
   }
   if (shapes.kind === 'loading') return <span class="chord-strip-missing" aria-label="Loading" />;
   if (!diagram) return <span class="chord-strip-missing">?</span>;
-  return <ChordDiagram diagram={diagram} label={`${shown} chord diagram`} />;
+  return <ChordDiagram diagram={diagram} label={`${shown} chord diagram`} fingers={fingers} small />;
 }
 
 function PinIcon({ filled }: { filled: boolean }) {

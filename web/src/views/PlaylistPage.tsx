@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { typeOf } from '../model/versions';
+import { useAccount } from '../account/account';
 import { reportError } from '../sentry';
 import { fetchTabs, type Tab } from '../data/tabs';
-import { deletePlaylist, displayOrder, FAVORITES_ID, getPlaylist, moveEntry, removeEntry, updatePlaylist, type PlaylistEntry } from '../model/playlists';
+import { deletePlaylist, displayOrder, FAVORITES_ID, getPlaylist, insertEntry, moveEntry, removeEntry, updatePlaylist, type PlaylistEntry } from '../model/playlists';
 import { navigate, useEntryState } from '../router';
 import { updateLibrary, useLibrary } from '../store/library';
 import { usePreferences, type SortBy } from '../store/settings';
 import { occurrenceKeys } from '../model/reorder';
+import { ActionRow } from './components/ActionRow';
+import { Icon } from './components/Icon';
 import { LibraryBanner, useLocalOnlyGuard } from './components/LocalOnly';
+import { Modal } from './components/Modal';
 import { PlaylistDialog } from './components/PlaylistDialog';
 import { TextPlaceholder } from './components/Placeholders';
+import { showSnackbar } from './components/Snackbar';
+import { usePhone } from './components/usePhone';
 import { useTitle } from './components/useTitle';
 import { playlistTabUrl } from './routes';
 import { ShareButton } from './components/ShareButton';
@@ -22,9 +28,13 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const isFavorites = playlistId === FAVORITES_ID;
   const [tabs, setTabs] = useEntryState<Map<string, Tab> | null>('tabs', null);
   const [error, setError] = useState(false);
-  const [editing, setEditing] = useState(false);
+  /** The dialog that's open: the phone's menu, the playlist's name and description, or asking before deleting it */
+  const [dialog, setDialog] = useState<'menu' | 'edit' | 'delete' | null>(null);
+  const closeDialog = () => setDialog(null);
+  const phone = usePhone();
   const [{ favoritesSort: sortBy }, updatePreferences] = usePreferences();
   const localOnly = useLocalOnlyGuard();
+  const { isPlus } = useAccount();
 
   const ids = useMemo(() => playlist?.entries.map((e) => e.tabId) ?? [], [playlist]);
   const idKey = ids.join(',');
@@ -68,6 +78,18 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const edit = (change: Parameters<typeof updatePlaylist>[2]) => updateLibrary((lib) => updatePlaylist(lib, playlistId, change));
   const entryUrl = (row: (typeof rows)[number]) => playlistTabUrl(row.entry.tabId, { playlistId, index: row.index });
 
+  /** Takes a tab out at once, and offers to put it back where it was */
+  const remove = (row: (typeof rows)[number]) => {
+    edit((p) => removeEntry(p, row.index));
+    showSnackbar(`Removed ${row.tab ? `“${row.tab.songName}”` : 'the tab'}`, { label: 'Undo', run: () => edit((p) => insertEntry(p, row.index, row.entry)) });
+    // the button that had focus is gone, so it goes to the next one
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      const buttons = listRef.current?.querySelectorAll<HTMLElement>('.row-actions button');
+      buttons?.[Math.min(rows.indexOf(row), buttons.length - 1)]?.focus({ preventScroll: true });
+    });
+  };
+
   return (
     <section>
       <div class="page-title">
@@ -90,21 +112,21 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
                 <option value="artistName">Artist</option>
               </select>
             </label>
+          ) : phone ? (
+            // beside the heading (see the stylesheet)
+            <div class="title-actions">
+              <ShareButton playlistId={playlistId} title={playlist.title} compact="icon" />
+              <button type="button" class="icon-button" aria-label="More" aria-haspopup="dialog" onClick={() => setDialog('menu')}>
+                <Icon name="more" />
+              </button>
+            </div>
           ) : (
             <>
               <ShareButton playlistId={playlistId} title={playlist.title} />
-              <button type="button" onClick={() => localOnly.guard(() => setEditing(true))}>
+              <button type="button" onClick={() => localOnly.guard(() => setDialog('edit'))}>
                 Edit
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (confirm(`Delete the playlist "${playlist.title}"? This can't be undone.`)) {
-                    updateLibrary((lib) => deletePlaylist(lib, playlistId));
-                    navigate('/playlists', true);
-                  }
-                }}
-              >
+              <button type="button" onClick={() => setDialog('delete')}>
                 Delete
               </button>
             </>
@@ -116,7 +138,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
       {error && <p class="status error">Couldn't load some tab details. Check your connection.</p>}
       {rows.length === 0 && (
         <p class="status">
-          {isFavorites ? 'No favorites yet. Tap ☆ on a tab to add it here.' : 'This playlist is empty. Add tabs from the tab page.'}
+          {isFavorites ? `No favorites yet. Tap ${phone ? 'the heart' : '☆'} on a tab to add it here.` : 'This playlist is empty. Add tabs from the tab page.'}
         </p>
       )}
 
@@ -128,7 +150,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             tab={row.tab}
             loading={!tabs && !error}
             href={entryUrl(row)}
-            onRemove={() => localOnly.guard(() => edit((p) => removeEntry(p, row.index)))}
+            onRemove={() => localOnly.guard(() => remove(row))}
             dragging={reorder.drag?.from === row.index}
             style={reorder.itemStyle(row.index)}
             // Favorites are sorted, so their rows aren't in the order the reordering works in
@@ -140,11 +162,51 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
         {reorder.announcement}
       </p>
 
-      {editing && (
+      {dialog === 'menu' && (
+        <Modal title="Playlist" hideTitle onClose={closeDialog}>
+          <div class="action-list">
+            <ActionRow
+              icon="edit"
+              onClick={() => {
+                closeDialog();
+                localOnly.guard(() => setDialog('edit'));
+              }}
+            >
+              Edit name and description
+            </ActionRow>
+            <ActionRow icon="delete" danger onClick={() => setDialog('delete')}>
+              Delete playlist
+            </ActionRow>
+          </div>
+        </Modal>
+      )}
+      {dialog === 'delete' && (
+        <Modal title={`Delete “${playlist.title || 'Untitled playlist'}”?`} onClose={closeDialog}>
+          <p>
+            This deletes the playlist{isPlus && ' from all your devices'}. If you've shared it, other people can't open it any more. This can't be undone.
+          </p>
+          <div class="actions">
+            <button type="button" onClick={closeDialog}>
+              Keep it
+            </button>
+            <button
+              type="button"
+              class="danger"
+              onClick={() => {
+                updateLibrary((lib) => deletePlaylist(lib, playlistId));
+                navigate('/playlists', true);
+              }}
+            >
+              Delete playlist
+            </button>
+          </div>
+        </Modal>
+      )}
+      {dialog === 'edit' && (
         <PlaylistDialog
           heading="Edit playlist"
           initial={{ title: playlist.title, description: playlist.description }}
-          onClose={() => setEditing(false)}
+          onClose={closeDialog}
           onSave={(title, description) => edit((p) => ({ ...p, title: title.trim(), description: description.trim(), dateModified: Date.now() }))}
         />
       )}
@@ -200,8 +262,8 @@ function EntryRow({
         <button
           type="button"
           class="icon-button"
-          aria-label="Remove"
-          onClick={() => confirm(`Remove ${tab?.songName ?? 'this tab'}?`) && onRemove()}
+          aria-label={`Remove ${name}`}
+          onClick={onRemove}
         >
           ✕
         </button>

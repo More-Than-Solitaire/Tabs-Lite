@@ -162,8 +162,32 @@ export function SongPagePlaceholder() {
 /** Lengths of a verse's lines, in characters; 0 is the gap after it */
 const TAB_LINE_WIDTHS = [8, 0, 24, 31, 22, 33, 0, 28, 30, 25, 32, 0, 8, 26, 31, 23, 29];
 
-/** Stands for a tab's page. `names` are the song and artist, shown right away when they're already known. */
-export function TabPagePlaceholder({ names }: { names: { songName: string; artistName: string } | null }) {
+/** Stands for a tab's lines of lyrics and chords. */
+function TabLinesPlaceholder() {
+  return (
+    <div class="tab-placeholder" aria-hidden="true">
+      {TAB_LINE_WIDTHS.map((width, i) => (
+        <div key={i}>{width > 0 && <TextPlaceholder width={width} />}</div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Stands for a tab's page. `names` are the song and artist, shown right away when they're already known; on a `phone`
+ * they're in its top bar instead.
+ */
+export function TabPagePlaceholder({ names, phone }: { names: { songName: string; artistName: string } | null; phone: boolean }) {
+  if (phone) {
+    return (
+      <Loading>
+        <div class="tab-meta" aria-hidden="true">
+          <TextPlaceholder width={24} />
+        </div>
+        <TabLinesPlaceholder />
+      </Loading>
+    );
+  }
   return (
     <Loading>
       <header class="tab-header" aria-hidden={names ? undefined : 'true'}>
@@ -188,11 +212,7 @@ export function TabPagePlaceholder({ names }: { names: { songName: string; artis
         <ButtonsPlaceholder class="group" widths={[2, 2, 2]} />
         <ButtonsPlaceholder class="group" widths={[6]} />
       </div>
-      <div class="tab-placeholder" aria-hidden="true">
-        {TAB_LINE_WIDTHS.map((width, i) => (
-          <div key={i}>{width > 0 && <TextPlaceholder width={width} />}</div>
-        ))}
-      </div>
+      <TabLinesPlaceholder />
     </Loading>
   );
 }

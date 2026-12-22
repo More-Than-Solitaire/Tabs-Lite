@@ -369,7 +369,7 @@ button[aria-pressed='true'] {
   border-radius: 0.5rem;
 }
 
-/* The links' icons only show on tablets and phones, below */
+/* The links' icons only show on tablets, below */
 .site-header .nav-icon {
   display: none;
 }
@@ -405,74 +405,6 @@ button[aria-pressed='true'] {
 
   .site-header .nav-icon {
     display: block;
-    width: 1.5rem;
-    height: 1.5rem;
-    fill: currentColor;
-  }
-}
-
-/* Phones: one row, with small icons and labels like the app's navigation bar. The logo stands for the site's name,
-   and the Search link opens a page with its search field focused, so the header doesn't need one of its own. */
-@media (max-width: 599.98px) {
-  .site-header {
-    flex-wrap: nowrap;
-    gap: 0.25rem;
-    padding: 0.25rem 0.5rem 0;
-  }
-
-  .site-name {
-    flex: none;
-    justify-content: center;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-  }
-
-  .site-name span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .site-header nav {
-    flex: 1;
-    flex-wrap: nowrap;
-    justify-content: space-between;
-    gap: 0;
-    min-width: 0;
-  }
-
-  .site-header nav a {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 2.75rem;
-    min-width: 2.75rem;
-    padding: 0.125rem;
-    border-radius: 0.75rem;
-    font-size: 0.6875rem;
-  }
-
-  .site-header .nav-icon {
-    display: block;
-    width: 1.375rem;
-    height: 1.375rem;
-    fill: currentColor;
-  }
-
-  .header-search {
-    display: none;
-  }
-}
-
-/* The smallest phones: six links (Pro) still fit */
-@media (max-width: 349.98px) {
-  .site-header nav a {
-    font-size: 0.5625rem;
   }
 }
 
@@ -1375,117 +1307,6 @@ button[aria-pressed='true'] {
   fill: currentColor;
 }
 
-/* Phones: keep the sticky toolbar short so it doesn't eat the screen. */
-@media (max-width: 600px) {
-  .toolbar {
-    gap: 0.3rem;
-    padding: 0.35rem 1rem;
-    font-size: 0.85rem;
-  }
-
-  .toolbar button {
-    padding: 0.3rem 0.5rem;
-  }
-
-  .toolbar .value {
-    min-width: 0;
-  }
-
-  .toolbar input[type='range'] {
-    width: 4.5rem;
-  }
-
-  .chord-strip {
-    margin-top: 0.5rem;
-  }
-
-  .chord-strip .chord-diagram,
-  .chord-strip-missing {
-    height: 3.75rem;
-  }
-
-  .chord-strip .piano {
-    height: 2.75rem;
-  }
-
-  .toolbar .print,
-  .toolbar .wide-only {
-    display: none;
-  }
-}
-
-/* What doesn't fit on a phone (MoreMenu), under the row its button is in */
-.more-menu-panel {
-  position: absolute;
-  top: calc(100% + 0.25rem);
-  right: 0.5rem;
-  /* over the sticky toolbar */
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
-}
-
-.more-menu-panel .row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-}
-
-/* Phones: the toolbar in one row (TabPage: `isPhoneWidth`) */
-@media (max-width: 599.98px) {
-  .toolbar {
-    padding: 0.35rem 0.5rem;
-  }
-
-  .toolbar > .more-menu {
-    margin-left: auto;
-  }
-
-  /* as wide while it says Pause, so the buttons beside it stay put */
-  .toolbar .scroll-button {
-    min-width: 5.25rem;
-  }
-
-  .toolbar .value {
-    min-width: 2.75rem;
-  }
-
-  .toolbar .more-menu-panel input[type='range'] {
-    width: 9rem;
-  }
-
-  .tab-actions {
-    position: relative;
-  }
-
-  .tab-actions button {
-    padding-inline: 0.75rem;
-  }
-
-  .tab-actions .more-menu-panel {
-    right: 0;
-  }
-}
-
-/* The smallest phones: the actions and their menu still fit one row */
-@media (max-width: 349.98px) {
-  .tab-actions {
-    gap: 0.25rem;
-  }
-
-  .tab-actions button {
-    padding-inline: 0.5rem;
-    font-size: 0.875rem;
-  }
-}
-
 /* Tab content */
 
 /* `--tab-line-height` is set by the page (TabContentBlocks, from `TAB_LINE_HEIGHT`), which also scrolls by lines */
@@ -1716,7 +1537,7 @@ button[aria-pressed='true'] {
 }
 
 .chord-diagram .dot {
-  fill: var(--fg);
+  fill: var(--chord);
 }
 
 .chord-diagram .finger {
@@ -1726,9 +1547,16 @@ button[aria-pressed='true'] {
 }
 
 .chord-diagram .fret-number,
-.chord-diagram .muted-mark {
+.chord-diagram .string-mark,
+.chord-diagram .string-name {
   fill: var(--fg);
   font-size: 14px;
+}
+
+/* a row of them is drawn at about half size */
+.chord-diagram.small .fret-number,
+.chord-diagram.small .string-mark {
+  font-size: 18px;
 }
 
 .pager {
@@ -1770,6 +1598,14 @@ button[aria-pressed='true'] {
   .toolbar,
   .pin-button,
   .tab-actions,
+  .tab-bar > :not(.tab-title),
+  .tab-meta .icon,
+  .tab-note-card,
+  .tab-bottom,
+  .tab-float,
+  .phone-header,
+  .phone-nav,
+  .snackbar-area,
   .tab-rating,
   .tab-note,
   .playlist-nav,
@@ -1780,7 +1616,8 @@ button[aria-pressed='true'] {
     display: none;
   }
 
-  .tab-controls.pinned {
+  .tab-controls.pinned,
+  .tab-top {
     position: static;
   }
 
@@ -3350,16 +3187,6 @@ fieldset.card legend {
   overflow-y: auto;
 }
 
-/* Landscape phones (a rail, not on a tablet): smaller diagrams, like the phone strip */
-article:not([data-tablet]) .chord-rail .chord-diagram,
-article:not([data-tablet]) .chord-rail .chord-strip-missing {
-  height: 3.75rem;
-}
-
-article:not([data-tablet]) .chord-rail .piano {
-  height: 2.75rem;
-}
-
 @media print {
   .tab-body {
     display: block;
@@ -3554,6 +3381,953 @@ article:not([data-tablet]) .chord-rail .piano {
   .more-versions {
     display: block;
     margin-block: 0.75rem;
+  }
+}
+
+/* An icon (Icon.tsx) */
+.icon {
+  display: block;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: currentColor;
+}
+
+/* A sheet's or list's actions (ActionRow.tsx): an icon, and what it does */
+.action-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.action-list.ruled {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.action-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.375rem 0;
+  border: none;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--fg);
+  text-align: left;
+  text-decoration: none;
+}
+
+.action-row .icon {
+  color: var(--muted);
+}
+
+.action-row small {
+  display: block;
+  color: var(--muted);
+}
+
+.action-row.danger,
+.action-row.danger .icon {
+  color: var(--error);
+}
+
+/* A field and the button that takes what's in it */
+.name-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.name-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* What just happened, for a few seconds (Snackbar.tsx), above any bars at the bottom of the screen */
+.snackbar-area {
+  position: fixed;
+  z-index: 4;
+  right: calc(0.75rem + var(--safe-right));
+  bottom: calc(0.75rem + var(--safe-bottom) + var(--bars, 0px));
+  left: calc(0.75rem + var(--safe-left));
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.snackbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: min(100%, 30rem);
+  min-height: 3rem;
+  padding: 0 0.5rem 0 1rem;
+  border-radius: 0.5rem;
+  background: var(--fg);
+  color: var(--bg);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.3);
+  pointer-events: auto;
+}
+
+.snackbar span {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0;
+  overflow-wrap: anywhere;
+}
+
+.snackbar button {
+  flex: none;
+  border: none;
+  background: none;
+  color: inherit;
+  font-weight: 700;
+}
+
+/* ---- Phones (tabLayout.ts: `PHONE_QUERIES`): upright, then on their side, then both ---- */
+
+@media (max-width: 599.98px) {
+  /* What the bars at the bottom of the screen cover, above the home indicator */
+  :root[data-nav='bar'] {
+    --bars: 4.5rem;
+  }
+
+  :root[data-nav='tab'] {
+    --bars: 4rem;
+  }
+
+  :root[data-nav='tab'][data-playlist-row] {
+    --bars: 6.75rem;
+  }
+
+  .phone-nav {
+    inset: auto 0 0;
+    height: calc(4.5rem + var(--safe-bottom));
+    padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+  }
+
+  /* Dialogs are sheets at the bottom edge, above the keyboard while it's open (Modal.tsx) */
+  .modal {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100% - 3rem - var(--safe-top) - var(--keyboard, 0px));
+    margin: auto 0 var(--keyboard, 0px);
+    border-radius: 1.75rem 1.75rem 0 0;
+    animation: sheet-up 0.22s cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .modal-content {
+    padding: 0 calc(1.25rem + var(--safe-right)) calc(1.25rem + var(--safe-bottom)) calc(1.25rem + var(--safe-left));
+  }
+
+  /* what to swipe down */
+  .modal-content::before {
+    content: '';
+    align-self: center;
+    width: 2rem;
+    height: 0.25rem;
+    margin-top: 0.75rem;
+    border-radius: 0.125rem;
+    background: var(--border);
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (min-width: 600px) and (max-height: 499.98px) and (pointer: coarse) {
+  :root[data-nav='rail'] body {
+    padding-left: calc(4.75rem + var(--safe-left));
+  }
+
+  .phone-nav {
+    inset: 0 auto 0 0;
+    flex-direction: column;
+    width: calc(4.75rem + var(--safe-left));
+    padding: var(--safe-top) 0 var(--safe-bottom) var(--safe-left);
+  }
+
+  /* Dialogs are sheets at the right edge, beside what they're about */
+  .modal {
+    width: calc(22.5rem + var(--safe-right));
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0 0 0 auto;
+    border-radius: 1.75rem 0 0 1.75rem;
+    animation: sheet-in 0.22s cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .modal-content {
+    padding: calc(1rem + var(--safe-top)) calc(1.25rem + var(--safe-right)) calc(1rem + var(--safe-bottom)) 1.25rem;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@media (max-width: 599.98px), (min-width: 600px) and (max-height: 499.98px) and (pointer: coarse) {
+  main {
+    padding-top: 0.25rem;
+    padding-bottom: calc(1rem + var(--bars, 0px));
+  }
+
+  /* not the open search's Back, which shows and hides by rules of its own */
+  .icon-button:not(.search-back) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border-color: transparent;
+    border-radius: 50%;
+    background: none;
+    color: var(--fg);
+  }
+
+  /* Navigation, like the app's */
+  .phone-nav {
+    position: fixed;
+    z-index: 3;
+    display: flex;
+    background: var(--surface);
+  }
+
+  .phone-nav a {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    min-width: 0;
+    color: var(--muted);
+    font-size: 0.75rem;
+    text-decoration: none;
+  }
+
+  .phone-nav a[aria-current='page'] {
+    color: var(--fg);
+    font-weight: 600;
+  }
+
+  .nav-pill {
+    padding: 0.25rem 1.1rem;
+    border-radius: 1rem;
+  }
+
+  .phone-nav a[aria-current='page'] .nav-pill {
+    background: var(--secondary-container);
+    color: var(--on-secondary-container);
+  }
+
+  .phone-nav > .icon-button {
+    align-self: center;
+    margin-top: 0.25rem;
+  }
+
+  .avatar {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+    font-weight: 600;
+  }
+
+  /* The avatar at the right of the page's heading, or Back at its left. It takes no room of its own: the headings leave it. */
+  .phone-header {
+    position: relative;
+    z-index: 1;
+    height: 0;
+  }
+
+  .phone-header > * {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.75rem;
+  }
+
+  .phone-header > [aria-label='Back'],
+  .phone-header > [aria-label='Home'] {
+    right: auto;
+    left: 0.25rem;
+  }
+
+  main h1 {
+    min-height: 2.75rem;
+    margin: 0 3rem 0.5rem 0;
+    padding: 0.4rem 0;
+    font-size: 1.5rem;
+    line-height: 1.95rem;
+  }
+
+  .phone-header:has(> [aria-label='Back'], > [aria-label='Home']) + main h1:not(.hero h1),
+  .phone-header:has(> [aria-label='Back'], > [aria-label='Home']) + main .search-page > .search-box:not(.open) {
+    margin-left: 2.5rem;
+  }
+
+  .search-page > .search-box:not(.open) {
+    margin-top: 0;
+  }
+
+  /* About's heading is in its banner, so Back gets a row above it */
+  /* the title in line with Back */
+  main .create-title h1 {
+    margin-top: 0;
+  }
+
+  .create-header > button {
+    margin-top: 0;
+  }
+
+  main .about {
+    padding-top: 2.75rem;
+  }
+
+  main .about h1 {
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .hero h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.4rem;
+    line-height: 1.25;
+  }
+
+  /* A playlist's Share and More, in the avatar's place */
+  .page-title {
+    position: relative;
+  }
+
+  .page-title h1 {
+    flex-basis: 100%;
+    margin: 0 3rem 0 0;
+  }
+
+  .title-actions {
+    position: absolute;
+    top: 0;
+    right: -0.25rem;
+    display: flex;
+    align-items: center;
+  }
+
+  .page-title:has(.title-actions) h1 {
+    margin-right: 5.5rem;
+  }
+
+  /* Home (Pro): search first, without the banner around it */
+  .hero.compact {
+    margin: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+  }
+
+  .hero.compact .hero-title {
+    margin: 0;
+  }
+
+  .hero.compact .hero-title img,
+  .hero.compact .tagline {
+    display: none;
+  }
+
+  .hero.compact .search-box input {
+    background: var(--surface);
+    box-shadow: none;
+  }
+
+  .hero.compact .search-field {
+    --field-bg: var(--surface);
+  }
+
+  .home .quick-links {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0 -1rem;
+    padding: 0 1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .home .quick-link {
+    flex: none;
+    min-height: 2.75rem;
+    padding: 0 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 0.65rem;
+    background: none;
+    font-size: 0.9rem;
+  }
+
+  .home .quick-link svg,
+  .home .quick-link > span > span {
+    display: none;
+  }
+
+  .home .quick-link strong {
+    font-weight: normal;
+  }
+
+  /* Songs: the name, with the artist and kind under it */
+  .entry-list li,
+  .playlists li {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .entry-list a,
+  .playlists a {
+    color: var(--fg);
+  }
+
+  .entry-list .song-name,
+  .playlists .song-name {
+    flex-basis: 100%;
+  }
+
+  .entry-list .song-artist + .song-meta::before,
+  .playlists .song-artist + .song-meta::before {
+    content: '· ';
+  }
+
+  .entry-list li > a,
+  .playlists li > a {
+    gap: 0 0.3rem;
+  }
+
+  .import-export {
+    margin-top: 1.5rem;
+  }
+
+  /* Sheets */
+  .modal {
+    border: none;
+    background: var(--surface);
+    overscroll-behavior: contain;
+  }
+
+  .modal.clear-sheet {
+    box-shadow: 0 0 24px rgb(0 0 0 / 0.25);
+  }
+
+  .modal.clear-sheet::backdrop {
+    background: none;
+  }
+
+  /* swiping, tapping outside and Back close a sheet; the button is for keyboards and screen readers */
+  .modal-close:not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    min-width: 0;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* takes no room, but its title and Close are still there for screen readers and keyboards */
+  .modal header.untitled {
+    position: absolute;
+    right: 0.75rem;
+  }
+
+  .modal header.untitled .modal-title {
+    position: absolute;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The chord first, and under it what it's shown for */
+  .chord-dialog .modal-title {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .modal .chord-instrument-picker {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .chord-dialog .chord-instrument-picker {
+    order: 1;
+  }
+
+  .modal .chord-instrument-picker select {
+    flex: 0 1 auto;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+
+  .modal .chord-instrument-picker select:first-child {
+    flex-shrink: 0;
+  }
+
+  .modal .actions .danger {
+    border-color: var(--error);
+    background: var(--error);
+    color: var(--bg);
+  }
+
+  .modal .actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    text-align: center;
+  }
+
+  .modal .actions > * {
+    justify-content: center;
+    border-radius: 1.5rem;
+  }
+
+  .modal .action-row {
+    border-radius: 0;
+  }
+
+  .modal button:not(.action-row, .icon-button, .primary, .danger, .chord-strip-item, .link-button, [aria-pressed='true']),
+  .modal select {
+    background-color: var(--bg);
+  }
+
+  /* ---- The tab screen (PhoneTab.tsx) ---- */
+  .tab-top {
+    position: sticky;
+    top: var(--safe-top);
+    z-index: 2;
+    margin: -0.25rem -1rem 0;
+    background: var(--bg);
+    transition: transform 0.25s;
+  }
+
+  .tab-bar {
+    display: flex;
+    align-items: center;
+    height: 3rem;
+    padding: 0 0.25rem;
+    transition: opacity 0.25s;
+  }
+
+  .tab-bar .tab-title {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .tab-title button {
+    display: block;
+    width: 100%;
+    padding: 0.2rem 0;
+    border: none;
+    border-radius: 0.5rem;
+    background: none;
+    text-align: left;
+  }
+
+  .tab-title,
+  .tab-title button,
+  .tab-title small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tab-title small {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: normal;
+  }
+
+  .tab-bar .favorite[aria-pressed='true'] {
+    border-color: transparent;
+    background: none;
+    color: var(--primary);
+  }
+
+  .tab-top .chord-strip {
+    margin: 0;
+    padding: 0.25rem 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-meta {
+    display: flex;
+    align-items: center;
+    max-width: 100%;
+    min-height: 2.75rem;
+    padding: 0;
+    border: none;
+    border-radius: 0.5rem;
+    background: none;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .tab-meta span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tab-meta .icon {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .tab-meta + .loading,
+  .phone-tab .tab-placeholder,
+  .phone-tab .tab-content {
+    margin-top: 0.25rem;
+  }
+
+  .phone-tab .tab-status {
+    margin: 0 0 0.5rem;
+  }
+
+  .tab-note-card {
+    display: -webkit-box;
+    width: 100%;
+    margin-bottom: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    overflow: hidden;
+    border: none;
+    border-radius: 0.65rem;
+    background: var(--secondary-container);
+    color: var(--on-secondary-container);
+    font-size: 0.9rem;
+    text-align: left;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  .tab-tools {
+    display: flex;
+    align-items: center;
+  }
+
+  .tab-tools .wide-only {
+    display: none;
+  }
+
+  .tab-tools .transpose {
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--border);
+    border-radius: 1.5rem;
+  }
+
+  .tab-tools .transpose button {
+    min-width: 2.6rem;
+    padding: 0;
+    border: none;
+    background: none;
+    font-size: 1.25rem;
+  }
+
+  .tab-tools .transpose .value {
+    min-width: 2.75rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+    opacity: 1;
+  }
+
+  .tab-tools .cast-button {
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+  }
+
+  .tab-tools .cast-button[aria-pressed='true'] {
+    background: var(--secondary-container);
+  }
+
+  .tab-tools .cast-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .unavailable {
+    opacity: 0.35;
+  }
+
+  .play-button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 3.75rem;
+    height: 3rem;
+    padding: 0;
+    border-radius: 1rem;
+    transition: opacity 0.25s;
+  }
+
+  .speed {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0 0.75rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+
+  .speed input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .tab-bottom {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 2;
+    padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+    background: var(--surface);
+    transition: background-color 0.25s;
+  }
+
+  .tab-bottom .tab-tools {
+    justify-content: space-between;
+    height: 4rem;
+    padding: 0 0.6rem;
+  }
+
+  .playlist-row {
+    display: flex;
+    align-items: center;
+    height: 2.75rem;
+    padding: 0 0.25rem;
+    border-bottom: 1px solid var(--border);
+    transition: opacity 0.25s;
+  }
+
+  .playlist-row > a:not(.button) {
+    flex: 1;
+    overflow: hidden;
+    color: var(--fg);
+    font-size: 0.875rem;
+    line-height: 2.75rem;
+    text-align: center;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* on a phone's side, over the end of the tab's own column, so it's clear of the chords beside it */
+  .tab-float {
+    position: sticky;
+    bottom: calc(0.75rem + var(--safe-bottom));
+    z-index: 1;
+    display: flex;
+    justify-content: flex-end;
+    pointer-events: none;
+  }
+
+  .tab-float > * {
+    pointer-events: auto;
+  }
+
+  .tab-float .speed {
+    margin-right: 0.5rem;
+    border-radius: 1.5rem;
+    background: var(--surface);
+  }
+
+  /* Autoscrolling: only a faint pause button, and the chords if they're pinned. Still there for the keyboard, which brings the rest back. */
+  .bars-hidden .tab-top {
+    transform: translateY(-3rem);
+    pointer-events: none;
+  }
+
+  .bars-hidden .tab-top .chord-strip {
+    background: var(--bg);
+    pointer-events: auto;
+  }
+
+  .bars-hidden .tab-bar,
+  .bars-hidden .playlist-row,
+  .bars-hidden .tab-bottom .speed {
+    opacity: 0;
+  }
+
+  .bars-hidden .tab-top:not(:has(.chord-strip)) {
+    background: none;
+  }
+
+  .bars-hidden .tab-bottom {
+    border: none;
+    background: none;
+    pointer-events: none;
+  }
+
+  .bars-hidden .play-button {
+    opacity: 0.5;
+    pointer-events: auto;
+  }
+
+  .phone-tab .chord-rail-wrapper {
+    margin-top: 0;
+    transition: top 0.25s;
+  }
+
+  /* The sheets of the tab screen */
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 2.75rem;
+  }
+
+  .setting-row .group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .setting-row output {
+    min-width: 1.75rem;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  /* a switch, like the app's */
+  .setting-row input[role='switch'] {
+    flex: none;
+    width: 3.25rem;
+    height: 2rem;
+    margin: 0;
+    padding: 0.25rem;
+    appearance: none;
+    border-radius: 1rem;
+    background: var(--border);
+    transition: background-color 0.15s;
+  }
+
+  .setting-row input[role='switch']::before {
+    content: '';
+    display: block;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    background: var(--bg);
+    transition: transform 0.15s;
+  }
+
+  .setting-row input[role='switch']:checked {
+    background: var(--primary);
+  }
+
+  .setting-row input[role='switch']:checked::before {
+    transform: translateX(1.25rem);
+    background: var(--on-primary);
+  }
+
+  .chords-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .modal .chord-strip {
+    margin: 0 -1.25rem;
+  }
+
+  .modal .chord-strip-list {
+    padding: 0 0.75rem;
+    scrollbar-width: none;
+  }
+
+  .details-links {
+    margin: 0;
+  }
+
+  .facts {
+    margin: 0;
+  }
+
+  .facts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.35rem 0;
+  }
+
+  .facts dt {
+    color: var(--muted);
+  }
+
+  .facts dd {
+    margin: 0;
+    text-align: right;
+  }
+
+  .details-description {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .modal .tab-rating {
+    margin: 0;
+  }
+}
+
+/* The smallest phones: the tab's controls still fit their row */
+@media (max-width: 349.98px) {
+  .tab-bottom .tab-tools {
+    padding: 0 0.25rem;
+  }
+
+  .tab-tools .transpose button {
+    min-width: 2.3rem;
+  }
+
+  .tab-tools .transpose .value {
+    min-width: 2.25rem;
+  }
+
+  .play-button {
+    width: 3.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal,
+  .tab-top,
+  .tab-bar,
+  .tab-bottom,
+  .playlist-row,
+  .play-button,
+  .phone-tab .chord-rail-wrapper {
+    animation: none;
+    transition: none;
   }
 }
 

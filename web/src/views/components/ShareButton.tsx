@@ -11,6 +11,7 @@ import {
 } from '../../account/sharing';
 import { shareLink } from '../../model/sharedPlaylist';
 import { navigate } from '../../router';
+import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { CopyableLink, InviteLink, MembersIcon, peopleCount, PeopleWithAccess } from './Sharing';
 
@@ -25,8 +26,8 @@ export function ShareButton({
 }: {
   playlistId: string;
   title: string;
-  /** A small pill for the list of playlists, instead of a full button */
-  compact?: boolean;
+  /** A small pill for the list of playlists, instead of a full button; `icon` is just an icon until it's shared */
+  compact?: boolean | 'icon';
 }) {
   const account = useAccount();
   const share = usePlaylistShare(playlistId);
@@ -59,18 +60,19 @@ export function ShareButton({
   };
 
   const label = link ? '🔗 Shared' : members ? <MembersIcon count={members} /> : 'Share';
+  const iconOnly = compact === 'icon' && !link && !members;
   const describe = link ? 'Shared with a link' : members ? `Shared with ${peopleCount(members)}` : 'Share';
 
   return (
     <>
       <button
         type="button"
-        class={compact ? (link || members ? 'shared-badge' : 'shared-badge share-action') : undefined}
+        class={iconOnly ? 'icon-button' : compact ? (link || members ? 'shared-badge' : 'shared-badge share-action') : undefined}
         onClick={onClick}
         aria-label={compact ? `${describe}: ${title || 'Untitled playlist'}` : undefined}
         title={account.isPlus ? describe : 'Sharing playlists is part of Tabs Lite Pro'}
       >
-        {label}
+        {iconOnly ? <Icon name="share" /> : label}
         {!compact && members > 0 && ' Shared'}
       </button>
       {open && (

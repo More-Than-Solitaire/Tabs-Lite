@@ -50,7 +50,7 @@ export function SimplifyChordsDialog({
   };
 
   return (
-    <Modal title="Simplify chords" onClose={onClose}>
+    <Modal title="Simplify chords" class="clear-sheet" onClose={onClose}>
       <div class="simplify-dialog stack">
         <label>
           <strong>{LEVEL_NAMES[level]}</strong>
