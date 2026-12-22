@@ -4,6 +4,7 @@ import type { PhoneLayout } from '../../model/tabLayout';
 import { isCurrentLink, isEditorPath, isMainPage, isTabPath, phoneLinks } from '../navigation';
 import { ActionRow } from './ActionRow';
 import { BackButton } from './BackButton';
+import { openFeedback } from './Feedback';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 
@@ -87,6 +88,16 @@ function AvatarButton() {
             </ActionRow>
             <ActionRow icon="edit" href="/create">
               Contribute a tab
+            </ActionRow>
+            <ActionRow
+              icon="feedback"
+              detail="Report a bug or suggest an idea"
+              onClick={() => {
+                setOpen(false);
+                openFeedback();
+              }}
+            >
+              Send feedback
             </ActionRow>
             <ActionRow icon="info" href="/about">
               About Tabs Lite

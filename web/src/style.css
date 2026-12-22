@@ -2438,7 +2438,10 @@ fieldset.card legend {
   color: var(--muted);
 }
 
-.create-header > button {
+.create-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
   margin-top: 0.6rem;
   flex-shrink: 0;
 }
@@ -3007,6 +3010,30 @@ fieldset.card legend {
   margin-bottom: 0;
 }
 
+/* The Send feedback form (Feedback.tsx) */
+.modal.feedback p {
+  margin: 0;
+}
+
+.modal.feedback small,
+.feedback-disclosure {
+  font-size: 0.85rem;
+}
+
+.feedback-screenshot {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.feedback-screenshot img {
+  max-width: 8rem;
+  height: 4rem;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
 /* Footer */
 
 .site-footer {
@@ -3022,7 +3049,8 @@ fieldset.card legend {
   gap: 0.5rem 1.25rem;
 }
 
-.site-footer a {
+.site-footer a,
+.site-footer .link-button {
   color: var(--muted);
   font-size: 0.9rem;
 }
@@ -3746,7 +3774,7 @@ fieldset.card legend {
     margin-top: 0;
   }
 
-  .create-header > button {
+  .create-header-actions {
     margin-top: 0;
   }
 
