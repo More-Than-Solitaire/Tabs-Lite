@@ -75,6 +75,21 @@ it('keeps Pro when the page opens offline, until it expires', async () => {
   vi.useRealTimers();
 });
 
+it('turns Pro off when it runs out while the page is open, unless it was renewed', async () => {
+  await online(300);
+  const account = await open('a');
+  expect(account.getAccount().isPlus).toBe(true);
+  await online(HOUR);
+  const reads = getDoc.mock.calls.length;
+  await vi.waitFor(() => expect(getDoc.mock.calls.length).toBeGreaterThan(reads));
+  expect(account.getAccount().isPlus).toBe(true);
+
+  await online(300);
+  await account.refreshEntitlement();
+  expect(account.getAccount().isPlus).toBe(true);
+  await vi.waitFor(() => expect(account.getAccount().isPlus).toBe(false));
+});
+
 it("doesn't give one account's Pro to another, or keep it after signing out", async () => {
   await online(HOUR);
   const account = await open('a');

@@ -51,7 +51,7 @@ import {
 } from '../model/sharing';
 import { getLibrary } from '../store/library';
 import { findSavedTabs } from '../store/offline';
-import { getAccount, loadAuth, subscribeAccount, type AccountState } from './account';
+import { getAccount, loadAuth, subscribeAccount, useAccount, type AccountState } from './account';
 
 /**
  * Sharing, like the app's PlaylistSharing and TabRepository:
@@ -201,12 +201,17 @@ function useShares<T>(select: (shares: Map<string, PlaylistShare>) => T, key?: s
   return selected;
 }
 
-/** How a playlist is shared, or null if it isn't. */
+/**
+ * How a playlist is shared now, or null if it isn't. Without Pro nothing is: the rules pause sharing
+ * until the account has it again.
+ */
 export function usePlaylistShare(id: string): PlaylistShare | null {
-  return useShares((s) => s.get(id) ?? null, id);
+  const { isPlus } = useAccount();
+  const share = useShares((s) => s.get(id) ?? null, id);
+  return isPlus ? share : null;
 }
 
-/** IDs of the account's playlists shared with a link. */
+/** IDs of the account's playlists shared with a link, even while that's paused without Pro, since it comes back. */
 export function useShareLinks(): Set<string> {
   return useShares((s) => new Set([...s].filter(([, share]) => share.link).map(([id]) => id)));
 }

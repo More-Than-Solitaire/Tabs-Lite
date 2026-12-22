@@ -52,7 +52,11 @@ data class TabSharingUiState(
     val hasLeft: Boolean = false,
     /** An error to show, or null; cleared by [TabSharingViewModel.onMessageShown] */
     val message: UserMessage? = null,
+    /** Whether the author has no Pro, so nobody they shared the tab with can open it until they have it again */
+    val isPaused: Boolean = false,
 ) {
+    /** Whether to show who has access, and let the author remove them */
+    val showsPeople: Boolean get() = isAuthor && !isPaused
     /** Whether making an invite link is marked as a Pro feature */
     val showProBadge: Boolean get() = proAvailable
 }
@@ -102,7 +106,7 @@ class TabSharingViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** What the screen shows */
-    val state: StateFlow<TabSharingUiState> = combine(tab, account.signedInUid, account.isPlus, progress) { tab, uid, isPro, progress ->
+    val state: StateFlow<TabSharingUiState> = combine(tab, account.signedInUid, account.isPlus, account.isSharingOn, progress) { tab, uid, isPro, isSharingOn, progress ->
         TabSharingUiState(
             isAuthor = tab?.isWrittenBy(uid) == true,
             isPro = isPro,
@@ -119,6 +123,7 @@ class TabSharingViewModel(
             isLeaving = progress.isLeaving,
             hasLeft = progress.hasLeft,
             message = progress.message,
+            isPaused = !isSharingOn,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabSharingUiState(proAvailable = account.proAvailable))
 

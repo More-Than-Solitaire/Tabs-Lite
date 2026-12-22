@@ -165,6 +165,9 @@ class AccountRepository(
     /** Whether the signed in account has Pro now, but this edition has no Pro features ([proAvailable]) */
     val hasUnavailablePro: StateFlow<Boolean> = _hasUnavailablePro.asStateFlow()
 
+    /** Whether what the signed in account shared can be opened by others: only while it has Pro, in whichever edition */
+    val isSharingOn: Flow<Boolean> = combine(isPlus, hasUnavailablePro) { plus, unavailable -> plus || unavailable }.distinctUntilChanged()
+
     /** Whether the entitlement has loaded or its listen failed; purchases aren't linked until then */
     private val entitlementLoaded = MutableStateFlow(false)
 

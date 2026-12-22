@@ -368,7 +368,7 @@ export function PeopleWithAccess({
 
 /**
  * Sharing a private tab: invite links (Pro, for its author and anyone it's shared with), and for its
- * author, who has access. People it's shared with can leave.
+ * author with Pro, who has access. People it's shared with can leave.
  */
 export function TabShareDialog({ tab, onClose, onChange }: { tab: Tab; onClose: () => void; onChange: (tab: Tab | null) => void }) {
   const account = useAccount();
@@ -396,7 +396,8 @@ export function TabShareDialog({ tab, onClose, onChange }: { tab: Tab; onClose: 
       <div class="stack">
         <InviteLink key={cancelled} title={title} what="tab" create={() => inviteToTab(tab)} />
         {author ? (
-          <PeopleWithAccess
+          // without Pro nobody else has access: sharing is paused until the author has it again
+          account.isPlus && <PeopleWithAccess
             what="tab"
             id={tab.id}
             title={title}
