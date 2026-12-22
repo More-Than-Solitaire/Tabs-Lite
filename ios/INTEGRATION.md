@@ -3,7 +3,7 @@
 The SwiftUI screens depend only on the ViewModel protocols and UI state structs in `ios/SharedStubs`, Swift
 mirrors of the Kotlin ones. The app runs on the shared Kotlin code (`:shared`, the `Shared` framework):
 `SharedApp` (`ios/TabsLite/Bindings/SharedViewModelFactory.swift`) calls `createIosAppContainer` at launch, and
-`SharedViewModelFactory` wraps each Kotlin ViewModel (built by `IosViewModels` in `shared/src/iosMain`, which
+`SharedViewModelFactory` wraps each Kotlin ViewModel (built by `IosViewModels` in `shared/src/appleMain`, which
 fills in the Kotlin default arguments) in an adapter from `ios/TabsLite/Bindings`. `SharedStubs` also holds
 fakes over sample data, for SwiftUI previews, unit tests, the UI tests and most screenshots (`-fakes` on the
 command line, see `ViewModelSource`).
@@ -44,9 +44,28 @@ ask: `SharedApp` (the edition, and no purchases or cast transport), and `TabsLit
 `SimplifyChordsUiState.showCustomize`, `TunerUiState.showA4`, `AdvancedSettingsUiState.showProSettings`,
 `PlaylistUiState.canShare` and `showSharedByPro`.
 
+### The Apple TV app: `TabsLiteTV`
+
+`ios/TabsLiteTV` is a tvOS app with the iPhone app's bundle ID, so both are one app on the App Store. It has Popular,
+search, a song's versions and a tab screen for the remote, and phones can cast to it. It has no accounts, so it needs no
+Firebase, Sentry or StoreKit: `createTvAppContainer` (`shared/src/tvosMain`) gives it `Edition.FOSS` on tabslite.com's
+API. Its database is in Caches, the only place tvOS lets an app write, so nothing the user can't get back may be
+saved only there.
+
+It uses the iPhone app's adapters, strings and tab drawing (`TabContentView`, `ChordDiagrams`, `AutoscrollDriver`), which
+`project.yml` lists one by one: a file both use can't have what tvOS lacks (`Slider`, sheets with detents, UIKit's
+pasteboard). `SharedStubsTV` builds `SharedStubs` for it under the same module name.
+
+- **Scrolling.** `TVTabSurface` lies over the tab and holds the remote's focus, so up and down scroll the tab; up at the top
+  goes to the controls. Nothing inside the tab may take focus, or tvOS scrolls to it.
+- **Casting.** `BonjourLineServer` advertises `_tabslite._tcp` while the app is on screen and gives Kotlin each phone's
+  connection (`LineServerBridge`). `TvTabRemote` applies the phone's commands to the tab screen and tells it what's shown.
+- **Launch arguments.** `-fakes` for sample data, `-tab <id>` to open a tab, `-search` for the search page, and
+  `-castPort <port>` to fix the server's port.
+
 ## 1. The `Shared` framework
 
-`shared/build.gradle.kts` builds `:shared` for `iosArm64` and `iosSimulatorArm64` as the static framework
+`shared/build.gradle.kts` builds `:shared` for iOS and tvOS devices and Apple Silicon simulators as the static framework
 `Shared`, exporting kotlinx.coroutines so Swift sees the `StateFlow` types. Both app targets build it in a
 pre-build script (`ios/scripts/build-shared-framework.sh`, which runs `./gradlew :shared:embedAndSignAppleFrameworkForXcode`). There's no
 `iosX64`: the multiplatform `androidx.lifecycle` the ViewModels use doesn't publish it, so Intel Macs can't run
