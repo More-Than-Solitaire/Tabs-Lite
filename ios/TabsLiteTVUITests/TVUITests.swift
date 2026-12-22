@@ -218,7 +218,7 @@ final class TVUITests: XCTestCase {
 
     func testSigningInShowsACode() {
         launch("-page", "settings", "-signedOut")
-        moveFocus(to: app.buttons["Account"], .down)
+        moveFocus(to: app.buttons["Account"])
         remote.press(.select)
         XCTAssertTrue(app.staticTexts["BCDF-GHJK"].waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-sign-in")
@@ -226,9 +226,9 @@ final class TVUITests: XCTestCase {
 
     func testTheAccountCanBeDeleted() {
         launch("-page", "settings")
-        moveFocus(to: app.buttons["Account"], .down)
+        moveFocus(to: app.buttons["Account"])
         remote.press(.select)
-        moveFocus(to: app.buttons["Delete account"], .right)
+        moveFocus(to: app.buttons["Delete account"])
         keepScreenshot("tv-account")
         remote.press(.select)
         XCTAssertTrue(app.staticTexts["Delete account?"].waitForExistence(timeout: Self.wait))
@@ -237,11 +237,11 @@ final class TVUITests: XCTestCase {
 
     func testATabIsRated() {
         launch("-tab", "sample-scarborough")
-        moveFocus(to: app.buttons["Settings"], .right)
+        moveFocus(to: app.buttons["Settings"])
         remote.press(.select)
         let stars = app.buttons["Rate 4 stars"]
-        moveFocus(to: app.buttons["Rate 1 star"], .down)
-        moveFocus(to: stars, .right)
+        moveFocus(to: app.buttons["Rate 1 star"])
+        moveFocus(to: stars)
         remote.press(.select)
         keepScreenshot("tv-rating")
     }
