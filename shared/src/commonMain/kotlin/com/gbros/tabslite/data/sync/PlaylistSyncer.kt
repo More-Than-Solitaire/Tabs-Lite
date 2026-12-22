@@ -67,7 +67,8 @@ class PlaylistSyncer(
         started = true
 
         scope.launch {
-            combine(account.signedInUid, account.isPlus) { uid, plus -> if (plus) uid else null }
+            // an account being deleted would get this device's playlists again once the server deleted them
+            combine(account.signedInUid, account.isPlus, account.deletingUid) { uid, plus, deleting -> uid.takeIf { plus && uid != deleting } }
                 .distinctUntilChanged()
                 .collectLatest { uid ->
                     // collectLatest cancels the previous account's sync when this changes

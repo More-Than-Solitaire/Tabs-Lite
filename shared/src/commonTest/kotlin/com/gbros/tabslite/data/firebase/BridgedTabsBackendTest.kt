@@ -135,6 +135,20 @@ class BridgedTabsBackendTest {
     }
 
     @Test
+    fun aSongsTabsComeFromTheServerOnlySoOfflineIsNoInternet() = runTest {
+        // offline, Firestore's cache would answer with only the versions opened before, or none
+        firestore.queryResult = { FirestoreQuerySnapshot(emptyList(), isFromCache = false) }
+        backend.fetchTabsBySongId("s1")
+        backend.fetchTabsBySongName("Amazing Grace", allowPending = false)
+        assertTrue(firestore.queries.all { (_, serverOnly) -> serverOnly })
+
+        firestore.queryError = FirebaseBridgeError(FirebaseBridgeException.UNAVAILABLE, "offline")
+        assertFailsWith<TabsBackend.NoInternetException> { backend.fetchTabsBySongId("s1") }
+        firestore.queryError = FirebaseBridgeError("INTERNAL", "broken")
+        assertFailsWith<TabsBackend.TabFetchException> { backend.fetchTabsBySongId("s1") }
+    }
+
+    @Test
     fun offlineNothingIsAddedForAnArtistSongOrTabThatCantBeLookedUp() = runTest {
         uid = "u1"
         val offline = FirebaseBridgeError(FirebaseBridgeException.UNAVAILABLE, "offline")

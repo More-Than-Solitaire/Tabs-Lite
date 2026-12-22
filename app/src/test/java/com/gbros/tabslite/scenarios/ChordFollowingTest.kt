@@ -154,6 +154,17 @@ class ChordFollowingTest {
     }
 
     @Test
+    fun aPositionSetAsFollowingStartsIsKept() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        tab.stopListening()
+        tab.startListening()
+        // before it has read the settings, as the screen does once it knows which chords are visible
+        tab.setFollowPosition(5)
+        settle()
+        assertEquals("G", tab.state.shown().currentChord?.name)
+    }
+
+    @Test
     fun tappingAChordWhileFollowingFollowsFromItAndSaysOnceThatALongPressOpensItsChart() = app.scenario {
         val tab = followChordsIn(longChordTab)
         tab.tapFollowedChord(5)

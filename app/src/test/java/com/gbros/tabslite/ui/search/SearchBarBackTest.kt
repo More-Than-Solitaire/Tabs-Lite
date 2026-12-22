@@ -70,6 +70,7 @@ class SearchBarBackTest {
             state = SongVersionUiState(),
             searchBar = searchBar(),
             onTypeSelected = {},
+            onRetry = {},
             onNavigateToTab = {},
             onNavigateBack = { timesLeft++ },
             onNavigateToSearch = {},

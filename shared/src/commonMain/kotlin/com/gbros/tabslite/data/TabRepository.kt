@@ -223,7 +223,13 @@ class TabRepository(
         return note
     }
 
-    /** The unfinished tab saved on this device for [editor], or null if there's none */
+    /** The editor the last draft saved for [editor] is under, for [draft]; null if there's none */
+    suspend fun latestDraftEditor(editor: String): String? = dataAccess.getTabDraftEditors(editor).maxByOrNull(TabDraft::numberOf)
+
+    /** Keeps [draft] for [editor] beside any it has; returns the editor it's saved under, for [draft], [saveDraft] and [deleteDraft] */
+    suspend fun saveAnotherDraft(editor: String, draft: String): String = dataAccess.saveAnotherTabDraft(editor, draft)
+
+    /** The unfinished tab saved on this device under [editor], or null if there's none */
     suspend fun draft(editor: String): String? = dataAccess.getTabDraft(editor)
 
     /** Keeps [draft] for [editor], replacing the one it had */

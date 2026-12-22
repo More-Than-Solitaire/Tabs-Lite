@@ -167,9 +167,11 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
 
     override suspend fun deleteAccount() {
         val uid = signedIn.value?.uid ?: throw AccountFunctions.FunctionException("UNAUTHENTICATED", "Sign in first")
+        if (unreachable) throw AccountFunctions.FunctionException("UNAVAILABLE", "Fake server: unreachable")
         deletedAccounts += uid  // at once; the answer takes a moment
         delay(1_000)
-        entitlements.value -= uid
+        entitlements.value -= uid  // last, and before the answer arrives
+        delay(1_000)
     }
 
     /** A TV waiting to be signed in: the account that approved it, if one has */

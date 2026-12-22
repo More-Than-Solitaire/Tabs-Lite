@@ -411,11 +411,16 @@ class BridgedTabsBackend internal constructor(
         "by song name",
     )
 
-    /** The tabs [query] finds, leaving out ones that can't be parsed or have blank content; throws [TabFetchException] if the query fails */
+    /**
+     * The tabs [query] finds, leaving out ones that can't be parsed or have blank content; throws [NoInternetException]
+     * offline (Firestore's cache would answer with only some of them, or none) and [TabFetchException] if the query fails
+     */
     private suspend fun fetchTabsWithContent(query: FirestoreQuery, what: String): List<Tab> {
         val documents = try {
-            firestore.get(query).documents
+            firestoreCall { firestore.get(query, serverOnly = true) }.documents
         } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: NoInternetException) {
             throw ex
         } catch (ex: Exception) {
             throw TabFetchException("Error fetching tabs $what from Firestore.", ex)

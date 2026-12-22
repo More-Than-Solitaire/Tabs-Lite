@@ -90,4 +90,26 @@ class LowStorageTest {
         disconnect()
         assertEquals("[ch]Em7[/ch] Today is gonna be the day", newTabScreen(tab.tabId).state.shown().tab?.content)
     }
+
+    @Test
+    fun whatTheUserWroteIsKeptEvenIfTheServerNoLongerHasIt() = app.scenario {
+        signIn("alice")
+        val content = "[ch]Em7[/ch] Today is gonna be the day"
+        val declined = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = content, status = "pending", author = "alice")
+        val privateTab = backend.addPrivateTab(songName = "Creep", author = "alice", content = content)
+        close(newTabScreen(declined.tabId))
+        close(newTabScreen(privateTab.tabId))
+
+        // declined, but not opened since, so this device still has it as pending
+        backend.review(declined.tabId, "rejected")
+        foregroundWithLowStorage()
+        assertEquals(content, newTabScreen(declined.tabId).state.shown().tab?.content)
+
+        // and once this device knows it was declined
+        passHours(24)
+        foregroundWithLowStorage()
+        disconnect()
+        assertEquals(content, newTabScreen(declined.tabId).state.shown().tab?.content)
+        assertEquals(content, newTabScreen(privateTab.tabId).state.shown().tab?.content)
+    }
 }

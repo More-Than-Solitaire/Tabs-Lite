@@ -1,10 +1,13 @@
 package com.gbros.tabslite.scenarios
 
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.search.SongVersionDestination
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -231,5 +234,34 @@ class SongVersionsTest {
 
         assertEquals(LoadingState.Success, screen.state.shown().loadingState)
         assertEquals(listOf(tab.tabId), screen.state.shown().versions.map { it.tabId })
+    }
+
+    @Test
+    fun offlineItSaysSoAndCanTryAgain() = app.scenario {
+        val tab = backend.addTab(songName = "Creep", artistName = "Radiohead")
+        backend.failure = FakeTabsBackend.Failure.Offline
+        val screen = newSongVersions(tab.songId)
+        compose.setContent {
+            AppTheme {
+                SongVersionDestination(
+                    viewModel = screen.viewModel,
+                    tabPane = null,
+                    onNavigateToTabByTabId = {},
+                    onNavigateToTabByPlaylistEntryId = {},
+                    onNavigateToSearch = {},
+                    onNavigateBack = {},
+                )
+            }
+        }
+        settle()
+        compose.waitForIdle()
+        compose.onNodeWithText("You're not connected to the internet.").assertIsDisplayed()
+
+        backend.failure = null
+        compose.onNodeWithText("Try again").performClick()
+        settle()
+        compose.waitForIdle()
+        compose.onNodeWithText("Version 1").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertDoesNotExist()
     }
 }
