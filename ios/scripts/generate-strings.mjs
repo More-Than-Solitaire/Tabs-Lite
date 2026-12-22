@@ -7,7 +7,8 @@
 // Sources:
 //   app/src/main/res/values/strings.xml            English, the source language
 //   app/src/main/res/values-<lang>/strings.xml     translations Crowdin syncs (added to the catalog too)
-//   ios/scripts/ios-strings.json                   strings only the iOS app has (keys start with ios_)
+//   ios/scripts/ios-strings.json                   strings only the iOS app has (keys start with ios_), with any
+//                                                  translations of them by language code
 //
 // Android format specifiers are converted to Apple ones (%s -> %@, %d -> %lld, positional ones keep their
 // position), escaped quotes are unescaped, <b> becomes ** (shown bold with L.styled), and <annotation> tags are
@@ -102,9 +103,9 @@ for (const [key, english_] of english) {
   }
   strings[key] = { ...(comment ? { comment } : {}), extractionState: 'manual', ...(translatable ? {} : { shouldTranslate: false }), localizations };
 }
-for (const [key, { value, comment }] of Object.entries(iosOnly)) {
+for (const [key, { value, comment, translations = {} }] of Object.entries(iosOnly)) {
   if (strings[key]) throw new Error(`${key} is already an Android string`);
-  strings[key] = { ...(comment ? { comment } : {}), extractionState: 'manual', localizations: { en: { stringUnit: { state: 'translated', value } } } };
+  strings[key] = { ...(comment ? { comment } : {}), extractionState: 'manual', localizations: Object.fromEntries(Object.entries({ en: value, ...translations }).map(([lang, text]) => [lang, localization({ value: text })])) };
 }
 
 const sorted = Object.fromEntries(Object.keys(strings).sort().map((k) => [k, strings[k]]));

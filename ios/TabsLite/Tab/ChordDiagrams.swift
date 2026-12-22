@@ -27,6 +27,14 @@ struct ChordDiagramView: View {
         stringLabels ?? ChordTuning(instrument: variation.instrument, notes: variation.tuning, isPlus: false).stringLabels
     }
 
+    /// The fingers' numbers, on the accent color
+    #if os(tvOS)
+    // tvOS has no systemBackground
+    private static let fingerColor = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white })
+    #else
+    private static let fingerColor = Color(uiColor: .systemBackground)
+    #endif
+
     private var stringCount: Int {
         let markers = variation.noteChordMarkers.map(\.string) + variation.openChordMarkers.map(\.string) + variation.mutedChordMarkers.map(\.string) + variation.barChordMarkers.map { max($0.startString, $0.endString) }
         return max(labels.count, markers.max() ?? 0, 4)
@@ -94,7 +102,7 @@ struct ChordDiagramView: View {
             let rect = CGRect(x: left, y: y(fret: bar.fret) - noteDiameter / 2, width: right - left, height: noteDiameter)
             context.fill(Path(roundedRect: rect, cornerRadius: noteDiameter / 2), with: .color(.accentColor))
             if bar.finger != .unknown {
-                context.draw(Text("\(bar.finger.position)").font(.system(size: noteDiameter * 0.6, weight: .bold)).foregroundColor(.white), at: CGPoint(x: rect.midX, y: rect.midY))
+                context.draw(Text("\(bar.finger.position)").font(.system(size: noteDiameter * 0.6, weight: .bold)).foregroundColor(Self.fingerColor), at: CGPoint(x: rect.midX, y: rect.midY))
             }
         }
 
@@ -103,7 +111,7 @@ struct ChordDiagramView: View {
             let center = CGPoint(x: x(note.string), y: y(fret: note.fret))
             context.fill(Path(ellipseIn: CGRect(x: center.x - noteDiameter / 2, y: center.y - noteDiameter / 2, width: noteDiameter, height: noteDiameter)), with: .color(.accentColor))
             if note.finger != .unknown {
-                context.draw(Text("\(note.finger.position)").font(.system(size: noteDiameter * 0.6, weight: .bold)).foregroundColor(.white), at: center)
+                context.draw(Text("\(note.finger.position)").font(.system(size: noteDiameter * 0.6, weight: .bold)).foregroundColor(Self.fingerColor), at: center)
             }
         }
 

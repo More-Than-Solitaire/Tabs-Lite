@@ -57,7 +57,7 @@ enum L {
     static func actionLabel(_ action: UserMessage.Action) -> String {
         switch action {
         case .calibrateChordFollowing: s("chord_follow_calibrate")
-        case .undoReloadReset: s("generic_action_undo")
+        case .undoReloadReset, .undoDelete: s("generic_action_undo")
         }
     }
 
@@ -92,9 +92,9 @@ extension PlaylistsSortBy {
 extension ThemeSelection {
     var label: String {
         switch self {
-        case .system: L.s("theme_selection_system")
-        case .forceDark: L.s("theme_selection_dark")
-        case .forceLight: L.s("theme_selection_light")
+        case .system: L.s("ios_appearance_automatic")
+        case .forceDark: L.s("ios_appearance_dark")
+        case .forceLight: L.s("ios_appearance_light")
         }
     }
 

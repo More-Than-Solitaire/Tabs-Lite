@@ -189,6 +189,27 @@ describe('editorContent', () => {
     });
   });
 
+  describe('inserting from inside a staff', () => {
+    const staff = ['e|---|', 'B|---|'];
+
+    it('puts a new staff below the whole staff, with an empty line between them', () => {
+      const [inserted, cursor] = insertStaff(content('e|--0--|', 'B|--1--|', 'two'), 0, staff);
+      expect(texts(inserted)).toEqual(['e|--0--|', 'B|--1--|', '', 'e|---|', 'B|---|', 'two']);
+      expect(cursor).toEqual({ line: 3, column: 0 });
+    });
+
+    it('leaves an empty line before a staff that follows', () => {
+      const [inserted, cursor] = insertStaff(content('one', 'e|--0--|'), 0, staff);
+      expect(texts(inserted)).toEqual(['one', 'e|---|', 'B|---|', '', 'e|--0--|']);
+      expect(cursor).toEqual({ line: 1, column: 0 });
+    });
+
+    it('puts a heading below the whole staff', () => {
+      const [edited] = insertSectionHeader(content('e|--0--|', 'B|--1--|'), 0, 'Chorus');
+      expect(texts(edited)).toEqual(['e|--0--|', 'B|--1--|', '[Chorus]', '']);
+    });
+  });
+
   describe('chords and headings', () => {
     it('adds, moves, renames and removes a chord', () => {
       let c = content('abc');

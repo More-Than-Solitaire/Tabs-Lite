@@ -217,7 +217,7 @@ struct PeopleWithAccessSection: View {
                         } else {
                             Button { onRemove(person.uid) } label: {
                                 Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.secondary)
                                     .imageScale(.large)
                             }
                             .buttonStyle(.borderless)

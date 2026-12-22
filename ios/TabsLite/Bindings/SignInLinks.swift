@@ -55,14 +55,19 @@ struct SignInNotice: Equatable, Identifiable {
     }
 }
 
-/// Shows the router's `SignInNotice` at the bottom of the window for a few seconds
+/// Shows the router's `SignInNotice` at the bottom of the window, or of the settings while they cover it, for a few
+/// seconds
 struct SignInNoticeModifier: ViewModifier {
+    /// Whether this is the settings sheet's, which shows it instead of the window's while the sheet is open
+    let inSettings: Bool
     @Environment(Router.self) private var router
+
+    private var notice: SignInNotice? { router.showingSettings == inSettings ? router.signInNotice : nil }
 
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .bottom) {
-                if let notice = router.signInNotice {
+                if let notice {
                     Label(notice.text, systemImage: notice.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                         .font(.subheadline)
                         .padding(.horizontal, 16)
@@ -76,11 +81,12 @@ struct SignInNoticeModifier: ViewModifier {
                         .accessibilityAddTraits(.isStaticText)
                 }
             }
-            .animation(.default, value: router.signInNotice)
-            .task(id: router.signInNotice?.id) {
-                guard let notice = router.signInNotice else { return }
+            .animation(.default, value: notice)
+            .task(id: notice?.id) {
+                guard let notice else { return }
                 UIAccessibility.post(notification: .announcement, argument: notice.text)
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                // cancelled when the settings open or close, where the other one shows it for its own few seconds
+                do { try await Task.sleep(nanoseconds: 4_000_000_000) } catch { return }
                 if router.signInNotice?.id == notice.id { router.signInNotice = nil }
             }
     }

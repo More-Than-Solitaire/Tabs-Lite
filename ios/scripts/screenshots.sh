@@ -54,12 +54,16 @@ free_shots() {
 }
 
 tablet_shots() {
+  # the first launches on CI's iPad simulator can still show the launch screen after the usual 4 seconds
+  local WAIT=8
   shoot tablet-01-favorites -fakes -tab favorites
   shoot tablet-02-playlists -fakes -tab playlists
   shoot tablet-03-playlist -fakes -tab playlists -route tabslite://myplaylist/1
   shoot tablet-04-tab -fakes -route tabslite://tab/sample-amazing-grace
   shoot tablet-05-search -fakes -route tabslite://search/amazing%20grace
   shoot tablet-06-settings -fakes -tab settings
+  shoot tablet-09-tab-in-playlist -fakes -tab playlists -route tabslite://entry/1
+  shoot tablet-10-search-tab -fakes -tab search
   shoot tablet-07-cast-remote -fakes -pro -casting -route tabslite://tab/sample-amazing-grace -openSheet remote
   shoot tablet-07b-cast-picker -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet cast
   shoot tablet-08-chord-calibration -fakes -chordCalibration calibrating -route tabslite://tab/sample-amazing-grace
@@ -110,6 +114,14 @@ shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
 # a new tab: the editor opens at once, and its song is picked in a sheet
 shoot 24-new-tab -fakes -route "tabslite://create?q=amazing"
 shoot 25-song-picker -fakes -route "tabslite://create?q=amazing" -openSheet songPicker
+shoot 29-search-tab -fakes -tab search
+shoot 30-account-signed-out -fakes -signedOut -route tabslite://account
+shoot 31-song-versions-offline -fakes -route tabslite://song/offline
+# text as large as the accessibility sizes start
+xcrun simctl ui "$DEVICE" content_size accessibility-medium
+shoot 32-large-text-favorites -fakes -tab favorites
+shoot 33-large-text-tab -fakes -route tabslite://tab/sample-amazing-grace
+xcrun simctl ui "$DEVICE" content_size large
 # sharing private tabs and playlists with people
 shoot 20-join-tab -fakes -route "tabslite://tab/sample-river-pray?invite=$INVITE"
 shoot 21-join-playlist -fakes -tab playlists -route "tabslite://playlist/choir-practice?invite=$INVITE"

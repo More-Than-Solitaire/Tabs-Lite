@@ -166,7 +166,12 @@ struct TVSongVersionsScreen: View {
                             }
                         }
                     }
-                    if state.versions.isEmpty { ProgressView().frame(maxWidth: .infinity) }
+                    if let error = L.error(state.loadingState) {
+                        Text(error)
+                        Button(L.s("generic_action_try_again")) { viewModel.onRetry() }
+                    } else if state.versions.isEmpty {
+                        ProgressView().frame(maxWidth: .infinity)
+                    }
                     LazyVGrid(columns: cardColumns, spacing: 40) {
                         ForEach(state.versions) { tab in
                             TVCard(title: L.s("tab_version_number", tab.version), subtitle: tab.artistName, detail: rating(tab)) {

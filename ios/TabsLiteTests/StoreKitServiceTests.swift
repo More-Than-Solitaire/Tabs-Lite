@@ -119,6 +119,7 @@ private final class RecordingStoreListener: NSObject, Shared.StoreListener {
     }
     func onPurchase(signedTransaction: String?) { lock.withLock { _signedTransaction = signedTransaction } }
     func onPurchaseFailed() { lock.withLock { _failed = true } }
+    func onRestoreFinished(result: Shared.StoreRestoreResult) {}
 
     func waitFor(timeout: TimeInterval = 20, _ condition: (RecordingStoreListener) -> Bool) async throws {
         let end = Date().addingTimeInterval(timeout)

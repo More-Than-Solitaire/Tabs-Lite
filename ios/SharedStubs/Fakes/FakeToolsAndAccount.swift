@@ -82,6 +82,9 @@ public final class FakeTunerViewModel: TunerViewModeling {
 public final class FakeTuningPickerViewModel: TuningPickerViewModeling {
     private let store: FakeStore
     private var instrument: TunerInstrument?
+    private var userMessage: UserMessage?
+    /// The custom tuning deleted last, where it was in the list, and whether it was the tuner's
+    private var deleted: (tuning: Tuning, index: Int, wasSelected: Bool)?
 
     public init(store: FakeStore = .shared, instrument: TunerInstrument? = nil) {
         self.store = store
@@ -93,6 +96,7 @@ public final class FakeTuningPickerViewModel: TuningPickerViewModeling {
         state.selected = store.selectedTuning
         state.customTunings = store.customTunings
         state.instrument = instrument
+        state.userMessage = userMessage
         state.useFlats = store.settings.useFlats
         state.notation = store.settings.chordNotation
         state.isPlus = store.hasPro
@@ -117,8 +121,18 @@ public final class FakeTuningPickerViewModel: TuningPickerViewModeling {
         store.settings.tuningId = tuning.id
     }
     public func deleteCustomTuning(tuning: Tuning) {
-        store.customTunings.removeAll { $0.id == tuning.id }
+        guard let index = store.customTunings.firstIndex(where: { $0.id == tuning.id }) else { return }
+        deleted = (tuning, index, store.settings.tuningId == tuning.id)
+        store.customTunings.remove(at: index)
         if store.settings.tuningId == tuning.id { store.settings.tuningId = TuningPresets.guitarStandard.id }
+        userMessage = UserMessage(.messageTuningDeleted, action: .undoDelete)
+    }
+    public func onUserMessageShown() { userMessage = nil }
+    public func onUserMessageAction(action: UserMessage.Action) {
+        guard action == .undoDelete, let deleted else { return }
+        self.deleted = nil
+        store.customTunings.insert(deleted.tuning, at: min(deleted.index, store.customTunings.count))
+        if deleted.wasSelected { store.settings.tuningId = deleted.tuning.id }
     }
 }
 
@@ -159,6 +173,7 @@ public final class FakeAccountViewModel: AccountViewModeling {
     private var errorMessage: String?
     private var emailLinkSentTo: String?
     private var purchaseFailed = false
+    private var nothingToRestore = false
 
     public init(store: FakeStore = .shared, billing: StoreBilling = FakeStoreBilling(), googleSignIn: GoogleSignInProvider = FakeGoogleSignIn()) {
         self.store = store
@@ -177,6 +192,7 @@ public final class FakeAccountViewModel: AccountViewModeling {
         state.hasStoreSubscription = store.hasPro
         state.plusPrice = billing.plusPrice
         state.purchaseFailed = purchaseFailed
+        state.nothingToRestore = nothingToRestore
         state.linkState = store.hasPro ? .linked : .idle
         state.emailLinkSentTo = emailLinkSentTo
         state.isBusy = isBusy
@@ -192,6 +208,8 @@ public final class FakeAccountViewModel: AccountViewModeling {
             isBusy = false
         }
     }
+
+    public func restorePurchases() { nothingToRestore = !store.hasPro }
 
     public func signInWithApple(idToken: String, rawNonce: String) { store.signedInEmail = "you@privaterelay.appleid.com" }
 
@@ -213,7 +231,7 @@ public final class FakeAccountViewModel: AccountViewModeling {
     public func retryLink() {}
     public func signOut() { store.signedInEmail = nil; store.isPlus = false }
     public func deleteAccount() { signOut() }
-    public func dismissError() { errorMessage = nil; purchaseFailed = false }
+    public func dismissError() { errorMessage = nil; purchaseFailed = false; nothingToRestore = false }
 }
 
 // MARK: - Fake platform services

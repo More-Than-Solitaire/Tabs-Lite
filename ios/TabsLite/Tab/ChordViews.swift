@@ -247,7 +247,7 @@ struct ChordRail: View {
     let chords: TabChordsUiState
     /// The space it shares with the tab, or the remote's controls. It takes at most half its width.
     let space: CGSize
-    /// Room left below the last chord, so it can scroll clear of the autoscroll button
+    /// Room left below the last chord
     var bottomClearance: CGFloat = 6
     let onChordClick: (String) -> Void
     let onColumnsChange: (Int) -> Void

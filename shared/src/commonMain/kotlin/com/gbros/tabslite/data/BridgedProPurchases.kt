@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.kotlincrypto.hash.sha2.SHA256
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,9 @@ interface StoreListener {
 
     /** Not called for a cancelled purchase */
     fun onPurchaseFailed()
+
+    /** Answers [StoreBridge.restore], after [onPurchase] has reported what the store has */
+    fun onRestoreFinished(result: StoreRestoreResult)
 }
 
 /** The platform's app store, as callbacks Swift implements */
@@ -27,6 +31,9 @@ interface StoreBridge {
      * Returns false if the purchase sheet couldn't be shown.
      */
     fun purchase(appAccountToken: String): Boolean
+
+    /** Asks the store again for this store account's purchases, then calls [StoreListener.onRestoreFinished] */
+    fun restore()
 }
 
 /**
@@ -42,6 +49,8 @@ class BridgedProPurchases(private val bridge: StoreBridge) : ProPurchases {
     private val _purchaseFailed = MutableStateFlow(false)
     /** Whether [start] has run */
     private var started = false
+    /** Completed when the store answers the restore under way, or null if there's none */
+    private var restoring: CompletableDeferred<StoreRestoreResult>? = null
 
     override val product: StateFlow<ProPurchases.Product?> = _product.asStateFlow()
     override val purchase: StateFlow<ProPurchases.Purchase?> = _purchase.asStateFlow()
@@ -63,6 +72,11 @@ class BridgedProPurchases(private val bridge: StoreBridge) : ProPurchases {
                 override fun onPurchaseFailed() {
                     _purchaseFailed.value = true
                 }
+
+                override fun onRestoreFinished(result: StoreRestoreResult) {
+                    restoring?.complete(result)
+                    restoring = null
+                }
             },
         )
     }
@@ -70,6 +84,15 @@ class BridgedProPurchases(private val bridge: StoreBridge) : ProPurchases {
     override fun launchPurchase(host: UiHost, obfuscatedAccountId: String): Boolean {
         _purchaseFailed.value = false
         return bridge.purchase(appAccountToken(obfuscatedAccountId))
+    }
+
+    override suspend fun restore(): StoreRestoreResult {
+        // a second request while the store's sign-in is open waits for the first one's answer
+        restoring?.let { return it.await() }
+        val answer = CompletableDeferred<StoreRestoreResult>()
+        restoring = answer
+        bridge.restore()
+        return answer.await()
     }
 
     companion object {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chordChoice, INSTRUMENTS, isAvailable, standardTuning, TUNINGS, tuningLabel } from '../src/model/chordInstruments';
+import { chordChoice, INSTRUMENTS, isAvailable, standardTuning, stringLabels, TUNINGS, tuningLabel } from '../src/model/chordInstruments';
 import { chordKey } from '../src/data/chords';
 
 // Same checks as the app's ChordTuningTest.
@@ -53,6 +53,16 @@ describe('chord instruments and tunings', () => {
     expect(tuningLabel(TUNINGS.guitar[1])).toBe('Drop D (D A D G B E)');
     expect(tuningLabel(TUNINGS.guitar[8])).toBe('C# Standard (C# F# B E G# C#)');
     expect(tuningLabel({ notes: 'C G C G C E', pro: true })).toBe('C G C G C E');
+  });
+
+  it('names the strings, with the highest in lower case when another has its note', () => {
+    const standard = (i: keyof typeof strings) => stringLabels(i, standardTuning(i));
+    expect(standard('guitar')).toEqual(['E', 'A', 'D', 'G', 'B', 'e']);
+    expect(standard('banjo')).toEqual(['g', 'D', 'G', 'B', 'D']);
+    expect(standard('tenorBanjo')).toEqual(['C', 'G', 'D', 'A']);
+    expect(standard('bass')).toEqual(['E', 'A', 'D', 'G']);
+    expect(standard('ukulele')).toEqual(['G', 'C', 'E', 'A']);
+    expect(stringLabels('guitar', TUNINGS.guitar[3])).toEqual(['D', 'A', 'D', 'G', 'A', 'd']);
   });
 
   it('keeps the saved-shape key from before tunings for standard tuning', () => {

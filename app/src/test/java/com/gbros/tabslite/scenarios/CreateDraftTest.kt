@@ -2,22 +2,33 @@ package com.gbros.tabslite.scenarios
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.toFontFamily
 import androidx.lifecycle.SavedStateHandle
 import com.gbros.tabslite.LoadingState
+import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tab.editor.DocPosition
+import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
+import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.create.CreateTabActions
 import com.gbros.tabslite.ui.create.CreateTabContentScreen
 import com.gbros.tabslite.ui.create.CreateTabUiState
+import com.gbros.tabslite.ui.create.DocumentEditorState
 import com.gbros.tabslite.ui.create.NewTabKind
 import com.gbros.tabslite.ui.create.SubmitProblem
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -30,6 +41,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.lang.reflect.Proxy
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * What the user writes on the create tab screen isn't lost: leaving asks first, and the draft outlives the app's
@@ -118,6 +130,225 @@ class CreateDraftTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
         assertEquals(0, compose.onAllNodesWithText("Save as a draft?").fetchSemanticsNodes().size)
+    }
+
+    /** Draws the screen showing [state], calling [onClosePad] when it closes the fret pad. */
+    private fun showScreen(state: () -> CreateTabUiState, onClosePad: () -> Unit) {
+        val actions = object : CreateTabActions by NoActions {
+            override fun closeFretPad() = onClosePad()
+        }
+        compose.setContent {
+            AppTheme {
+                CreateTabContentScreen(state = state(), actions = actions, navigateBack = {}, navigateToTabByTabId = {}, onSignIn = {})
+            }
+        }
+    }
+
+    /** A new tab with a staff being written with the fret pad. */
+    private val writingAStaff = CreateTabUiState(
+        hasUnsavedChanges = true,
+        editor = DocumentEditorState(
+            content = EditorContent.fromMarkup("[tab]e|--0--|\nB|--1--|[/tab]"),
+            selection = DocSelection(DocPosition(0, 2)),
+            fretPadOpen = true,
+        ),
+    )
+
+    @Test
+    fun backClosesTheFretPadBeforeAskingToSave() {
+        val state = mutableStateOf(writingAStaff)
+        showScreen({ state.value }, onClosePad = { state.value = state.value.copy(editor = state.value.editor.copy(fretPadOpen = false)) })
+        compose.onNodeWithText("Review and submit").assertDoesNotExist()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Save as a draft?").assertDoesNotExist()
+        compose.onNodeWithText("Review and submit").assertIsDisplayed()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText("Save as a draft?").assertIsDisplayed()
+    }
+
+    @Test
+    fun openingThePreviewClosesTheFretPad() {
+        val state = mutableStateOf(writingAStaff)
+        showScreen({ state.value }, onClosePad = { state.value = state.value.copy(editor = state.value.editor.copy(fretPadOpen = false)) })
+        compose.onNodeWithContentDescription("Preview").performClick()
+        compose.onNodeWithText("Review and submit").assertIsDisplayed()
+    }
+
+    @Test
+    fun markupIsMonospacedSoTablatureLinesUp() {
+        showScreen({ CreateTabUiState(editorMode = EditorMode.Markup, content = "e|--0--|") }, onClosePad = {})
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("e|--0--|").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(Font(R.font.roboto_mono_regular).toFontFamily(), layouts.single().layoutInput.style.fontFamily)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun theFretPadIsBesideTheStaffOnAPhoneInLandscape() {
+        showScreen({ writingAStaff }, onClosePad = {})
+        val staff = compose.onNodeWithText("e|--0--|", substring = true).assertIsDisplayed().getBoundsInRoot()
+        val pad = compose.onNodeWithText("Done").assertIsDisplayed().getBoundsInRoot()
+        assertTrue("staff $staff, pad $pad", staff.right <= pad.left)
+        compose.onNodeWithText("7").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun theStaffBeingWrittenIsScrolledIntoView() {
+        val lyrics = List(30) { "Line $it" }.joinToString("\n")
+        val content = EditorContent.fromMarkup("$lyrics\n[tab]e|--0--|\nB|--1--|[/tab]")
+        showScreen({ CreateTabUiState(editor = DocumentEditorState(content = content, selection = DocSelection(DocPosition(30, 2)), fretPadOpen = true)) }, onClosePad = {})
+        compose.onNodeWithText("e|--0--|", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun theFretPadIsUnderTheStaffOnAPhoneInPortrait() {
+        showScreen({ writingAStaff }, onClosePad = {})
+        val staff = compose.onNodeWithText("e|--0--|", substring = true).assertIsDisplayed().getBoundsInRoot()
+        val pad = compose.onNodeWithText("Done").assertIsDisplayed().getBoundsInRoot()
+        assertTrue("staff $staff, pad $pad", staff.bottom <= pad.top)
+    }
+
+    @Test
+    fun aDraftOfATabThatChangedOffersTheLatestVersion() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "Today is gona be the day", difficulty = "novice")
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        screen.typeContent("Today is gonna be the day")
+        screen.saveDraft()
+        screen.state.shown()
+        close(screen)
+
+        // nobody changed it, so there's nothing to warn about
+        val unchanged = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        assertFalse(unchanged.state.shown().tabChangedSinceDraft)
+        close(unchanged)
+
+        backend.replaceContent(wonderwall.tabId, "Today is gona be the day that")
+        // offline, the draft opens without the warning
+        backend.failure = FakeTabsBackend.Failure.Offline
+        val offline = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        assertEquals("Today is gonna be the day", offline.state.shown().content)
+        assertFalse(offline.state.shown().tabChangedSinceDraft)
+        assertEquals(LoadingState.NotStarted, offline.state.shown().submissionStatus)
+        close(offline)
+        backend.failure = null
+
+        val reopened = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        val shown = reopened.state.shown()
+        assertTrue(shown.tabChangedSinceDraft)
+        assertEquals("Today is gonna be the day", shown.content)
+        // sending it anyway still works
+        assertTrue(shown.canSubmit)
+
+        reopened.loadLatestVersion()
+        val latest = reopened.state.shown()
+        assertEquals("Today is gona be the day that", latest.content)
+        assertEquals(EditorContent.fromMarkup(latest.content), latest.editor.content)
+        assertFalse(latest.tabChangedSinceDraft)
+        assertFalse(latest.isSavedDraft)
+        assertFalse(latest.hasUnsavedChanges)
+        assertEquals(listOf(SubmitProblem.NothingChanged), latest.problems)
+        close(reopened)
+
+        // the draft is gone
+        assertFalse(newSuggestFix(wonderwall.songId, wonderwall.tabId).state.shown().isSavedDraft)
+    }
+
+    @Test
+    fun aDraftOfTheUsersOwnTabNoticesAChangeToo() = app.scenario {
+        signIn("alice")
+        val own = backend.addPrivateTab(songName = "Wonderwall", author = "alice", content = "Today is gona be the day")
+        val screen = newEditOwnTab(own.songId, own.tabId)
+        screen.typeContent("Today is gonna be the day")
+        screen.saveDraft()
+        screen.state.shown()
+        close(screen)
+        backend.replaceContent(own.tabId, "Changed on the website")
+
+        assertTrue(newEditOwnTab(own.songId, own.tabId).state.shown().tabChangedSinceDraft)
+    }
+
+    @Test
+    fun aDraftWrittenBeforeTheTabLoadedLoadsItAgain() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "Today is gona be the day", capo = 2, difficulty = "intermediate")
+        backend.failure = FakeTabsBackend.Failure.Offline
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        screen.typeContent("Today is gonna be the day")
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.Standard)
+        screen.saveDraft()
+        screen.state.shown()
+        close(screen)
+
+        // still offline: sending it would replace the whole tab
+        val offline = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        assertTrue(SubmitProblem.TabNotLoaded in offline.state.shown().problems)
+        close(offline)
+
+        backend.failure = null
+        val reopened = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        val shown = reopened.state.shown()
+        assertEquals("Today is gonna be the day", shown.content)
+        assertEquals(TabDifficulty.novice, shown.difficulty)
+        // what the user hadn't written is filled in, which isn't a change to lose
+        assertEquals(2, shown.capo)
+        assertFalse(shown.hasUnsavedChanges)
+        assertTrue(shown.canSubmit)
+    }
+
+    @Test
+    fun aDraftSentWithoutAnAnswerIsNotAddedTwice() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        screen.typeContent("Today is gonna be the day")
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.Standard)
+        backend.failure = FakeTabsBackend.Failure.AnswerLost
+        screen.submitTab()
+        screen.state.shown()
+        screen.saveDraft()
+        screen.state.shown()
+        close(screen)
+
+        backend.failure = null
+        val reopened = newCreateTab(wonderwall.songId)
+        reopened.state.shown()
+        reopened.submitTab()
+        assertEquals(LoadingState.Success, reopened.state.shown().submissionStatus)
+        assertEquals(1, backend.tabsOf("Wonderwall").count { it.tabId != wonderwall.tabId })
+    }
+
+    @Test
+    fun aSavedDraftSentWithoutAnAnswerIsNotAddedTwice() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        screen.typeContent("Today is gonna be the day")
+        screen.difficultyUpdated(TabDifficulty.novice)
+        screen.tuningUpdated(TabTuning.Standard)
+        screen.saveDraft()
+        screen.state.shown()
+        close(screen)
+
+        // sent as it was saved, so leaving doesn't ask to save it again
+        val sent = newCreateTab(wonderwall.songId)
+        sent.state.shown()
+        backend.failure = FakeTabsBackend.Failure.AnswerLost
+        sent.submitTab()
+        assertFalse(sent.state.shown().hasUnsavedChanges)
+        close(sent)
+
+        backend.failure = null
+        val reopened = newCreateTab(wonderwall.songId)
+        reopened.state.shown()
+        reopened.submitTab()
+        assertEquals(LoadingState.Success, reopened.state.shown().submissionStatus)
+        assertEquals(1, backend.tabsOf("Wonderwall").count { it.tabId != wonderwall.tabId })
     }
 
     @Test

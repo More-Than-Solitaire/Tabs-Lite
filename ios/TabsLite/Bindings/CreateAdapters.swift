@@ -46,6 +46,10 @@ final class CreateTabAdapter: CreateTabViewModeling {
     }
     func newSongPicked() { kotlin.doNewSongPicked() }
     func submitTab() { kotlin.submitTab() }
+    func onUserMessageShown() { kotlin.onUserMessageShown() }
+    func onUserMessageAction(action: SharedStubs.UserMessage.Action) {
+        kotlin.onUserMessageAction(action: action.sameCase(in: Shared.UserMessage.Action.self))
+    }
 
     func sectionTextChanged(sectionIndex: Int, text: String, selection: SharedStubs.TextSelection, composition: SharedStubs.TextSelection?) {
         kotlin.sectionTextChanged(sectionIndex: Int32(sectionIndex), text: text, selection: selection.kotlin, composition: composition?.kotlin)
@@ -173,5 +177,6 @@ extension SharedStubs.CreateTabUiState {
         summary = state.summary
         detailsRevision = Int(state.detailsRevision)
         editor = SharedStubs.DocumentEditorState(state.editor)
+        userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
     }
 }

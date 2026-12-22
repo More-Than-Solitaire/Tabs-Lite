@@ -346,7 +346,9 @@ jobs:
       # the ones the UI tests keep, named after them in manifest.json
       - name: Screenshots from the UI tests
         if: steps.shots.outputs.take == 'true'
-        run: xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path screenshots/ui-tests
+        run: |
+          xcrun xcresulttool export attachments --path build/TestResults.xcresult --output-path screenshots/ui-tests
+          xcrun xcresulttool export attachments --path build/TestResults-iPad.xcresult --output-path screenshots/ipad/ui-tests
 
       - name: Free edition screenshots
         if: steps.shots.outputs.take == 'true'
