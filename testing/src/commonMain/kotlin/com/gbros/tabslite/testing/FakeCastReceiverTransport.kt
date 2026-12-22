@@ -11,9 +11,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * A phone on the other end of the Cast channel, for the TV side. Make it talk with [phoneSends]
- * (or [phoneSendsRaw] for text of another version), and connect with [phoneConnects] ([phoneDisconnects]); [sent] are
- * the raw texts the TV sent, [messages] those decoded.
+ * A phone on the other end of the Cast channel, for the TV side: it talks with [phoneSends] ([phoneSendsRaw] for another version's text)
+ * after [phoneConnects]. [sent] are the raw texts the TV sent, [messages] those decoded.
  */
 class FakeCastReceiverTransport : CastReceiverTransport {
     private val _incoming = MutableSharedFlow<String>(extraBufferCapacity = 64)

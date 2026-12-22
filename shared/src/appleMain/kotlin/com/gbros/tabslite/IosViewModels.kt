@@ -49,10 +49,10 @@ class IosViewModels(
     )
 
     /** The ViewModel of the search results for [query] */
-    fun search(query: String): SearchViewModel = SearchViewModel(query, artistId = null, letUserChooseTypes = true, app.tabs, app.settings, app.account)
+    fun search(query: String): SearchViewModel = SearchViewModel(query, artistId = null, app.tabs, app.settings, app.account)
 
     /** The search screen's ViewModel, listing the songs of the artist [artistId] */
-    fun artistSongs(artistId: String): SearchViewModel = SearchViewModel("", artistId, letUserChooseTypes = true, app.tabs, app.settings, app.account)
+    fun artistSongs(artistId: String): SearchViewModel = SearchViewModel("", artistId, app.tabs, app.settings, app.account)
 
 
     /** The ViewModel of the versions of the song [songId], showing [type] first if it has any */

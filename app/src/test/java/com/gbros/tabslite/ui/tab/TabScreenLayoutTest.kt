@@ -134,6 +134,20 @@ class TabScreenLayoutTest {
     }
 
     @Test
+    fun unpinningTheChordsKeepsTheSameLinesOnScreen() {
+        state = loaded.copy(chords = loaded.chords.copy(pinnedInPortrait = true))
+        open(TabPlace(item = 12, offsetPx = 5))
+
+        state = loaded
+        compose.waitForIdle()
+        assertEquals(11 to 5, scrollState.firstVisibleItemIndex to scrollState.firstVisibleItemScrollOffset)
+
+        state = loaded.copy(chords = loaded.chords.copy(pinnedInPortrait = true))
+        compose.waitForIdle()
+        assertEquals(12 to 5, scrollState.firstVisibleItemIndex to scrollState.firstVisibleItemScrollOffset)
+    }
+
+    @Test
     fun aPlaceIsTheSameLinesWithAndWithoutPinnedChords() {
         state = loaded.copy(chords = loaded.chords.copy(pinnedInPortrait = true))
         open(TabPlace(item = 12, offsetPx = 5))

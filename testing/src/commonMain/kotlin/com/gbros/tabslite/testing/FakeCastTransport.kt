@@ -14,9 +14,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * A TV app on the other end of the Cast channel. [connect] succeeds at once with [tvName];
- * [sent] are the raw texts the phone sent, [commands] those decoded. Make the TV talk with
- * [tvSends] (or [tvSendsRaw] for text of another version), and drop the link with [tvDisconnects].
+ * A TV app on the other end of the Cast channel, named [tvName], which [connect] reaches at once. It talks with [tvSends] ([tvSendsRaw] for
+ * another version's text); [sent] are the raw texts the phone sent, [commands] those decoded.
  */
 class FakeCastTransport(private val tvName: String = "Living room TV") : CastTransport {
     private val _connection = MutableStateFlow<CastConnection>(CastConnection.Disconnected)

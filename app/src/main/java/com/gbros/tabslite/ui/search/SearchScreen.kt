@@ -140,7 +140,6 @@ private fun SearchDestination(
     query: String = "",
     artistId: String? = null,
     artistName: String = "",
-    letUserChooseTypes: Boolean = true,
     onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
     onNavigateToSearch: (String) -> Unit,
     onNavigateBack: () -> Unit,
@@ -150,7 +149,7 @@ private fun SearchDestination(
     tabPane: TabPane?,
 ) {
     val app = LocalContext.current.appContainer
-    val viewModel = viewModel { SearchViewModel(query, artistId, letUserChooseTypes, app.tabs, app.settings, app.account, artistName) }
+    val viewModel = viewModel { SearchViewModel(query, artistId, app.tabs, app.settings, app.account, artistName) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchBar = rememberTabsSearchBarState(viewModel.tabSearchBarViewModel)
 

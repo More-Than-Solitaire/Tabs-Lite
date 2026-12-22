@@ -222,6 +222,7 @@ public enum TabFileFormat: String, CaseIterable, Hashable, Sendable {
 /// The messages ViewModels show, replacing Android string resource IDs (`R.string.*`) in UI state. Each raw
 /// value is the Android string's name, which is also its key in `Localizable.xcstrings`.
 public enum MessageKey: String, CaseIterable, Hashable, Sendable {
+    case accountError = "account_error"
     case messageAccessRemoveFailed = "message_access_remove_failed"
     case messageAddToPlaylistFailed = "message_add_to_playlist_failed"
     case messageCastAppMissing = "message_cast_app_missing"
@@ -305,4 +306,11 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageTabStatusChangeFailed = "message_tab_status_change_failed"
     case messageTabUnavailableForLegalReasons = "message_tab_unavailable_for_legal_reasons"
     case messageTuningDeleted = "message_tuning_deleted"
+    case messageAlreadySignedIn = "message_already_signed_in"
+    case messageGoogleSignInFailed = "message_google_sign_in_failed"
+    case messageGoogleSignInNoAccount = "message_google_sign_in_no_account"
+    case messageGoogleSignInUnavailable = "message_google_sign_in_unavailable"
+    case messageSignInLinkUsed = "message_sign_in_link_used"
+    case messageStorePurchaseFailed = "message_store_purchase_failed"
+    case messageStoreUnreachable = "message_store_unreachable"
 }

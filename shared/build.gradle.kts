@@ -1,10 +1,8 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 
-// The code the Android app and the iOS app share: data models, the data layer and ViewModels.
-// :app is the Android shell around it (Compose UI, activities, Android implementations of the
-// platform interfaces, resources). The iOS app (ios/) uses it as the Shared XCFramework, built on
-// macOS (iOS targets can't be compiled on other hosts; Gradle skips them there).
+// The code the Android app and the iOS app share: data models, the data layer and ViewModels. The iOS app (ios/) uses it as the
+// Shared XCFramework, built on macOS (iOS targets can't be compiled on other hosts; Gradle skips them there).
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
@@ -103,10 +101,8 @@ dependencies {
     add("kspTvosSimulatorArm64", libs.room.compiler)
 }
 
-// So `./gradlew testFullDebugUnitTest` (or testFossDebugUnitTest) runs this module's tests with the
-// app's: the multiplatform Android library has a single variant, whose test task has another name.
-// CI names :shared:testAndroidHostTest itself. Lint checks this module as part of :app's
-// lintFullDebug and lintFossDebug (checkDependencies there).
+// So `./gradlew testFullDebugUnitTest` (or testFossDebugUnitTest) runs this module's tests with the app's: the multiplatform
+// Android library has a single variant, whose test task has another name.
 listOf("testFullDebugUnitTest", "testFossDebugUnitTest").forEach { name ->
     tasks.register(name) {
         group = "verification"

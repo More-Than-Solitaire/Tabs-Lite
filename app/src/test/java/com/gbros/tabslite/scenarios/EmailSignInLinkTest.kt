@@ -1,5 +1,7 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.data.AccountError
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
@@ -41,7 +43,7 @@ class EmailSignInLinkTest {
         val state = screen.state.shown()
         assertTrue(state.isSignedIn)
         assertFalse(state.needsEmailToFinishSignIn)
-        assertNull(state.errorMessage)
+        assertNull(state.error)
     }
 
     @Test
@@ -128,6 +130,6 @@ class EmailSignInLinkTest {
         settle()
         accountServer.linksExpired = true
 
-        assertEquals(AccountRepository.EmailLinkResult.Failed("The link has expired"), openEmailSignInLink("player@example.com"))
+        assertEquals(AccountRepository.EmailLinkResult.Failed(AccountError(Message.AccountError, "The link has expired")), openEmailSignInLink("player@example.com"))
     }
 }
