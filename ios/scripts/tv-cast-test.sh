@@ -23,7 +23,7 @@ kill "$BROWSE"
 cat "$OUT/bonjour.txt"
 grep -q "_tabslite._tcp" <(grep Add "$OUT/bonjour.txt") || { echo "::error::The app isn't advertised with Bonjour"; exit 1; }
 
-node "$SCRIPTS/fake-phone.mjs" 127.0.0.1 "$PORT" --shown "sleep 2; xcrun simctl io $DEVICE screenshot '$OUT/cast-tab.png'"
+node "$SCRIPTS/fake-phone.mjs" 127.0.0.1 "$PORT" --shown "sleep 10; xcrun simctl io $DEVICE screenshot '$OUT/cast-tab.png'"
 xcrun simctl io "$DEVICE" screenshot "$OUT/cast-stopped.png"
 
 # off screen it stops, and back on screen it starts again

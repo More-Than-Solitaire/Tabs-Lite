@@ -120,6 +120,10 @@ private struct MonospacedLine: View {
             length = max(chord.column, length)
             var name = AttributedString(notation.display(chord.name))
             name.link = TabLineLayout.chordURL(chord.name)
+            #if os(tvOS)
+            // tvOS doesn't color links
+            name.foregroundColor = .accentColor
+            #endif
             row += name
             length += notation.display(chord.name).count
         }
