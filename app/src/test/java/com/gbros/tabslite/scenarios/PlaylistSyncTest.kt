@@ -245,6 +245,18 @@ class PlaylistSyncTest {
     }
 
     @Test
+    fun aPlaylistMadeWhileTheConnectionDropsForAMomentIsStillSent() = app.scenario {
+        signInWithPro("pro-user")
+
+        remotePlaylists.unreachableReads = 1
+        newHome().createPlaylist("Road trip")
+        settle()
+
+        assertEquals(0, remotePlaylists.unreachableReads)
+        assertEquals(setOf("Road trip"), remotePlaylists.playlistTitles("pro-user"))
+    }
+
+    @Test
     fun aPlaylistDeletedOfflineIsKeptIfEditedElsewhereMeanwhile() = app.scenario {
         val (creep, wonderwall) = listOf("Creep", "Wonderwall").map { backend.addTab(songName = it, artistName = "Artist") }
         signInWithPro("pro-user")

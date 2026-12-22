@@ -118,8 +118,12 @@ class PlaylistSyncer(
                     throw ex
                 } catch (ex: Exception) {
                     ErrorReports.unexpected(TAG, "Playlist sync failed", ex, "playlist.sync")
-                    UsageMetrics.playlistSyncFinished(if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
-                    return@collect
+                    if (!ErrorReports.isExpected(ex)) {
+                        UsageMetrics.playlistSyncFinished(UsageMetrics.Outcome.ERROR)
+                        return@collect
+                    }
+                    // the listener may not notice a short loss of connection, so it's tried again below
+                    listOf(Outcome.OFFLINE)
                 }
                 UsageMetrics.playlistSyncFinished(
                     when {

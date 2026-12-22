@@ -102,6 +102,7 @@ class WebRtcCastTransportTest {
         peer.tvCloses()
         advanceUntilIdle()
         assertEquals(CastConnection.Disconnected, transport.connection.value)
+        assertTrue(peer.closedHere)
     }
 
     @Test

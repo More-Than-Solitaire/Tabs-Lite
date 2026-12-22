@@ -357,8 +357,16 @@ class FakeRemotePlaylistStore : RemotePlaylistStore {
         return id in documents.value
     }
 
+    /** How many of the next [read]s fail as if the connection dropped, which the listeners don't notice */
+    @Volatile
+    var unreachableReads: Int = 0
+
     override suspend fun read(id: String): Map<String, Any?>? {
         recordRead(id)
+        if (unreachableReads > 0) {
+            unreachableReads--
+            throw TabsBackend.NoInternetException("Fake server: the connection dropped")
+        }
         val fields = documents.value[id] ?: return null
         // the rules only let others read a playlist while it's shared with a link, or with them
         val notDeleted = fields["deleted"] != true

@@ -149,6 +149,8 @@ class WebRtcCastTransport(
                 PeerChannelState.CLOSED -> {
                     channel = null
                     launchedOn = null
+                    // the TV ending it doesn't free this side's connection
+                    peer.close()
                     _connection.value = CastConnection.Disconnected
                     session?.cancel()
                 }

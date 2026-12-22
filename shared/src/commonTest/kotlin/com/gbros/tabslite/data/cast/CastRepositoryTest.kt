@@ -186,6 +186,32 @@ class CastRepositoryTest {
     }
 
     @Test
+    fun anotherTvPickedWhileReconnectingGetsASessionOfItsOwn() = runTest {
+        val cast = repository()
+        cast.connect("tv-1")
+        advanceUntilIdle()
+        cast.open(CastCommand.OpenTab("5"))
+        transport.tvSends(CastTvMessage.State(tabId = "5"))
+        advanceUntilIdle()
+        val first = cast.sessionId
+        transport.linkDrops()
+        advanceUntilIdle()
+
+        transport.holdNextConnect = true
+        cast.connect("tv-2")
+        advanceUntilIdle()
+        assertNull(cast.requestedTabId)
+        transport.tvAppOpens()
+        advanceUntilIdle()
+        // the new TV has no tab yet, which isn't the old one's being closed
+        transport.tvSends(CastTvMessage.State())
+        advanceUntilIdle()
+
+        assertEquals(CastUiState.Connected("Den TV"), cast.uiState.value)
+        assertTrue(cast.sessionId != null && cast.sessionId != first)
+    }
+
+    @Test
     fun theRemoteStaysPulledUpThroughAReconnectButNotIntoTheNextSession() = runTest {
         val cast = repository()
         cast.connect("tv-1")

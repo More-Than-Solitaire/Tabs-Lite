@@ -13,7 +13,8 @@ class ContentResolverDocumentFiles(private val contentResolver: ContentResolver)
         contentResolver.openInputStream(document.toUri())?.use { it.reader().readText() }
 
     override fun write(document: String, bytes: ByteArray) {
-        val outputStream = contentResolver.openOutputStream(document.toUri())
+        // "wt", as the default "w" keeps the end of a longer file that is overwritten (Android 10+)
+        val outputStream = contentResolver.openOutputStream(document.toUri(), "wt")
             ?: throw IllegalStateException("Couldn't open $document for writing")
         outputStream.use {
             it.write(bytes)
