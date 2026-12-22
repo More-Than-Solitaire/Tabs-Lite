@@ -283,9 +283,9 @@ fun SearchScreen(
     }
 }
 
-/** A message in the middle of the screen, in place of the results */
+/** A message (or progress indicator) in the middle of the screen, in place of the results */
 @Composable
-private fun CenteredMessage(content: @Composable () -> Unit) {
+internal fun CenteredMessage(content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -298,7 +298,7 @@ private fun CenteredMessage(content: @Composable () -> Unit) {
 
 /** Why a page of results couldn't be loaded, with a button to try again */
 @Composable
-private fun SearchErrorCard(error: LoadingState.Error, onRetry: () -> Unit) {
+internal fun SearchErrorCard(error: LoadingState.Error, onRetry: () -> Unit) {
     ErrorCard(text = stringResource(error.message.stringRes())) {
         TextButton(onClick = onRetry) {
             Text(text = stringResource(id = R.string.generic_action_try_again))

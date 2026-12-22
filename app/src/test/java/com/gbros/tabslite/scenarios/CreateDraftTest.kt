@@ -453,6 +453,43 @@ class CreateDraftTest {
     }
 
     @Test
+    fun savingAnImportedTabKeepsTheDraftOfAnother() = app.scenario {
+        val screen = newCreateTab()
+        screen.typeContent("Something from last week")
+        screen.saveDraft()
+        screen.state.shown()
+        close(screen)
+
+        val imported = newCreateTab(importFile = { "Today is gonna be the day" })
+        imported.state.shown()
+        imported.typeContent("Today is gonna be the day, imported")
+        imported.saveDraft()
+        imported.state.shown()
+        // saved again, it's still one draft
+        imported.typeContent("Today is gonna be the day, imported and changed")
+        imported.saveDraft()
+        assertTrue(imported.state.shown().isSavedDraft)
+        close(imported)
+
+        // the last one saved opens first
+        val latest = newCreateTab()
+        assertTrue(latest.state.shown().isSavedDraft)
+        assertEquals("Today is gonna be the day, imported and changed", latest.content)
+        latest.discardDraft()
+        settle()
+        close(latest)
+
+        // and the other once that's finished with
+        val earlier = newCreateTab()
+        assertTrue(earlier.state.shown().isSavedDraft)
+        assertEquals("Something from last week", earlier.content)
+        earlier.discardDraft()
+        settle()
+        close(earlier)
+        assertFalse(newCreateTab().state.shown().isSavedDraft)
+    }
+
+    @Test
     fun theDraftOutlivesTheAppsProcess() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Intro]\n{ch:Em7} {ch:G}", capo = 2, versionDescription = "Played with a capo on 2")
         val savedState = SavedStateHandle()

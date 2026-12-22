@@ -468,7 +468,7 @@ private struct ReviewSheet: View {
                                     Image(systemName: "lock")
                                 }
                             }
-                            .disabled(submitting)
+                            .disabled(submitting || !state.canChangePrivacy)
                         }
                     }
                     Section {

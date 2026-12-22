@@ -168,7 +168,7 @@ private fun ReviewTabContent(
         }
 
         if (state.mode == CreateTabMode.NewTab || state.mode == CreateTabMode.NewVersion) {
-            KeepPrivateSwitch(keepPrivate = state.keepPrivate, onChange = onKeepPrivateChange)
+            KeepPrivateSwitch(keepPrivate = state.keepPrivate, enabled = state.canChangePrivacy, onChange = onKeepPrivateChange)
         }
 
         RightsNotice()
@@ -258,12 +258,12 @@ private fun ReviewTabContentPreview() {
 
 /** Whether a new tab is kept to the user, or submitted for review so everyone can find it */
 @Composable
-private fun KeepPrivateSwitch(keepPrivate: Boolean, onChange: (Boolean) -> Unit) {
+private fun KeepPrivateSwitch(keepPrivate: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .toggleable(value = keepPrivate, role = Role.Switch, onValueChange = onChange)
+            .toggleable(value = keepPrivate, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = 8.dp)
     ) {
         Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -276,6 +276,6 @@ private fun KeepPrivateSwitch(keepPrivate: Boolean, onChange: (Boolean) -> Unit)
             )
         }
         // the row handles the toggle, so the switch itself is just shown
-        Switch(checked = keepPrivate, onCheckedChange = null)
+        Switch(checked = keepPrivate, onCheckedChange = null, enabled = enabled)
     }
 }

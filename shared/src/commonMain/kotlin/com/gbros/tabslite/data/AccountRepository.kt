@@ -147,6 +147,15 @@ class AccountRepository(
     /** The signed in user's ID, or null if signed out */
     val signedInUid: StateFlow<String?> = _signedInUid.asStateFlow()
 
+    /** Backs [deletingUid] */
+    private val _deletingUid = MutableStateFlow<String?>(null)
+
+    /**
+     * The account [deleteAccount] is deleting or has deleted, or null. Nothing may be saved to it: the server would keep
+     * what arrives after it deleted the rest, with no account left to delete it from.
+     */
+    val deletingUid: StateFlow<String?> = _deletingUid.asStateFlow()
+
     /** Backs [entitlement] */
     private val _entitlement = MutableStateFlow<Entitlement?>(null)
 
@@ -281,8 +290,9 @@ class AccountRepository(
 
         // covers buying before signing in, signing in later, and app restarts
         scope.launch {
-            combine(currentUser, purchases.purchase, isPlus, entitlementLoaded) { user, purchase, plus, loaded ->
-                if (user != null && purchase != null && !plus && loaded) purchase else null
+            combine(currentUser, purchases.purchase, isPlus, entitlementLoaded, deletingUid) { user, purchase, plus, loaded, deleting ->
+                // deleting an account ends its Pro, which mustn't link the purchase to it again
+                if (user != null && user.uid != deleting && purchase != null && !plus && loaded) purchase else null
             }.collect { purchase ->
                 // wait for the entitlement to load so already-linked accounts aren't re-linked on every start
                 if (purchase != null && markAttempted(purchase.purchaseToken)) {
@@ -576,7 +586,13 @@ class AccountRepository(
      */
     suspend fun deleteAccount(): String? = scope.async {
         try {
-            functions.deleteAccount()
+            _deletingUid.value = signedInUid.value
+            try {
+                functions.deleteAccount()
+            } catch (ex: Exception) {
+                _deletingUid.value = null
+                throw ex
+            }
             signOut()
             null
         } catch (ex: CancellationException) {

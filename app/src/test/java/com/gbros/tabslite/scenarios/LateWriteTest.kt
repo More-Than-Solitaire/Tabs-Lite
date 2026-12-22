@@ -169,6 +169,59 @@ class LateWriteTest {
     }
 
     @Test
+    fun whatIsWrittenWhileANewTabIsSentIsKeptAndUpdatesIt() = app.scenario {
+        signIn("alice")
+        val screen = writeTab()
+        backend.failure = FakeTabsBackend.Failure.Late
+        screen.submitTab()
+        settleFor(1_000)
+        screen.typeContent("$CONTENT, and more")
+        screen.keepPrivateUpdated(false)  // ignored, since updating a tab can't change it
+        backend.failure = null
+
+        val sent = screen.state.shown()
+        assertEquals(LoadingState.NotStarted, sent.submissionStatus)
+        assertEquals(Message.TabSentWithoutChanges, sent.userMessage?.message)
+        assertEquals("$CONTENT, and more", sent.content)
+        assertTrue(sent.hasUnsavedChanges)
+        assertTrue(sent.canSubmit)
+        assertTrue(sent.keepPrivate)
+        assertFalse(sent.canChangePrivacy)
+        assertFalse(sent.canChangeSong)
+        assertEquals(listOf(CONTENT), backend.tabsOf("Wonderwall").filter { it.contributorUserId == "alice" }.map { it.content })
+
+        screen.submitTab()
+        assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
+        assertEquals(listOf("$CONTENT, and more"), backend.tabsOf("Wonderwall").filter { it.contributorUserId == "alice" }.map { it.content })
+        assertEquals(listOf("Wonderwall"), favorites())
+    }
+
+    @Test
+    fun whatIsWrittenWhileChangesToTheUsersTabAreSentIsKept() = app.scenario {
+        val tab = alicesPrivateTab()
+        val editing = newEditOwnTab(tab.songId, tab.tabId)
+        editing.typeContent("$CONTENT, changed")
+        editing.state.shown()
+
+        backend.failure = FakeTabsBackend.Failure.Late
+        editing.submitTab()
+        settleFor(1_000)
+        editing.typeContent("$CONTENT, changed again")
+        backend.failure = null
+
+        // the screen stays open, since it only closes on success
+        val sent = editing.state.shown()
+        assertEquals(LoadingState.NotStarted, sent.submissionStatus)
+        assertEquals("$CONTENT, changed again", sent.content)
+        assertTrue(sent.hasUnsavedChanges)
+        assertEquals("$CONTENT, changed", backend.tab(tab.tabId)?.content)
+
+        editing.submitTab()
+        assertEquals(LoadingState.Success, editing.state.shown().submissionStatus)
+        assertEquals("$CONTENT, changed again", backend.tab(tab.tabId)?.content)
+    }
+
+    @Test
     fun changesToTheUsersTabShowOnceTheyArrive() = app.scenario {
         val tab = alicesPrivateTab()
         val editing = newEditOwnTab(tab.songId, tab.tabId)

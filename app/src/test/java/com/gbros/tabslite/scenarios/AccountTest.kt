@@ -316,6 +316,41 @@ class AccountTest {
     }
 
     @Test
+    fun aDeletedAccountDoesntGetThisDevicesPlaylistsOrPurchaseAgain() = app.scenario {
+        accountServer.linkedPurchase("purchase", uid = "player")
+        playStore.alreadyBought("purchase")
+        signInWithPro("player")
+        newHome().createPlaylist("Road trip")
+        settle()
+        assertEquals(setOf("Road trip"), remotePlaylists.playlistTitles("player"))
+
+        newAccountScreen().deleteAccount()
+        dispatcher.scheduler.runCurrent()
+        // the server deletes the playlists before the entitlement that allows writing them
+        remotePlaylists.loseDocument("player", "Road trip")
+        settle()
+
+        assertEquals(emptySet<String>(), remotePlaylists.playlistTitles("player"))
+        assertFalse(accountServer.hasPro("player"))
+        assertFalse(newAccountScreen().state.shown().isSignedIn)
+        assertEquals(listOf("Road trip"), newHome().state.shown().playlists.map { it.title })
+    }
+
+    @Test
+    fun syncCarriesOnWhenDeletingTheAccountFails() = app.scenario {
+        signInWithPro("player")
+        accountServer.unreachable = true
+        newAccountScreen().deleteAccount()
+        settle()
+        accountServer.unreachable = false
+
+        newHome().createPlaylist("Road trip")
+        settle()
+
+        assertEquals(setOf("Road trip"), remotePlaylists.playlistTitles("player"))
+    }
+
+    @Test
     fun restoringFindsAnEarlierPurchase() = app.scenario {
         playStore.earlierPurchase = ProPurchases.Purchase("signed-transaction", ProPurchases.Store.AppStore)
         val screen = newAccountScreen()

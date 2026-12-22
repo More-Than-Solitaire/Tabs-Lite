@@ -169,6 +169,7 @@ extension SharedStubs.CreateTabUiState {
         hasPendingFix = state.hasPendingFix
         hasUnsavedChanges = state.hasUnsavedChanges
         keepPrivate = state.keepPrivate
+        canChangePrivacy = state.canChangePrivacy
         content = state.content
         selectionStart = Int(state.selectionStart)
         selectionEnd = Int(state.selectionEnd)

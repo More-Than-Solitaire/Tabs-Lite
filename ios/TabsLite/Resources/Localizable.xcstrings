@@ -6281,6 +6281,18 @@
         }
       }
     },
+    "message_tab_sent_without_changes": {
+      "comment": "Shown when a tab the user wrote, or their changes to one, reached the server, but they changed it more while it was being sent. The newer changes are still on the screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent without your latest changes. Submit again to include them."
+          }
+        }
+      }
+    },
     "message_tab_status_change_failed": {
       "comment": "Error message shown when the user's tab couldn't be submitted for review, or its review couldn't be cancelled",
       "extractionState": "manual",
