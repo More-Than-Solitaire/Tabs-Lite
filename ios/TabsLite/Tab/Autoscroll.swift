@@ -5,22 +5,33 @@ import UIKit
 /// Scrolls the tab smoothly, a fraction of a point each frame, as Android's autoscroll does a pixel at a time.
 /// SwiftUI's `ScrollView` on iOS 17 has no way to set a fractional offset, so this drives the `UIScrollView`
 /// behind it, found by `ScrollViewFinder`.
-final class AutoscrollDriver: NSObject {
+final class AutoscrollDriver: NSObject, UIGestureRecognizerDelegate {
     weak var scrollView: UIScrollView? {
         didSet {
             guard scrollView !== oldValue else { return }
             oldValue?.panGestureRecognizer.removeTarget(self, action: #selector(userPanned))
             scrollView?.panGestureRecognizer.addTarget(self, action: #selector(userPanned))
+            oldValue?.removeGestureRecognizer(tap)
+            scrollView?.addGestureRecognizer(tap)
         }
     }
+    /// The user tapping the tab. On the scroll view itself, since SwiftUI's tap gesture on a `ScrollView` isn't
+    /// recognized while this moves it.
+    private lazy var tap: UITapGestureRecognizer = {
+        let tap = UITapGestureRecognizer(target: self, action: #selector(userTapped))
+        // chords and links in the tab still get their taps
+        tap.cancelsTouchesInView = false
+        tap.delegate = self
+        return tap
+    }()
     var pointsPerSecond: Double = 30
     private var displayLink: CADisplayLink?
     private var lastTimestamp: CFTimeInterval?
     private var position: Double = 0
     /// Until when a page turner's animated scroll is moving the tab, which autoscroll leaves to finish
     private var animatingUntil: CFTimeInterval = 0
-    /// Called when the user starts dragging the tab
-    var onUserScroll: (() -> Void)?
+    /// Called when the user taps the tab or starts dragging it
+    var onUserTouch: (() -> Void)?
     /// When the user last dragged the tab (`CACurrentMediaTime`)
     private(set) var lastUserScroll: CFTimeInterval?
 
@@ -37,8 +48,12 @@ final class AutoscrollDriver: NSObject {
 
     @objc private func userPanned(_ recognizer: UIPanGestureRecognizer) {
         lastUserScroll = CACurrentMediaTime()
-        if recognizer.state == .began { onUserScroll?() }
+        if recognizer.state == .began { onUserTouch?() }
     }
+
+    @objc private func userTapped() { onUserTouch?() }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
     func start() {
         guard displayLink == nil else { return }

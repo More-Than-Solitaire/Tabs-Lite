@@ -88,7 +88,7 @@ struct TabScreen: View {
         view
         .onAppear {
             showing = true
-            autoscroll.onUserScroll = { revealControls() }
+            autoscroll.onUserTouch = { revealControls() }
             viewModel.onScreenShown()
             if router.openRemote {
                 router.openRemote = false
@@ -317,7 +317,6 @@ struct TabScreen: View {
             .coordinateSpace(.named(TabContentView.coordinateSpace))
             .background(ScrollViewFinder { autoscroll.scrollView = $0 })
         }
-        .simultaneousGesture(TapGesture().onEnded { revealControls() })
         .simultaneousGesture(
             MagnifyGesture()
                 .updating($pinch) { value, pinch, _ in

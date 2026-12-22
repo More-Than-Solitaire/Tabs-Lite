@@ -74,6 +74,7 @@ final class MainFlowsUITests: XCTestCase {
         let pause = app.buttons["Pause"].firstMatch
         for _ in 0..<5 where play.exists == false {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)).tap()
+            keepScreenshot("autoscroll-revealed")
             if pause.waitForExistence(timeout: 2), pause.isHittable { pause.tap() }
         }
         XCTAssertTrue(play.exists, "there's no way to stop autoscroll")
