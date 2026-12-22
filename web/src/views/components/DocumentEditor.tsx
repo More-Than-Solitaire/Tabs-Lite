@@ -29,6 +29,7 @@ import {
 } from '../../model/editorContent';
 import { chordColumns, chordSuggestions, sanitizeChordName } from '../../model/tabDocument';
 import { STAFF_SYMBOLS } from '../../model/tabStaff';
+import { isTouchScreen } from '../links';
 import { Modal } from './Modal';
 
 /** Section headings the Section menu offers, as in the app */
@@ -93,11 +94,12 @@ export function DocumentEditor({
     else fields.current.delete(index);
   };
 
+  const click = isTouchScreen() ? 'Tap' : 'Click';
   return (
     <div class="document-editor">
       <p class="hint">
-        Click above a word to add a chord. Drag a chord to move it, or click it to change or delete it. Click tablature to write frets with your
-        keyboard or the fret pad.
+        {click} above a word to add a chord. Drag a chord to move it, or {click.toLowerCase()} it to change or delete it. {click} tablature to
+        write frets with your keyboard or the fret pad.
       </p>
       <div class="doc-sections">
         {content.sections.map((section, index) => {
@@ -490,7 +492,7 @@ function StaffGrid({
         class="staff-grid"
         tabIndex={0}
         role="group"
-        aria-label={cursor ? `Tablature, string ${cursor.line + 1}, column ${cursor.column + 1}` : 'Tablature: click a note to write in it'}
+        aria-label={cursor ? `Tablature, string ${cursor.line + 1}, column ${cursor.column + 1}` : `Tablature: ${isTouchScreen() ? 'tap' : 'click'} a note to write in it`}
         onMouseDown={(e) => {
           const el = grid.current;
           if (!el || e.button !== 0) return;

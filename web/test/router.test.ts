@@ -1,0 +1,268 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+/** A browser's session history, which goes back and forward a moment after it's asked to, like a real one */
+class FakeHistory {
+  scrollRestoration = 'auto';
+  entries: { state: unknown; url: string }[] = [{ state: null, url: 'https://tabslite.com/songs' }];
+  index = 0;
+  get state() {
+    return this.entries[this.index].state;
+  }
+  get length() {
+    return this.entries.length;
+  }
+  pushState(state: unknown, _: string, url: string) {
+    const entry = { state, url: this.resolve(url) };
+    this.entries.splice(++this.index, Infinity, entry);
+  }
+  replaceState(state: unknown, _: string, url: string) {
+    this.entries[this.index] = { state, url: this.resolve(url) };
+  }
+  go(steps: number) {
+    setTimeout(() => {
+      if (!this.entries[this.index + steps]) return;
+      this.index += steps;
+      page.dispatchEvent(new Event('popstate'));
+    });
+  }
+  back() {
+    this.go(-1);
+  }
+  private resolve(url: string) {
+    return new URL(url, this.entries[this.index].url).href;
+  }
+  /** The paths in the history */
+  get paths() {
+    return this.entries.map((e) => new URL(e.url).pathname);
+  }
+}
+
+let page: EventTarget;
+let fake: FakeHistory;
+let storage: Map<string, string>;
+/** Runs what components do in their layout effects, without rendering them */
+const layoutEffects: (() => void | (() => void))[] = [];
+
+vi.mock('preact/hooks', () => ({
+  useEffect: () => {},
+  useLayoutEffect: (effect: () => void | (() => void)) => void layoutEffects.push(effect),
+  useRef: (value: unknown) => ({ current: value }),
+  useState: (initial: unknown) => [typeof initial === 'function' ? initial() : initial, () => {}],
+}));
+
+beforeEach(() => {
+  // real ones would make the tests depend on how busy the computer is
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  vi.resetModules();
+  layoutEffects.length = 0;
+  page = Object.assign(new EventTarget(), {
+    scrollY: 0,
+    scrollTo(this: { scrollY: number }, to: number | { top: number }, y?: number) {
+      this.scrollY = typeof to === 'object' ? to.top : y!;
+    },
+  });
+  fake = new FakeHistory();
+  storage = new Map();
+  vi.stubGlobal('window', page);
+  vi.stubGlobal('history', fake);
+  const href = () => fake.entries[fake.index].url;
+  vi.stubGlobal('location', {
+    get href() {
+      return href();
+    },
+    get pathname() {
+      return new URL(href()).pathname;
+    },
+    get hash() {
+      return new URL(href()).hash;
+    },
+  });
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+  vi.stubGlobal('sessionStorage', { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => storage.set(k, v) });
+  vi.stubGlobal('requestAnimationFrame', (f: () => void) => setTimeout(f));
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
+});
+
+afterEach(() => void vi.useRealTimers());
+
+/** Long enough for the fake history and the router to settle */
+const settle = () => vi.advanceTimersByTimeAsync(100);
+const scroll = (y: number) => Object.assign(page, { scrollY: y });
+const scrollY = () => (page as unknown as { scrollY: number }).scrollY;
+
+/** The router, with helpers standing in for components */
+async function load() {
+  const router = await import('../src/router');
+  const run = (use: () => void) => {
+    const before = layoutEffects.length;
+    use();
+    return layoutEffects.splice(before).map((effect) => effect());
+  };
+  /** Renders the page for the current URL */
+  const show = () => void run(() => router.useShownLocation());
+  /** Opens something over the page; returns what closes it without Back */
+  const open = (onBack: () => void) => run(() => router.useBackToClose(true, onBack))[0] as () => void;
+  show();
+  return { ...router, show, open };
+}
+
+it('goes back to where a page was scrolled, and opens new pages at the top', async () => {
+  const { navigate, show } = await load();
+  scroll(1100);
+  navigate('/tab/1');
+  show();
+  expect(scrollY()).toBe(0);
+  scroll(300);
+  fake.back();
+  await settle();
+  show();
+  expect(scrollY()).toBe(1100);
+  fake.go(1);
+  await settle();
+  show();
+  expect(scrollY()).toBe(300);
+});
+
+it('scrolls back after a reload', async () => {
+  await load();
+  scroll(700);
+  Object.assign(document, { visibilityState: 'hidden' });
+  document.dispatchEvent(new Event('visibilitychange'));
+  vi.resetModules();
+  scroll(0);
+  await load();
+  expect(scrollY()).toBe(700);
+});
+
+it('Back closes what is open instead of leaving the page', async () => {
+  const { navigate, show, open } = await load();
+  navigate('/tab/1');
+  show();
+  const closed = vi.fn();
+  open(closed);
+  await settle();
+  expect(fake.paths).toEqual(['/songs', '/tab/1', '/tab/1']);
+  fake.back();
+  await settle();
+  expect(closed).toHaveBeenCalledTimes(1);
+  expect(location.pathname).toBe('/tab/1');
+  fake.back();
+  await settle();
+  expect(location.pathname).toBe('/songs');
+  expect(closed).toHaveBeenCalledTimes(1);
+});
+
+it('leaves no entry behind when it is closed another way', async () => {
+  const { navigate, show, open } = await load();
+  navigate('/tab/1');
+  show();
+  const closed = vi.fn();
+  const close = open(closed);
+  await settle();
+  close();
+  await settle();
+  expect(fake.index).toBe(1);
+  expect(closed).not.toHaveBeenCalled();
+  // Forward, to what was closed
+  fake.go(1);
+  await settle();
+  expect(fake.index).toBe(1);
+});
+
+it('closes one thing at a time', async () => {
+  const { open } = await load();
+  const menu = vi.fn();
+  const dialog = vi.fn();
+  open(menu);
+  await settle();
+  open(dialog);
+  await settle();
+  fake.back();
+  await settle();
+  expect([menu.mock.calls.length, dialog.mock.calls.length]).toEqual([0, 1]);
+  fake.back();
+  await settle();
+  expect(menu).toHaveBeenCalledTimes(1);
+  expect(fake.index).toBe(0);
+});
+
+it('swaps one dialog for another without touching the history', async () => {
+  const { open } = await load();
+  const first = open(() => {});
+  await settle();
+  const pushes = vi.spyOn(fake, 'pushState');
+  const steps = vi.spyOn(fake, 'go');
+  first();
+  open(() => {});
+  await settle();
+  expect(pushes).not.toHaveBeenCalled();
+  expect(steps).not.toHaveBeenCalled();
+});
+
+it('follows a link from inside a dialog in a menu', async () => {
+  const { navigate, show, open } = await load();
+  open(() => {});
+  open(() => {});
+  await settle();
+  navigate('/account');
+  await settle();
+  show();
+  expect(fake.paths).toEqual(['/songs', '/account']);
+  fake.back();
+  await settle();
+  expect(location.pathname).toBe('/songs');
+});
+
+it('replaces the page under a dialog', async () => {
+  const { navigate, show, open } = await load();
+  navigate('/create');
+  show();
+  open(() => {});
+  await settle();
+  navigate('/tab/1', true);
+  await settle();
+  expect(fake.paths.slice(0, fake.index + 1)).toEqual(['/songs', '/tab/1']);
+});
+
+it('changes the URL of the page under a dialog, which stays open', async () => {
+  const { replaceUrl, open } = await load();
+  const closed = vi.fn();
+  open(closed);
+  await settle();
+  replaceUrl('/songs?letter=B');
+  expect(closed).not.toHaveBeenCalled();
+  fake.back();
+  await settle();
+  expect(closed).toHaveBeenCalled();
+  expect(location.href).toBe('https://tabslite.com/songs?letter=B');
+});
+
+it('leaves with Back after the guard asked in a dialog', async () => {
+  const { navigate, show, open, guardNavigation } = await load();
+  navigate('/create');
+  show();
+  let leave: (() => void) | null = null;
+  guardNavigation((l) => {
+    leave = l;
+    return false;
+  });
+  fake.back();
+  await settle();
+  expect(location.pathname).toBe('/create');
+  open(() => {});
+  await settle();
+  leave!();
+  await settle();
+  expect(location.pathname).toBe('/songs');
+});
+
+it('does not ask the guard when Back only closes something', async () => {
+  const { guardNavigation, open } = await load();
+  const asked = vi.fn(() => false);
+  guardNavigation(asked);
+  open(() => {});
+  await settle();
+  fake.back();
+  await settle();
+  expect(asked).not.toHaveBeenCalled();
+});

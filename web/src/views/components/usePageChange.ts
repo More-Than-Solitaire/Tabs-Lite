@@ -1,5 +1,6 @@
 import type { RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { cameBack } from '../../router';
 
 /** What pages add to their title, which would only be noise when it's read out */
 const TITLE_SUFFIX = / · Tabs Lite$/;
@@ -20,8 +21,8 @@ export function usePageChange(path: string, main: RefObject<HTMLElement | null>)
     const focused = document.activeElement;
     // the page may have focused a field of its own, such as search
     if (focused && focused !== main.current && (main.current?.contains(focused) || focused.closest('dialog'))) return;
-    // browsers only follow `autofocus` while nothing has focus yet, so after a click on a link it's done here
-    const field = main.current?.querySelector<HTMLElement>('[autofocus]');
+    // coming back is to see what was there, not to type; otherwise, browsers only follow `autofocus` while nothing has focus yet, so after a click on a link it's done here
+    const field = cameBack() ? null : main.current?.querySelector<HTMLElement>('[autofocus]');
     (field ?? main.current)?.focus({ preventScroll: true });
   }, [path]);
 

@@ -113,12 +113,19 @@ export function SettingsPage() {
         <p>
           Questions or problems? Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
         </p>
-        <p>
+        {/* phones don't show the footer, so everything it links to is here or on the home page */}
+        <p class="about-links">
+          <a href="/about">About Tabs Lite</a>{' '}
+          ·{' '}
+          <a href="/create">Contribute</a>{' '}
+          ·{' '}
           <a href={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer">
             Source code
           </a>{' '}
           ·{' '}
           <a href="/Privacy">Privacy policy</a>{' '}
+          ·{' '}
+          <a href="/dmca">Copyright</a>{' '}
           ·{' '}
           <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer">
             Android app

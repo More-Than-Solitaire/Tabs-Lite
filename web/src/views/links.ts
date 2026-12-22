@@ -13,6 +13,9 @@ export const isAndroid = () => /Android/i.test(navigator.userAgent);
 /** The pages the app has a screen for: the only tabslite.com links its AndroidManifest.xml files accept, with `/open-app` */
 const APP_PATHS = /^\/(tab\/|playlist\/|sign-in\/|tv($|\?))/;
 
+/** Whether the device is mostly used by touch, for text that says to tap rather than click. */
+export const isTouchScreen = () => matchMedia('(pointer: coarse)').matches;
+
 /**
  * An Android intent URL that opens `path` in the app if it's installed, or just the app if it has no
  * screen for `path`, and falls back to the Play Store if it isn't installed.
