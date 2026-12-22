@@ -33,6 +33,22 @@ class PlaylistShareErrorTest {
     }
 
     @Test
+    fun sharingAPlaylistDeletedMeanwhileSaysItFailed() = app.scenario {
+        signInWithPro("pro-user")
+        newHome().createPlaylist("Road trip")
+        val playlist = newHome().state.shown().playlists.single { it.title == "Road trip" }
+        val screen = newPlaylistScreen(playlist.playlistId)
+        screen.state.shown()
+        remotePlaylists.deleteOnAnotherDevice("pro-user", "Road trip")
+        settle()
+
+        screen.share()
+
+        assertEquals(Message.PlaylistShareFailed, screen.state.shown().shareError)
+        assertEquals(false, screen.state.shown().isUpdatingShare)
+    }
+
+    @Test
     fun sharingSignedOutSaysToSignIn() = app.scenario {
         signIn(null)
         newHome().createPlaylist("Road trip")

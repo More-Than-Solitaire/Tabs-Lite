@@ -20,6 +20,7 @@ internal object SavedDataCopy {
         "playlist_entry" to null,
         "tabs" to "id IN (SELECT tab_id FROM playlist_entry)",
         "tab_settings" to null,
+        "tab_draft" to null,
         "chord_variation" to null,
     )
 

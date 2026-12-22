@@ -102,10 +102,13 @@ class CastRepository(
             var previous: CastConnection = CastConnection.Disconnected
             transport.connection.collect {
                 if (it !is CastConnection.Connected) _tvState.value = null
-                if (it == CastConnection.Disconnected || it is CastConnection.Failed) {
+                // connecting to another TV while the old link is reconnecting replaces the session without ending it first
+                val replaced = it is CastConnection.Connecting && sessionId != null
+                if (it == CastConnection.Disconnected || it is CastConnection.Failed || replaced) {
                     requestedTabId = null
                     requestedEntryId = null
-                    remoteExpanded = false
+                    // the tab screen pulls the remote up as it connects, which this would undo
+                    if (!replaced) remoteExpanded = false
                     tvShowedTab = false
                     ending = false
                     if (sessionId != null) {

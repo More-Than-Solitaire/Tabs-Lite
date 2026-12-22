@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabDraft
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -43,6 +44,7 @@ class SavedDataCopyTest {
             val setlist = insert(Playlist(title = "Setlist", userCreated = true, description = "", dateCreated = 0, dateModified = 0)).toInt()
             appendToPlaylist(setlist, "1", transpose = 0)
             upsert(Preference(Preference.DEVICE_ID, "0123456789abcdef"))
+            saveTabDraft(TabDraft("new", "half a tab"))
         }
         saved.close()
 
@@ -56,6 +58,7 @@ class SavedDataCopyTest {
             assertEquals(2, favorites.single().entry.transpose)
             assertEquals(listOf("Setlist"), getPlaylists().map { it.title })
             assertEquals("0123456789abcdef", getPreferenceValue(Preference.DEVICE_ID))
+            assertEquals("half a tab", getTabDraft("new"))
             // tabs that aren't in a playlist are only a cache, so they're left behind
             assertFalse(existsWithContent("2"))
         }

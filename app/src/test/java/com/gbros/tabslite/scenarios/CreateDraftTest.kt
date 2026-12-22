@@ -193,6 +193,35 @@ class CreateDraftTest {
     }
 
     @Test
+    fun finishingAnImportedTabKeepsTheDraftOfAnother() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        screen.typeContent("Something from last week")
+        screen.saveDraft()
+        screen.state.shown()
+        close(screen)
+
+        val discarded = newCreateTab(wonderwall.songId, importFile = { "[Em7]Today is gonna be the day" })
+        discarded.state.shown()
+        discarded.discardDraft()
+        settle()
+        close(discarded)
+
+        val submitted = newCreateTab(wonderwall.songId, importFile = { "[Em7]Today is gonna be the day" })
+        submitted.state.shown()
+        submitted.difficultyUpdated(TabDifficulty.novice)
+        submitted.tuningUpdated(TabTuning.Standard)
+        submitted.submitTab()
+        assertEquals(LoadingState.Success, submitted.state.shown().submissionStatus)
+        close(submitted)
+
+        val reopened = newCreateTab(wonderwall.songId)
+        assertTrue(reopened.state.shown().isSavedDraft)
+        assertEquals("Something from last week", reopened.content)
+    }
+
+    @Test
     fun theDraftOutlivesTheAppsProcess() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Intro]\n{ch:Em7} {ch:G}", capo = 2, versionDescription = "Played with a capo on 2")
         val savedState = SavedStateHandle()

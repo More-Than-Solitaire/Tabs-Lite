@@ -53,7 +53,12 @@ class FakePeerChannel(private val number: Int, private val openOnAnswer: Boolean
         return true
     }
 
+    /** Whether this side closed it, which is what frees the real one */
+    var closedHere = false
+        private set
+
     override fun close() {
+        closedHere = true
         _state.value = PeerChannelState.CLOSED
     }
 

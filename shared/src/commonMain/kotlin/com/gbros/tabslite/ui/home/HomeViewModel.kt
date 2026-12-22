@@ -418,9 +418,9 @@ class HomeViewModel(
 
         /** [songs] in [sortBy]'s order */
         fun sortSongs(songs: List<PlaylistTab>, sortBy: SortBy): List<PlaylistTab> = when (sortBy) {
-            SortBy.Name -> songs.sortedBy { it.tab.songName }
+            SortBy.Name -> songs.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.tab.songName })
             SortBy.Popularity -> songs.sortedByDescending { it.tab.votes }
-            SortBy.ArtistName -> songs.sortedBy { it.tab.artistName }
+            SortBy.ArtistName -> songs.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.tab.artistName })
             SortBy.DateAdded -> songs.sortedByDescending { it.entry.dateAdded }
         }
 
@@ -437,7 +437,7 @@ class HomeViewModel(
 
         /** [playlists] in [sortBy]'s order */
         fun sortPlaylists(playlists: List<Playlist>, sortBy: PlaylistsSortBy): List<Playlist> = when (sortBy) {
-            PlaylistsSortBy.Name -> playlists.sortedBy { it.title }
+            PlaylistsSortBy.Name -> playlists.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
             PlaylistsSortBy.DateAdded -> playlists.sortedByDescending { it.dateCreated }
             PlaylistsSortBy.DateModified -> playlists.sortedByDescending { it.dateModified }
         }

@@ -173,7 +173,7 @@ class PlaylistViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(isLoading = true, accountsAvailable = account.accountsAvailable))
 
     /** Shares the playlist with a link, or gets its link if it's already shared; the link is then in [PlaylistUiState.linkToSend] */
-    fun share() = updateShare {
+    fun share() = updateShare(Message.PlaylistShareFailed) {
         val link = playlists.share(playlistId)
         shareProgress.update { it.copy(linkToSend = link) }
     }
@@ -184,7 +184,7 @@ class PlaylistViewModel(
     }
 
     /** Stops sharing the playlist with a link */
-    fun stopSharing() = updateShare {
+    fun stopSharing() = updateShare(Message.PlaylistUnshareFailed) {
         playlists.stopSharing(playlistId)
     }
 
@@ -193,8 +193,8 @@ class PlaylistViewModel(
         shareProgress.update { it.copy(error = null) }
     }
 
-    /** Runs [action] unless a share or unshare is already running, showing what went wrong if it fails */
-    private fun updateShare(action: suspend () -> Unit) {
+    /** Runs [action] unless a share or unshare is already running, showing what went wrong if it fails ([failed] if it's unexpected) */
+    private fun updateShare(failed: Message, action: suspend () -> Unit) {
         if (shareProgress.value.isUpdating) return
         shareProgress.update { it.copy(isUpdating = true, error = null) }
         viewModelScope.launch {
@@ -209,6 +209,12 @@ class PlaylistViewModel(
                 userMessage.value = UserMessage(Message.PlaylistSharedWithPeople, isError = true)
             } catch (ex: ShareException) {
                 shareProgress.update { it.copy(error = ex.problem.message()) }
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                // e.g. the playlist was deleted on another device while it was open here
+                val message = sharingFailureMessage(ex, TAG, "Couldn't change how playlist $playlistId is shared", "playlist.share", failed)
+                shareProgress.update { it.copy(error = message) }
             } finally {
                 shareProgress.update { it.copy(isUpdating = false) }
             }

@@ -1412,8 +1412,10 @@ class CreateTabViewModel(
         viewModelScope.launch { withContext(NonCancellable) { deleteSavedDraft() } }
     }
 
-    /** Deletes the draft the user saved for this, if any */
+    /** Deletes the draft the user saved for this, if this screen opened with it or saved it */
     private suspend fun deleteSavedDraft() {
+        // an imported file opens without the saved draft, which is then another tab's and the user still wants it
+        if (!form.value.isSavedDraft) return
         try {
             tabs.deleteDraft(draftEditor)
         } catch (ex: CancellationException) {
