@@ -67,6 +67,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
 import kotlinx.serialization.json.Json
@@ -201,6 +203,8 @@ data class CreateTabUiState(
     val hasPendingFix: Boolean = false,
     /** For a new tab, whether it's saved as private; on by default */
     val keepPrivate: Boolean = true,
+    /** Whether [keepPrivate] can be changed: not while the tab is being sent, or once the server has it */
+    val canChangePrivacy: Boolean = true,
 
     /**
      * The source of truth: the visual editor writes back to it on every edit, and the preview and submission
@@ -433,6 +437,10 @@ class CreateTabViewModel(
         val isSavedDraft: Boolean = false,
         /** [CreateTabViewModel.unansweredTab], read only from a draft the user saved */
         val unansweredTab: UnansweredTab? = null,
+        /** [Form.savedDraftEditor]; null in drafts from before there could be several, which are [draftEditor]'s */
+        val savedDraftEditor: String? = null,
+        /** [Form.partlySent] */
+        val partlySent: Boolean = false,
     )
 
     /** The form's fields and progress, apart from the text ([markup], [details]), the visual editor and the song picker */
@@ -475,8 +483,10 @@ class CreateTabViewModel(
         val keepPrivate: Boolean = true,
         /** As [CreateTabUiState.songLoadFailed] */
         val songLoadFailed: Boolean = false,
-        /** As [CreateTabUiState.isSavedDraft] */
-        val isSavedDraft: Boolean = false,
+        /** The editor the draft the user saved of this is under, or null if this isn't in a saved draft */
+        val savedDraftEditor: String? = null,
+        /** Whether the server has this new tab, but not the latest changes: submitting them updates that tab */
+        val partlySent: Boolean = false,
         /** As [CreateTabUiState.draftSaved] */
         val draftSaved: Boolean = false,
 
@@ -485,7 +495,13 @@ class CreateTabViewModel(
 
         /** The tab as it is now, if it's not as it was in [original] when the draft was written; otherwise null */
         val changedTab: Tab? = null,
-    )
+    ) {
+        /** As [CreateTabUiState.isSavedDraft] */
+        val isSavedDraft: Boolean get() = savedDraftEditor != null
+
+        /** Whether the song, kind and privacy must stay as they were sent: updating a tab can't change them, so it'd add another */
+        val keepsWhatWasSent: Boolean get() = partlySent || submissionStatus is LoadingState.Loading
+    }
 
     /** The form's fields and progress */
     private val form = MutableStateFlow(Form(songId = selectedSongId))
@@ -609,11 +625,11 @@ class CreateTabViewModel(
             songName = form.songName,
             artistName = form.artistName,
             songIsNew = form.newSongGenre != null,
-            canChangeSong = mode == CreateTabMode.NewTab,
+            canChangeSong = mode == CreateTabMode.NewTab && !form.partlySent,
             songPicker = picker,
             type = form.type,
             kind = form.kind,
-            canChangeType = canChangeType,
+            canChangeType = canChangeType && !form.partlySent,
             difficulty = form.difficulty,
             tuning = form.tuning,
             tunings = TabTuning.forType(form.type),
@@ -628,6 +644,7 @@ class CreateTabViewModel(
             isSignedIn = uid != null,
             hasPendingFix = form.hasPendingFix,
             keepPrivate = form.keepPrivate,
+            canChangePrivacy = !form.keepsWhatWasSent,
             content = markup.text,
             selectionStart = markup.selection.start,
             selectionEnd = markup.selection.end,
@@ -694,7 +711,7 @@ class CreateTabViewModel(
     override fun difficultyUpdated(difficulty: TabDifficulty) = form.update { it.copy(difficulty = difficulty) }
 
     override fun kindUpdated(kind: NewTabKind) {
-        if (canChangeType) {
+        if (canChangeType && !form.value.keepsWhatWasSent) {
             form.update { it.copy(kind = kind, type = kind.type, tuning = it.tuning?.takeIf { tuning -> tuning in TabTuning.forType(kind.type) }) }
         }
     }
@@ -718,7 +735,7 @@ class CreateTabViewModel(
         details.update { it.copy(summary = summary) }
     }
 
-    override fun keepPrivateUpdated(keepPrivate: Boolean) = form.update { it.copy(keepPrivate = keepPrivate) }
+    override fun keepPrivateUpdated(keepPrivate: Boolean) = form.update { if (it.keepsWhatWasSent) it else it.copy(keepPrivate = keepPrivate) }
 
     /** Fills in the version description, so its field shows it */
     private fun setVersionDescription(versionDescription: String) {
@@ -810,7 +827,7 @@ class CreateTabViewModel(
     }
 
     override fun songPicked(song: SongChoice) {
-        if (mode != CreateTabMode.NewTab) return
+        if (mode != CreateTabMode.NewTab || form.value.keepsWhatWasSent) return
         form.update { it.copy(songId = song.songId, songName = song.songName, artistName = song.artistName, newSongGenre = null, newSongArtistId = null) }
     }
 
@@ -849,7 +866,7 @@ class CreateTabViewModel(
 
     override fun newSongPicked() {
         val new = picker.value
-        if (mode != CreateTabMode.NewTab || !new.canPickNewSong) return
+        if (mode != CreateTabMode.NewTab || !new.canPickNewSong || form.value.keepsWhatWasSent) return
         val artistId = pickerArtistId.takeIf { new.artistMatch == ArtistMatch.Existing }
         form.update {
             it.copy(
@@ -951,8 +968,10 @@ class CreateTabViewModel(
                 val previous = lastDigit
                 // a second digit tapped quickly on the same cell makes a two-digit fret
                 val twoDigits = previous != null && previous.cursor == cursor && now - previous.time < TWO_DIGIT_WINDOW_MS && previous.digit in 1..2
-                lastDigit = if (twoDigits) null else LastDigit(cursor, key.digit, now)
-                TabStaff.writeFret(lines, cursor, if (twoDigits) previous.digit * 10 + key.digit else key.digit)
+                TabStaff.writeFret(lines, cursor, if (twoDigits) previous.digit * 10 + key.digit else key.digit).also { edit ->
+                    // where the digit went: making room for it beside another fret moves it
+                    lastDigit = if (twoDigits) null else LastDigit(edit.cursor, key.digit, now)
+                }
             }
             is FretPadKey.Symbol -> TabStaff.writeSymbol(lines, cursor, key.symbol)
             FretPadKey.Clear -> TabStaff.clear(lines, cursor)
@@ -1154,8 +1173,7 @@ class CreateTabViewModel(
                     playlists.edit { addToFavorites(created.tabId, 0) }
                     onArrived(sent, created.tabId)
                 }
-                unansweredTab = null
-                form.update { it.copy(createdTabId = completedTab.tabId, submissionStatus = LoadingState.Success) }
+                showArrived(sent, completedTab.tabId)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: WriteQueuedException) {
@@ -1163,8 +1181,8 @@ class CreateTabViewModel(
                 showQueued(sent)
             } catch (ex: Exception) {
                 ErrorReports.unexpected(TAG, "Error submitting tab (private ${current.keepPrivate})", ex, if (current.keepPrivate) "tab.save_private" else "create_tab.submit")
-                // only a tab that wasn't answered may have arrived
-                if (ex !is TabsBackend.NoInternetException) unansweredTab = null
+                // only a tab that wasn't answered may have arrived, unless an earlier version of it did
+                if (ex !is TabsBackend.NoInternetException && !form.value.partlySent) unansweredTab = null
                 form.update { it.copy(submissionStatus = submissionError(ex, Message.TabCreationFailed)) }
             }
         }
@@ -1183,25 +1201,52 @@ class CreateTabViewModel(
         var arrived = false
     }
 
+    /** What was submitted last, which [Form.submissionStatus] is about; null until something is */
+    private var lastSent: Sent? = null
+
     /** What's being submitted now, with the fields in [current] */
     private suspend fun sentNow(current: Form): Sent = Sent(
         snapshot = snapshotOf(current, markup.value, details.value),
         keepPrivate = current.keepPrivate,
-        // an imported file opens without the saved draft, which is then another tab's
-        draft = if (current.isSavedDraft) storedDraft() else null,
-    )
+        draft = storedDraft(),
+    ).also { lastSent = it }
 
-    /** The server has what was [sent], maybe after the screen closed: deletes its draft, and shows it's done if nothing changed since */
+    /** The server has what was [sent], maybe after the screen closed: deletes its draft, and shows that it arrived */
     private suspend fun onArrived(sent: Sent, createdTabId: String? = null) {
         deleteSentDraft(sent)
         // on the main thread, which the saved state needs; does nothing once the screen has closed
-        viewModelScope.launch {
-            sent.arrived = true
-            val now = form.value
-            if (now.keepPrivate != sent.keepPrivate || snapshotOf(now, markup.value, details.value) != sent.snapshot) return@launch
+        viewModelScope.launch { showArrived(sent, createdTabId) }
+    }
+
+    /**
+     * Shows it's done if nothing changed since it was [sent]. Otherwise the user is told to submit again, which changes
+     * what arrived rather than adding another tab. Only the first call for [sent] does anything.
+     */
+    private fun showArrived(sent: Sent, createdTabId: String? = null) {
+        if (sent.arrived) return
+        sent.arrived = true
+        val now = form.value
+        val written = snapshotOf(now, markup.value, details.value)
+        if (now.keepPrivate == sent.keepPrivate && written == sent.snapshot) {
             unansweredTab = null
             form.update { it.copy(createdTabId = createdTabId, submissionStatus = LoadingState.Success) }
+            return
         }
+        // a later submission says how it went itself
+        if (sent !== lastSent) return
+        val sameTab = now.keepPrivate == sent.keepPrivate && written.songId == sent.snapshot.songId && written.kind == sent.snapshot.kind
+        form.update {
+            it.copy(
+                // a message that it's still on its way stays until it's dismissed
+                submissionStatus = if (it.submissionStatus is LoadingState.Loading) LoadingState.NotStarted else it.submissionStatus,
+                partlySent = !changesExistingTab && sameTab,
+                original = if (mode == CreateTabMode.EditOwn) sent.snapshot.toOriginal() else it.original,
+                hasPendingFix = it.hasPendingFix || mode == CreateTabMode.SuggestFix,
+                // a draft saved since has the later changes too
+                saved = it.saved?.takeIf { saved -> saved == written } ?: sent.snapshot,
+            )
+        }
+        userMessage.value = UserMessage(Message.TabSentWithoutChanges, long = true)
     }
 
     /** Shows that what was [sent] goes to the server once the device is back online, unless it just arrived */
@@ -1213,7 +1258,7 @@ class CreateTabViewModel(
     private suspend fun deleteSentDraft(sent: Sent) {
         val stored = storedDraft() ?: return
         try {
-            if (stored == sent.draft || draftJson.decodeFromString(Draft.serializer(), stored).editing == sent.snapshot) tabs.deleteDraft(draftEditor)
+            if (stored == sent.draft || draftJson.decodeFromString(Draft.serializer(), stored).editing == sent.snapshot) form.value.savedDraftEditor?.let { tabs.deleteDraft(it) }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -1221,9 +1266,9 @@ class CreateTabViewModel(
         }
     }
 
-    /** The draft saved for this as it's stored, or null if there's none or it couldn't be read */
+    /** The draft the user saved of this as it's stored, or null if there's none or it couldn't be read */
     private suspend fun storedDraft(): String? = try {
-        tabs.draft(draftEditor)
+        form.value.savedDraftEditor?.let { tabs.draft(it) }
     } catch (ex: CancellationException) {
         throw ex
     } catch (ex: Exception) {
@@ -1252,10 +1297,10 @@ class CreateTabViewModel(
 
     /** Adds [unansweredTab] to the draft the user saved, if any: leaving without changes doesn't save it again */
     private suspend fun keepUnansweredTabInSavedDraft() {
-        if (!form.value.isSavedDraft) return
+        val editor = form.value.savedDraftEditor ?: return
         try {
-            val saved = tabs.draft(draftEditor)?.let { draftJson.decodeFromString(Draft.serializer(), it) } ?: return
-            tabs.saveDraft(draftEditor, draftJson.encodeToString(Draft.serializer(), saved.copy(unansweredTab = unansweredTab)))
+            val saved = tabs.draft(editor)?.let { draftJson.decodeFromString(Draft.serializer(), it) } ?: return
+            tabs.saveDraft(editor, draftJson.encodeToString(Draft.serializer(), saved.copy(unansweredTab = unansweredTab)))
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -1316,7 +1361,7 @@ class CreateTabViewModel(
             val sent = sentNow(current)
             try {
                 if (editOwn) tabs.updateOwnTab(changes) { onArrived(sent) } else tabs.submitEdit(changes) { onArrived(sent) }
-                form.update { it.copy(submissionStatus = LoadingState.Success) }
+                showArrived(sent)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: WriteQueuedException) {
@@ -1511,7 +1556,7 @@ class CreateTabViewModel(
                     submissionStatus = LoadingState.NotStarted,
                     original = latest.toOriginal(),
                     hasPendingFix = false,
-                    isSavedDraft = false,
+                    savedDraftEditor = null,
                     saved = null,
                     changedTab = null,
                 )
@@ -1564,10 +1609,12 @@ class CreateTabViewModel(
             createdTabId = form.createdTabId,
             isSavedDraft = form.isSavedDraft,
             unansweredTab = unansweredTab,
+            savedDraftEditor = form.savedDraftEditor,
+            partlySent = form.partlySent,
         )
     }
 
-    /** What the screen is open for, which a saved draft is kept under */
+    /** What the screen is open for, which its saved drafts are kept for */
     private val draftEditor: String = when (mode) {
         CreateTabMode.NewTab -> if (selectedSongId == null) "new" else "new:$selectedSongId"
         CreateTabMode.NewVersion -> "version:$startingContentTabId"
@@ -1575,12 +1622,19 @@ class CreateTabViewModel(
         CreateTabMode.EditOwn -> "own:$editTabId"
     }
 
+    /** So saving twice in a row doesn't save two drafts */
+    private val draftLock = Mutex()
+
     override fun saveDraft() {
         val draft = draftOf(form.value, markup.value, details.value, baseline.value).copy(isSavedDraft = true)
         viewModelScope.launch {
             try {
-                tabs.saveDraft(draftEditor, draftJson.encodeToString(Draft.serializer(), draft))
-                form.update { it.copy(isSavedDraft = true, draftSaved = true, saved = draft.editing) }
+                draftLock.withLock {
+                    val encoded = draftJson.encodeToString(Draft.serializer(), draft)
+                    // a draft this didn't open with is another tab's (an imported file opens without it), so both are kept
+                    val editor = form.value.savedDraftEditor?.also { tabs.saveDraft(it, encoded) } ?: tabs.saveAnotherDraft(draftEditor, encoded)
+                    form.update { it.copy(savedDraftEditor = editor, draftSaved = true, saved = draft.editing) }
+                }
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
@@ -1597,10 +1651,9 @@ class CreateTabViewModel(
 
     /** Deletes the draft the user saved for this, if this screen opened with it or saved it */
     private suspend fun deleteSavedDraft() {
-        // an imported file opens without the saved draft, which is then another tab's and the user still wants it
-        if (!form.value.isSavedDraft) return
+        val editor = form.value.savedDraftEditor ?: return
         try {
-            tabs.deleteDraft(draftEditor)
+            tabs.deleteDraft(editor)
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -1608,10 +1661,12 @@ class CreateTabViewModel(
         }
     }
 
-    /** Whether there was a saved draft */
+    /** Carries on from the last draft saved for this, if any; the ones before it open once it's finished or discarded. Returns whether there was one. */
     private suspend fun restoreSavedDraft(): Boolean {
+        var editor: String? = null
         val draft = try {
-            tabs.draft(draftEditor)?.let { draftJson.decodeFromString(Draft.serializer(), it) }
+            editor = tabs.latestDraftEditor(draftEditor)
+            editor?.let { tabs.draft(it) }?.let { draftJson.decodeFromString(Draft.serializer(), it) }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -1619,7 +1674,7 @@ class CreateTabViewModel(
             null
         } ?: return false
         restore(draft)
-        form.update { it.copy(saved = draft.editing) }
+        form.update { it.copy(saved = draft.editing, savedDraftEditor = editor) }
         unansweredTab = draft.unansweredTab
         return true
     }
@@ -1646,7 +1701,8 @@ class CreateTabViewModel(
             original = draft.original?.copy(content = draft.originalContent ?: baselineContent),
             hasPendingFix = draft.hasPendingFix,
             keepPrivate = draft.keepPrivate,
-            isSavedDraft = draft.isSavedDraft,
+            savedDraftEditor = draft.savedDraftEditor ?: draftEditor.takeIf { draft.isSavedDraft },
+            partlySent = draft.partlySent,
         )
         markup.value = Markup(editing.content, TextSelection(0), revision = 1)
         details.value = Details(editing.versionDescription, editing.summary, revision = 1)

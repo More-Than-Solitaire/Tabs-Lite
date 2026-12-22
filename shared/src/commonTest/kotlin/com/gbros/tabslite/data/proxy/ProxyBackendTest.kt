@@ -197,6 +197,13 @@ class ProxyBackendTest {
     }
 
     @Test
+    fun fetchingASongsTabsOfflineIsNoInternet() = runTest {
+        networkError = IOException("Connection reset")
+
+        assertFailsWith<TabsBackend.NoInternetException> { backend.fetchTabsBySongId("song1") }
+    }
+
+    @Test
     fun tabsBySongNameSendTheNameEncoded() = runTest {
         answer = { ok(tabsJson("t1")) }
 

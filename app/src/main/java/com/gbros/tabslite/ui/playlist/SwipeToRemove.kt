@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.playlist
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -53,6 +55,13 @@ fun SwipeToRemove(
             true
         }
     )
+    LaunchedEffect(removed) {
+        if (!removed) return@LaunchedEffect
+        // the song leaves the list, and this row with it, long before this unless removing it failed
+        delay(REMOVE_TIMEOUT_MS)
+        dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+        removed = false
+    }
     AnimatedVisibility(visible = !removed, exit = fadeOut(spring())) {
         SwipeToDismissBox(
             state = dismissState,
@@ -79,6 +88,9 @@ fun SwipeToRemove(
         )
     }
 }
+
+/** How long after a song was removed its row comes back if it's still in the playlist, in ms */
+private const val REMOVE_TIMEOUT_MS = 3_000L
 
 /** What a swipe uncovers: a delete icon at the end, on the error colour */
 @Composable

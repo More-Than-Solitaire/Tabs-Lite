@@ -51,6 +51,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -412,10 +414,11 @@ private fun AutoscrollButtonOpacitySetting(
     onNavigateToAccount: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // follow the finger while dragging, and only save once it's let go
-    var draggedOpacity by remember { mutableStateOf<Float?>(null) }
+    // follow the finger while dragging, and only save once it's let go; kept until the saved value arrives, or the thumb would jump back
+    var draggedOpacity by remember(opacity) { mutableStateOf<Float?>(null) }
     val shownOpacity = draggedOpacity ?: opacity
     val percent = (shownOpacity * 100).roundToInt()
+    val name = stringResource(id = R.string.autoscroll_button_opacity_title)
 
     Column(modifier = modifier) {
         ProSettingHeader(
@@ -431,13 +434,10 @@ private fun AutoscrollButtonOpacitySetting(
             Slider(
                 value = shownOpacity,
                 onValueChange = { draggedOpacity = (it * 100).roundToInt() / 100f },
-                onValueChangeFinished = {
-                    draggedOpacity?.let(onOpacityChange)
-                    draggedOpacity = null
-                },
+                onValueChangeFinished = { draggedOpacity?.let(onOpacityChange) },
                 valueRange = 0f..1f,
                 enabled = isPro,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).semantics { contentDescription = name }
             )
             Text(
                 text = stringResource(id = R.string.autoscroll_button_opacity_percent, percent),

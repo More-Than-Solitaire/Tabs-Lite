@@ -11,7 +11,6 @@ import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
-import com.gbros.tabslite.data.servertypes.TabRequestTypeFields
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
@@ -62,13 +61,7 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
             }
         }
         if (documents.isEmpty()) throw NotFoundException("Tabs (${tabIds.joinToString()}) not found in database")
-        try {
-            return documents.map { fields -> TabRequestTypeFields.tab(fields).toTab() }
-        } catch (ex: CancellationException) {
-            throw ex
-        } catch (ex: Exception) {
-            throw TabFetchException("Error parsing tabs from tabslite.com", ex)
-        }
+        return FetchedDocuments.tabs(documents.map { fields -> FirestoreDocument(fields["id"] as? String ?: "?", fields) }, "from tabslite.com", TAG)
     }
 
     override suspend fun fetchTabsBySongId(songId: String): List<Tab> =
@@ -77,11 +70,16 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
     override suspend fun fetchTabsBySongName(songName: String, allowPending: Boolean): List<Tab> =
         fetchTabsWithContent("by song name") { api.tabsBySongName(songName, allowPending) }
 
-    /** The tabs [request] returns, leaving out ones that can't be parsed or have blank content; throws [TabFetchException] if the request fails */
+    /**
+     * The tabs [request] returns, leaving out ones that can't be parsed or have blank content; throws [NoInternetException]
+     * offline, and [TabFetchException] if the request fails
+     */
     private suspend fun fetchTabsWithContent(what: String, request: suspend () -> List<Map<String, Any?>>): List<Tab> {
         val documents = try {
             request()
         } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: NoInternetException) {
             throw ex
         } catch (ex: Exception) {
             throw TabFetchException("Error fetching tabs $what from tabslite.com.", ex)
@@ -105,6 +103,7 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
         val fetched = unrequestable.toMutableSet()
         val documents = names.sorted().chunked(TabsLiteApi.MAX_CHORDS_PER_REQUEST).flatMap { chunk ->
             try {
+                AppLog.v(TAG, "Loading chords ${chunk.joinToString()} from tabslite.com.")
                 api.chords(instrumentId, tuning.notes, chunk).also { fetched += chunk }
             } catch (ex: CancellationException) {
                 throw ex

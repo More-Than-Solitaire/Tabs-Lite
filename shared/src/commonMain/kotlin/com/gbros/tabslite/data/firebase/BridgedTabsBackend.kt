@@ -149,15 +149,23 @@ class BridgedTabsBackend internal constructor(
             if (!chosenId || ex.code != FirebaseBridgeException.PERMISSION_DENIED) throw ex
             // the rules refuse creating it: maybe an earlier try did arrive, so bring it up to date instead
             try {
-                updateOwnTab(
-                    TabEditRequestType(
-                        tab_id = id,
-                        content = tab.content,
-                        version_description = tab.version_description.orEmpty(),
-                        difficulty = tab.difficulty,
-                        tuning = tab.tuning,
-                        capo = tab.capo,
-                    )
+                firestore.update(
+                    "$TABS/$id",
+                    ownTabFields(
+                        TabEditRequestType(
+                            tab_id = id,
+                            content = tab.content,
+                            version_description = tab.version_description.orEmpty(),
+                            difficulty = tab.difficulty,
+                            tuning = tab.tuning,
+                            capo = tab.capo,
+                        )
+                    ) + mapOf(
+                        // the user may have changed these since, and the tuning has to fit the instrument
+                        "type" to tab.type,
+                        "part" to tab.part,
+                        "instrument" to (TabRequestTypeFields.toFields(tab)["instrument"] ?: FirestoreFieldValue.Delete),
+                    ),
                 )
                 AppLog.i(TAG, "Tab $id was already created")
             } catch (updateFailed: FirebaseBridgeException) {
@@ -172,20 +180,20 @@ class BridgedTabsBackend internal constructor(
 
     override suspend fun updateOwnTab(update: TabEditRequestType) {
         signedInUidForSubmitting()
-        firestore.update(
-            "$TABS/${update.tab_id}",
-            mapOf(
-                "content" to update.content,
-                "version_description" to update.version_description,
-                "difficulty" to update.difficulty,
-                "tuning" to update.tuning,
-                "capo" to update.capo,
-                // the rules need it, so reviewers can see when a tab changed during review
-                "updated_at" to FirestoreFieldValue.ServerTimestamp,
-            ),
-        )
+        firestore.update("$TABS/${update.tab_id}", ownTabFields(update))
         AppLog.v(TAG, "Updated own tab ${update.tab_id}")
     }
+
+    /** The fields [update] writes to the user's own tab */
+    private fun ownTabFields(update: TabEditRequestType): Map<String, Any?> = mapOf(
+        "content" to update.content,
+        "version_description" to update.version_description,
+        "difficulty" to update.difficulty,
+        "tuning" to update.tuning,
+        "capo" to update.capo,
+        // the rules need it, so reviewers can see when a tab changed during review
+        "updated_at" to FirestoreFieldValue.ServerTimestamp,
+    )
 
     override suspend fun setOwnTabStatus(tabId: String, status: OwnTabStatus) {
         val uid = signedInUidForSubmitting()
@@ -379,13 +387,7 @@ class BridgedTabsBackend internal constructor(
             readable + fetchOwnTakenDownTabs(chunk - readable.tabIds())
         }
         if (documents.isEmpty()) throw NotFoundException("Tabs (${tabIds.joinToString()}) not found in database")
-        try {
-            return documents.map { document -> TabRequestTypeFields.tab(document.fields).toTab() }
-        } catch (ex: CancellationException) {
-            throw ex
-        } catch (ex: Exception) {
-            throw TabFetchException("Error parsing tabs from firestore", ex)
-        }
+        return FetchedDocuments.tabs(documents, "from Firestore", TAG)
     }
 
     override suspend fun fetchTabsBySongId(songId: String): List<Tab> = fetchTabsWithContent(
@@ -411,11 +413,16 @@ class BridgedTabsBackend internal constructor(
         "by song name",
     )
 
-    /** The tabs [query] finds, leaving out ones that can't be parsed or have blank content; throws [TabFetchException] if the query fails */
+    /**
+     * The tabs [query] finds, leaving out ones that can't be parsed or have blank content; throws [NoInternetException]
+     * offline (Firestore's cache would answer with only some of them, or none) and [TabFetchException] if the query fails
+     */
     private suspend fun fetchTabsWithContent(query: FirestoreQuery, what: String): List<Tab> {
         val documents = try {
-            firestore.get(query).documents
+            firestoreCall { firestore.get(query, serverOnly = true) }.documents
         } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: NoInternetException) {
             throw ex
         } catch (ex: Exception) {
             throw TabFetchException("Error fetching tabs $what from Firestore.", ex)

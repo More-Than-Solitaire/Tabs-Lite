@@ -384,7 +384,8 @@ object ChordFollowCalibrator {
         return IntArray(recording.frames.size) { f ->
             val heardMs = recording.frames[f].second + TAP_LATENCY_MS
             while (c + 1 < changes.size && changes[c + 1].first <= heardMs) c++
-            val nearPrevious = c > 0 && heardMs - changes[c].first < GUARD_MS
+            // compared this way round, as a move before any audio is at Long.MIN_VALUE, which can't be subtracted
+            val nearPrevious = c > 0 && changes[c].first > heardMs - GUARD_MS
             val nearNext = c + 1 < changes.size && changes[c + 1].first - heardMs < GUARD_MS
             if (nearPrevious || nearNext) -1 else changes[c].second
         }

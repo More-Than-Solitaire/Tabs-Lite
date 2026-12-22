@@ -83,7 +83,7 @@ class SearchRowsTest {
                         version.copy(tabId = "3", version = 3, rating = 0.0, votes = 0),
                     )),
                     searchBar = TabsSearchBarState(query = ""),
-                    onTypeSelected = {}, onNavigateToTab = {}, onNavigateBack = {}, onNavigateToSearch = {}, onNavigateToPlaylistEntry = {},
+                    onTypeSelected = {}, onRetry = {}, onNavigateToTab = {}, onNavigateBack = {}, onNavigateToSearch = {}, onNavigateToPlaylistEntry = {},
                 )
             }
         }

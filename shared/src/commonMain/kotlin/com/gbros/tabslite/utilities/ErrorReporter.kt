@@ -14,6 +14,9 @@ interface ErrorReporter {
     /** Stops tagging later reports with [key] */
     fun removeTag(key: String) = Unit
 
+    /** Names the account later errors and logs come from by its [accountId] alone, or no account for null; never sent with metrics or traces */
+    fun setUser(accountId: String?) = Unit
+
     /**
      * For expected failures of a platform library (e.g. Firebase being offline), which
      * [ErrorReports.isExpected] can't know about

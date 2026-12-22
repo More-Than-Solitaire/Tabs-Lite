@@ -109,6 +109,20 @@ class TunerTest {
     }
 
     @Test
+    fun deletingTheChosenTuningAfterProEndedKeepsTheInstrument() = app.scenario {
+        signInWithPro("user-1")
+        val picker = newTuningPicker()
+        val ukulele = TuningPresets.forInstrument(TunerInstrument.Ukulele).first()
+        picker.saveCustomTuning(ukulele.copy(id = "", isPlus = true, customName = "Mine"))
+        settle()
+        losePro()
+
+        picker.deleteCustomTuning(picker.state.shown().customTunings.single())
+        settle()
+        assertEquals(ukulele, newTuner().state.shown().tuning)
+    }
+
+    @Test
     fun proUsersCanTuneABaritoneGuitar() = app.scenario {
         val baritone = TuningPresets.forInstrument(TunerInstrument.BaritoneGuitar).first()
         newTuningPicker().chooseTuning(baritone)

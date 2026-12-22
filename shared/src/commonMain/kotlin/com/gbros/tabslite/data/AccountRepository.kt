@@ -144,6 +144,15 @@ class AccountRepository(
     /** The signed in user's ID, or null if signed out */
     val signedInUid: StateFlow<String?> = _signedInUid.asStateFlow()
 
+    /** Backs [deletingUid] */
+    private val _deletingUid = MutableStateFlow<String?>(null)
+
+    /**
+     * The account [deleteAccount] is deleting or has deleted, or null. Nothing may be saved to it: the server would keep
+     * what arrives after it deleted the rest, with no account left to delete it from.
+     */
+    val deletingUid: StateFlow<String?> = _deletingUid.asStateFlow()
+
     /** Backs [entitlement] */
     private val _entitlement = MutableStateFlow<Entitlement?>(null)
 
@@ -215,6 +224,9 @@ class AccountRepository(
                 }
                 _currentUser.value = user
                 _signedInUid.value = user?.uid
+                // here rather than from [signedInUid], which is null until the session is restored: a crash from the
+                // last run is only sent now, with the account Sentry kept from then
+                ErrorReports.setAccount(user?.uid)
                 // the account screen only asks for a sign-in link's address while signed out
                 if (user != null) {
                     dismissPendingEmailLink()
@@ -231,12 +243,12 @@ class AccountRepository(
                 var failures = 0
                 while (true) {
                     var failed = false
+                    val startedAt = clock.now()
                     entitlements.observe(uid)
                         .takeWhile { update -> (update !is EntitlementSource.Update.Failed).also { if (!it) failed = true } }
                         .collect { update ->
                             if (entitlementUid.value != uid) return@collect
                             update as EntitlementSource.Update.Loaded
-                            failures = 0
                             entitlementListenFailed.value = false
                             _entitlement.value = update.fields?.let(Entitlement::fromDocument)
                             recheckPro()
@@ -246,6 +258,8 @@ class AccountRepository(
                     // the last entitlement seen (or none) stands meanwhile
                     entitlementLoaded.value = true
                     entitlementListenFailed.value = true
+                    // an update alone doesn't mean the server answered: a listen it refuses first gives the cached entitlement
+                    if (clock.now() - startedAt >= ENTITLEMENT_LISTEN_WORKED) failures = 0
                     if (failures >= ENTITLEMENT_RETRIES) return@collectLatest // until onAppForeground
                     delay(ENTITLEMENT_RETRY_DELAY * (1 shl failures))
                     failures++
@@ -263,7 +277,7 @@ class AccountRepository(
             }
         }
 
-        // tag Sentry reports with whether someone is signed in and has Pro, never who they are
+        // unlike the account, these are on every report
         scope.launch {
             combine(signedInUid, isPlus) { uid, plus -> (uid != null) to plus }
                 .distinctUntilChanged()
@@ -275,8 +289,9 @@ class AccountRepository(
 
         // covers buying before signing in, signing in later, and app restarts
         scope.launch {
-            combine(currentUser, purchases.purchase, isPlus, entitlementLoaded) { user, purchase, plus, loaded ->
-                if (user != null && purchase != null && !plus && loaded) purchase else null
+            combine(currentUser, purchases.purchase, isPlus, entitlementLoaded, deletingUid) { user, purchase, plus, loaded, deleting ->
+                // deleting an account ends its Pro, which mustn't link the purchase to it again
+                if (user != null && user.uid != deleting && purchase != null && !plus && loaded) purchase else null
             }.collect { purchase ->
                 // wait for the entitlement to load so already-linked accounts aren't re-linked on every start
                 if (purchase != null && markAttempted(purchase.purchaseToken)) {
@@ -570,7 +585,13 @@ class AccountRepository(
      */
     suspend fun deleteAccount(): String? = scope.async {
         try {
-            functions.deleteAccount()
+            _deletingUid.value = signedInUid.value
+            try {
+                functions.deleteAccount()
+            } catch (ex: Exception) {
+                _deletingUid.value = null
+                throw ex
+            }
             signOut()
             null
         } catch (ex: CancellationException) {
@@ -592,5 +613,8 @@ class AccountRepository(
         private const val ENTITLEMENT_RETRIES = 5
         /** The wait before restarting a failed entitlement listen, doubled after each failure */
         private val ENTITLEMENT_RETRY_DELAY = 5.seconds
+
+        /** How long an entitlement listen has to last to count as having worked, so its failure starts the retries over */
+        private val ENTITLEMENT_LISTEN_WORKED = 1.minutes
     }
 }

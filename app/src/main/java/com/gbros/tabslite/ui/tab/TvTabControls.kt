@@ -83,8 +83,8 @@ internal val TV_TOP_BAR_HEIGHT = 64.dp
 /** How far one press of the speed buttons moves autoscroll's speed, on its 0 to 1 slider */
 private const val SPEED_STEP = 0.1f
 
-/** The favorite button's red, as on the phone's top bar */
-private val FAVORITE_RED = Color(4294925653)
+/** The favorite button's red, on the phone and the TV */
+internal val FAVORITE_RED = Color(4294925653)
 
 /**
  * The tab screen's top bar on a TV, over the tab: Back, then pinning chords, Favorites and [TvTabSettingsPanel]'s
@@ -265,8 +265,8 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
         Stepper(
             label = stringResource(R.string.tab_remote_speed_label),
             value = (speed * 10).roundToInt().toString(),
-            lessDescription = stringResource(R.string.tab_remote_speed),
-            moreDescription = stringResource(R.string.tab_remote_speed),
+            lessDescription = stringResource(R.string.tab_remote_speed_slower),
+            moreDescription = stringResource(R.string.tab_remote_speed_faster),
             onLess = { actions.onSpeed((speed - SPEED_STEP).coerceIn(0f, 1f)) },
             onMore = { actions.onSpeed((speed + SPEED_STEP).coerceIn(0f, 1f)) },
         )

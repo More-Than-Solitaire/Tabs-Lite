@@ -66,7 +66,7 @@ data class EditorContent(val lines: List<DocLine>) {
     fun addChord(line: Int, column: Int, name: String): EditorContent {
         val cleanName = sanitizeChordName(name)
         if (cleanName.isEmpty()) return this
-        return updateChordLine(line) { it.copy(chords = (it.chords + PlacedChord(column.coerceAtLeast(0), cleanName)).sortedBy { c -> c.offset }) }
+        return updateChordLine(line) { it.copy(chords = (it.chords + PlacedChord(characterStart(it.text, column.coerceAtLeast(0)), cleanName)).sortedBy { c -> c.offset }) }
     }
 
     /** Renames the chord at [chordIndex] on [line]; nothing changes if the name is empty once cleaned */
@@ -89,9 +89,11 @@ data class EditorContent(val lines: List<DocLine>) {
             val offsets = it.chords.map { c -> c.offset }.toMutableList()
             offsets[chordIndex] = (offsets[chordIndex] + delta).coerceAtLeast(0)
             if (delta > 0) {
-                for (i in chordIndex + 1 until offsets.size) offsets[i] = maxOf(offsets[i], offsets[i - 1] + 1)
+                offsets[chordIndex] = characterEnd(it.text, offsets[chordIndex])
+                for (i in chordIndex + 1 until offsets.size) offsets[i] = characterEnd(it.text, maxOf(offsets[i], offsets[i - 1] + 1))
             } else {
-                for (i in chordIndex - 1 downTo 0) offsets[i] = minOf(offsets[i], offsets[i + 1] - 1)
+                offsets[chordIndex] = characterStart(it.text, offsets[chordIndex])
+                for (i in chordIndex - 1 downTo 0) offsets[i] = characterStart(it.text, minOf(offsets[i], offsets[i + 1] - 1))
             }
             if (offsets.any { o -> o < 0 }) it
             else it.copy(chords = it.chords.mapIndexed { i, c -> c.copy(offset = offsets[i]) }.sortedBy { c -> c.offset })
@@ -239,6 +241,15 @@ data class EditorContent(val lines: List<DocLine>) {
     }
 
     companion object {
+        /** Whether [column] of [text] is between the two halves of a character outside the BMP, as an emoji; a chord written there would break it */
+        private fun splitsCharacter(text: String, column: Int): Boolean = column in 1 until text.length && text[column].isLowSurrogate() && text[column - 1].isHighSurrogate()
+
+        /** [column], or the start of the character of [text] it's in the middle of */
+        private fun characterStart(text: String, column: Int): Int = if (splitsCharacter(text, column)) column - 1 else column
+
+        /** [column], or the end of the character of [text] it's in the middle of */
+        private fun characterEnd(text: String, column: Int): Int = if (splitsCharacter(text, column)) column + 1 else column
+
         /** [document]'s lines, each with the block it's in */
         fun fromDocument(document: TabDocument): EditorContent = EditorContent(
             document.blocks.flatMapIndexed { index, block -> block.lines.map { DocLine(it, LineOrigin(index, block.inTab)) } }

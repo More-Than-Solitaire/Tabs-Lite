@@ -110,7 +110,7 @@ class BridgedCastTransport(private val bridge: CastBridge) : CastTransport {
 
     override fun disconnect(stopTvApp: Boolean) {
         bridge.disconnect(stopTvApp)
-        // a failed start has no session to end, and would show again after another transport's session
-        _connection.update { if (it is CastConnection.Failed) CastConnection.Disconnected else it }
+        // a start that failed, or never got as far as a session, has none to end, and would show again after another transport's session
+        _connection.update { if (it is CastConnection.Failed || it is CastConnection.Connecting) CastConnection.Disconnected else it }
     }
 }

@@ -9,6 +9,7 @@ import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestHomeScreen
 import com.gbros.tabslite.utilities.ErrorReporter
 import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.utilities.TabsBackend
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -187,5 +188,19 @@ class PlaylistImportTest {
         } finally {
             ErrorReports.reporter = ErrorReporter.None
         }
+    }
+
+    @Test
+    fun tabsThatFailWhileOthersDownloadAreTriedAgain() = app.scenario {
+        // more than one request's worth: the first can't reach the server, and the second can
+        val songs = List(TabsBackend.MAX_TABS_PER_FETCH + 2) { "Song $it" }
+        val backup = backupOf("Gig", *songs.toTypedArray())
+        val home = newHome()
+        backend.unreachableTabFetches = 1
+
+        home.importPlaylists(backup)
+
+        assertEquals(Message.PlaylistImportSuccess, home.state.shown().userMessage?.message)
+        assertEquals(songs.toSet(), songsIn("Gig").toSet())
     }
 }

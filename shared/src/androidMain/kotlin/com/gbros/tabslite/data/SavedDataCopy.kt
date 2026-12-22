@@ -3,6 +3,7 @@ package com.gbros.tabslite.data
 import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.utilities.AppLog
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gbros.tabslite.utilities.TAG
@@ -23,6 +24,9 @@ internal object SavedDataCopy {
         "tab_draft" to null,
         "chord_variation" to null,
     )
+
+    /** The playlist column that holds [Playlist.syncId] */
+    private const val SYNC_ID = "sync_id"
 
     /**
      * Columns only one side has are skipped, so an older saved database (one that couldn't be
@@ -82,6 +86,8 @@ internal object SavedDataCopy {
                         else -> values.put(column, cursor.getString(index))
                     }
                 }
+                // unique, so with the column's default each playlist from before version 18 would replace the last one
+                if (table == "playlist" && SYNC_ID !in shared) values.put(SYNC_ID, Playlist.newSyncId(values.getAsInteger("id")))
                 // replace, so what was saved wins over the default rows inserted on startup
                 destination.insert(table, SQLiteDatabase.CONFLICT_REPLACE, values)
                 rows++

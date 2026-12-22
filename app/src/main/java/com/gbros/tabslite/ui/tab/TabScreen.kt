@@ -1042,7 +1042,7 @@ fun TabScreen(
                         state.noteState == NoteState.Loaded -> showNoteDialog = true
                     }
                 },
-                showUseFlats = hasChords,
+                hasChords = hasChords,
                 useFlats = state.chords.useFlats,
                 onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
                 monospace = state.fontStyle == FontStyle.Mono,
@@ -1427,7 +1427,7 @@ fun TabScreen(
 
     if (!chordDetailsDocked) chordSheet(false)
 
-    state.calibration?.let { ChordCalibrationPanel(it, calibrationActions) }
+    state.calibration?.let { ChordCalibrationPanel(it, calibrationActions, notation = state.chords.chordNotation) }
 
     if (showFeedbackSheet) {
         FeedbackSheet(

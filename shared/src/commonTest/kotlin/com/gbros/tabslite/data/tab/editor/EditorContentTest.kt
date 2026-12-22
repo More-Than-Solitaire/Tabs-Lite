@@ -83,6 +83,17 @@ class EditorContentTest {
     }
 
     @Test
+    fun aChordNeverGoesInsideAnEmoji() {
+        val line = content("a\uD83C\uDFB8b")
+        assertEquals("[tab]a{ch:G}\uD83C\uDFB8b[/tab]", markupOf(line.addChord(0, 2, "G")))
+
+        // it moves past the whole emoji, and back
+        val right = line.addChord(0, 1, "G").moveChord(0, 0, 1)
+        assertEquals(3, right.chordLine(0).chords.single().offset)
+        assertEquals(1, right.moveChord(0, 0, -1).chordLine(0).chords.single().offset)
+    }
+
+    @Test
     fun typingAtTheEndPutsTheTextUnderATrailingChord() {
         val edited = content("Even if the {ch:F}").editSection(0, "Even if the s")
         assertEquals(listOf(PlacedChord(12, "F")), edited.chordLine(0).chords)

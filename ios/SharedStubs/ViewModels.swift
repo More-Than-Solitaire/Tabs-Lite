@@ -10,6 +10,8 @@ public protocol TabSearchBarViewModeling: AnyObject, Observable {
     var query: String { get }
     var suggestions: SearchSuggestionsUiState { get }
     func onQueryChange(newQuery: String)
+    /// The user opened the search field, with whatever it already has
+    func onOpened()
 }
 
 /// `ui.home.HomeViewModel`: Favorites, Popular, playlists, and the settings the home menu changes

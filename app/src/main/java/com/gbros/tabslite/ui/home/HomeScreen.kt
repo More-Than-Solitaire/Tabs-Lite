@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -250,7 +250,7 @@ fun HomeScreen(
 ) {
     // kept when the layout changes with the window
     var currentPage by rememberSaveable { mutableStateOf(HomePage.Favorites) }
-    var showMenu by remember { mutableStateOf(false) }
+    var showMenu by rememberSaveable { mutableStateOf(false) }
     var showAddSongsDialog by rememberSaveable { mutableStateOf(false) }
     val windowSize = currentWindowSize()
     // the tuner listens to the instrument, so it's hidden without a microphone
@@ -511,9 +511,10 @@ private fun HomePhoneLayout(
     pageContent: @Composable (HomePage) -> Unit,
 ) {
     val pages = HomePage.entries
-    val pagerState = rememberPagerState(initialPage = initialPage.ordinal, pageCount = { pages.size })
+    // not saved here: [initialPage] is, and an older page saved before the tablet layout was shown would win over it
+    val pagerState = remember { PagerState(currentPage = initialPage.ordinal) { pages.size } }
     // the Sort By dropdowns are in a pager of their own, which scrolls with the lists'
-    val sortPagerState = rememberPagerState(initialPage = initialPage.ordinal, pageCount = { pages.size })
+    val sortPagerState = remember { PagerState(currentPage = initialPage.ordinal) { pages.size } }
     val scrollingFollowingPair by remember {
         derivedStateOf {
             if (pagerState.isScrollInProgress) {

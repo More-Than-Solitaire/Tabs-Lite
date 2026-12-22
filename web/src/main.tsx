@@ -11,7 +11,7 @@ import { FAVORITES_ID, getPlaylist } from './model/playlists';
 import { getLibrary } from './store/library';
 import { interceptLinks, navigate, replaceUrl, useShownLocation } from './router';
 import { isApplePlatform, searchShortcut, TYPING_SELECTOR } from './model/shortcuts';
-import { initSentry, setReportTags } from './sentry';
+import { initSentry, setReportAccount, setReportTags } from './sentry';
 import { startUsageMetrics } from './usage';
 import { registerServiceWorker } from './serviceWorker';
 import { startInstallPrompt } from './store/install';
@@ -287,7 +287,10 @@ if (TV_CAST_PATH.test(location.pathname)) {
   void import('./views/TvCastPage').then(({ renderTvCastPage }) => renderTvCastPage(document.getElementById('root')!));
 } else {
   // whether someone is signed in and has Pro, never who they are
-  subscribeAccount((account) => setReportTags({ signed_in: String(account.user != null), pro: String(account.isPlus) }));
+  subscribeAccount((account) => {
+    setReportAccount(account.user?.uid ?? null);
+    setReportTags({ signed_in: String(account.user != null), pro: String(account.isPlus) });
+  });
   // casting is Pro, so only Pro accounts load Google's Cast SDK
   subscribeAccount((account) => account.isPlus && startCast());
   applyTheme();

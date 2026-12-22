@@ -102,10 +102,13 @@ interface DataAccess {
     suspend fun insertTabsIfMissing(tabs: List<Tab>)
 
     /**
-     * The rest of each tab stays, as search results store it. Returns how many tabs' content was
-     * forgotten.
+     * The rest of each tab stays, as search results store it. Returns how many tabs' content was forgotten. Unpublished
+     * tabs users wrote are kept: a declined one, stored as pending until it's next opened, may have its only copy here.
      */
-    @Query("UPDATE tabs SET content = '' WHERE content != '' AND id NOT IN (SELECT tab_id FROM playlist_entry) AND id NOT IN (:keepTabIds)")
+    @Query(
+        "UPDATE tabs SET content = '' WHERE content != '' AND id NOT IN (SELECT tab_id FROM playlist_entry) AND id NOT IN (:keepTabIds) " +
+            "AND NOT (status IN ('${Tab.STATUS_REJECTED}', '${Tab.STATUS_PENDING}', '${Tab.STATUS_PRIVATE}') AND contributor_user_id NOT IN ('', '0'))"
+    )
     suspend fun clearContentOfTabsNotInPlaylists(keepTabIds: List<String>): Int
 
     /**
@@ -342,6 +345,19 @@ interface DataAccess {
     /** The draft saved for [editor], or null if there's none */
     @Query("SELECT draft FROM tab_draft WHERE editor = :editor")
     suspend fun getTabDraft(editor: String): String?
+
+    /** The editors of the drafts saved for [editor]: its own, and those [saveAnotherTabDraft] numbered */
+    @Query("SELECT editor FROM tab_draft WHERE editor = :editor OR substr(editor, 1, length(:editor) + 1) = :editor || '${TabDraft.NUMBER_SEPARATOR}'")
+    suspend fun getTabDraftEditors(editor: String): List<String>
+
+    /** Saves [draft] for [editor] without replacing the drafts it has; returns the editor it's saved under, numbered if there were any */
+    @Transaction
+    suspend fun saveAnotherTabDraft(editor: String, draft: String): String {
+        val latest = getTabDraftEditors(editor).maxOfOrNull(TabDraft::numberOf)
+        val savedUnder = if (latest == null) editor else "$editor${TabDraft.NUMBER_SEPARATOR}${latest + 1}"
+        saveTabDraft(TabDraft(savedUnder, draft))
+        return savedUnder
+    }
 
     /** Saves [draft], replacing any saved for its editor */
     @Insert(onConflict = OnConflictStrategy.REPLACE)

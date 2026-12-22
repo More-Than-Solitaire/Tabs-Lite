@@ -5,7 +5,9 @@ import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -13,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
@@ -80,12 +84,14 @@ class LanCastTransport(
             return
         }
         _connection.value = CastConnection.Connecting(device.name)
-        session = scope.launch {
+        // started once it's in session, which publish() checks
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            var opened: LineConnection? = null
             try {
                 // already open, perhaps from the TV's own remote: launching it again could restart it
-                var opened = connectOnce(deviceId) ?: connectWithin(deviceId, tvs.findTimeoutMs)
+                opened = connectOnce(deviceId) ?: connectWithin(deviceId, tvs.findTimeoutMs)
                 if (opened == null) {
-                    if (tvs.open(deviceId)) launchedOn = deviceId else _connection.value = CastConnection.Connecting(device.name, waitingForApp = true)
+                    if (tvs.open(deviceId)) launchedOn = deviceId else publish(CastConnection.Connecting(device.name, waitingForApp = true))
                     opened = connectWithin(deviceId, tvs.openTimeoutMs)
                 }
                 if (opened == null) {
@@ -102,25 +108,40 @@ class LanCastTransport(
             } catch (ex: Exception) {
                 if (!ErrorReports.isExpected(ex)) ErrorReports.unexpected(TAG, "Couldn't connect to the TV", ex, what = "cast.lan_connect")
                 fail(ex.message ?: "Couldn't connect", CastFailure.OTHER)
+            } finally {
+                // a session cancelled before it followed the connection
+                opened?.close()
             }
         }
+        session = job
+        job.start()
+    }
+
+    /** Sets [connection] to [value] from the session's own job, unless that session has ended; returns whether it hasn't */
+    private suspend fun publish(value: CastConnection): Boolean {
+        val job = currentCoroutineContext().job
+        // checked inside the update, which runs again if a session ending changed the connection meanwhile
+        _connection.update { if (session === job) value else it }
+        return session === job
     }
 
     /** Passes on what the TV sends until the session ends, getting the connection back when it drops */
     private suspend fun follow(device: CastDevice, first: LineConnection) {
         var current: LineConnection? = first
         while (current != null) {
-            line = current
-            _connection.value = CastConnection.Connected(device.name, device.kind)
-            // the TV sends empty lines to say it's still there
-            current.lines.collect { if (it.isNotBlank()) _incoming.emit(it) }
-            line = null
-            current.close()
-            _connection.value = CastConnection.Reconnecting(device.name)
+            try {
+                line = current
+                if (!publish(CastConnection.Connected(device.name, device.kind))) return
+                // the TV sends empty lines to say it's still there
+                current.lines.collect { if (it.isNotBlank()) _incoming.emit(it) }
+            } finally {
+                if (line === current) line = null
+                current.close()
+            }
+            if (!publish(CastConnection.Reconnecting(device.name))) return
             current = connectWithin(device.id, reconnectTimeoutMs)
         }
-        launchedOn = null
-        _connection.value = CastConnection.Disconnected
+        if (publish(CastConnection.Disconnected)) launchedOn = null
     }
 
     /** A connection to the app on [deviceId], or null if it isn't open or found */
@@ -139,15 +160,16 @@ class LanCastTransport(
     }
 
     /** Makes the connection Failed because of [message], after a session that didn't start */
-    private fun fail(message: String, reason: CastFailure) {
-        launchedOn = null
-        _connection.value = CastConnection.Failed(message, reason, tvs.kind)
+    private suspend fun fail(message: String, reason: CastFailure) {
+        if (publish(CastConnection.Failed(message, reason, tvs.kind))) launchedOn = null
     }
 
     /** Ends the current session, if there's one, without changing [connection] */
     private fun end() {
-        session?.cancel()
+        val ending = session
+        // before cancelling, so nothing the session still does shows
         session = null
+        ending?.cancel()
         line?.close()
         line = null
         launchedOn = null

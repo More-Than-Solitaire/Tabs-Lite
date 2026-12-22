@@ -66,3 +66,40 @@ export function scrubBreadcrumb<T extends { data?: Record<string, unknown> }>(br
 function scrubDescription(description: string): string {
   return description.replace(/(https?:\/\/[^\s?#]*)[?#]\S*/g, '$1');
 }
+
+/** A span as the SDK streams it, as far as this scrubs */
+interface StreamedSpan {
+  name: string;
+  attributes?: Record<string, unknown>;
+}
+
+/** Strips query strings, fragments and who the user is from a span, in place. */
+export function scrubSpan<T extends StreamedSpan>(span: T): T {
+  scrubData(span.attributes);
+  span.name = scrubDescription(span.name);
+  removeUser(span.attributes);
+  return span;
+}
+
+/** Strips who the user is from a metric, in place. */
+export function scrubMetric<T extends { attributes?: Record<string, unknown> }>(metric: T): T {
+  removeUser(metric.attributes);
+  return metric;
+}
+
+/** Removes the attributes the SDK puts the user in (`user.id`, `user.email`, ...) */
+function removeUser(attributes: Record<string, unknown> | undefined): void {
+  for (const key of Object.keys(attributes ?? {})) {
+    if (key.startsWith('user.')) delete attributes![key];
+  }
+}
+
+/** A Firestore path up to the account ID in it, as Firestore's warnings and errors quote it (the app's `ErrorReports.ACCOUNT_PATH`) */
+const ACCOUNT_PATH = /\b((?:entitlements|users|notes|ratings|reviewPrompts|stripeCustomers|(?:tabs|playlists)\/[^/\s]+\/(?:edits|access))\/)[^/\s,;:)\]'"]+/g;
+
+/** [text] without the account IDs in Firestore paths, and without any of [accountIds]. */
+export function scrubAccountIds(text: string, accountIds: Iterable<string>): string {
+  let scrubbed = text.replace(ACCOUNT_PATH, '$1[account]');
+  for (const id of accountIds) scrubbed = scrubbed.replaceAll(id, '[account]');
+  return scrubbed;
+}

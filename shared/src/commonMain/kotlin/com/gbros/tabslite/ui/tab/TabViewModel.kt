@@ -971,7 +971,7 @@ class TabViewModel(
     private val followPart: Flow<FollowPart> = combine(chordSequence, canFollowChords, autoscrollMode, ::FollowPart)
 
     /** Follows the chords while listening, or null */
-    private var listener: ChordFollowListener? = null
+    @Volatile private var listener: ChordFollowListener? = null
 
     /** The last chord on the screen while following, from [onFollowVisibleRangeChanged], or null if unknown */
     private var lastVisibleFollowIndex: Int? = null
@@ -1560,7 +1560,6 @@ class TabViewModel(
         }
 
         val capo = source.value?.tab?.capo ?: 0
-        val startIndex = followIndex.coerceIn(0, sequence.events.size - 1)
         // drop the position from the last time it listened: it's where the player was then, and
         // showing it first would scroll the tab there before the new one is known
         screen.update { it.copy(listening = true, followState = null) }
@@ -1573,6 +1572,8 @@ class TabViewModel(
                 val tab = followedTab()
                 val recorder = ChordFollowSessionRecorder(sequence, capo, calibration, keyFromCalibration = knownKey != null, tab = tab)
                 sessionRecorder = recorder
+                // read only now, after waiting for the settings: the screen sets the position as following starts
+                val startIndex = followIndex.coerceIn(0, sequence.events.size - 1)
                 // signed in only, as the server requires
                 val frames = if (tab != null && account.signedInUid.value != null &&
                     sequence.events.size <= ChordFollowRecording.MAX_CHORDS && tabs.shouldRecordChordFollowing()
@@ -1585,6 +1586,9 @@ class TabViewModel(
                 val newListener = ChordFollowListener(input, sequence, capo, startIndex, calibration, knownKey, recorder, frames)
                 newListener.setLastVisible(lastVisibleFollowIndex)
                 listener = newListener
+                // a position set just before the listener was there to be told
+                val setMeanwhile = followIndex.coerceIn(0, sequence.events.size - 1)
+                if (setMeanwhile != startIndex) newListener.seek(setMeanwhile, SeekPrecision.Scrolled)
                 newListener.states().collect { followState ->
                     if (followState.eventIndex != followIndex) chordsFollowed++
                     if (followState.keyOffset != null) keyOffsetFound = true

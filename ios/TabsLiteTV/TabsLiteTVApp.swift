@@ -1,0 +1,118 @@
+// The Apple TV app: search, Popular and a tab screen for the remote, which a phone can cast to. It runs on the shared
+// Kotlin code like the iPhone app, but without accounts or Firebase (`createTvAppContainer`). See ios/INTEGRATION.md.
+import Shared
+import SharedStubs
+import SwiftUI
+
+@main
+struct TabsLiteTVApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var router = TVRouter()
+
+    var body: some Scene {
+        WindowGroup {
+            TVRootView()
+                .environment(router)
+                .onAppear { if !TVScreens.useFakes { TVSharedApp.shared.listenForCasts(router) } }
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if TVScreens.useFakes { return }
+            switch phase {
+            case .active: TVSharedApp.shared.onForeground()
+            case .background: TVSharedApp.shared.onBackground()
+            default: break
+            }
+        }
+    }
+}
+
+/// The shared Kotlin `AppContainer` for this process, and the server phones cast to
+@MainActor
+final class TVSharedApp {
+    static let shared = TVSharedApp()
+
+    let server = BonjourLineServer()
+    let container: Shared.AppContainer
+    let viewModels: Shared.IosViewModels
+    /// The TV's end of casting; made at launch, as commands that arrive before it listens are lost
+    let receiver: Shared.CastReceiver
+    /// Kept, as Kotlin calls it for as long as the app runs
+    private var castListener: CastListener?
+
+    /// Text read from a sofa: twice the iPhone app's
+    private static let defaultFontSize: Float = 32
+
+    private init() {
+        container = TvAppContainerKt.createTvAppContainer(server: server)
+        viewModels = IosViewModels(app: container, defaultFontSize: Self.defaultFontSize)
+        receiver = container.castReceiver
+        // the default rows and the Popular tabs
+        container.startBackgroundWork()
+    }
+
+    /// Opens the tabs phones ask for with `router`
+    func listenForCasts(_ router: TVRouter) {
+        guard castListener == nil else { return }
+        let listener = CastListener(router: router)
+        castListener = listener
+        TvTabRemoteKt.listenForCasts(receiver: receiver, listener: listener)
+    }
+
+    /// tvOS stops the server's sockets while the app is in the background, so it starts again each time
+    func onForeground() {
+        container.onAppForeground()
+        server.resume()
+    }
+
+    func onBackground() {
+        server.suspend()
+        container.onAppBackground()
+    }
+}
+
+/// Shows what a phone casts; Kotlin calls it on the main thread
+private final class CastListener: NSObject, Shared.TvCastListener {
+    private let router: TVRouter
+
+    init(router: TVRouter) { self.router = router }
+
+    func onOpenTab(tabId: String) {
+        MainActor.assumeIsolated { router.showCast(tabId: tabId) }
+    }
+
+    func onStop() {
+        MainActor.assumeIsolated { router.goHome() }
+    }
+}
+
+/// The screens' ViewModels: the shared Kotlin ones, or with `-fakes` on the command line the fakes over sample data
+/// (`SharedStubs`), for UI tests and screenshots
+@MainActor
+enum TVScreens {
+    static let useFakes = ProcessInfo.processInfo.arguments.contains("-fakes")
+    private static let fakes = FakeViewModelFactory()
+    private static var kotlin: Shared.IosViewModels { TVSharedApp.shared.viewModels }
+
+    static func home() -> any HomeViewModeling { useFakes ? fakes.home() : HomeAdapter(kotlin.home()) }
+
+    static func search(_ query: String) -> any SearchViewModeling {
+        useFakes ? fakes.search(query: query) : SearchAdapter(kotlin.search(query: query))
+    }
+
+    static func songVersions(_ songId: String) -> any SongVersionViewModeling {
+        useFakes ? fakes.songVersions(songId: songId, type: nil) : SongVersionAdapter(kotlin.songVersions(songId: songId, type: nil))
+    }
+
+    static func tab(_ tabId: String) -> TVTabModel {
+        if useFakes { return TVTabModel(viewModel: fakes.tab(tabId: tabId, openedWithInvite: false)) }
+        let tab = kotlin.tab(tabId: tabId, openedWithInvite: false)
+        return TVTabModel(viewModel: TabAdapter(tab)) { scroller in
+            Shared.TvTabRemote(receiver: TVSharedApp.shared.receiver, tabId: tabId, viewModel: tab, scroller: scroller)
+        }
+    }
+}
+
+/// Names a file for the shared adapters, as in the iPhone app; an Apple TV has no files to pick
+enum PickedFiles {
+    static func document(_ url: URL) -> String { url.absoluteString }
+}

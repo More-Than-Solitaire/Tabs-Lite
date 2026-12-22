@@ -2,6 +2,7 @@
 *.xcodeproj
 TabsLite/Info.plist
 TabsLite/Info-Free.plist
+TabsLiteTV/Info.plist
 TabsLite/TabsLite.entitlements
 # Xcode build output and user state
 build/

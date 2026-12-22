@@ -332,7 +332,11 @@ class FakeTabsBackend : TabsBackend {
             .values
             .map { versions -> versions.sortedByDescending { it.votes } }
 
+    /** Every query search suggestions were asked for, in order */
+    val suggestionRequests = mutableListOf<String>()
+
     override suspend fun searchSuggest(query: String): SearchSuggestions? = respond {
+        suggestionRequests += query
         val key = TabRepository.suggestionKey(query)
         if (key.isBlank()) return@respond null
         val suggestions = suggestionsByQuery[key]
@@ -340,7 +344,14 @@ class FakeTabsBackend : TabsBackend {
         SearchSuggestions(key, suggestions)
     }
 
+    /** How many of the next [fetchTabs] can't reach the server, while others at the same time can */
+    var unreachableTabFetches = 0
+
     override suspend fun fetchTabs(tabIds: List<String>): List<Tab> = respond {
+        if (unreachableTabFetches > 0) {
+            unreachableTabFetches--
+            throw TabsBackend.NoInternetException("Fake network lost this request")
+        }
         // like BridgedTabsBackend: the signed-in query has three disjunctions per tab, and Firestore allows 30
         if (tabIds.size > TabsBackend.MAX_TABS_PER_FETCH) throw IllegalArgumentException("Fake server: too many disjunctions")
         // like firestore.rules: public tabs, and private ones that list the signed-in user as a reader

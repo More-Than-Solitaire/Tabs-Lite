@@ -4300,6 +4300,78 @@
         }
       }
     },
+    "ios_tv_faster": {
+      "comment": "Apple TV: button that speeds autoscroll up",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll faster"
+          }
+        }
+      }
+    },
+    "ios_tv_larger_text": {
+      "comment": "Apple TV: button that makes the tab's text larger",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Larger text"
+          }
+        }
+      }
+    },
+    "ios_tv_ready_to_cast": {
+      "comment": "Apple TV: how to show a tab here from a phone. %@ is the TV's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready to cast. This TV is “%@” in the Cast menu of Tabs Lite."
+          }
+        }
+      }
+    },
+    "ios_tv_search": {
+      "comment": "Apple TV: the search page, in the bar at the top and in its text field",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search"
+          }
+        }
+      }
+    },
+    "ios_tv_slower": {
+      "comment": "Apple TV: button that slows autoscroll down",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll slower"
+          }
+        }
+      }
+    },
+    "ios_tv_smaller_text": {
+      "comment": "Apple TV: button that makes the tab's text smaller",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smaller text"
+          }
+        }
+      }
+    },
     "join_name_description": {
       "comment": "In the sheet shown for an invite link, above the name field",
       "extractionState": "manual",
@@ -6159,6 +6231,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't save your changes. %@"
+          }
+        }
+      }
+    },
+    "message_tab_sent_without_changes": {
+      "comment": "Shown when a tab the user wrote, or their changes to one, reached the server, but they changed it more while it was being sent. The newer changes are still on the screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent without your latest changes. Submit again to include them."
           }
         }
       }
@@ -8481,6 +8565,18 @@
         }
       }
     },
+    "tab_remote_speed_faster": {
+      "comment": "Accessibility description of the button on the TV's tab screen that makes the tab autoscroll faster",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll faster"
+          }
+        }
+      }
+    },
     "tab_remote_speed_label": {
       "comment": "Label in front of the slider on the phone's remote that sets how fast the tab on the TV autoscrolls. Keep it short.",
       "extractionState": "manual",
@@ -8489,6 +8585,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Speed"
+          }
+        }
+      }
+    },
+    "tab_remote_speed_slower": {
+      "comment": "Accessibility description of the button on the TV's tab screen that makes the tab autoscroll slower",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll slower"
           }
         }
       }

@@ -51,8 +51,8 @@ internal class MissingTabDownloader(
         val failed: Set<String> = emptySet(),
         /** Tabs the server didn't return with content; only [retryUnavailable] or an app restart tries them again */
         val unavailable: Set<String> = emptySet(),
-        /** Whether downloads are failing for lack of internet: set by such a failure, cleared by a success or a retry */
-        val waitingForInternet: Boolean = false,
+        /** The [failed] tabs whose download failed for lack of internet, which are retried automatically */
+        val failedOffline: Set<String> = emptySet(),
         /** Whether the automatic retries after failures for lack of internet ran out; [retry] resets it */
         val gaveUpRetrying: Boolean = false,
     )
@@ -131,15 +131,15 @@ internal class MissingTabDownloader(
                 remaining.any { it !in state.failed } -> null
                 // the system blocks the app's network access (e.g. the screen is off), or says the
                 // device is connected and they're tried again soon
-                state.waitingForInternet && network != NetworkState.None && !state.gaveUpRetrying -> null
-                else -> state.waitingForInternet
+                remaining.any { it in state.failedOffline } && network != NetworkState.None && !state.gaveUpRetrying -> null
+                else -> remaining.any { it in state.failedOffline }
             }
         }.filterNotNull().first()
     }
 
     /** Clears the failed downloads, so the watcher in [start] downloads them again */
     private fun retryFailed() {
-        downloads.update { it.copy(failed = emptySet(), waitingForInternet = false, gaveUpRetrying = false) }
+        downloads.update { it.copy(failed = emptySet(), failedOffline = emptySet(), gaveUpRetrying = false) }
         retries.update { it + 1 }
     }
 
@@ -162,7 +162,7 @@ internal class MissingTabDownloader(
             delay(AUTOMATIC_RETRY_DELAYS_MS[attempt])
             automaticRetries.incrementAndFetch()
             automaticRetryScheduled.store(false)
-            if (networkState.value == NetworkState.Available && downloads.value.waitingForInternet) {
+            if (networkState.value == NetworkState.Available && downloads.value.failedOffline.isNotEmpty()) {
                 AppLog.i(TAG, "Retrying the playlist tab downloads that failed for lack of internet (attempt ${attempt + 1})")
                 retryFailed()
             }
@@ -173,20 +173,21 @@ internal class MissingTabDownloader(
     private suspend fun download(batch: List<String>) {
         var failed = emptySet<String>()
         var unavailable = emptySet<String>()
-        var waitingForInternet: Boolean? = null
+        var failedOffline = emptySet<String>()
+        var worked = false
         try {
             AppLog.i(TAG, "Fetching batch of ${batch.size} empty tabs.")
             val tabs = backend.fetchTabs(batch)
             // one statement per batch, rather than Room's per-tab upsert
             database.upsertTabs(tabs)
             unavailable = batch.toSet() - tabs.filter { it.content.isNotBlank() }.map { it.tabId }.toSet()
-            waitingForInternet = false
+            worked = true
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: TabsBackend.NoInternetException) {
             AppLog.i(TAG, "Empty tab fetch failed: no internet. Will retry once the internet is back.", ex)
             failed = batch.toSet()
-            waitingForInternet = true
+            failedOffline = failed
         } catch (ex: NotFoundException) { // includes UnavailableForLegalReasonsException
             AppLog.w(TAG, "Empty tabs not found: ${ex.message}")
             unavailable = batch.toSet()
@@ -199,14 +200,11 @@ internal class MissingTabDownloader(
                     fetching = state.fetching - batch.toSet(),
                     failed = state.failed + failed,
                     unavailable = state.unavailable + unavailable,
-                    waitingForInternet = waitingForInternet ?: state.waitingForInternet,
+                    failedOffline = state.failedOffline + failedOffline,
                 )
             }
-            when (waitingForInternet) {
-                true -> scheduleAutomaticRetry()
-                false -> automaticRetries.store(0)
-                null -> {}
-            }
+            if (failedOffline.isNotEmpty()) scheduleAutomaticRetry()
+            if (worked) automaticRetries.store(0)
         }
     }
 

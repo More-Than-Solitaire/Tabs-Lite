@@ -23,13 +23,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 /**
- * Kotlin default arguments aren't Swift defaults, so the defaults are filled in here rather than in
+ * The ViewModels of the iOS and tvOS apps' screens. Kotlin default arguments aren't Swift defaults, so the defaults are filled in here rather than in
  * Swift.
  */
 class IosViewModels(
     /** The repositories and services the ViewModels are built with */
     private val app: AppContainer,
+    /** The size tabs are shown at until the user zooms, in points */
+    private val defaultFontSize: Float,
 ) {
+    /** For the iPhone and iPad app, with the size of Android's body text */
+    constructor(app: AppContainer) : this(app, defaultFontSize = 16f)
+
     /** The home screen's ViewModel */
     fun home(): HomeViewModel = HomeViewModel(
         tabs = app.tabs,
@@ -63,7 +68,7 @@ class IosViewModels(
     private fun tabViewModel(tabId: String?, entryId: Int?, openedWithInvite: Boolean) = TabViewModel(
         tabId = tabId,
         entryId = entryId,
-        defaultFontSize = DEFAULT_FONT_SIZE,
+        defaultFontSize = defaultFontSize,
         tabs = app.tabs,
         playlists = app.playlists,
         account = app.account,
@@ -129,10 +134,4 @@ class IosViewModels(
 
     /** The cast picker's ViewModel */
     fun castPicker(): CastPickerViewModel = CastPickerViewModel(app.cast)
-
-
-    private companion object {
-        /** In points: Android's body text size (16sp) */
-        const val DEFAULT_FONT_SIZE = 16f
-    }
 }

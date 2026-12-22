@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /** What the calibration panel's buttons do */
@@ -45,7 +46,12 @@ data class ChordCalibrationActions(
  * how to calibrate, how far along it is, and the Next chord button; Back cancels. Place it as an overlay filling the screen.
  */
 @Composable
-fun ChordCalibrationPanel(state: ChordCalibrationUiState, actions: ChordCalibrationActions, modifier: Modifier = Modifier) {
+fun ChordCalibrationPanel(
+    state: ChordCalibrationUiState,
+    actions: ChordCalibrationActions,
+    modifier: Modifier = Modifier,
+    notation: ChordNotation = ChordNotation.English,
+) {
     // Back stops calibrating rather than leaving the tab, which would lose what was played
     BackHandler(enabled = !state.fitting, onBack = actions.onCancel)
     Box(
@@ -75,13 +81,13 @@ fun ChordCalibrationPanel(state: ChordCalibrationUiState, actions: ChordCalibrat
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Text(
-                        text = stringResource(R.string.chord_follow_calibration_now, state.chord),
+                        text = stringResource(R.string.chord_follow_calibration_now, notation.display(state.chord)),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = state.nextChord?.let { stringResource(R.string.chord_follow_calibration_up_next, it) }
+                        text = state.nextChord?.let { stringResource(R.string.chord_follow_calibration_up_next, notation.display(it)) }
                             ?: stringResource(R.string.chord_follow_calibration_last_chord),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

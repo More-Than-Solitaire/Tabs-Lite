@@ -2,7 +2,8 @@
 // `ErrorReporter`, `MetricsSink` and `FeedbackSender` (as SentryErrorReporter, SentryMetricsSink and
 // SentryFeedback do on Android). Off unless the build has a DSN (`SENTRY_DSN` in project.yml, ios/RELEASING.md).
 // The same privacy rules as the Android app: no search queries, emails or account IDs in messages, tags or
-// metrics (the shared code never passes them), no screenshots, and no default PII.
+// metrics (the shared code never passes them), no screenshots, and no default PII. The account ID is only in the user
+// field of errors: metrics, traces and feedback are sent without a user.
 import Foundation
 import Sentry
 import Shared
@@ -20,11 +21,39 @@ enum SentrySetup {
             options.attachScreenshot = false
             options.attachViewHierarchy = false
             options.tracesSampleRate = 0.05
+            options.beforeSend = SentryAccount.prepare
+            options.beforeSendMetric = SentryAccount.removeUser
             #if DEBUG
             options.environment = "debug"
             #endif
         }
         return true
+    }
+}
+
+/// Keeps the signed in account to error reports, since Sentry adds the user to everything it sends (as
+/// `SentryAccount.kt` does on Android). Feedback, which skips `beforeSend`, is sent without one by `SentryFeedbackSender`.
+enum SentryAccount {
+    /// The account errors are sent with, for putting it back after feedback; nil when signed out
+    static var current: User?
+
+    /// Takes the user off a trace, and account IDs and search queries out of an error's messages
+    static func prepare(_ event: Event) -> Event? {
+        if event.type == "transaction" {
+            event.user = nil
+            return event
+        }
+        for exception in event.exceptions ?? [] {
+            if let value = exception.value { exception.value = ErrorReports.shared.scrub(text: value) }
+        }
+        return event
+    }
+
+    /// The metric without its user
+    static func removeUser(_ metric: SentryMetric) -> SentryMetric? {
+        var anonymous = metric
+        anonymous.attributes = metric.attributes.filter { !$0.key.hasPrefix("user.") }
+        return anonymous
     }
 }
 
@@ -62,7 +91,7 @@ final class SentryErrorReporter: NSObject, Shared.ErrorReporter {
 
     func captureWarning(message: String, tags: [String: String], fingerprint: [String]) {
         let event = Event(level: .warning)
-        event.message = SentryMessage(formatted: message)
+        event.message = SentryMessage(formatted: ErrorReports.shared.scrub(text: message))
         event.tags = tags
         event.fingerprint = fingerprint
         SentrySDK.capture(event: event)
@@ -74,6 +103,12 @@ final class SentryErrorReporter: NSObject, Shared.ErrorReporter {
 
     func removeTag(key: String) {
         SentrySDK.configureScope { scope in scope.removeTag(key: key) }
+    }
+
+    /// The account's ID alone: no email address or name
+    func setUser(accountId: String?) {
+        SentryAccount.current = accountId.map { User(userId: $0) }
+        SentrySDK.setUser(SentryAccount.current)
     }
 
     func isExpected(error: KotlinThrowable) -> Bool { false }
@@ -116,9 +151,11 @@ final class SentryFeedbackSender: NSObject, Shared.FeedbackSender {
         // Sentry Cocoa can't capture feedback with a scope of its own (Android passes one), so the tags go on the
         // global scope just for this capture, which applies the scope before it returns, and the earlier values
         // are put back so they don't stick to later events
+        // the account is taken off the same way, as feedback doesn't say which one it's from
         var earlier: [String: String] = [:]
         SentrySDK.configureScope { scope in
             earlier = scope.tags
+            scope.setUser(nil)
             for (key, value) in feedback.tags { scope.setTag(value: value, key: key) }
         }
         SentrySDK.capture(feedback: SentryFeedback(
@@ -130,6 +167,7 @@ final class SentryFeedbackSender: NSObject, Shared.FeedbackSender {
             attachments: nil
         ))
         SentrySDK.configureScope { scope in
+            scope.setUser(SentryAccount.current)
             for key in feedback.tags.keys {
                 if let value = earlier[key] { scope.setTag(value: value, key: key) } else { scope.removeTag(key: key) }
             }
