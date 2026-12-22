@@ -218,6 +218,8 @@ export function CreateTabPage({
   /** Why the tuning dialog opened without the user asking: to add tablature once there's a tuning, or tablature was typed */
   const [tuningRequest, setTuningRequest] = useState<'insertTablature' | 'tablature' | null>(null);
   const [showReview, setShowReview] = useState(false);
+  /** Whether the user has tried to submit, from when the details still missing are marked */
+  const [reviewed, setReviewed] = useState(false);
   /** Leaving with changes: goes where the user was going, once they say what to do with the changes */
   const [leaving, setLeaving] = useState<{ leave: () => void } | null>(null);
   const [askToDiscardDraft, setAskToDiscardDraft] = useState(false);
@@ -307,7 +309,7 @@ export function CreateTabPage({
         },
         (e) => {
           reportError(e, 'create_tab.load_source');
-          if (!cancelled) setPrefillError(String(e?.message ?? e));
+          if (!cancelled) setPrefillError('Check your connection and reload the page.');
         },
       );
     }
@@ -372,7 +374,7 @@ export function CreateTabPage({
       },
       (e) => {
         reportError(e, 'create_tab.prefill');
-        if (!cancelled) setPrefillError(String(e?.message ?? e));
+        if (!cancelled) setPrefillError('Check your connection and reload the page.');
       },
     );
     return () => {
@@ -564,8 +566,12 @@ export function CreateTabPage({
       return <p class="status error">Couldn’t load this song. Check your connection and try again.</p>;
   }
 
+  const openReview = () => {
+    setReviewed(true);
+    setShowReview(true);
+  };
   const reviewButton = (
-    <button type="button" class="primary review-button" onClick={() => setShowReview(true)}>
+    <button type="button" class="primary review-button" onClick={openReview}>
       {mode === 'edit' ? 'Review and save' : 'Review and submit'}
     </button>
   );
@@ -600,17 +606,17 @@ export function CreateTabPage({
 
       <div class="detail-chips" role="toolbar" aria-label="Tab details">
         {canChangeSong && (
-          <DetailChip needsAttention={picked.kind === 'none'} onClick={() => setOpenDetail('song')}>
+          <DetailChip needsAttention={reviewed && picked.kind === 'none'} onClick={() => setOpenDetail('song')}>
             {song ? `♪ ${song.songName}` : 'Pick song'}
           </DetailChip>
         )}
         {creating && <DetailChip onClick={() => setOpenDetail('type')}>{kindLabel(tabKind)}</DetailChip>}
         {mode === 'fix' && <DetailChip onClick={() => setOpenDetail('summary')}>{summary.trim() ? 'What did you change?' : 'Describe your fix'}</DetailChip>}
-        <DetailChip needsAttention={!details.difficulty} onClick={() => setOpenDetail('difficulty')}>
+        <DetailChip needsAttention={reviewed && !details.difficulty} onClick={() => setOpenDetail('difficulty')}>
           {details.difficulty ? capitalize(details.difficulty) : 'Set difficulty'}
         </DetailChip>
         {hasTunings(type) && (
-          <DetailChip needsAttention={!tuningFits(type, details.tuning)} onClick={() => setOpenDetail('tuning')}>
+          <DetailChip needsAttention={reviewed && !tuningFits(type, details.tuning)} onClick={() => setOpenDetail('tuning')}>
             {details.tuning ? tuningLabel(details.tuning) : 'Set tuning'}
           </DetailChip>
         )}
@@ -801,7 +807,7 @@ function reviewHint(mode: Mode, ownTab: Tab | null): string {
   }
 }
 
-/** A chip for a detail of the tab, marked while it has to be set before submitting */
+/** A chip for a detail of the tab, marked once the user has tried to submit without it */
 function DetailChip({ needsAttention = false, onClick, children }: { needsAttention?: boolean; onClick: () => void; children: ComponentChildren }) {
   return (
     <button type="button" class={`detail-chip${needsAttention ? ' needs-attention' : ''}`} onClick={onClick}>

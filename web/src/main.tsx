@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import './style.css';
 import type { ComponentChildren } from 'preact';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { getAccount, initAccount, subscribeAccount, useAccount } from './account/account';
 import { startSharing } from './account/sharing';
 import { startSync } from './account/sync';
@@ -37,6 +37,7 @@ import { TvPage } from './views/TvPage';
 import { AppBanner } from './views/components/AppBanner';
 import { ErrorBoundary } from './views/components/ErrorBoundary';
 import { OfflineBanner } from './views/components/OfflineBanner';
+import { usePageChange } from './views/components/usePageChange';
 import { CastBar } from './views/components/Cast';
 import { startCast } from './data/cast';
 import { PLAY_STORE_URL } from './views/links';
@@ -282,18 +283,23 @@ function startSearchShortcut() {
 
 function Root() {
   const url = useLocation();
+  const main = useRef<HTMLElement>(null);
+  const announcement = usePageChange(url.pathname, main);
   return (
     <>
       <AppBanner />
       <OfflineBanner />
       <Header path={url.pathname} />
       <CastBar />
-      <main>
+      <main ref={main} tabIndex={-1}>
         <ErrorBoundary key={url.pathname}>
           <App url={url} />
         </ErrorBoundary>
       </main>
       <Footer />
+      <p class="visually-hidden" aria-live="polite">
+        {announcement}
+      </p>
     </>
   );
 }

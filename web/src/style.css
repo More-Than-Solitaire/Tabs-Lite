@@ -20,6 +20,8 @@
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231e1b16' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: light dark;
+  /* sliders, radio buttons and checkboxes */
+  accent-color: var(--primary);
 }
 
 /* The dark colors are listed twice: here for the system's setting, and below for the theme chosen in
@@ -87,6 +89,11 @@ main {
   padding: 1rem;
 }
 
+/* Focused by the site after navigating, not by the user, so there's nothing to point out */
+main:focus {
+  outline: none;
+}
+
 a {
   color: var(--chord);
 }
@@ -126,6 +133,19 @@ button[aria-pressed='true'] {
 
 .status.error {
   color: var(--error);
+}
+
+/* Something that couldn't be loaded, and pages that aren't there */
+.load-problem {
+  margin: 1rem 0;
+}
+
+.load-problem .status {
+  margin: 0 0 0.75rem;
+}
+
+.not-found h1 {
+  font-size: 1.6rem;
 }
 
 /* For screen readers only */
@@ -780,7 +800,8 @@ button[aria-pressed='true'] {
   background: none;
 }
 
-.type-pills button[aria-checked='true'] {
+.type-pills button[aria-checked='true'],
+.type-pills button[aria-pressed='true'] {
   background: var(--secondary-container);
   border-color: var(--secondary-container);
   color: var(--on-secondary-container);
@@ -878,10 +899,6 @@ button[aria-pressed='true'] {
   font-size: 0.9rem;
 }
 
-.search-page .type-pills button[aria-pressed='true'] {
-  font-weight: 600;
-}
-
 .load-more {
   margin: 1rem 0;
   text-align: center;
@@ -902,6 +919,11 @@ button[aria-pressed='true'] {
 .tab-header .artist {
   margin: 0.25rem 0;
   font-size: 1.1rem;
+}
+
+.header-rating {
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .tab-header .details,
@@ -1202,6 +1224,22 @@ button[aria-pressed='true'] {
   margin-top: 2em;
 }
 
+/* A staff too wide for the screen is cut into rows, every string at the same column (TabContentBlocks) */
+.staff-row {
+  font-family: var(--mono);
+}
+
+.staff-row + .staff-row {
+  margin-top: 0.75em;
+}
+
+/* Measured for how many characters of tablature fit across; never seen */
+.column-probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+}
+
 /* Lines with chords get room above every row (including wrapped rows) for the chords. */
 .lyric-line.has-chords {
   line-height: calc(var(--tab-line-height) * 2);
@@ -1359,9 +1397,12 @@ button[aria-pressed='true'] {
   color: var(--chord);
 }
 
+/* A tuning's name can be wider than a phone in some fonts, so the picker may be narrower than its selects */
 .chord-instrument-picker {
   display: flex;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 0.5rem;
 }
@@ -1618,6 +1659,8 @@ select {
 .settings fieldset {
   display: flex;
   flex-direction: column;
+  /* a fieldset is otherwise at least as wide as its widest select */
+  min-width: 0;
   gap: 0.4rem;
   margin: 0 0 1rem;
   padding: 0.75rem 1rem;
@@ -1823,6 +1866,12 @@ button.danger {
   gap: 0.75rem;
   align-items: center;
   justify-content: space-between;
+}
+
+/* a tuning's name can be wider than a phone */
+.tuner-controls label {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .tuner-controls select {
@@ -2206,10 +2255,9 @@ fieldset.card legend {
 
 .detail-chips {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin: 0.75rem 0;
-  padding-bottom: 0.25rem;
-  overflow-x: auto;
 }
 
 .detail-chip {

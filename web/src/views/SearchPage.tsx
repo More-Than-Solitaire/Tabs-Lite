@@ -4,6 +4,7 @@ import { fetchSearchPage } from '../data/search';
 import { isExpected, OfflineError } from '../model/errors';
 import { appendPage, SEARCH_KINDS, toggleKind, type SearchKind, type SearchSong } from '../model/songSearch';
 import { navigate } from '../router';
+import { LoadProblem } from './components/LoadProblem';
 import { SearchBox } from './components/SearchBox';
 import { SongResults } from './components/SongResults';
 import { useTitle } from './components/useTitle';
@@ -18,6 +19,8 @@ type State =
 /** Search results for `query`, grouped by song, with filters for the kinds of tab and "More results". */
 export function SearchPage({ query, kinds }: { query: string; kinds: SearchKind[] }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  /** Goes up to search again after it failed */
+  const [attempt, setAttempt] = useState(0);
   const kindKey = kinds.join(',');
   // the search the page is showing, so a page that arrives after the query changed is dropped
   const current = useRef(0);
@@ -54,7 +57,7 @@ export function SearchPage({ query, kinds }: { query: string; kinds: SearchKind[
         if (current.current === search) setState({ kind: 'error', offline: e instanceof OfflineError || !navigator.onLine });
       },
     );
-  }, [query, kindKey]);
+  }, [query, kindKey, attempt]);
 
   const loadMore = () => {
     if (state.kind !== 'loaded' || state.more === 'loading') return;
@@ -91,7 +94,9 @@ export function SearchPage({ query, kinds }: { query: string; kinds: SearchKind[
       </div>
       {state.kind === 'loading' && <p class="status">Searching…</p>}
       {state.kind === 'error' && (
-        <p class="status error">{state.offline ? "You're offline. Search needs a connection." : 'Search failed. Try again in a moment.'}</p>
+        <LoadProblem onRetry={() => setAttempt((n) => n + 1)}>
+          {state.offline ? "You're offline. Search needs a connection." : 'Search failed. Try again in a moment.'}
+        </LoadProblem>
       )}
       {state.kind === 'loaded' && query.trim() && (
         <>
