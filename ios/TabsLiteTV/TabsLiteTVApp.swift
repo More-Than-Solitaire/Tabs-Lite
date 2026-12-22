@@ -124,8 +124,15 @@ enum TVScreens {
         #endif
         FakeStore.shared.isPlus = arguments.contains("-pro")
         if arguments.contains("-signedOut") { FakeStore.shared.signedInEmail = nil }
+        if ProcessInfo.processInfo.arguments.contains("-signedOut") { FakeStore.shared.signedInEmail = nil }
+        FakeStore.shared.tabs[wideTab.tabId] = wideTab
         return FakeViewModelFactory()
     }()
+    /// A staff 240 characters wide, which only fits the screen if it's shrunk
+    private static let wideTab = SharedStubs.Tab(
+        tabId: "tv-wide-staff", songId: "tv-wide-staff", songName: "Wide staff", artistName: "Tabs Lite", type: "Tabs",
+        content: "[tab]" + ["e", "B", "G", "D", "A", "E"].map { "\($0)|" + String(repeating: "--3---0-", count: 29) + "----|end" }.joined(separator: "\n") + "[/tab]"
+    )
     private static var kotlin: Shared.IosViewModels { TVSharedApp.shared.viewModels }
 
     static func home() -> any HomeViewModeling { useFakes ? fakes.home() : HomeAdapter(kotlin.home()) }

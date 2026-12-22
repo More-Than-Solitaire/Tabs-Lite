@@ -205,8 +205,11 @@ final class TVUITests: XCTestCase {
     }
 
     func testWideTablatureFits() {
-        launch("-tab", "sample-greensleeves")
-        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: Self.wait))
+        launch("-tab", "tv-wide-staff")
+        let line = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "e|--3")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: Self.wait))
+        XCTAssertGreaterThan(line.frame.width, app.frame.width / 2)
+        XCTAssertLessThanOrEqual(line.frame.maxX, app.frame.maxX)
         keepScreenshot("tv-tablature")
     }
 
