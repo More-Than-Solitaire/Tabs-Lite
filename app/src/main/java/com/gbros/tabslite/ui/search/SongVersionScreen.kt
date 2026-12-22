@@ -13,11 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
@@ -25,8 +21,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -134,11 +134,7 @@ fun SongVersionScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 8.dp),
-            leadingIcon = {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(id = R.string.generic_action_back))
-                }
-            },
+            leadingIcon = { SearchBarBackButton(searchBar, onNavigateBack) },
             state = searchBar,
             onSearch = onNavigateToSearch,
             onNavigateToTab = onNavigateToTab,
@@ -175,7 +171,8 @@ fun SongVersionScreen(
         }
     }
 
-    BackHandler {
+    // while the search bar is open, Back is left to it, to close it
+    BackHandler(enabled = !searchBar.expanded) {
         onNavigateBack()
     }
 }
@@ -209,22 +206,34 @@ private fun SongVersionListItem(version: Tab, onClick: () -> Unit) {
                     )
                 }
             }
-            RatingIcon(rating = version.rating)
-            Row(
-                horizontalArrangement = Arrangement.End,
-                modifier = Modifier
-                    .widthIn(min = 48.dp)
-            ) {
-                Text(
-                    text = version.votes.toString(),
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
+            val rating = ratingDescription(version)
+            Row(modifier = Modifier.clearAndSetSemantics { contentDescription = rating }) {
+                RatingIcon(rating = version.rating)
+                Row(
+                    horizontalArrangement = Arrangement.End,
                     modifier = Modifier
-                        .padding(top = 1.dp)
-                )
+                        .widthIn(min = 48.dp)
+                ) {
+                    Text(
+                        text = version.votes.toString(),
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .padding(top = 1.dp)
+                    )
+                }
             }
         }
     }
+}
+
+/** What a screen reader says for a version's stars and number of votes */
+@Composable
+private fun ratingDescription(version: Tab): String {
+    if (version.votes == 0) return stringResource(R.string.tab_not_rated)
+    val rating = String.format(LocalConfiguration.current.locales[0], "%.1f", version.rating)
+    val votes = pluralStringResource(R.plurals.tab_votes, version.votes, version.votes)
+    return stringResource(R.string.tab_rating_description, rating, votes)
 }
 
 /** What tells this version apart from the others: whichever of its capo, key and difficulty it has */

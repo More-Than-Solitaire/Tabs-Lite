@@ -42,12 +42,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -317,25 +319,23 @@ private fun MenuSection(shape: Shape, title: String? = null, content: @Composabl
 @Composable
 private fun CreateImportButtons(onCreateTabClicked: () -> Unit, onImportTabClicked: (() -> Unit)?) {
     Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SideBySideOrStacked(spacing = 8.dp) {
             FilledTonalButton(
                 onClick = onCreateTabClicked,
-                modifier = Modifier.weight(1f),
                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding
             ) {
                 Icon(imageVector = Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                Text(text = stringResource(id = R.string.menu_action_create_tab), maxLines = 1)
+                Text(text = stringResource(id = R.string.menu_action_create_tab))
             }
             if (onImportTabClicked != null) {
                 FilledTonalButton(
                     onClick = onImportTabClicked,
-                    modifier = Modifier.weight(1f),
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding
                 ) {
                     Icon(imageVector = Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(text = stringResource(id = R.string.menu_action_import_tab), maxLines = 1)
+                    Text(text = stringResource(id = R.string.menu_action_import_tab))
                 }
             }
         }
@@ -349,6 +349,27 @@ private fun CreateImportButtons(onCreateTabClicked: () -> Unit, onImportTabClick
                     .fillMaxWidth()
                     .padding(top = 8.dp)
             )
+        }
+    }
+}
+
+/** Lays out [content]'s children at equal widths in a row, [spacing] apart, or one above the other if any wouldn't fit on one line */
+@Composable
+private fun SideBySideOrStacked(spacing: Dp, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
+        val gap = spacing.roundToPx()
+        val columnWidth = (constraints.maxWidth - gap * (measurables.size - 1)) / measurables.size
+        val stacked = measurables.any { it.maxIntrinsicWidth(Constraints.Infinity) > columnWidth }
+        val childWidth = if (stacked) constraints.maxWidth else columnWidth
+        val children = measurables.map { it.measure(Constraints(minWidth = childWidth, maxWidth = childWidth)) }
+        val height = if (stacked) children.sumOf { it.height } + gap * (children.size - 1) else children.maxOf { it.height }
+        layout(constraints.maxWidth, height) {
+            var x = 0
+            var y = 0
+            for (child in children) {
+                child.placeRelative(x, y)
+                if (stacked) y += child.height + gap else x += childWidth + gap
+            }
         }
     }
 }

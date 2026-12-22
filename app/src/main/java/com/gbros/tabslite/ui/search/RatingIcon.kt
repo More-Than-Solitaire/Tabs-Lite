@@ -4,20 +4,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.StarHalf
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlin.math.ceil
 import kotlin.math.floor
 
-/** Five stars showing [rating] out of 5: a fraction of .8 or more fills a star, under .25 leaves it empty, else half */
+/** Five stars showing [rating] out of 5: a fraction of .8 or more fills a star, under .25 leaves it empty, else half. Screen readers skip them. */
 @Composable
 fun RatingIcon(rating: Double){
     var filledStars = floor(rating).toInt()
@@ -36,18 +36,19 @@ fun RatingIcon(rating: Double){
             .padding(horizontal = 4.dp)
     ){
         repeat(filledStars) {
-            Icon(imageVector = Icons.Default.Star, contentDescription = stringResource(id = R.string.app_icon_description_filled_star), tint = MaterialTheme.colorScheme.primary)
+            Icon(imageVector = Icons.Default.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }
 
         if (halfStar) {
-            HalfStarIcon()
+            // mirrored in right-to-left layouts, where the stars fill from the right
+            Icon(imageVector = Icons.AutoMirrored.Filled.StarHalf, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }
 
         repeat(unfilledStars) {
             Icon(
-                imageVector = Icons.Default.Star,
+                imageVector = Icons.Default.StarBorder,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.background,
+                tint = MaterialTheme.colorScheme.outline,
             )
         }
     }

@@ -112,7 +112,7 @@ struct RatingPicker: View {
                 }
                 .buttonStyle(.plain)
                 .hoverEffect()
-                .accessibilityLabel(L.s("tab_rate_stars", stars))
+                .accessibilityLabel(L.plural("tab_rate_stars", stars))
                 .accessibilityAddTraits(stars == myRating ? .isSelected : [])
             }
         }

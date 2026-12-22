@@ -3,7 +3,7 @@ package com.gbros.tabslite.ui.search
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -12,12 +12,16 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.playlist.Playlist.Companion.FAVORITES_PLAYLIST_ID
@@ -43,7 +47,9 @@ fun SuggestedTab(
     Card(modifier = modifier.clickable(onClick = onClick)) {
         Row(
             modifier = Modifier
+                .heightIn(min = 48.dp)
                 .padding(all = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             val icon = when {
@@ -58,22 +64,38 @@ fun SuggestedTab(
                 imageVector = icon,
                 contentDescription = null
             )
-            Text(
-                text = suggestion.tab.songName,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1
-            )
+            StartAndEnd(spacing = 10.dp, modifier = Modifier.weight(1f)) {
+                Text(
+                    text = suggestion.tab.songName,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1
+                )
+                Text(
+                    text = suggestion.tab.artistName,
+                    fontStyle = FontStyle.Italic,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
 
-            Spacer(modifier = Modifier.weight(1f, fill=true))
-
-            Text(
-                text = suggestion.tab.artistName,
-                fontStyle = FontStyle.Italic,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-                modifier = Modifier
-                    .padding(start = 6.dp)
-            )
+/**
+ * Lays out [content]'s two children at either end of the width, at least [spacing] apart. If they don't both fit,
+ * the second is cut to half the width, or to what the first leaves if that's more, and the first gets the rest.
+ */
+@Composable
+private fun StartAndEnd(spacing: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier) { (start, end), constraints ->
+        val available = (constraints.maxWidth - spacing.roundToPx()).coerceAtLeast(0)
+        val endMax = maxOf(available / 2, available - start.maxIntrinsicWidth(Constraints.Infinity))
+        val endPlaceable = end.measure(Constraints(maxWidth = endMax))
+        val startPlaceable = start.measure(Constraints(maxWidth = available - endPlaceable.width))
+        val height = maxOf(startPlaceable.height, endPlaceable.height)
+        layout(constraints.maxWidth, height) {
+            startPlaceable.placeRelative(0, (height - startPlaceable.height) / 2)
+            endPlaceable.placeRelative(constraints.maxWidth - endPlaceable.width, (height - endPlaceable.height) / 2)
         }
     }
 }
