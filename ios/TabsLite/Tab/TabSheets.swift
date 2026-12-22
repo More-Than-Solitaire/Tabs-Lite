@@ -68,38 +68,57 @@ struct TabHeader: View {
     /// Whether the tab says nothing about its tuning, or is in a guitar's standard one
     private var hasUsualTuning: Bool { tab.tuning.isEmpty || tab.tuning == "E A D G B E" }
 
-    /// The version menu, the rating, and the button that shows the details
+    /// The version menu, the rating, and the button that shows the details, on two lines when large text needs them
     private var summary: some View {
-        HStack(spacing: 12) {
-            if state.songVersions.count > 1 {
-                Menu {
-                    ForEach(state.songVersions) { version in
-                        Button { onVersion(version) } label: {
-                            Text(Self.versionLabel(version))
-                        }
-                        .disabled(version.tabId == tab.tabId)
-                    }
-                } label: {
-                    Label(L.s("tab_version_abbreviation", String(tab.version)), systemImage: "square.stack")
-                }
-                .menuStyle(.button)
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                versionMenu
+                RatingStars(rating: tab.rating, votes: tab.votes)
+                if !isShort { Spacer(minLength: 0) }
+                detailsButton
             }
-            RatingStars(rating: tab.rating, votes: tab.votes)
-            if !isShort { Spacer(minLength: 0) }
-            Button { withAnimation { showingDetails.toggle() } } label: {
-                HStack(spacing: 4) {
-                    Text(L.s("ios_tab_info"))
-                    Image(systemName: showingDetails ? "chevron.up" : "chevron.down").imageScale(.small)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 12) {
+                    versionMenu
+                    detailsButton
                 }
+                RatingStars(rating: tab.rating, votes: tab.votes)
             }
-            .font(.subheadline)
-            .hoverEffect()
-            .accessibilityAddTraits(showingDetails ? .isSelected : [])
-            .accessibilityIdentifier("tab-details")
         }
         .fixedSize(horizontal: isShort, vertical: false)
+    }
+
+    @ViewBuilder private var versionMenu: some View {
+        if state.songVersions.count > 1 {
+            Menu {
+                ForEach(state.songVersions) { version in
+                    Button { onVersion(version) } label: {
+                        Text(Self.versionLabel(version))
+                    }
+                    .disabled(version.tabId == tab.tabId)
+                }
+            } label: {
+                Label(L.s("tab_version_abbreviation", String(tab.version)), systemImage: "square.stack")
+            }
+            .menuStyle(.button)
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .fixedSize()
+        }
+    }
+
+    private var detailsButton: some View {
+        Button { withAnimation { showingDetails.toggle() } } label: {
+            HStack(spacing: 4) {
+                Text(L.s("ios_tab_info"))
+                Image(systemName: showingDetails ? "chevron.up" : "chevron.down").imageScale(.small)
+            }
+            .fixedSize()
+        }
+        .font(.subheadline)
+        .hoverEffect()
+        .accessibilityAddTraits(showingDetails ? .isSelected : [])
+        .accessibilityIdentifier("tab-details")
     }
 
     /// A version in the versions menu: its type, number and rating
@@ -174,25 +193,39 @@ struct TransposeBar: View {
     let viewModel: any TabViewModeling
     let onSimplify: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
-        HStack {
-            Stepper {
-                Text(L.s("tab_transpose", state.transpose)).monospacedDigit()
-            } onIncrement: {
-                viewModel.onTransposeUpClick()
-            } onDecrement: {
-                viewModel.onTransposeDownClick()
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) { stepper; simplifyButton }
+        } else {
+            HStack {
+                stepper
+                Spacer(minLength: 16)
+                simplifyButton
             }
-            .contextMenu {
-                Button(L.s("generic_action_clear")) { viewModel.onTransposeResetClick() }
-            }
-            .accessibilityValue(String(state.transpose))
-            Spacer(minLength: 16)
-            Button(action: onSimplify) {
-                Label(L.s("tab_simplify"), systemImage: state.chords.simplify.active ? "wand.and.stars.inverse" : "wand.and.stars")
-            }
-            .buttonStyle(.bordered)
         }
+    }
+
+    private var stepper: some View {
+        Stepper {
+            Text(L.s("tab_transpose", state.transpose)).monospacedDigit()
+        } onIncrement: {
+            viewModel.onTransposeUpClick()
+        } onDecrement: {
+            viewModel.onTransposeDownClick()
+        }
+        .contextMenu {
+            Button(L.s("generic_action_clear")) { viewModel.onTransposeResetClick() }
+        }
+        .accessibilityValue(String(state.transpose))
+    }
+
+    private var simplifyButton: some View {
+        Button(action: onSimplify) {
+            Label(L.s("tab_simplify"), systemImage: state.chords.simplify.active ? "wand.and.stars.inverse" : "wand.and.stars")
+        }
+        .buttonStyle(.bordered)
     }
 }
 

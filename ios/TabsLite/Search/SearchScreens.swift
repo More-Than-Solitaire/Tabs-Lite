@@ -23,7 +23,8 @@ struct SearchHomeScreen: View {
             Button(L.s("menu_action_create_tab")) { router.push(.createTab(importUri: nil)) }
         }
         .navigationTitle(L.s("app_action_description_search"))
-        .tabSearch(viewModel.tabSearchBarViewModel, placement: .automatic) { router.push(.search(query: $0)) }
+        // on a phone the system puts the field in the tab bar; beside a tab on an iPad it would only be an icon
+        .tabSearch(viewModel.tabSearchBarViewModel, placement: router.isSplit ? .navigationBarDrawer(displayMode: .always) : .automatic) { router.push(.search(query: $0)) }
         .toolbar { ToolbarItem(placement: .topBarLeading) { SettingsButton() } }
     }
 }

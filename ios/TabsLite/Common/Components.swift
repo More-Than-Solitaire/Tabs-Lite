@@ -6,9 +6,14 @@ import UIKit
 struct SongRow: View {
     let tab: Tab
     var showVersion = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        // at the accessibility sizes the rating goes under the song, whose name would be left half the row
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        layout {
             VStack(alignment: .leading, spacing: 4) {
                 Text(tab.songName.isEmpty ? L.s("shared_playlist_unnamed_tab") : tab.songName)
                     .font(.headline)
@@ -21,7 +26,7 @@ struct SongRow: View {
                     if tab.capo > 0 { Text(L.s("song_version_capo", tab.capo)).font(.caption).foregroundStyle(.secondary) }
                 }
             }
-            Spacer(minLength: 8)
+            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
             RatingStars(rating: tab.rating, votes: tab.votes)
         }
         .padding(.vertical, 2)
@@ -172,6 +177,7 @@ struct RatingStars: View {
             Text(votes.formatted(.number.notation(.compactName)))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+                .fixedSize()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(summary)

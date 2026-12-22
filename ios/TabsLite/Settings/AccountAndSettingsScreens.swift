@@ -136,12 +136,15 @@ struct AccountScreen: View {
     var body: some View {
         Form {
             if state.proAvailable {
+                // signing in comes first, since subscribing needs it and the list of what Pro has would hide it
+                if !state.isSignedIn { signInSection }
                 proSection
                 if !state.isPlus { purchaseDetailsSection }
             } else {
                 freeSection
+                if !state.isSignedIn { signInSection }
             }
-            if state.isSignedIn { signedInSection } else { signInSection }
+            if state.isSignedIn { signedInSection }
         }
         .readableWidth()
         .navigationTitle(L.s(state.proAvailable ? "ios_account_and_pro_title" : "ios_account_title"))
