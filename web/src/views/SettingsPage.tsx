@@ -5,6 +5,7 @@ import { MAX_OTHER_TABS } from '../model/offline';
 import { savedTabInfo } from '../store/offline';
 import { usePreferences } from '../store/settings';
 import { ChordInstrumentPicker } from './components/ChordInstrumentPicker';
+import { FeedbackButton } from './components/Feedback';
 import { exportLibrary } from './components/exportLibrary';
 import { ProBadge } from './components/ProBadge';
 import { useTitle } from './components/useTitle';
@@ -111,7 +112,7 @@ export function SettingsPage() {
           run by More Than Solitaire, Inc, a 501(c)(3) nonprofit dedicated to software learning.
         </p>
         <p>
-          Questions or problems? Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+          Questions or problems? <FeedbackButton class="link-button" /> or email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
         </p>
         {/* phones don't show the footer, so everything it links to is here or on the home page */}
         <p class="about-links">

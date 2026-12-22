@@ -56,6 +56,7 @@ import { usePreferences } from '../store/settings';
 import { deleteSavedDraft, keepWorkingDraft, savedDraft, saveDraft, workingDraft } from '../store/tabDrafts';
 import { ChordDialog } from './components/ChordDialog';
 import { ChordPicker, DocumentEditor } from './components/DocumentEditor';
+import { FeedbackButton } from './components/Feedback';
 import { Modal } from './components/Modal';
 import { SignInToSubmit } from './components/SignInToSubmit';
 import { TabContentBlocks } from './components/TabContentBlocks';
@@ -587,9 +588,12 @@ export function CreateTabPage({
             </p>
           )}
         </div>
-        <button type="button" aria-pressed={showPreview} onClick={() => setShowPreview((p) => !p)}>
-          {showPreview ? 'Edit' : 'Preview'}
-        </button>
+        <div class="create-header-actions">
+          <FeedbackButton compact subject={{ tags: { screen: 'create_tab' } }} />
+          <button type="button" aria-pressed={showPreview} onClick={() => setShowPreview((p) => !p)}>
+            {showPreview ? 'Edit' : 'Preview'}
+          </button>
+        </div>
       </header>
 
       {prefillError && <p class="status error">Couldn’t prefill the tab. {prefillError}</p>}

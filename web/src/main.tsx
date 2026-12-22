@@ -40,6 +40,7 @@ import { InstallOffer } from './views/components/InstallOffer';
 import { ErrorBoundary } from './views/components/ErrorBoundary';
 import { OfflineBanner } from './views/components/OfflineBanner';
 import { ListPagePlaceholder, SearchPagePlaceholder, SongPagePlaceholder } from './views/components/Placeholders';
+import { Feedback, FeedbackButton } from './views/components/Feedback';
 import { Icon } from './views/components/Icon';
 import { PhoneHeader, PhoneNav } from './views/components/PhoneNav';
 import { Snackbar } from './views/components/Snackbar';
@@ -219,6 +220,7 @@ function Footer() {
         <a href="/Privacy">Privacy policy</a>
         <a href="/dmca">Copyright</a>
         <a href={PLAY_STORE_URL}>Android app</a>
+        <FeedbackButton class="link-button" />
       </nav>
     </footer>
   );
@@ -269,6 +271,7 @@ function Root() {
       </main>
       <Footer />
       {phone && <PhoneNav path={url.pathname} layout={phone} />}
+      <Feedback />
       <Snackbar />
       <p class="visually-hidden" aria-live="polite">
         {announcement}
