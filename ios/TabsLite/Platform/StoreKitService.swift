@@ -43,6 +43,21 @@ final class StoreKitService: NSObject, Shared.StoreBridge {
         return true
     }
 
+    /// Asks the App Store again, which may ask the user to sign in to it
+    nonisolated func restore() {
+        Task { @MainActor in
+            do {
+                try await AppStore.sync()
+                await self.reportCurrentSubscription()
+                self.listener?.onRestoreFinished(result: .done)
+            } catch StoreKitError.userCancelled {
+                self.listener?.onRestoreFinished(result: .cancelled)
+            } catch {
+                self.listener?.onRestoreFinished(result: .failed)
+            }
+        }
+    }
+
     /// Load the product (unless it's loaded already), then report it and the current subscription
     func load() async {
         let product = await loadProduct()

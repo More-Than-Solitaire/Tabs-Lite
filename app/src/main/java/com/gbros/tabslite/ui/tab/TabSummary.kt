@@ -1,5 +1,8 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import android.icu.text.CompactDecimalFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,7 +13,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
@@ -49,7 +51,12 @@ import com.gbros.tabslite.ui.common.ProportionallyFilledStar
 import androidx.compose.ui.platform.LocalConfiguration
 import java.util.Locale
 
-/** The tab's difficulty, tuning (each left out if blank), capo and key, beside a dropdown of the song's versions. */
+/** How wide the version picker is, before the user's font size makes it wider */
+private val VERSIONS_WIDTH = 192.dp
+/** The least room to leave beside the version picker, before the user's font size, or it goes below instead */
+private val MIN_DETAILS_WIDTH = 140.dp
+
+/** The tab's difficulty, tuning (each left out if blank), capo and key, beside (or with large text, above) a dropdown of the song's versions. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabSummary(
@@ -68,7 +75,8 @@ fun TabSummary(
 ) {
     var versionDropdownExpanded by remember { mutableStateOf(false) }
 
-    Column(
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(
         modifier = Modifier
             .windowInsetsPadding(
                 WindowInsets(
@@ -82,12 +90,10 @@ fun TabSummary(
             )
             .fillMaxWidth(),
     ) {
-        Row (
-            modifier = Modifier
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
+        val versionsWidth = VERSIONS_WIDTH * fontScale
+        val beside = maxWidth - versionsWidth >= MIN_DETAILS_WIDTH * fontScale
+        val details = @Composable { modifier: Modifier ->
+            Column(modifier) {
                 // left out when they aren't known
                 if (difficulty.isNotBlank()) {
                     Text(
@@ -110,9 +116,9 @@ fun TabSummary(
                     color = MaterialTheme.colorScheme.onBackground
                 )
             }
-            if (showVersions) Column(modifier = Modifier
-                .width(200.dp)
-                .padding(start = 8.dp)) {
+        }
+        val versions = @Composable {
+            Column(modifier = Modifier.width(versionsWidth)) {
                 ExposedDropdownMenuBox(
                     expanded = versionDropdownExpanded,
                     onExpandedChange = { versionDropdownExpanded = !versionDropdownExpanded },
@@ -122,9 +128,10 @@ fun TabSummary(
                         value = stringResource(R.string.tab_version_number, version),
                         onValueChange = {},
                         readOnly = true,
+                        singleLine = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = versionDropdownExpanded) },
                         colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                        modifier = Modifier.tvFieldKeys { versionDropdownExpanded = true }.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                        modifier = Modifier.fillMaxWidth().tvFieldKeys { versionDropdownExpanded = true }.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                     )
                     ExposedDropdownMenu(
                         expanded = versionDropdownExpanded,
@@ -134,7 +141,7 @@ fun TabSummary(
                             DropdownMenuItem(
                                 text = {
                                     Row (
-                                        modifier = Modifier.height(24.dp)
+                                        modifier = Modifier.heightIn(min = 24.dp)
                                     ) {
                                         Text(stringResource(R.string.tab_version_number, selectionOption.version))
                                         // versions only some people can see, or that aren't approved yet
@@ -164,6 +171,17 @@ fun TabSummary(
                     }
                 }
                 belowVersions?.invoke(Modifier.fillMaxWidth().padding(top = 8.dp))
+            }
+        }
+        when {
+            !showVersions -> details(Modifier.fillMaxWidth())
+            beside -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                details(Modifier.weight(1f))
+                versions()
+            }
+            else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                details(Modifier.fillMaxWidth())
+                versions()
             }
         }
     }

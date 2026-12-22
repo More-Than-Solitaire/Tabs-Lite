@@ -1,6 +1,7 @@
 package com.gbros.tabslite.utilities
 
 import android.content.Context
+import android.os.Build
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
@@ -51,6 +52,8 @@ class HardwareKeyInterceptingLayout(context: Context, holdsFocus: Boolean = true
 
     init {
         if (holdsFocus) isFocusableInTouchMode = true
+        // it fills the screen, so Android's focus highlight would wash out the whole app after a key press
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) defaultFocusHighlightEnabled = false
     }
 
     override fun dispatchKeyEventPreIme(event: android.view.KeyEvent): Boolean {

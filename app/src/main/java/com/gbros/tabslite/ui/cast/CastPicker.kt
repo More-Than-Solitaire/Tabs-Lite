@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.CastConnected
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,6 +72,9 @@ import com.gbros.tabslite.ui.theme.AppTheme
 /** Where a TV without Google Cast opens the page that shows its code */
 private const val TV_PAGE = "tabslite.com/cast"
 
+/** Whether the Apple TV app can be installed, so the picker may mention it. Set it once the app is in the App Store. */
+private const val APPLE_TV_APP_RELEASED = false
+
 /** Screens shorter than this (a phone on its side), in dp, show the TVs and the code side by side */
 private const val SIDE_BY_SIDE_BELOW_HEIGHT_DP = 480
 
@@ -112,6 +116,7 @@ fun CastPickerButton(modifier: Modifier = Modifier, tint: Color = LocalContentCo
         CastPickerDialog(
             state = state,
             onPick = viewModel::connect,
+            onForget = viewModel::forget,
             onCodeChanged = viewModel::onCodeChanged,
             onConnectWithCode = viewModel::connectWithCode,
             onStop = {
@@ -136,6 +141,7 @@ private fun needsLocalNetworkPermission(context: Context): Boolean =
 fun CastPickerDialog(
     state: CastPickerUiState,
     onPick: (CastDevice) -> Unit,
+    onForget: (CastDevice) -> Unit,
     onCodeChanged: (String) -> Unit,
     onConnectWithCode: () -> Unit,
     onStop: () -> Unit,
@@ -162,12 +168,12 @@ fun CastPickerDialog(
             {
                 if (sideBySide) {
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) { Devices(state, onPick) }
+                        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) { Devices(state, onPick, onForget) }
                         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) { CodeSection(state, onCodeChanged, onConnectWithCode) }
                     }
                 } else {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        Devices(state, onPick)
+                        Devices(state, onPick, onForget)
                         if (state.connectsWithCode) {
                             HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                             CodeSection(state, onCodeChanged, onConnectWithCode)
@@ -179,6 +185,8 @@ fun CastPickerDialog(
         confirmButton = {
             if (connected != null || state.cast is CastUiState.Reconnecting) {
                 TextButton(onClick = onStop) { Text(stringResource(R.string.cast_picker_stop)) }
+            } else if ((state.cast as? CastUiState.Connecting)?.waitingForApp == true) {
+                TextButton(onClick = onStop) { Text(stringResource(R.string.generic_action_cancel)) }
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cast_picker_close)) } },
@@ -187,8 +195,9 @@ fun CastPickerDialog(
 
 /** The TVs found, or that it's looking for them */
 @Composable
-private fun Devices(state: CastPickerUiState, onPick: (CastDevice) -> Unit) {
-    val connectingTo = (state.cast as? CastUiState.Connecting)?.tvName
+private fun Devices(state: CastPickerUiState, onPick: (CastDevice) -> Unit, onForget: (CastDevice) -> Unit) {
+    val connecting = state.cast as? CastUiState.Connecting
+    val connectingTo = connecting?.tvName
     state.devices.forEach { device ->
         Row(
             modifier = Modifier.fillMaxWidth().clickable(enabled = connectingTo == null) { onPick(device) }.padding(vertical = 12.dp),
@@ -196,8 +205,22 @@ private fun Devices(state: CastPickerUiState, onPick: (CastDevice) -> Unit) {
         ) {
             Icon(Icons.Default.Tv, contentDescription = null)
             Spacer(Modifier.width(16.dp))
-            Text(device.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (connectingTo == device.name) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(device.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val hint = when {
+                    connecting?.waitingForApp == true && connectingTo == device.name -> R.string.cast_picker_waiting
+                    device.needsOpening && connectingTo == null -> R.string.cast_picker_needs_opening
+                    else -> null
+                }
+                if (hint != null) Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (connectingTo == device.name) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else if (device.saved && device.needsOpening && connectingTo == null) {
+                IconButton(onClick = { onForget(device) }) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cast_picker_forget, device.name))
+                }
+            }
         }
     }
     if (state.devices.isEmpty()) {
@@ -206,6 +229,9 @@ private fun Devices(state: CastPickerUiState, onPick: (CastDevice) -> Unit) {
             Spacer(Modifier.width(16.dp))
             Text(stringResource(R.string.cast_picker_searching), style = MaterialTheme.typography.bodyMedium)
         }
+    }
+    if (APPLE_TV_APP_RELEASED && state.devices.none { it.kind == CastDeviceKind.APPLE_TV }) {
+        Text(stringResource(R.string.cast_picker_apple_tv_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -271,7 +297,19 @@ private fun CastPickerDialogPreview() {
                 devices = listOf(CastDevice("1", "Living Room TV", CastDeviceKind.GOOGLE_CAST), CastDevice("2", "Bedroom", CastDeviceKind.GOOGLE_CAST)),
                 connectsWithCode = true,
             ),
-            onPick = {}, onCodeChanged = {}, onConnectWithCode = {}, onStop = {}, onDismiss = {},
+            onPick = {}, onForget = {}, onCodeChanged = {}, onConnectWithCode = {}, onStop = {}, onDismiss = {},
+        )
+    }
+}
+
+/** Preview of [CastPickerDialog] with an Apple TV that has the app closed */
+@Composable
+@Preview
+private fun CastPickerDialogNeedsOpeningPreview() {
+    AppTheme {
+        CastPickerDialog(
+            state = CastPickerUiState(devices = listOf(CastDevice("1", "Living Room", CastDeviceKind.APPLE_TV, saved = true, needsOpening = true)), connectsWithCode = true),
+            onPick = {}, onForget = {}, onCodeChanged = {}, onConnectWithCode = {}, onStop = {}, onDismiss = {},
         )
     }
 }
@@ -283,7 +321,7 @@ private fun CastPickerDialogCodeErrorPreview() {
     AppTheme {
         CastPickerDialog(
             state = CastPickerUiState(connectsWithCode = true, code = "ABC234", codeComplete = true, codeError = CastCodeError.NOT_FOUND),
-            onPick = {}, onCodeChanged = {}, onConnectWithCode = {}, onStop = {}, onDismiss = {},
+            onPick = {}, onForget = {}, onCodeChanged = {}, onConnectWithCode = {}, onStop = {}, onDismiss = {},
         )
     }
 }
@@ -295,7 +333,7 @@ private fun CastPickerDialogCastingPreview() {
     AppTheme {
         CastPickerDialog(
             state = CastPickerUiState(cast = CastUiState.Connected("Living Room TV"), connectsWithCode = true),
-            onPick = {}, onCodeChanged = {}, onConnectWithCode = {}, onStop = {}, onDismiss = {},
+            onPick = {}, onForget = {}, onCodeChanged = {}, onConnectWithCode = {}, onStop = {}, onDismiss = {},
         )
     }
 }

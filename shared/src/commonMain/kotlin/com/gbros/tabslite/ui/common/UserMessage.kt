@@ -43,6 +43,8 @@ data class UserMessage(
         CalibrateChordFollowing,
         /** Puts back the zoom, autoscroll speed and transposition that reloading the tab reset */
         UndoReloadReset,
+        /** Puts back what was just deleted */
+        UndoDelete,
     }
 
     private companion object {

@@ -7,7 +7,7 @@ struct SignInToSubmitCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(L.s("message_sign_in_to_submit"), systemImage: "person.crop.circle.badge.exclamationmark")
-            Button(L.s("action_sign_in_to_submit"), action: onSignIn).buttonStyle(.borderedProminent)
+            Button(L.s("action_sign_in_to_submit"), action: onSignIn).buttonStyle(.tintProminent)
         }
         .padding(.vertical, 4)
     }
@@ -85,6 +85,7 @@ struct CreateTabContentScreen: View {
                 insertBar
             }
         }
+        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
@@ -601,8 +602,8 @@ struct SongPickerSheet: View {
                                     }
                                 } label: {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(song.songName).foregroundStyle(.primary)
-                                        Text(song.artistName).font(.subheadline).foregroundStyle(.secondary)
+                                        Text(song.songName).foregroundStyle(Color.primary)
+                                        Text(song.artistName).font(.subheadline).foregroundStyle(Color.secondary)
                                     }
                                 }
                             }

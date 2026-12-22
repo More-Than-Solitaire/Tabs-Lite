@@ -60,10 +60,21 @@ sealed interface TabTarget {
     @Serializable
     data class Tab(val tabId: String, val source: TabSource) : TabTarget
 
-    /** A playlist entry, with where it was opened from if known */
+    /** A playlist entry, with where it was opened from if known and where in the tab to start */
     @Serializable
-    data class PlaylistEntry(val entryId: Int, val source: TabSource?) : TabTarget
+    data class PlaylistEntry(val entryId: Int, val source: TabSource?, val place: TabPlace = TabPlace()) : TabTarget
 }
+
+/** Where the user is in a tab */
+@Serializable
+data class TabPlace(
+    /** The first item shown: 0 for the header, 1 for the pinned chords (counted even when there are none), 2 and up for the content's blocks */
+    val item: Int = 0,
+    /** How far that item is scrolled off the top, in pixels */
+    val offsetPx: Int = 0,
+    /** Whether the tab was autoscrolling, so it carries on */
+    val autoscrolling: Boolean = false,
+)
 
 /** What the tab pane of a [TabListDetail] can do besides showing its tab */
 class TabPaneControls(

@@ -9,6 +9,7 @@ import com.gbros.tabslite.R
  */
 @StringRes
 fun Message.stringRes(): Int = when (this) {
+    Message.AddToPlaylistFailed -> R.string.message_add_to_playlist_failed
     Message.ChordFollowCalibrated -> R.string.message_chord_follow_calibrated
     Message.ChordFollowCalibrationNotBetter -> R.string.message_chord_follow_calibration_not_better
     Message.ChordFollowCalibrationTooShort -> R.string.message_chord_follow_calibration_too_short
@@ -48,6 +49,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.SearchUnexpectedError -> R.string.message_search_unexpected_error
     Message.SongsAddedToPlaylist -> R.string.message_songs_added_to_playlist
     Message.StorageStillFull -> R.string.message_storage_still_full
+    Message.TablatureDeleted -> R.string.message_tablature_deleted
     Message.TabAccessLost -> R.string.message_tab_access_lost
     Message.TabCreationFailed -> R.string.message_tab_creation_failed
     Message.TabCreationFailedMissingArguments -> R.string.message_tab_creation_failed_missing_arguments
@@ -88,4 +90,5 @@ fun Message.stringRes(): Int = when (this) {
     Message.SharingNoInternet -> R.string.message_sharing_no_internet
     Message.SharingQueued -> R.string.message_sharing_queued
     Message.TabJoinToOpen -> R.string.message_tab_join_to_open
+    Message.TuningDeleted -> R.string.message_tuning_deleted
 }

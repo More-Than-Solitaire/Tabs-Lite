@@ -92,4 +92,23 @@ class ChordVariationTest {
         assertEquals(listOf(ChordMarker.Open(1), ChordMarker.Open(3)), variation.openChordMarkers)
         assertEquals(listOf(ChordMarker.Muted(6)), variation.mutedChordMarkers)
     }
+
+    @Test
+    fun stringPositionsSayWhatToDoOnEachStringFromTheLowest() {
+        val c = shape(0, 1, 0, 2, 3, -1).stringPositions(6)
+        assertEquals(listOf(6 to null, 5 to 3, 4 to 2, 3 to 0, 2 to 1, 1 to 0), c.map { it.string to it.fret })
+    }
+
+    @Test
+    fun stringPositionsTakeTheNoteAboveABarAndTheBarElsewhere() {
+        val bar = ChordMarker.Bar(fret = 3, startString = 1, endString = 6, finger = Finger.INDEX)
+        val shape = shape(-1, -1, -1, -1, -1, -1).copy(
+            noteChordMarkers = arrayListOf(ChordMarker.Note(fret = 5, string = 4, finger = Finger.RING)),
+            mutedChordMarkers = arrayListOf(ChordMarker.Muted(6)),
+            barChordMarkers = arrayListOf(bar),
+        )
+        val positions = shape.stringPositions(6)
+        assertEquals(listOf(null, 3, 5, 3, 3, 3), positions.map { it.fret })
+        assertEquals(listOf(Finger.INDEX, Finger.RING), positions.slice(1..2).map { it.finger })
+    }
 }

@@ -138,6 +138,8 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
 
     public func editorModeUpdated(mode: EditorMode) {
         if mode == .visual && form.editorMode != .visual { startEditing(form.content) }
+        // the pad only writes in the visual editor
+        closeFretPad()
         form.editorMode = mode
     }
 
@@ -218,6 +220,28 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         form.hasPendingFix = form.mode == .suggestFix
         form.submissionStatus = .success
     }
+
+    // MARK: Messages
+
+    public func onUserMessageShown() { form.userMessage = nil }
+    public func onUserMessageAction(action: UserMessage.Action) {
+        guard action == .undoDelete, let deleted = deletedStaff else { return }
+        deletedStaff = nil
+        if form.editorMode != .visual { startEditing(form.content) }
+        let (restored, at) = editor.restoreLines(index: deleted.index, removed: deleted.lines, afterRemoval: deleted.remaining)
+        func moved(_ position: DocPosition) -> DocPosition {
+            position.line >= at ? DocPosition(line: position.line + deleted.lines.count, column: position.column) : position
+        }
+        let selection = editorSelection.map { DocSelection(start: moved($0.start), end: moved($0.end)) }
+        updateEditor {
+            $0.content = restored
+            $0.selection = selection
+        }
+        writeEditorContent()
+    }
+
+    /// The staff deleted last: its lines, where they were, and the content without them
+    @ObservationIgnored private var deletedStaff: (index: Int, lines: [DocLine], remaining: EditorContent)?
 
     // MARK: Visual editor state
 
@@ -371,7 +395,10 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         guard let section = editor.sections[safe: sectionIndex], section.kind == .staff else { return }
         fretPadOpen = false
         staffAsText = false
+        let removed = Array(editor.lines[section.start..<section.end])
         editor = editor.removeLines(start: section.start, end: section.end)
+        deletedStaff = (section.start, removed, editor)
+        form.userMessage = UserMessage(.messageTablatureDeleted, action: .undoDelete)
         editorSelection = nil
         editorComposition = nil
         writeEditorContent()

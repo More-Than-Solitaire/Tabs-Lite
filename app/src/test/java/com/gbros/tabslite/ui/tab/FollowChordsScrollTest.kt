@@ -23,6 +23,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.data.chord.ChordEvent
 import com.gbros.tabslite.data.chord.ChordSequence
+import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -56,6 +57,9 @@ class FollowChordsScrollTest {
 
     /** How many items [FollowChordsScroll] is told come before the first block, as pinned chords add on the tab screen */
     private var headerItems by mutableStateOf(0)
+
+    /** Presses of a page turner, in pixels to scroll */
+    private val scrolls = MutableSharedFlow<Float>(extraBufferCapacity = 4)
 
     /** Each follow position reported, with the block really at the reading line */
     private val followPositions = mutableListOf<Pair<Int, Int>>()
@@ -111,6 +115,7 @@ class FollowChordsScrollTest {
                 position = position,
                 onFollowPositionSet = { followPositions += it to blockAtReadingLine() },
                 onLastVisibleChanged = { lastVisible += it },
+                scrolls = scrolls,
             )
         }
     }
@@ -201,6 +206,34 @@ class FollowChordsScrollTest {
         assertTrue("nothing reported", followPositions.isNotEmpty())
         assertTrue("the drag hid the chord being played", playingShown())
         followPositions.forEach { (reported, expected) -> assertEquals("reported $followPositions", expected, reported) }
+    }
+
+    @Test
+    fun aPageTurnerMovesThePositionFollowedRatherThanBeingScrolledBack() {
+        setContent()
+        compose.waitForIdle()
+        followPositions.clear()
+        val page = with(compose.density) { 500.dp.toPx() }
+
+        // a second press before the first has finished moving goes two pages in all
+        compose.mainClock.autoAdvance = false
+        scrolls.tryEmit(page)
+        compose.mainClock.advanceTimeBy(200)
+        scrolls.tryEmit(page)
+        compose.mainClock.advanceTimeBy(3_000)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertEquals("reported $followPositions", 1, followPositions.size)
+        val (reported, expected) = followPositions.single()
+        assertEquals(expected, reported)
+        assertTrue("at $reported", reported in 10..13)
+
+        // the next chord is followed from there
+        currentChord = events[reported + 1]
+        compose.mainClock.advanceTimeBy(3_000)
+        compose.waitForIdle()
+        assertTrue("first visible item ${scrollState.firstVisibleItemIndex}", scrollState.firstVisibleItemIndex in 9..14)
     }
 
     @Test

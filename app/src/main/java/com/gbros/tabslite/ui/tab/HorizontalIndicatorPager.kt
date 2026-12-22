@@ -1,5 +1,9 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -28,10 +32,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/** A horizontal pager of [pageCount] pages drawn by [content], with a row of dots below showing the current page. */
+/** A horizontal pager of [pageCount] pages drawn by [content], with a row of dots below showing the current page, read out as [pageDescription]. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HorizontalIndicatorPager(modifier: Modifier = Modifier, pageCount: Int, content: @Composable PagerScope.(page: Int) -> Unit) {
+fun HorizontalIndicatorPager(modifier: Modifier = Modifier, pageCount: Int, pageDescription: (@Composable (page: Int) -> String)? = null, content: @Composable PagerScope.(page: Int) -> Unit) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -63,10 +67,17 @@ fun HorizontalIndicatorPager(modifier: Modifier = Modifier, pageCount: Int, cont
         val activeColor = MaterialTheme.colorScheme.outline
         val inactiveColor = MaterialTheme.colorScheme.outlineVariant
 
+        val currentDescription = pageDescription?.invoke(pagerState.currentPage)
         LazyRow(
             state = indicatorScrollState,
             userScrollEnabled = false,
             modifier = Modifier
+                .clearAndSetSemantics {
+                    if (currentDescription != null) {
+                        contentDescription = currentDescription
+                        liveRegion = LiveRegionMode.Polite
+                    }
+                }
                 .width(((6 + 16) * 2 + 3 * (10 + 16)).dp)
                 // the height of the biggest dot: halfway through switching pages, the dot growing and the one
                 // shrinking are both smaller than that, which made the whole card shift up and back

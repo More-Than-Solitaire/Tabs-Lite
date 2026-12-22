@@ -2,7 +2,7 @@ import SharedStubs
 import SwiftUI
 
 /// The app's destinations, one per Kotlin `@Serializable` route (`RootNavHost.kt`). The home screen's three
-/// pages, the tuner and the settings menu are tabs (`AppTab`) instead.
+/// pages, the tuner and search are tabs (`AppTab`) instead, and the settings menu is a sheet (`showingSettings`).
 enum Route: Hashable {
     /// `TabRoute(tabId, invite)`, also opened by `https://tabslite.com/tab/{tabId}`; `invite` is the secret of an
     /// invite to a private tab, from its invite link (`?invite={secret}`)
@@ -37,7 +37,7 @@ enum Route: Hashable {
 
 /// The tab bar's sections
 enum AppTab: String, CaseIterable, Hashable {
-    case favorites, popular, playlists, tuner, settings
+    case favorites, popular, playlists, tuner, search
 }
 
 /// Where the user is: the selected tab and each tab's navigation stack. Screens navigate through it, as
@@ -50,12 +50,13 @@ final class Router {
     /// `launchArguments` can open a screen at launch (`-tab`, `-route`), for CI screenshots
     init(launchArguments: LaunchArguments? = nil) {
         if let tab = launchArguments?.tab { selectedTab = tab }
+        if launchArguments?.opensSettings == true { showingSettings = true }
         if let url = launchArguments?.route { open(url) }
     }
 
     /// The tabs that show the tab picked beside their list on a wide (regular width) window, as
     /// `TabListDetail` does on Android
-    static let splitTabs: Set<AppTab> = [.favorites, .popular, .playlists]
+    static let splitTabs: Set<AppTab> = [.favorites, .popular, .playlists, .search]
 
     /// Whether the window is wide enough to show a tab beside the list (set by `RootView` from the horizontal
     /// size class). Tabs opened from the lists of `splitTabs` then go to `details` instead of their stack.
@@ -66,6 +67,12 @@ final class Router {
 
     /// Whether the user hid the list beside the tab, to play
     var listHidden = false
+
+    /// Whether the settings are open, in a sheet over the tabs
+    var showingSettings = false
+
+    /// The screens opened on top of the settings, in their sheet
+    var settingsPath: [Route] = []
 
     func setSplit(_ split: Bool) {
         guard split != isSplit else { return }
@@ -135,6 +142,16 @@ final class Router {
     }
 
     func push(_ route: Route) {
+        if showingSettings {
+            switch route {
+            case .account, .advancedSettings:
+                settingsPath.append(route)
+                return
+            default:
+                // the others belong to a tab, which the settings cover
+                showingSettings = false
+            }
+        }
         if opensBeside(route, in: selectedTab) {
             details[selectedTab] = route
             return
@@ -143,6 +160,10 @@ final class Router {
     }
 
     func pop() {
+        if showingSettings {
+            if !settingsPath.isEmpty { settingsPath.removeLast() }
+            return
+        }
         if !current.isEmpty { current.removeLast() }
     }
 
@@ -178,31 +199,42 @@ final class Router {
     /// ⌘F asked for the search field, which the search field showing next takes (and clears)
     var searchRequested = false
 
-    /// ⌘F: open the search field of the screen showing, going back to the tab's first screen (or to Favorites,
-    /// from a tab without search) when this one has none
+    /// ⌘F: open the search field of the screen showing, or the Search tab's when this one has none
     func requestSearch() {
-        if ![.favorites, .popular, .playlists].contains(selectedTab) { selectedTab = .favorites }
+        showingSettings = false
         switch current.last {
-        case nil, .search, .artistSongs, .songVersion: break
-        case .tab, .playlistEntry, .playlist, .sharedPlaylist, .createTab, .createTabContent, .account, .advancedSettings,
-             .tuningPicker:
+        case .search, .artistSongs, .songVersion: break
+        case nil, .tab, .playlistEntry, .playlist, .sharedPlaylist, .createTab, .createTabContent, .account,
+             .advancedSettings, .tuningPicker:
+            selectedTab = .search
             popToRoot()
         }
         searchRequested = true
     }
 
-    /// Open a Universal Link (`https://tabslite.com/...`) or `tabslite://` link on the current tab
+    /// Open a Universal Link (`https://tabslite.com/...`) or `tabslite://` link: a search on the Search tab, the
+    /// account and settings in the settings, and anything else on the current tab
     func open(_ url: URL) {
         guard let route = Router.route(for: url) else { return }
-        if case .account = route { return openAccount() }
-        push(route)
+        switch route {
+        case .account: openAccount()
+        case .advancedSettings:
+            settingsPath = [route]
+            showingSettings = true
+        case .search:
+            showingSettings = false
+            selectedTab = .search
+            push(route)
+        default:
+            push(route)
+        }
     }
 
-    /// Open the account screen on the Settings tab, unless it's showing there already
+    /// Open the account screen in the settings, unless it's showing already
     func openAccount() {
-        selectedTab = .settings
-        if case .account = current.last { return }
-        push(.account)
+        if case .account = showingSettings ? settingsPath.last : current.last { return }
+        settingsPath = [.account]
+        showingSettings = true
     }
 
     /// How an email sign-in link went, shown over the window (`SignInLinks`)

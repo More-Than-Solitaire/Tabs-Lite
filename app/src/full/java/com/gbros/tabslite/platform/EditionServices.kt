@@ -8,12 +8,15 @@ import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.EntitlementSource
+import com.gbros.tabslite.data.cast.AppleTvs
 import com.gbros.tabslite.data.cast.CastReceiverTransport
 import com.gbros.tabslite.data.cast.CastTransport
 import com.gbros.tabslite.data.cast.CompositeCastTransport
 import com.gbros.tabslite.data.cast.DialSessions
 import com.gbros.tabslite.data.cast.DialTvs
 import com.gbros.tabslite.data.cast.LanCastTransport
+import com.gbros.tabslite.data.cast.RokuTvs
+import com.gbros.tabslite.data.cast.SavedTvs
 import com.gbros.tabslite.data.cast.WebRtcCastTransport
 import com.gbros.tabslite.data.firebase.FirestoreCastSignaling
 import com.gbros.tabslite.ui.cast.CastPickerButton
@@ -84,20 +87,22 @@ object EditionServices {
 
     /**
      * The phone's link to a TV: Google Cast to the Tabs Lite TV app, or WebRTC to the app on a Fire TV or
-     * to a TV browser showing tabslite.com/cast, or a plain connection to the app on a Roku.
-     * A TV has none: it's the other end.
+     * to a TV browser showing tabslite.com/cast, or a plain connection to the app on a Roku or an
+     * Apple TV, where [savedTvs] keeps the ones cast to. A TV has none: it's the other end.
      */
-    fun castTransport(context: Context): CastTransport {
+    fun castTransport(context: Context, savedTvs: SavedTvs): CastTransport {
         if (context.isTelevision()) return NoCastTransport
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val signaling = FirestoreCastSignaling(firestore, signedInUid = { Firebase.auth.currentUser?.uid })
         val tvs = DialTvs(DialDiscovery(context), ::dialHttpClient, scope)
         val dial = DialSessions(tvs, signaling)
+        val connector = SocketLineConnector(context)
         return CompositeCastTransport(
             listOf(
                 GoogleCastTransport(context),
                 WebRtcCastTransport(signaling, WebRtcPeerChannelFactory(context), scope, dial = dial),
-                LanCastTransport(tvs, SocketLineConnector(context), scope),
+                LanCastTransport(RokuTvs(tvs, scope), connector, scope),
+                LanCastTransport(AppleTvs(NsdBonjourSearch(context), savedTvs, scope), connector, scope),
             ),
             scope,
         )

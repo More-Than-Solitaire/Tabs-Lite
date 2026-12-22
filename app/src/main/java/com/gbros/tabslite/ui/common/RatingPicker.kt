@@ -11,7 +11,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
@@ -26,7 +26,7 @@ fun RatingPicker(stars: Int?, onRate: (Int) -> Unit, modifier: Modifier = Modifi
             IconButton(onClick = { onRate(star) }, modifier = Modifier.size(40.dp)) {
                 Icon(
                     imageVector = if (filled) Icons.Default.Star else Icons.Default.StarBorder,
-                    contentDescription = stringResource(R.string.tab_rate_stars, star),
+                    contentDescription = pluralStringResource(R.plurals.tab_rate_stars, star, star),
                     tint = if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

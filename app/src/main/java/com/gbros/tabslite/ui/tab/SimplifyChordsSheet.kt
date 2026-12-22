@@ -1,5 +1,11 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.heightIn
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -137,6 +143,7 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
         Spacer(Modifier.height(16.dp))
 
         // while the slider is dragged, the level it's on (moving it clears custom changes)
+        val sliderDescription = stringResource(R.string.simplify_title)
         val levelTitle = stringResource(simplifyLevelName(sliderLevel))
         Text(
             if (state.isCustom && sliderLevel == state.level) stringResource(R.string.simplify_level_custom, levelTitle) else levelTitle,
@@ -148,6 +155,11 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
             onValueChangeFinished = { if (sliderLevel != state.level) actions.onLevelChange(sliderLevel) },
             valueRange = 0f..ChordProfile.ORIGINAL_LEVEL.toFloat(),
             steps = ChordProfile.ORIGINAL_LEVEL - 1,
+            // the level by name, rather than as a percentage
+            modifier = Modifier.semantics {
+                contentDescription = sliderDescription
+                stateDescription = levelTitle
+            },
         )
         Row(modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.simplify_beginner), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
@@ -159,11 +171,17 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
         // customizing is a Pro feature, left out without Pro in this edition
         if (state.showCustomize) {
             Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = state.customize, role = Role.Switch, onValueChange = actions.onCustomizeToggled)
+                    .heightIn(min = 48.dp),
+            ) {
                 Text(stringResource(R.string.simplify_customize), style = MaterialTheme.typography.titleMedium)
                 ProBadge(isPlus = state.isPlus, modifier = Modifier.padding(start = 8.dp))
                 Spacer(Modifier.weight(1f))
-                Switch(checked = state.customize, onCheckedChange = actions.onCustomizeToggled)
+                Switch(checked = state.customize, onCheckedChange = null)
             }
         }
 
@@ -199,11 +217,17 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
     }
 }
 
-/** A checkbox with its [label], for a customize option. */
+/** A checkbox with its [label], for a customize option; tapping either toggles it. */
 @Composable
 private fun CheckboxRow(@StringRes label: Int, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Checkbox(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .heightIn(min = 48.dp),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.padding(horizontal = 12.dp))
         Text(styledStringResource(label), style = MaterialTheme.typography.bodyLarge)
     }
 }

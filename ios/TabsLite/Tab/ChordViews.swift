@@ -93,7 +93,7 @@ struct ChordDiagramView: View {
             let rect = CGRect(x: left, y: y(fret: bar.fret) - noteDiameter / 2, width: right - left, height: noteDiameter)
             context.fill(Path(roundedRect: rect, cornerRadius: noteDiameter / 2), with: .color(.accentColor))
             if bar.finger != .unknown {
-                context.draw(Text("\(bar.finger.position)").font(.system(size: noteDiameter * 0.6, weight: .bold)).foregroundColor(.white), at: CGPoint(x: rect.midX, y: rect.midY))
+                context.draw(Text("\(bar.finger.position)").font(.system(size: noteDiameter * 0.6, weight: .bold)).foregroundColor(Color(uiColor: .systemBackground)), at: CGPoint(x: rect.midX, y: rect.midY))
             }
         }
 
@@ -102,7 +102,7 @@ struct ChordDiagramView: View {
             let center = CGPoint(x: x(note.string), y: y(fret: note.fret))
             context.fill(Path(ellipseIn: CGRect(x: center.x - noteDiameter / 2, y: center.y - noteDiameter / 2, width: noteDiameter, height: noteDiameter)), with: .color(.accentColor))
             if note.finger != .unknown {
-                context.draw(Text("\(note.finger.position)").font(.system(size: noteDiameter * 0.6, weight: .bold)).foregroundColor(.white), at: center)
+                context.draw(Text("\(note.finger.position)").font(.system(size: noteDiameter * 0.6, weight: .bold)).foregroundColor(Color(uiColor: .systemBackground)), at: center)
             }
         }
 
@@ -408,7 +408,7 @@ struct ChordRail: View {
     let chords: TabChordsUiState
     /// The space it shares with the tab, or the remote's controls. It takes at most half its width.
     let space: CGSize
-    /// Room left below the last chord, so it can scroll clear of the autoscroll button
+    /// Room left below the last chord
     var bottomClearance: CGFloat = 6
     let onChordClick: (String) -> Void
     let onColumnsChange: (Int) -> Void

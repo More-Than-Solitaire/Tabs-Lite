@@ -23,6 +23,7 @@ import com.gbros.tabslite.data.StoreReview
 import com.gbros.tabslite.data.cast.CastReceiverTransport
 import com.gbros.tabslite.data.cast.CastTransport
 import com.gbros.tabslite.data.cast.NoCastTransport
+import com.gbros.tabslite.data.cast.SavedTvs
 import com.gbros.tabslite.data.cast.WebRtcCastReceiverTransport
 import com.gbros.tabslite.data.firebase.BridgedRemotePlaylistStore
 import com.gbros.tabslite.data.firebase.BridgedTabsBackend
@@ -82,7 +83,7 @@ object EditionServices {
     fun storeReview(context: Context): StoreReview = NoStoreReview
 
     /** None: this app is the TV */
-    fun castTransport(context: Context): CastTransport = NoCastTransport
+    fun castTransport(context: Context, savedTvs: SavedTvs): CastTransport = NoCastTransport
 
     /** The link to the phone that launched the app over DIAL, which ends when the app leaves the screen */
     fun castReceiverTransport(context: Context): CastReceiverTransport {

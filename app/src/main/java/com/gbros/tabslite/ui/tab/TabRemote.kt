@@ -314,6 +314,7 @@ private fun RemoteBar(
             Text(text = title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 text = when {
+                    remote.waitingForApp -> stringResource(R.string.cast_open_app_on, remote.tvName)
                     remote.connecting -> stringResource(R.string.tab_remote_connecting, remote.tvName)
                     remote.reconnecting -> stringResource(R.string.tab_remote_reconnecting, remote.tvName)
                     remote.ready -> stringResource(R.string.tab_remote_casting_to, remote.tvName)
@@ -460,6 +461,7 @@ private fun RemoteStatus(state: TabUiState, remote: TabRemoteUiState, actions: T
         ) {
             Text(
                 text = when {
+                    remote.waitingForApp -> stringResource(R.string.cast_open_app_on, remote.tvName)
                     remote.connecting -> stringResource(R.string.tab_remote_connecting, remote.tvName)
                     remote.reconnecting -> stringResource(R.string.tab_remote_reconnecting, remote.tvName)
                     problem != null -> stringResource(problem.stringRes())
@@ -555,7 +557,7 @@ private fun ViewControls(state: TabUiState, remote: TabRemoteUiState, actions: T
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Stepper(
             label = stringResource(R.string.tab_remote_transpose_label),
-            value = (tv?.takeIf { it.tabId != null }?.transpose ?: state.transpose).toString(),
+            value = state.castTranspose.toString(),
             lessIcon = Icons.Default.Remove,
             lessDescription = stringResource(R.string.tab_remote_transpose_down),
             moreIcon = Icons.Default.Add,

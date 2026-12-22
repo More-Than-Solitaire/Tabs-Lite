@@ -1,8 +1,14 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.testing.TestHomeScreen
+import com.gbros.tabslite.ui.common.Message
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -125,5 +131,51 @@ class FavoritesTest {
         settle()
         assertEquals(false, tabScreen.state.shown().isFavorite)
         assertEquals(emptyList<String>(), newHome().state.shown().favorites.songs.map { it.tab.songName })
+    }
+
+    @Test
+    fun aFavoriteIsRemovedFromTheList() = app.scenario {
+        for (name in listOf("Creep", "Wonderwall")) {
+            newTabScreen(backend.addTab(songName = name, artistName = "Artist").tabId).tapFavorite()
+            settle()
+        }
+        val home = newHome()
+        home.state.shown()
+
+        home.removeFavorite("Creep")
+        settle()
+
+        assertEquals(listOf("Wonderwall"), home.state.shown().favorites.songs.map { it.tab.songName })
+    }
+
+    @Test
+    fun refreshingPopularShowsWhatsPopularNow() = app.scenario {
+        backend.addTab(songName = "Creep", artistName = "Radiohead", votes = 5)
+        val home = newHome()
+
+        refresh(home)
+
+        assertEquals(listOf("Creep"), home.state.shown().popular.songs.map { it.tab.songName })
+        assertEquals(null, home.state.shown().userMessage)
+    }
+
+    @Test
+    fun refreshingPopularOfflineSaysSoAndKeepsTheList() = app.scenario {
+        backend.addTab(songName = "Creep", artistName = "Radiohead", votes = 5)
+        val home = newHome()
+        refresh(home)
+        backend.failure = FakeTabsBackend.Failure.Offline
+
+        refresh(home)
+
+        assertEquals(Message.SearchNoInternet, home.state.shown().userMessage?.message)
+        assertEquals(listOf("Creep"), home.state.shown().popular.songs.map { it.tab.songName })
+    }
+
+    /** Pulls Popular down and waits for it to finish */
+    private fun TestApp.refresh(home: TestHomeScreen) {
+        val refreshing = TestScope(dispatcher).launch { home.refreshPopular() }
+        settle()
+        assertTrue(refreshing.isCompleted)
     }
 }

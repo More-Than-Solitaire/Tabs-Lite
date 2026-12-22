@@ -1,6 +1,8 @@
 package com.gbros.tabslite.data
 
 import com.gbros.tabslite.data.firebase.NoUiHost
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,6 +23,13 @@ class BridgedProPurchasesTest {
         override fun purchase(appAccountToken: String): Boolean {
             accountToken = appAccountToken
             return true
+        }
+
+        /** How many times the store was asked for earlier purchases */
+        var restores = 0
+
+        override fun restore() {
+            restores++
         }
     }
     /** The [BridgedProPurchases] under test, over [store] */
@@ -49,6 +58,22 @@ class BridgedProPurchasesTest {
 
         assertFalse(purchases.purchaseFailed.value)
         assertEquals("abababab-abab-8bab-abab-abababababab", store.accountToken)
+    }
+
+    @Test
+    fun restoringWaitsForTheStoresAnswer() = runTest {
+        purchases.start()
+        val first = async { purchases.restore() }
+        val second = async { purchases.restore() }
+        testScheduler.runCurrent()
+        assertEquals(1, store.restores)
+
+        store.listener!!.onPurchase("jws")
+        store.listener!!.onRestoreFinished(StoreRestoreResult.Done)
+
+        assertEquals(StoreRestoreResult.Done, first.await())
+        assertEquals(StoreRestoreResult.Done, second.await())
+        assertEquals("jws", purchases.purchase.value?.purchaseToken)
     }
 
     @Test

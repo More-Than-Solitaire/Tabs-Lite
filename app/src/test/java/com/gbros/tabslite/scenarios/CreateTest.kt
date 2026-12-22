@@ -3,7 +3,9 @@ package com.gbros.tabslite.scenarios
 import androidx.lifecycle.SavedStateHandle
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.tab.TabContent
+import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.create.ArtistMatch
 import com.gbros.tabslite.ui.create.CreateTabMode
 import com.gbros.tabslite.ui.create.FretPadKey
@@ -348,6 +350,55 @@ class CreateTest {
         val content = newTabScreen(screen.state.shown().createdTabId!!).state.shown().tab?.content.orEmpty()
         val staff = TabContent(content).contentBlocks.single { it.monospace }.content.text.lines()
         assertEquals(listOf("E|12-", "B|--0", "G|---", "D|---", "A|---", "D|---"), staff.map { it.take(5) })
+    }
+
+    @Test
+    fun aSecondStaffGoesBelowTheFirst() = app.scenario {
+        val screen = newCreateTab()
+        screen.tuningUpdated(TabTuning.Standard)
+        screen.insertTablature()
+        screen.closeFretPad()
+        screen.insertTablature()
+        screen.fretPadKey(FretPadKey.Digit(3))
+
+        val lines = screen.state.shown().editor.content.lines.map { it.line.text.take(3) }.dropWhile { it.isEmpty() }
+        assertEquals(listOf("e|-", "B|-", "G|-", "D|-", "A|-", "E|-", "", "e|3", "B|-", "G|-", "D|-", "A|-", "E|-"), lines.take(13))
+    }
+
+    @Test
+    fun switchingToMarkupClosesTheFretPad() = app.scenario {
+        val screen = newCreateTab()
+        screen.tuningUpdated(TabTuning.Standard)
+        screen.insertTablature()
+        assertTrue(screen.state.shown().editor.fretPadOpen)
+
+        screen.editorModeUpdated(EditorMode.Markup)
+        assertFalse(screen.state.shown().editor.fretPadOpen)
+    }
+
+    @Test
+    fun aDeletedStaffCanBePutBack() = app.scenario {
+        val screen = newCreateTab()
+        screen.typeContent("Intro\n[tab]e|--0--|\nB|--1--|[/tab]\nOutro")
+        screen.editorModeUpdated(EditorMode.Markup)
+        screen.editorModeUpdated(EditorMode.Visual)
+        val before = screen.state.shown().content
+
+        screen.deleteStaff(1)
+        val deleted = screen.state.shown()
+        assertFalse(deleted.content.contains("|"))
+        assertEquals(Message.TablatureDeleted, deleted.userMessage?.message)
+        screen.onUserMessageAction(deleted.userMessage?.action!!)
+        assertEquals(before, screen.state.shown().content)
+
+        // what was written since is kept, as markup too
+        screen.deleteStaff(1)
+        screen.editorModeUpdated(EditorMode.Markup)
+        screen.typeContent(screen.state.shown().content + "\nThe end")
+        screen.onUserMessageAction(UserMessage.Action.UndoDelete)
+        val restored = screen.state.shown().content
+        assertTrue(restored, restored.contains("[tab]e|--0--|\nB|--1--|[/tab]"))
+        assertTrue(restored, restored.endsWith("The end"))
     }
 
     @Test

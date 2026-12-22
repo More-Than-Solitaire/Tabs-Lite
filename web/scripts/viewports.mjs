@@ -8,7 +8,10 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 
 const VIEWPORTS = [
-  { name: 'phone', width: 390, height: 844 },
+  { name: 'phone', width: 390, height: 844, mobile: true },
+  { name: 'phone-small', width: 320, height: 640, mobile: true },
+  // a phone on its side, which only a touch screen counts as (tabLayout.ts)
+  { name: 'phone-landscape', width: 844, height: 390, mobile: true },
   { name: 'tablet-portrait', width: 820, height: 1180 },
   { name: 'tablet-landscape', width: 1180, height: 820 },
   // a TV's browser only opens the cast page
@@ -54,6 +57,7 @@ try {
     const context = await browser.newContext({
       viewport: { width: viewport.width, height: viewport.height },
       serviceWorkers: 'block',
+      isMobile: viewport.mobile ?? false,
       hasTouch: viewport.name !== 'tablet-landscape' && viewport.name !== 'tv',
     });
     await context.route(BLOCKED, (route) => route.abort());

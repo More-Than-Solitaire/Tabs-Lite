@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.Animatable
@@ -122,6 +123,8 @@ fun AutoscrollFloatingActionButton(
     onModeChange: (AutoscrollMode) -> Unit = {},
     runningOpacity: Float = 0.5f,
     revealed: Boolean = false,
+    /** Whether its end is the screen's, where it keeps clear of the navigation bar and cutouts, rather than a panel's */
+    atScreenEnd: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val buttonIsTouched by interactionSource.collectIsPressedAsState()
@@ -159,7 +162,7 @@ fun AutoscrollFloatingActionButton(
                         WindowInsets.navigationBars.asPaddingValues().calculateStartPadding(layoutDirection) + 16.dp,
                         WindowInsets.safeContent.asPaddingValues().calculateStartPadding(layoutDirection)
                     ),
-                    end = max(
+                    end = if (!atScreenEnd) 16.dp else max(
                         WindowInsets.navigationBars.asPaddingValues().calculateEndPadding(layoutDirection) + 16.dp,
                         WindowInsets.safeContent.asPaddingValues().calculateEndPadding(layoutDirection)
                     ),
@@ -172,6 +175,7 @@ fun AutoscrollFloatingActionButton(
             if (!paused && mode == AutoscrollMode.Timed) {
                 // Laid out left to right whatever the language, or right to left the rotation would put fast at the bottom
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    val speedDescription = stringResource(R.string.autoscroll_speed)
                     Slider(
                         value = sliderValue,
                         valueRange = 0f..1f,
@@ -206,7 +210,7 @@ fun AutoscrollFloatingActionButton(
                             }
                             .width(if (LocalConfiguration.current.smallestScreenWidthDp >= TabPageLayout.LARGE_SCREEN_MIN_WIDTH_DP) TABLET_SLIDER_LENGTH else SLIDER_LENGTH)
                             .height(54.dp)
-
+                            .semantics { contentDescription = speedDescription }
                     )
                 }
             }

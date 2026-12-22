@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.cast.CastCommand
@@ -967,5 +968,127 @@ class CastToTvTest {
         settle()
         assertEquals("tv-1", castTransport.connectedTo)
         assertEquals(CastUiState.Connected("Living room TV"), picker.state.shown().cast)
+    }
+
+    @Test
+    fun transposingInThePhonesHeaderTransposesTheTvToo() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = tabId, transpose = 0))
+        castTransport.sent.clear()
+
+        tab.transposeDown()
+        settle()
+        assertEquals(listOf<CastCommand>(CastCommand.Transpose(-1)), castTransport.commands)
+        assertEquals(-1, tab.state.shown().transpose)
+
+        // a TV that counts from 0 to 11 says it has it, and the next step is still from -1
+        tvSays(CastTvMessage.State(tabId = tabId, transpose = 11))
+        assertEquals(-1, tab.state.shown().castTranspose)
+        tab.transposeDown()
+        settle()
+        assertEquals(CastCommand.Transpose(-2), castTransport.commands.last())
+
+        tvSays(CastTvMessage.State(tabId = tabId, transpose = 10))
+        tab.resetTranspose()
+        settle()
+        assertEquals(CastCommand.Transpose(0), castTransport.commands.last())
+        assertEquals(0, tab.state.shown().transpose)
+    }
+
+    @Test
+    fun simplifyingOnThePhoneSimplifiesOnTheTvToo() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G7}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = tabId))
+        castTransport.sent.clear()
+        fun lastSimplify() = castTransport.commands.filterIsInstance<CastCommand.Simplify>().last()
+
+        tab.openSimplify()
+        settle()
+        assertEquals(CastCommand.Simplify(true, 1), lastSimplify())
+
+        tab.setSimplifyLevel(0)
+        settle()
+        assertEquals(CastCommand.Simplify(true, 0), lastSimplify())
+
+        tab.setCustomizeSimplify(true)
+        tab.keepChordQuality(ChordQuality.DOM7, keep = true)
+        settle()
+        assertTrue(lastSimplify().enabled)
+        assertNotNull(lastSimplify().customization)
+
+        tab.setSimplifyLevel(ChordProfile.ORIGINAL_LEVEL)
+        settle()
+        assertFalse(lastSimplify().enabled)
+    }
+
+    @Test
+    fun aTabTheTvDoesntShowIsOnlyChangedOnThePhone() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = "picked-on-tv", transpose = 4))
+        castTransport.sent.clear()
+
+        tab.transposeUp()
+        tab.setSimplifyLevel(0)
+        settle()
+
+        assertEquals(emptyList<CastCommand>(), castTransport.commands)
+        assertEquals(1, tab.state.shown().transpose)
+    }
+
+    @Test
+    fun aTvWhoseAppIsClosedShowsTheTabOnceTheAppIsOpened() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        castTransport.foundDevices.value = listOf(CLOSED_APPLE_TV)
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        val picker = CastPickerViewModel(cast)
+        picker.opened()
+        picker.connect(picker.state.shown().devices.single())
+        settle()
+        picker.closed()
+
+        assertEquals(CastUiState.Connecting("Living room TV", waitingForApp = true), picker.state.shown().cast)
+        assertTrue(tab.state.shown().cast.remote?.waitingForApp == true)
+        assertTrue(castTransport.sent.isEmpty())
+
+        castTransport.tvAppOpens()
+        settle()
+        assertFalse(tab.state.shown().cast.remote?.waitingForApp == true)
+        assertEquals(tabId, castTransport.commands.filterIsInstance<CastCommand.OpenTab>().first().tabId)
+    }
+
+    @Test
+    fun waitingForAClosedTvAppCanBeCancelledAndTheTvForgotten() = app.scenario {
+        castTransport.foundDevices.value = listOf(CLOSED_APPLE_TV)
+        signInWithPro("pro-user")
+        val bar = CastBarViewModel(cast)
+        val picker = CastPickerViewModel(cast)
+        picker.opened()
+        picker.connect(CLOSED_APPLE_TV)
+        settle()
+        assertTrue(bar.state.shown().waitingForApp)
+
+        picker.stop()
+        settle()
+        assertEquals(CastUiState.Idle, picker.state.shown().cast)
+        assertFalse(bar.state.shown().visible)
+
+        picker.forget(CLOSED_APPLE_TV)
+        settle()
+        assertTrue(picker.state.shown().devices.isEmpty())
+    }
+
+    private companion object {
+        /** An Apple TV that was cast to before, on which the app is closed */
+        val CLOSED_APPLE_TV = CastDevice("apple-tv", "Living room TV", CastDeviceKind.APPLE_TV, saved = true, needsOpening = true)
     }
 }

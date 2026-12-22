@@ -1,6 +1,7 @@
 package com.gbros.tabslite.testing
 
 import com.gbros.tabslite.data.ProPurchases
+import com.gbros.tabslite.data.StoreRestoreResult
 import com.gbros.tabslite.data.UiHost
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,7 +53,18 @@ class FakePlayStore : ProPurchases {
         _purchase.value = ProPurchases.Purchase(purchaseToken, store)
     }
 
+    /** A purchase [restore] finds, or null if the store has none */
+    var earlierPurchase: ProPurchases.Purchase? = null
+
+    /** How [restore] goes */
+    var restoreResult = StoreRestoreResult.Done
+
     override fun start() {}
+
+    override suspend fun restore(): StoreRestoreResult {
+        if (restoreResult == StoreRestoreResult.Done) earlierPurchase?.let { _purchase.value = it }
+        return restoreResult
+    }
 
     override fun launchPurchase(host: UiHost, obfuscatedAccountId: String): Boolean {
         if (_product.value == null) return false

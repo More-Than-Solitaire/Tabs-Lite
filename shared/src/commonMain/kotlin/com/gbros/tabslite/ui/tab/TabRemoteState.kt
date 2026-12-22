@@ -26,6 +26,12 @@ fun TabUiState.toCastState(progress: Float, position: Float? = null): CastTvMess
  */
 fun LoadingState.phoneMayHaveTab(): Boolean = this is LoadingState.Error && message != Message.TabUnavailableForLegalReasons
 
+/** Whether transposing by [a] and by [b] half steps gives the same key, as 11 and -1 do */
+internal fun sameKey(a: Int, b: Int): Boolean = (a - b).mod(12) == 0
+
+/** The half steps a TV says it's transposed by ([onTv], from 0 to 11 on some TVs) as this phone says them ([here], null for another tab) if they're the same key */
+internal fun tvTranspose(onTv: Int, here: Int?): Int = if (here != null && sameKey(onTv, here)) here else onTv
+
 /** From 0 at the top to 1 when the last item is visible */
 fun scrollProgress(firstVisibleIndex: Int, lastVisibleIndex: Int, totalItems: Int): Float {
     if (totalItems <= 1) return 0f

@@ -10,8 +10,6 @@
     <string name="app_action_search" translation_description="The placeholder text for the search bar">Cerca su TabsLite</string>
     <string name="app_action_description_search" translation_description="The accessibility text for the Search action">Cerca</string>
     <string name="app_action_description_create_playlist" translation_description="Accessibility text for Create Playlist button">Nuova playlist</string>
-    <string name="app_icon_description_half_star" translation_description="Accessibility text for a half star icon">Mezza stella</string>
-    <string name="app_icon_description_filled_star" translation_description="Accessibility text for a full star icon">Stella piena</string>
     <string name="title_favorites_playlist" translation_description="The title of the Favorites playlist/home tab">Preferiti</string>
     <string name="title_popular_playlist" translation_description="The title of the Popular playlist/home tab">Popolari</string>
     <string name="title_playlists_page" translation_description="The title of the Playlists home tab">Playlist</string>

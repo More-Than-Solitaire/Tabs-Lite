@@ -90,7 +90,7 @@ struct CastPickerSheet: View {
                     viewModel.connect(deviceId: device.id)
                 } label: {
                     HStack {
-                        Label(device.name, systemImage: "tv").lineLimit(1)
+                        ActionRowLabel(device.name, systemImage: "tv").lineLimit(1)
                         Spacer()
                         if connectingTo == device.name { ProgressView() }
                     }
