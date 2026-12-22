@@ -203,7 +203,8 @@ class TabRepository(
     /** [stars] is 1-5; it replaces the user's earlier rating of the tab. See [TabsBackend.rateTab] for [canAskForReview]. */
     suspend fun rateTab(tab: Tab, stars: Int, canAskForReview: Boolean = false): RatingResult {
         val result = backend.rateTab(tab.tabId, stars, canAskForReview)
-        dataAccess.upsert(tab.copy(rating = result.rating, votes = result.votes))
+        // the stored tab may have changed since the screen loaded [tab]
+        changeStored(tab.tabId) { it.copy(rating = result.rating, votes = result.votes) }
         return result
     }
 

@@ -11,7 +11,6 @@ import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
-import com.gbros.tabslite.data.servertypes.TabRequestTypeFields
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
@@ -62,13 +61,7 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
             }
         }
         if (documents.isEmpty()) throw NotFoundException("Tabs (${tabIds.joinToString()}) not found in database")
-        try {
-            return documents.map { fields -> TabRequestTypeFields.tab(fields).toTab() }
-        } catch (ex: CancellationException) {
-            throw ex
-        } catch (ex: Exception) {
-            throw TabFetchException("Error parsing tabs from tabslite.com", ex)
-        }
+        return FetchedDocuments.tabs(documents.map { fields -> FirestoreDocument(fields["id"] as? String ?: "?", fields) }, "from tabslite.com", TAG)
     }
 
     override suspend fun fetchTabsBySongId(songId: String): List<Tab> =

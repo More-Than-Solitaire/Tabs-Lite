@@ -131,6 +131,9 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
      */
     var entitlementListenFails = false
 
+    /** Whether a listen that fails first gives an entitlement from the device's cache (that there's none) */
+    var entitlementCached = false
+
     /** How many times an entitlement has been listened to */
     var entitlementListens = 0
         private set
@@ -138,6 +141,7 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
     override fun observe(uid: String): Flow<EntitlementSource.Update> = flow {
         entitlementListens++
         if (entitlementListenFails) {
+            if (entitlementCached) emit(EntitlementSource.Update.Loaded(null))
             emit(EntitlementSource.Update.Failed)
             awaitCancellation()
         }
