@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data
 
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
@@ -318,9 +319,9 @@ class AccountRepository(
         if (entitlementListenFailed.value) entitlementRestarts.update { it + 1 }
     }
 
-    /** Returns null on success or if the user cancelled, otherwise an error message */
-    suspend fun signInWithGoogle(host: UiHost): String? {
-        if (!googleSignIn.isAvailable) return "Google sign-in isn't set up in this build"
+    /** Returns null on success or if the user cancelled, otherwise what went wrong */
+    suspend fun signInWithGoogle(host: UiHost): AccountError? {
+        if (!googleSignIn.isAvailable) return AccountError(Message.GoogleSignInUnavailable)
 
         return try {
             when (val result = googleSignIn.requestIdToken(host)) {
@@ -332,7 +333,7 @@ class AccountRepository(
                 is GoogleSignIn.Result.UnexpectedCredential -> {
                     ErrorReports.problem(TAG, "Unexpected credential type ${result.type}", "account.sign_in.google.credential_type")
                     UsageMetrics.signInFinished("google", UsageMetrics.Outcome.ERROR)
-                    "Unexpected credential type"
+                    AccountError(Message.GoogleSignInFailed)
                 }
                 GoogleSignIn.Result.Cancelled -> {
                     UsageMetrics.signInFinished("google", UsageMetrics.Outcome.CANCELLED)
@@ -340,7 +341,7 @@ class AccountRepository(
                 }
                 GoogleSignIn.Result.NoAccount -> {
                     UsageMetrics.signInFinished("google", UsageMetrics.Outcome.UNAVAILABLE)
-                    "No Google account found on this device. Add one in system settings, or sign in with an email link."
+                    AccountError(Message.GoogleSignInNoAccount)
                 }
             }
         } catch (ex: CancellationException) {
@@ -348,12 +349,12 @@ class AccountRepository(
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Google sign-in failed", ex, "account.sign_in.google")
             UsageMetrics.signInFinished("google", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
-            ex.message ?: ex.toString()
+            AccountError(ex)
         }
     }
 
-    /** Returns null on success, otherwise an error message */
-    suspend fun signInWithApple(idToken: String, rawNonce: String): String? {
+    /** Returns null on success, otherwise what went wrong */
+    suspend fun signInWithApple(idToken: String, rawNonce: String): AccountError? {
         return try {
             auth.signInWithAppleIdToken(idToken, rawNonce)
             UsageMetrics.signInFinished("apple", UsageMetrics.Outcome.SUCCESS)
@@ -363,12 +364,12 @@ class AccountRepository(
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Apple sign-in failed", ex, "account.sign_in.apple")
             UsageMetrics.signInFinished("apple", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
-            ex.message ?: ex.toString()
+            AccountError(ex)
         }
     }
 
-    /** Returns null on success, otherwise an error message */
-    suspend fun sendEmailSignInLink(email: String): String? {
+    /** Returns null on success, otherwise what went wrong */
+    suspend fun sendEmailSignInLink(email: String): AccountError? {
         return try {
             auth.sendSignInLinkToEmail(email.trim(), EMAIL_LINK_CONTINUE_URL)
             // remember the address so the link can complete sign-in when it opens the app
@@ -378,7 +379,7 @@ class AccountRepository(
             throw ex
         } catch (ex: Exception) {
             AppLog.w(TAG, "Couldn't send the sign-in email", ex)
-            ex.message ?: ex.toString()
+            AccountError(ex)
         }
     }
 
@@ -392,8 +393,8 @@ class AccountRepository(
 
         /** The link waits in [pendingEmailLink] until the user enters their address */
         data object NeedsEmail : EmailLinkResult()
-        /** Sign-in failed; [message] says why */
-        data class Failed(val message: String) : EmailLinkResult()
+        /** Sign-in failed because of [error] */
+        data class Failed(val error: AccountError) : EmailLinkResult()
     }
 
     /** Backs [pendingEmailLink] */
@@ -430,7 +431,7 @@ class AccountRepository(
         val email = dataAccess.getPreferenceValue(Preference.PENDING_SIGN_IN_EMAIL)
         if (email.isNullOrBlank()) return askForAddress(link)
         val failure = signInWithEmailLink(email, link) ?: return EmailLinkResult.SignedIn
-        if (!failure.mayBeWrongAddress) return EmailLinkResult.Failed(failure.message)
+        if (!failure.mayBeWrongAddress) return EmailLinkResult.Failed(failure.error)
         forgetEmailedAddress()
         return askForAddress(link)
     }
@@ -439,7 +440,7 @@ class AccountRepository(
     private fun askForAddress(link: String): EmailLinkResult {
         // the account screen only asks for an address while signed out
         if (auth.currentUser.value != null) {
-            return EmailLinkResult.Failed("you're already signed in")
+            return EmailLinkResult.Failed(AccountError(Message.AlreadySignedIn))
         }
         _pendingEmailLink.value = link
         _emailLinkNeedsAccountScreen.value = true
@@ -453,14 +454,14 @@ class AccountRepository(
         }
     }
 
-    /** Returns null on success, otherwise an error message */
-    suspend fun completeEmailSignInWithAddress(email: String): String? {
-        val link = _pendingEmailLink.value ?: return "This sign-in link has already been used"
-        return signInWithEmailLink(email.trim(), link)?.message
+    /** Returns null on success, otherwise what went wrong */
+    suspend fun completeEmailSignInWithAddress(email: String): AccountError? {
+        val link = _pendingEmailLink.value ?: return AccountError(Message.SignInLinkUsed)
+        return signInWithEmailLink(email.trim(), link)?.error
     }
 
     /** @property mayBeWrongAddress Whether the link might work with another address */
-    private class EmailLinkFailure(val message: String, val mayBeWrongAddress: Boolean)
+    private class EmailLinkFailure(val error: AccountError, val mayBeWrongAddress: Boolean)
 
     /** Signs in with [link] as [email]; returns null on success, otherwise why it failed */
     private suspend fun signInWithEmailLink(email: String, link: String): EmailLinkFailure? {
@@ -477,7 +478,7 @@ class AccountRepository(
             AppLog.w(TAG, "Email link sign-in failed", ex)
             val offline = ErrorReports.isExpected(ex)
             UsageMetrics.signInFinished("email_link", if (offline) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
-            EmailLinkFailure(ex.message ?: ex.toString(), mayBeWrongAddress = !offline && ex !is AccountAuth.LinkUnusableException)
+            EmailLinkFailure(AccountError(ex), mayBeWrongAddress = !offline && ex !is AccountAuth.LinkUnusableException)
         }
     }
 
@@ -584,9 +585,9 @@ class AccountRepository(
 
     /**
      * Finishes even if the caller stops waiting, so the app never stays signed in to a deleted
-     * account. Returns null on success, otherwise an error message.
+     * account. Returns null on success, otherwise what went wrong.
      */
-    suspend fun deleteAccount(): String? = scope.async {
+    suspend fun deleteAccount(): AccountError? = scope.async {
         try {
             _deletingUid.value = signedInUid.value
             try {
@@ -601,7 +602,7 @@ class AccountRepository(
             throw ex
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Couldn't delete the account", ex, "account.delete")
-            ex.message ?: ex.toString()
+            AccountError(ex)
         }
     }.await()
 

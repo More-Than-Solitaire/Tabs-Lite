@@ -41,7 +41,7 @@ struct SignInNotice: Equatable, Identifiable {
         switch onEnum(of: result) {
         case .signedIn: self.init(text: L.s("account_email_sign_in_succeeded"), isError: false)
         case .needsEmail: return nil
-        case .failed(let failed): self.init(failure: failed.message)
+        case .failed(let failed): self.init(failure: failed.error.details ?? L.s(failed.error.message.key))
         }
     }
 

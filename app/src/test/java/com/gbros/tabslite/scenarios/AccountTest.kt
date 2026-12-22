@@ -1,5 +1,7 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.data.AccountError
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.StoreRestoreResult
@@ -32,7 +34,7 @@ class AccountTest {
         assertFalse(state.isBusy)
         assertFalse(state.needsEmailToFinishSignIn)
         assertFalse(state.hasUnlinkedPurchase)
-        assertNull(state.errorMessage)
+        assertNull(state.error)
         assertEquals(AccountRepository.LinkState.Idle, state.linkState)
     }
 
@@ -47,7 +49,7 @@ class AccountTest {
         assertTrue(state.isSignedIn)
         assertEquals("player@example.com", state.signedInEmail)
         assertFalse(state.isPlus)
-        assertNull(state.errorMessage)
+        assertNull(state.error)
     }
 
     @Test
@@ -59,7 +61,7 @@ class AccountTest {
 
         val state = screen.state.shown()
         assertFalse(state.isSignedIn)
-        assertNull(state.errorMessage)
+        assertNull(state.error)
     }
 
     @Test
@@ -71,7 +73,7 @@ class AccountTest {
 
         val state = screen.state.shown()
         assertFalse(state.isSignedIn)
-        assertTrue(state.errorMessage!!.startsWith("No Google account found"))
+        assertEquals(AccountError(Message.GoogleSignInNoAccount), state.error)
     }
 
     @Test
@@ -386,6 +388,6 @@ class AccountTest {
 
         val state = screen.state.shown()
         assertFalse(state.nothingToRestore)
-        assertNull(state.errorMessage)
+        assertNull(state.error)
     }
 }

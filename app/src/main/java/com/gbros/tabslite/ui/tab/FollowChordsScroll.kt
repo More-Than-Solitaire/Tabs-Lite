@@ -155,8 +155,7 @@ fun FollowChordsScroll(
                     // let a fling finish, then give the player a moment
                     snapshotFlow { scrollState.isScrollInProgress }.first { !it }
                     delay(MANUAL_SCROLL_SETTLE_MS)
-                    // follow from the line they left on the reading line, even with the chord being played still in view,
-                    // or the tab scrolls back to where they were (ANDROID-7G); a nudge that didn't change the line changes nothing
+                    // even with the chord being played still in view, or the tab scrolls back to where they were (ANDROID-7G);
                     // simplifying the chords meanwhile can leave fewer of them, so neither index may be there any more
                     val start = readingChordAtStart?.let { currentSequence.events.getOrNull(it)?.line }
                     chordAtReadingLine()?.let { index ->
