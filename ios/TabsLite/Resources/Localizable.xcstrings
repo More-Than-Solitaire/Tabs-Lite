@@ -4347,6 +4347,18 @@
         }
       }
     },
+    "ios_tv_manage_subscription": {
+      "comment": "Apple TV: on the account page of a subscriber to Tabs Lite Pro through the App Store. Use the names of the Apple TV's own settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To change or cancel your subscription, open Settings on this Apple TV, then Users and Accounts, your name and Subscriptions."
+          }
+        }
+      }
+    },
     "ios_tv_playlist_empty": {
       "comment": "Apple TV: on the page of a playlist with no songs",
       "extractionState": "manual",

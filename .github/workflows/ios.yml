@@ -445,6 +445,17 @@ jobs:
             > build.log 2>&1 || { grep -E "error:| e: " build.log | sort -u; tail -n 40 build.log; exit 1; }
           grep -E "warning: .*/ios/(TabsLite|TabsLiteTV|SharedStubs)/" build.log | sort -u || true
 
+      - name: Build the edition without Pro
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project TabsLite.xcodeproj -scheme "TabsLiteTV Free" \
+            -destination "generic/platform=tvOS Simulator" ARCHS=arm64 \
+            -derivedDataPath build \
+            TABSLITE_FIREBASE_USE_PLIST=NO SENTRY_DSN= \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            > build-free.log 2>&1 || { grep -E "error:| e: " build-free.log | sort -u; tail -n 40 build-free.log; exit 1; }
+
       - name: Stop Gradle
         working-directory: .
         run: ./gradlew --stop
@@ -502,6 +513,7 @@ jobs:
           name: tvos-logs
           path: |
             ios/build.log
+            ios/build-free.log
             ios/build/TestResults-TV.xcresult
             shared/build/reports/tests
           retention-days: 7

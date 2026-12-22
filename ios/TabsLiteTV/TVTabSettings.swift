@@ -90,8 +90,45 @@ struct TVTabSettings: View {
             name: { L.s("simplify_level_\($0)") },
             onSelect: { viewModel.onSimplifyLevelChange(level: $0) }
         )
-        TVChordSettings(viewModel: viewModel, from: .menu)
+        if simplify.showCustomize { customize(simplify) }
+        TVChordSettings(viewModel: viewModel, from: .menu, onGetPro: getPro)
         Divider()
+    }
+
+    /// Which kinds of chord simplifying keeps, a Pro feature: without Pro, a button to get it
+    @ViewBuilder private func customize(_ simplify: SimplifyChordsUiState) -> some View {
+        if simplify.isPlus {
+            Toggle(L.s("simplify_customize"), isOn: Binding(get: { simplify.customize }, set: { viewModel.onSimplifyCustomizeToggled(customize: $0) }))
+            if simplify.customize {
+                // major chords are always kept
+                ForEach(ChordQuality.allCases.filter { $0 != .major }, id: \.self) { quality in
+                    Toggle(simplify.notation.display("C" + quality.suffix), isOn: Binding(
+                        get: { simplify.customization.keeps(quality, level: simplify.level) },
+                        set: { viewModel.onSimplifyQualityToggled(quality: quality, keep: $0) }
+                    ))
+                }
+                Toggle(isOn: Binding(get: { simplify.customization.keepBass ?? (simplify.level >= 3) }, set: { viewModel.onSimplifyKeepBassToggled(keep: $0) })) {
+                    Text(L.styled("simplify_keep_bass"))
+                }
+                Toggle(L.s("simplify_keep_repeats"), isOn: Binding(
+                    get: { simplify.customization.keepsRepeats(level: simplify.level) },
+                    set: { viewModel.onSimplifyKeepRepeatsToggled(keep: $0) }
+                ))
+            }
+        } else {
+            Button(action: getPro) {
+                HStack {
+                    Text(L.s("simplify_customize"))
+                    Spacer()
+                    Label(L.s("plus_badge"), systemImage: "lock.fill").foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func getPro() {
+        dismiss()
+        onOpen(.account)
     }
 
     /// The user's stars, or a button to sign in, which rating needs
@@ -147,22 +184,24 @@ struct TVTabSettings: View {
     }
 }
 
-/// The instrument, tuning, flats and names of the chords. An edition without Pro has no Pro instruments or tunings here.
+/// The instrument, tuning, flats and names of the chords. Picking a Pro instrument or tuning without Pro calls `onGetPro`;
+/// an edition without Pro has none here.
 struct TVChordSettings: View {
     let viewModel: any TabViewModeling
     let from: UseFlatsToggleLocation
+    let onGetPro: () -> Void
 
     private var chords: TabChordsUiState { viewModel.state.chords }
 
     var body: some View {
         TVOptionMenu(
-            label: L.s("ios_tuner_instrument"), options: chords.instrumentOptions, selected: chords.instrument, name: \.label,
-            onSelect: { viewModel.onInstrumentSelected(instrument: $0) }
+            label: L.s("ios_tuner_instrument"), options: chords.instrumentOptions, selected: chords.instrument, name: { proLabel($0.label, isPro: $0.isPlus) },
+            onSelect: { if $0.isPlus && !chords.isPlus { onGetPro() } else { viewModel.onInstrumentSelected(instrument: $0) } }
         )
         if let tuning = chords.tuning, chords.tuningOptions.count > 1 {
             TVOptionMenu(
-                label: L.s("ios_tv_tuning"), options: chords.tuningOptions, selected: tuning, name: \.label,
-                onSelect: { viewModel.onTuningSelected(tuning: $0) }
+                label: L.s("ios_tv_tuning"), options: chords.tuningOptions, selected: tuning, name: { proLabel($0.label, isPro: $0.isPlus) },
+                onSelect: { if $0.isAvailable(isPlus: chords.isPlus) { viewModel.onTuningSelected(tuning: $0) } else { onGetPro() } }
             )
         }
         TVOptionMenu(
@@ -171,11 +210,15 @@ struct TVChordSettings: View {
         )
         Toggle(L.s("tab_use_flats"), isOn: Binding(get: { chords.useFlats }, set: { viewModel.onUseFlatsToggled(useFlats: $0, from: from) }))
     }
+
+    /// Says that a choice needs Pro, until the user has it
+    private func proLabel(_ label: String, isPro: Bool) -> String { isPro && !chords.isPlus ? label + " · " + L.s("plus_badge") : label }
 }
 
 /// Every shape of a chord, with the instrument and tuning they're for
 struct TVChordDetails: View {
     let viewModel: any TabViewModeling
+    let onGetPro: () -> Void
 
     private var chords: TabChordsUiState { viewModel.state.chords }
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 40, alignment: .top), count: 4)
@@ -187,7 +230,7 @@ struct TVChordDetails: View {
                     VStack(alignment: .leading, spacing: 40) {
                         Text(chords.chordNotation.display(details.simplerChord ?? details.chord)).font(.title2)
                         HStack(alignment: .top, spacing: 60) {
-                            VStack(alignment: .leading, spacing: 20) { TVChordSettings(viewModel: viewModel, from: .chordSheet) }
+                            VStack(alignment: .leading, spacing: 20) { TVChordSettings(viewModel: viewModel, from: .chordSheet, onGetPro: onGetPro) }
                                 .frame(width: 600)
                                 .focusSection()
                             shapes(details)
