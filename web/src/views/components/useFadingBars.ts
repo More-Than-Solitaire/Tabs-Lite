@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 /** How long the bars stay after a tap or the last use of them, in ms */
 const SHOWN_MS = 3_000;
@@ -8,18 +8,12 @@ export interface FadingBars {
   hidden: boolean;
   /** Shows them, or keeps them there for longer */
   reveal: () => void;
-  /** Shows or hides them, for a tap on the tab */
-  toggle: () => void;
 }
 
-/** Hides the phone's bars while `fade` (it's autoscrolling), except for a moment after they're asked for or while the keyboard is in them. */
+/** Hides the phone's bars while `fade` (it's autoscrolling), except for a moment at the start and after they're used, or while the keyboard is in them. */
 export function useFadingBars(fade: boolean): FadingBars {
   const [revealed, setRevealed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const hide = () => {
-    clearTimeout(timer.current);
-    setRevealed(false);
-  };
   const reveal = () => {
     if (!fade) return;
     setRevealed(true);
@@ -29,7 +23,13 @@ export function useFadingBars(fade: boolean): FadingBars {
       else setRevealed(false);
     }, SHOWN_MS);
   };
-  useEffect(() => hide, [fade]);
-  const hidden = fade && !revealed;
-  return { hidden, reveal, toggle: hidden ? reveal : hide };
+  // a layout effect, so they don't start to fade first
+  useLayoutEffect(() => {
+    reveal(); // the scroll speed is in them
+    return () => {
+      clearTimeout(timer.current);
+      setRevealed(false);
+    };
+  }, [fade]);
+  return { hidden: fade && !revealed, reveal };
 }

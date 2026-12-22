@@ -182,7 +182,7 @@ function Header({ path }: { path: string }) {
         <img src="/icon.png" alt="" width="28" height="28" />
         <span>Tabs Lite</span>
       </a>
-      <nav aria-label="Main">
+      <nav aria-label="Main" data-move="fade">
         {headerLinks(isPlus).map(({ href, label, icon }) => (
           <a key={href} href={href} aria-current={isCurrentLink(href, path) ? 'page' : undefined}>
             <span class="nav-icon">

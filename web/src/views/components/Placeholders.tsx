@@ -37,8 +37,6 @@ export function TextPlaceholder({ width, label }: { width: number; label?: strin
 /** Lengths of names, in characters, repeated down a list so its rows don't all look the same */
 const NAME_WIDTHS = [14, 20, 11, 17, 9, 15];
 const ARTIST_WIDTHS = [10, 7, 13, 9, 12];
-/** How many versions each song in a list of results has, repeated down the list */
-const VERSION_COUNTS = [3, 1, 2, 3, 1];
 
 /** `list[i]`, starting over past its end. */
 const cycle = (list: readonly number[], i: number): number => list[i % list.length];
@@ -62,17 +60,26 @@ export function SongListPlaceholder({ rows = 20, artists = true }: { rows?: numb
   );
 }
 
-/** Stands for `SongResults`, whose songs show at most `versionsShown` versions. */
-export function SongResultsPlaceholder({ rows = 12, versionsShown = 3 }: { rows?: number; versionsShown?: number }) {
+/** Stands for `SongResults`. */
+export function SongResultsPlaceholder({ rows = 12 }: { rows?: number }) {
   return (
     <ol class="song-results" aria-hidden="true">
       {range(rows).map((i) => (
         <li key={i} class="song-result">
-          <h3>
-            <TextPlaceholder width={cycle(NAME_WIDTHS, i)} />
-            <TextPlaceholder width={cycle(ARTIST_WIDTHS, i)} />
-          </h3>
-          <VersionListPlaceholder rows={Math.min(versionsShown, cycle(VERSION_COUNTS, i))} />
+          <div class="result-row">
+            <div class="result-text">
+              <h3>
+                <TextPlaceholder width={cycle(NAME_WIDTHS, i)} />
+              </h3>
+              <p class="song-meta">
+                <TextPlaceholder width={cycle(ARTIST_WIDTHS, i) + 8} />
+              </p>
+            </div>
+            <span class="result-rating">
+              <TextPlaceholder width={4} />
+            </span>
+            <span class="more-versions" />
+          </div>
         </li>
       ))}
     </ol>
@@ -135,7 +142,7 @@ export function HomePlaceholder() {
   return (
     <Loading>
       <div class="placeholder placeholder-hero" aria-hidden="true" />
-      <SongResultsPlaceholder versionsShown={1} />
+      <SongResultsPlaceholder />
     </Loading>
   );
 }

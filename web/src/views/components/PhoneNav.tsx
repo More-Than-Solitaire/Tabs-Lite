@@ -40,7 +40,7 @@ export function PhoneNav({ path, layout }: { path: string; layout: PhoneLayout }
   }, [room]);
   if (!shown) return null;
   return (
-    <nav class={`phone-nav ${layout}`} aria-label="Main">
+    <nav class={`phone-nav ${layout}`} aria-label="Main" data-move="fade">
       {layout === 'rail' && <AvatarButton />}
       {phoneLinks(isPlus).map(({ href, label, icon }) => (
         <a
