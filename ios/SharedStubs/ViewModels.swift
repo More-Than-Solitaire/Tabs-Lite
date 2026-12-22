@@ -255,6 +255,8 @@ public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     /// Write the tab for the new song described in the song picker. Nothing is added until the tab is submitted.
     func newSongPicked()
     func submitTab()
+    func onUserMessageShown()
+    func onUserMessageAction(action: UserMessage.Action)
 }
 
 /// `ui.tuner.TunerViewModel`
@@ -278,6 +280,8 @@ public protocol TuningPickerViewModeling: AnyObject, Observable {
     func selectTuning(tuning: Tuning)
     func saveCustomTuning(tuning: Tuning)
     func deleteCustomTuning(tuning: Tuning)
+    func onUserMessageShown()
+    func onUserMessageAction(action: UserMessage.Action)
 }
 
 /// `ui.settings.AdvancedSettingsViewModel`

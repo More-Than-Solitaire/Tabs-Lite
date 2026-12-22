@@ -1,7 +1,9 @@
 package com.gbros.tabslite.ui.search
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Card
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,7 +21,10 @@ fun SearchSuggestion(modifier: Modifier = Modifier, suggestionText: String, onCl
     ) {
         Text(
             text = suggestionText,
-            modifier = Modifier.padding(all = 4.dp)
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .wrapContentHeight()
+                .padding(all = 4.dp)
         )
     }
 }

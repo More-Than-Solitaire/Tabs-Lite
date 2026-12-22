@@ -322,6 +322,8 @@ data class TabRemoteUiState(
     val tv: CastTvMessage.State? = null,
     /** The session is still starting, while the TV app opens, so nothing can be sent yet */
     val connecting: Boolean = false,
+    /** While [connecting]: the user has to open the app on the TV, as it can't be opened from here */
+    val waitingForApp: Boolean = false,
     /** The link to the TV dropped and may come back by itself */
     val reconnecting: Boolean = false,
     /** Set once waiting for the TV to show the tab has been given up */
@@ -1048,7 +1050,7 @@ class TabViewModel(
         combine(cast.uiState, cast.tvState, castProblem) { ui, tv, problem ->
             when (ui) {
                 // the remote opens at once, rather than after the seconds the TV app takes to open
-                is CastUiState.Connecting -> TabRemoteUiState(ui.tvName, connecting = true)
+                is CastUiState.Connecting -> TabRemoteUiState(ui.tvName, connecting = true, waitingForApp = ui.waitingForApp)
                 is CastUiState.Connected -> TabRemoteUiState(ui.tvName, tv, problem = problem)
                 is CastUiState.Reconnecting -> TabRemoteUiState(ui.tvName, tv, reconnecting = true)
                 else -> null
@@ -1402,6 +1404,8 @@ class TabViewModel(
         when (action) {
             UserMessage.Action.CalibrateChordFollowing -> startCalibration()
             UserMessage.Action.UndoReloadReset -> undoReloadReset()
+            // nothing on this screen posts it
+            UserMessage.Action.UndoDelete -> Unit
         }
     }
 

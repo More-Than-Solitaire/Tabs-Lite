@@ -9,6 +9,8 @@ import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.data.tuner.TuningPresets
+import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,6 +38,8 @@ data class TuningPickerUiState(
     val isPlus: Boolean = false,
     /** Without Pro in this edition, the Pro tunings, custom tunings and A4 pitch are hidden rather than locked. */
     val proAvailable: Boolean = true,
+    /** The screen calls [TuningPickerViewModel.onUserMessageShown] once it has shown it */
+    val userMessage: UserMessage? = null,
 ) {
     /** Whether [instrument] is listed: Pro instruments are left out without Pro in this edition */
     fun shows(instrument: TunerInstrument): Boolean = proAvailable || !instrument.isPlus
@@ -68,8 +72,17 @@ class TuningPickerViewModel(
     /** The instrument whose tunings are shown, or null for the list of instruments */
     private val instrument = MutableStateFlow(initialInstrument)
 
+    /** The message for [TuningPickerUiState.userMessage], or null */
+    private val userMessage = MutableStateFlow<UserMessage?>(null)
+
+    /** [tuning], which was at [index] of the custom tunings, and whether the tuner was using it */
+    private data class DeletedTuning(val tuning: Tuning, val index: Int, val wasSelected: Boolean)
+
+    /** The custom tuning deleted last, or null once it's back */
+    private var deletedTuning: DeletedTuning? = null
+
     /** What the tuning picker shows; started eagerly so the actions below can check the current settings and Pro status */
-    val state: StateFlow<TuningPickerUiState> = combine(settings.settings, account.isPlus, instrument) { settings, isPlus, instrument ->
+    val state: StateFlow<TuningPickerUiState> = combine(settings.settings, account.isPlus, instrument, userMessage) { settings, isPlus, instrument, userMessage ->
         TuningPickerUiState(
             selected = TuningPresets.current(settings.tunerTuningId, settings.customTunings, isPlus),
             customTunings = settings.customTunings,
@@ -78,6 +91,7 @@ class TuningPickerViewModel(
             notation = settings.chordNotation,
             isPlus = isPlus,
             proAvailable = account.proAvailable,
+            userMessage = userMessage,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, TuningPickerUiState(instrument = initialInstrument, proAvailable = account.proAvailable))
 
@@ -112,11 +126,33 @@ class TuningPickerViewModel(
 
     /** Deletes a custom tuning; if it was selected, the instrument's first built-in tuning is selected instead */
     fun deleteCustomTuning(tuning: Tuning) {
+        val index = state.value.customTunings.indexOfFirst { it.id == tuning.id }
+        if (index == -1) return
         val updated = state.value.customTunings.filter { it.id != tuning.id }
         val wasSelected = state.value.selected.id == tuning.id
         save {
             setCustomTunings(updated)
             if (wasSelected) setTunerTuningId(TuningPresets.forInstrument(tuning.instrument).first().id)
+        }
+        deletedTuning = DeletedTuning(tuning, index, wasSelected)
+        userMessage.value = UserMessage(Message.TuningDeleted, action = UserMessage.Action.UndoDelete)
+    }
+
+    /** Clears [TuningPickerUiState.userMessage] */
+    fun onUserMessageShown() {
+        userMessage.value = null
+    }
+
+    /** Does what the button on [TuningPickerUiState.userMessage] says */
+    fun onUserMessageAction(action: UserMessage.Action) {
+        if (action != UserMessage.Action.UndoDelete) return
+        val deleted = deletedTuning ?: return
+        deletedTuning = null
+        val current = state.value.customTunings
+        val index = deleted.index.coerceAtMost(current.size)
+        save {
+            setCustomTunings(current.take(index) + deleted.tuning + current.drop(index))
+            if (deleted.wasSelected) setTunerTuningId(deleted.tuning.id)
         }
     }
 

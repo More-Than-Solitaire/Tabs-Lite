@@ -183,6 +183,42 @@ class EditorContentTest {
     }
 
     @Test
+    fun aStaffInsertedFromInsideAnotherGoesBelowAllOfIt() {
+        val (inserted, cursor) = content("e|--0--|", "B|--1--|", "two").insertStaff(0, listOf("e|---|", "B|---|"))
+        assertEquals(listOf("e|--0--|", "B|--1--|", "", "e|---|", "B|---|", "two"), inserted.lines.map { it.line.text })
+        assertEquals(DocPosition(3, 0), cursor)
+        // the two are still apart once saved and opened again
+        val reopened = EditorContent.fromMarkup(TabMarkup.serialize(inserted.toDocument()))
+        assertEquals(0..1, TabStaff.staffOf(reopened.lines.map { it.line.text }, 0))
+    }
+
+    @Test
+    fun aStaffInsertedAboveAnotherIsKeptApartFromIt() {
+        val (inserted, cursor) = content("one", "e|--0--|").insertStaff(0, listOf("e|---|", "B|---|"))
+        assertEquals(listOf("one", "e|---|", "B|---|", "", "e|--0--|"), inserted.lines.map { it.line.text })
+        assertEquals(DocPosition(1, 0), cursor)
+    }
+
+    @Test
+    fun aHeadingInsertedFromInsideAStaffGoesBelowIt() {
+        val (edited, _) = content("e|--0--|", "B|--1--|").insertSectionHeader(0, "Chorus")
+        assertEquals(listOf("e|--0--|", "B|--1--|", "[Chorus]", ""), edited.lines.map { it.line.text })
+    }
+
+    @Test
+    fun removedLinesGoBackWhereTheyWereAfterOtherEdits() {
+        val before = content("one", "e|--0--|", "two")
+        val removed = before.lines.subList(1, 2)
+        val after = before.removeLines(1, 2)
+        fun restored(edited: EditorContent) = edited.restoreLines(1, removed, after).first.lines.map { it.line.text }
+
+        assertEquals(listOf("one", "e|--0--|", "two"), restored(after))
+        assertEquals(listOf("one", "e|--0--|", "two", "three"), restored(content("one", "two", "three")))
+        assertEquals(listOf("zero", "one", "e|--0--|", "two"), restored(content("zero", "one", "two")))
+        assertEquals(listOf("e|--0--|"), restored(EditorContent(emptyList())))
+    }
+
+    @Test
     fun addMoveRenameAndRemoveAChord() {
         var content = content("abc")
         content = content.addChord(0, 1, " {G} ")

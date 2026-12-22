@@ -279,6 +279,7 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageSharingQueued = "message_sharing_queued"
     case messageSongsAddedToPlaylist = "message_songs_added_to_playlist"
     case messageStorageStillFull = "message_storage_still_full"
+    case messageTablatureDeleted = "message_tablature_deleted"
     case messageTabAccessLost = "message_tab_access_lost"
     case messageTabCreationFailed = "message_tab_creation_failed"
     case messageTabCreationFailedMissingArguments = "message_tab_creation_failed_missing_arguments"
@@ -301,4 +302,5 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageTabSaveFailed = "message_tab_save_failed"
     case messageTabStatusChangeFailed = "message_tab_status_change_failed"
     case messageTabUnavailableForLegalReasons = "message_tab_unavailable_for_legal_reasons"
+    case messageTuningDeleted = "message_tuning_deleted"
 }

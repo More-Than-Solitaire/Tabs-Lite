@@ -6,6 +6,7 @@ import com.gbros.tabslite.data.tuner.TunerMode
 import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.data.tuner.TuningPresets
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.ui.common.Message
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -66,6 +67,29 @@ class TunerTest {
         settle()
 
         assertEquals(dropD, newTuningPicker(instrument = null).state.shown().selected)
+    }
+
+    @Test
+    fun aDeletedTuningCanBePutBack() = app.scenario {
+        signInWithPro("alice")
+        val picker = newTuningPicker()
+        listOf("First", "Second", "Third").forEach { name ->
+            picker.saveCustomTuning(Tuning("", TunerInstrument.Guitar, listOf(38, 45, 50, 55, 59, 62), isPlus = true, customName = name))
+            settle()
+        }
+        val second = picker.state.shown().customTunings[1]
+        picker.chooseTuning(second)
+        settle()
+
+        picker.deleteCustomTuning(second)
+        val deleted = picker.state.shown()
+        assertEquals(listOf("First", "Third"), deleted.customTunings.map { it.customName })
+        assertEquals(Message.TuningDeleted, deleted.userMessage?.message)
+
+        picker.tapMessageAction(deleted.userMessage?.action!!)
+        val restored = picker.state.shown()
+        assertEquals(listOf("First", "Second", "Third"), restored.customTunings.map { it.customName })
+        assertEquals("Second", restored.selected.customName)
     }
 
     @Test

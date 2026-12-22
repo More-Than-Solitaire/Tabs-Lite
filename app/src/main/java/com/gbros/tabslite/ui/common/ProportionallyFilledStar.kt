@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -18,7 +19,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/** A star in the primary color across the left [fillPercentage] (0 to 1) of its width, the rest in the background color */
+/** A star in the primary color across the left [fillPercentage] (0 to 1) of its width, the rest an outline */
 @Composable
 fun ProportionallyFilledStar(
     fillPercentage: Float,
@@ -26,9 +27,9 @@ fun ProportionallyFilledStar(
 ) {
     Box(modifier = modifier) {
         Icon(
-            imageVector = Icons.Default.Star,
+            imageVector = Icons.Default.StarBorder,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.background,
+            tint = MaterialTheme.colorScheme.outline,
         )
 
         Icon(

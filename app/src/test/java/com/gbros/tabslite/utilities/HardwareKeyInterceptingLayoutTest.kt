@@ -39,4 +39,10 @@ class HardwareKeyInterceptingLayoutTest {
         assertFalse(layout.isFocused)
         assertTrue(content.isFocused)
     }
+
+    @Test
+    fun holdingFocusDoesNotHighlightTheWholeApp() {
+        // it fills the screen, so Android would draw its focus highlight over everything once a key is pressed
+        assertFalse(layout(holdsFocus = true).defaultFocusHighlightEnabled)
+    }
 }

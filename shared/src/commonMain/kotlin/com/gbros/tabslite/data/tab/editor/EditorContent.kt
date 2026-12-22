@@ -122,7 +122,7 @@ data class EditorContent(val lines: List<DocLine>) {
     }
 
     /**
-     * On [line] if it's empty, otherwise on a new line below it. An empty line follows the heading to write the
+     * On [line] if it's empty, otherwise on a new line below it (or below its whole staff). An empty line follows the heading to write the
      * section in; returns its position.
      */
     fun insertSectionHeader(line: Int, name: String): Pair<EditorContent, DocPosition> {
@@ -135,18 +135,29 @@ data class EditorContent(val lines: List<DocLine>) {
             newLines[line] = header
             line
         } else {
-            (line + 1).coerceAtMost(lines.size).also { newLines.add(it, header) }
+            indexBelow(line).also { newLines.add(it, header) }
         }
         newLines.add(headerAt + 1, empty)
         return EditorContent(newLines) to DocPosition(headerAt + 1, 0)
     }
 
-    /** Returns the position at the start of the staff's first line */
+    /** Below [line], or below its whole staff if it's in one. Returns the position at the start of the new staff's first line. */
     fun insertStaff(line: Int, staff: List<String>): Pair<EditorContent, DocPosition> {
-        val at = (line + 1).coerceIn(0, lines.size)
+        val at = indexBelow(line)
         val origin = lines.getOrNull(line)?.origin?.takeIf { it.inTab } ?: LineOrigin(nextBlockId(), inTab = true)
-        val newLines = lines.toMutableList().apply { addAll(at, staff.map { DocLine(RawLine(it), origin) }) }
-        return EditorContent(newLines) to DocPosition(at, 0)
+        // staves without an empty line between them count as one, so writing in either would change both
+        val gap = DocLine(ChordLine(""), origin)
+        val gapBefore = if (isStaffLine(lines, at - 1)) listOf(gap) else emptyList()
+        val gapAfter = if (isStaffLine(lines, at)) listOf(gap) else emptyList()
+        val newLines = lines.toMutableList().apply { addAll(at, gapBefore + staff.map { DocLine(RawLine(it), origin) } + gapAfter) }
+        return EditorContent(newLines) to DocPosition(at + gapBefore.size, 0)
+    }
+
+    /** Where a line inserted below [line] goes: after the whole staff if [line] is in one */
+    private fun indexBelow(line: Int): Int {
+        var index = (line + 1).coerceIn(0, lines.size)
+        if (isStaffLine(lines, line)) while (isStaffLine(lines, index)) index++
+        return index
     }
 
     /** One for one, as tablature (raw lines). Each line keeps its block. */
@@ -163,6 +174,17 @@ data class EditorContent(val lines: List<DocLine>) {
     fun removeLines(start: Int, end: Int): EditorContent {
         if (start !in 0..end || end > lines.size) return this
         return EditorContent(lines.subList(0, start) + lines.subList(end, lines.size))
+    }
+
+    /**
+     * Puts [removed] back where it was: at [index] of [afterRemoval], the content just after it was removed, which may
+     * have been edited since. Returns where it is now too.
+     */
+    fun restoreLines(index: Int, removed: List<DocLine>, afterRemoval: EditorContent): Pair<EditorContent, Int> {
+        val unchangedBefore = lines.zip(afterRemoval.lines).takeWhile { (now, then) -> now.line == then.line }.size
+        // with an edit above it, its place is counted from the end instead
+        val at = if (index <= unchangedBefore) index else (lines.size - (afterRemoval.lines.size - index)).coerceAtLeast(unchangedBefore)
+        return EditorContent(lines.subList(0, at) + removed + lines.subList(at, lines.size)) to at
     }
 
     /** The content as a [TabDocument], each run of lines from the same block in one block */
@@ -225,10 +247,13 @@ data class EditorContent(val lines: List<DocLine>) {
         /** [content], in the app's tab markup, ready to edit */
         fun fromMarkup(content: String): EditorContent = fromDocument(TabMarkup.parse(content))
 
+        /** Whether [lines] has a line of tablature at [index]; false if [index] is outside them */
+        private fun isStaffLine(lines: List<DocLine>, index: Int): Boolean =
+            (lines.getOrNull(index)?.line as? RawLine)?.let { TabMarkup.isTablatureLine(it.text) } ?: false
+
         /** A text section follows a staff at the end of the document, so there's always somewhere to type after it. */
         private fun buildSections(lines: List<DocLine>): List<EditorSection> {
-            fun isStaff(i: Int) = lines[i].line.let { it is RawLine && TabMarkup.isTablatureLine(it.text) }
-            val staff = BooleanArray(lines.size) { isStaff(it) }
+            val staff = BooleanArray(lines.size) { isStaffLine(lines, it) }
             // empty lines between two staff lines join the staff
             var i = 0
             while (i < lines.size) {

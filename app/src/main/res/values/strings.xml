@@ -27,12 +27,10 @@
     <string name="beta_badge_description" translation_description="Screen reader label on the Beta badge next to a feature that is still in progress">Beta, still in progress</string>
     <string name="app_action_leave_review" translation_description="The button text to leave a review">Leave review</string>
     <string name="app_action_donate" translation_description="The button text to donate to TabsLite">Donate</string>
-    <string name="app_action_search" translation_description="The placeholder text for the search bar">Search TabsLite</string>
+    <string name="app_action_search" translation_description="The placeholder text for the search bar">Search Tabs Lite</string>
 
     <string name="app_action_description_search" translation_description="The accessibility text for the Search action">Search</string>
     <string name="app_action_description_create_playlist" translation_description="Accessibility text for Create Playlist button">New playlist</string>
-    <string name="app_icon_description_half_star" translation_description="Accessibility text for a half star icon">Half star</string>
-    <string name="app_icon_description_filled_star" translation_description="Accessibility text for a full star icon">Filled star</string>
 
     <string name="theme_selection_system" translation_description="Title of the theme option that means use dark mode when the phone is set to dark mode, and light when the phone is set to light mode. This is the default theme option.">Use system</string>
     <string name="theme_selection_light" translation_description="Title of the theme option that means use light mode regardless of system setting.">Force light</string>
@@ -316,6 +314,8 @@
     <string name="message_save_tab_draft" translation_description="Text of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved">A draft stays on this device, and opens the next time you come back to write this tab.</string>
     <string name="action_save_tab_draft" translation_description="Button in the dialog shown when leaving the create-tab editor, which keeps what was written as a draft and leaves">Save draft</string>
     <string name="message_saved_draft" translation_description="Shown above the create-tab editor when it opened with the draft the user saved earlier. Beside it is a button to discard the draft.">You\'re carrying on from your saved draft.</string>
+    <string name="message_tab_changed_since_draft" translation_description="Shown above the create-tab editor when it opened with the draft the user saved of changes to a tab, and someone has changed the tab since. Beside it is the button action_load_latest_version.">This tab has changed since you saved this draft.</string>
+    <string name="action_load_latest_version" translation_description="Button beside message_tab_changed_since_draft, which drops the user's draft and shows the tab as it is now">Load latest version</string>
     <string name="title_discard_tab_changes" translation_description="Title of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved">Discard changes?</string>
     <string name="message_discard_tab_changes" translation_description="Text of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved">What you\'ve written in this tab will be lost.</string>
     <string name="action_discard_tab_changes" translation_description="Button in the dialog shown when leaving the create-tab editor, which leaves and loses the changes">Discard</string>
@@ -346,6 +346,7 @@
     <string name="message_fret_pad_hint" translation_description="Help text above the pad of keys for writing guitar tablature: tapping two digits quickly writes one two-digit fret number">Tap two digits quickly for frets 10 and up.</string>
     <string name="action_edit_as_text" translation_description="Menu item on a block of guitar tablature in the tab editor: edit it by typing instead of with the fret pad">Edit as text</string>
     <string name="action_delete_tablature" translation_description="Menu item on a block of guitar tablature in the tab editor that removes the block">Delete tablature</string>
+    <string name="message_tablature_deleted" translation_description="Message shown for a few seconds after deleting a block of guitar tablature in the tab editor, with an Undo button">Tablature deleted</string>
     <string name="action_add_bar_line" translation_description="Description of the key on the tablature fret pad that adds a bar line (|) to every string">Bar line</string>
     <string name="action_previous_column" translation_description="Description of the key on the tablature fret pad that moves the cursor one column left">Previous column</string>
     <string name="action_next_column" translation_description="Description of the key on the tablature fret pad that moves the cursor one column right">Next column</string>
@@ -391,7 +392,16 @@
     <string name="tab_tv_versions" translation_description="Heading in the TV's tab settings panel above the song's other versions">Other versions</string>
     <string name="tab_your_rating" translation_description="Label before the stars the user taps to rate the tab they're viewing">Your rating:</string>
     <string name="tab_sign_in_to_rate" translation_description="Button on the tab screen, shown when signed out, that opens the account screen so the user can sign in and rate the tab">Sign in to rate</string>
-    <string name="tab_rate_stars" translation_description="Accessibility text for one of the five stars the user taps to rate a tab. %d is the number of stars (1-5).">Rate %d stars</string>
+    <plurals name="tab_rate_stars" translation_description="Accessibility text for one of the five stars the user taps to rate a tab. %d is the number of stars (1-5).">
+        <item quantity="one">Rate %d star</item>
+        <item quantity="other">Rate %d stars</item>
+    </plurals>
+    <string name="tab_rating_description" translation_description="What a screen reader says for a tab's stars, e.g. Rated 3.5 out of 5, 120 votes. %1$s is the average rating, %2$s the number of votes (tab_votes)">Rated %1$s out of 5, %2$s</string>
+    <plurals name="tab_votes" translation_description="How many people rated a tab, used in tab_rating_description">
+        <item quantity="one">%d vote</item>
+        <item quantity="other">%d votes</item>
+    </plurals>
+    <string name="tab_not_rated" translation_description="What a screen reader says for the stars of a tab nobody has rated">Not rated yet</string>
     <string name="message_rating_failed" translation_description="Error message shown when saving the user's rating of a tab failed">Couldn\'t save your rating. Please try again.</string>
     <string name="tab_add_note" translation_description="Menu item on the tab screen that opens a dialog to write a private note on the tab">Add note</string>
     <string name="tab_edit_note" translation_description="Menu item on the tab screen that opens a dialog to change the user's private note on the tab, and accessibility text for the note shown on the tab">Edit note</string>
@@ -415,6 +425,11 @@
     <string name="cast_picker_title" translation_description="Title of the dialog listing the TVs the phone can show tabs on">Cast to a TV</string>
     <string name="cast_picker_casting_to" translation_description="Title of the cast dialog while the phone is showing tabs on a TV. %1$s is the TV\'s name">Casting to %1$s</string>
     <string name="cast_picker_searching" translation_description="Shown in the cast dialog while it looks for Google Cast TVs on the Wi-Fi network">Looking for TVs on your Wi-Fi…</string>
+    <string name="cast_open_app_on" translation_description="Shown after picking an Apple TV to cast to while Tabs Lite is closed on it, which only the person at the TV can open; the phone connects once it\'s open. %1$s is the TV\'s name">Open Tabs Lite on %1$s</string>
+    <string name="cast_picker_needs_opening" translation_description="Shown in the cast dialog under the name of an Apple TV on which Tabs Lite is closed">Open Tabs Lite on this TV first</string>
+    <string name="cast_picker_waiting" translation_description="Shown in the cast dialog under the name of the Apple TV picked, until the user opens Tabs Lite on it">Open Tabs Lite on this TV. It connects by itself.</string>
+    <string name="cast_picker_forget" translation_description="Accessibility description of the button in the cast dialog that removes a TV cast to before from the list. %1$s is the TV\'s name">Forget %1$s</string>
+    <string name="cast_picker_apple_tv_hint" translation_description="Hint in the cast dialog\'s list of TVs: an Apple TV only shows up while Tabs Lite is open on it">On an Apple TV, open Tabs Lite and it appears here.</string>
     <string name="cast_picker_code_heading" translation_description="Heading in the cast dialog of the part for TVs without Google Cast (Fire TV, Samsung, LG), which open a web page in their browser and show a code">TV without Google Cast?</string>
     <string name="cast_picker_code_instructions" translation_description="Instructions in the cast dialog for TVs without Google Cast. %1$s is the web address to open on the TV (tabslite.com/tv/cast)">Open %1$s in the TV\'s web browser, then type the code it shows.</string>
     <string name="cast_picker_code_label" translation_description="Label of the text field in the cast dialog where the user types the code a TV\'s web page shows">Code on the TV</string>
@@ -698,6 +713,7 @@
     <string name="tuner_group_orchestral" translation_description="Heading above the violin, viola and cello in the tuner's list of instruments">Orchestral</string>
     <string name="tuner_current_tuning" translation_description="Shown under the instrument the tuner is set to, in the list of instruments. %1$s is the tuning's name, %2$s its notes, e.g. Drop D · D A D G B E">%1$s · %2$s</string>
     <string name="tuner_custom_tunings" translation_description="Heading above the list of tunings the user created">Custom tunings</string>
+    <string name="message_tuning_deleted" translation_description="Message shown for a few seconds after deleting one of the user's own tunings for the instrument tuner, with an Undo button">Tuning deleted</string>
     <string name="tuner_action_create_custom" translation_description="Button to create a new custom tuning">Create custom tuning</string>
     <string name="tuner_action_edit_custom" translation_description="Button to edit a custom tuning">Edit tuning</string>
     <string name="tuner_custom_title_new" translation_description="Title of the dialog for creating a custom tuning">New tuning</string>

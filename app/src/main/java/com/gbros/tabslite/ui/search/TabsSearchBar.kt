@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,6 +70,10 @@ class TabsSearchBarState(
     val suggestions: SearchSuggestionsUiState = SearchSuggestionsUiState(),
     /** The user changed the text in the search field */
     val onQueryChange: (newQuery: String) -> Unit = {},
+    /** Whether the bar is open, covering the screen with its suggestions */
+    val expanded: Boolean = false,
+    /** Opens or closes the bar */
+    val onExpandedChange: (expanded: Boolean) -> Unit = {},
 )
 
 /**
@@ -78,12 +83,23 @@ class TabsSearchBarState(
 @Composable
 fun rememberTabsSearchBarState(viewModel: TabSearchBarViewModel, queryRevision: Int = 0): TabsSearchBarState {
     var query by remember(queryRevision) { mutableStateOf(viewModel.query) }
+    var expanded by remember { mutableStateOf(false) }
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     return TabsSearchBarState(
         query = query,
         suggestions = suggestions,
         onQueryChange = { query = it; viewModel.onQueryChange(it) },
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
     )
+}
+
+/** The back arrow in [searchBar], which closes the bar if it's open, and otherwise calls [onNavigateBack] */
+@Composable
+internal fun SearchBarBackButton(searchBar: TabsSearchBarState, onNavigateBack: () -> Unit) {
+    IconButton(onClick = { if (searchBar.expanded) searchBar.onExpandedChange(false) else onNavigateBack() }) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(id = R.string.generic_action_back))
+    }
 }
 
 /**
@@ -106,7 +122,7 @@ fun TabsSearchBar(
 ) {
     val query = state.query
     val suggestions = state.suggestions
-    var expanded by remember { mutableStateOf(false) }
+    val expanded = state.expanded
     val inputFocusRequester = remember { FocusRequester() }
 
     // Ctrl+F opens the search bar, here or (from a screen without one) once this screen is shown
@@ -151,7 +167,7 @@ fun TabsSearchBar(
     SearchBar(
         modifier = modifier,
         expanded = expanded,
-        onExpandedChange = { expanded = it },
+        onExpandedChange = state.onExpandedChange,
         windowInsets = WindowInsets.safeDrawing,
         inputField = {
             Box(propagateMinConstraints = true) {
@@ -169,7 +185,7 @@ fun TabsSearchBar(
                         }
                     },
                     expanded = expanded,
-                    onExpandedChange = { expanded = it },
+                    onExpandedChange = state.onExpandedChange,
                     placeholder = {
                         Text(text = stringResource(id = R.string.app_action_search))
                     },
