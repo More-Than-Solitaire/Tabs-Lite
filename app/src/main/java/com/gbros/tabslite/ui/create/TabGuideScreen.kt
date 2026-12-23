@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.create
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -137,8 +139,13 @@ private fun GuidePointText(point: GuidePoint) {
 fun TabGuideCard(onOpenGuide: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceVariant), modifier = modifier) {
         Row {
-            Column(modifier = Modifier.weight(1f).padding(start = 16.dp, top = 12.dp)) {
-                Text(stringResource(R.string.tab_guide_card), style = MaterialTheme.typography.bodyMedium)
+            // on one row where it fits: a phone held sideways has little height left for the editor
+            FlowRow(
+                itemVerticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.weight(1f).padding(start = 16.dp),
+            ) {
+                Text(stringResource(R.string.tab_guide_card), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp, bottom = 12.dp))
                 TextButton(onClick = onOpenGuide, contentPadding = PaddingValues(end = 12.dp)) {
                     Text(stringResource(R.string.tab_guide_card_action))
                 }
