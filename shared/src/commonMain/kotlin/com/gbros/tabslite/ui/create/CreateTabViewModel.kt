@@ -629,7 +629,7 @@ class CreateTabViewModel(
 
     /** As [CreateTabUiState.isBigFix] */
     private val isBigFix = combine(
-        markup.map { it.text }.distinctUntilChanged(),
+        markup,
         details.map { it.versionDescription }.distinctUntilChanged(),
         form.map { it.original?.content }.distinctUntilChanged(),
     ) { content, description, original ->
@@ -1743,7 +1743,6 @@ class CreateTabViewModel(
             songName = current.songName,
             artistName = current.artistName,
             newSongArtistId = null,
-            editorMode = current.editorMode,
             // a fix is for everyone, so the version is too
             keepPrivate = false,
             hasPendingFix = false,
