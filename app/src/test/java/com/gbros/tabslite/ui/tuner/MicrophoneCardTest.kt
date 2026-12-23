@@ -4,7 +4,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -25,13 +24,13 @@ class MicrophoneCardTest {
 
     @Test
     @Config(qualifiers = "w384dp-h780dp-port")
-    fun largeTextLeavesTheButtonReachable() = allowsTheMicrophone()
+    fun largeTextLeavesTheButtonInSight() = allowsTheMicrophone()
 
     @Test
     @Config(qualifiers = "w740dp-h360dp-land")
     fun soItIsOnAPhoneHeldSideways() = allowsTheMicrophone()
 
-    /** Taps the card's button with text at twice its size, scrolling to it if needed */
+    /** Taps the card's button, which shows without scrolling, with text at twice its size */
     private fun allowsTheMicrophone() {
         RuntimeEnvironment.setFontScale(2f)
         var asked = 0
@@ -54,7 +53,7 @@ class MicrophoneCardTest {
                 )
             }
         }
-        compose.onNodeWithText("Allow microphone").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Allow microphone").assertIsDisplayed().performClick()
         assertEquals(1, asked)
     }
 }
