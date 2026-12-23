@@ -88,6 +88,7 @@ struct DocumentEditorView: View {
                 showPlaceholder: content.sections.count == 1,
                 focus: focus,
                 onChange: onChange,
+                onCopy: { actions.textCopied() },
                 tapAddsChord: { offset in content.tapAddsChord(EditorContent.positionIn(text, firstLine: section.start, offset: offset).line) },
                 onAddChord: { offset, extraColumns in
                     var position = EditorContent.positionIn(text, firstLine: section.start, offset: offset)
@@ -204,6 +205,8 @@ struct ChordTextEditor: UIViewRepresentable {
     let showPlaceholder: Bool
     let focus: FocusRequest
     let onChange: (String, Range<Int>, Range<Int>?) -> Void
+    /// The selected text is about to be copied or cut
+    let onCopy: () -> Void
     /// Whether a tap above the character at `offset` adds a chord rather than moving the cursor
     let tapAddsChord: (_ offset: Int) -> Bool
     let onAddChord: (_ offset: Int, _ extraColumns: Int) -> Void
@@ -224,6 +227,7 @@ struct ChordTextEditor: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.onChange = onChange
         coordinator.onFocus = onFocused
+        view.onCopy = onCopy
         view.tapAddsChord = tapAddsChord
         view.onAddChord = onAddChord
         view.placeholder = showPlaceholder ? L.s("hint_visual_editor_line") : nil
@@ -258,6 +262,8 @@ final class ChordTextUIView: UITextView, ContentTextInput {
     /// Whether a tap above the character at an offset adds a chord rather than moving the cursor
     var tapAddsChord: (Int) -> Bool = { _ in true }
     var onAddChord: ((Int, Int) -> Void)?
+    /// The selected text is about to be copied or cut: the pasteboard only gets the text, without its chords
+    var onCopy: (() -> Void)?
     var placeholder: String? {
         didSet {
             placeholderLabel.text = placeholder
@@ -287,6 +293,8 @@ final class ChordTextUIView: UITextView, ContentTextInput {
         autocapitalizationType = .sentences
         smartQuotesType = .no
         smartDashesType = .no
+        // a space added around pasted words would make them differ from what was copied, losing their chords
+        smartInsertDeleteType = .no
         typingAttributes = baseAttributes(bold: false)
         placeholderLabel.textColor = .placeholderText
         placeholderLabel.isUserInteractionEnabled = false
@@ -302,6 +310,16 @@ final class ChordTextUIView: UITextView, ContentTextInput {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     // MARK: text and style
+
+    override func copy(_ sender: Any?) {
+        onCopy?()
+        super.copy(sender)
+    }
+
+    override func cut(_ sender: Any?) {
+        onCopy?()
+        super.cut(sender)
+    }
 
     private func baseAttributes(bold: Bool) -> [NSAttributedString.Key: Any] {
         let paragraph = NSMutableParagraphStyle()

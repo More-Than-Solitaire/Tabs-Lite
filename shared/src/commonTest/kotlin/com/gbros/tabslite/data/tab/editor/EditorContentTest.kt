@@ -309,4 +309,116 @@ class EditorContentTest {
         assertEquals(listOf("one", "[Verse]", ""), edited.lines.map { it.line.text })
         assertEquals(DocPosition(2, 0), cursor)
     }
+
+    /** A song whose second verse's heading is outside a `[tab]` block, as in most tabs */
+    private val song = "[tab]{ch:C}one[/tab]\n\n[Verse 2]\n[tab]{ch:G}two[/tab]"
+
+    /** The text of the first section */
+    private val EditorContent.text get() = textOf(sections.first())
+
+    /** Edits the first section, replacing [from] with [to] */
+    private fun EditorContent.edit(from: String, to: String) = editSection(0, text.replaceFirst(from, to))
+
+    /** The markup once "Am" is added to the second word of the line [text] */
+    private fun EditorContent.withChord(text: String) = markupOf(addChord(lines.indexOfFirst { it.line.text == text }, 4, "Am"))
+
+    @Test
+    fun deletingAHeadingKeepsTheChordsAboveTheLyricUnderIt() {
+        val saved = "[tab]{ch:C}one[/tab]\n\n[tab]{ch:G}two[/tab]"
+        assertEquals(saved, markupOf(EditorContent.fromMarkup(song).edit("[Verse 2]\n", "")))
+        assertEquals(saved, markupOf(EditorContent.fromMarkup(song).edit("[Verse 2]", "").edit("\n\ntwo", "\ntwo")))
+    }
+
+    @Test
+    fun aLyricJoinedToAHeadingAndSplitAgainKeepsItsChordsAbove() {
+        val edited = EditorContent.fromMarkup(song).edit("[Verse 2]\ntwo", "[Verse 2]two").edit("]two", "]\ntwo")
+        assertEquals("[tab]{ch:C}one[/tab]\n\n[tab][Verse 2][/tab]\n[tab]{ch:G}two[/tab]", markupOf(edited))
+    }
+
+    @Test
+    fun aLineTypedAtTheEndOfAVerseGetsItsChordsAbove() {
+        val typed = EditorContent.fromMarkup(song).edit("one\n", "one\n\n").edit("one\n", "one\nnew words")
+        assertEquals("[tab]{ch:C}one[/tab]\n[tab]new {ch:Am}words[/tab]\n\n[Verse 2]\n[tab]{ch:G}two[/tab]", typed.withChord("new words"))
+    }
+
+    @Test
+    fun aLineTypedUnderAnInsertedHeadingGetsItsChordsAbove() {
+        val (inserted, cursor) = EditorContent.fromMarkup(song).insertSectionHeader(1, "Chorus")
+        val lines = inserted.lines.map { it.line.text }.toMutableList().also { it[cursor.line] = "new words" }
+        assertTrue("[Chorus]\n[tab]new {ch:Am}words[/tab]\n" in inserted.editSection(0, lines.joinToString("\n")).withChord("new words"))
+    }
+
+    @Test
+    fun theFirstChordOfALineGoesAboveItButChordsBetweenWordsStay() {
+        assertEquals("[tab]plain {ch:G}words[/tab]", markupOf(EditorContent.fromMarkup("plain words").addChord(0, 6, "G")))
+        assertEquals("Intro: {ch:C} {ch:G}", markupOf(EditorContent.fromMarkup("Intro: {ch:C} ").addChord(0, 8, "G")))
+        assertEquals("Outro: {ch:C}", markupOf(EditorContent.fromMarkup("Intro: {ch:C}").edit("Intro", "Outro")))
+    }
+
+    /** Where [selected] is in the first section */
+    private fun EditorContent.find(selected: String): DocSelection {
+        val start = text.indexOf(selected)
+        return DocSelection(positionIn(sections.first(), start), positionIn(sections.first(), start + selected.length))
+    }
+
+    /** [selected] as copied from the first section */
+    private fun EditorContent.copyOf(selected: String): CopiedText = copyText(find(selected))!!
+
+    /** Cuts [selected] from the first section */
+    private fun EditorContent.cut(selected: String): EditorContent =
+        editSection(0, text.replaceFirst(selected, ""), ClipState(copyOf(selected), find(selected), text.indexOf(selected)))
+
+    /** Pastes [copied] at offset [at] of the first section */
+    private fun EditorContent.paste(copied: CopiedText, at: Int): EditorContent =
+        editSection(0, text.replaceRange(at, at, copied.text), ClipState(copied, DocSelection(positionIn(sections.first(), at)), at + copied.text.length))
+
+    @Test
+    fun cuttingAndPastingBringsTheChordsBack() {
+        val content = EditorContent.fromMarkup(
+            "[tab]a{ch:Eb}b[/tab]\n\n[Outro]\n[tab]{ch:Ab}Come, they {ch:Bbm}told me{ch:Fm}[/tab]\n[tab]{ch:Ab}Our newborn King[/tab]"
+        )
+        val verse = "[Outro]\nCome, they told me"
+        val without = content.cut(verse)
+        assertEquals("[tab]a{ch:Eb}b[/tab]\n\n[tab]{ch:Ab}Our newborn King[/tab]", markupOf(without))
+        val pasted = without.paste(content.copyOf(verse), content.text.indexOf(verse))
+        assertEquals(markupOf(content).replace("[Outro]", "[tab][Outro][/tab]"), markupOf(pasted))
+    }
+
+    @Test
+    fun wordsCutFromALineTakeTheirChordsAlong() {
+        val content = content("{ch:C}one {ch:G}two {ch:D}three")
+        val without = content.cut("two ")
+        assertEquals("[tab]{ch:C}one {ch:D}three[/tab]", markupOf(without))
+        assertEquals("[tab]{ch:C}one {ch:D}three{ch:G}two [/tab]", markupOf(without.paste(content.copyOf("two "), 9)))
+        assertEquals(markupOf(content), markupOf(without.paste(content.copyOf("two "), 4)))
+    }
+
+    @Test
+    fun aVersePastedNextToOneWithTheSameWordsKeepsBothTheirChords() {
+        val content = content("{ch:C}la la", "{ch:G}la {ch:D}la", "end")
+        assertEquals(
+            listOf("{ch:C}la la", "{ch:G}la {ch:D}la", "{ch:C}la la", "{ch:G}la {ch:D}la", "end").joinToString("\n") { "[tab]$it[/tab]" },
+            markupOf(content.paste(content.copyOf("la la\nla la\n"), 0)),
+        )
+    }
+
+    @Test
+    fun chordsBetweenWordsArePastedBetweenThem() {
+        val content = EditorContent.fromMarkup("Intro: {ch:C} {ch:G}\n[tab]{ch:D}lyrics[/tab]\n[tab]end[/tab]")
+        val pasted = content.paste(content.copyOf("Intro:  \n"), content.text.indexOf("end"))
+        assertEquals("Intro: {ch:C} {ch:G}\n[tab]{ch:D}lyrics[/tab]\nIntro: {ch:C} {ch:G}\n[tab]end[/tab]", markupOf(pasted))
+    }
+
+    @Test
+    fun typingTheCopiedWordOrPastingOtherTextAddsNoChords() {
+        val content = content("{ch:C}the th")
+        fun edited(text: String) = markupOf(content.editSection(0, text, ClipState(content.copyOf("the"), DocSelection(DocPosition(0, 6)), text.length)))
+        assertEquals("[tab]{ch:C}the the[/tab]", edited("the the"))
+        assertEquals("[tab]{ch:C}the thxyz[/tab]", edited("the thxyz"))
+    }
+
+    @Test
+    fun textWithoutChordsNeedsNoRemembering() {
+        assertEquals(null, content("{ch:C}one two").copyText(DocSelection(DocPosition(0, 4), DocPosition(0, 7))))
+    }
 }

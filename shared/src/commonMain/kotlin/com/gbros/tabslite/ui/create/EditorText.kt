@@ -43,6 +43,8 @@ interface IDocumentEditorActions {
      * [composition] is the text the keyboard is still composing, if any.
      */
     fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?)
+    /** The text last selected was copied or cut (called just before or after); pasting it brings its chords back */
+    fun textCopied()
     /** Puts chord [name] above [column] of [line] */
     fun addChord(line: Int, column: Int, name: String)
 
