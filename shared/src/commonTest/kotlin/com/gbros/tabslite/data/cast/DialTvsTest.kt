@@ -1,8 +1,5 @@
 package com.gbros.tabslite.data.cast
 
-import com.gbros.tabslite.testing.FakeCastLaunchSignaling
-import com.gbros.tabslite.testing.FakeCastSignaling
-import com.gbros.tabslite.testing.FakePeerChannelFactory
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -14,12 +11,14 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import kotlin.test.Test
@@ -28,7 +27,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** Tests of [DialTvs], and of [WebRtcCastTransport] launching the TV app through it */
+/** Tests of [DialTvs], and of [LanCastTransport] casting to a Fire TV through it */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DialTvsTest {
     /** What the search hears; a test emits the devices' answers */
@@ -229,80 +228,103 @@ class DialTvsTest {
         assertFailsWith<DialException> { tvs.launch("gone", "the-id") }
     }
 
-    /** A phone and a Fire TV that finds it: the transport under test, its connections and signaling */
-    private inner class Phone(scope: TestScope) {
-        val signaling = FakeCastLaunchSignaling()
-        val peers = FakePeerChannelFactory()
-        val transport = WebRtcCastTransport(
-            FakeCastSignaling(), peers, scope.backgroundScope + UnconfinedTestDispatcher(scope.testScheduler),
-            dial = DialSessions(scope.tvs(), signaling, timeoutMs = 60_000),
-        )
+    /** A line the Fire TV app took; [tvLeaves] ends it from the TV */
+    private class TvLine : LineConnection {
+        /** What the TV sends */
+        private val fromTv = Channel<String>(Channel.UNLIMITED)
+        override val lines: Flow<String> = fromTv.receiveAsFlow()
+        override suspend fun send(line: String) = true
+        override fun close() = Unit
+
+        /** The app on the TV closed */
+        fun tvLeaves() = fromTv.close()
+    }
+
+    /** The connections the Fire TV app took; it takes them while [appOpen] */
+    private val lines = mutableListOf<TvLine>()
+
+    /** Whether the app is on the Fire TV's screen */
+    private var appOpen = false
+
+    /** A phone casting to the Fire TVs it finds, as the full edition does */
+    private fun TestScope.phone(): LanCastTransport {
+        val scope = backgroundScope + UnconfinedTestDispatcher(testScheduler)
+        val connector = LineConnector { host, port ->
+            assertEquals("192.168.1.20" to LaunchedTvs.PORT, host to port)
+            if (appOpen) TvLine().also { lines += it } else null
+        }
+        return LanCastTransport(LaunchedTvs(tvs(), CastDeviceKind.DIAL, scope, searches = true), connector, scope)
+    }
+
+    /** Searches until [this] lists the Fire TV */
+    private suspend fun LanCastTransport.findFireTv(test: TestScope) {
+        discover(true)
+        heard.emit(fireTv)
+        test.advanceTimeBy(1_000)
+        assertEquals(listOf(CastDeviceKind.DIAL), devices.value.map { it.kind })
     }
 
     @Test
-    fun pickingATvLaunchesItsAppAndConnects() = runTest {
-        val phone = Phone(this)
-        val tvPeers = FakePeerChannelFactory()
-        val tv = WebRtcCastReceiverTransport(phone.signaling, tvPeers, backgroundScope + UnconfinedTestDispatcher(testScheduler))
-        onLaunch = { tv.launchedWith(it) }
-        phone.transport.discover(true)
-        heard.emit(fireTv)
+    fun pickingAFireTvLaunchesItsAppAndConnects() = runTest {
+        val phone = phone()
+        phone.findFireTv(this)
+        phone.connect(fireTv.location)
+        assertEquals("POST", requests.last()[0])
+        advanceTimeBy(10_000)
+        assertIs<CastConnection.Connecting>(phone.connection.value)
+        // the app has started
+        appOpen = true
         advanceTimeBy(1_000)
+        assertEquals(CastConnection.Connected("Pat & Sam's Fire TV", CastDeviceKind.DIAL), phone.connection.value)
 
-        phone.transport.connect(phone.transport.devices.value.single().id)
-        advanceTimeBy(1_000)
-        assertEquals(CastConnection.Connected("Pat & Sam's Fire TV", CastDeviceKind.DIAL), phone.transport.connection.value)
-        assertEquals("offer-1", tvPeers.made.single().answeredOffer)
-        assertEquals("answer-1", phone.peers.made.single().answer)
-
-        phone.transport.disconnect()
+        phone.disconnect()
         advanceTimeBy(1_000)
         assertEquals("DELETE", requests.last()[0])
-        assertEquals(CastConnection.Disconnected, phone.transport.connection.value)
+        assertEquals(CastConnection.Disconnected, phone.connection.value)
     }
 
     @Test
-    fun leavingTheTvAppOpenDoesntCloseIt() = runTest {
-        val phone = Phone(this)
-        onLaunch = { phone.signaling.answer(it, SessionDescription("answer", "sdp").encode()) }
-        phone.transport.discover(true)
-        heard.emit(fireTv)
+    fun getsADroppedFireTvBackAndLeavesItsAppOpenWhenAsked() = runTest {
+        val phone = phone()
+        phone.findFireTv(this)
+        onLaunch = { appOpen = true }
+        phone.connect(fireTv.location)
         advanceTimeBy(1_000)
-        phone.transport.connect(fireTv.location)
+        appOpen = false
+        lines.single().tvLeaves()
         advanceTimeBy(1_000)
-        assertIs<CastConnection.Connected>(phone.transport.connection.value)
-        phone.transport.disconnect(stopTvApp = false)
+        assertIs<CastConnection.Reconnecting>(phone.connection.value)
+        appOpen = true
+        advanceTimeBy(1_000)
+        assertIs<CastConnection.Connected>(phone.connection.value)
+
+        phone.disconnect(stopTvApp = false)
         advanceTimeBy(1_000)
         assertTrue(requests.none { it[0] == "DELETE" })
     }
 
     @Test
-    fun failsWhenTheTvRefusesOrNeverAnswers() = runTest {
-        val phone = Phone(this)
-        phone.transport.discover(true)
-        heard.emit(fireTv)
-        advanceTimeBy(1_000)
-
+    fun failsWhenTheTvRefusesOrTheAppNeverOpens() = runTest {
+        val phone = phone()
+        phone.findFireTv(this)
         launchStatus = HttpStatusCode.ServiceUnavailable
-        phone.transport.connect(fireTv.location)
+        phone.connect(fireTv.location)
         advanceTimeBy(1_000)
-        val refused = assertIs<CastConnection.Failed>(phone.transport.connection.value)
+        val refused = assertIs<CastConnection.Failed>(phone.connection.value)
         assertEquals(CastFailure.OTHER to CastDeviceKind.DIAL, refused.reason to refused.kind)
 
         launchStatus = HttpStatusCode.Created
-        phone.transport.connect(fireTv.location)
+        phone.connect(fireTv.location)
         advanceTimeBy(59_000)
-        assertIs<CastConnection.Connecting>(phone.transport.connection.value)
+        assertIs<CastConnection.Connecting>(phone.connection.value)
         advanceTimeBy(2_000)
-        assertEquals(CastFailure.TIMED_OUT, assertIs<CastConnection.Failed>(phone.transport.connection.value).reason)
-        assertTrue(phone.signaling.offers.isEmpty())
+        assertEquals(CastFailure.TIMED_OUT, assertIs<CastConnection.Failed>(phone.connection.value).reason)
     }
 
     @Test
     fun aTvThatIsntListedAnyMoreFails() = runTest {
-        val phone = Phone(this)
-        phone.transport.connect("gone")
-        advanceUntilIdle()
-        assertEquals(CastDeviceKind.DIAL, assertIs<CastConnection.Failed>(phone.transport.connection.value).kind)
+        val phone = phone()
+        phone.connect("gone")
+        assertEquals(CastDeviceKind.DIAL, assertIs<CastConnection.Failed>(phone.connection.value).kind)
     }
 }

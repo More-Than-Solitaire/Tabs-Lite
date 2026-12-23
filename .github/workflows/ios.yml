@@ -206,7 +206,7 @@ jobs:
 
       # Both editions in one call (the TabsLite CI scheme), since each xcodebuild spends about a minute on the
       # package graph and the build plan before it compiles anything. The free edition (the TabsLiteFree target) is
-      # the same sources without StoreKit, Google Cast or WebRTC.
+      # the same sources without StoreKit or casting.
       - name: Build
         run: |
           # the full log is long; on failure, print the errors and the end of the log. No index store: nothing
@@ -243,7 +243,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      - name: Check the free edition has no StoreKit, Google Cast or WebRTC
+      - name: Check the free edition has no StoreKit or Google Cast, and neither has a WebRTC library
         run: |
           PRODUCTS=build/Build/Products/Debug-iphonesimulator
           APP=$PRODUCTS/TabsLiteFree.app
@@ -256,7 +256,6 @@ jobs:
             find "$1" -type f \( -name "$2" -o -name '*.dylib' \) -exec otool -L {} \; | grep StoreKit > /dev/null
           }
           grep -rlaq GCKCastContext "$FULL" || { echo "::error::The check found no Google Cast in the full app"; exit 1; }
-          grep -rlaq RTCPeerConnectionFactory "$FULL" || { echo "::error::The check found no WebRTC in the full app"; exit 1; }
           links_storekit "$FULL" TabsLite || { echo "::error::The check found no StoreKit in the full app"; exit 1; }
           # each edition's own privacy manifest (ios/PrivacyManifests): the free one declares no purchases
           plutil -lint "$FULL/PrivacyInfo.xcprivacy" "$APP/PrivacyInfo.xcprivacy"
@@ -268,8 +267,9 @@ jobs:
           if grep -rla GCKCastContext "$APP"; then
             echo "::error::The free app contains Google Cast"; exit 1
           fi
-          if grep -rla RTCPeerConnectionFactory "$APP"; then
-            echo "::error::The free app contains WebRTC"; exit 1
+          # it would add megabytes for what the web view has (PagePeerChannel in :shared)
+          if grep -rla RTCPeerConnectionFactory "$APP" "$FULL"; then
+            echo "::error::An app contains a WebRTC library"; exit 1
           fi
           if links_storekit "$APP" TabsLiteFree; then
             echo "::error::The free app links StoreKit"; exit 1

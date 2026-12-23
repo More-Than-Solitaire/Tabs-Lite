@@ -121,6 +121,17 @@ jobs:
         if: ${{ matrix.name == 'build' && steps.changes.outputs.code == 'true' }}
         run: scripts/check-foss-deps.sh
 
+      # one was most of the app's size (43 MB) until casting used the web view's (PagePeerChannel in :shared)
+      - name: Check no app has a WebRTC library
+        if: ${{ matrix.name == 'build' && steps.changes.outputs.code == 'true' }}
+        run: |
+          mapfile -t apks < <(find app/build/outputs/apk -path '*/release/*.apk')
+          [ "${#apks[@]}" -ge 3 ] || { echo "::error::Expected the release APK of every flavor"; exit 1; }
+          for apk in "${apks[@]}"; do
+            ls -lh "$apk"
+            if unzip -l "$apk" | grep -i peerconnection_so; then echo "::error::$apk contains a WebRTC library"; exit 1; fi
+          done
+
       - name: Upload ${{ matrix.name }} output
         if: ${{ always() && matrix.artifact != '' && steps.changes.outputs.code == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

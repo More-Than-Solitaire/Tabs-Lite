@@ -44,7 +44,7 @@ enum class CastDeviceKind {
     /** A TV's web browser showing tabslite.com/cast, reached with its code over WebRTC; never listed as a device */
     TV_BROWSER,
 
-    /** A Fire TV with the Tabs Lite app, found and launched with DIAL and talked to over WebRTC */
+    /** A Fire TV with the Tabs Lite app, found and launched with DIAL and talked to over a plain connection */
     DIAL,
 
     /** A Roku with the Tabs Lite app, found and launched with DIAL and talked to over a plain connection */

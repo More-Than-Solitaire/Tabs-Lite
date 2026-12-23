@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data.cast
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -54,6 +55,7 @@ class BridgedLineServerTest {
         val transport = LanCastReceiverTransport(BridgedLineServer(server), scope)
         val commands = mutableListOf<String>()
         scope.launch { transport.incomingCommands.collect { commands += it } }
+        scope.launch { transport.senderConnected.collect() }
 
         val phone = FakeLine()
         server.listener!!.onConnection(phone)
