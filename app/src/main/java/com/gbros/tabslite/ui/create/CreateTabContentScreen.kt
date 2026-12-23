@@ -65,6 +65,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.ListMaxWidth
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.tab.editor.EditorMode
@@ -416,7 +417,7 @@ fun CreateTabContentScreen(
             TabGuideCard(
                 onOpenGuide = onOpenGuide,
                 onDismiss = actions::dismissTabGuideCard,
-                modifier = Modifier.readableWidth().padding(horizontal = 16.dp),
+                modifier = Modifier.readableWidth(ListMaxWidth).padding(horizontal = 16.dp),
             )
         }
 
