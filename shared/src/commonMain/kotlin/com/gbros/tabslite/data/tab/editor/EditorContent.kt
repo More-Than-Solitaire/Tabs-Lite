@@ -158,6 +158,20 @@ data class EditorContent(val lines: List<DocLine>) {
         return chordsAbove(line).updateChordLine(line) { it.copy(chords = (it.chords + PlacedChord(characterStart(it.text, column.coerceAtLeast(0)), cleanName)).sortedBy { c -> c.offset }) }
     }
 
+    /**
+     * This content with a line of text to put a chord on, and where on it: [position] itself if it's on text, or else the
+     * line below its staff (a new one, unless an empty one is there already) or a new line at the end.
+     */
+    fun withTextLineAt(position: DocPosition): Pair<EditorContent, DocPosition> {
+        val current = lines.getOrNull(position.line)?.line
+        if (current is ChordLine) return this to position
+        val at = if (current == null) lines.size else indexBelow(position.line)
+        val below = lines.getOrNull(at)?.line
+        if (below is ChordLine && below.isBlank) return this to DocPosition(at, 0)
+        val newLines = lines.toMutableList().apply { add(at, DocLine(ChordLine(""), neighbourOrigin(at))) }
+        return EditorContent(newLines) to DocPosition(at, 0)
+    }
+
     /** Renames the chord at [chordIndex] on [line]; nothing changes if the name is empty once cleaned */
     fun renameChord(line: Int, chordIndex: Int, name: String): EditorContent {
         val cleanName = sanitizeChordName(name)

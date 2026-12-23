@@ -652,17 +652,20 @@ class AccountRepository(
 
     /**
      * Finishes even if the caller stops waiting, so the app never stays signed in to a deleted
-     * account. Returns null on success, otherwise what went wrong.
+     * account. The user's private tabs stay on this device. Returns null on success, otherwise what went wrong.
      */
     suspend fun deleteAccount(): AccountError? = scope.async {
         try {
-            _deletingUid.value = signedInUid.value
+            val uid = signedInUid.value
+            _deletingUid.value = uid
             try {
                 functions.deleteAccount()
             } catch (ex: Exception) {
                 _deletingUid.value = null
                 throw ex
             }
+            // before signing out: opened without the account, they'd look like tabs that stopped being shared, whose content is forgotten
+            if (uid != null) keepPrivateTabs(uid)
             signOut()
             null
         } catch (ex: CancellationException) {
@@ -672,6 +675,17 @@ class AccountRepository(
             AccountError(ex)
         }
     }.await()
+
+    /** Keeps this device's copies of the private tabs of the deleted account [uid]; if that fails it's reported, as the account is gone either way */
+    private suspend fun keepPrivateTabs(uid: String) {
+        try {
+            dataAccess.keepPrivateTabsOf(uid)
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            ErrorReports.unexpected(TAG, "Couldn't keep the private tabs of a deleted account", ex, "account.keep_private_tabs")
+        }
+    }
 
     companion object {
         /** Google Play product ID of the Pro subscription */

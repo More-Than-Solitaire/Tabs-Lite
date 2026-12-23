@@ -167,6 +167,25 @@ class LanCastTransportTest {
     }
 
     @Test
+    fun doesNotTakeTheTvBackFromAnotherPhone() = runTest {
+        appOpen = true
+        val transport = transport()
+        transport.connect(ROKU)
+        val received = mutableListOf<String>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { transport.incoming.collect { received += it } }
+        // a song's name isn't the message
+        val state = CastProtocol.encode(CastTvMessage.State(tabId = "song", title = "Replaced"))
+        connections.single().tv.send(state)
+        connections.single().tv.send(CastProtocol.encode(CastTvMessage.Replaced))
+        advanceTimeBy(20_000)
+
+        assertEquals(CastConnection.Disconnected, transport.connection.value)
+        assertEquals(1, connections.size)
+        assertTrue(connections.single().closed)
+        assertEquals(listOf(state), received)
+    }
+
+    @Test
     fun endsASessionWhoseTvIsGone() = runTest {
         appOpen = true
         val transport = transport()

@@ -92,6 +92,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         guard form.mode == .suggestFix, let songId, let editTabId else { return }
         form.newVersionOf = NewVersionOf(songId: songId, tabId: editTabId)
     }
+    public func retryTabLoad() {}
     public func difficultyUpdated(difficulty: TabDifficulty) { form.difficulty = difficulty }
     public func kindUpdated(kind: NewTabKind) {
         guard form.canChangeType else { return }
@@ -391,8 +392,15 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
 
 
     public func addChordAtCursor(name: String) {
+        guard !sanitizeChordName(name).isEmpty else { return }
         let cursor = cursorOrEnd()
-        editEditor { $0.addChord(line: cursor.line, column: cursor.column, name: name) }
+        let (withLine, at) = editor.withTextLine(at: cursor)
+        editEditor { _ in withLine.addChord(line: at.line, column: at.column, name: name) }
+        // the cursor goes along to a new line, so the next chord goes there too
+        if at != cursor {
+            editorSelection = DocSelection(start: at)
+            staffAsText = false
+        }
     }
 
     public func renameChord(line: Int, chordIndex: Int, name: String) { editEditor { $0.renameChord(line: line, chordIndex: chordIndex, name: name) } }

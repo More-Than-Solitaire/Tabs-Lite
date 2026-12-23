@@ -37,6 +37,7 @@ import com.gbros.tabslite.data.tab.editor.TabMarkup
 import com.gbros.tabslite.data.tab.editor.EditorSection
 import com.gbros.tabslite.data.tab.editor.StaffCursor
 import com.gbros.tabslite.data.tab.editor.TabStaff
+import com.gbros.tabslite.data.tab.editor.sanitizeChordName
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.data.tab.TabContent
@@ -149,6 +150,16 @@ enum class SubmitProblem {
     NoSong,
 }
 
+/** Whether the tab being changed or started from is filled in yet: written in before that, the editor would replace the tab instead of changing it */
+enum class TabLoad {
+    /** It's filled in, or there's none to fill in */
+    Done,
+    /** It's being loaded, and nothing can be written */
+    Loading,
+    /** It couldn't be loaded, and nothing can be written until [CreateTabActions.retryTabLoad] has */
+    Failed,
+}
+
 /**
  * The screen keeps what its text fields show in its own Compose state, seeded from here, and takes this
  * text again only when [contentRevision] or [detailsRevision] goes up.
@@ -229,6 +240,8 @@ data class CreateTabUiState(
     val detailsRevision: Int = 0,
     /** What the editor shows */
     val editor: DocumentEditorState = DocumentEditorState(),
+    /** The editor only shows once this is [TabLoad.Done] */
+    val tabLoad: TabLoad = TabLoad.Done,
 
     /** Leaving the screen would lose something, so leaving asks first */
     val hasUnsavedChanges: Boolean = false,
@@ -272,6 +285,8 @@ interface CreateTabActions : IDocumentEditorActions {
     fun onUserMessageAction(action: UserMessage.Action)
     /** Closes the card that offers the guide to writing tabs, for good */
     fun dismissTabGuideCard()
+    /** Tries again to load the tab being changed, after [TabLoad.Failed] */
+    fun retryTabLoad()
     /** Sets the tab's difficulty */
     fun difficultyUpdated(difficulty: TabDifficulty)
     /** Sets what a new tab or version is, dropping a tuning that doesn't fit it; ignored for a fix or a change to the user's own tab */
@@ -515,6 +530,9 @@ class CreateTabViewModel(
         /** As in the draft the user saved, which leaving doesn't lose */
         val saved: Snapshot? = null,
 
+        /** As [CreateTabUiState.tabLoad] */
+        val tabLoad: TabLoad = TabLoad.Done,
+
         /** As [CreateTabUiState.newVersionOf] */
         val newVersionOf: NewVersionOf? = null,
 
@@ -529,7 +547,9 @@ class CreateTabViewModel(
     }
 
     /** The form's fields and progress */
-    private val form = MutableStateFlow(Form(songId = selectedSongId))
+    private val form = MutableStateFlow(
+        Form(songId = selectedSongId, tabLoad = if (editTabId != null || startingContentTabId != null) TabLoad.Loading else TabLoad.Done)
+    )
 
     /** What the song picker shows */
     private val picker = MutableStateFlow(SongPickerState())
@@ -683,6 +703,7 @@ class CreateTabViewModel(
             summary = details.summary,
             detailsRevision = details.revision,
             editor = editorState,
+            tabLoad = form.tabLoad,
             hasUnsavedChanges = form.submissionStatus !is LoadingState.Success &&
                 snapshotOf(form, markup, details).let { it != baseline && it != form.saved },
             isSavedDraft = form.isSavedDraft,
@@ -695,7 +716,7 @@ class CreateTabViewModel(
             isPlus = accountPart.isPlus,
             userMessage = accountPart.userMessage,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CreateTabUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CreateTabUiState(mode = mode, tabLoad = form.value.tabLoad))
 
     override fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
         if (message.isBlank()) return
@@ -909,6 +930,7 @@ class CreateTabViewModel(
     }
 
     override fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) {
+        if (form.value.tabLoad != TabLoad.Done) return
         val before = editorState.value
         val section = before.content.sections.getOrNull(sectionIndex) ?: return
         val textsBefore = before.content.sections.map(before.content::textOf)
@@ -1078,8 +1100,16 @@ class CreateTabViewModel(
     private fun staffLines(section: EditorSection): List<String> = (section.start until section.end).map { editor.lines[it].line.text }
 
     override fun addChordAtCursor(name: String) {
+        if (form.value.tabLoad != TabLoad.Done || sanitizeChordName(name).isEmpty()) return
         val cursor = cursorOrEnd()
-        editEditor { it.addChord(cursor.line, cursor.column, name) }
+        val (withLine, at) = editor.withTextLineAt(cursor)
+        val newContent = withLine.addChord(at.line, at.column, name)
+        updateEditor {
+            // the cursor goes along to a new line, so the next chord goes there too
+            if (at == cursor) it.copy(content = newContent)
+            else it.copy(content = newContent, selection = DocSelection(at), composition = null, staffAsText = false)
+        }
+        writeEditorContent()
     }
 
     override fun renameChord(line: Int, chordIndex: Int, name: String) = editEditor { it.renameChord(line, chordIndex, name) }
@@ -1091,12 +1121,14 @@ class CreateTabViewModel(
     override fun removeChord(line: Int, chordIndex: Int) = editEditor { it.removeChord(line, chordIndex) }
 
     override fun insertSectionHeader(name: String) {
+        if (form.value.tabLoad != TabLoad.Done) return
         val (newContent, cursor) = editor.insertSectionHeader(cursorOrEnd().line, name)
         updateEditor { it.withCursorMovedTo(cursor, newContent) }
         writeEditorContent()
     }
 
     override fun insertTablature() {
+        if (form.value.tabLoad != TabLoad.Done) return
         // the staff's strings are named after the tuning, so choose that first; drums have none, so their lines are the kit's
         val lines = if (TabTuning.forType(form.value.type).isEmpty()) {
             DRUM_LINES
@@ -1569,6 +1601,7 @@ class CreateTabViewModel(
                     )
                 )
             }
+            form.update { it.copy(tabLoad = TabLoad.Done) }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -1578,11 +1611,18 @@ class CreateTabViewModel(
                 ErrorReports.unexpected(TAG, "Error prefilling tab content", ex, "create_tab.prefill")
             }
             prefillFailed = true
-            form.update { it.copy(submissionStatus = LoadingState.Error(message = Message.PrefillingTabFailed, errorDetails = ex.message ?: "Unknown error")) }
+            // a new version can be written without the tab it was to start from
+            form.update { it.copy(tabLoad = if (changesExistingTab) TabLoad.Failed else TabLoad.Done, submissionStatus = LoadingState.Error(message = Message.PrefillingTabFailed, errorDetails = ex.message ?: "Unknown error")) }
         }
 
         // after the tab, so the file's content replaces the tab's
         if (importFile != null) prefillImport(importFile)
+    }
+
+    override fun retryTabLoad() {
+        if (form.value.tabLoad != TabLoad.Failed) return
+        form.update { it.copy(tabLoad = TabLoad.Loading, submissionStatus = LoadingState.NotStarted) }
+        viewModelScope.launch { prefill(importFile = null) }
     }
 
     /** Compares the tab a restored draft changes with how it was then, or fills it in if it hadn't loaded yet */
@@ -1837,6 +1877,7 @@ class CreateTabViewModel(
             savedDraftEditor = draft.savedDraftEditor ?: draftEditor.takeIf { draft.isSavedDraft },
             partlySent = draft.partlySent,
             saved = editing.takeIf { draft.asSaved },
+            tabLoad = if (changesExistingTab && draft.original == null) TabLoad.Loading else TabLoad.Done,
         )
         details.value = Details(editing.versionDescription, editing.summary, revision = 1)
         startEditing(editing.content)

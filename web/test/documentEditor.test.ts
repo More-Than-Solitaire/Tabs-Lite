@@ -35,6 +35,15 @@ describe('document editor', () => {
     expect(contentToMarkup(addChordAtCursor(documentEditorState('[tab]Hi[/tab]'), 'C').content)).toBe('[tab]Hi{ch:C}[/tab]');
   });
 
+  it('puts chords on a line below the staff the cursor is in', () => {
+    const staff = insertTablature(sectionTextChanged(documentEditorState(''), 0, 'Hello', 5, 5), 'E A D G B E');
+    const added = addChordAtCursor({ ...staff, fretPadOpen: false }, 'G');
+    expect(added.content.lines.map(({ line }) => line.text).slice(-2)).toEqual([staff.content.lines.at(-1)!.line.text, '']);
+    expect(added.content.lines.at(-1)!.line).toMatchObject({ kind: 'chord', chords: [{ offset: 0, name: 'G' }] });
+    expect(added.selection?.start).toEqual({ line: 7, column: 0 });
+    expect(addChordAtCursor(staff, ' ')).toBe(staff);
+  });
+
   it('starts a section at the cursor, moving the cursor into it', () => {
     const typed = sectionTextChanged(documentEditorState(''), 0, 'Intro words', 0, 0);
     const state = addSectionHeader(typed, 'Chorus');

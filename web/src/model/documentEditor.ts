@@ -15,11 +15,13 @@ import {
   replaceLines,
   sectionIndexOf,
   textOf,
+  withTextLineAt,
   type CopiedText,
   type DocPosition,
   type EditorContent,
   type EditorSection,
 } from './editorContent';
+import { sanitizeChordName } from './tabDocument';
 import { DRUM_LINES, NO_TUNING, tuningStrings } from './newTab';
 import {
   addBar,
@@ -212,10 +214,14 @@ export function deleteStaff(state: DocumentEditorState, sectionIndex: number): D
   return { ...state, content: removeLines(state.content, section.start, section.end), selection: null, fretPadOpen: false, staffAsText: false, lastDigit: null };
 }
 
-/** Put a chord above the character after the cursor */
+/** Put a chord above the character after the cursor, or on a line below the staff of tablature it's in */
 export function addChordAtCursor(state: DocumentEditorState, name: string): DocumentEditorState {
+  if (!sanitizeChordName(name)) return state;
   const cursor = cursorOrEnd(state);
-  return { ...state, content: addChordAt(state.content, cursor.line, cursor.column, name) };
+  const [withLine, at] = withTextLineAt(state.content, cursor);
+  const content = addChordAt(withLine, at.line, at.column, name);
+  // the cursor goes along to a new line, so the next chord goes there too
+  return at === cursor ? { ...state, content } : { ...state, content, selection: collapsed(at), staffAsText: false };
 }
 
 /** Start a new section such as `[Chorus]` at the cursor */

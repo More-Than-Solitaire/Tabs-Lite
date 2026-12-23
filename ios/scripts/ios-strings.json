@@ -52,7 +52,7 @@
     "comment": "Shown on the account screen to a Tabs Lite Pro subscriber, in the version of the app without Tabs Lite Pro"
   },
   "ios_account_delete_confirm_message_free": {
-    "value": "This permanently deletes your account and the playlists synced to it. Favorites and playlists on this device are kept. If you have a Tabs Lite Pro subscription, it isn't cancelled automatically; cancel it where you bought it.",
+    "value": "This permanently deletes your account, the playlists synced to it, and your private tabs. Favorites, playlists and tabs saved on this device are kept. If you have a Tabs Lite Pro subscription, it isn't cancelled automatically; cancel it where you bought it.",
     "comment": "Body of the dialog that confirms deleting the account, in the version of the app without Tabs Lite Pro"
   },
   "ios_search_prompt": {
