@@ -1,8 +1,8 @@
 package com.gbros.tabslite.ui.home
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Badge
 import com.gbros.tabslite.ui.common.SongSelectionAddDialog
 import androidx.compose.foundation.layout.Box
@@ -318,12 +318,24 @@ fun HomeScreen(
     )
 }
 
-/** The menu's [icon], with a dot at its corner if moderators answered about the user's tabs or fixes and the user hasn't seen it */
+/**
+ * The menu's [icon], with a dot if moderators answered about the user's tabs or fixes and the user hasn't seen it: [inset] in from
+ * the icon's top right corner, for an icon with empty space around what it draws
+ */
 @Composable
-private fun MenuIconWithDot(hasNewResponse: Boolean, icon: @Composable () -> Unit) {
+private fun MenuIconWithDot(hasNewResponse: Boolean, inset: Dp = 0.dp, icon: @Composable () -> Unit) {
     val description = stringResource(R.string.label_new_review_response)
-    BadgedBox(badge = { if (hasNewResponse) Badge(modifier = Modifier.semantics { contentDescription = description }) }) { icon() }
+    Box {
+        icon()
+        if (hasNewResponse) {
+            // not a BadgedBox, which puts it outside the icon, where the menu's round button cuts it off
+            Badge(modifier = Modifier.align(Alignment.TopEnd).padding(top = inset, end = inset).size(DOT_SIZE).semantics { contentDescription = description })
+        }
+    }
 }
+
+/** The size of the dot on the menu's icon */
+private val DOT_SIZE = 10.dp
 
 /**
  * The search bar (covered by the bar to add songs to a playlist while songs are picked from Favorites or
@@ -349,7 +361,7 @@ private fun ColumnScope.HomeSearchBar(
                     if (state.importProgress > 0f) {
                         CircularProgressIndicator(progress = { state.importProgress })
                     }
-                    MenuIconWithDot(hasNewResponse = state.newResponses.isNotEmpty()) {
+                    MenuIconWithDot(hasNewResponse = state.newResponses.isNotEmpty(), inset = 6.dp) {
                         Icon(
                             imageVector = ImageVector.vectorResource(id = R.drawable.ic_launcher_foreground),
                             contentDescription = stringResource(R.string.generic_action_menu),
