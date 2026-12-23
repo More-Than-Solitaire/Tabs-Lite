@@ -203,10 +203,21 @@ class AccountTest {
     }
 
     @Test
-    fun withoutTheStoreThereIsNoPrice() = app.scenario {
-        playStore.makeUnavailable()
+    fun withoutTheStoreProIsBoughtOnTheWebsite() = app.scenario {
+        playStore.uninstall()
 
-        assertNull(newAccountScreen().state.shown().plusPrice)
+        val state = newAccountScreen().state.shown()
+        assertNull(state.plusPrice)
+        assertTrue(state.offersWebPurchase)
+    }
+
+    @Test
+    fun aStoreThatCantSellProDoesntPointToTheWebsite() = app.scenario {
+        playStore.stopSelling()
+
+        val state = newAccountScreen().state.shown()
+        assertNull(state.plusPrice)
+        assertFalse(state.offersWebPurchase)
     }
 
     @Test
@@ -240,7 +251,7 @@ class AccountTest {
     }
 
     @Test
-    fun aFailedPurchasePointsToTheWebsite() = app.scenario {
+    fun aFailedPurchaseIsShownWithoutPointingToTheWebsite() = app.scenario {
         playStore.purchasesFail = true
         signIn("buyer")
         val screen = newAccountScreen()
@@ -250,6 +261,7 @@ class AccountTest {
         val state = screen.state.shown()
         assertFalse(state.isPlus)
         assertTrue(state.purchaseFailed)
+        assertFalse(state.offersWebPurchase)
     }
 
     @Test

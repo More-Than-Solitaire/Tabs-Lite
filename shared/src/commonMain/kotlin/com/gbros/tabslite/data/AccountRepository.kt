@@ -193,6 +193,9 @@ class AccountRepository(
     /** Progress of linking this device's store purchase to the signed in account */
     val linkState: StateFlow<LinkState> = _linkState.asStateFlow()
 
+    /** Whether this device has the store that sells Pro, even if it can't be reached now */
+    val isStoreInstalled: Boolean get() = purchases.isStoreInstalled
+
     /** Null until it loads, or if the store isn't available */
     val plusProduct: StateFlow<ProPurchases.Product?> get() = purchases.product
 

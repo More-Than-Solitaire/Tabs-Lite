@@ -22,21 +22,53 @@ class AccountScreenTest {
 
     @Test
     fun signingInComesBeforePro() {
-        compose.setContent {
-            AppTheme {
-                AccountScreen(
-                    state = AccountUiState(),
-                    isGoogleSignInAvailable = true,
-                    onNavigateBack = {}, onSubscribe = {}, onSignInWithGoogle = {}, onSendEmailLink = {}, onFinishEmailSignIn = {},
-                    onRetryLink = {}, onSignOut = {}, onDeleteAccount = {}, onDismissError = {},
-                )
-            }
-        }
+        show(AccountUiState())
 
         compose.onNodeWithText("Account").assertIsDisplayed()
         compose.onNodeWithText("Email me a sign-in link").assertIsDisplayed()
         val signIn = compose.onNodeWithText("Sign in with Google").getUnclippedBoundsInRoot()
         val pro = compose.onNodeWithText("Tabs Lite Pro").getUnclippedBoundsInRoot()
         assertTrue(signIn.bottom <= pro.top)
+    }
+
+    @Test
+    fun withoutGooglePlayProIsBoughtOnTheWebsite() {
+        show(AccountUiState(isSignedIn = true, offersWebPurchase = true))
+
+        compose.onNodeWithText(WEBSITE_BUTTON).assertExists()
+    }
+
+    @Test
+    fun aMissingPriceDoesntPointToTheWebsite() {
+        show(AccountUiState(isSignedIn = true))
+
+        compose.onNodeWithText("Tabs Lite Pro isn't available from Google Play right now", substring = true).assertExists()
+        compose.onNodeWithText("tabslite.com", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aFailedPurchaseCanBeTriedAgainWithoutPointingToTheWebsite() {
+        show(AccountUiState(isSignedIn = true, plusPrice = "$7.00", purchaseFailed = true))
+
+        compose.onNodeWithText("$7.00", substring = true).assertExists()
+        compose.onNodeWithText("Couldn't buy Pro through Google Play", substring = true).assertExists()
+        compose.onNodeWithText("tabslite.com", substring = true).assertDoesNotExist()
+    }
+
+    /** Shows the screen with [state] */
+    private fun show(state: AccountUiState) = compose.setContent {
+        AppTheme {
+            AccountScreen(
+                state = state,
+                isGoogleSignInAvailable = true,
+                onNavigateBack = {}, onSubscribe = {}, onSignInWithGoogle = {}, onSendEmailLink = {}, onFinishEmailSignIn = {},
+                onRetryLink = {}, onSignOut = {}, onDeleteAccount = {}, onDismissError = {},
+            )
+        }
+    }
+
+    private companion object {
+        /** The button that opens the website to buy Pro */
+        const val WEBSITE_BUTTON = "Buy Pro on tabslite.com"
     }
 }
