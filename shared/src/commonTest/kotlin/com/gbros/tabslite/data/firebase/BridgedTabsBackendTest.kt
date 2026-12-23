@@ -5,7 +5,6 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
-import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.utilities.ErrorReporter
 import com.gbros.tabslite.utilities.ErrorReports
@@ -175,18 +174,6 @@ class BridgedTabsBackendTest {
         assertEquals(listOf(true, true), firestore.queries.map { it.second })
         assertEquals(listOf("songs/s1" to true), firestore.reads)
         assertTrue(firestore.sets.isEmpty())
-    }
-
-    @Test
-    fun aSongCanBeAddedWithoutAGenre() = runTest {
-        uid = "u1"
-
-        val id = backend.createSong(SongRequestType(song_name = "First Song", artist_name = "Brand New Band", artist_id = "a1", song_genre = SongGenre.Other.toString()))
-
-        val (path, fields) = firestore.sets.single()
-        assertEquals("songs/$id", path)
-        assertEquals("", fields["song_genre"])
-        assertEquals("u1", fields["created_by"])
     }
 
     @Test

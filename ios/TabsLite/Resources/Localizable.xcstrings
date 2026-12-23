@@ -4768,6 +4768,18 @@
         }
       }
     },
+    "label_song_genre": {
+      "comment": "Label of the genre field when adding a new song",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genre"
+          }
+        }
+      }
+    },
     "label_song_genre_not_set": {
       "comment": "The genre field when adding a new song, while no genre is chosen",
       "extractionState": "manual",
@@ -4776,18 +4788,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not set"
-          }
-        }
-      }
-    },
-    "label_song_genre_optional": {
-      "comment": "Label of the optional genre field when adding a new song",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Genre (optional)"
           }
         }
       }

@@ -333,7 +333,7 @@
     <string name="action_add_new_song" translation_description="Row in the song picker that opens the fields for adding a song that isn't on Tabs Lite yet">Add a new song</string>
     <string name="action_add_named_new_song" translation_description="Row in the song picker that opens the fields for adding a song that isn't on Tabs Lite yet, named after what the user searched for. %1$s is the search.">Add “%1$s” as a new song</string>
     <string name="title_new_song" translation_description="Heading of the fields for adding a new song in the song picker">New song</string>
-    <string name="label_song_genre_optional" translation_description="Label of the optional genre field when adding a new song">Genre (optional)</string>
+    <string name="label_song_genre" translation_description="Label of the genre field when adding a new song">Genre</string>
     <string name="label_song_genre_not_set" translation_description="The genre field when adding a new song, while no genre is chosen">Not set</string>
     <string name="message_artist_checking" translation_description="Under the artist field when adding a new song, while checking whether the artist is on Tabs Lite">Looking up the artist…</string>
     <string name="message_artist_existing" translation_description="Under the artist field when adding a new song, when the artist is already on Tabs Lite">Artist found on Tabs Lite</string>

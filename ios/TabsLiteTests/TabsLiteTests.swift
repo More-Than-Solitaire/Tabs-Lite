@@ -401,7 +401,10 @@ final class FakeViewModelTests: XCTestCase {
     func testNewSongIsAddedOnlyWithTheTab() {
         let store = FakeStore()
         let create = FakeCreateTabViewModel(store: store, songId: nil)
+        create.newSongUpdated(songName: "New Song", artistName: "John Newton", genre: .other)
+        XCTAssertFalse(create.state.songPicker.canPickNewSong)
         create.newSongUpdated(songName: "New Song", artistName: "John Newton", genre: .folk)
+        XCTAssertTrue(create.state.songPicker.canPickNewSong)
         XCTAssertEqual(create.state.songPicker.artistMatch, .existing)
         create.newSongUpdated(songName: "New Song", artistName: "Someone New", genre: .folk)
         XCTAssertEqual(create.state.songPicker.artistMatch, .new)

@@ -626,7 +626,7 @@ struct SongPickerSheet: View {
         .onChange(of: picker.revision) { takeFieldsFromState() }
     }
 
-    /// Describing a song that isn't on Tabs Lite yet: its name, artist and (optionally) genre
+    /// Describing a song that isn't on Tabs Lite yet: its name, artist and genre
     private var newSongForm: some View {
         Section {
             TextField(L.s("label_create_tab_song_name"), text: $newSongName)
@@ -645,9 +645,9 @@ struct SongPickerSheet: View {
                 case .unknown: EmptyView()
                 }
             }
-            Picker(L.s("label_song_genre_optional"), selection: Binding(get: { picker.newSongGenre }, set: { reportNewSong(genre: $0) })) {
-                // "not set" first, then the genres in order
-                Text(L.s("label_song_genre_not_set")).tag(SongGenre.other)
+            Picker(L.s("label_song_genre"), selection: Binding(get: { picker.newSongGenre }, set: { reportNewSong(genre: $0) })) {
+                // a picker needs a tag for what it shows, but not having a genre can't be picked
+                if picker.newSongGenre == .other { Text(L.s("label_song_genre_not_set")).tag(SongGenre.other) }
                 ForEach(SongGenre.allCases.filter { $0 != .other }, id: \.self) { Text($0.label).tag($0) }
             }
             Button(L.s("action_use_new_song")) {

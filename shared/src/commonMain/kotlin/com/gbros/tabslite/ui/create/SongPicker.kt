@@ -28,7 +28,7 @@ data class SongPickerState(
     val newSongName: String = "",
     /** The new song's artist */
     val newSongArtist: String = "",
-    /** The new song's genre */
+    /** The new song's genre; [SongGenre.Other] until one is picked */
     val newSongGenre: SongGenre = SongGenre.Other,
     /** Whether [newSongArtist] is an existing artist or a new one, once it's been looked up */
     val artistMatch: ArtistMatch = ArtistMatch.Unknown,
@@ -36,6 +36,6 @@ data class SongPickerState(
     /** Goes up when the ViewModel filled in [query] or the new song itself, so the sheet's fields show it */
     val revision: Int = 0,
 ) {
-    /** Whether the new song has a name and an artist, so it can be picked */
-    val canPickNewSong: Boolean get() = newSongName.isNotBlank() && newSongArtist.isNotBlank()
+    /** Whether the new song has a name, an artist and a genre, so it can be picked */
+    val canPickNewSong: Boolean get() = newSongName.isNotBlank() && newSongArtist.isNotBlank() && newSongGenre != SongGenre.Other
 }

@@ -76,7 +76,7 @@ interface TabsBackend {
     suspend fun fetchChordVariations(chordIds: List<String>, tuning: ChordTuning, tabId: String? = null): Map<String, List<ChordVariation>>
 
     /**
-     * Returns the existing song with the same name, artist and genre if there is one. The genre may be blank.
+     * Returns the existing song with the same name, artist and genre if there is one.
      * @throws IllegalStateException if nobody is signed in
      */
     suspend fun createSong(song: SongRequestType): String

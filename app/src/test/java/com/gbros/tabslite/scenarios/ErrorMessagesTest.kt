@@ -49,7 +49,7 @@ class ErrorMessagesTest {
         val screen = newCreateTab()
         backend.failure = FakeTabsBackend.Failure.Unexpected
 
-        screen.newSongUpdated("Live Forever", "Oasis", SongGenre.Other)
+        screen.newSongUpdated("Live Forever", "Oasis", SongGenre.Rock)
         assertEquals(ArtistMatch.Unknown, screen.state.shown().songPicker.artistMatch)
         assertTrue(screen.state.shown().songPicker.canPickNewSong)
 
@@ -69,7 +69,7 @@ class ErrorMessagesTest {
     fun aNewSongThatCantBeAddedWithItsTabShowsWhatWentWrong() = app.scenario {
         signIn("alice")
         val screen = newCreateTab()
-        screen.newSongUpdated("First Song", "Brand New Band", SongGenre.Other)
+        screen.newSongUpdated("First Song", "Brand New Band", SongGenre.Rock)
         screen.newSongPicked()
         screen.typeContent("[Verse]\n{ch:G}Hello")
         screen.difficultyUpdated(TabDifficulty.novice)
