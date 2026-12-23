@@ -67,6 +67,8 @@ fun PlaylistSongList(
      * unpicks instead of opening the song, and songs can't be swiped away.
      */
     onToggleSelected: (entryId: Int) -> Unit = {},
+    /** The tabs moderators answered about that the user hasn't seen the answer to, marked with an icon */
+    newResponseTabIds: Set<String> = emptySet(),
     /** Whether the playlist hasn't been read yet, so nothing is shown rather than the empty playlist card */
     isLoading: Boolean = false,
 ) {
@@ -150,6 +152,7 @@ fun PlaylistSongList(
                                 song = song.tab,
                                 selecting = selectedEntryIds.isNotEmpty(),
                                 selected = entryId in selectedEntryIds,
+                                hasNewResponse = song.tab.tabId in newResponseTabIds,
                                 interactionSource = interactionSource,
                                 onClick = { if (selectedEntryIds.isEmpty()) onNavigateToPlaylistEntry(entryId) else onToggleSelected(entryId) },
                                 onLongClick = { onToggleSelected(entryId) },
@@ -230,6 +233,7 @@ private fun PlaylistSongRow(
     song: Tab,
     selecting: Boolean,
     selected: Boolean,
+    hasNewResponse: Boolean,
     interactionSource: MutableInteractionSource,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -259,7 +263,7 @@ private fun PlaylistSongRow(
                 handle()
             }
             // the check mark beside it shows whether it's picked
-            SongListItemRow(song = song, showSelectedIcon = false)
+            SongListItemRow(song = song, showSelectedIcon = false, hasNewResponse = hasNewResponse)
         }
     }
 }

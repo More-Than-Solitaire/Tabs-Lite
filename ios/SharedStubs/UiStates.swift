@@ -49,7 +49,36 @@ public struct HomeUiState: Hashable, Sendable {
     public var storageFull = false
     /// Whether this edition has Pro (false in the `TabsLiteFree` target), which the account entry is then named after
     public var proAvailable = true
+    /// What moderators answered about the user's tabs and fixes that the user hasn't seen, latest first
+    public var newResponses: [ReviewResponse] = []
+    /// The tabs `newResponses` is about, which the lists mark
+    public var newResponseTabIds: Set<String> { Set(newResponses.map(\.tabId)) }
     public init() {}
+}
+
+// MARK: - Moderators' answers
+
+/// `ui.review.ReviewResponsesUiState`
+public struct ReviewResponsesUiState: Hashable, Sendable {
+    /// Latest first, including the seen ones the user can still act on
+    public var responses: [ReviewResponse] = []
+    /// `responses` hasn't been read yet, so the screen shows nothing rather than an empty list
+    public var isLoading = false
+    public init(responses: [ReviewResponse] = [], isLoading: Bool = false) {
+        self.responses = responses
+        self.isLoading = isLoading
+    }
+}
+
+/// `ui.tab.ReviewCardUiState`: what moderators answered about the tab shown
+public struct ReviewCardUiState: Hashable, Sendable {
+    public var outcome: ReviewOutcome
+    /// Why they declined it; empty for an approval, or if they gave no reason
+    public var reason: String
+    public init(outcome: ReviewOutcome, reason: String = "") {
+        self.outcome = outcome
+        self.reason = reason
+    }
 }
 
 // MARK: - Search
@@ -87,6 +116,8 @@ public struct SongVersionUiState: Hashable, Sendable {
     public var typeCounts: [TabType: Int] = [:]
     public var selectedType: TabType? = nil
     public var versions: [Tab] = []
+    /// The tabs moderators answered about that the user hasn't seen the answer to, which the list marks
+    public var newResponseTabIds: Set<String> = []
     /// After an error, `versions` still has the ones already on the device
     public var loadingState: LoadingState = .loading
     public init(songName: String = "", typeCounts: [TabType: Int] = [:], selectedType: TabType? = nil, versions: [Tab] = [], loadingState: LoadingState = .loading) {
@@ -365,6 +396,9 @@ public struct CastPickerUiState: Hashable, Sendable {
     public init() {}
 }
 
+/// `ui.tab.OwnFixStatus`: where the user's own fix to the tab is, while the tab is shown with it
+public enum OwnFixStatus: CaseIterable, Hashable, Sendable { case pending, declined }
+
 /// `ui.tab.TabUiState`
 public struct TabUiState: Hashable, Sendable {
     public var loadingState: LoadingState = .loading
@@ -383,8 +417,16 @@ public struct TabUiState: Hashable, Sendable {
     public var myNote: String? = nil
     public var noteState: NoteState = .loaded
     public var canEditNote = false
-    /// The signed-in user wrote this private or pending tab, so can change it in place rather than suggest a fix
+    /// The signed-in user wrote this private, pending or declined tab, so can change it in place rather than suggest a fix
     public var canEditOwn = false
+    /// The user wrote this tab
+    public var isOwnTab = false
+    /// The user's own tab is being submitted for review, taken back to private or deleted
+    public var isChangingStatus = false
+    /// What moderators answered about this tab or the user's fix to it; call `onReviewCardShown` once it's on the screen
+    public var reviewCard: ReviewCardUiState? = nil
+    /// `tab` is shown with the fix the signed-in user suggested, which only they see; nil if it's as everyone sees it
+    public var ownFix: OwnFixStatus? = nil
     public var fontSizeSp: Double = 14
     public var fontStyle: FontStyle = .modern
     public var pageTurnerMode: PageTurnerMode = .off
@@ -417,6 +459,8 @@ public struct PlaylistUiState: Hashable, Sendable {
     public var title = ""
     public var description = ""
     public var songs: [PlaylistTab] = []
+    /// The tabs moderators answered about that the user hasn't seen the answer to, which the list marks
+    public var newResponseTabIds: Set<String> = []
     public var isPlus = false
     public var shareLink: String? = nil
     public var isUpdatingShare = false
@@ -569,6 +613,14 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var problems: [SubmitProblem] = [.songNotLoaded, .noContent, .noDifficulty, .noTuning]
     public var isSignedIn = false
     public var hasPendingFix = false
+    /// Why moderators declined the user's tab or fix being changed here; empty if they gave no reason, nil if it wasn't declined
+    public var declinedReason: String? = nil
+    /// Submitting replaces an earlier fix of the user's to this tab, which isn't filled in here
+    public var replacesEarlierFix = false
+    /// What's written is in a saved draft, which opens again the next time
+    public var isSavedDraft = false
+    /// Submitting sends the user's own declined tab for review again, rather than just saving the change
+    public var isResubmission: Bool { mode == .editOwn && declinedReason != nil }
     public var hasUnsavedChanges = false
     /// For a new tab or version: keep it to the user (private) rather than submitting it for review. On by default.
     public var keepPrivate = true

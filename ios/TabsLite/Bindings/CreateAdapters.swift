@@ -46,6 +46,8 @@ final class CreateTabAdapter: CreateTabViewModeling {
     }
     func newSongPicked() { kotlin.doNewSongPicked() }
     func submitTab() { kotlin.submitTab() }
+    func keepDraftForSignIn() { kotlin.keepDraftForSignIn() }
+    func discardDraft() { kotlin.discardDraft() }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
     func onUserMessageAction(action: SharedStubs.UserMessage.Action) {
         kotlin.onUserMessageAction(action: action.sameCase(in: Shared.UserMessage.Action.self))
@@ -167,6 +169,9 @@ extension SharedStubs.CreateTabUiState {
         problems = state.problems.map { $0.sameCase(in: SharedStubs.SubmitProblem.self) }
         isSignedIn = state.isSignedIn
         hasPendingFix = state.hasPendingFix
+        declinedReason = state.declinedReason
+        replacesEarlierFix = state.replacesEarlierFix
+        isSavedDraft = state.isSavedDraft
         hasUnsavedChanges = state.hasUnsavedChanges
         keepPrivate = state.keepPrivate
         canChangePrivacy = state.canChangePrivacy

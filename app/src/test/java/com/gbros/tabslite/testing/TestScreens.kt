@@ -669,6 +669,18 @@ class TestTabScreen internal constructor(
      */
     fun rate(stars: Int) = viewModel.onRate(stars)
 
+    /** The card with the moderators' answer appears, as it does as soon as the state has one */
+    fun seeReviewCard() = viewModel.onReviewCardShown()
+
+    /** Tap Close on the card about an approval */
+    fun closeReviewCard() = viewModel.onDismissReviewCard()
+
+    /** Tap Keep private on the card about a declined tab */
+    fun keepPrivate() = viewModel.onCancelReview()
+
+    /** Tap Discard fix on the card about a declined fix, and confirm it */
+    fun discardFix() = viewModel.onDiscardDeclinedFix()
+
     /** Show the store's review sheet the state asked for, as the screen does */
     fun showReviewSheet() = viewModel.onReviewAsked()
 

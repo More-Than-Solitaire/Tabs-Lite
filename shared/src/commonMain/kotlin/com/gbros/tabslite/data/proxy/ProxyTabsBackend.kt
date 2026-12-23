@@ -12,6 +12,7 @@ import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.AccountsUnavailableException
@@ -123,6 +124,12 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
 
     override suspend fun fetchMyTabEdit(tabId: String): TabEditRequestType? = null
 
+    override suspend fun fetchReviewResponses(): List<ReviewResponse> = emptyList()
+
+    override suspend fun markReviewResponseRead(tabId: String): Unit = throw AccountsUnavailableException()
+
+    override suspend fun deleteReviewResponse(tabId: String): Unit = throw AccountsUnavailableException()
+
     override suspend fun createSong(song: SongRequestType): String = throw AccountsUnavailableException()
 
     override suspend fun fetchArtistId(artistName: String): String = throw AccountsUnavailableException()
@@ -131,7 +138,7 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
 
     override suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab = throw AccountsUnavailableException()
 
-    override suspend fun updateOwnTab(update: TabEditRequestType): Unit = throw AccountsUnavailableException()
+    override suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean): Unit = throw AccountsUnavailableException()
 
     override suspend fun setOwnTabStatus(tabId: String, status: OwnTabStatus): Unit = throw AccountsUnavailableException()
 

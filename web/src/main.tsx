@@ -20,6 +20,9 @@ import { applyTheme } from './store/settings';
 import { isLetter } from './model/browse';
 import { AboutPage } from './views/AboutPage';
 import { AccountPage } from './views/AccountPage';
+import { NewResponseDot } from './views/components/ReviewResponses';
+import { ResponsesPage } from './views/ResponsesPage';
+import { startReviewResponses } from './data/reviewResponses';
 import { ArtistPage } from './views/ArtistPage';
 import { BrowseArtistsPage, BrowseSongsPage } from './views/BrowsePages';
 import { CreateTabPage } from './views/CreateTabPage';
@@ -114,6 +117,7 @@ function App({ url }: { url: URL }) {
   if (/^\/settings\/?$/.test(path)) return <SettingsPage />;
   if (/^\/tuner\/?$/.test(path)) return <TunerPage />;
   if (/^\/account\/?$/.test(path)) return <AccountPage />;
+  if (/^\/responses\/?$/.test(path)) return <ResponsesPage />;
   if (/^\/sign-in\/?$/.test(path)) return <SignInPage />;
   if (/^\/tv\/?$/.test(path)) return <TvPage linkCode={url.searchParams.get('code') ?? ''} />;
   // the TV cast page runs on its own, without the site around it (see the end of this file)
@@ -196,6 +200,7 @@ function Header({ path }: { path: string }) {
               <Icon name={icon} />
             </span>
             <span>{label}</span>
+            {href === '/account' && <NewResponseDot />}
           </a>
         ))}
       </nav>
@@ -312,6 +317,7 @@ if (TV_CAST_PATH.test(location.pathname)) {
   startSync();
   startOfflineSync();
   startPrivateTabCleanup();
+  startReviewResponses();
   registerServiceWorker();
   startInstallPrompt();
   interceptLinks();

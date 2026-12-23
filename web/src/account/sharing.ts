@@ -1,3 +1,4 @@
+import { REJECTED } from '../model/tab';
 import { useEffect, useState } from 'preact/hooks';
 import {
   arrayRemove,
@@ -595,7 +596,7 @@ async function removeFromTabsSharedThrough(playlistId: string, memberUid: string
   // who can read them now, not when they were saved here, since people join the tabs from their own devices
   const tabs = await refreshTabs(own);
   for (const tab of tabs.values()) {
-    if (!canEditDirectly(tab, uid) || !tab.readers.includes(memberUid)) continue;
+    if (!canEditDirectly(tab, uid) || tab.status === REJECTED || !tab.readers.includes(memberUid)) continue;
     const access = await getDoc(doc(db, 'tabs', tab.id, 'access', memberUid));
     if (!cameThroughPlaylist(access.exists() ? parseAccess(memberUid, access.data()) : null, playlistId)) continue;
     await removeTabReader(tab, memberUid);

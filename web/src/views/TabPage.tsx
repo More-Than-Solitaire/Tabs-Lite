@@ -10,7 +10,10 @@ import { InviteError, joinTab } from '../account/sharing';
 import { setOwnTabStatus } from '../data/create';
 import { OfflineError } from '../model/errors';
 import { canEditDirectly, isAuthor, isPrivate, isSecret } from '../model/sharing';
-import { PENDING, PRIVATE } from '../model/tab';
+import { PENDING, PRIVATE, REJECTED } from '../model/tab';
+import { applyFix } from '../model/ownFix';
+import { useOwnFix } from '../data/ownFixes';
+import { ReviewResponseCard } from './components/ReviewResponses';
 import { replacePage } from '../router';
 import {
   createTabUrl,
@@ -240,7 +243,7 @@ function playlistEntryUrl(playlist: Playlist, playlistId: string, order: number[
 }
 
 function TabView({
-  tab,
+  tab: storedTab,
   context,
   linkTranspose,
   onTabChange,
@@ -252,6 +255,9 @@ function TabView({
 }) {
   const { isPlus, user } = useAccount();
   const uid = user?.uid ?? null;
+  const ownFix = useOwnFix(storedTab.id, uid, onTabChange);
+  /** The tab as the user sees it: with their own fix, if they suggested one. Anything saved starts from `storedTab`. */
+  const tab = useMemo(() => (ownFix ? applyFix(storedTab, ownFix.fix) : storedTab), [storedTab, ownFix?.fix]);
   const library = useLibrary();
   const [settings, setSettings] = useState<TabSettings>(() => loadTabSettings(tab.id));
   /** The transpose from the link, which isn't saved as the tab's own */
@@ -357,9 +363,16 @@ function TabView({
 
   const note = useTabNote(tab.id);
   // after the content, so a tab is rated once it's been seen; private tabs can't be rated
-  const myRating = useMyRating(tab, rating, setRating);
-  const ratingControl = !isPrivate(tab) && <TabRating summary={rating} mine={myRating} />;
-  const actions = useTabActions({ tab, uid, transpose, snackbar: phone !== null, feedbackTags: castFeedbackTags(cast, castProblem), onTabChange });
+  const myRating = useMyRating(storedTab, rating, setRating);
+  // a declined tab can only be read by its author
+  const ratingControl = !isPrivate(tab) && tab.status !== REJECTED && <TabRating summary={rating} mine={myRating} />;
+  const actions = useTabActions({ tab: storedTab, uid, transpose, snackbar: phone !== null, feedbackTags: castFeedbackTags(cast, castProblem), onTabChange });
+  const reviewResponse = (
+    <>
+      <ReviewResponseCard tab={storedTab} uid={uid} busy={actions.statusBusy} onKeepPrivate={actions.changeStatus} showsOwnFix={ownFix?.declined === true} />
+      {ownFix && !ownFix.declined && <p class="notice own-fix">This is the tab with your suggested fix, which is waiting for review. Only you see it until it’s approved.</p>}
+    </>
+  );
 
   const chordStrip = {
     chords: parsed.chords,
@@ -477,7 +490,12 @@ function TabView({
         tab={tab}
         facts={tabFacts(tab, transpose, prefs.useFlats, prefs.chordNotation)}
         ratingText={isPrivate(tab) ? null : shortRating(rating.rating, rating.votes)}
-        status={<TabStatus tab={tab} uid={uid} />}
+        status={
+          <>
+            <TabStatus tab={tab} uid={uid} />
+            {reviewResponse}
+          </>
+        }
         versionPicker={versionPicker}
         isPlus={isPlus}
         actions={actions}
@@ -539,6 +557,7 @@ function TabView({
         notation={prefs.chordNotation}
         versionPicker={versionPicker}
       />
+      {reviewResponse}
       <TabActions tab={tab} actions={actions} />
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
@@ -685,11 +704,14 @@ function useTabActions({
 
   /** Submit the author's private tab for review, or take a pending one back. */
   const changeStatus = async (status: typeof PRIVATE | typeof PENDING) => {
+    // a declined tab isn't public any more, so there's nothing to warn about
     const question =
-      status === PENDING
+      tab.status === REJECTED
+        ? null
+        : status === PENDING
         ? 'Submit this tab for review? Once moderators approve it, anyone can find it in search, and it stops being private.'
         : 'Take this tab back from review? It becomes private again, so only you and the people you share it with can see it.';
-    if (!confirm(question)) return;
+    if (question && !confirm(question)) return;
     setStatusBusy(true);
     setStatusError('');
     try {
@@ -747,7 +769,7 @@ function useTabActions({
     share: () => void share(),
     /** Where the author edits the tab, or null for anyone else */
     editUrl: tab.songId && editable ? editTabUrl(tab.songId, tab.id) : null,
-    /** Submits the author's private tab for review, or takes a pending one back */
+    /** Submits the author's private tab for review, or makes a pending or declined one private */
     changeStatus: () => void changeStatus(tab.status === PRIVATE ? PENDING : PRIVATE),
     statusBusy,
     /** Where other readers fix the tab or write their own version, or null where they can't */
@@ -793,7 +815,7 @@ function TabActions({ tab, actions }: { tab: Tab; actions: TabActionsState }) {
             <button type="button" disabled={actions.statusBusy} onClick={actions.changeStatus}>
               Submit for review
             </button>
-          ) : (
+          ) : tab.status === REJECTED ? null : (
             <button type="button" disabled={actions.statusBusy} onClick={actions.changeStatus} title="Make it private again">
               Under review (cancel)
             </button>

@@ -3,7 +3,7 @@ import { getAccount, subscribeAccount, whenAccountReady, type AccountState } fro
 import { db } from '../firebase';
 import { errorCode, OfflineError } from '../model/errors';
 import { needsRefresh } from '../model/offline';
-import { APPROVED, PENDING, PRIVATE, TAKEDOWN, toTab, UG_ID_PREFIX, type Tab } from '../model/tab';
+import { APPROVED, PENDING, PRIVATE, REJECTED, TAKEDOWN, toTab, UG_ID_PREFIX, type Tab } from '../model/tab';
 import { deleteSavedTabs, deleteSavedTabsWithStatus, getSavedTabs, saveTabs } from '../store/offline';
 
 export type { Tab };
@@ -12,7 +12,10 @@ export type { Tab };
 export const READABLE_STATUSES: readonly Tab['status'][] = [APPROVED, PENDING];
 
 /** Statuses only some accounts can read, so copies saved on this browser belong to the signed-in account. */
-export const RESTRICTED_STATUSES: readonly Tab['status'][] = [PRIVATE, TAKEDOWN];
+export const RESTRICTED_STATUSES: readonly Tab['status'][] = [PRIVATE, TAKEDOWN, REJECTED];
+
+/** Statuses that can change without the tab being edited here, so a saved copy is checked with the server before it's shown. */
+const RECHECKED_STATUSES: readonly Tab['status'][] = [PRIVATE, PENDING, REJECTED];
 
 export function normalizeTabId(tabId: string): string {
   return /^\d+$/.test(tabId) ? UG_ID_PREFIX + tabId : tabId;
@@ -40,8 +43,9 @@ export function knownTabNames(tabId: string): TabNames | null {
 
 /**
  * A tab by ID: from this page's cache, then the copy saved on this device, then Firestore. Every tab
- * downloaded is saved, like the app's local tab cache, so it opens offline next time. A saved private
- * tab is checked with the server first when online, since its author can take away access.
+ * downloaded is saved, like the app's local tab cache, so it opens offline next time. A saved private,
+ * pending or declined tab is checked with the server first when online, since its author can take away
+ * access and moderators can approve or decline it.
  */
 export async function fetchTab(tabId: string): Promise<Tab | null> {
   const id = normalizeTabId(tabId);
@@ -49,11 +53,11 @@ export async function fetchTab(tabId: string): Promise<Tab | null> {
   if (cached) return cached;
   const saved = (await getSavedTabs([id])).get(id);
   if (saved) {
-    if (saved.tab.status === PRIVATE && navigator.onLine) {
+    if (RECHECKED_STATUSES.includes(saved.tab.status) && navigator.onLine) {
       try {
         return (await download([id])).get(id) ?? null;
       } catch (e) {
-        console.warn("Couldn't check a private tab, so showing the saved copy", e);
+        console.warn("Couldn't check a tab's status, so showing the saved copy", e);
       }
     }
     tabCache.set(id, saved.tab);
@@ -85,6 +89,9 @@ const MAX_IDS_PER_QUERY = Math.floor(MAX_DISJUNCTIONS / READABLE_STATUSES.length
 /** Signed in, there's one more branch: private and readable. */
 const MAX_IDS_PER_SIGNED_IN_QUERY = Math.floor(MAX_DISJUNCTIONS / (READABLE_STATUSES.length + 1));
 const MAX_IDS_PER_SINGLE_STATUS_QUERY = MAX_DISJUNCTIONS;
+/** What only a tab's author can read */
+const HIDDEN_STATUSES = [REJECTED, TAKEDOWN];
+const MAX_IDS_PER_HIDDEN_QUERY = Math.floor(MAX_DISJUNCTIONS / HIDDEN_STATUSES.length);
 
 /** Adds a tab to the caches, e.g. one this browser just created. */
 export function cacheTab(tab: Tab) {
@@ -168,7 +175,7 @@ function queryPublic(ids: string[]): Promise<Tab[]> {
   );
 }
 
-/** The tabs among `ids` that `uid` can read: public ones, private ones shared with them, and their own taken-down ones. */
+/** The tabs among `ids` that `uid` can read: public ones, private ones shared with them, and their own declined and taken-down ones. */
 async function queryAsAccount(ids: string[], uid: string): Promise<Tab[]> {
   const missingFrom = (tabs: Tab[]) => ids.filter((id) => !tabs.some((tab) => tab.id === id));
   let tabs: Tab[] | null = null;
@@ -196,17 +203,17 @@ async function queryAsAccount(ids: string[], uid: string): Promise<Tab[]> {
     tabs = await queryPublic(ids);
     tabs.push(...(await queryRestricted(missingFrom(tabs), [where('status', '==', PRIVATE), where('readers', 'array-contains', uid)], 'private')));
   }
-  // The rules keep a taken-down tab readable by its author only, so no public status filter returns it.
-  const takenDown = [where('status', '==', TAKEDOWN), where('contributor.user_id', '==', uid)];
-  tabs.push(...(await queryRestricted(missingFrom(tabs), takenDown, 'taken-down')));
+  // The rules keep a declined or taken-down tab readable by its author only, so no public status filter returns it.
+  const hidden = [where('status', 'in', HIDDEN_STATUSES), where('contributor.user_id', '==', uid)];
+  tabs.push(...(await queryRestricted(missingFrom(tabs), hidden, 'declined and taken-down', MAX_IDS_PER_HIDDEN_QUERY)));
   return tabs;
 }
 
-/** The tabs among `ids` that match `filters`, which select one restricted status. A refusal leaves them not found. */
-async function queryRestricted(ids: string[], filters: QueryConstraint[], what: string): Promise<Tab[]> {
+/** The tabs among `ids` that match `filters`, which select restricted statuses, `idsPerQuery` at a time. A refusal leaves them not found. */
+async function queryRestricted(ids: string[], filters: QueryConstraint[], what: string, idsPerQuery = MAX_IDS_PER_SINGLE_STATUS_QUERY): Promise<Tab[]> {
   if (ids.length === 0) return [];
   try {
-    return await runQueries(chunked(ids, MAX_IDS_PER_SINGLE_STATUS_QUERY).map((chunk) => query(tabsCollection(), ...filters, where('id', 'in', chunk), limit(chunk.length))));
+    return await runQueries(chunked(ids, idsPerQuery).map((chunk) => query(tabsCollection(), ...filters, where('id', 'in', chunk), limit(chunk.length))));
   } catch (e) {
     if (!navigator.onLine) throw e;
     console.warn(`Couldn't check for your ${what} tabs`, e);
@@ -215,14 +222,15 @@ async function queryRestricted(ids: string[], filters: QueryConstraint[], what: 
 }
 
 /**
- * Forgets copies of private and taken-down tabs that the server no longer returns, because the
- * author took away this account's access (or deleted the tab), so they don't stay readable here.
+ * Forgets copies of private, pending, declined and taken-down tabs that the server no longer returns, because
+ * the author took away this account's access (or deleted the tab) or moderators declined it, so they don't stay
+ * readable here.
  */
 async function forgetUnreadable(ids: string[]) {
   // without the session, the server doesn't return the account's private tabs
   if (ids.length === 0 || getAccount().restoreFailed) return;
   const saved = await getSavedTabs(ids);
-  const gone = ids.filter((id) => RESTRICTED_STATUSES.includes(tabCache.get(id)?.status ?? saved.get(id)?.tab.status ?? ''));
+  const gone = ids.filter((id) => [...RESTRICTED_STATUSES, PENDING].includes(tabCache.get(id)?.status ?? saved.get(id)?.tab.status ?? ''));
   gone.forEach((id) => tabCache.delete(id));
   await deleteSavedTabs(gone);
 }

@@ -62,6 +62,23 @@ final class TuningPickerAdapter: TuningPickerViewModeling {
 }
 
 @Observable
+final class ReviewResponsesAdapter: ReviewResponsesViewModeling {
+    private let lifetime: ViewModelLifetime
+    private(set) var state: SharedStubs.ReviewResponsesUiState
+    @ObservationIgnored private var collector: StateCollector?
+
+    init(_ kotlin: Shared.ReviewResponsesViewModel) {
+        lifetime = ViewModelLifetime(viewModel: kotlin)
+        state = SharedStubs.ReviewResponsesUiState(kotlin.state.value)
+        collector = StateCollector(kotlin.state) { [weak self] value in
+            self?.state = SharedStubs.ReviewResponsesUiState(value)
+        }
+    }
+
+    deinit { lifetime.clear() }
+}
+
+@Observable
 final class AdvancedSettingsAdapter: AdvancedSettingsViewModeling {
     private let kotlin: Shared.AdvancedSettingsViewModel
     private let lifetime: ViewModelLifetime

@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.ui.common.NewReviewResponseIcon
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/** Small icons after a version's name: a pencil if the user wrote it, a heart if it's a favorite, and a playlist if it's in one; nothing for null */
+/** Small icons after a version's name: a pencil if the user wrote it, a heart if it's a favorite, a playlist if it's in one, and a message if moderators answered about it; nothing for null */
 @Composable
 fun VersionMarkIcons(marks: VersionMarks?) {
     if (marks == null) return
@@ -38,6 +39,7 @@ fun VersionMarkIcons(marks: VersionMarks?) {
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
+        if (marks.hasNewResponse) NewReviewResponseIcon(modifier)
     }
 }
 
@@ -45,6 +47,6 @@ fun VersionMarkIcons(marks: VersionMarks?) {
 @Composable @Preview(showBackground = true)
 private fun VersionMarkIconsPreview() {
     AppTheme {
-        VersionMarkIcons(VersionMarks(isOwn = true, isFavorite = true, inPlaylist = true))
+        VersionMarkIcons(VersionMarks(isOwn = true, isFavorite = true, inPlaylist = true, hasNewResponse = true))
     }
 }

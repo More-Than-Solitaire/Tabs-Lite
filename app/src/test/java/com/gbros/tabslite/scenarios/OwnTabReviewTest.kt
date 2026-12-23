@@ -1,5 +1,7 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.data.tab.ReviewOutcome
+import com.gbros.tabslite.ui.tab.ReviewCardUiState
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.testing.FakeTabsBackend
@@ -42,16 +44,17 @@ class OwnTabReviewTest {
     }
 
     @Test
-    fun aDeclinedTabKeepsTheAuthorsCopy() = app.scenario {
+    fun aTabDeclinedBeforeModeratorsGaveReasonsCanBeChanged() = app.scenario {
         val tab = alicesStoredTab(Tab.STATUS_PENDING)
 
-        backend.review(tab.tabId, Tab.STATUS_REJECTED)  // which nobody can read, not even its author
+        backend.review(tab.tabId, Tab.STATUS_REJECTED)
         val reopened = newTabScreen(tab.tabId).state.shown()
 
         assertEquals(LoadingState.Success, reopened.loadingState)
         assertEquals(Tab.STATUS_REJECTED, reopened.tab?.status)
+        assertEquals(ReviewCardUiState(ReviewOutcome.TabDeclined, reason = ""), reopened.reviewCard)
         assertTrue(reopened.isOwnTab)
-        assertFalse(reopened.canEditOwn)
+        assertTrue(reopened.canEditOwn)
         assertTrue(reopened.content.isNotEmpty())
 
         // moderators changed their mind

@@ -515,7 +515,10 @@ final class RouterTests: XCTestCase {
         router.showingSettings = true
         router.push(.advancedSettings)
         XCTAssertEqual(router.settingsPath, [.advancedSettings])
+        router.push(.reviewResponses)
+        XCTAssertEqual(router.settingsPath, [.advancedSettings, .reviewResponses])
         XCTAssertNil(router.paths[.favorites])
+        router.pop()
         router.pop()
         XCTAssertEqual(router.settingsPath, [])
 

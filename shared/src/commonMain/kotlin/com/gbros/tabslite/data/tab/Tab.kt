@@ -93,11 +93,11 @@ data class Tab(
     /** Whether the user with [uid] wrote this tab; false for a null [uid] */
     fun isWrittenBy(uid: String?): Boolean = uid != null && contributorUserId == uid
 
-    /** Approved tabs only change through a suggested fix. */
-    fun isEditableBy(uid: String?): Boolean = isWrittenBy(uid) && (status == STATUS_PRIVATE || status == STATUS_PENDING)
+    /** Whether the user with [uid] can change it in place, which submits a declined one again. Approved tabs only change through a suggested fix. */
+    fun isEditableBy(uid: String?): Boolean = isWrittenBy(uid) && status in listOf(STATUS_PRIVATE, STATUS_PENDING, STATUS_REJECTED)
 
     /** Whether the account with [uid] wrote it and it isn't approved, so its status may have changed on the server since it was stored */
-    fun isUnpublishedBy(uid: String?): Boolean = isEditableBy(uid) || (isWrittenBy(uid) && status == STATUS_REJECTED)
+    fun isUnpublishedBy(uid: String?): Boolean = isEditableBy(uid) || (isWrittenBy(uid) && status == STATUS_GONE)
 
     /** In [COLUMNS] order, for writing tabs with raw SQL ([com.gbros.tabslite.data.AppDatabase.upsertTabs]) */
     fun toBindArgs(): List<Any> = listOf(
@@ -139,8 +139,11 @@ data class Tab(
         /** The status of a tab taken down for legal reasons, which only its signed-in author can see */
         const val STATUS_TAKEDOWN = "takedown"
 
-        /** The status of a tab moderators declined, which nobody can read any more: only copies on devices are left */
+        /** The status of a tab moderators declined, which only its signed-in author can see, change and submit again */
         const val STATUS_REJECTED = "rejected"
+
+        /** On this device only: the user's own tab that the server doesn't have any more, so this copy may be the last */
+        const val STATUS_GONE = "gone"
 
         /** Writes the list columns for [toBindArgs] */
         private val converters = Converters()
