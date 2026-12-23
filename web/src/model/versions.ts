@@ -74,6 +74,15 @@ export function selectedType(requested: string | null | undefined, offered: Type
   return requested && offered.some((t) => t.type === requested) ? requested : DEFAULT_TYPE;
 }
 
+/**
+ * What the tab page's version menu lists, like the app's: the song's displayable versions of the same type as `current`,
+ * most voted first. `current` is always in it, though `versions` leaves out private and pending tabs.
+ */
+export function versionOptions<T extends Version & { id: string; votes: number }>(versions: T[], current: T): T[] {
+  const others = versionsOfType(versions, typeOf(current)).filter((tab) => tab.id !== current.id);
+  return [current, ...others].sort((a, b) => b.votes - a.votes);
+}
+
 /** The displayable versions of one type, keeping their order. */
 export function versionsOfType<T extends Version>(tabs: T[], type: string): T[] {
   return tabs.filter((tab) => canDisplay(tab) && typeOf(tab) === type);

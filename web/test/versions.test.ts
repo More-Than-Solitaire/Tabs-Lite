@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canDisplay, selectedType, typeCounts, typeOf, versionsOfType } from '../src/model/versions';
+import { canDisplay, selectedType, typeCounts, typeOf, versionOptions, versionsOfType } from '../src/model/versions';
 
 const v = (type: string, content = '[ch]C[/ch]', instrument?: string) => ({ type, instrument, content });
 
@@ -74,5 +74,21 @@ describe('versionsOfType', () => {
   it('keeps the order and drops undisplayable versions', () => {
     const tabs = [v('Tabs', 'a'), v('Chords'), v('Tabs', ''), v('Tabs', 'b')];
     expect(versionsOfType(tabs, 'Tabs').map((t) => t.content)).toEqual(['a', 'b']);
+  });
+});
+
+describe('versionOptions', () => {
+  const tab = (id: string, votes: number, type = 'Chords', content = 'x', instrument = '') => ({ id, votes, type, content, instrument });
+
+  it('lists the displayable versions of the same type as the tab shown, most voted first', () => {
+    const shown = tab('a', 5);
+    const versions = [tab('b', 1), shown, tab('c', 9), tab('d', 20, 'Tabs'), tab('e', 30, 'Chords', ''), tab('f', 40, 'Chords', 'x', 'ukulele')];
+    expect(versionOptions(versions, shown).map((v) => v.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('always has the tab shown, which may be private or the only one', () => {
+    const shown = tab('mine', 0, 'Ukulele Chords');
+    expect(versionOptions([], shown)).toEqual([shown]);
+    expect(versionOptions([tab('b', 3), tab('c', 2, 'Chords', 'x', 'ukulele')], shown).map((v) => v.id)).toEqual(['c', 'mine']);
   });
 });
