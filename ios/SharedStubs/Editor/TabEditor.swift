@@ -123,12 +123,6 @@ public struct EditorContent: Hashable, Sendable {
         return lines.flatMap { $0.line.chordLine?.chords.map(\.name) ?? [] }.filter { seen.insert($0).inserted }
     }
 
-    /// Whether a tap above `line`'s letters adds a chord; above a heading or an empty line it's meant to place the cursor
-    public func tapAddsChord(_ line: Int) -> Bool {
-        guard lines.indices.contains(line), let chordLine = lines[line].line.chordLine else { return false }
-        return !lines[line].line.isBlankLine && !chordLine.isSectionHeader
-    }
-
     public func textOf(_ section: EditorSection) -> String {
         lines[section.start..<section.end].map(\.line.text).joined(separator: "\n")
     }

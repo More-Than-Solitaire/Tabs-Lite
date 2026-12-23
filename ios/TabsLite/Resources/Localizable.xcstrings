@@ -433,6 +433,18 @@
         }
       }
     },
+    "action_chord_options": {
+      "comment": "Accessibility label for holding a chord in the visual tab editor: opens a menu to change, move or delete the chord",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chord options"
+          }
+        }
+      }
+    },
     "action_clear_note": {
       "comment": "Description of the key on the tablature fret pad that clears the note at the cursor",
       "extractionState": "manual",
@@ -6499,26 +6511,14 @@
         }
       }
     },
-    "message_visual_editor_hint": {
-      "comment": "Hint shown above the visual tab editor explaining how to add chords",
+    "message_visual_editor_hint_hold": {
+      "comment": "Hint shown above the visual tab editor explaining how to add and move chords. The bar is a row of buttons under the text, with the chords already in the tab and a Chord button",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap above a word to add a chord. Tap a chord to change, move, or delete it."
-          }
-        }
-      }
-    },
-    "message_visual_editor_hint_drag": {
-      "comment": "Hint shown above the visual tab editor explaining how to add and move chords",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap above a word to add a chord. Drag a chord to move it, or tap it to change or delete it."
+            "value": "To add a chord, place the cursor and use the bar below. Hold a chord to move, change, or delete it."
           }
         }
       }

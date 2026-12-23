@@ -1,17 +1,25 @@
 package com.gbros.tabslite.ui.create
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.EditorContent
 import com.gbros.tabslite.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -20,7 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** What touching the visual tab editor's text does: move the cursor, or add a chord above a word */
+/** What touching the visual tab editor does: a tap moves the cursor, and holding a chord drags it or opens its menu */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
@@ -29,55 +37,113 @@ class DocumentEditorTouchTest {
     @get:Rule
     val compose = createComposeRule()
 
-    /** The lines the editor shows */
-    private val lines = listOf("first line", "", "[Verse 2]", "second line")
+    /** The lines the editor shows, with one chord above the "l" of "line" in the first */
+    private val lines = listOf("first {ch:Am}line", "", "[Verse 2]", "second line")
+
+    /** What the editor reported */
+    private val actions = RecordedActions()
+
+    /** The haptic feedback given */
+    private val haptics = mutableListOf<HapticFeedbackType>()
 
     /** The editor's text field */
     private val field get() = compose.onNode(hasSetTextAction())
 
+    /** The chord above the text, rather than the one in the bar */
+    private val chord get() = compose.onAllNodesWithText("Am").onFirst()
+
     @Before
     fun showEditor() {
         val state = DocumentEditorState(EditorContent.fromMarkup(lines.joinToString("\n")), selection = null, composition = null, focusRequest = 0)
-        compose.setContent { AppTheme { DocumentEditor(state = state, actions = NoActions) } }
+        val recordHaptics = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                haptics += hapticFeedbackType
+            }
+        }
+        compose.setContent {
+            AppTheme {
+                CompositionLocalProvider(LocalHapticFeedback provides recordHaptics) { DocumentEditor(state = state, actions = actions) }
+            }
+        }
     }
 
-    /** Just under the top of line [index], where its chords would be, a few letters in */
-    private fun aboveLine(index: Int, height: Int): Offset = Offset(height / lines.size * 0.5f, height / lines.size * (index + 0.2f))
+    @Test
+    fun tappingAnywhereInTheTextMovesTheCursor() {
+        for (line in lines.indices) for (heightInLine in listOf(0.2f, 0.8f)) {
+            actions.cursor = null
+            field.performTouchInput { click(Offset(2f, height / lines.size * (line + heightInLine))) }
+            compose.waitForIdle()
+            compose.onNodeWithText("Add chord").assertDoesNotExist()
+            field.assertIsFocused()
+            // the cursor is where it's already been told to be, so a second tap on a line reports nothing new
+            if (heightInLine == 0.2f) assertEquals("line $line", listOf(0, 11, 12, 22)[line], actions.cursor)
+        }
+    }
 
     @Test
-    fun tappingAboveAHeadingMovesTheCursor() {
-        field.performTouchInput { click(aboveLine(2, height)) }
-        compose.onNodeWithText("Add chord").assertDoesNotExist()
+    fun tappingAChordMovesTheCursorToItsLetter() {
+        chord.performTouchInput { click() }
+
+        assertEquals(6, actions.cursor)
         field.assertIsFocused()
+        compose.onNodeWithText("Change chord").assertDoesNotExist()
+        assertTrue(haptics.isEmpty())
     }
 
     @Test
-    fun tappingAnEmptyLineMovesTheCursor() {
-        field.performTouchInput { click(aboveLine(1, height)) }
-        compose.onNodeWithText("Add chord").assertDoesNotExist()
-        field.assertIsFocused()
+    fun holdingAChordOpensItsMenu() {
+        chord.performTouchInput { longClick() }
+
+        compose.onNodeWithText("Change chord").assertIsDisplayed()
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+        assertEquals(null, actions.droppedAt)
     }
 
     @Test
-    fun tappingAboveAWordAddsAChord() {
-        field.performTouchInput { click(aboveLine(3, height)) }
-        compose.onNodeWithText("Add chord").assertIsDisplayed()
+    fun holdingAChordThenDraggingMovesIt() {
+        chord.performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            moveBy(Offset(-width / 2f, 0f))
+            moveBy(Offset(-width * 4f, 0f))
+            up()
+        }
+
+        assertEquals(DocPosition(0, 0), actions.droppedAt)
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+        compose.onNodeWithText("Change chord").assertDoesNotExist()
     }
 
     @Test
-    fun longPressingAboveAWordDoesNotAddAChord() {
-        field.performTouchInput { longClick(aboveLine(3, height)) }
-        compose.onNodeWithText("Add chord").assertDoesNotExist()
+    fun draggingAChordWithoutHoldingItDoesNothing() {
+        chord.performTouchInput {
+            down(center)
+            moveBy(Offset(-width * 4f, 0f))
+            up()
+        }
+
+        assertEquals(null, actions.droppedAt)
+        assertTrue(haptics.isEmpty())
+        compose.onNodeWithText("Change chord").assertDoesNotExist()
     }
 
-    /** Ignores everything the editor reports */
-    private object NoActions : IDocumentEditorActions {
-        override fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) {}
-        override fun addChord(line: Int, column: Int, name: String) {}
+    /** Keeps where the cursor was put and a chord was dropped, and ignores everything else the editor reports */
+    private class RecordedActions : IDocumentEditorActions {
+        /** The offset in the text the cursor was last moved to, or null */
+        var cursor: Int? = null
+
+        /** Where the chord was dropped, or null */
+        var droppedAt: DocPosition? = null
+
+        override fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) {
+            cursor = selection.start
+        }
         override fun addChordAtCursor(name: String) {}
         override fun renameChord(line: Int, chordIndex: Int, name: String) {}
         override fun moveChord(line: Int, chordIndex: Int, delta: Int) {}
-        override fun moveChordTo(line: Int, chordIndex: Int, to: DocPosition) {}
+        override fun moveChordTo(line: Int, chordIndex: Int, to: DocPosition) {
+            droppedAt = to
+        }
         override fun removeChord(line: Int, chordIndex: Int) {}
         override fun insertSectionHeader(name: String) {}
         override fun insertTablature() {}

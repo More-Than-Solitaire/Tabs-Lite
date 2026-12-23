@@ -404,7 +404,6 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         writeEditorContent()
     }
 
-    public func addChord(line: Int, column: Int, name: String) { editEditor { $0.addChord(line: line, column: column, name: name) } }
 
     public func addChordAtCursor(name: String) {
         let cursor = cursorOrEnd()
