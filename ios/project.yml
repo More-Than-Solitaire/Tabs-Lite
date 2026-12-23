@@ -190,7 +190,6 @@ targets:
           # the StoreKit and casting code, and the full edition's Info.plist
           - Platform/StoreKitService.swift
           - Platform/GoogleCast.swift
-          - Platform/WebViewScriptPage.swift
           - Info.plist
           - Info-Free.plist
       # the App Store privacy manifest: required-reason APIs and the data this edition collects (RELEASING.md)

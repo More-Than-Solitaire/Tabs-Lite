@@ -1,7 +1,6 @@
 package com.gbros.tabslite.data.cast
 
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.StateFlow
 
 /** Where a [PeerChannel]'s link stands */
 enum class PeerChannelState {
@@ -20,11 +19,11 @@ enum class PeerChannelState {
 
 /**
  * One WebRTC peer connection with one data channel, which carries [CastProtocol]'s messages as text. This side, the phone,
- * offers it ([PagePeerChannel]); signaling is [CastSignaling]'s.
+ * offers it (`TinyWebRtcPeerChannel`); signaling is [CastSignaling]'s.
  */
 interface PeerChannel {
-    /** Where the link stands */
-    val state: StateFlow<PeerChannelState>
+    /** Where the link stands, now and from then on */
+    val state: Flow<PeerChannelState>
 
     /** The text messages the other side sent */
     val incoming: Flow<String>

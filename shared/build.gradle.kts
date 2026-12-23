@@ -86,6 +86,9 @@ kotlin {
             implementation(libs.ktor.client.darwin)
             implementation(libs.androidx.sqlite.bundled)
         }
+        iosMain.dependencies {
+            implementation(libs.tiny.webrtc) // casting to TV browsers; it has no tvOS targets
+        }
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)
         }

@@ -35,8 +35,7 @@ Pro bought elsewhere does nothing in the free edition because App Review only al
 if the app sells them too (guideline 3.1.3(b)). That includes syncing a subscriber's playlists. The account screen tells
 a subscriber so (`AccountUiState.hasUnavailablePro`), without a price or a link.
 
-`TabsLiteFree` leaves out `Platform/StoreKitService.swift`, `Platform/GoogleCast.swift` and
-`Platform/WebViewScriptPage.swift`, and compiles with
+`TabsLiteFree` leaves out `Platform/StoreKitService.swift` and `Platform/GoogleCast.swift`, and compiles with
 `SWIFT_ACTIVE_COMPILATION_CONDITIONS` `FREE`. Swift uses `#if FREE` only where code needs those files or has no state to
 ask: `SharedApp` (the edition, and no purchases or cast transport), and `TabsLiteApp` (the fakes'
 `FakeStore.proAvailable`, so `-fakes` screenshots look like this edition). Everything else comes from the UI states:
@@ -154,7 +153,7 @@ and UI tests use; on the Kotlin code the editor state is converted and Kotlin do
 | `FeedbackSender`, `ErrorReporter`, `MetricsSink` | Sentry Cocoa (`Platform/SentryServices.swift`), off without `SENTRY_DSN`; no PII, no screenshots |
 | `CastTransport` (`createIosCastTransport`, a `CompositeCastTransport` of the two below) | none in the free edition. Fire TVs and Rokus aren't found: `DialSearch` needs multicast, which iOS only allows with an entitlement Apple grants on request |
 | Google Cast: `BridgedCastTransport` over `CastBridge` | Google Cast iOS SDK (`Platform/GoogleCast.swift`), started at launch but only looking for TVs once the picker (`Cast/CastPicker.swift`) has been opened, when iOS asks for access to the local network |
-| TV browsers: `WebRtcCastTransport` with `PagePeerChannel` over `ScriptPage` | Swift `WebViewScriptPage`: WebRTC in a `WKWebView` nobody sees; the code is exchanged through `FirestoreBridge` |
+| TV browsers: `WebRtcCastTransport` with `TinyWebRtcPeerChannel` (Kotlin, `iosMain`) | none: [tiny-webrtc](https://github.com/More-Than-Solitaire/tiny-webrtc) runs WebRTC in a `WKWebView` nobody sees; the code is exchanged through `FirestoreBridge` |
 
 Storage isn't watched on iOS: `IosViewModels.home()` passes `StorageStatus.Available`, so the storage-full
 banner never shows. `SharedStubs/Services.swift` has Swift protocols of a few of these for the fakes only.
