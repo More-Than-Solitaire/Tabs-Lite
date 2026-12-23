@@ -547,6 +547,15 @@ object UsageMetrics {
         count("pro.purchase", null, outcomeAttributes(outcome))
     }
 
+    /** The notice that says who sponsors Pro was shown, naming [sponsors] of them */
+    fun sponsorNoticeShown(sponsors: Int) = count("sponsor.notice_shown", null, mapOf("sponsors" to sponsors))
+
+    /** The user tapped Thanks on that notice */
+    fun sponsorThanked() = count("sponsor.thanked", null)
+
+    /** Buying a sponsorship finished; [plan] is "once" or "yearly" */
+    fun sponsorPurchaseFinished(plan: String, outcome: Outcome) = count("sponsor.purchase", null, outcomeAttributes(outcome) + ("plan" to plan))
+
     /** [what] is "tab" or "playlists"; [format] e.g. "pdf", "txt" or "json" */
     fun exportFinished(what: String, format: String, outcome: Outcome) {
         count(

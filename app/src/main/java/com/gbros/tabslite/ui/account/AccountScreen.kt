@@ -84,11 +84,12 @@ import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.SizeClass
 import com.gbros.tabslite.ui.common.currentWindowSize
+import com.gbros.tabslite.ui.common.formatLongDate
+import com.gbros.tabslite.ui.common.sponsorNames
 import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.utilities.AppLinks
-import java.text.DateFormat
-import java.util.Date
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.serialization.Serializable
 
 /** The Tabs Lite Pro account screen */
@@ -101,11 +102,12 @@ fun NavController.navigateToAccount() {
 }
 
 /** Registers the account screen */
-fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit) {
+fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onNavigateToSponsor: () -> Unit) {
     composable<AccountRoute> {
         val context = LocalContext.current
-        val account = context.appContainer.account
-        val viewModel = viewModel { AccountViewModel(account) }
+        val app = context.appContainer
+        val account = app.account
+        val viewModel = viewModel { AccountViewModel(account, app.sponsorships) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         AccountScreen(
             state = state,
@@ -126,7 +128,9 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit) {
             onRetryLink = viewModel::retryLink,
             onSignOut = { viewModel.signOut() },
             onDeleteAccount = { viewModel.deleteAccount() },
-            onDismissError = viewModel::dismissError
+            onDismissError = viewModel::dismissError,
+            // typing a name on a TV is slow, and what's bought on a phone counts there too
+            onSponsor = if (LocalIsTv.current) null else onNavigateToSponsor,
         )
     }
 }
@@ -148,6 +152,8 @@ fun AccountScreen(
     onDismissError: () -> Unit,
     /** On a TV, what it shows to sign in, in place of the other ways to */
     tvSignIn: (@Composable () -> Unit)? = null,
+    /** Opens sponsoring Pro for everyone; null where it isn't offered */
+    onSponsor: (() -> Unit)? = null,
 ) {
     // on a short window (a phone in landscape) the keyboard leaves room for the email field or the
     // top bar, not both with the button: hide the bar while typing. Back closes the keyboard first.
@@ -194,7 +200,8 @@ fun AccountScreen(
                     onSubscribe = onSubscribe,
                     onRetryLink = onRetryLink,
                     onSignOut = onSignOut,
-                    onDeleteAccount = onDeleteAccount
+                    onDeleteAccount = onDeleteAccount,
+                    onSponsor = onSponsor,
                 )
             } else if (tvSignIn != null) {
                 tvSignIn()
@@ -211,6 +218,13 @@ fun AccountScreen(
         }
     }
 }
+
+/** Says that Pro is sponsored until [until], and by whom, if any names are approved */
+@Composable
+private fun SponsoredCard(sponsors: List<String>, until: Instant) = InfoCard(
+    text = if (sponsors.isEmpty()) stringResource(id = R.string.sponsor_active, until.formatLongDate())
+    else stringResource(id = R.string.sponsor_active_by, sponsorNames(sponsors), until.formatLongDate())
+)
 
 /** A card listing what Tabs Lite Pro adds */
 @Composable
@@ -316,6 +330,10 @@ private fun SignedOutContent(
         text = stringResource(id = if (state.hasUnlinkedPurchase) R.string.plus_finish_setup else R.string.account_sign_in_prompt)
     )
     SignInOptions(state, isGoogleSignInAvailable, onSignInWithGoogle, onSendEmailLink)
+
+    state.proSponsoredUntil?.let { until ->
+        InfoCard(text = stringResource(id = R.string.sponsor_sign_in_to_get, until.formatLongDate()))
+    }
 
     // subscribing happens after signing in, so the purchase belongs to the account
     Text(text = stringResource(id = R.string.plus_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
@@ -441,7 +459,8 @@ private fun SignedInContent(
     onSubscribe: () -> Unit,
     onRetryLink: () -> Unit,
     onSignOut: () -> Unit,
-    onDeleteAccount: () -> Unit
+    onDeleteAccount: () -> Unit,
+    onSponsor: (() -> Unit)?,
 ) {
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
@@ -450,10 +469,13 @@ private fun SignedInContent(
     Text(text = stringResource(id = R.string.account_signed_in_as, state.signedInEmail ?: ""), style = MaterialTheme.typography.titleMedium)
 
     if (state.isPlus) {
-        if (state.plusHasNoEndDate) {
+        val sponsoredUntil = state.proSponsoredUntil
+        if (sponsoredUntil != null) {
+            SponsoredCard(state.proSponsors, sponsoredUntil)
+        } else if (state.plusHasNoEndDate) {
             InfoCard(text = stringResource(id = R.string.account_plus_active_no_end_date))
         } else {
-            val formattedDate = state.plusExpiresAt?.let { DateFormat.getDateInstance(DateFormat.LONG).format(Date(it.toEpochMilliseconds())) } ?: ""
+            val formattedDate = state.plusExpiresAt?.formatLongDate().orEmpty()
             InfoCard(text = stringResource(id = R.string.account_plus_active, formattedDate))
         }
     } else if (state.hasUnlinkedPurchase) {
@@ -485,6 +507,10 @@ private fun SignedInContent(
         ) {
             Text(text = stringResource(id = R.string.account_action_contact_support))
         }
+    }
+
+    if (state.canSponsorPro && onSponsor != null) {
+        OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = onSponsor) { Text(text = stringResource(id = R.string.sponsor_title)) }
     }
 
     // a manual grant has nothing for Play to manage

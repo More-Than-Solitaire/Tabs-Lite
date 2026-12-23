@@ -3,6 +3,7 @@ import type { Auth, User } from 'firebase/auth';
 import { doc, getDoc, Timestamp } from 'firebase/firestore/lite';
 import { app, db, EMULATOR, useEmulators } from '../firebase';
 import { errorCode, isCancelledSignIn } from '../model/errors';
+import type { ProOwner } from '../model/sponsorship';
 import { countMetric, failureOutcome } from '../sentry';
 
 /**
@@ -22,6 +23,9 @@ export interface Entitlement {
   /** Bought in the Roku app, which only Roku can cancel. Missing in ones saved before it existed. */
   hasRokuSubscription?: boolean;
 }
+
+/** An entitlement also says whose Pro it is: the account's own, or sponsored for everyone */
+export interface Entitlement extends ProOwner {}
 
 export interface AccountState {
   /** False until Firebase Auth has restored any saved session */
@@ -197,19 +201,28 @@ function savedEntitlement(uid: string): Entitlement | null {
     const saved = JSON.parse(localStorage.getItem(ENTITLEMENT_KEY) ?? 'null') as (Entitlement & { uid: string }) | null;
     if (saved?.uid !== uid) return null;
     const { uid: _, ...entitlement } = saved;
-    return { ...entitlement, expiresAt: entitlement.expiresAt && new Date(entitlement.expiresAt) };
+    const date = (value: Date | null | undefined) => (value ? new Date(value) : null); // JSON has dates as text
+    return {
+      ...entitlement,
+      expiresAt: date(entitlement.expiresAt),
+      sponsoredUntil: date(entitlement.sponsoredUntil),
+      ownProUntil: date(entitlement.ownProUntil),
+    };
   } catch {
     return null;
   }
 }
 
 /** The stores an entitlement can come from: the keys of `sources`, as the backend's `entitlements.ts` writes them. */
-const SOURCE = { play: 'google_play', stripe: 'stripe', roku: 'roku', manual: 'manual' } as const;
+const SOURCE = { play: 'google_play', stripe: 'stripe', roku: 'roku', manual: 'manual', sponsor: 'sponsor' } as const;
 
 export function parseEntitlement(data: Record<string, unknown>): Entitlement {
   const sources = (data.sources ?? {}) as Record<string, Record<string, unknown> | undefined>;
   const manual = sources[SOURCE.manual];
   const expires = data.expiresAt;
+  const activeUntil = (source?: Record<string, unknown>) =>
+    source?.active === true && source.expiresAt instanceof Timestamp ? source.expiresAt.toDate() : null;
+  const own = Object.keys(sources).filter((key) => key !== SOURCE.sponsor).map((key) => activeUntil(sources[key])?.getTime() ?? 0);
   return {
     active: data.active === true,
     expiresAt: expires instanceof Timestamp ? expires.toDate() : null,
@@ -217,6 +230,9 @@ export function parseEntitlement(data: Record<string, unknown>): Entitlement {
     hasPlaySubscription: SOURCE.play in sources,
     hasStripeSubscription: SOURCE.stripe in sources,
     hasRokuSubscription: SOURCE.roku in sources,
+    sponsoredUntil: activeUntil(sources[SOURCE.sponsor]),
+    isSponsor: sources[SOURCE.sponsor]?.isSponsor === true,
+    ownProUntil: Math.max(0, ...own) ? new Date(Math.max(...own)) : null,
   };
 }
 

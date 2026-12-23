@@ -51,6 +51,7 @@ class AndroidAppContainer private constructor(
     accountFunctions = EditionServices.accountFunctions(),
     purchases = { scope -> EditionServices.purchases(context, scope) },
     remotePlaylists = EditionServices.remotePlaylists(),
+    sponsorshipSource = EditionServices.sponsorships(),
     castTransport = EditionServices.castTransport(context, SettingsSavedTvs(SettingsRepository(database.dataAccess()))),
     castReceiverTransport = EditionServices.castReceiverTransport(context),
     remoteSettings = EditionServices.remoteSettings(),

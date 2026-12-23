@@ -20,8 +20,10 @@ import com.gbros.tabslite.data.NoAccountFunctions
 import com.gbros.tabslite.data.NoEntitlements
 import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
+import com.gbros.tabslite.data.NoSponsorships
 import com.gbros.tabslite.data.NoStoreReview
 import com.gbros.tabslite.data.ProPurchases
+import com.gbros.tabslite.data.SponsorshipSource
 import com.gbros.tabslite.data.StoreReview
 import com.gbros.tabslite.data.proxy.ProxyRemotePlaylistStore
 import com.gbros.tabslite.data.proxy.ProxyTabsBackend
@@ -52,6 +54,9 @@ object EditionServices {
 
     /** None: this edition has no Pro */
     fun entitlements(): EntitlementSource = NoEntitlements
+
+    /** Nobody sponsors Pro in an edition without it */
+    fun sponsorships(): SponsorshipSource = NoSponsorships
 
     /** None: this edition has no accounts */
     fun accountFunctions(): AccountFunctions = NoAccountFunctions

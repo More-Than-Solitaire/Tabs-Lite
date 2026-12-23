@@ -6,9 +6,13 @@ import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -88,6 +92,12 @@ class AccountRepository(
         val hasAppStoreSubscription: Boolean = false,
         /** Whether a store subscription (Play, the App Store or Stripe) may renew it, which earns it [RENEWAL_GRACE] */
         val renews: Boolean = hasPlaySubscription || hasAppStoreSubscription,
+        /** When the Pro someone sponsors for everyone ends, or null if the account has none */
+        val sponsoredUntil: Instant? = null,
+        /** Whether this account sponsors Pro for everyone */
+        val isSponsor: Boolean = false,
+        /** When the account's own Pro ends, from whichever other source lasts longest; null if it has none */
+        val ownProUntil: Instant? = null,
     ) {
         /**
          * Null if it doesn't grant Pro. A renewing subscription is given [RENEWAL_GRACE] past
@@ -98,11 +108,16 @@ class AccountRepository(
         /** Whether this entitlement grants Pro at [now] */
         fun grantsProAt(now: Instant): Boolean = proEndsAt?.let { now < it } ?: false
 
+        /** Whether the account has Pro at [now] only because someone sponsors it for everyone */
+        fun isOnlySponsoredAt(now: Instant): Boolean =
+            sponsoredUntil?.let { now < it } == true && ownProUntil?.let { now < (if (renews) it + RENEWAL_GRACE else it) } != true
+
         companion object {
             /** Reads an `entitlements/{uid}` document, with `expiresAt` in epoch milliseconds */
             fun fromDocument(fields: Map<String, Any?>): Entitlement {
                 val sources = fields["sources"] as? Map<*, *>
                 val manual = sources?.get("manual") as? Map<*, *>
+                val sponsor = sources?.get("sponsor") as? Map<*, *>
                 return Entitlement(
                     active = fields["active"] as? Boolean ?: false,
                     expiresAt = (fields["expiresAt"] as? Number)?.toLong()?.let(Instant::fromEpochMilliseconds),
@@ -110,8 +125,15 @@ class AccountRepository(
                     hasPlaySubscription = sources?.containsKey("google_play") == true,
                     hasAppStoreSubscription = sources?.containsKey("app_store") == true,
                     renews = listOf("google_play", "app_store", "roku", "stripe").any { sources?.containsKey(it) == true },
+                    sponsoredUntil = sponsor?.let(::activeUntil),
+                    isSponsor = sponsor?.get("isSponsor") == true,
+                    ownProUntil = sources?.filterKeys { it != "sponsor" }?.values?.mapNotNull { (it as? Map<*, *>)?.let(::activeUntil) }?.maxOrNull(),
                 )
             }
+
+            /** When one of the document's sources ends, or null if it's inactive */
+            private fun activeUntil(source: Map<*, *>): Instant? =
+                if (source["active"] == true) (source["expiresAt"] as? Number)?.toLong()?.let(Instant::fromEpochMilliseconds) else null
 
             /** How long past [expiresAt] a renewing subscription still grants Pro */
             val RENEWAL_GRACE = 10.minutes
@@ -178,6 +200,20 @@ class AccountRepository(
     /** Whether the entitlement has loaded or its listen failed; purchases aren't linked until then */
     private val entitlementLoaded = MutableStateFlow(false)
 
+    /** Whether [entitlement] is known for the signed in account, null meaning it has none; a failed listen counts too */
+    val isEntitlementLoaded: StateFlow<Boolean> = entitlementLoaded.asStateFlow()
+
+    /** Backs [proFeatureUses]; dropping one while another is being handled is fine */
+    private val _proFeatureUses = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Each time the user chooses something that needs Pro while they have it, for [SponsorshipRepository]'s notice */
+    val proFeatureUses: SharedFlow<Unit> = _proFeatureUses.asSharedFlow()
+
+    /** The user chose something that needs Pro. Not for what goes on while they play (page turns, sync), which a notice would interrupt. */
+    fun onProFeatureUsed() {
+        if (isPlus.value) _proFeatureUses.tryEmit(Unit)
+    }
+
     /** Whose entitlement is watched: the signed in user's ID, or null */
     private val entitlementUid = MutableStateFlow<String?>(null)
 
@@ -201,6 +237,18 @@ class AccountRepository(
 
     /** Not set for a cancelled purchase */
     val purchaseFailed: StateFlow<Boolean> get() = purchases.purchaseFailed
+
+    /** Ways to sponsor Pro for everyone that can be bought on this device, with their prices */
+    val sponsorProducts: StateFlow<Map<SponsorPlan, ProPurchases.Product>> get() = purchases.sponsorProducts
+
+    /** The completed sponsorship purchase on this device's store account, or null; [SponsorshipRepository] links it */
+    val sponsorPurchase: StateFlow<ProPurchases.SponsorPurchase?> get() = purchases.sponsorPurchase
+
+    /** How the last sponsorship purchase went */
+    val sponsorPurchaseStatus: StateFlow<ProPurchases.SponsorPurchaseStatus> get() = purchases.sponsorPurchaseStatus
+
+    /** Loads this device's store purchases again */
+    suspend fun refreshPurchases() = purchases.refreshPurchases()
 
     /** Whether [signInWithGoogle] can be used in this build */
     val isGoogleSignInAvailable: Boolean get() = googleSignIn.isAvailable
@@ -539,6 +587,12 @@ class AccountRepository(
     fun launchPurchase(host: UiHost): Boolean {
         val accountId = obfuscatedAccountId() ?: return false
         return purchases.launchPurchase(host, accountId)
+    }
+
+    /** Returns false if it couldn't start (nobody is signed in, or the store doesn't sell [plan]) */
+    fun launchSponsorPurchase(host: UiHost, plan: SponsorPlan): Boolean {
+        val accountId = obfuscatedAccountId() ?: return false
+        return purchases.launchSponsorPurchase(host, plan, accountId)
     }
 
     /** Matches what the backend computes, so it can check who bought a subscription */

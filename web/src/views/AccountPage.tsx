@@ -13,9 +13,12 @@ import {
   type AccountState,
 } from '../account/account';
 import { getSyncStatus, requestSync, subscribeSyncStatus, type SyncStatus } from '../account/sync';
+import { loadSponsorships, useSponsorships } from '../account/sponsorship';
+import { isOnlySponsored, joinNames, longDate, sponsoredUntil, sponsorNames } from '../model/sponsorship';
 import { navigate } from '../router';
 import { Modal } from './components/Modal';
 import { ManageWebSubscription, PlusPurchase } from './components/PlusPurchase';
+import { SponsorPro } from './components/SponsorPro';
 import { useTitle } from './components/useTitle';
 import { PLAY_SUBSCRIPTIONS_URL, ROKU_SUBSCRIPTIONS_URL, SUPPORT_EMAIL } from './links';
 
@@ -28,6 +31,7 @@ export function AccountPage() {
   useTitle('Account');
   useEffect(() => {
     refreshEntitlement();
+    void loadSponsorships();
   }, []);
 
   // back to the page that asked for an account, such as an invite
@@ -65,6 +69,7 @@ function SignedOut() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const until = sponsoredUntil(useSponsorships().active);
 
   const run = async (action: () => Promise<void>) => {
     setError('');
@@ -82,6 +87,7 @@ function SignedOut() {
     <>
       <h1>Account</h1>
       <PlusBenefits />
+      {until && <p class="status">Pro is sponsored for everyone until {longDate(until)}. Sign in with a free account to get it.</p>}
       <p>Sign in with a free Tabs Lite account to subscribe, or to use a Pro subscription you already have.</p>
       {error && <p class="status error">{error}</p>}
       <div class="stack sign-in-options">
@@ -120,10 +126,14 @@ function SignedIn({ account }: { account: AccountState }) {
   const [settingPassword, setSettingPassword] = useState(false);
   const [error, setError] = useState('');
   const e = account.entitlement;
+  const { active } = useSponsorships();
 
   let status = "This account doesn't have an active Pro subscription.";
   if (account.isPlus && e) {
-    status = e.hasNoEndDate ? 'Pro is active with no end date.' : `Pro is active until ${e.expiresAt?.toLocaleDateString()}.`;
+    const until = sponsoredUntil(active) ?? e.sponsoredUntil;
+    const names = sponsorNames(active);
+    if (isOnlySponsored(e) && until) status = `Pro is sponsored for everyone${names.length ? ` by ${joinNames(names)},` : ''} until ${longDate(until)}.`;
+    else status = e.hasNoEndDate ? 'Pro is active with no end date.' : `Pro is active until ${e.expiresAt?.toLocaleDateString()}.`;
   }
 
   const supportHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('[Pro] Tabs Lite support')}&body=${encodeURIComponent(
@@ -158,6 +168,7 @@ function SignedIn({ account }: { account: AccountState }) {
         )}
         <PlusPurchase account={account} />
       </div>
+      <SponsorPro account={account} />
       {!account.isPlus && <PlusBenefits />}
       {error && <p class="status error">{error}</p>}
       <div class="actions">
