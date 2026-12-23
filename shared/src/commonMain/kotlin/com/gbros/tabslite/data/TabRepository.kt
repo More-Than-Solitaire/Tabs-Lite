@@ -11,6 +11,7 @@ import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
+import com.gbros.tabslite.data.tab.SuggestedFix
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabSettings
@@ -635,14 +636,38 @@ class TabRepository(
     }
 
     /**
-     * Submits [edit] as the signed in user's suggested fix to its tab; [onSent] as for [createTab].
-     * @throws WriteQueuedException if the server didn't answer in time
+     * Submits [edit] as the suggested fix of the signed in user [uid] to its tab, and stores it so the tab shows it to
+     * them; [onSent] as for [createTab].
+     * @throws WriteQueuedException if the server didn't answer in time; it's stored then too, as it's still on its way
      */
-    suspend fun submitEdit(edit: TabEditRequestType, onSent: suspend () -> Unit = {}) =
+    suspend fun submitEdit(edit: TabEditRequestType, uid: String, onSent: suspend () -> Unit = {}) = try {
         sendOwn("tab.submit_fix_late", "Couldn't submit a fix to tab ${edit.tab_id} after waiting for the server") {
             backend.submitTabEdit(edit)
+            dataAccess.saveSuggestedFix(SuggestedFix(edit, uid))
             onSent()
         }
+    } catch (ex: WriteQueuedException) {
+        dataAccess.saveSuggestedFix(SuggestedFix(edit, uid))
+        throw ex
+    }
+
+    /** The fix [uid] suggested to the tab that's waiting for review, as stored here, or null */
+    fun observeSuggestedFix(tabId: String, uid: String): Flow<SuggestedFix?> = dataAccess.observeSuggestedFix(tabId, uid)
+
+    /**
+     * Stores the fix the signed in user [uid] suggested to the tab, as the server has it. Once it's been reviewed the
+     * tab is downloaded again before the fix goes, so an approved one doesn't disappear from the tab.
+     */
+    suspend fun refreshSuggestedFix(tabId: String, uid: String) {
+        val stored = dataAccess.getSuggestedFix(tabId, uid)
+        val fetched = backend.fetchMyTabEdit(tabId)
+        if (fetched != null) {
+            dataAccess.saveSuggestedFix(SuggestedFix(fetched, uid))
+        } else if (stored != null) {
+            load(tabId, forceDownload = true, viewerUid = uid)
+            dataAccess.deleteSuggestedFix(tabId, uid, stored.content)
+        }
+    }
 
     /** The signed in user's suggested fix to the tab, or null if there isn't one or nobody is signed in */
     suspend fun fetchMyEdit(tabId: String): TabEditRequestType? = backend.fetchMyTabEdit(tabId)
