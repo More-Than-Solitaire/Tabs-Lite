@@ -53,7 +53,7 @@ function PlusBenefits() {
       <h2>Tabs Lite Pro</h2>
       <ul class="benefits">
         <li>Sync favorites and playlists</li>
-        <li>Share playlists with a link</li>
+        <li>Share playlists and private tabs</li>
         <li>Show tabs on your TV, with your phone as the remote</li>
         <li>Bluetooth page turner and foot pedal support</li>
         <li>More instruments and alternate tunings</li>

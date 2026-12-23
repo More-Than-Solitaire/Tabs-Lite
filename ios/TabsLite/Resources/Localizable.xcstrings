@@ -7400,13 +7400,13 @@
       }
     },
     "plus_benefit_share": {
-      "comment": "Tabs Lite Pro benefit: playlists can be shared with other people using a link",
+      "comment": "Tabs Lite Pro benefit: playlists, and tabs only the user can see, can be shared with other people",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share playlists with a link"
+            "value": "Share playlists and private tabs"
           }
         }
       }
