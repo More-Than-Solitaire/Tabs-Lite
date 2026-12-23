@@ -5,7 +5,7 @@ import { cacheTab } from '../../data/tabs';
 import { isFavorite } from '../../model/playlists';
 import { shortRating } from '../../model/rating';
 import { isAuthor, isPrivate } from '../../model/sharing';
-import { PENDING, type Tab } from '../../model/tab';
+import { PENDING, REJECTED, type Tab } from '../../model/tab';
 import { versionOptions } from '../../model/versions';
 import { useBackToClose } from '../../router';
 import { reportError } from '../../sentry';
@@ -162,6 +162,7 @@ function VersionOption({ version, uid }: { version: Tab; uid: string | null }) {
       </span>
       {isPrivate(version) && <span class="private-badge">Private</span>}
       {version.status === PENDING && <span class="pending-badge">Waiting for review</span>}
+      {version.status === REJECTED && <span class="pending-badge">Not approved</span>}
       {rating && <span class="version-rating">{rating}</span>}
     </>
   );
