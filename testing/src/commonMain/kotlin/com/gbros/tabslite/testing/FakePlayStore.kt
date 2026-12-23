@@ -1,6 +1,7 @@
 package com.gbros.tabslite.testing
 
 import com.gbros.tabslite.data.ProPurchases
+import com.gbros.tabslite.data.SponsorPlan
 import com.gbros.tabslite.data.StoreRestoreResult
 import com.gbros.tabslite.data.UiHost
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,6 +69,53 @@ class FakePlayStore : ProPurchases {
 
     /** How [restore] goes */
     var restoreResult = StoreRestoreResult.Done
+
+    private val _sponsorProducts = MutableStateFlow<Map<SponsorPlan, ProPurchases.Product>>(emptyMap())
+    override val sponsorProducts: StateFlow<Map<SponsorPlan, ProPurchases.Product>> = _sponsorProducts.asStateFlow()
+
+    private val _sponsorPurchase = MutableStateFlow<ProPurchases.SponsorPurchase?>(null)
+    override val sponsorPurchase: StateFlow<ProPurchases.SponsorPurchase?> = _sponsorPurchase.asStateFlow()
+
+    private val _sponsorPurchaseStatus = MutableStateFlow(ProPurchases.SponsorPurchaseStatus.None)
+    override val sponsorPurchaseStatus: StateFlow<ProPurchases.SponsorPurchaseStatus> = _sponsorPurchaseStatus.asStateFlow()
+
+    /** Whether sponsorships are paid for in a shop, so they stay pending until [paymentArrives] */
+    var paysInAShop = false
+
+    /** The sponsorship waiting for [paymentArrives] */
+    private var pendingSponsorPurchase: ProPurchases.SponsorPurchase? = null
+
+    /** The store sells sponsoring Pro for everyone, once and yearly */
+    fun sellSponsorships() {
+        _sponsorProducts.value = mapOf(SponsorPlan.Once to ProPurchases.Product("$500.00"), SponsorPlan.Yearly to ProPurchases.Product("$450.00"))
+    }
+
+    /** The payment for the pending sponsorship is made */
+    fun paymentArrives() {
+        _sponsorPurchaseStatus.value = ProPurchases.SponsorPurchaseStatus.None
+        _sponsorPurchase.value = pendingSponsorPurchase
+    }
+
+    override fun launchSponsorPurchase(host: UiHost, plan: SponsorPlan, obfuscatedAccountId: String): Boolean {
+        if (plan !in _sponsorProducts.value) return false
+        _sponsorPurchaseStatus.value = ProPurchases.SponsorPurchaseStatus.None
+        val purchase = ProPurchases.SponsorPurchase("sponsor-${nextToken++}", plan)
+        when {
+            userCancels -> {}
+            purchasesFail -> _sponsorPurchaseStatus.value = ProPurchases.SponsorPurchaseStatus.Failed
+            paysInAShop -> {
+                pendingSponsorPurchase = purchase
+                _sponsorPurchaseStatus.value = ProPurchases.SponsorPurchaseStatus.Pending
+            }
+            else -> _sponsorPurchase.value = purchase
+        }
+        return true
+    }
+
+    /** The backend uses up a one-time purchase when it's linked, which the app's next look at the store sees */
+    override suspend fun refreshPurchases() {
+        if (_sponsorPurchase.value?.plan == SponsorPlan.Once) _sponsorPurchase.value = null
+    }
 
     override fun start() {}
 

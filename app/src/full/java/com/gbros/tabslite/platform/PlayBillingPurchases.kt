@@ -20,6 +20,7 @@ import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.ProPurchases
+import com.gbros.tabslite.data.SponsorPlan
 import com.gbros.tabslite.data.UiHost
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
@@ -77,6 +78,26 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
     private val _purchase = MutableStateFlow<ProPurchases.Purchase?>(null)
     override val purchase: StateFlow<ProPurchases.Purchase?> = _purchase.asStateFlow()
 
+    /** The sponsorships' Play listings, which the purchase flow needs */
+    @Volatile
+    private var sponsorProductDetails: Map<SponsorPlan, ProductDetails> = emptyMap()
+
+    /** The sponsorships Play sells, with their prices */
+    private val _sponsorProducts = MutableStateFlow<Map<SponsorPlan, ProPurchases.Product>>(emptyMap())
+    override val sponsorProducts: StateFlow<Map<SponsorPlan, ProPurchases.Product>> = _sponsorProducts.asStateFlow()
+
+    /** The completed sponsorship purchase Play last reported, or null */
+    private val _sponsorPurchase = MutableStateFlow<ProPurchases.SponsorPurchase?>(null)
+    override val sponsorPurchase: StateFlow<ProPurchases.SponsorPurchase?> = _sponsorPurchase.asStateFlow()
+
+    /** How the last sponsorship purchase went */
+    private val _sponsorPurchaseStatus = MutableStateFlow(ProPurchases.SponsorPurchaseStatus.None)
+    override val sponsorPurchaseStatus: StateFlow<ProPurchases.SponsorPurchaseStatus> = _sponsorPurchaseStatus.asStateFlow()
+
+    /** The sponsorship whose purchase sheet was opened last, since Play doesn't say what a failed or cancelled purchase was of; null for Pro's */
+    @Volatile
+    private var sponsorPlanLaunched: SponsorPlan? = null
+
     override fun start() {
         if (billingClient != null) return
 
@@ -106,6 +127,7 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
                         connectionAttempts = 0
                         scope.launch {
                             loadPlusProduct(client)
+                            loadSponsorProducts(client)
                             refreshPurchases()
                         }
                     } else {
@@ -149,6 +171,7 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
         if (client.isReady) {
             scope.launch {
                 if (plusProductDetails == null) loadPlusProduct(client)
+                if (sponsorProductDetails.isEmpty()) loadSponsorProducts(client)
                 refreshPurchases()
             }
         } else {
@@ -197,14 +220,28 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
             .setObfuscatedAccountId(obfuscatedAccountId)
             .build()
         _purchaseFailed.value = false
+        sponsorPlanLaunched = null
         val result = client.launchBillingFlow(host.activity, params)
         return result.responseCode == BillingClient.BillingResponseCode.OK
     }
 
-    /**
-     * Reload this device's Pro purchase from Play
-     */
-    private suspend fun refreshPurchases() {
+    override fun launchSponsorPurchase(host: UiHost, plan: SponsorPlan, obfuscatedAccountId: String): Boolean {
+        val client = billingClient ?: return false
+        val details = sponsorProductDetails[plan] ?: return false
+        val product = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details)
+        // only a subscription's offer has to be named
+        if (plan == SponsorPlan.Yearly) product.setOfferToken(details.subscriptionOfferDetails?.firstOrNull()?.offerToken ?: return false)
+
+        val params = BillingFlowParams.newBuilder()
+            .setProductDetailsParamsList(listOf(product.build()))
+            .setObfuscatedAccountId(obfuscatedAccountId)
+            .build()
+        _sponsorPurchaseStatus.value = ProPurchases.SponsorPurchaseStatus.None
+        sponsorPlanLaunched = plan
+        return client.launchBillingFlow(host.activity, params).responseCode == BillingClient.BillingResponseCode.OK
+    }
+
+    override suspend fun refreshPurchases() {
         val client = billingClient ?: return
         try {
             val result = client.queryPurchasesAsync(
@@ -213,12 +250,24 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
             if (result.billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                 handlePurchases(result.purchasesList)
             }
+            val oneTime = client.queryPurchasesAsync(
+                QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build()
+            )
+            // both lists are needed to tell that there's no sponsorship any more
+            if (result.billingResult.responseCode == BillingClient.BillingResponseCode.OK && oneTime.billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                handleSponsorPurchases(result.purchasesList + oneTime.purchasesList)
+            }
         } catch (ex: Exception) {
             AppLog.w(TAG, "Couldn't query Play purchases", ex)
         }
     }
 
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: MutableList<Purchase>?) {
+        val sponsorship = purchases.orEmpty().firstOrNull { sponsorPlan(it) != null }
+        if (sponsorship != null || (purchases.isNullOrEmpty() && sponsorPlanLaunched != null)) {
+            onSponsorPurchaseUpdated(billingResult, sponsorship)
+            return
+        }
         when (billingResult.responseCode) {
             BillingClient.BillingResponseCode.OK -> {
                 // also called when a pending purchase completes, so only a purchase that's done
@@ -251,6 +300,74 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
                 UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.ERROR)
                 _purchaseFailed.value = true
             }
+        }
+    }
+
+    /** The sponsorship [purchase] is for, or null if it's Pro */
+    private fun sponsorPlan(purchase: Purchase): SponsorPlan? = purchase.products.firstNotNullOfOrNull(SponsorPlan::fromProductId)
+
+    /** [onPurchasesUpdated] for a sponsorship; [purchase] is null if it failed or was cancelled */
+    private fun onSponsorPurchaseUpdated(billingResult: BillingResult, purchase: Purchase?) {
+        val plan = (purchase?.let(::sponsorPlan) ?: sponsorPlanLaunched)?.name?.lowercase().orEmpty()
+        val (status, outcome) = when (billingResult.responseCode) {
+            BillingClient.BillingResponseCode.OK -> when (purchase?.purchaseState) {
+                Purchase.PurchaseState.PURCHASED -> ProPurchases.SponsorPurchaseStatus.None to UsageMetrics.Outcome.SUCCESS
+                Purchase.PurchaseState.PENDING -> ProPurchases.SponsorPurchaseStatus.Pending to UsageMetrics.Outcome.PENDING
+                else -> return
+            }
+            BillingClient.BillingResponseCode.USER_CANCELED -> ProPurchases.SponsorPurchaseStatus.None to UsageMetrics.Outcome.CANCELLED
+            // one that hasn't been linked yet: loading it links it
+            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
+                scope.launch { refreshPurchases() }
+                return
+            }
+            else -> {
+                ErrorReports.problem(
+                    TAG,
+                    "Sponsorship purchase failed: ${billingResult.responseCode} ${billingResult.debugMessage}",
+                    "sponsorship.purchase",
+                    ErrorReports.tags("response_code" to billingResult.responseCode),
+                )
+                ProPurchases.SponsorPurchaseStatus.Failed to UsageMetrics.Outcome.ERROR
+            }
+        }
+        _sponsorPurchaseStatus.value = status
+        UsageMetrics.sponsorPurchaseFinished(plan, outcome)
+        if (purchase != null) handleSponsorPurchases(listOf(purchase))
+    }
+
+    /**
+     * Shows the completed sponsorship among [purchases] in [sponsorPurchase]. The backend acknowledges it, or uses it
+     * up if it's one-time, once it's recorded: if that never works, Play refunds it after 3 days, as nobody got anything.
+     */
+    private fun handleSponsorPurchases(purchases: List<Purchase>) {
+        val bought = purchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED && sponsorPlan(it) != null }
+        // a new one first, as a yearly one stays in the list while it renews
+        val purchase = bought.firstOrNull { !it.isAcknowledged } ?: bought.firstOrNull()
+        _sponsorPurchase.value = purchase?.let { ProPurchases.SponsorPurchase(it.purchaseToken, sponsorPlan(it)!!) }
+        if (purchase != null) _sponsorPurchaseStatus.value = ProPurchases.SponsorPurchaseStatus.None
+    }
+
+    /** Loads the sponsorships' Play listings; those Play doesn't sell (yet) stay out of [sponsorProducts] */
+    private suspend fun loadSponsorProducts(client: BillingClient) {
+        val found = SponsorPlan.entries.mapNotNull { plan ->
+            // Play answers only one type of product per query
+            val type = if (plan == SponsorPlan.Yearly) BillingClient.ProductType.SUBS else BillingClient.ProductType.INAPP
+            val product = QueryProductDetailsParams.Product.newBuilder().setProductId(plan.productId).setProductType(type).build()
+            try {
+                val result = client.queryProductDetails(QueryProductDetailsParams.newBuilder().setProductList(listOf(product)).build())
+                result.productDetailsList?.firstOrNull { it.productId == plan.productId }?.let { plan to it }
+            } catch (ex: Exception) {
+                AppLog.w(TAG, "Couldn't load the product ${plan.productId}", ex)
+                null
+            }
+        }.toMap()
+        sponsorProductDetails = found
+        _sponsorProducts.value = found.mapValues { (_, details) ->
+            ProPurchases.Product(
+                details.oneTimePurchaseOfferDetails?.formattedPrice
+                    ?: details.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice
+            )
         }
     }
 

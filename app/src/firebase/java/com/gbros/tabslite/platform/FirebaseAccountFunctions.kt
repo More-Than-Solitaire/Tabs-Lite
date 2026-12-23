@@ -1,6 +1,7 @@
 package com.gbros.tabslite.platform
 
 import com.gbros.tabslite.data.AccountFunctions
+import com.gbros.tabslite.data.OwnSponsorship
 import com.gbros.tabslite.data.TvSignInCode
 import com.gbros.tabslite.data.TvSignInPoll
 import com.google.firebase.functions.HttpsCallableResult
@@ -19,6 +20,23 @@ class FirebaseAccountFunctions : AccountFunctions {
                 .call(mapOf("purchaseToken" to purchaseToken, "productId" to productId))
                 .await()
         }
+    }
+
+    override suspend fun linkPlaySponsorship(purchaseToken: String, productId: String, name: String) {
+        call {
+            Firebase.functions.getHttpsCallable("linkPlaySponsorship")
+                .call(mapOf("purchaseToken" to purchaseToken, "productId" to productId, "name" to name))
+                .await()
+        }
+    }
+
+    override suspend fun mySponsorships(): List<OwnSponsorship> {
+        val data = call { Firebase.functions.getHttpsCallable("mySponsorship").call().await().fields() }
+        return (data["sponsorships"] as List<*>).map { OwnSponsorship.fromMap(it as Map<*, *>) }
+    }
+
+    override suspend fun claimSponsoredPro() {
+        call { Firebase.functions.getHttpsCallable("claimSponsoredPro").call().await() }
     }
 
     override suspend fun deleteAccount() {

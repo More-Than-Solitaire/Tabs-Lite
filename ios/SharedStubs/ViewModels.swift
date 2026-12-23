@@ -61,6 +61,15 @@ public protocol SongVersionViewModeling: AnyObject, Observable {
     func onRetry()
 }
 
+/// `ui.common.SponsorNoticeViewModel`
+public protocol SponsorNoticeViewModeling: AnyObject, Observable {
+    var state: SponsorNoticeUiState { get }
+    /// Closes the dialog and thanks everyone it names
+    func onThank()
+    /// Closes the dialog without thanking anyone
+    func onDismiss()
+}
+
 /// `ui.cast.CastBarViewModel`
 public protocol CastBarViewModeling: AnyObject, Observable {
     var state: CastBarUiState { get }
@@ -347,6 +356,8 @@ public protocol ViewModelFactory: AnyObject {
     func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling
     /// The share sheet of the private tab `tabId`
     func tabSharing(tabId: String) -> any TabSharingViewModeling
+    /// The dialog that says who sponsors Pro
+    func sponsorNotice() -> any SponsorNoticeViewModeling
     /// The bar shown while casting
     func castBar() -> any CastBarViewModeling
     /// The picker of TVs the Cast button opens

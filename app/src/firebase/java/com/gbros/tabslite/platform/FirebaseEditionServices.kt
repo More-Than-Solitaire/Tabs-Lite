@@ -9,7 +9,9 @@ import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.ChordFollowRecordingStore
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.firebase.BridgedEntitlementSource
+import com.gbros.tabslite.data.SponsorshipSource
 import com.gbros.tabslite.data.firebase.BridgedRemotePlaylistStore
+import com.gbros.tabslite.data.firebase.BridgedSponsorshipSource
 import com.gbros.tabslite.data.firebase.BridgedTabsBackend
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.utilities.FeedbackSender
@@ -38,6 +40,9 @@ abstract class FirebaseEditionServices {
 
     /** The account's Pro status, from Firestore */
     fun entitlements(): EntitlementSource = BridgedEntitlementSource(firestore)
+
+    /** Who sponsors Pro for everyone, from Firestore */
+    fun sponsorships(): SponsorshipSource = BridgedSponsorshipSource(firestore)
 
     /** The backend's account functions (linking purchases, deleting the account, TV sign-in) */
     fun accountFunctions(): AccountFunctions = FirebaseAccountFunctions()

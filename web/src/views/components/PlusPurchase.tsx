@@ -16,11 +16,11 @@ const webPaymentsEnabled = import.meta.env.VITE_STRIPE_ENABLED === 'true';
 const WEB_PRICE = '$7/year';
 
 /** The query the backend's `createStripeCheckout` adds to `returnUrl` when a checkout was paid (`?checkout=success`) */
-const CHECKOUT_PARAM = 'checkout';
+export const CHECKOUT_PARAM = 'checkout';
 const CHECKOUT_SUCCESS = 'success';
 
 /** Opens a Stripe Checkout or customer portal session created by the backend. */
-function useStripeRedirect() {
+export function useStripeRedirect() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const open = async (name: 'createStripeCheckout' | 'createStripePortal') => {

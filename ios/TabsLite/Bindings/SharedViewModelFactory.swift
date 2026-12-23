@@ -42,6 +42,7 @@ final class SharedApp {
             auth: auth,
             googleSignIn: BridgedGoogleSignIn(bridge: GoogleSignInService.shared),
             entitlements: BridgedEntitlementSource(firestore: firestore),
+            sponsorships: BridgedSponsorshipSource(firestore: firestore),
             accountFunctions: BridgedAccountFunctions(functions: functions),
             purchases: purchases,
             remotePlaylists: BridgedRemotePlaylistStore(firestore: firestore),
@@ -119,6 +120,7 @@ final class SharedViewModelFactory: ViewModelFactory {
         }
     }
     func tabSharing(tabId: String) -> any TabSharingViewModeling { TabSharingAdapter(kotlin.tabSharing(tabId: tabId)) }
+    func sponsorNotice() -> any SponsorNoticeViewModeling { SponsorNoticeAdapter(kotlin.sponsorNotice()) }
     func castBar() -> any CastBarViewModeling { CastBarAdapter(kotlin.castBar()) }
     func castPicker() -> any CastPickerViewModeling { CastPickerAdapter(kotlin.castPicker()) }
 }
