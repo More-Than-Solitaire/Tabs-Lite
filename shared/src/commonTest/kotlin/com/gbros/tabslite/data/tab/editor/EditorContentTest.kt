@@ -270,6 +270,15 @@ class EditorContentTest {
     }
 
     @Test
+    fun deletingASelectedLineBreakIsTheSameAsTheTextFieldDeletingIt() {
+        // a cut is told from other edits by comparing the two
+        val content = content("above", "{ch:G}", "", "below")
+        val first = DocSelection(DocPosition(0, 5), DocPosition(1, 0))
+        assertEquals(content.editSection(0, "above\n\nbelow", cursor = 5), content.withoutText(first))
+        assertEquals(listOf(PlacedChord(5, "G")), content.withoutText(first).chordLine(0).chords)
+    }
+
+    @Test
     fun theCursorTellsWhichSpaceWasTyped() {
         val (content, _) = content("").addAll(DocPosition(0, 0), "Ab", "Fm")
         assertEquals(listOf(PlacedChord(0, "Ab"), PlacedChord(5, "Fm")), content.editSection(0, " ".repeat(9), cursor = 3).chordLine(0).chords)

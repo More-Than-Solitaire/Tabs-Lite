@@ -114,7 +114,7 @@ data class EditorContent(val lines: List<DocLine>) {
         val section = sections[index]
         val start = offsetIn(section, selection.start)
         val end = offsetIn(section, selection.end)
-        return editSection(index, textOf(section).removeRange(start, end), copied?.let { ClipState(it, selection, start) })
+        return editSection(index, textOf(section).removeRange(start, end), copied?.let { ClipState(it, selection, start) }, cursor = start)
     }
 
     /** This content without the chords of [selection] */
