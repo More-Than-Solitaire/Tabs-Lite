@@ -88,7 +88,7 @@ fun NavController.navigateToAdvancedSettings() {
 }
 
 /** Registers the advanced settings screen */
-fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigateToAccount: () -> Unit) {
+fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigateToAccount: () -> Unit, onNavigateToSignIn: () -> Unit) {
     composable<AdvancedSettingsRoute> {
         val appContainer = LocalContext.current.appContainer
         val viewModel = viewModel { AdvancedSettingsViewModel(appContainer.settings, appContainer.account) }
@@ -105,6 +105,7 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             onAutoscrollHideSystemBarsChange = viewModel::setAutoscrollHideSystemBars,
             onPageTurnerModeChange = viewModel::setPageTurnerMode,
             onNavigateToAccount = onNavigateToAccount,
+            onNavigateToSignIn = onNavigateToSignIn,
             onChordNotationChange = viewModel::setChordNotation,
         )
     }
@@ -124,6 +125,7 @@ fun AdvancedSettingsScreen(
     onAutoscrollHideSystemBarsChange: (Boolean) -> Unit,
     onPageTurnerModeChange: (PageTurnerMode) -> Unit,
     onNavigateToAccount: () -> Unit,
+    onNavigateToSignIn: () -> Unit,
     onChordNotationChange: (ChordNotation) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -150,7 +152,7 @@ fun AdvancedSettingsScreen(
                     mode = state.autoscrollMode,
                     signedIn = state.signedIn,
                     onModeChange = onAutoscrollModeChange,
-                    onNavigateToAccount = onNavigateToAccount,
+                    onNavigateToSignIn = onNavigateToSignIn,
                     modifier = Modifier.padding(top = 24.dp)
                 )
             }
@@ -246,7 +248,7 @@ private fun SmartScrollSetting(
     mode: AutoscrollMode,
     signedIn: Boolean,
     onModeChange: (AutoscrollMode) -> Unit,
-    onNavigateToAccount: () -> Unit,
+    onNavigateToSignIn: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val smartScroll = mode == AutoscrollMode.FollowChords
@@ -279,7 +281,7 @@ private fun SmartScrollSetting(
             Switch(checked = smartScroll, onCheckedChange = null, enabled = signedIn)
         }
         if (!signedIn) {
-            TextButton(onClick = onNavigateToAccount, modifier = Modifier.padding(top = 4.dp)) {
+            TextButton(onClick = onNavigateToSignIn, modifier = Modifier.padding(top = 4.dp)) {
                 Text(text = stringResource(id = R.string.smart_scroll_sign_in))
             }
         }
@@ -544,6 +546,7 @@ private fun AdvancedSettingsScreenPreview() {
             onAutoscrollHideSystemBarsChange = {},
             onPageTurnerModeChange = {},
             onNavigateToAccount = {},
+            onNavigateToSignIn = {},
             onChordNotationChange = {},
         )
     }
@@ -563,6 +566,7 @@ private fun AdvancedSettingsScreenWithProPreview() {
             onAutoscrollHideSystemBarsChange = {},
             onPageTurnerModeChange = {},
             onNavigateToAccount = {},
+            onNavigateToSignIn = {},
             onChordNotationChange = {},
         )
     }

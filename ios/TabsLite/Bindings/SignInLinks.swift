@@ -15,6 +15,8 @@ enum SignInLinks {
         let account = SharedApp.shared.container.account
         let link = url.absoluteString
         guard account.isEmailSignInLink(link: link) else { return false }
+        // asked first, since the account screen may go back by itself before this hears that it worked
+        let isSigningIn = router.isSigningIn
         Task { @MainActor in
             let notice: SignInNotice?
             do {
@@ -22,8 +24,12 @@ enum SignInLinks {
             } catch {
                 notice = SignInNotice(failure: error.localizedDescription)
             }
-            // the account screen shows who's signed in, or asks for the address if the link came from another device
-            router.openAccount()
+            if isSigningIn && notice?.isError == false {
+                router.finishSignIn()
+            } else {
+                // the account screen shows who's signed in, or asks for the address if the link came from another device
+                router.openAccount()
+            }
             router.signInNotice = notice
         }
         return true
@@ -36,10 +42,13 @@ struct SignInNotice: Equatable, Identifiable {
     let text: String
     let isError: Bool
 
+    /// Says that signing in worked
+    static var signedIn: SignInNotice { SignInNotice(text: L.s("account_email_sign_in_succeeded"), isError: false) }
+
     /// nil when the account screen still needs the address, which it asks for itself
     init?(_ result: Shared.AccountRepository.EmailLinkResult) {
         switch onEnum(of: result) {
-        case .signedIn: self.init(text: L.s("account_email_sign_in_succeeded"), isError: false)
+        case .signedIn: self = .signedIn
         case .needsEmail: return nil
         case .failed(let failed): self.init(failure: failed.error.details ?? L.s(failed.error.message.key))
         }

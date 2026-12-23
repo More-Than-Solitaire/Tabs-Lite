@@ -108,7 +108,7 @@ class TabScreenLayoutTest {
                         onReload = { reloads++ }, onFavoriteButtonClick = {}, onAddPlaylistDialogPlaylistSelected = {}, onAddToPlaylist = {},
                         onCreatePlaylist = { _, _ -> }, onInstrumentSelected = {}, onTuningSelected = {},
                         onUseFlatsToggled = { _, _ -> }, onChordsPinnedToggled = { _, _ -> }, onExport = { _, _ -> },
-                        onUserMessageShown = {}, onRate = {}, onSignInToRate = {},
+                        onUserMessageShown = {}, onRate = {}, onSignInToRate = {}, onNavigateToAccount = {},
                         onNewVersionClick = { _, _, _ -> }, onSuggestFixClick = { _, _, _ -> },
                     )
                 }

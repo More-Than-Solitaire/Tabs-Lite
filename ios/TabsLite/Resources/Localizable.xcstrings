@@ -170,7 +170,7 @@
       }
     },
     "account_email_sign_in_succeeded": {
-      "comment": "Short message shown after the emailed sign-in link signed the user in",
+      "comment": "Short message shown after the user signed in",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -189,6 +189,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Something went wrong: %1$@"
+          }
+        }
+      }
+    },
+    "account_free_prompt": {
+      "comment": "Shown under the heading Accounts are free, above the sign-in options. Tabs Lite Pro is the paid subscription, which an account doesn't need",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You don't need Tabs Lite Pro to sign in, rate tabs, keep notes on them, or submit your own."
+          }
+        }
+      }
+    },
+    "account_free_title": {
+      "comment": "Heading above the sign-in options, telling signed out users that an account costs nothing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accounts are free"
           }
         }
       }
@@ -254,19 +278,19 @@
       }
     },
     "account_plus_inactive": {
-      "comment": "Subscription status when the signed in account doesn't have Tabs Lite Pro",
+      "comment": "Subscription status when the signed in account doesn't have Tabs Lite Pro, the paid subscription",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This account doesn't have an active Pro subscription."
+            "value": "You have a free account. Tabs Lite Pro is optional."
           }
         }
       }
     },
     "account_sign_in_prompt": {
-      "comment": "Shown above the sign-in options to signed out users. Accounts are free; Tabs Lite Pro is bought after signing in",
+      "comment": "Shown on an Apple TV above the code to sign in with. Accounts are free; Tabs Lite Pro is bought after signing in",
       "extractionState": "manual",
       "localizations": {
         "en": {

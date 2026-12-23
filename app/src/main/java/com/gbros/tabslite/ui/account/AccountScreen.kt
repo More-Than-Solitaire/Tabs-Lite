@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.account
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -119,7 +120,8 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onSignedIn: () -> 
         val account = app.account
         val viewModel = viewModel { AccountViewModel(account, app.sponsorships) }
         val state by viewModel.state.collectAsStateWithLifecycle()
-        LaunchedEffect(state.isSignedIn) { if (closeOnSignIn && state.isSignedIn) onSignedIn() }
+        // a TV stays on the account, as it always has
+        if (closeOnSignIn && !LocalIsTv.current) CloseWhenSignedIn(state, onSignedIn)
         AccountScreen(
             state = state,
             // typing on a TV is slow, so it shows a code to approve on a phone instead
@@ -143,6 +145,19 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onSignedIn: () -> 
             // typing a name on a TV is slow, and what's bought on a phone counts there too
             onSponsor = if (LocalIsTv.current) null else onNavigateToSponsor,
         )
+    }
+}
+
+/** Calls [onSignedIn] once someone is signed in, with a message saying so unless the emailed link they used shows its own */
+@Composable
+internal fun CloseWhenSignedIn(state: AccountUiState, onSignedIn: () -> Unit) {
+    val context = LocalContext.current
+    // not while it's still busy: leaving the screen would cancel the end of signing in
+    val isDone = state.isSignedIn && !state.isBusy
+    LaunchedEffect(isDone) {
+        if (!isDone) return@LaunchedEffect
+        if (state.signedInHere) Toast.makeText(context.applicationContext, R.string.account_email_sign_in_succeeded, Toast.LENGTH_SHORT).show()
+        onSignedIn()
     }
 }
 
@@ -339,9 +354,12 @@ private fun SignedOutContent(
     }
 
     // first, as most come here for something a free account does (rating a tab, say)
-    InfoCard(
-        text = stringResource(id = if (state.hasUnlinkedPurchase) R.string.plus_finish_setup else R.string.account_sign_in_prompt)
-    )
+    if (state.hasUnlinkedPurchase) {
+        InfoCard(text = stringResource(id = R.string.plus_finish_setup))
+    } else {
+        Text(text = stringResource(id = R.string.account_free_title), style = MaterialTheme.typography.titleLarge)
+        Text(text = stringResource(id = R.string.account_free_prompt))
+    }
     SignInOptions(state, isGoogleSignInAvailable, onSignInWithGoogle, onSendEmailLink)
 
     state.proSponsoredUntil?.let { until ->

@@ -62,7 +62,7 @@ import kotlinx.serialization.Serializable
 data class TvApprovalRoute(val code: String? = null)
 
 /** Registers the TV approval screen, opened from its deep link */
-fun NavGraphBuilder.tvApprovalScreen(onNavigateBack: () -> Unit, onNavigateToAccount: () -> Unit) {
+fun NavGraphBuilder.tvApprovalScreen(onNavigateBack: () -> Unit, onNavigateToSignIn: () -> Unit) {
     composable<TvApprovalRoute>(
         deepLinks = listOf(navDeepLink { uriPattern = TvSignIn.APPROVE_LINK_PATTERN }),
     ) { backStackEntry ->
@@ -74,7 +74,7 @@ fun NavGraphBuilder.tvApprovalScreen(onNavigateBack: () -> Unit, onNavigateToAcc
             state = state,
             onCodeChange = viewModel::onCodeChange,
             onApprove = viewModel::approve,
-            onSignIn = onNavigateToAccount,
+            onSignIn = onNavigateToSignIn,
             onNavigateBack = onNavigateBack,
         )
     }

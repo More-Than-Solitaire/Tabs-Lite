@@ -84,7 +84,7 @@ function AvatarButton() {
                 Account
               </ActionRow>
             ) : (
-              <ActionRow icon="person" href="/account" detail="Rate tabs, and keep notes on them">
+              <ActionRow icon="person" href="/account" detail="Free. Rate tabs, and keep notes on them">
                 Sign in or sign up
               </ActionRow>
             )}

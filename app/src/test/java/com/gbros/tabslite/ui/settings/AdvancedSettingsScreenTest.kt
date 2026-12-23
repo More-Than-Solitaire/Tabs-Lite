@@ -32,6 +32,7 @@ class AdvancedSettingsScreenTest {
                     onAutoscrollHideSystemBarsChange = {},
                     onPageTurnerModeChange = {},
                     onNavigateToAccount = {},
+                    onNavigateToSignIn = {},
                     onChordNotationChange = {},
                 )
             }

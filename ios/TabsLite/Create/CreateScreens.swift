@@ -145,9 +145,6 @@ struct CreateTabContentScreen: View {
             if reviewAfterSignIn && state.isSignedIn { reviewing = true }
             reviewAfterSignIn = false
         }
-        .onChange(of: state.isSignedIn) { _, signedIn in
-            if signedIn && reviewAfterSignIn { router.closeAccount() }
-        }
         .onChange(of: state.detailsRevision) { takeDetailsFromState() }
         // every change goes to the ViewModel, as on Android: `state` comes back a moment later, so comparing with it
         // would skip an edit that undoes one it hasn't shown yet. Taking the state's text in sends it back unchanged.
@@ -211,7 +208,7 @@ struct CreateTabContentScreen: View {
     private func signIn() {
         viewModel.keepDraftForSignIn()
         reviewAfterSignIn = true
-        router.push(.account)
+        router.push(.signIn)
     }
 
     /// Show where to fix `problem` (`SubmitProblem.detail()`): the song picker, or the field in the details

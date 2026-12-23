@@ -140,6 +140,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     val app = LocalContext.current.appContainer
     val accounts = app.edition.accountsAvailable
     val navigateToAccount: () -> Unit = if (accounts) navController::navigateToAccount else ({ logNoAccounts("the account screen") })
+    val navigateToSignIn: () -> Unit = if (accounts) navController::navigateToSignIn else ({ logNoAccounts("signing in") })
     val navigateToCreateTab: (importUri: String?, songQuery: String?) -> Unit =
         if (accounts) { importUri, songQuery -> navController.navigateToCreateTab(importUri, songQuery) } else ({ _, _ -> logNoAccounts("create tab") })
     val navigateToNewVersion: (String, String, String?) -> Unit =
@@ -170,6 +171,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToSuggestFix = navigateToSuggestFix,
             onNavigateToEditOwnTab = navigateToEditOwnTab,
             onNavigateToAccount = navigateToAccount,
+            onNavigateToSignIn = navigateToSignIn,
         )
     }
 
@@ -218,7 +220,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
 
         advancedSettingsScreen(
             onNavigateBack = navController::popBackStack,
-            onNavigateToAccount = navigateToAccount
+            onNavigateToAccount = navigateToAccount,
+            onNavigateToSignIn = navigateToSignIn,
         )
 
         sharedPlaylistScreen(
@@ -228,7 +231,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
                 navController.popBackStack()
                 navController.navigateToPlaylist(playlistId)
             },
-            onNavigateToAccount = navigateToAccount,
+            onNavigateToSignIn = navigateToSignIn,
             onNavigateBack = navController::popBackStack,
             tabPane = tabPane,
         )
@@ -253,7 +256,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToNewVersion = navigateToNewVersion,
             onNavigateToSuggestFix = navigateToSuggestFix,
             onNavigateToEditOwnTab = navigateToEditOwnTab,
-            onNavigateToAccount = navigateToAccount
+            onNavigateToAccount = navigateToAccount,
+            onNavigateToSignIn = navigateToSignIn,
         )
 
         playlistScreen(
@@ -305,12 +309,12 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             sponsorScreen(onNavigateBack = navController::popBackStack)
             tvApprovalScreen(
                 onNavigateBack = navController::popBackStack,
-                onNavigateToAccount = navigateToAccount,
+                onNavigateToSignIn = navigateToSignIn,
             )
             createTabContentScreen(
                 onNavigateToTabByTabId = navController::navigateToCreatedTab,
                 onNavigateBack = navController::popBackStack,
-                onNavigateToSignIn = navController::navigateToSignIn,
+                onNavigateToSignIn = navigateToSignIn,
                 onNavigateToGuide = navController::navigateToTabGuide,
                 onNavigateToVersionOfFix = navController::navigateToVersionOfFix,
             )

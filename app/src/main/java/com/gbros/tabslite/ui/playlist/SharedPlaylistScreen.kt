@@ -76,7 +76,7 @@ data class SharedPlaylistRoute(
 fun NavGraphBuilder.sharedPlaylistScreen(
     onNavigateToTab: (tabId: String) -> Unit,
     onSavedCopy: (playlistId: Int) -> Unit,
-    onNavigateToAccount: () -> Unit,
+    onNavigateToSignIn: () -> Unit,
     onNavigateBack: () -> Unit,
     /** Shows a tab beside the playlist on a wide window */
     tabPane: TabPane? = null,
@@ -119,7 +119,7 @@ fun NavGraphBuilder.sharedPlaylistScreen(
                 id = shareId,
                 secret = invite,
                 onJoined = viewModel::retry,
-                onNavigateToAccount = onNavigateToAccount,
+                onNavigateToSignIn = onNavigateToSignIn,
                 visible = showJoinSheet,
                 onDismiss = { showJoinSheet = false },
             )

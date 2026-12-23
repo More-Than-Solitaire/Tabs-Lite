@@ -76,6 +76,8 @@ data class AccountUiState(
      * their email address to finish signing in
      */
     val needsEmailToFinishSignIn: Boolean = false,
+    /** Whether the user signed in with this screen's own buttons, rather than with an emailed link, which says so itself */
+    val signedInHere: Boolean = false,
     /** Whether an account action (signing in or out, sending a sign-in link, deleting the account) is running */
     val isBusy: Boolean = false,
     /** The last error, or null */
@@ -104,6 +106,8 @@ class AccountViewModel(
         val purchaseLaunchFailed: Boolean = false,
         /** Whether the last restore found no purchase */
         val nothingToRestore: Boolean = false,
+        /** Whether the last action was signing in and didn't fail; the user may have cancelled it */
+        val finishedSigningIn: Boolean = false,
     )
 
     /** Whether this edition has Pro */
@@ -210,6 +214,7 @@ class AccountViewModel(
         linkState = account.linkState,
         needsEmailToFinishSignIn = account.pendingEmailLink != null,
         emailLinkSentTo = progress.emailLinkSentTo,
+        signedInHere = account.user != null && progress.finishedSigningIn,
         isBusy = progress.isBusy,
         error = progress.error,
     )
@@ -246,12 +251,12 @@ class AccountViewModel(
     }
 
     /** Signs in with Google, showing progress and then any error */
-    fun signInWithGoogle(host: UiHost) = runBusy {
+    fun signInWithGoogle(host: UiHost) = runSignIn {
         account.signInWithGoogle(host)
     }
 
     /** Signs in with the ID token and raw nonce from Sign in with Apple */
-    fun signInWithApple(idToken: String, rawNonce: String) = runBusy {
+    fun signInWithApple(idToken: String, rawNonce: String) = runSignIn {
         account.signInWithApple(idToken, rawNonce)
     }
 
@@ -263,7 +268,7 @@ class AccountViewModel(
     }
 
     /** Finishes signing in with the pending sign-in link and the address the user entered */
-    fun finishEmailSignIn(email: String) = runBusy {
+    fun finishEmailSignIn(email: String) = runSignIn {
         account.completeEmailSignInWithAddress(email)
     }
 
@@ -297,10 +302,15 @@ class AccountViewModel(
         account.dismissPendingEmailLink()
     }
 
+    /** [runBusy] for an [action] that signs in, for [AccountUiState.signedInHere] */
+    private fun runSignIn(action: suspend () -> AccountError?) = runBusy {
+        action().also { error -> progress.update { it.copy(finishedSigningIn = error == null) } }
+    }
+
     /** [action] returns what went wrong, or null on success */
     private fun runBusy(action: suspend () -> AccountError?) {
         if (progress.value.isBusy) return
-        progress.update { it.copy(isBusy = true, error = null) }
+        progress.update { it.copy(isBusy = true, error = null, finishedSigningIn = false) }
         viewModelScope.launch {
             var error: AccountError? = null
             try {
