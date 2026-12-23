@@ -430,6 +430,12 @@ class BridgedTabsBackend internal constructor(
         return FetchedDocuments.tabsWithContent(documents, what, TAG)
     }
 
+    override suspend fun claimTabs(tabIds: List<String>): List<String> {
+        val data = functions.call("claimTabs", mapOf("tabIds" to tabIds)) as? Map<*, *>
+            ?: throw IllegalStateException("claimTabs returned no data")
+        return (data["claimed"] as List<*>).filterIsInstance<String>()
+    }
+
     override suspend fun rateTab(tabId: String, stars: Int, canAskForReview: Boolean): RatingResult {
         val request = mapOf("tabId" to tabId, "stars" to stars) + if (canAskForReview) mapOf("canAskForReview" to true) else emptyMap()
         val data = functions.call("rateTab", request) as? Map<*, *>

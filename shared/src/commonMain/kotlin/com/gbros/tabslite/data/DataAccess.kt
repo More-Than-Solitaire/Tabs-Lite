@@ -92,6 +92,10 @@ interface DataAccess {
     @Query("SELECT * FROM tabs WHERE song_name = :songName AND (:allowPending OR status == '${Tab.STATUS_APPROVED}')")
     fun getTabsBySongName(songName: String, allowPending: Boolean = false): Flow<List<Tab>>
 
+    /** Makes the account [uid] the author of the stored tabs with [tabIds], at most 998 */
+    @Query("UPDATE tabs SET contributor_user_id = :uid, contributor_user_name = '' WHERE id IN (:tabIds)")
+    suspend fun setAuthor(tabIds: List<String>, uid: String)
+
     /** Stores [tab], replacing any stored tab with its ID */
     @Upsert
     suspend fun upsert(tab: Tab)
@@ -722,6 +726,10 @@ interface DataAccess {
     /** Stores [preference], replacing any with its name */
     @Upsert
     suspend fun upsert(preference: Preference)
+
+    /** Deletes the stored value of the preference [name], if there is one */
+    @Query("DELETE FROM preferences WHERE name = :name")
+    suspend fun deletePreference(name: String)
 
     /** Saves [preferences] in one write, so nothing sees some of them changed and not others */
     @Upsert

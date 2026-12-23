@@ -90,4 +90,59 @@ class OwnTabReviewTest {
         assertEquals(LoadingState.Success, reopened.loadingState)
         assertTrue(reopened.content.isNotEmpty())
     }
+
+    /** A tab submitted from version 4.2.0, which had no accounts, stored on this phone when the app was upgraded */
+    private fun TestApp.tabFromOldVersion(): Tab {
+        val tab = backend.addTab("Wonderwall", status = Tab.STATUS_PENDING, author = Tab.NO_AUTHOR)
+        newTabScreen(tab.tabId).state.shown()  // stores it
+        upgradeFromOldVersionWith(listOf(tab.tabId))
+        return tab
+    }
+
+    @Test
+    fun aTabFromAnOldVersionIsTheUsersOnceTheySignIn() = app.scenario {
+        val tab = tabFromOldVersion()
+        val screen = newTabScreen(tab.tabId)
+        assertFalse(screen.state.shown().isOwnTab)
+
+        signIn("alice")
+
+        assertTrue(screen.state.shown().isOwnTab)
+        assertTrue(newTabScreen(tab.tabId).state.shown().canEditOwn)
+    }
+
+    @Test
+    fun aTabFromAnOldVersionGoesOnlyToTheFirstAccount() = app.scenario {
+        val tab = tabFromOldVersion()
+        signIn("alice")
+        signIn(null)
+
+        signIn("bob")
+
+        assertFalse(newTabScreen(tab.tabId).state.shown().isOwnTab)
+    }
+
+    @Test
+    fun claimingTabsFromAnOldVersionIsTriedAgainAtTheNextSignIn() = app.scenario {
+        val tab = tabFromOldVersion()
+        backend.failure = FakeTabsBackend.Failure.Offline
+        signIn("alice")
+        backend.failure = null
+        assertFalse(newTabScreen(tab.tabId).state.shown().isOwnTab)
+
+        signIn(null)
+        signIn("alice")
+
+        assertTrue(newTabScreen(tab.tabId).state.shown().isOwnTab)
+    }
+
+    @Test
+    fun aTabWithNoAuthorOpenedLaterIsntClaimed() = app.scenario {
+        val tab = backend.addTab("Wonderwall", status = Tab.STATUS_PENDING, author = Tab.NO_AUTHOR)
+        newTabScreen(tab.tabId).tapFavorite()
+
+        signIn("alice")
+
+        assertFalse(newTabScreen(tab.tabId).state.shown().isOwnTab)
+    }
 }

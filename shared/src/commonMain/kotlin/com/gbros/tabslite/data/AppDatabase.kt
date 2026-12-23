@@ -28,7 +28,7 @@ import kotlin.time.Clock
 const val DATABASE_NAME = "local-tabs-db"
 
 /** The app's Room database; each platform opens it with [MIGRATIONS] */
-@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class], version = 26)
+@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class], version = 27)
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -477,6 +477,26 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** The settings 4.0.1 to 4.2.0 stored on every launch, which later versions only store once they're changed */
+        private val SETTINGS_OLD_VERSIONS_STORED = listOf("FAVORITES_SORT", "POPULAR_SORT", "PLAYLIST_SORT", "AUTOSCROLL_DELAY", "INSTRUMENT", "USE_FLATS", "APP_THEME", "PIN_CHORDS")
+
+        /**
+         * On a device that had 4.2.0 or older, lists its saved tabs with no author in [Preference.OLD_TABS_TO_CLAIM]. Noted
+         * here, once, so tabs opened or saved later aren't claimed; ones only cached from a song's versions are left out.
+         */
+        private val MIGRATION_26_27 = object : Migration(26, 27) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL(
+                    "INSERT OR REPLACE INTO preferences (name, value) SELECT '${Preference.OLD_TABS_TO_CLAIM}', ids FROM (" +
+                        "SELECT group_concat(id, ',') AS ids FROM tabs WHERE contributor_user_id = '${Tab.NO_AUTHOR}' AND content != '' " +
+                        "AND id NOT LIKE '${Tab.UG_ID_PREFIX}%' AND (status = '${Tab.STATUS_PENDING}' OR (status = '${Tab.STATUS_APPROVED}' " +
+                        "AND id IN (SELECT tab_id FROM playlist_entry WHERE playlist_id != ${Playlist.TOP_TABS_PLAYLIST_ID})))" +
+                        ") WHERE ids IS NOT NULL AND (SELECT COUNT(*) FROM preferences WHERE name IN " +
+                        "(${SETTINGS_OLD_VERSIONS_STORED.joinToString { "'$it'" }})) = ${SETTINGS_OLD_VERSIONS_STORED.size}"
+                )
+            }
+        }
+
         /**
          * Each runs plain SQL on the connection, so the same migrations work with Android's SQLite
          * and with a bundled SQLite driver.
@@ -487,7 +507,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
             MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19,
             MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23,
-            MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26,
+            MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27,
         )
     }
 }

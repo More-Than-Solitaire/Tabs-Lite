@@ -49,6 +49,7 @@ import kotlin.concurrent.atomics.update
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -206,6 +207,29 @@ class TabRepository(
     /** Fetches and stores the tabs whose song is named exactly [songName] */
     suspend fun refreshExactMatches(songName: String, allowPending: Boolean) {
         dataAccess.upsertAll(backend.fetchTabsBySongName(songName, allowPending))
+    }
+
+    /**
+     * Whenever an account signs in, makes it the author of the tabs in [Preference.OLD_TABS_TO_CLAIM], until that works
+     * once. Collects [signedInUid] for as long as the app runs.
+     */
+    suspend fun claimOldTabsOnSignIn(signedInUid: Flow<String?>) = signedInUid.filterNotNull().collect { uid ->
+        try {
+            claimOldTabs(uid)
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            // tried again when the app next starts
+            ErrorReports.unexpected(TAG, "Couldn't claim the tabs from an older version", ex, "tab.claim_old")
+        }
+    }
+
+    /** Claims the old tabs for the account [uid], then forgets which they were, so no other account claims them */
+    private suspend fun claimOldTabs(uid: String) {
+        val tabIds = dataAccess.getPreferenceValue(Preference.OLD_TABS_TO_CLAIM)?.split(',').orEmpty()
+        if (tabIds.isEmpty()) return
+        for (chunk in tabIds.chunked(TabsBackend.MAX_CLAIMED_TABS)) dataAccess.setAuthor(backend.claimTabs(chunk), uid)
+        dataAccess.deletePreference(Preference.OLD_TABS_TO_CLAIM)
     }
 
     /** [stars] is 1-5; it replaces the user's earlier rating of the tab. See [TabsBackend.rateTab] for [canAskForReview]. */

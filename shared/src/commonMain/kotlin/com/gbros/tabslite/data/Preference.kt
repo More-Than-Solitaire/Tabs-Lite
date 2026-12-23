@@ -123,6 +123,12 @@ data class Preference(
         const val SAVED_APPLE_TVS: String = "SAVED_APPLE_TVS"
 
         /**
+         * Comma-separated IDs of the tabs with no author that were saved here when the app was upgraded from 4.2.0 or
+         * older, until the first account to sign in claims them; missing if there are none
+         */
+        const val OLD_TABS_TO_CLAIM: String = "OLD_TABS_TO_CLAIM"
+
+        /**
          * Preferences that are only true of one device, so they're forgotten when a backup is restored onto another
          * (its client ID, the address of a sign-in under way, what it last reported and cleared, and its microphone's calibration).
          */
