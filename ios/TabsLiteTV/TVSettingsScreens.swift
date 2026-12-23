@@ -12,7 +12,7 @@ struct TVSettingsPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Button { router.open(.account) } label: {
-                    Label(L.s("ios_account_title"), systemImage: "person.crop.circle").frame(maxWidth: .infinity, alignment: .leading)
+                    Label(L.s(home.state.proAvailable ? "ios_account_and_pro_title" : "ios_account_title"), systemImage: "person.crop.circle").frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if let viewModel {
                     TVOptionMenu(

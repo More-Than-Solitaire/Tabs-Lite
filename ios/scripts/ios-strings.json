@@ -169,5 +169,9 @@
   "ios_tv_delete_on_iphone": {
     "value": "You signed in with Apple, so to delete your account, open Tabs Lite on your iPhone or iPad.",
     "comment": "Apple TV: on the account page in place of the button to delete the account, which has to be confirmed with Apple on another device"
+  },
+  "ios_tv_manage_subscription": {
+    "value": "To change or cancel your subscription, open Settings on this Apple TV, then Users and Accounts, your name and Subscriptions.",
+    "comment": "Apple TV: on the account page of a subscriber to Tabs Lite Pro through the App Store. Use the names of the Apple TV's own settings"
   }
 }

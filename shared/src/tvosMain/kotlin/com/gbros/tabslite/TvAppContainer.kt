@@ -10,6 +10,7 @@ import com.gbros.tabslite.data.DatabaseBackup
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
+import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.cast.BridgedLineServer
 import com.gbros.tabslite.data.cast.LanCastReceiverTransport
 import com.gbros.tabslite.data.cast.LineServerBridge
@@ -33,7 +34,7 @@ import platform.Foundation.NSUserDefaults
 
 /**
  * The [AppContainer] of the Apple TV app; call once, at app start. Phones cast to it through [server]. A null
- * [errorReporter] only logs.
+ * [errorReporter] only logs. [purchases] is null in [Edition.FREE], which has no Pro to buy.
  */
 fun createTvAppContainer(
     edition: Edition,
@@ -42,6 +43,7 @@ fun createTvAppContainer(
     auth: AccountAuth,
     entitlements: EntitlementSource,
     accountFunctions: AccountFunctions,
+    purchases: ProPurchases?,
     remotePlaylists: RemotePlaylistStore,
     feedback: FeedbackSender,
     errorReporter: ErrorReporter?,
@@ -49,7 +51,7 @@ fun createTvAppContainer(
 ): AppContainer {
     errorReporter?.let { ErrorReports.reporter = it }
     metrics?.let { UsageMetrics.sink = it }
-    return TvAppContainer(edition, server, backend, auth, entitlements, accountFunctions, remotePlaylists, feedback)
+    return TvAppContainer(edition, server, backend, auth, entitlements, accountFunctions, purchases, remotePlaylists, feedback)
 }
 
 /** The system may empty the folder the database is in, so [DatabaseBackup] keeps a copy of the user's data. */
@@ -60,6 +62,7 @@ private class TvAppContainer(
     auth: AccountAuth,
     entitlements: EntitlementSource,
     accountFunctions: AccountFunctions,
+    purchases: ProPurchases?,
     remotePlaylists: RemotePlaylistStore,
     feedback: FeedbackSender,
 ) : AppContainer(
@@ -71,7 +74,7 @@ private class TvAppContainer(
     googleSignIn = NoGoogleSignIn,
     entitlements = entitlements,
     accountFunctions = accountFunctions,
-    purchases = { NoProPurchases },
+    purchases = { purchases ?: NoProPurchases },
     remotePlaylists = remotePlaylists,
     documents = NoDocuments,
     tabPdfWriter = { _, _, _ -> ByteArray(0) },

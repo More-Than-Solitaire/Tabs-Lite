@@ -6,7 +6,7 @@
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
-	<!-- What the Apple TV app collects: the same as the iPhone app's free edition (../PrivacyManifests/Free). Keep in step with
+	<!-- What the Apple TV app without Pro collects: the same as the iPhone app's free edition (../Free). Keep in step with
 	     it and the privacy policy. -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>

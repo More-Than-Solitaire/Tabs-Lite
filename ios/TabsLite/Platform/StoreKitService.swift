@@ -3,6 +3,9 @@
 // never grants Pro: it reports the signed transaction, which `AccountRepository` sends to the backend's
 // `linkAppStorePurchase` (ios/INTEGRATION.md, "App Store purchases"), and Pro follows the account's
 // entitlement.
+// The Apple TV app's edition without Pro has this file too, so it's left out of it here (project.yml leaves it out of the
+// iPhone app's).
+#if !FREE
 import Foundation
 import Shared
 import StoreKit
@@ -136,3 +139,4 @@ final class StoreKitService: NSObject, Shared.StoreBridge {
         listener?.onPurchase(signedTransaction: current?.jwsRepresentation)
     }
 }
+#endif
