@@ -2911,6 +2911,45 @@ fieldset.card legend {
   font-size: 0.9em;
 }
 
+/* The guide to writing tabs, in its dialog or at /guide: tight enough to fit a phone's screen without scrolling */
+.guide-text {
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+.guide-text h2 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 1.05rem;
+}
+.guide-text h2:first-child {
+  margin-top: 0;
+}
+.guide-text ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.guide-text li {
+  margin: 0.3rem 0;
+}
+.guide-text p {
+  margin: 0.75rem 0 0;
+}
+
+.tab-guide-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.tab-guide-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: center;
+  gap: 0 1rem;
+}
+
 .share-link {
   width: 100%;
 }

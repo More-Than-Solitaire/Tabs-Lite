@@ -8476,6 +8476,270 @@
         }
       }
     },
+    "tab_guide_capo": {
+      "comment": "Explains \"Using a capo\" in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write the chord shapes you play, not how they sound."
+          }
+        }
+      }
+    },
+    "tab_guide_capo_title": {
+      "comment": "A point in the guide to writing tabs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Using a capo"
+          }
+        }
+      }
+    },
+    "tab_guide_card": {
+      "comment": "Card above the create-tab editor, for people who haven't written tabs before. Under it is the button tab_guide_card_action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New to writing tabs? See how it works and what gets approved."
+          }
+        }
+      }
+    },
+    "tab_guide_card_action": {
+      "comment": "Button on the card tab_guide_card, which opens the guide",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the guide"
+          }
+        }
+      }
+    },
+    "tab_guide_chords": {
+      "comment": "Explains \"Adding chords\" in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap above a word to add one. Drag it to move it, or tap it to change it."
+          }
+        }
+      }
+    },
+    "tab_guide_chords_title": {
+      "comment": "A point in the guide to writing tabs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adding chords"
+          }
+        }
+      }
+    },
+    "tab_guide_declined": {
+      "comment": "Last line of the guide to writing tabs: what to do when moderators decline a tab. Edit tab and Add a new version are the names of a menu item and an option it opens.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not approved? Choose Edit tab, then Add a new version, to fix it and send it again."
+          }
+        }
+      }
+    },
+    "tab_guide_how_title": {
+      "comment": "Heading in the guide to writing tabs, above how the editor works",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How it works"
+          }
+        }
+      }
+    },
+    "tab_guide_private": {
+      "comment": "Explains \"Private or public\" in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New tabs are private. To let everyone find yours, turn off Keep private before you submit."
+          }
+        }
+      }
+    },
+    "tab_guide_private_title": {
+      "comment": "A point in the guide to writing tabs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Private or public"
+          }
+        }
+      }
+    },
+    "tab_guide_rule_credits": {
+      "comment": "Explains the rule \"No credits or ads\" in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave out \"Tabbed by\" lines, other sites' names and personal details, even in the description."
+          }
+        }
+      }
+    },
+    "tab_guide_rule_credits_title": {
+      "comment": "One of the rules in the guide to writing tabs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No credits or ads"
+          }
+        }
+      }
+    },
+    "tab_guide_rule_details": {
+      "comment": "Explains the rule \"Match the details to the tab\" in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The type, tuning and capo have to fit what you wrote."
+          }
+        }
+      }
+    },
+    "tab_guide_rule_details_title": {
+      "comment": "One of the rules in the guide to writing tabs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Match the details to the tab"
+          }
+        }
+      }
+    },
+    "tab_guide_rule_fixes": {
+      "comment": "Explains the rule \"Keep fixes small\" in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say what you changed. Send bigger changes as a new version."
+          }
+        }
+      }
+    },
+    "tab_guide_rule_fixes_title": {
+      "comment": "One of the rules in the guide to writing tabs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep fixes small"
+          }
+        }
+      }
+    },
+    "tab_guide_rule_music": {
+      "comment": "Explains the rule \"Only the music goes in the tab\" in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Put background, explanations and links in the description."
+          }
+        }
+      }
+    },
+    "tab_guide_rule_music_title": {
+      "comment": "One of the rules in the guide to writing tabs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the music goes in the tab"
+          }
+        }
+      }
+    },
+    "tab_guide_rule_whole_song": {
+      "comment": "Explains the rule \"Write the whole song\" in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If it's just the intro or solo, say so in the description."
+          }
+        }
+      }
+    },
+    "tab_guide_rule_whole_song_title": {
+      "comment": "One of the rules in the guide to writing tabs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write the whole song"
+          }
+        }
+      }
+    },
+    "tab_guide_rules_title": {
+      "comment": "Heading in the guide to writing tabs, above the moderators' rules for public tabs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What gets approved"
+          }
+        }
+      }
+    },
+    "tab_guide_title": {
+      "comment": "Title of the guide to writing tabs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writing a tab"
+          }
+        }
+      }
+    },
     "tab_key": {
       "extractionState": "manual",
       "localizations": {

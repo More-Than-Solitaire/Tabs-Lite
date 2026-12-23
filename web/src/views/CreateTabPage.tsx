@@ -59,6 +59,7 @@ import { ChordPicker, DocumentEditor } from './components/DocumentEditor';
 import { FeedbackButton } from './components/Feedback';
 import { Modal } from './components/Modal';
 import { SignInToSubmit } from './components/SignInToSubmit';
+import { TabGuideCard } from './components/TabGuideCard';
 import { TabContentBlocks } from './components/TabContentBlocks';
 import { useTitle } from './components/useTitle';
 import { songUrl, tabUrl } from './routes';
@@ -608,6 +609,9 @@ export function CreateTabPage({
         </div>
       )}
       {draftError && <p class="status error">{draftError}</p>}
+
+      {/* one card at a time */}
+      {mode !== 'edit' && !hasPendingFix && !isSavedDraft && <TabGuideCard />}
 
       <div class="detail-chips" role="toolbar" aria-label="Tab details">
         {canChangeSong && (

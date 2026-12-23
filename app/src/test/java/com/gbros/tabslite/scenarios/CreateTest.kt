@@ -733,4 +733,22 @@ class CreateTest {
         assertNull(newCreateTab(ukulele.songId, startingTabId = ukulele.tabId).state.shown().tuning)
         assertEquals(TabTuning.BassDropD, newCreateTab(bass.songId, startingTabId = bass.tabId).state.shown().tuning)
     }
+
+    @Test
+    fun theGuideIsOfferedUntilItsCardIsClosed() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val own = backend.addTab(songName = "Wonderwall", artistName = "Oasis", contributorUserId = "alice", status = "private")
+
+        val newTab = newCreateTab()
+        assertTrue(newTab.state.shown().showTabGuideCard)
+        assertTrue(newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).state.shown().showTabGuideCard)
+        assertTrue(newSuggestFix(wonderwall.songId, wonderwall.tabId).state.shown().showTabGuideCard)
+        // they've written this one already
+        assertFalse(newEditOwnTab(own.songId, own.tabId).state.shown().showTabGuideCard)
+
+        newTab.dismissTabGuideCard()
+        assertFalse(newTab.state.shown().showTabGuideCard)
+        assertFalse(newSuggestFix(wonderwall.songId, wonderwall.tabId).state.shown().showTabGuideCard)
+    }
 }

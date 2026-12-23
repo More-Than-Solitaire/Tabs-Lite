@@ -158,7 +158,12 @@ internal suspend fun readImportedFile(contentResolver: ContentResolver, uri: Str
 }
 
 /** Registers the tab editor's destination */
-fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigateToTabByTabId: (String) -> Unit, onNavigateToAccount: () -> Unit) {
+fun NavGraphBuilder.createTabContentScreen(
+    onNavigateBack: () -> Unit,
+    onNavigateToTabByTabId: (String) -> Unit,
+    onNavigateToAccount: () -> Unit,
+    onNavigateToGuide: () -> Unit,
+) {
     composable<CreateTabContentRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<CreateTabContentRoute>()
         val context = LocalContext.current
@@ -182,6 +187,7 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
             navigateBack = onNavigateBack,
             navigateToTabByTabId = onNavigateToTabByTabId,
             onSignIn = onNavigateToAccount,
+            onOpenGuide = onNavigateToGuide,
         )
     }
 }
@@ -198,6 +204,7 @@ fun CreateTabContentScreen(
     navigateBack: () -> Unit,
     navigateToTabByTabId: (String) -> Unit,
     onSignIn: () -> Unit,
+    onOpenGuide: () -> Unit,
 ) {
     val isFix = state.mode == CreateTabMode.SuggestFix
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -400,6 +407,17 @@ fun CreateTabContentScreen(
                     }
                 }
             }
+        }
+
+        // one card at a time, and none while writing, which needs the room
+        val roomForGuideCard = !state.hasPendingFix && !state.tabChangedSinceDraft && !state.isSavedDraft &&
+            !showPreview && !state.editor.fretPadOpen && !WindowInsets.isImeVisible
+        if (state.showTabGuideCard && roomForGuideCard) {
+            TabGuideCard(
+                onOpenGuide = onOpenGuide,
+                onDismiss = actions::dismissTabGuideCard,
+                modifier = Modifier.readableWidth().padding(horizontal = 16.dp),
+            )
         }
 
         TabDetailChips(

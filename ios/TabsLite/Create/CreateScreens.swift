@@ -24,6 +24,7 @@ struct CreateTabContentScreen: View {
     /// Asked when leaving with changes (`CreateTabContentScreen.kt`'s `DiscardChangesDialog`)
     @State private var askToDiscard = false
     @State private var pickingSong = false
+    @State private var showingGuide = false
     /// The problem the review sheet's Fix was tapped for, fixed once the review sheet has closed
     @State private var fixAfterReview: SubmitProblem?
     @State private var detailsExpanded = true
@@ -45,6 +46,12 @@ struct CreateTabContentScreen: View {
             if state.hasPendingFix {
                 Label(L.s("message_pending_fix"), systemImage: "info.circle")
                     .font(.footnote)
+                    .padding(.horizontal)
+                    .padding(.vertical, 6)
+            }
+            // hidden with the details while writing, which needs the room
+            if state.showTabGuideCard && detailsExpanded && !showingPreview && !state.hasPendingFix {
+                TabGuideCard(onOpenGuide: { showingGuide = true }, onDismiss: { withAnimation { viewModel.dismissTabGuideCard() } })
                     .padding(.horizontal)
                     .padding(.vertical, 6)
             }
@@ -143,7 +150,9 @@ struct CreateTabContentScreen: View {
                 viewModel.staffCellTapped(sectionIndex: staff, line: 0, column: 4)
             }
             if LaunchArguments.current.sheet == .songPicker && state.canChangeSong { pickingSong = true }
+            if LaunchArguments.current.sheet == .tabGuide { showingGuide = true }
         }
+        .sheet(isPresented: $showingGuide) { TabGuideView() }
         .sheet(isPresented: Binding(get: { state.askForTuning }, set: { if !$0 { viewModel.tuningSheetClosed() } })) {
             TuningChoiceSheet(tunings: state.tunings, selected: state.tuning) { viewModel.tuningUpdated(tuning: $0) }
         }

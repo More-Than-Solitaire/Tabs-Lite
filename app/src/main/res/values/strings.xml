@@ -313,6 +313,29 @@
     <string name="message_review_ready" translation_description="Shown on the review sheet before submitting a tab when nothing is missing">Everything\'s filled in.</string>
     <string name="create_tab_rights_notice" translation_description="Small text on the review sheet before submitting a new tab or a fix">Only submit tabs you wrote or have the right to share.</string>
     <string name="create_tab_copyright_policy" translation_description="Button on the review sheet before submitting a tab that opens the website's copyright policy">Copyright policy</string>
+    <!-- guide to writing tabs. web/src/content/guide.md says the same; change both together -->
+    <string name="tab_guide_card" translation_description="Card above the create-tab editor, for people who haven't written tabs before. Under it is the button tab_guide_card_action.">New to writing tabs? See how it works and what gets approved.</string>
+    <string name="tab_guide_card_action" translation_description="Button on the card tab_guide_card, which opens the guide">Read the guide</string>
+    <string name="tab_guide_title" translation_description="Title of the guide to writing tabs">Writing a tab</string>
+    <string name="tab_guide_how_title" translation_description="Heading in the guide to writing tabs, above how the editor works">How it works</string>
+    <string name="tab_guide_chords_title" translation_description="A point in the guide to writing tabs">Adding chords</string>
+    <string name="tab_guide_chords" translation_description="Explains &quot;Adding chords&quot; in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.">Tap above a word to add one. Drag it to move it, or tap it to change it.</string>
+    <string name="tab_guide_capo_title" translation_description="A point in the guide to writing tabs">Using a capo</string>
+    <string name="tab_guide_capo" translation_description="Explains &quot;Using a capo&quot; in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.">Write the chord shapes you play, not how they sound.</string>
+    <string name="tab_guide_private_title" translation_description="A point in the guide to writing tabs">Private or public</string>
+    <string name="tab_guide_private" translation_description="Explains &quot;Private or public&quot; in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.">New tabs are private. To let everyone find yours, turn off Keep private before you submit.</string>
+    <string name="tab_guide_rules_title" translation_description="Heading in the guide to writing tabs, above the moderators' rules for public tabs">What gets approved</string>
+    <string name="tab_guide_rule_music_title" translation_description="One of the rules in the guide to writing tabs">Only the music goes in the tab</string>
+    <string name="tab_guide_rule_music" translation_description="Explains the rule &quot;Only the music goes in the tab&quot; in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.">Put background, explanations and links in the description.</string>
+    <string name="tab_guide_rule_credits_title" translation_description="One of the rules in the guide to writing tabs">No credits or ads</string>
+    <string name="tab_guide_rule_credits" translation_description="Explains the rule &quot;No credits or ads&quot; in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.">Leave out \"Tabbed by\" lines, other sites\' names and personal details, even in the description.</string>
+    <string name="tab_guide_rule_whole_song_title" translation_description="One of the rules in the guide to writing tabs">Write the whole song</string>
+    <string name="tab_guide_rule_whole_song" translation_description="Explains the rule &quot;Write the whole song&quot; in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.">If it\'s just the intro or solo, say so in the description.</string>
+    <string name="tab_guide_rule_details_title" translation_description="One of the rules in the guide to writing tabs">Match the details to the tab</string>
+    <string name="tab_guide_rule_details" translation_description="Explains the rule &quot;Match the details to the tab&quot; in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.">The type, tuning and capo have to fit what you wrote.</string>
+    <string name="tab_guide_rule_fixes_title" translation_description="One of the rules in the guide to writing tabs">Keep fixes small</string>
+    <string name="tab_guide_rule_fixes" translation_description="Explains the rule &quot;Keep fixes small&quot; in the guide to writing tabs. Keep it short: the whole guide fits on one phone screen.">Say what you changed. Send bigger changes as a new version.</string>
+    <string name="tab_guide_declined" translation_description="Last line of the guide to writing tabs: what to do when moderators decline a tab. Edit tab and Add a new version are the names of a menu item and an option it opens.">Not approved? Choose Edit tab, then Add a new version, to fix it and send it again.</string>
     <string name="problem_song_not_loaded" translation_description="Shown on the review sheet before submitting a tab when the song's name and artist couldn't be loaded">The song\'s details haven\'t loaded. Check your connection.</string>
     <string name="problem_no_song" translation_description="Shown on the review sheet before submitting a new tab while no song has been picked for it">Pick the song this is a tab of</string>
     <string name="title_save_tab_draft" translation_description="Title of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved, which offers to keep them as a draft">Save as a draft?</string>

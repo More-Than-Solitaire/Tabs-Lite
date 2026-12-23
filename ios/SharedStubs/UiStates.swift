@@ -544,6 +544,8 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var editorMode: EditorMode = .visual
     public var preview: [TabContentBlock] = []
     public var fontStyle: FontStyle = .modern
+    /// Whether to offer the guide to writing tabs: until its card is closed, and never for a change to the user's own tab
+    public var showTabGuideCard = false
     public var submissionStatus: LoadingState = .notStarted
     public var createdTabId: String? = nil
     public var problems: [SubmitProblem] = [.songNotLoaded, .noContent, .noDifficulty, .noTuning]

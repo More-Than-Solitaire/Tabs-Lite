@@ -30,6 +30,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         self.clock = clock
         form.mode = editTabId != nil ? (editOwn ? .editOwn : .suggestFix) : tabId != nil ? .newVersion : .newTab
         form.canChangeSong = form.mode == .newTab
+        form.showTabGuideCard = form.mode != .editOwn
         form.canChangeType = form.mode == .newTab || form.mode == .newVersion
         if let songId {
             let song = store.tabs.values.first { $0.songId == songId }
@@ -86,6 +87,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
 
     // MARK: CreateTabActions
 
+    public func dismissTabGuideCard() { form.showTabGuideCard = false }
     public func difficultyUpdated(difficulty: TabDifficulty) { form.difficulty = difficulty }
     public func kindUpdated(kind: NewTabKind) {
         guard form.canChangeType else { return }

@@ -185,6 +185,8 @@ data class CreateTabUiState(
     val preview: List<TabContentBlock> = emptyList(),
     /** The font setting the preview is shown in */
     val fontStyle: FontStyle = FontStyle.Modern,
+    /** Whether to offer the guide to writing tabs: until the user closes the card, and never for a change to their own tab */
+    val showTabGuideCard: Boolean = false,
 
     /**
      * Before anything is submitted it's also an error if the tab being changed or started from, or the file
@@ -260,6 +262,8 @@ interface CreateTabActions : IDocumentEditorActions {
     fun onUserMessageShown()
     /** Does what the button on [CreateTabUiState.userMessage] says */
     fun onUserMessageAction(action: UserMessage.Action)
+    /** Closes the card that offers the guide to writing tabs, for good */
+    fun dismissTabGuideCard()
     /** Sets the tab's difficulty */
     fun difficultyUpdated(difficulty: TabDifficulty)
     /** Sets what a new tab or version is, dropping a tuning that doesn't fit it; ignored for a fix or a change to the user's own tab */
@@ -325,7 +329,8 @@ class CreateTabViewModel(
     private val tabs: TabRepository,
     /** Where a created tab is added to Favorites */
     private val playlists: PlaylistRepository,
-    settings: SettingsRepository,
+    /** The preview's font, and whether the guide's card was closed */
+    private val settings: SettingsRepository,
     /** The signed in account, for submitting and feedback */
     private val account: AccountRepository,
     /** Sends the user's feedback */
@@ -618,9 +623,9 @@ class CreateTabViewModel(
         combine(form, markup, details, baseline, ::Editing),
         preview,
         combine(editorState, picker, ::Pair),
-        settings.observe { it.fontStyle },
+        settings.observe { it.fontStyle to it.tabGuideCardDismissed },
         combine(account.signedInUid, account.currentUser, account.isPlus, userMessage, ::AccountPart),
-    ) { (form, markup, details, baseline), preview, (editorState, picker), fontStyle, accountPart ->
+    ) { (form, markup, details, baseline), preview, (editorState, picker), (fontStyle, tabGuideCardDismissed), accountPart ->
         val uid = accountPart.uid
         CreateTabUiState(
             mode = mode,
@@ -640,6 +645,7 @@ class CreateTabViewModel(
             editorMode = form.editorMode,
             preview = preview,
             fontStyle = fontStyle,
+            showTabGuideCard = !tabGuideCardDismissed && mode != CreateTabMode.EditOwn,
             submissionStatus = form.submissionStatus,
             createdTabId = form.createdTabId,
             problems = problemsOf(form, markup, details),
@@ -674,6 +680,10 @@ class CreateTabViewModel(
             val sent = withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
             userMessage.value = UserMessage(if (sent) Message.FeedbackSent else Message.FeedbackFailed)
         }
+    }
+
+    override fun dismissTabGuideCard() {
+        viewModelScope.launch { settings.setTabGuideCardDismissed(true) }
     }
 
     override fun onUserMessageShown() {
