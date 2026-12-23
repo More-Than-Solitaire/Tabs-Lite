@@ -2,19 +2,27 @@ import { describe, expect, it } from 'vitest';
 import {
   addChordAtCursor,
   addedStaff,
+  canRedo,
+  canUndo,
   addSectionHeader,
   deleteStaff,
   documentEditorState,
+  type DocumentEditorState,
+  editContent,
   editStaffAsText,
   fretPadKey,
   insertTablature,
+  redo,
+  replaceContent,
   sectionTextChanged,
   staffCellTapped,
   staffCursorIn,
+  startEditing,
   textCopied,
   TWO_DIGIT_WINDOW_MS,
+  undo,
 } from '../src/model/documentEditor';
-import { contentToMarkup, parseCopied, storableCopied, textOf } from '../src/model/editorContent';
+import { contentToMarkup, moveChordBy, parseCopied, storableCopied, textOf } from '../src/model/editorContent';
 import { STANDARD_TUNING } from '../src/model/newTab';
 import { draftKey, parseDraft, sameDraft, type TabDraft } from '../src/model/tabDraft';
 
@@ -154,5 +162,68 @@ describe('tab drafts', () => {
     expect(sameDraft(draft, { ...draft, kind: 'guitarTabs' })).toBe(false);
     expect(sameDraft(draft, { ...draft, fields: { ...draft.fields, capo: 1 } })).toBe(false);
     expect(sameDraft(draft, { ...draft, picked: { kind: 'none' } })).toBe(false);
+  });
+});
+
+describe('undo and redo', () => {
+  const type = (state: DocumentEditorState, text: string) => sectionTextChanged(state, 0, text, text.length, text.length);
+
+  it('undoes and redoes every kind of edit', () => {
+    const edits: ((state: DocumentEditorState) => DocumentEditorState)[] = [
+      (s) => sectionTextChanged(s, 0, 'Today is', 0, 0),
+      (s) => addChordAtCursor(s, 'Em7'),
+      (s) => editContent(s, (content) => moveChordBy(content, 0, 0, 3)),
+      (s) => addSectionHeader(s, 'Chorus'),
+      (s) => insertTablature(s, STANDARD_TUNING),
+      (s) => fretPadKey(s, { kind: 'digit', digit: 3 }, 0),
+      (s) => deleteStaff(s, s.content.sections.findIndex((section) => section.kind === 'staff')),
+      (s) => replaceContent(s, '[tab]An imported file[/tab]'),
+    ];
+    const states = [documentEditorState('')];
+    for (const edit of edits) states.push(edit(states.at(-1)!));
+    const markups = states.map((s) => s.markup);
+    markups.slice(1).forEach((markup, i) => expect(markup).not.toBe(markups[i]));
+
+    let state = states.at(-1)!;
+    for (const markup of markups.slice(0, -1).reverse()) {
+      expect(canUndo(state)).toBe(true);
+      state = undo(state);
+      expect(state.markup).toBe(markup);
+    }
+    expect(canUndo(state)).toBe(false);
+    expect(undo(state)).toBe(state);
+    for (const markup of markups.slice(1)) {
+      state = redo(state);
+      expect(state.markup).toBe(markup);
+    }
+    expect(canRedo(state)).toBe(false);
+  });
+
+  it('gives back the markup the tab had, which the editor would write differently', () => {
+    const markup = '[tab]{ch:Em7}Today is\ngonna be the day[/tab]';
+    const edited = type(documentEditorState(markup), 'Today');
+    expect(edited.markup).not.toBe(markup);
+    expect(undo(edited).markup).toBe(markup);
+  });
+
+  it('puts the cursor back, and closes the fret pad when it leaves the staff', () => {
+    const before = sectionTextChanged(documentEditorState(''), 0, 'Today', 2, 2);
+    const state = undo(insertTablature(before, STANDARD_TUNING));
+    expect(state.selection).toEqual(before.selection);
+    expect(state.fretPadOpen).toBe(false);
+  });
+
+  it('undoes a two-digit fret at once, with the fret pad still open', () => {
+    const empty = insertTablature(documentEditorState(''), STANDARD_TUNING);
+    const one = fretPadKey(empty, { kind: 'digit', digit: 1 }, 0);
+    const state = undo(fretPadKey(one, { kind: 'digit', digit: 2 }, 100));
+    expect(state.markup).toBe(empty.markup);
+    expect(state.fretPadOpen).toBe(true);
+  });
+
+  it('has nothing to undo once a tab is filled in, or when an edit changed nothing', () => {
+    const typed = type(documentEditorState(''), 'Today');
+    expect(canUndo(startEditing(typed, 'A tab'))).toBe(false);
+    expect(canUndo(editContent(documentEditorState('A tab'), (content) => ({ ...content })))).toBe(false);
   });
 });

@@ -153,5 +153,7 @@ class DocumentEditorTouchTest {
         override fun closeFretPad() {}
         override fun editStaffAsText(sectionIndex: Int) {}
         override fun deleteStaff(sectionIndex: Int) {}
+        override fun undo() {}
+        override fun redo() {}
     }
 }

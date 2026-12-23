@@ -33,6 +33,8 @@ import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorClipboard
 import com.gbros.tabslite.data.tab.editor.EditorContent
+import com.gbros.tabslite.data.tab.editor.EditorHistory
+import com.gbros.tabslite.data.tab.editor.EditorSnapshot
 import com.gbros.tabslite.data.tab.editor.TabMarkup
 import com.gbros.tabslite.data.tab.editor.EditorSection
 import com.gbros.tabslite.data.tab.editor.StaffCursor
@@ -611,6 +613,18 @@ class CreateTabViewModel(
     /** Where the cursor is in the editor, or null when it isn't placed */
     private val editorSelection: DocSelection? get() = editorState.value.selection
 
+    /** What undo and redo go back to; [setHistory] shows whether there's anything */
+    private var history = EditorHistory()
+
+    /** Changes what can be undone and redone, which the fields don't show, so it needs no new revision */
+    private fun setHistory(changed: EditorHistory) {
+        history = changed
+        editorState.update { it.copy(canUndo = changed.canUndo, canRedo = changed.canRedo) }
+    }
+
+    /** The editor as it is now, for [history] */
+    private fun editorSnapshot() = EditorSnapshot(editor, editorSelection, content, editorState.value.staffAsText)
+
     /** The last digit written with the fret pad, which a second digit can join to make a two-digit fret */
     private data class LastDigit(val cursor: StaffCursor, val digit: Int, val time: Long)
 
@@ -910,6 +924,7 @@ class CreateTabViewModel(
 
     override fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) {
         val before = editorState.value
+        val snapshotBefore = editorSnapshot()
         val section = before.content.sections.getOrNull(sectionIndex) ?: return
         val textsBefore = before.content.sections.map(before.content::textOf)
         val textChanged = text != textsBefore[sectionIndex]
@@ -940,7 +955,7 @@ class CreateTabViewModel(
         )
         editorState.value.selection?.takeIf { it.start != it.end }?.let { lastSelected = content to it }
         if (textChanged) {
-            writeEditorContent()
+            onEdited(snapshotBefore) { typed(snapshotBefore, editorSnapshot(), isComposing = composition != null || before.composition != null) }
             val stavesBefore = before.content.sections.count { it.kind == EditorSection.Kind.Staff }
             val stavesAfter = content.sections.count { it.kind == EditorSection.Kind.Staff }
             if (stavesAfter > stavesBefore && form.value.tuning == null && TabTuning.forType(form.value.type).isNotEmpty()) {
@@ -988,12 +1003,15 @@ class CreateTabViewModel(
         val section = editor.sectionIndexOf(position)?.let { editor.sections[it] }?.takeIf { it.kind == EditorSection.Kind.Staff } ?: return
         val lines = staffLines(section)
         val cursor = StaffCursor(position.line - section.start, position.column)
+        val before = editorSnapshot()
+        var joinsLastEdit = false
         val edit = when (key) {
             is FretPadKey.Digit -> {
                 val now = clock()
                 val previous = lastDigit
                 // a second digit tapped quickly on the same cell makes a two-digit fret
                 val twoDigits = previous != null && previous.cursor == cursor && now - previous.time < TWO_DIGIT_WINDOW_MS && previous.digit in 1..2
+                joinsLastEdit = twoDigits
                 TabStaff.writeFret(lines, cursor, if (twoDigits) previous.digit * 10 + key.digit else key.digit).also { edit ->
                     // where the digit went: making room for it beside another fret moves it
                     lastDigit = if (twoDigits) null else LastDigit(edit.cursor, key.digit, now)
@@ -1017,7 +1035,7 @@ class CreateTabViewModel(
                 selection = DocSelection(DocPosition(section.start + edit.cursor.line, edit.cursor.column)),
             )
         }
-        if (linesChanged) writeEditorContent()
+        if (linesChanged) onEdited(before) { if (joinsLastEdit) joined() else edited(before) }
     }
 
     override fun closeFretPad() {
@@ -1044,6 +1062,7 @@ class CreateTabViewModel(
         val section = editor.sections.getOrNull(sectionIndex)?.takeIf { it.kind == EditorSection.Kind.Staff } ?: return
         val removed = editor.lines.subList(section.start, section.end)
         val remaining = editor.removeLines(section.start, section.end)
+        val before = editorSnapshot()
         updateEditor {
             it.copy(
                 content = remaining,
@@ -1053,7 +1072,7 @@ class CreateTabViewModel(
                 staffAsText = false,
             )
         }
-        writeEditorContent()
+        onEdited(before)
         deletedStaff = DeletedStaff(section.start, removed, remaining)
         userMessage.value = UserMessage(Message.TablatureDeleted, action = UserMessage.Action.UndoDelete)
     }
@@ -1068,10 +1087,11 @@ class CreateTabViewModel(
     private fun restoreDeletedStaff() {
         val deleted = deletedStaff ?: return
         deletedStaff = null
+        val before = editorSnapshot()
         val (restored, at) = editor.restoreLines(deleted.index, deleted.lines, deleted.remaining)
         fun moved(position: DocPosition) = if (position.line >= at) position.copy(line = position.line + deleted.lines.size) else position
         updateEditor { it.copy(content = restored, selection = it.selection?.let { cursor -> DocSelection(moved(cursor.start), moved(cursor.end)) }) }
-        writeEditorContent()
+        onEdited(before)
     }
 
     /** The text of each line of [section] */
@@ -1091,9 +1111,10 @@ class CreateTabViewModel(
     override fun removeChord(line: Int, chordIndex: Int) = editEditor { it.removeChord(line, chordIndex) }
 
     override fun insertSectionHeader(name: String) {
+        val before = editorSnapshot()
         val (newContent, cursor) = editor.insertSectionHeader(cursorOrEnd().line, name)
         updateEditor { it.withCursorMovedTo(cursor, newContent) }
-        writeEditorContent()
+        onEdited(before)
     }
 
     override fun insertTablature() {
@@ -1104,10 +1125,11 @@ class CreateTabViewModel(
             (form.value.tuning ?: return form.update { it.copy(tuningRequest = TuningRequest.InsertTablature) }).strings
         }
         val staff = TabStaff.emptyStaff(TabStaff.stringNames(lines))
+        val before = editorSnapshot()
         val (newContent, cursor) = editor.insertStaff(cursorOrEnd().line, staff)
         val firstCell = cursor.copy(column = TabStaff.firstColumn(staff.first()))
         updateEditor { it.withCursorMovedTo(firstCell, newContent).copy(staffAsText = false, fretPadOpen = true) }
-        writeEditorContent()
+        onEdited(before)
         lastDigit = null
     }
 
@@ -1122,13 +1144,50 @@ class CreateTabViewModel(
 
     /** Applies [edit] to the editor's content, and writes it to the markup */
     private fun editEditor(edit: (EditorContent) -> EditorContent) {
+        val before = editorSnapshot()
         updateEditor { it.copy(content = edit(it.content)) }
-        writeEditorContent()
+        onEdited(before)
     }
 
-    /** Replaces the content with [text], and shows it in the editor */
+    /** Writes the editor's content to the markup, and [record]s how to undo it, unless it's still as it was [before] */
+    private fun onEdited(before: EditorSnapshot, record: EditorHistory.() -> EditorHistory = { edited(before) }) {
+        if (editor == before.content) return
+        writeEditorContent()
+        setHistory(history.record())
+    }
+
+    override fun undo() = goTo(history.undo(editorSnapshot()))
+
+    override fun redo() = goTo(history.redo(editorSnapshot()))
+
+    /** Shows the editor as it was at a [step] of the history, if there is one */
+    private fun goTo(step: Pair<EditorSnapshot, EditorHistory>?) {
+        val (snapshot, historyThen) = step ?: return
+        val sectionBefore = editorSelection?.start?.let(editor::sectionIndexOf)
+        val section = snapshot.selection?.start?.let(snapshot.content::sectionIndexOf)
+        val isInStaff = section != null && snapshot.content.sections[section].kind == EditorSection.Kind.Staff
+        lastDigit = null
+        // the message's button would put the staff back a second time
+        deletedStaff = null
+        userMessage.update { message -> message?.takeUnless { it.action == UserMessage.Action.UndoDelete } }
+        updateEditor {
+            it.copy(
+                content = snapshot.content,
+                selection = snapshot.selection,
+                composition = null,
+                fretPadOpen = it.fretPadOpen && isInStaff,
+                staffAsText = snapshot.staffAsText && isInStaff && !it.fretPadOpen,
+                focusRequest = if (section != sectionBefore) it.focusRequest + 1 else it.focusRequest,
+            )
+        }
+        markup.value = snapshot.markup
+        setHistory(historyThen)
+    }
+
+    /** Replaces the content with [text], and shows it in the editor, with nothing to undo */
     private fun startEditing(text: String) {
         markup.value = text
+        setHistory(EditorHistory())
         updateEditor { it.copy(content = EditorContent.fromMarkup(text), selection = null, composition = null, fretPadOpen = false) }
     }
 

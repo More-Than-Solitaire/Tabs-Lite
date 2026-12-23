@@ -34,6 +34,10 @@ data class DocumentEditorState(
     val staffAsText: Boolean = false,
     /** Goes up when the screen should take [content], [selection] and [composition] again */
     val revision: Int = 0,
+    /** Whether [IDocumentEditorActions.undo] has an edit to undo */
+    val canUndo: Boolean = false,
+    /** Whether [IDocumentEditorActions.redo] has an undone edit to redo */
+    val canRedo: Boolean = false,
 )
 
 /** What the visual tab editor can do to the content */
@@ -70,6 +74,11 @@ interface IDocumentEditorActions {
     fun editStaffAsText(sectionIndex: Int)
     /** Removes the staff at [sectionIndex] */
     fun deleteStaff(sectionIndex: Int)
+
+    /** Puts the content and cursor back to before the last edit; does nothing if there's none */
+    fun undo()
+    /** Makes the edit undone last again; does nothing if none was, or the content was edited since */
+    fun redo()
 }
 
 /** A key on the fret pad, which writes in a staff of tablature */

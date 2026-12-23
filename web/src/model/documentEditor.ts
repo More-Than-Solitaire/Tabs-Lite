@@ -6,6 +6,7 @@
 import {
   addChordAt,
   contentFromMarkup,
+  contentToMarkup,
   copyText,
   editSection,
   insertSectionHeader,
@@ -20,6 +21,7 @@ import {
   type EditorContent,
   type EditorSection,
 } from './editorContent';
+import { edited, EMPTY_HISTORY, joined, redoStep, typed, undoStep, type EditorHistory, type EditorSnapshot } from './editorHistory';
 import { DRUM_LINES, NO_TUNING, tuningStrings } from './newTab';
 import {
   addBar,
@@ -46,6 +48,10 @@ export interface DocSelection {
 
 export interface DocumentEditorState {
   content: EditorContent;
+  /** The content as markup, which stays as it was given until the content is edited */
+  markup: string;
+  /** What undo and redo go back to */
+  history: EditorHistory;
   selection: DocSelection | null;
   /** The fret pad writes in the staff with the cursor */
   fretPadOpen: boolean;
@@ -69,12 +75,71 @@ export type FretPadKey =
 export const TWO_DIGIT_WINDOW_MS = 1000;
 
 export function documentEditorState(markup: string): DocumentEditorState {
-  return { content: contentFromMarkup(markup), selection: null, fretPadOpen: false, staffAsText: false, focusRequest: 0, lastDigit: null, copied: null };
+  return {
+    content: contentFromMarkup(markup),
+    markup,
+    history: EMPTY_HISTORY,
+    selection: null,
+    fretPadOpen: false,
+    staffAsText: false,
+    focusRequest: 0,
+    lastDigit: null,
+    copied: null,
+  };
 }
 
-/** The editor showing `markup` instead, as when a file is imported */
+/** The editor showing `markup` instead, as when a tab is filled in, with nothing to undo */
 export function startEditing(state: DocumentEditorState, markup: string): DocumentEditorState {
-  return { ...state, content: contentFromMarkup(markup), selection: null, fretPadOpen: false, staffAsText: false, lastDigit: null };
+  return { ...documentEditorState(markup), focusRequest: state.focusRequest, copied: state.copied };
+}
+
+/** The editor showing `markup` instead, as when a file is imported, which can be undone */
+export function replaceContent(state: DocumentEditorState, markup: string): DocumentEditorState {
+  return { ...startEditing(state, markup), history: edited(state.history, snapshotOf(state)) };
+}
+
+/** The parts of the editor that undo and redo put back */
+const snapshotOf = ({ content, selection, markup, staffAsText }: DocumentEditorState): EditorSnapshot => ({ content, selection, markup, staffAsText });
+
+/** `next` with its markup, and how to undo the edit that made it from `before`, unless the content is still the same */
+function afterEdit(before: DocumentEditorState, next: DocumentEditorState, record = (history: EditorHistory) => edited(history, snapshotOf(before))): DocumentEditorState {
+  if (next.content === before.content || JSON.stringify(next.content.lines) === JSON.stringify(before.content.lines)) return next;
+  return { ...next, markup: contentToMarkup(next.content), history: record(before.history) };
+}
+
+/** Changes only the content, as moving or renaming a chord does */
+export function editContent(state: DocumentEditorState, edit: (content: EditorContent) => EditorContent): DocumentEditorState {
+  return afterEdit(state, { ...state, content: edit(state.content) });
+}
+
+/** Whether there's an edit to undo */
+export const canUndo = (state: DocumentEditorState): boolean => state.history.undoSteps.length > 0;
+
+/** Whether there's an undone edit to redo */
+export const canRedo = (state: DocumentEditorState): boolean => state.history.redoSteps.length > 0;
+
+/** The editor as it was before the last edit, or as it is if there's none */
+export const undo = (state: DocumentEditorState): DocumentEditorState => goTo(state, undoStep(state.history, snapshotOf(state)));
+
+/** The editor with the edit undone last made again, or as it is if there's none */
+export const redo = (state: DocumentEditorState): DocumentEditorState => goTo(state, redoStep(state.history, snapshotOf(state)));
+
+/** The editor as it was at a `step` of the history, if there is one */
+function goTo(state: DocumentEditorState, step: [EditorSnapshot, EditorHistory] | null): DocumentEditorState {
+  if (!step) return state;
+  const [snapshot, history] = step;
+  const index = snapshot.selection && sectionIndexOf(snapshot.content, snapshot.selection.start);
+  const isInStaff = index !== null && snapshot.content.sections[index].kind === 'staff';
+  return {
+    ...state,
+    ...snapshot,
+    history,
+    fretPadOpen: state.fretPadOpen && isInStaff,
+    staffAsText: snapshot.staffAsText && isInStaff && !state.fretPadOpen,
+    // always, since a textarea whose text is replaced puts its cursor at the end
+    focusRequest: state.focusRequest + 1,
+    lastDigit: null,
+  };
 }
 
 /** The text from `start` to `end` of the section at `sectionIndex` was copied, or is about to be cut */
@@ -86,7 +151,15 @@ export function textCopied(state: DocumentEditorState, sectionIndex: number, sta
 }
 
 /** The text field showing the section at `sectionIndex` changed: its text, or just where the cursor is */
-export function sectionTextChanged(state: DocumentEditorState, sectionIndex: number, text: string, selectionStart: number, selectionEnd: number): DocumentEditorState {
+export function sectionTextChanged(
+  state: DocumentEditorState,
+  sectionIndex: number,
+  text: string,
+  selectionStart: number,
+  selectionEnd: number,
+  /** Whether the keyboard is composing a word, which it may insert or correct at once */
+  isComposing = false,
+): DocumentEditorState {
   const section = state.content.sections[sectionIndex];
   if (!section) return state;
   const textChanged = text !== textOf(state.content, section);
@@ -97,7 +170,7 @@ export function sectionTextChanged(state: DocumentEditorState, sectionIndex: num
   const end = positionIn(text, section.start, Math.max(selectionStart, selectionEnd));
   // typing a line of tablature moves it into a staff of its own; the cursor goes with it, to keep typing
   const movedIntoStaff = textChanged && sectionIndexOf(content, start) !== sectionIndex;
-  return {
+  const next: DocumentEditorState = {
     ...state,
     content,
     selection: { start, end },
@@ -105,6 +178,7 @@ export function sectionTextChanged(state: DocumentEditorState, sectionIndex: num
     fretPadOpen: false,
     staffAsText: movedIntoStaff ? true : section.kind === 'text' ? false : state.staffAsText,
   };
+  return afterEdit(state, next, (history) => typed(history, snapshotOf(state), snapshotOf(next), isComposing));
 }
 
 /** Whether an edit added a staff of tablature, which needs a tuning to name its strings */
@@ -134,6 +208,7 @@ export function fretPadKey(state: DocumentEditorState, key: FretPadKey, now: num
   const cursor = { line: position.line - section.start, column: position.column };
   let lastDigit: DocumentEditorState['lastDigit'] = null;
   let edit: StaffEdit;
+  let joinsLastEdit = false;
   switch (key.kind) {
     case 'digit': {
       const previous = state.lastDigit;
@@ -145,6 +220,7 @@ export function fretPadKey(state: DocumentEditorState, key: FretPadKey, now: num
         now - previous.time < TWO_DIGIT_WINDOW_MS &&
         previous.digit >= 1 &&
         previous.digit <= 2;
+      joinsLastEdit = twoDigits;
       lastDigit = twoDigits ? null : { cursor, digit: key.digit, time: now };
       edit = writeFret(lines, cursor, twoDigits ? previous.digit * 10 + key.digit : key.digit);
       break;
@@ -178,12 +254,13 @@ export function fretPadKey(state: DocumentEditorState, key: FretPadKey, now: num
       break;
   }
   const changed = edit.lines.some((line, i) => line !== lines[i]);
-  return {
+  const next: DocumentEditorState = {
     ...state,
     content: changed ? replaceLines(state.content, section.start, edit.lines) : state.content,
     selection: collapsed({ line: section.start + edit.cursor.line, column: edit.cursor.column }),
     lastDigit,
   };
+  return afterEdit(state, next, (history) => (joinsLastEdit ? joined(history) : edited(history, snapshotOf(state))));
 }
 
 export function closeFretPad(state: DocumentEditorState): DocumentEditorState {
@@ -209,19 +286,19 @@ export function editStaffAsText(state: DocumentEditorState, sectionIndex: number
 export function deleteStaff(state: DocumentEditorState, sectionIndex: number): DocumentEditorState {
   const section = staffSection(state, sectionIndex);
   if (!section) return state;
-  return { ...state, content: removeLines(state.content, section.start, section.end), selection: null, fretPadOpen: false, staffAsText: false, lastDigit: null };
+  return afterEdit(state, { ...state, content: removeLines(state.content, section.start, section.end), selection: null, fretPadOpen: false, staffAsText: false, lastDigit: null });
 }
 
 /** Put a chord above the character after the cursor */
 export function addChordAtCursor(state: DocumentEditorState, name: string): DocumentEditorState {
   const cursor = cursorOrEnd(state);
-  return { ...state, content: addChordAt(state.content, cursor.line, cursor.column, name) };
+  return editContent(state, (content) => addChordAt(content, cursor.line, cursor.column, name));
 }
 
 /** Start a new section such as `[Chorus]` at the cursor */
 export function addSectionHeader(state: DocumentEditorState, name: string): DocumentEditorState {
   const [content, cursor] = insertSectionHeader(state.content, cursorOrEnd(state).line, name);
-  return movedTo(state, content, cursor);
+  return afterEdit(state, movedTo(state, content, cursor));
 }
 
 /** Add an empty staff of tablature below the line with the cursor, its strings named after `tuning` */
@@ -229,7 +306,7 @@ export function insertTablature(state: DocumentEditorState, tuning: string): Doc
   // drums have no tuning, so their lines are the kit's
   const staff = emptyStaff(stringNames(tuning === NO_TUNING ? DRUM_LINES : tuningStrings(tuning)));
   const [content, cursor] = insertStaff(state.content, cursorOrEnd(state).line, staff);
-  return { ...movedTo(state, content, { ...cursor, column: firstColumn(staff[0]) }), staffAsText: false, fretPadOpen: true };
+  return afterEdit(state, { ...movedTo(state, content, { ...cursor, column: firstColumn(staff[0]) }), staffAsText: false, fretPadOpen: true });
 }
 
 /** The staff cell the cursor is on, if the fret pad is writing in the staff at `sectionIndex` */

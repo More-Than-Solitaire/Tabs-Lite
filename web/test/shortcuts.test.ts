@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isApplePlatform, searchShortcut, tabShortcut, type KeyPress } from '../src/model/shortcuts';
+import { editorShortcut, isApplePlatform, searchShortcut, tabShortcut, type KeyPress } from '../src/model/shortcuts';
 
 const press = (key: string, mods: Partial<Omit<KeyPress, 'key'>> = {}): KeyPress => ({
   key,
@@ -11,6 +11,24 @@ const press = (key: string, mods: Partial<Omit<KeyPress, 'key'>> = {}): KeyPress
 });
 const ctrl = { ctrlKey: true };
 const cmd = { metaKey: true };
+
+describe('editorShortcut', () => {
+  it('undoes and redoes with the keys of the platform', () => {
+    expect(editorShortcut(press('z', ctrl), false)).toBe('undo');
+    expect(editorShortcut(press('Z', { ...ctrl, shiftKey: true }), false)).toBe('redo');
+    expect(editorShortcut(press('y', ctrl), false)).toBe('redo');
+    expect(editorShortcut(press('z', cmd), true)).toBe('undo');
+    expect(editorShortcut(press('Z', { ...cmd, shiftKey: true }), true)).toBe('redo');
+  });
+
+  it('leaves other keys alone', () => {
+    expect(editorShortcut(press('z'), false)).toBeNull();
+    expect(editorShortcut(press('z', ctrl), true)).toBeNull();
+    expect(editorShortcut(press('z', { ...ctrl, altKey: true }), false)).toBeNull();
+    // ⌘ Y is Safari's
+    expect(editorShortcut(press('y', cmd), true)).toBeNull();
+  });
+});
 
 describe('tabShortcut', () => {
   it('changes the text size with Ctrl + and −, with or without Shift', () => {

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -22,6 +23,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -31,6 +34,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -46,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -57,6 +62,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -108,6 +121,18 @@ private const val EDITOR_FONT_SIZE_SP = 16f
 /** How tall each line of text is, as a multiple of the font size: the room above the letters holds the chords */
 private const val LINE_HEIGHT_EM = 2.4f
 
+/** Undoes or redoes for Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y, and returns whether [event] was one of them */
+private fun IDocumentEditorActions.onUndoShortcut(event: KeyEvent): Boolean {
+    if (!event.isCtrlPressed) return false
+    val change = when {
+        event.key == Key.Z && !event.isShiftPressed -> ::undo
+        event.key == Key.Z || event.key == Key.Y -> ::redo
+        else -> return false
+    }
+    if (event.type == KeyEventType.KeyDown) change()
+    return true
+}
+
 /** What the chord picker dialog is open for */
 private sealed interface ChordPickerRequest {
     /** Adding a chord at the cursor */
@@ -158,7 +183,9 @@ fun DocumentEditor(
 
     // a phone held sideways is too short for the pad under the staff
     val padBeside = state.fretPadOpen && currentWindowSize().isShortAndWide
-    Row(modifier = modifier) {
+    val undoRedo = @Composable { UndoRedoButtons(canUndo = state.canUndo, canRedo = state.canRedo, onUndo = actions::undo, onRedo = actions::redo) }
+    // before the text field, whose own undo only knows its text and not the chords above it
+    Row(modifier = modifier.onPreviewKeyEvent(actions::onUndoShortcut)) {
         Column(modifier = Modifier.weight(1f)) {
             Column(
                 modifier = Modifier
@@ -244,7 +271,7 @@ fun DocumentEditor(
 
             if (!padBeside) HorizontalDivider()
             if (state.fretPadOpen) {
-                if (!padBeside) FretPad(onKey = actions::fretPadKey, onDone = actions::closeFretPad)
+                if (!padBeside) FretPad(onKey = actions::fretPadKey, onDone = actions::closeFretPad, undoRedo = undoRedo)
             } else {
                 EditorChordBar(
                     usedChords = content.usedChords,
@@ -252,6 +279,7 @@ fun DocumentEditor(
                     onNewChord = { chordPicker = ChordPickerRequest.AddAtCursor },
                     onInsertSection = actions::insertSectionHeader,
                     onInsertTablature = actions::insertTablature,
+                    undoRedo = undoRedo,
                 )
             }
         }
@@ -260,6 +288,7 @@ fun DocumentEditor(
             FretPad(
                 onKey = actions::fretPadKey,
                 onDone = actions::closeFretPad,
+                undoRedo = undoRedo,
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             )
         }
@@ -610,9 +639,22 @@ private fun ChordMenuButton(
     }
 }
 
+/** Undo and Redo, each disabled while there's nothing for it to do */
+@Composable
+private fun UndoRedoButtons(canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit) {
+    Row {
+        IconButton(onClick = onUndo, enabled = canUndo) {
+            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = stringResource(id = R.string.generic_action_undo))
+        }
+        IconButton(onClick = onRedo, enabled = canRedo) {
+            Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = stringResource(id = R.string.generic_action_redo))
+        }
+    }
+}
+
 /**
- * The bar under the editor: a section heading, the chords already in the tab, a new chord, or a staff of
- * tablature, each added at the cursor
+ * The bar under the editor: [undoRedo], which stays put, and beside it a section heading, the chords already in the
+ * tab, a new chord, or a staff of tablature, each added at the cursor
  */
 @Composable
 private fun EditorChordBar(
@@ -621,6 +663,7 @@ private fun EditorChordBar(
     onNewChord: () -> Unit,
     onInsertSection: (String) -> Unit,
     onInsertTablature: () -> Unit,
+    undoRedo: @Composable () -> Unit,
 ) {
     val sections = listOf(
         R.string.section_intro, R.string.section_verse, R.string.section_pre_chorus, R.string.section_chorus,
@@ -629,44 +672,48 @@ private fun EditorChordBar(
     var sectionMenuExpanded by remember { mutableStateOf(false) }
     val addIcon = @Composable { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) }
 
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-    ) {
-        Box {
-            AssistChip(
-                onClick = { sectionMenuExpanded = true },
-                label = { Text(stringResource(id = R.string.action_add_section)) },
-                leadingIcon = addIcon,
-            )
-            DropdownMenu(expanded = sectionMenuExpanded, onDismissRequest = { sectionMenuExpanded = false }) {
-                sections.forEach { section ->
-                    DropdownMenuItem(
-                        text = { Text(section) },
-                        onClick = { sectionMenuExpanded = false; onInsertSection(section) }
-                    )
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        undoRedo()
+        VerticalDivider(modifier = Modifier.height(24.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 8.dp, end = 16.dp)
+        ) {
+            Box {
+                AssistChip(
+                    onClick = { sectionMenuExpanded = true },
+                    label = { Text(stringResource(id = R.string.action_add_section)) },
+                    leadingIcon = addIcon,
+                )
+                DropdownMenu(expanded = sectionMenuExpanded, onDismissRequest = { sectionMenuExpanded = false }) {
+                    sections.forEach { section ->
+                        DropdownMenuItem(
+                            text = { Text(section) },
+                            onClick = { sectionMenuExpanded = false; onInsertSection(section) }
+                        )
+                    }
                 }
             }
-        }
-        usedChords.forEach { chord ->
+            usedChords.forEach { chord ->
+                AssistChip(
+                    onClick = { onInsertChord(chord) },
+                    label = { Text(chord, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
+                )
+            }
             AssistChip(
-                onClick = { onInsertChord(chord) },
-                label = { Text(chord, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
+                onClick = onNewChord,
+                label = { Text(stringResource(id = R.string.label_create_tab_chord)) },
+                leadingIcon = addIcon,
+            )
+            AssistChip(
+                onClick = onInsertTablature,
+                label = { Text(stringResource(id = R.string.action_add_tablature)) },
+                leadingIcon = addIcon,
             )
         }
-        AssistChip(
-            onClick = onNewChord,
-            label = { Text(stringResource(id = R.string.label_create_tab_chord)) },
-            leadingIcon = addIcon,
-        )
-        AssistChip(
-            onClick = onInsertTablature,
-            label = { Text(stringResource(id = R.string.action_add_tablature)) },
-            leadingIcon = addIcon,
-        )
     }
 }
 
@@ -692,6 +739,8 @@ private fun DocumentEditorPreview() {
                 override fun closeFretPad() {}
                 override fun editStaffAsText(sectionIndex: Int) {}
                 override fun deleteStaff(sectionIndex: Int) {}
+                override fun undo() {}
+                override fun redo() {}
             },
         )
     }

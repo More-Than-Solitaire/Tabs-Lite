@@ -3,8 +3,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   addChordAtCursor,
   addSectionHeader,
+  canRedo,
+  canUndo,
   closeFretPad,
   deleteStaff,
+  editContent,
   editStaffAsText,
   fretPadKey,
   sectionTextChanged,
@@ -28,9 +31,11 @@ import {
   type EditorSection,
 } from '../../model/editorContent';
 import { chordColumns, chordSuggestions, sanitizeChordName } from '../../model/tabDocument';
+import { editorShortcut, isApplePlatform, TYPING_SELECTOR } from '../../model/shortcuts';
 import { STAFF_SYMBOLS } from '../../model/tabStaff';
 import { copiedText, rememberCopied } from '../../store/copiedText';
 import { isTouchScreen } from '../links';
+import { Icon } from './Icon';
 import { Modal } from './Modal';
 
 /** Section headings the Section menu offers, as in the app */
@@ -70,17 +75,24 @@ export function DocumentEditor({
   state,
   onChange,
   onInsertTablature,
+  onUndo,
+  onRedo,
   footerEnd,
 }: {
   state: DocumentEditorState;
   onChange: Update;
   /** Add a staff of tablature at the cursor, once there's a tuning to name its strings */
   onInsertTablature: () => void;
+  /** Go back to before the last edit */
+  onUndo: () => void;
+  /** Make the edit undone last again */
+  onRedo: () => void;
   footerEnd?: ComponentChildren;
 }) {
   const { content } = state;
   const [chordRequest, setChordRequest] = useState<ChordRequest | null>(null);
   const fields = useRef(new Map<number, HTMLElement>());
+  const root = useRef<HTMLDivElement>(null);
   const used = contentChords(content);
   const cursorSection = state.selection ? sectionIndexOf(content, state.selection.start) : null;
 
@@ -98,14 +110,43 @@ export function DocumentEditor({
     }
   }, [state.focusRequest]);
 
+  const undoRedoRef = useRef({ undo: onUndo, redo: onRedo });
+  undoRedoRef.current = { undo: onUndo, redo: onRedo };
+  // the browser's own undo only knows the text, and loses track once the editor changes it
+  useEffect(() => {
+    const editor = root.current;
+    const apple = isApplePlatform(navigator.platform);
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (event.defaultPrevented || target?.closest('dialog') || (!editor?.contains(target) && target?.closest(TYPING_SELECTOR))) return;
+      const shortcut = editorShortcut(event, apple);
+      if (!shortcut) return;
+      event.preventDefault();
+      undoRedoRef.current[shortcut]();
+    };
+    // from the browser's menu, or shaking an iPhone
+    const onBeforeInput = (event: InputEvent) => {
+      if ((event.inputType !== 'historyUndo' && event.inputType !== 'historyRedo') || (event.target as HTMLElement).closest('dialog')) return;
+      event.preventDefault();
+      undoRedoRef.current[event.inputType === 'historyUndo' ? 'undo' : 'redo']();
+    };
+    document.addEventListener('keydown', onKey);
+    editor?.addEventListener('beforeinput', onBeforeInput);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      editor?.removeEventListener('beforeinput', onBeforeInput);
+    };
+  }, []);
+
   const setField = (index: number) => (el: HTMLElement | null) => {
     if (el) fields.current.set(index, el);
     else fields.current.delete(index);
   };
 
   const click = isTouchScreen() ? 'Tap' : 'Click';
+  const undoRedo = <UndoRedoButtons canUndo={canUndo(state)} canRedo={canRedo(state)} onUndo={onUndo} onRedo={onRedo} />;
   return (
-    <div class="document-editor">
+    <div ref={root} class="document-editor">
       <p class="hint">
         To add a chord, place the cursor and use the bar below. {isTouchScreen() ? 'Hold a chord to move, change, or delete it.' : 'Drag a chord to move it, or click it to change or delete it.'}{' '}
         {click} tablature to write frets with your keyboard or the fret pad.
@@ -148,9 +189,10 @@ export function DocumentEditor({
 
       <div class="editor-footer">
         {state.fretPadOpen ? (
-          <FretPad onKey={(key) => onChange((s) => fretPadKey(s, key, Date.now()))} onDone={() => onChange(closeFretPad)} />
+          <FretPad onKey={(key) => onChange((s) => fretPadKey(s, key, Date.now()))} onDone={() => onChange(closeFretPad)} undoRedo={undoRedo} />
         ) : (
           <ChordBar
+            undoRedo={undoRedo}
             used={used}
             onInsertChord={(chord) => onChange((s) => addChordAtCursor(s, chord))}
             onNewChord={() => setChordRequest({ kind: 'addAtCursor' })}
@@ -179,7 +221,7 @@ export function DocumentEditor({
           initial={chordRequest.current}
           used={used}
           onConfirm={(name) => {
-            onChange((s) => ({ ...s, content: renameChordAt(s.content, chordRequest.line, chordRequest.index, name) }));
+            onChange((s) => editContent(s, (content) => renameChordAt(content, chordRequest.line, chordRequest.index, name)));
             setChordRequest(null);
           }}
           onClose={() => setChordRequest(null)}
@@ -286,7 +328,7 @@ function ChordTextSection({
     return { row, column };
   };
 
-  const report = (el: HTMLTextAreaElement) => onChange((s) => sectionTextChanged(s, sectionIndex, el.value, el.selectionStart, el.selectionEnd));
+  const report = (el: HTMLTextAreaElement, isComposing = false) => onChange((s) => sectionTextChanged(s, sectionIndex, el.value, el.selectionStart, el.selectionEnd, isComposing));
 
   // the system's clipboard only gets the text, so the editor remembers the chords above it
   const reportCopy = (el: HTMLTextAreaElement) => {
@@ -374,7 +416,7 @@ function ChordTextSection({
       if (pressed.held && !pressed.moved) openMenu(mark);
       else if (target) {
         const to = target;
-        onChange((s) => ({ ...s, content: moveChordTo(s.content, mark.line, mark.index, to) }));
+        onChange((s) => editContent(s, (content) => moveChordTo(content, mark.line, mark.index, to)));
       }
     };
     button.addEventListener('pointermove', move);
@@ -409,7 +451,7 @@ function ChordTextSection({
           spellcheck
           aria-label="Tab content"
           placeholder={showPlaceholder ? 'Type lyrics or text' : undefined}
-          onInput={(e) => report(e.currentTarget)}
+          onInput={(e) => report(e.currentTarget, e.isComposing)}
           onSelect={(e) => reportCursor(e.currentTarget)}
           onKeyUp={(e) => reportCursor(e.currentTarget)}
           onFocus={(e) => {
@@ -471,10 +513,10 @@ function StaffTextSection({
 }) {
   const text = textOf(content, section);
   const rows = Math.max(1, text.split('\n').length);
-  const report = (el: HTMLTextAreaElement) => onChange((s) => sectionTextChanged(s, sectionIndex, el.value, el.selectionStart, el.selectionEnd));
+  const report = (el: HTMLTextAreaElement, isComposing = false) => onChange((s) => sectionTextChanged(s, sectionIndex, el.value, el.selectionStart, el.selectionEnd, isComposing));
   return (
     <div class="doc-staff">
-      <textarea ref={fieldRef} class="staff-input" value={text} rows={rows} wrap="off" spellcheck={false} aria-label="Tablature" onInput={(e) => report(e.currentTarget)} onSelect={(e) => report(e.currentTarget)} />
+      <textarea ref={fieldRef} class="staff-input" value={text} rows={rows} wrap="off" spellcheck={false} aria-label="Tablature" onInput={(e) => report(e.currentTarget, e.isComposing)} onSelect={(e) => report(e.currentTarget)} />
     </div>
   );
 }
@@ -596,17 +638,33 @@ function StaffGrid({
 /** Keeps the focus where it is (the text, or the staff), so a bar button doesn't move the cursor */
 const keepFocus = (e: MouseEvent) => e.preventDefault();
 
+/** Undo and Redo, each disabled while there's nothing for it to do */
+function UndoRedoButtons({ canUndo, canRedo, onUndo, onRedo }: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void }) {
+  return (
+    <div class="undo-redo" onMouseDown={keepFocus}>
+      <button type="button" class="icon-button" title="Undo" aria-label="Undo" disabled={!canUndo} onClick={onUndo}>
+        <Icon name="undo" />
+      </button>
+      <button type="button" class="icon-button" title="Redo" aria-label="Redo" disabled={!canRedo} onClick={onRedo}>
+        <Icon name="redo" />
+      </button>
+    </div>
+  );
+}
+
 /**
- * The bar under the editor (the app's `EditorChordBar`): a section heading, the chords already in the
- * tab, a new chord, or a staff of tablature, each added at the cursor
+ * The bar under the editor (the app's `EditorChordBar`): Undo and Redo, which stay put, and beside them a
+ * section heading, the chords already in the tab, a new chord, or a staff of tablature, each added at the cursor
  */
 function ChordBar({
+  undoRedo,
   used,
   onInsertChord,
   onNewChord,
   onInsertSection,
   onInsertTablature,
 }: {
+  undoRedo: ComponentChildren;
   used: string[];
   onInsertChord: (chord: string) => void;
   onNewChord: () => void;
@@ -614,34 +672,37 @@ function ChordBar({
   onInsertTablature: () => void;
 }) {
   return (
-    <div class="chord-bar" role="toolbar" aria-label="Add to the tab">
-      <select
-        aria-label="Add a section"
-        value=""
-        onChange={(e) => {
-          const name = e.currentTarget.value;
-          e.currentTarget.value = '';
-          if (name) onInsertSection(name);
-        }}
-      >
-        <option value="">+ Section</option>
-        {SECTIONS.map((s) => (
-          <option key={s} value={s}>
-            {s}
-          </option>
+    <div class="chord-bar-row">
+      {undoRedo}
+      <div class="chord-bar" role="toolbar" aria-label="Add to the tab">
+        <select
+          aria-label="Add a section"
+          value=""
+          onChange={(e) => {
+            const name = e.currentTarget.value;
+            e.currentTarget.value = '';
+            if (name) onInsertSection(name);
+          }}
+        >
+          <option value="">+ Section</option>
+          {SECTIONS.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+        {used.map((chord) => (
+          <button key={chord} type="button" class="chord-chip" title={`Add ${chord} at the cursor`} onMouseDown={keepFocus} onClick={() => onInsertChord(chord)}>
+            {chord}
+          </button>
         ))}
-      </select>
-      {used.map((chord) => (
-        <button key={chord} type="button" class="chord-chip" title={`Add ${chord} at the cursor`} onMouseDown={keepFocus} onClick={() => onInsertChord(chord)}>
-          {chord}
+        <button type="button" onMouseDown={keepFocus} onClick={onNewChord}>
+          + Chord
         </button>
-      ))}
-      <button type="button" onMouseDown={keepFocus} onClick={onNewChord}>
-        + Chord
-      </button>
-      <button type="button" onMouseDown={keepFocus} onClick={onInsertTablature}>
-        + Tablature
-      </button>
+        <button type="button" onMouseDown={keepFocus} onClick={onInsertTablature}>
+          + Tablature
+        </button>
+      </div>
     </div>
   );
 }
@@ -650,7 +711,7 @@ function ChordBar({
  * Keys for writing tablature (the app's `FretPad`), shown instead of the chord bar while a staff has the
  * cursor: frets, techniques, moving the cursor, and adding or removing columns. The keyboard works too.
  */
-function FretPad({ onKey, onDone }: { onKey: (key: FretPadKey) => void; onDone: () => void }) {
+function FretPad({ onKey, onDone, undoRedo }: { onKey: (key: FretPadKey) => void; onDone: () => void; undoRedo: ComponentChildren }) {
   const key = (label: string, value: FretPadKey, description?: string) => (
     <button key={label} type="button" aria-label={description} title={description} onMouseDown={keepFocus} onClick={() => onKey(value)}>
       {label}
@@ -659,7 +720,10 @@ function FretPad({ onKey, onDone }: { onKey: (key: FretPadKey) => void; onDone: 
   return (
     <div class="fret-pad" role="toolbar" aria-label="Fret pad">
       <div class="fret-pad-head">
-        <span class="hint">Press two digits quickly for frets 10 and up. Type with your keyboard, or use the keys here.</span>
+        {undoRedo}
+        <span class="hint">
+          {isTouchScreen() ? 'Tap two digits quickly for frets 10 and up' : 'Press two digits quickly for frets 10 and up. Type with your keyboard, or use the keys here.'}
+        </span>
         <button type="button" onMouseDown={keepFocus} onClick={onDone}>
           Done
         </button>
@@ -705,7 +769,7 @@ function ChordMenu({
   }, [chord]);
   if (!chord) return null;
   // moving pushes the chords in the way along, so this one keeps its place in the line's order
-  const move = (delta: number) => onChange((s) => ({ ...s, content: moveChordBy(s.content, line, index, delta) }));
+  const move = (delta: number) => onChange((s) => editContent(s, (content) => moveChordBy(content, line, index, delta)));
   return (
     <Modal title={`Chord ${chord.name}`} onClose={onClose}>
       <div class="actions">
@@ -724,7 +788,7 @@ function ChordMenu({
           type="button"
           class="danger"
           onClick={() => {
-            onChange((s) => ({ ...s, content: removeChordAt(s.content, line, index) }));
+            onChange((s) => editContent(s, (content) => removeChordAt(content, line, index)));
             onClose();
           }}
         >

@@ -402,3 +402,85 @@ final class VisualEditorViewModelTests: XCTestCase {
         XCTAssertEqual(to.state.content, "[tab]Hello {ch:G}world[/tab]")
     }
 }
+
+/// Undo and redo in the visual editor; the fake editor's history is a port of `EditorHistory.kt`
+final class EditorUndoTests: XCTestCase {
+    private func editor(clock: @escaping () -> TimeInterval = { 0 }) -> FakeCreateTabViewModel {
+        FakeCreateTabViewModel(store: FakeStore(), songId: "song-new", clock: clock)
+    }
+
+    /// Types `text` a letter at a time at the end of `before`
+    private func type(_ text: String, after before: String = "", in vm: FakeCreateTabViewModel) {
+        var typed = before
+        for letter in text {
+            typed.append(letter)
+            vm.sectionTextChanged(sectionIndex: 0, text: typed, selection: TextSelection(typed.utf16.count), composition: nil)
+        }
+    }
+
+    private func text(_ vm: FakeCreateTabViewModel) -> String { vm.state.editor.content.lines.map(\.line.text).joined(separator: "\n") }
+
+    func testTypingIsUndoneAWordAtATime() {
+        let vm = editor()
+        XCTAssertFalse(vm.state.editor.canUndo)
+        type("Today is\ngonna", in: vm)
+        var undone: [String] = []
+        while vm.state.editor.canUndo {
+            vm.undo()
+            undone.append(text(vm))
+        }
+        XCTAssertEqual(undone, ["Today is\n", "Today is", "Today ", ""])
+        vm.redo()
+        XCTAssertEqual(text(vm), "Today ")
+        XCTAssertTrue(vm.state.editor.canRedo)
+        type("w", after: "Today ", in: vm)
+        XCTAssertFalse(vm.state.editor.canRedo)
+    }
+
+    func testAWordCorrectedWhileComposingIsOneStep() {
+        let vm = editor()
+        for word in ["t", "te", "teh", "the"] {
+            vm.sectionTextChanged(sectionIndex: 0, text: word, selection: TextSelection(word.count), composition: TextSelection(0, word.count))
+        }
+        vm.undo()
+        XCTAssertEqual(text(vm), "")
+        XCTAssertFalse(vm.state.editor.canUndo)
+    }
+
+    func testChordsAndStavesAreUndone() {
+        let vm = editor()
+        vm.tuningUpdated(tuning: .standard)
+        type("Hello", in: vm)
+        vm.addChordAtCursor(name: "G")
+        let withChord = vm.state.content
+        vm.insertTablature()
+        let withStaff = vm.state.content
+        vm.fretPadKey(key: .digit(1))
+        vm.fretPadKey(key: .digit(2))
+
+        // both digits of the fret at once, with the fret pad still open
+        vm.undo()
+        XCTAssertEqual(vm.state.content, withStaff)
+        XCTAssertTrue(vm.state.editor.fretPadOpen)
+        let revision = vm.state.editor.revision
+        vm.undo()
+        XCTAssertEqual(vm.state.content, withChord)
+        XCTAssertFalse(vm.state.editor.fretPadOpen)
+        XCTAssertGreaterThan(vm.state.editor.revision, revision)
+        vm.undo()
+        XCTAssertEqual(vm.state.content, "[tab]Hello[/tab]")
+    }
+
+    func testUndoingADeletedStaffTakesItsMessageAway() throws {
+        let vm = editor()
+        vm.tuningUpdated(tuning: .standard)
+        vm.insertTablature()
+        let before = vm.state.content
+        vm.deleteStaff(sectionIndex: try XCTUnwrap(vm.state.editor.content.sections.firstIndex { $0.kind == .staff }))
+        XCTAssertNotNil(vm.state.userMessage)
+        vm.undo()
+        XCTAssertNil(vm.state.userMessage)
+        vm.onUserMessageAction(action: .undoDelete)
+        XCTAssertEqual(vm.state.content, before)
+    }
+}
