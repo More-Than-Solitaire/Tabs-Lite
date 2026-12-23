@@ -1,5 +1,7 @@
 package com.gbros.tabslite.platform
 
+import com.gbros.tabslite.data.cast.CastProtocol
+import com.gbros.tabslite.data.cast.CastTvMessage
 import com.gbros.tabslite.data.cast.LanCastReceiverTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -100,9 +102,10 @@ class SocketLineServerTest {
         phone().use { first ->
             assertEquals("one", first.sendAndHear("one"))
             phone().use { second ->
-                // the first phone hasn't left, and says nothing
-                assertNull(first.nextMessage())
                 assertEquals("two", second.sendAndHear("two"))
+                // the first phone is told, and cut off though it doesn't hang up
+                assertEquals(CastProtocol.encode(CastTvMessage.Replaced), first.nextMessage())
+                assertNull(first.nextMessage())
             }
         }
     }
