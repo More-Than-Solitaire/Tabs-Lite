@@ -46,9 +46,10 @@ ask: `SharedApp` (the edition, and no purchases or cast transport), and `TabsLit
 ### The Apple TV app: `TabsLiteTV`
 
 `ios/TabsLiteTV` is a tvOS app with the iPhone app's bundle ID, so both are one app on the App Store. It has Favorites,
-playlists, Popular, search, a song's versions and a tab screen for the remote, and phones can cast to it. It is `Edition.FREE`: it
-has accounts, Firebase and Sentry, set up as in the iPhone app, but no Pro (`createTvAppContainer`, `shared/src/tvosMain`).
-
+playlists, Popular, search, a song's versions and a tab screen for the remote, and phones can cast to it. It has the iPhone
+app's two editions, from one template in `project.yml`: `TabsLiteTV` sells Pro through StoreKit with the same subscription,
+and `TabsLiteTVFree` (scheme `TabsLiteTV Free`) has no Pro. Both have accounts, Firebase and Sentry, set up as in the iPhone app
+(`createTvAppContainer`, `shared/src/tvosMain`). Release the same edition for both devices.
 
 Its database is in Caches, the only folder tvOS lets an app write to, which the system may empty while the app is
 closed. `DatabaseBackup` therefore keeps a copy of Favorites, the playlists and the settings in the app's user defaults,
@@ -67,7 +68,7 @@ pasteboard). `SharedStubsTV` builds `SharedStubs` for it under the same module n
   Apple is deleted in the iPhone app, which confirms it with Apple.
 - **Casting.** `BonjourLineServer` advertises `_tabslite._tcp` while the app is on screen and gives Kotlin each phone's
   connection (`LineServerBridge`). `TvTabRemote` applies the phone's commands to the tab screen and tells it what's shown.
-- **Launch arguments.** `-fakes` for sample data (with `-signedOut` for nobody signed in), `-tab <id>` to open a tab, `-query <text>` to search for it (with `-page search`), `-page <name>` to start on `popular`, `playlists`, `search` or `settings`, and
+- **Launch arguments.** `-fakes` for sample data (with `-signedOut`, `-pro` or `-free` for nobody signed in, a Pro account or the edition without Pro), `-tab <id>` to open a tab, `-query <text>` to search for it (with `-page search`), `-page <name>` to start on `popular`, `playlists`, `search` or `settings`, and
   `-castPort <port>` to fix the server's port.
 
 ## 1. The `Shared` framework

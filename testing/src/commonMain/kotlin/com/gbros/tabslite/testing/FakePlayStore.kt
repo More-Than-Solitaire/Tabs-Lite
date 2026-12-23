@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * shown, unless [userCancels] or [purchasesFail].
  */
 class FakePlayStore : ProPurchases {
+    override var isStoreInstalled = true
+        private set
 
     private val _product = MutableStateFlow<ProPurchases.Product?>(ProPurchases.Product(formattedPrice = "$9.99"))
     override val product: StateFlow<ProPurchases.Product?> = _product.asStateFlow()
@@ -40,9 +42,17 @@ class FakePlayStore : ProPurchases {
     private var nextToken = 1
 
     /**
-     * The store isn't available on this device (no Google Play), so Pro can't be bought here
+     * This device has no store (no Google Play), so Pro can't be bought in the app
      */
-    fun makeUnavailable() {
+    fun uninstall() {
+        isStoreInstalled = false
+        _product.value = null
+    }
+
+    /**
+     * The store is on this device, but can't be reached or doesn't sell Pro now
+     */
+    fun stopSelling() {
         _product.value = null
     }
 

@@ -13,11 +13,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.kotlincrypto.hash.sha2.SHA256
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
@@ -193,6 +195,9 @@ class AccountRepository(
     /** Progress of linking this device's store purchase to the signed in account */
     val linkState: StateFlow<LinkState> = _linkState.asStateFlow()
 
+    /** Whether this device has the store that sells Pro, even if it can't be reached now */
+    val isStoreInstalled: Boolean get() = purchases.isStoreInstalled
+
     /** Null until it loads, or if the store isn't available */
     val plusProduct: StateFlow<ProPurchases.Product?> get() = purchases.product
 
@@ -307,6 +312,17 @@ class AccountRepository(
         val hasPro = _entitlement.value?.grantsProAt(clock.now()) ?: false
         _isPlus.value = hasPro && proAvailable
         _hasUnavailablePro.value = hasPro && !proAvailable
+    }
+
+    /**
+     * Whether someone is signed in, and whether their account has Pro, even in an edition without it. Waits up to
+     * [PRO_STATUS_TIMEOUT] for a signed in account's entitlement, and takes it as having no Pro if it doesn't load.
+     */
+    suspend fun awaitSignedInAndPro(): Pair<Boolean, Boolean> {
+        withTimeoutOrNull(PRO_STATUS_TIMEOUT) {
+            combine(currentUser, entitlementLoaded) { user, loaded -> user == null || loaded }.first { it }
+        }
+        return (currentUser.value != null) to (isPlus.value || hasUnavailablePro.value)
     }
 
     /** Pro that ended while the app was away (or the device slept) ends here */
@@ -610,6 +626,8 @@ class AccountRepository(
         /** Must be on an authorized domain in Firebase Auth */
         private const val EMAIL_LINK_CONTINUE_URL = "$TABSLITE_ORIGIN/sign-in/"
 
+        /** The longest [awaitSignedInAndPro] waits for the entitlement */
+        private val PRO_STATUS_TIMEOUT = 30.seconds
         /** How many times the entitlement listen restarts by itself after failing, before waiting for [onAppForeground] */
         private const val ENTITLEMENT_RETRIES = 5
         /** The wait before restarting a failed entitlement listen, doubled after each failure */

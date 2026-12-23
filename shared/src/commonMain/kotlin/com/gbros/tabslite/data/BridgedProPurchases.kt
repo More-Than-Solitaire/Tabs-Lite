@@ -52,6 +52,8 @@ class BridgedProPurchases(private val bridge: StoreBridge) : ProPurchases {
     /** Completed when the store answers the restore under way, or null if there's none */
     private var restoring: CompletableDeferred<StoreRestoreResult>? = null
 
+    // every iPhone has the App Store
+    override val isStoreInstalled: Boolean = true
     override val product: StateFlow<ProPurchases.Product?> = _product.asStateFlow()
     override val purchase: StateFlow<ProPurchases.Purchase?> = _purchase.asStateFlow()
     override val purchaseFailed: StateFlow<Boolean> = _purchaseFailed.asStateFlow()

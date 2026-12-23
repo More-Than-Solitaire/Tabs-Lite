@@ -18,7 +18,8 @@ object SentryDiagnostics {
         val debuggable = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         initSentry(app, debuggable)
         ErrorReports.reporter = SentryErrorReporter
-        UsageMetrics.sink = SentryMetricsSink(app)
+        // Play tests every release on Test Lab's robots, which would each count as an active user
+        if (!isTestLab(app)) UsageMetrics.sink = SentryMetricsSink(app)
         // after Sentry has started, which reads its settings and cache from the disk
         StrictModeWatcher.start(app, debuggable)
     }

@@ -1,5 +1,5 @@
 // The Apple TV app: Favorites, playlists, Popular, search and a tab screen for the remote, which a phone can cast to. It runs on the shared
-// Kotlin code like the iPhone app, in its edition without Pro (`createTvAppContainer`). See ios/INTEGRATION.md.
+// Kotlin code like the iPhone app (`createTvAppContainer`). See ios/INTEGRATION.md.
 import Shared
 import SharedStubs
 import SwiftUI
@@ -48,13 +48,21 @@ final class TVSharedApp {
         let firestore = FirebaseFirestoreBridge()
         let functions = FirebaseFunctionsBridge()
         let auth = BridgedAccountAuth(bridge: FirebaseAuthBridge())
+        #if FREE
+        let edition = Shared.Edition.free
+        let purchases: (any Shared.ProPurchases)? = nil
+        #else
+        let edition = Shared.Edition.full
+        let purchases: (any Shared.ProPurchases)? = BridgedProPurchases(bridge: StoreKitService())
+        #endif
         container = TvAppContainerKt.createTvAppContainer(
-            edition: .free,
+            edition: edition,
             server: server,
             backend: BridgedTabsBackend(firestore: firestore, functions: functions, signedInUid: { auth.currentUser.value?.uid }),
             auth: auth,
             entitlements: BridgedEntitlementSource(firestore: firestore),
             accountFunctions: BridgedAccountFunctions(functions: functions),
+            purchases: purchases,
             remotePlaylists: BridgedRemotePlaylistStore(firestore: firestore),
             feedback: SentryFeedbackSender(),
             errorReporter: sentry ? SentryErrorReporter() : nil,
@@ -107,9 +115,15 @@ private final class CastListener: NSObject, Shared.TvCastListener {
 enum TVScreens {
     static let useFakes = ProcessInfo.processInfo.arguments.contains("-fakes")
     private static let fakes: FakeViewModelFactory = {
-        // as `Edition.FREE`
+        let arguments = ProcessInfo.processInfo.arguments
+        // `-free` shows the edition without Pro
+        #if FREE
         FakeStore.shared.proAvailable = false
-        if ProcessInfo.processInfo.arguments.contains("-signedOut") { FakeStore.shared.signedInEmail = nil }
+        #else
+        FakeStore.shared.proAvailable = !arguments.contains("-free")
+        #endif
+        FakeStore.shared.isPlus = arguments.contains("-pro")
+        if arguments.contains("-signedOut") { FakeStore.shared.signedInEmail = nil }
         FakeStore.shared.tabs[wideTab.tabId] = wideTab
         return FakeViewModelFactory()
     }()

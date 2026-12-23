@@ -51,6 +51,8 @@ import kotlin.concurrent.atomics.AtomicBoolean
 open class AppContainer(
     /** Which edition this build is */
     val edition: Edition,
+    /** What this build runs on */
+    platform: AppPlatform,
     /** The saved database, or an in-memory one if [storageFull] */
     val database: AppDatabase,
     /** The network layer the repositories fetch from and send to */
@@ -125,7 +127,7 @@ open class AppContainer(
 
     /** Not reported while storage is full: the in-memory database would forget that it was reported. */
     private val usage by lazy {
-        UsageReporter({ dataAccess }, settings, { (account.signedInUid.value != null) to account.isPlus.value })
+        UsageReporter({ dataAccess }, settings, platform, account::awaitSignedInAndPro)
     }
 
     /** Reports the app's use, if due, [USAGE_REPORT_DELAY_MS] from now; not while [storageFull] */

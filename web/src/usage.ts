@@ -3,10 +3,10 @@
  * from, and once a day that the site was used, with the settings (and once a month how many
  * playlists and tabs someone keeps). Nothing is sent unless Sentry is on (see `sentry.ts`).
  */
-import { getAccount, whenAccountReady } from './account/account';
+import { getAccount, whenPlusKnown } from './account/account';
 import { routeName } from './model/errors';
 import { FAVORITES_ID, isFavorite } from './model/playlists';
-import { duePeriods, libraryStats, settingsAttributes, tabSource, utcDay, type UsagePeriod } from './model/usage';
+import { duePeriods, isRobot, libraryStats, osName, settingsAttributes, tabSource, utcDay, type UsagePeriod } from './model/usage';
 import { countMetric, recordMetric } from './sentry';
 import { getLibrary } from './store/library';
 import { getSavedTabs } from './store/offline';
@@ -33,10 +33,14 @@ export function startUsageMetrics(): void {
   addEventListener('popstate', onLocationChange);
   addEventListener('locationchange', onLocationChange);
 
-  void whenAccountReady().then(() => setTimeout(reportUsage, 5000));
-  // a tab left open since another day
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') reportUsage();
+  if (isRobot(navigator.userAgent, navigator.webdriver)) return;
+  // the day is reported once, so not before it's known whether they have Pro
+  void whenPlusKnown().then(() => {
+    setTimeout(reportUsage, 5000);
+    // a tab left open since another day
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reportUsage();
+    });
   });
 }
 
@@ -55,6 +59,8 @@ function reportUsage(): void {
 
   const account = getAccount();
   const attributes = {
+    app_platform: 'web',
+    'os.name': osName(navigator.userAgent, navigator.maxTouchPoints),
     signed_in: account.user != null,
     pro: account.isPlus,
     installed: matchMedia('(display-mode: standalone)').matches,

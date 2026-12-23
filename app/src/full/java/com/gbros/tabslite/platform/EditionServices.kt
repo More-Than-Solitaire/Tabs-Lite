@@ -3,6 +3,7 @@ package com.gbros.tabslite.platform
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.data.GoogleSignIn
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.StoreReview
@@ -33,6 +34,9 @@ import org.morethansolitaire.tinywebrtc.TinyWebRtc
  * Play Billing and Sentry. The foss flavor's file of the same name has the same API, so `main` builds with either.
  */
 object EditionServices : FirebaseEditionServices() {
+    /** Whether this is a phone or tablet, or a TV */
+    fun platform(context: Context): AppPlatform = if (context.isTelevision()) AppPlatform.ANDROID_TV else AppPlatform.ANDROID
+
     /** Google sign-in through Credential Manager */
     fun googleSignIn(context: Context): GoogleSignIn = CredentialManagerGoogleSignIn(context)
 
