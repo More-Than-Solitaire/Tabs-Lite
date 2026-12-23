@@ -33,6 +33,7 @@ import { SettingsPage } from './views/SettingsPage';
 import { SharedPlaylistPage } from './views/SharedPlaylistPage';
 import { SignInPage } from './views/SignInPage';
 import { SongPage } from './views/SongPage';
+import { TabGuidePage } from './views/TabGuide';
 import { TabPage } from './views/TabPage';
 import { TunerPage } from './views/TunerPage';
 import { TvPage } from './views/TvPage';
@@ -108,6 +109,7 @@ function App({ url }: { url: URL }) {
       </ProOnly>
     );
   if (/^\/about\/?$/.test(path)) return <AboutPage />;
+  if (/^\/guide\/?$/.test(path)) return <TabGuidePage />;
 
   if (/^\/favorites\/?$/.test(path)) return <PlaylistPage key={FAVORITES_ID} playlistId={FAVORITES_ID} />;
   if (/^\/playlists\/?$/.test(path)) return <PlaylistsPage />;
@@ -135,7 +137,7 @@ function App({ url }: { url: URL }) {
   const createTabSong = /^\/create\/tab\/?$/.test(path) && url.searchParams.get('song');
   if (createTabSong) {
     const param = (name: string) => url.searchParams.get(name) ?? undefined;
-    return <CreateTabPage key={url.search} songId={createTabSong} fromTabId={param('from')} fixTabId={param('fix')} editTabId={param('edit')} />;
+    return <CreateTabPage key={url.search} songId={createTabSong} fromTabId={param('from')} fixTabId={param('fix')} editTabId={param('edit')} startInReview={param('review') === '1'} />;
   }
 
   const content = contentPageFor(path);

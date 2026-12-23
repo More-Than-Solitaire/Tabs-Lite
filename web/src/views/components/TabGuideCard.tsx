@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { ContentText } from '../ContentPage';
+import { TabGuidePages } from '../TabGuide';
 import { Modal } from './Modal';
 
 const DISMISSED_KEY = 'tabslite:tabGuideDismissed';
@@ -46,7 +46,7 @@ export function TabGuideCard() {
       </aside>
       {open && (
         <Modal title="Writing a tab" onClose={() => setOpen(false)}>
-          <ContentText page="guide" />
+          <TabGuidePages onDone={() => setOpen(false)} />
         </Modal>
       )}
     </>

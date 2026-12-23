@@ -12,7 +12,6 @@ describe('contentPageFor', () => {
 
   it('maps old and new paths to their page, ignoring case', () => {
     expect(contentPageFor('/dmca')).toBe('dmca');
-    expect(contentPageFor('/guide')).toBe('guide');
     expect(contentPageFor('/Privacy.html')).toBe('privacy');
     expect(contentPageFor('/delete-account/')).toBe('delete-account');
   });

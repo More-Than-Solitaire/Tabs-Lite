@@ -3,13 +3,12 @@ import { reportError } from '../sentry';
 import { scrollToAnchor } from '../router';
 import { useTitle } from './components/useTitle';
 
-/** Static pages of text, by their path: most are carried over from the old GitHub Pages site (`docs/`). */
+/** Static pages carried over from the old GitHub Pages site (`docs/`). */
 const PAGES = {
   privacy: { title: 'Privacy policy', heading: null, load: () => import('../content/privacy.md?raw') },
   'delete-account': { title: 'Delete your account', heading: null, load: () => import('../content/delete-account.md?raw') },
   acknowledgements: { title: 'Acknowledgements', heading: 'Acknowledgements', load: () => import('../content/acknowledgements.md?raw') },
   dmca: { title: 'Copyright and DMCA policy', heading: 'Copyright and DMCA policy', load: () => import('../content/dmca.md?raw') },
-  guide: { title: 'Writing a tab', heading: 'Writing a tab', load: () => import('../content/guide.md?raw') },
 } as const;
 
 export type ContentPageId = keyof typeof PAGES;
@@ -21,10 +20,10 @@ export function contentPageFor(path: string): ContentPageId | null {
   return Object.prototype.hasOwnProperty.call(PAGES, name) ? (name as ContentPageId) : null;
 }
 
-/** The page's text without its heading, for a page of its own or a dialog; `onShown` is called once it's there */
-export function ContentText({ page, onShown }: { page: ContentPageId; onShown?: () => void }) {
-  const { load } = PAGES[page];
+export function ContentPage({ page }: { page: ContentPageId }) {
+  const { title, heading, load } = PAGES[page];
   const [html, setHtml] = useState<string | 'error' | null>(null);
+  useTitle(title);
 
   useEffect(() => {
     // marked and the page text load only when a content page is opened
@@ -38,23 +37,16 @@ export function ContentText({ page, onShown }: { page: ContentPageId; onShown?: 
   }, [page]);
 
   useEffect(() => {
-    if (html !== null) onShown?.();
+    // the router scrolls to the top on navigation; jump to the anchor once the text is there
+    if (typeof html === 'string') scrollToAnchor(location.hash);
   }, [html]);
 
-  if (html === null) return <p class="status">Loading…</p>;
-  if (html === 'error') return <p class="status error">Couldn't load this page.</p>;
-  return <div class={`${page}-text`} dangerouslySetInnerHTML={{ __html: html }} />;
-}
-
-/** A static page, with its heading if its text has none of its own */
-export function ContentPage({ page }: { page: ContentPageId }) {
-  const { title, heading } = PAGES[page];
-  useTitle(title);
   return (
     <article class="content-page">
       {heading && <h1>{heading}</h1>}
-      {/* the router scrolls to the top on navigation; jump to the anchor once the text is there */}
-      <ContentText page={page} onShown={() => scrollToAnchor(location.hash)} />
+      {html === null && <p class="status">Loading…</p>}
+      {html === 'error' && <p class="status error">Couldn't load this page.</p>}
+      {typeof html === 'string' && <div dangerouslySetInnerHTML={{ __html: html }} />}
     </article>
   );
 }
