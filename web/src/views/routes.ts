@@ -37,6 +37,9 @@ export function parsePlaylistContext(url: URL): PlaylistContext | undefined {
   return playlistId && Number.isInteger(index) && index >= 0 ? { playlistId, index } : undefined;
 }
 
+/** The list of what moderators answered about the user's tabs and fixes */
+export const RESPONSES_PATH = '/responses';
+
 const TRANSPOSE_PARAM = 'transpose';
 
 /** A tab opened from a playlist someone shared, in the key they play it in: `/tab/<id>?transpose=<half steps>`. */

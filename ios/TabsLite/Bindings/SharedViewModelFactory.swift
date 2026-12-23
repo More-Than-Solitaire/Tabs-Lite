@@ -111,6 +111,7 @@ final class SharedViewModelFactory: ViewModelFactory {
         TuningPickerAdapter(kotlin.tuningPicker(instrument: instrument?.sameCase(in: Shared.TunerInstrument.self)))
     }
     func advancedSettings() -> any AdvancedSettingsViewModeling { AdvancedSettingsAdapter(kotlin.advancedSettings()) }
+    func reviewResponses() -> any ReviewResponsesViewModeling { ReviewResponsesAdapter(kotlin.reviewResponses()) }
     func account() -> any AccountViewModeling { AccountAdapter(kotlin.account()) }
     func join(target: SharedStubs.SharingRules.Target, id: String, secret: String) -> any JoinViewModeling {
         switch target {

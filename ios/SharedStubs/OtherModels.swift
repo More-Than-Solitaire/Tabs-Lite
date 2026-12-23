@@ -314,3 +314,31 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageStorePurchaseFailed = "message_store_purchase_failed"
     case messageStoreUnreachable = "message_store_unreachable"
 }
+
+/// `data.tab.ReviewOutcome`: what moderators decided about a tab the user submitted or a fix they suggested
+public enum ReviewOutcome: String, CaseIterable, Hashable, Sendable {
+    case tabApproved, tabDeclined, fixApproved, fixDeclined
+
+    public var isApproved: Bool { self == .tabApproved || self == .fixApproved }
+}
+
+/// `data.tab.ReviewResponse`: the moderators' latest answer about one of the user's tabs or fixes
+public struct ReviewResponse: Hashable, Sendable, Identifiable {
+    public var tabId: String
+    public var outcome: ReviewOutcome
+    /// Why it was declined; empty for an approval
+    public var reason: String
+    public var isRead: Bool
+    public var songName: String
+    public var artistName: String
+    public var id: String { tabId }
+
+    public init(tabId: String, outcome: ReviewOutcome, reason: String = "", isRead: Bool = false, songName: String, artistName: String) {
+        self.tabId = tabId
+        self.outcome = outcome
+        self.reason = reason
+        self.isRead = isRead
+        self.songName = songName
+        self.artistName = artistName
+    }
+}

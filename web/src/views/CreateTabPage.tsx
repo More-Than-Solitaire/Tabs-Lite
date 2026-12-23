@@ -6,7 +6,8 @@ import { createTab, fetchMyTabFix, fetchSongInfo, songWriter, submitTabFix, upda
 import { fetchTab, refreshTab, type Tab } from '../data/tabs';
 import { OfflineError } from '../model/errors';
 import { canEditDirectly } from '../model/sharing';
-import { PENDING } from '../model/tab';
+import { PENDING, REJECTED } from '../model/tab';
+import { getReviewResponses } from '../data/reviewResponses';
 import {
   DEFAULT_TAB_KIND,
   hasTunings,
@@ -199,6 +200,8 @@ export function CreateTabPage({
   const [original, setOriginal] = useState<NewTabFields | null>(null);
   /** When fixing a tab: the user's earlier fix is still waiting for review, and was filled in instead */
   const [hasPendingFix, setHasPendingFix] = useState(false);
+  /** Why moderators declined the user's tab or fix being changed here (empty if they gave no reason), or null if it wasn't declined */
+  const [declinedReason, setDeclinedReason] = useState<string | null>(null);
   /** When editing your own tab: the tab as it is */
   const [ownTab, setOwnTab] = useState<Tab | null>(null);
   /** The page is carrying on from the draft the user saved */
@@ -350,7 +353,7 @@ export function CreateTabPage({
         }
         if (mode === 'edit') {
           if (!canEditDirectly(tab, uid)) {
-            setPrefillError('Only its author can edit this tab, and only while it’s private or waiting for review.');
+            setPrefillError('Only its author can edit this tab, and only until it’s approved.');
             return;
           }
           setOwnTab(tab);
@@ -365,12 +368,19 @@ export function CreateTabPage({
         setBaseTabType(tab.type);
         setOriginal(tabFields);
         setHasPendingFix(!!pending);
-        const startFrom = pending ?? tabFields;
+        // a declined fix is started from again, unless a newer one is waiting
+        const answer = getReviewResponses().find((r) => r.tabId === tab.id && !r.isApproved);
+        const declinedFix = mode === 'fix' && !pending && answer?.isFix ? answer.fix : null;
+        setDeclinedReason(
+          declinedFix ? (answer?.reason ?? '') : mode === 'edit' && tab.status === REJECTED ? (answer && !answer.isFix ? answer.reason : '') : null,
+        );
+        const earlierFix = pending ?? declinedFix;
+        const startFrom = earlierFix ?? tabFields;
         if (restored) {
           // carry on from the draft, compared with the tab as it would have been filled in
-          setBaseline({ fields: startFrom, kind: DEFAULT_TAB_KIND, summary: pending?.summary ?? '', picked: NO_SONG, keepPrivate, editorMode });
+          setBaseline({ fields: startFrom, kind: DEFAULT_TAB_KIND, summary: earlierFix?.summary ?? '', picked: NO_SONG, keepPrivate, editorMode });
         } else {
-          fillIn({ ...startFrom, tuning: startFrom.tuning || '' }, pending?.summary ?? '');
+          fillIn({ ...startFrom, tuning: startFrom.tuning || '' }, earlierFix?.summary ?? '');
         }
         prefilled.current = prefillKey;
       },
@@ -574,7 +584,7 @@ export function CreateTabPage({
   };
   const reviewButton = (
     <button type="button" class="primary review-button" onClick={openReview}>
-      {mode === 'edit' ? 'Review and save' : 'Review and submit'}
+      {mode === 'edit' && ownTab?.status !== REJECTED ? 'Review and save' : 'Review and submit'}
     </button>
   );
 
@@ -599,6 +609,7 @@ export function CreateTabPage({
 
       {prefillError && <p class="status error">Couldn’t prefill the tab. {prefillError}</p>}
       {hasPendingFix && <p class="notice">You already suggested a fix to this tab, and it’s waiting for review. It’s filled in below; submitting again replaces it.</p>}
+      {declinedReason !== null && <p class="notice">{declinedReason ? `Not approved: ${declinedReason}` : 'Not approved'}</p>}
       {isSavedDraft && (
         <div class="notice notice-action">
           <span>You’re carrying on from your saved draft.</span>
@@ -720,6 +731,7 @@ export function CreateTabPage({
           keepPrivate={keepPrivate}
           onKeepPrivateChange={creating ? setKeepPrivate : undefined}
           hint={reviewHint(mode, ownTab)}
+          resubmits={ownTab?.status === REJECTED}
           signedIn={!!uid}
           signInReady={account.ready}
           submission={submission}
@@ -801,6 +813,7 @@ export function CreateTabPage({
 function reviewHint(mode: Mode, ownTab: Tab | null): string {
   switch (mode) {
     case 'edit':
+      if (ownTab?.status === REJECTED) return 'Moderators will review your tab again.';
       return ownTab?.status === PENDING
         ? 'Your tab is waiting for review. Moderators will review it as it is when they get to it.'
         : 'Only you and the people you share it with can see this tab.';
@@ -983,6 +996,7 @@ function ReviewDialog({
   keepPrivate,
   onKeepPrivateChange,
   hint,
+  resubmits,
   signedIn,
   signInReady,
   submission,
@@ -1002,6 +1016,8 @@ function ReviewDialog({
   /** Set for a new tab, which can be kept private */
   onKeepPrivateChange?: (keepPrivate: boolean) => void;
   hint: string;
+  /** Whether an edit sends the user's declined tab for review again, rather than just being saved */
+  resubmits: boolean;
   signedIn: boolean;
   signInReady: boolean;
   submission: Submission;
@@ -1011,7 +1027,7 @@ function ReviewDialog({
   onClose: () => void;
 }) {
   const submitting = submission.kind === 'submitting';
-  const submitText = mode === 'fix' ? 'Submit fix' : mode === 'edit' ? 'Save changes' : keepPrivate ? 'Save private tab' : 'Save tab';
+  const submitText = mode === 'fix' ? 'Submit fix' : mode === 'edit' ? (resubmits ? 'Submit for review' : 'Save changes') : keepPrivate ? 'Save private tab' : 'Save tab';
   return (
     <Modal title="Ready to submit?" onClose={onClose} class="review-dialog">
       {song?.songName && (

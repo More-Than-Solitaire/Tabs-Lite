@@ -7,6 +7,7 @@ import { BackButton } from './BackButton';
 import { openFeedback } from './Feedback';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
+import { NewResponseDot, NewResponsesLink } from './ReviewResponses';
 
 /** Beside a page's heading on phones: the avatar on the main pages (when it isn't in the rail), and Back on the others. */
 export function PhoneHeader({ path, layout }: { path: string; layout: PhoneLayout }) {
@@ -69,10 +70,14 @@ function AvatarButton() {
   return (
     <>
       <button type="button" class="icon-button" aria-label="Account and settings" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <span class="avatar">{name ? [...name][0].toUpperCase() : <Icon name="person" />}</span>
+        <span class="avatar">
+          {name ? [...name][0].toUpperCase() : <Icon name="person" />}
+          <NewResponseDot />
+        </span>
       </button>
       {open && (
         <Modal title="Account and settings" hideTitle onClose={() => setOpen(false)}>
+          <NewResponsesLink />
           <div class="action-list">
             {user ? (
               <ActionRow icon="person" href="/account" detail={isPlus ? [name, 'Tabs Lite Pro'].filter(Boolean).join(' · ') : name}>

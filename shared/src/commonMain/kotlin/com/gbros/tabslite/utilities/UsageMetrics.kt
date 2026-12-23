@@ -32,6 +32,8 @@ object UsageMetrics {
         /** another version of the same song, from the tab screen's version picker */
         VERSION("version"),
         CREATED("created"),
+        /** the moderators' answer about it, from the main menu or the list of answers */
+        REVIEW_RESPONSE("review_response"),
         /** opened on a TV by a phone remote (Cast) */
         REMOTE("remote"),
         /** back to the remote from the bar that says what the TV shows */

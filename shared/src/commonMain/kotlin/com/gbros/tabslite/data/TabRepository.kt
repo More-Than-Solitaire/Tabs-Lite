@@ -117,6 +117,17 @@ class TabRepository(
         }
     }
 
+    /** Downloads the tabs with [tabIds] again, whatever is stored; ones the user can't read are left as they are */
+    suspend fun refresh(tabIds: List<String>) {
+        for (chunk in tabIds.chunked(TabsBackend.MAX_TABS_PER_FETCH)) {
+            try {
+                backend.fetchTabs(chunk).forEach { store(it) }
+            } catch (ex: NotFoundException) {
+                AppLog.i(TAG, "None of the tabs to refresh are readable", ex)
+            }
+        }
+    }
+
     /** Stores [fetched] and returns it as stored: with the content already here if the server's is blank, as this may be the last copy */
     private suspend fun store(fetched: Tab): Tab {
         val storedContent = if (fetched.content.isBlank()) dataAccess.getTabs(listOf(fetched.tabId)).firstOrNull()?.content else null
@@ -127,12 +138,12 @@ class TabRepository(
 
     /**
      * For the user's own tab [stored] that the server won't return: its content is kept, as this may be the last copy.
-     * One that was pending was declined, since every other status is readable by its author.
+     * One that was pending or declined was deleted elsewhere, since its author can read it whatever its status becomes.
      */
     private suspend fun keepOwnCopy(stored: Tab): Tab {
         AppLog.i(TAG, "The user's own ${stored.status} tab ${stored.tabId} isn't readable any more; keeping the stored copy")
-        if (stored.status != Tab.STATUS_PENDING) return stored
-        return stored.copy(status = Tab.STATUS_REJECTED).also { dataAccess.upsert(it) }
+        if (stored.status != Tab.STATUS_PENDING && stored.status != Tab.STATUS_REJECTED) return stored
+        return stored.copy(status = Tab.STATUS_GONE).also { dataAccess.upsert(it) }
     }
 
     /**
@@ -515,9 +526,12 @@ class TabRepository(
      */
     suspend fun updateOwnTab(update: TabEditRequestType, onSent: suspend () -> Unit = {}) =
         sendOwn("tab.save_late", "Couldn't save changes to own tab ${update.tab_id} after waiting for the server") {
-            backend.updateOwnTab(update)
+            val resubmit = dataAccess.getTabs(listOf(update.tab_id)).firstOrNull()?.status == Tab.STATUS_REJECTED
+            backend.updateOwnTab(update, resubmit)
+            if (resubmit) dataAccess.deleteReviewResponse(update.tab_id)
             changeStored(update.tab_id) {
                 it.copy(
+                    status = if (resubmit) Tab.STATUS_PENDING else it.status,
                     content = update.content,
                     versionDescription = update.version_description,
                     difficulty = update.difficulty,
@@ -536,6 +550,7 @@ class TabRepository(
     suspend fun setOwnTabStatus(tab: Tab, status: OwnTabStatus) =
         sendOwn("tab.set_status_late", "Couldn't set tab ${tab.tabId} to ${status.serverName} after waiting for the server") {
             backend.setOwnTabStatus(tab.tabId, status)
+            dataAccess.deleteReviewResponse(tab.tabId)
             changeStored(tab.tabId) {
                 val readers = if (status == OwnTabStatus.Private) (it.readers + it.contributorUserId).distinct() else it.readers
                 it.copy(status = status.serverName, readers = readers)
@@ -641,6 +656,7 @@ class TabRepository(
     suspend fun submitEdit(edit: TabEditRequestType, onSent: suspend () -> Unit = {}) =
         sendOwn("tab.submit_fix_late", "Couldn't submit a fix to tab ${edit.tab_id} after waiting for the server") {
             backend.submitTabEdit(edit)
+            dataAccess.deleteReviewResponse(edit.tab_id)
             onSent()
         }
 

@@ -1,5 +1,9 @@
 package com.gbros.tabslite.ui.home
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Badge
 import com.gbros.tabslite.ui.common.SongSelectionAddDialog
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -121,6 +125,7 @@ fun NavGraphBuilder.homeScreen(
     onNavigateToAccount: () -> Unit,
     onNavigateToTuner: () -> Unit,
     onNavigateToAdvancedSettings: () -> Unit,
+    onNavigateToReviewResponses: () -> Unit,
     /** Shows a tab beside the lists on a wide window */
     tabPane: TabPane? = null,
 ) {
@@ -135,7 +140,7 @@ fun NavGraphBuilder.homeScreen(
                 override fun isFull() = isStorageFull(appContext)
                 override fun restartApp() = restartApp(appContext)
             }
-            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, storage = storage, feedback = app.feedback, documents = app.documents)
+            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.reviews, storage = storage, feedback = app.feedback, documents = app.documents)
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
         LaunchedEffect(viewModel) {
@@ -185,6 +190,7 @@ fun NavGraphBuilder.homeScreen(
                     toAccount = onNavigateToAccount,
                     toTuner = onNavigateToTuner,
                     toAdvancedSettings = onNavigateToAdvancedSettings,
+                    toReviewResponses = onNavigateToReviewResponses,
                 ),
             )
         }
@@ -237,6 +243,8 @@ class HomeNavigation(
     val toTuner: () -> Unit = {},
     /** The advanced settings */
     val toAdvancedSettings: () -> Unit = {},
+    /** The list of what moderators answered about the user's tabs and fixes */
+    val toReviewResponses: () -> Unit = {},
 )
 
 /** The home screen: Favorites, Popular and the playlists, with search and the main menu */
@@ -284,6 +292,7 @@ fun HomeScreen(
             onPageViewed = actions.onPageViewed,
             onNavigateToTuner = onNavigateToTuner,
             onOpenMenu = { showMenu = true },
+            hasNewResponse = state.newResponses.isNotEmpty(),
             searchBar = searchBarContent,
             sortByDropdown = sortByDropdown,
             pageContent = pageContent,
@@ -307,6 +316,13 @@ fun HomeScreen(
         message = state.userMessage,
         onMessageShown = actions.onUserMessageShown
     )
+}
+
+/** The menu's [icon], with a dot at its corner if moderators answered about the user's tabs or fixes and the user hasn't seen it */
+@Composable
+private fun MenuIconWithDot(hasNewResponse: Boolean, icon: @Composable () -> Unit) {
+    val description = stringResource(R.string.label_new_review_response)
+    BadgedBox(badge = { if (hasNewResponse) Badge(modifier = Modifier.semantics { contentDescription = description }) }) { icon() }
 }
 
 /**
@@ -333,11 +349,13 @@ private fun ColumnScope.HomeSearchBar(
                     if (state.importProgress > 0f) {
                         CircularProgressIndicator(progress = { state.importProgress })
                     }
-                    Icon(
-                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_launcher_foreground),
-                        contentDescription = stringResource(R.string.generic_action_menu),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    MenuIconWithDot(hasNewResponse = state.newResponses.isNotEmpty()) {
+                        Icon(
+                            imageVector = ImageVector.vectorResource(id = R.drawable.ic_launcher_foreground),
+                            contentDescription = stringResource(R.string.generic_action_menu),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             },
             state = searchBar,
@@ -394,6 +412,7 @@ private fun HomePageContent(
             onNavigateToTab = { navigation.toTab(it, TabSource.FAVORITES) },
             selectedEntryIds = state.selection.selectedEntryIds,
             onToggleSelected = selectionActions.onToggleSong,
+            newResponseTabIds = state.newResponseTabIds,
         )
 
         HomePage.Popular -> SongListView(
@@ -403,6 +422,7 @@ private fun HomePageContent(
             onNavigateToTab = { navigation.toTab(it, TabSource.POPULAR) },
             selectedEntryIds = state.selection.selectedEntryIds,
             onToggleSelected = selectionActions.onToggleSong,
+            newResponseTabIds = state.newResponseTabIds,
         )
 
         HomePage.Playlists -> PlaylistListView(
@@ -436,6 +456,8 @@ private fun HomeTabletLayout(
     onPageViewed: (HomePage) -> Unit,
     onNavigateToTuner: (() -> Unit)?,
     onOpenMenu: () -> Unit,
+    /** Whether the menu has an answer from moderators that the user hasn't seen */
+    hasNewResponse: Boolean,
     searchBar: @Composable ColumnScope.() -> Unit,
     sortByDropdown: @Composable (HomePage) -> Unit,
     pageContent: @Composable (HomePage) -> Unit,
@@ -446,6 +468,7 @@ private fun HomeTabletLayout(
             onPageSelected = onPageSelected,
             onNavigateToTuner = onNavigateToTuner,
             onOpenSettings = onOpenMenu,
+            hasNewResponse = hasNewResponse,
         )
         Column(
             modifier = Modifier
@@ -623,6 +646,8 @@ private fun HomeNavigationRail(
     onPageSelected: (HomePage) -> Unit,
     onNavigateToTuner: (() -> Unit)?,
     onOpenSettings: () -> Unit,
+    /** Whether the menu has an answer from moderators that the user hasn't seen */
+    hasNewResponse: Boolean,
 ) {
     NavigationRail(
         containerColor = Color.Unspecified,
@@ -651,7 +676,7 @@ private fun HomeNavigationRail(
         NavigationRailItem(
             selected = false,
             onClick = onOpenSettings,
-            icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
+            icon = { MenuIconWithDot(hasNewResponse) { Icon(Icons.Outlined.Settings, contentDescription = null) } },
             label = { Text(stringResource(id = R.string.menu_section_settings)) },
         )
     }

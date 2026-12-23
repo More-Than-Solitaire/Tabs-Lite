@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
@@ -201,6 +202,11 @@ data class CreateTabUiState(
 
     /** The user's earlier fix to this tab is still waiting for review, and was filled in instead of the tab */
     val hasPendingFix: Boolean = false,
+    /**
+     * Why moderators declined the user's tab or fix being changed here (a declined fix was filled in instead of the tab);
+     * empty if they gave no reason, and null if it wasn't declined
+     */
+    val declinedReason: String? = null,
     /** For a new tab, whether it's saved as private; on by default */
     val keepPrivate: Boolean = true,
     /** Whether [keepPrivate] can be changed: not while the tab is being sent, or once the server has it */
@@ -248,6 +254,9 @@ data class CreateTabUiState(
     /** The song's name and artist couldn't be loaded; [CreateTabActions.retrySongDetails] tries again */
     val songLoadFailed: Boolean = false,
 ) {
+    /** Whether submitting sends the user's own declined tab for review again, rather than just saving the change */
+    val isResubmission: Boolean get() = mode == CreateTabMode.EditOwn && declinedReason != null
+
     /** Whether nothing in [problems] stops the tab from being submitted */
     val canSubmit: Boolean get() = problems.isEmpty()
 }
@@ -330,6 +339,8 @@ class CreateTabViewModel(
     private val account: AccountRepository,
     /** Sends the user's feedback */
     private val feedback: FeedbackSender,
+    /** What moderators answered about the user's tabs and fixes, to start again from a declined one */
+    private val reviews: ReviewResponseRepository,
     /** The time in milliseconds, for telling a two-digit fret from two notes */
     private val clock: () -> Long = TimeSource.Monotonic.markNow().let { start -> { start.elapsedNow().inWholeMilliseconds } },
     /** A file's content and capo replace the tab's */
@@ -429,6 +440,8 @@ class CreateTabViewModel(
         val keepPrivate: Boolean,
         /** [Form.hasPendingFix] */
         val hasPendingFix: Boolean,
+        /** [Form.declinedReason] */
+        val declinedReason: String? = null,
         /** Whether the tab was submitted successfully */
         val submitted: Boolean,
         /** [Form.createdTabId] */
@@ -481,6 +494,8 @@ class CreateTabViewModel(
         val original: Original? = null,
         /** As [CreateTabUiState.hasPendingFix] */
         val hasPendingFix: Boolean = false,
+        /** As [CreateTabUiState.declinedReason] */
+        val declinedReason: String? = null,
         /** As [CreateTabUiState.keepPrivate] */
         val keepPrivate: Boolean = true,
         /** As [CreateTabUiState.songLoadFailed] */
@@ -645,6 +660,7 @@ class CreateTabViewModel(
             problems = problemsOf(form, markup, details),
             isSignedIn = uid != null,
             hasPendingFix = form.hasPendingFix,
+            declinedReason = form.declinedReason,
             keepPrivate = form.keepPrivate,
             canChangePrivacy = !form.keepsWhatWasSent,
             content = markup.text,
@@ -1244,6 +1260,7 @@ class CreateTabViewModel(
                 partlySent = !changesExistingTab && sameTab,
                 original = if (mode == CreateTabMode.EditOwn) sent.snapshot.toOriginal() else it.original,
                 hasPendingFix = it.hasPendingFix || mode == CreateTabMode.SuggestFix,
+                declinedReason = null,
                 // a draft saved since has the later changes too
                 saved = it.saved?.takeIf { saved -> saved == written } ?: sent.snapshot,
             )
@@ -1429,7 +1446,7 @@ class CreateTabViewModel(
         capo = tab.capo,
     )
 
-    /** The fix the user already suggested to [tab] if it's still waiting for review, or otherwise the tab itself */
+    /** The fix the user already suggested to [tab] if it's still waiting for review or was declined, or otherwise the tab itself */
     private suspend fun prefillFix(tab: Tab) {
         val pendingFix = if (mode == CreateTabMode.EditOwn) null else try {
             tabs.fetchMyEdit(tab.tabId)
@@ -1439,8 +1456,11 @@ class CreateTabViewModel(
             AppLog.w(TAG, "Couldn't check for an earlier fix to tab ${tab.tabId}", ex)
             null
         }
+        val declined = reviews.find(tab.tabId)?.takeUnless { it.isApproved }
+        val declinedFix = declined?.takeIf { mode == CreateTabMode.SuggestFix && it.isFix && pendingFix == null }
+        val declinedReason = if (mode == CreateTabMode.EditOwn && tab.status == Tab.STATUS_REJECTED) declined?.takeUnless { it.isFix }?.reason.orEmpty() else declinedFix?.reason
         val asTheTabIs = snapshotOf(tab)
-        val asTheFixIs = pendingFix?.let {
+        val asTheFixIs = (pendingFix ?: declinedFix?.fix)?.let {
             asTheTabIs.copy(
                 content = it.content,
                 versionDescription = it.version_description,
@@ -1450,7 +1470,7 @@ class CreateTabViewModel(
                 capo = it.capo,
             )
         }
-        form.update { it.copy(original = asTheTabIs.toOriginal(), hasPendingFix = pendingFix != null) }
+        form.update { it.copy(original = asTheTabIs.toOriginal(), hasPendingFix = pendingFix != null, declinedReason = declinedReason) }
         fillIn(asTheFixIs ?: asTheTabIs)
     }
 
@@ -1558,6 +1578,8 @@ class CreateTabViewModel(
                     submissionStatus = LoadingState.NotStarted,
                     original = latest.toOriginal(),
                     hasPendingFix = false,
+                    // the user's own tab is still declined, but their declined fix was just replaced by the tab
+                    declinedReason = it.declinedReason.takeIf { mode == CreateTabMode.EditOwn },
                     savedDraftEditor = null,
                     saved = null,
                     changedTab = null,
@@ -1607,6 +1629,7 @@ class CreateTabViewModel(
             editorMode = form.editorMode,
             keepPrivate = form.keepPrivate,
             hasPendingFix = form.hasPendingFix,
+            declinedReason = form.declinedReason,
             submitted = form.submissionStatus is LoadingState.Success,
             createdTabId = form.createdTabId,
             isSavedDraft = form.isSavedDraft,
@@ -1709,6 +1732,7 @@ class CreateTabViewModel(
             createdTabId = draft.createdTabId,
             original = draft.original?.copy(content = draft.originalContent ?: baselineContent),
             hasPendingFix = draft.hasPendingFix,
+            declinedReason = draft.declinedReason,
             keepPrivate = draft.keepPrivate,
             savedDraftEditor = draft.savedDraftEditor ?: draftEditor.takeIf { draft.isSavedDraft },
             partlySent = draft.partlySent,

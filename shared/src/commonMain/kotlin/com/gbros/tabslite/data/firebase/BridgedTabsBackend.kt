@@ -17,6 +17,7 @@ import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestTypeFields
 import com.gbros.tabslite.data.sync.SharingRules
+import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.utilities.AppLog
@@ -178,9 +179,17 @@ class BridgedTabsBackend internal constructor(
         return tab.toTab()
     }
 
-    override suspend fun updateOwnTab(update: TabEditRequestType) {
+    override suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean) {
         signedInUidForSubmitting()
-        firestore.update("$TABS/${update.tab_id}", ownTabFields(update))
+        val path = "$TABS/${update.tab_id}"
+        if (resubmit) {
+            firestore.batch(
+                FirestoreWrite.Update(path, ownTabFields(update) + ("status" to Tab.STATUS_PENDING)),
+                FirestoreWrite.Delete(myReviewResponse(update.tab_id)),
+            )
+        } else {
+            firestore.update(path, ownTabFields(update))
+        }
         AppLog.v(TAG, "Updated own tab ${update.tab_id}")
     }
 
@@ -203,7 +212,7 @@ class BridgedTabsBackend internal constructor(
         )
         // the author must be a reader of a private tab; one created pending has no readers yet
         if (status == OwnTabStatus.Private) fields["readers"] = FirestoreFieldValue.ArrayUnion(listOf(uid))
-        firestore.update("$TABS/$tabId", fields)
+        firestore.batch(FirestoreWrite.Update("$TABS/$tabId", fields), FirestoreWrite.Delete(myReviewResponse(tabId)))
         AppLog.v(TAG, "Set own tab $tabId to ${status.serverName}")
     }
 
@@ -353,8 +362,8 @@ class BridgedTabsBackend internal constructor(
         return public + private
     }
 
-    /** Taken-down tabs are readable by their author only */
-    private suspend fun fetchOwnTakenDownTabs(tabIds: List<String>): List<FirestoreDocument> {
+    /** Declined and taken-down tabs are readable by their author only */
+    private suspend fun fetchOwnHiddenTabs(tabIds: List<String>): List<FirestoreDocument> {
         val uid = signedInUid()
         if (tabIds.isEmpty() || uid == null) return emptyList()
         return try {
@@ -363,7 +372,7 @@ class BridgedTabsBackend internal constructor(
                     TABS,
                     FirestoreFilter.And(
                         listOf(
-                            FirestoreFilter.EqualTo("status", Tab.STATUS_TAKEDOWN),
+                            FirestoreFilter.InArray("status", listOf(Tab.STATUS_REJECTED, Tab.STATUS_TAKEDOWN)),
                             FirestoreFilter.EqualTo("contributor.user_id", uid),
                             FirestoreFilter.InArray("id", tabIds),
                         ),
@@ -374,7 +383,7 @@ class BridgedTabsBackend internal constructor(
             ).documents
         } catch (ex: FirebaseBridgeException) {
             // offline is reported by the public query
-            AppLog.w(TAG, "Couldn't check for the user's taken-down tabs (${ex.code})", ex)
+            AppLog.w(TAG, "Couldn't check for the user's declined and taken-down tabs (${ex.code})", ex)
             emptyList()
         }
     }
@@ -384,7 +393,7 @@ class BridgedTabsBackend internal constructor(
         val uid = signedInUid()
         val documents = tabIds.distinct().chunked(if (uid == null) SIGNED_OUT_TABS_PER_QUERY else TabsBackend.MAX_TABS_PER_FETCH).flatMap { chunk ->
             val readable = if (uid == null) fetchPublicTabs(chunk) else fetchReadableTabs(chunk, uid)
-            readable + fetchOwnTakenDownTabs(chunk - readable.tabIds())
+            readable + fetchOwnHiddenTabs(chunk - readable.tabIds())
         }
         if (documents.isEmpty()) throw NotFoundException("Tabs (${tabIds.joinToString()}) not found in database")
         return FetchedDocuments.tabs(documents, "from Firestore", TAG)
@@ -479,36 +488,72 @@ class BridgedTabsBackend internal constructor(
     private fun myEditPath(tabId: String): String = "$TABS/$tabId/edits/${signedInUidForSubmitting()}"
 
     override suspend fun submitTabEdit(edit: TabEditRequestType) {
-        firestore.set(
-            myEditPath(edit.tab_id),
-            mapOf(
-                "tab_id" to edit.tab_id,
-                "content" to edit.content,
-                "version_description" to edit.version_description,
-                "difficulty" to edit.difficulty,
-                "tuning" to edit.tuning,
-                "capo" to edit.capo,
-                "summary" to edit.summary,
-                "status" to "pending",
-                "updated_at" to FirestoreFieldValue.ServerTimestamp,
-            ),
+        val fields = mapOf(
+            "tab_id" to edit.tab_id,
+            "content" to edit.content,
+            "version_description" to edit.version_description,
+            "difficulty" to edit.difficulty,
+            "tuning" to edit.tuning,
+            "capo" to edit.capo,
+            "summary" to edit.summary,
+            "status" to "pending",
+            "updated_at" to FirestoreFieldValue.ServerTimestamp,
         )
+        firestore.batch(FirestoreWrite.Set(myEditPath(edit.tab_id), fields, merge = false), FirestoreWrite.Delete(myReviewResponse(edit.tab_id)))
         AppLog.v(TAG, "Suggested an edit to tab ${edit.tab_id}")
     }
 
     override suspend fun fetchMyTabEdit(tabId: String): TabEditRequestType? {
         if (signedInUid() == null) return null
-        val fields = firestore.get(myEditPath(tabId))?.fields ?: return null
-        return TabEditRequestType(
-            tab_id = tabId,
-            content = fields.string("content"),
-            version_description = fields.string("version_description"),
-            difficulty = fields.string("difficulty"),
-            tuning = fields.string("tuning"),
-            capo = (fields["capo"] as? Number)?.toInt() ?: 0,
-            summary = fields.string("summary"),
-        )
+        return firestore.get(myEditPath(tabId))?.fields?.let { tabEdit(tabId, it) }
     }
+
+    /** The suggested fix to [tabId] stored as [fields] */
+    private fun tabEdit(tabId: String, fields: Map<String, Any?>) = TabEditRequestType(
+        tab_id = tabId,
+        content = fields.string("content"),
+        version_description = fields.string("version_description"),
+        difficulty = fields.string("difficulty"),
+        tuning = fields.string("tuning"),
+        capo = (fields["capo"] as? Number)?.toInt() ?: 0,
+        summary = fields.string("summary"),
+    )
+
+    /** The path of the moderators' answers to the user with [uid] */
+    private fun reviewResponses(uid: String): String = "reviewResponses/$uid/$TABS"
+
+    /** The path of the moderators' answer to the signed-in user about [tabId]; throws [IllegalStateException] if nobody is signed in */
+    private fun myReviewResponse(tabId: String): String = "${reviewResponses(signedInUidForSubmitting())}/$tabId"
+
+    override suspend fun fetchReviewResponses(): List<ReviewResponse> {
+        val uid = signedInUid() ?: return emptyList()
+        val query = FirestoreQuery(
+            reviewResponses(uid),
+            FirestoreFilter.InArray("decision", listOf(DECISION_APPROVE, DECISION_REJECT)),
+            limit = MAX_REVIEW_RESPONSES,
+        )
+        return firestoreCall { firestore.get(query, serverOnly = true) }.documents.map { document ->
+            val fields = document.fields
+            @Suppress("UNCHECKED_CAST")
+            val fix = fields["fix"] as? Map<String, Any?>
+            ReviewResponse(
+                tabId = document.id,
+                accountUid = uid,
+                isFix = fields["kind"] == "fix",
+                isApproved = fields["decision"] == DECISION_APPROVE,
+                reason = fields.string("reason"),
+                reviewedAt = (fields["reviewed_at"] as? Number)?.toLong() ?: 0,
+                isRead = fields["read"] == true,
+                songName = fields.string("song_name"),
+                artistName = fields.string("artist_name"),
+                fix = fix?.let { tabEdit(document.id, it) },
+            )
+        }
+    }
+
+    override suspend fun markReviewResponseRead(tabId: String) = firestore.update(myReviewResponse(tabId), mapOf("read" to true))
+
+    override suspend fun deleteReviewResponse(tabId: String) = firestore.delete(myReviewResponse(tabId))
 
     /** The path of [tabId]'s invite with [secret] */
     private fun tabInvite(tabId: String, secret: String) = "$TABS/$tabId/${SharingRules.INVITES_COLLECTION}/$secret"
@@ -737,6 +782,15 @@ class BridgedTabsBackend internal constructor(
         const val CHORD_FOLLOW_CALIBRATIONS = "chordFollowCalibrations"
         /** How chord following went in real use, which only the backend's maintainers read */
         const val CHORD_FOLLOW_SESSIONS = "chordFollowSessions"
+
+        /** The `decision` of a tab or fix moderators approved */
+        private const val DECISION_APPROVE = "approve"
+
+        /** The `decision` of one they declined */
+        private const val DECISION_REJECT = "reject"
+
+        /** The most answers fetched; there's one for each tab the user hasn't finished with, so far fewer in practice */
+        private const val MAX_REVIEW_RESPONSES = 50
 
         /** Firestore rejects 'in' queries with more than 30 comparison values */
         const val FIRESTORE_MAX_IN_VALUES = 30

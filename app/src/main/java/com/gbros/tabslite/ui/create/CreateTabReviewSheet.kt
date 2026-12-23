@@ -111,7 +111,7 @@ internal fun ReviewTabContent(
 ) {
     val isFix = state.mode == CreateTabMode.SuggestFix
     Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
-        val submits = isFix || (state.mode != CreateTabMode.EditOwn && !state.keepPrivate)
+        val submits = isFix || state.isResubmission || (state.mode != CreateTabMode.EditOwn && !state.keepPrivate)
         Text(stringResource(id = if (submits) R.string.title_review_tab else R.string.title_review_tab_to_save), style = MaterialTheme.typography.titleLarge)
         if (state.songName.isNotEmpty()) {
             Text(
@@ -190,6 +190,7 @@ internal fun ReviewTabContent(
                         stringResource(
                             id = when {
                                 isFix -> R.string.action_submit_fix
+                                state.isResubmission -> R.string.action_submit_for_review
                                 state.mode == CreateTabMode.EditOwn -> R.string.action_save_changes
                                 state.keepPrivate -> R.string.action_save_private_tab
                                 else -> R.string.action_submit_for_review

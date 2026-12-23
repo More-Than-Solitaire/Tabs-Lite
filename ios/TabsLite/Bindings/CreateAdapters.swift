@@ -167,6 +167,7 @@ extension SharedStubs.CreateTabUiState {
         problems = state.problems.map { $0.sameCase(in: SharedStubs.SubmitProblem.self) }
         isSignedIn = state.isSignedIn
         hasPendingFix = state.hasPendingFix
+        declinedReason = state.declinedReason
         hasUnsavedChanges = state.hasUnsavedChanges
         keepPrivate = state.keepPrivate
         canChangePrivacy = state.canChangePrivacy

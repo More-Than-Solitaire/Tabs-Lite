@@ -8,6 +8,7 @@ import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.RemovePersonUiState
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
@@ -86,6 +87,8 @@ data class PlaylistUiState(
     val confirmingRemoval: RemovePersonUiState? = null,
     /** The songs picked to add to another playlist */
     val selection: SongSelectionUiState = SongSelectionUiState(),
+    /** The tabs moderators answered about that the user hasn't seen the answer to, which the list marks */
+    val newResponseTabIds: Set<String> = emptySet(),
     /** A message to show the user, or null; cleared once shown */
     val userMessage: UserMessage? = null,
 ) {
@@ -107,6 +110,8 @@ class PlaylistViewModel(
     private val account: AccountRepository,
     /** Sends the feedback the user writes in the menu */
     private val feedback: FeedbackSender,
+    /** What moderators answered about the user's tabs and fixes */
+    reviews: ReviewResponseRepository,
     /** Where feedback is sent, which blocks */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
@@ -176,8 +181,8 @@ class PlaylistViewModel(
     }
 
     /** What the playlist screen shows */
-    val state: StateFlow<PlaylistUiState> = combine(playlistState, selection.state, userMessage, account.currentUser) { playlist, selection, message, user ->
-        playlist.copy(selection = selection, userMessage = message, accountEmail = user?.email)
+    val state: StateFlow<PlaylistUiState> = combine(playlistState, selection.state, userMessage, account.currentUser, reviews.unreadTabIds) { playlist, selection, message, user, newResponses ->
+        playlist.copy(newResponseTabIds = newResponses, selection = selection, userMessage = message, accountEmail = user?.email)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(isLoading = true, accountsAvailable = account.accountsAvailable, proAvailable = account.proAvailable))
 
     /** Shares the playlist with a link, or gets its link if it's already shared; the link is then in [PlaylistUiState.linkToSend] */

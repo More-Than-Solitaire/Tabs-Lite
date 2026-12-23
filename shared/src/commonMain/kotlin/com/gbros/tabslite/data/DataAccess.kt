@@ -27,6 +27,7 @@ import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.RemotePlaylists
 import com.gbros.tabslite.data.sync.SavedSyncState
 import com.gbros.tabslite.data.sync.SyncState
+import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabName
@@ -77,12 +78,12 @@ interface DataAccess {
     suspend fun existsWithContent(tabId: String): Boolean
 
     /**
-     * Leaves out pending, private, declined and taken-down tabs (which only their link opens, if anything)
+     * Leaves out pending, private, declined, deleted and taken-down tabs (which only their link opens, if anything)
      * unless they're [includeTabId], written by [viewerUid] or in a playlist. Downloaded pending tabs with no author are
      * listed too: the user may have submitted them from version 4.2.0 or older, which had no accounts.
      */
     @Query(
-        "SELECT * FROM tabs WHERE song_id = :songId AND (status NOT IN ('${Tab.STATUS_PENDING}', '${Tab.STATUS_PRIVATE}', '${Tab.STATUS_TAKEDOWN}', '${Tab.STATUS_REJECTED}') OR id = :includeTabId " +
+        "SELECT * FROM tabs WHERE song_id = :songId AND (status NOT IN ('${Tab.STATUS_PENDING}', '${Tab.STATUS_PRIVATE}', '${Tab.STATUS_TAKEDOWN}', '${Tab.STATUS_REJECTED}', '${Tab.STATUS_GONE}') OR id = :includeTabId " +
             "OR contributor_user_id = :viewerUid OR id IN (SELECT tab_id FROM playlist_entry) " +
             "OR (status = '${Tab.STATUS_PENDING}' AND contributor_user_id = '${Tab.NO_AUTHOR}' AND content != ''))"
     )
@@ -110,12 +111,12 @@ interface DataAccess {
 
     /**
      * The rest of each tab stays, as search results store it. Returns how many tabs' content was forgotten. Unpublished
-     * tabs are kept: a declined one, stored as pending until it's next opened, may have its only copy here. That includes
+     * tabs are kept: one the user deleted elsewhere, stored as pending until it's next opened, may have its only copy here. That includes
      * ones with no author, since the user may have submitted them from version 4.2.0 or older, which had no accounts.
      */
     @Query(
         "UPDATE tabs SET content = '' WHERE content != '' AND id NOT IN (SELECT tab_id FROM playlist_entry) AND id NOT IN (:keepTabIds) " +
-            "AND status NOT IN ('${Tab.STATUS_REJECTED}', '${Tab.STATUS_PENDING}', '${Tab.STATUS_PRIVATE}')"
+            "AND status NOT IN ('${Tab.STATUS_REJECTED}', '${Tab.STATUS_GONE}', '${Tab.STATUS_PENDING}', '${Tab.STATUS_PRIVATE}')"
     )
     suspend fun clearContentOfTabsNotInPlaylists(keepTabIds: List<String>): Int
 
@@ -713,6 +714,41 @@ interface DataAccess {
             changeSavedLocalSyncId(playlist.syncId, upgraded)
             taken += upgraded
         }
+    }
+
+    /** The moderators' answers to the account [uid], latest first */
+    @Query("SELECT * FROM review_response WHERE account_uid = :uid ORDER BY reviewed_at DESC, tab_id")
+    fun observeReviewResponses(uid: String): Flow<List<ReviewResponse>>
+
+    /** The moderators' answers to the account [uid] */
+    @Query("SELECT * FROM review_response WHERE account_uid = :uid")
+    suspend fun getReviewResponses(uid: String): List<ReviewResponse>
+
+    /** The moderators' answer about the tab with [tabId], or null if there's none */
+    @Query("SELECT * FROM review_response WHERE tab_id = :tabId")
+    suspend fun getReviewResponse(tabId: String): ReviewResponse?
+
+    /** Stores [responses], replacing any about the same tabs */
+    @Upsert
+    suspend fun upsertReviewResponses(responses: List<ReviewResponse>)
+
+    /** Marks the answer about the tab with [tabId] as seen, if it's stored */
+    @Query("UPDATE review_response SET is_read = 1 WHERE tab_id = :tabId")
+    suspend fun markReviewResponseRead(tabId: String)
+
+    /** Deletes the answer about the tab with [tabId], if it's stored */
+    @Query("DELETE FROM review_response WHERE tab_id = :tabId")
+    suspend fun deleteReviewResponse(tabId: String)
+
+    /** Deletes every account's answers */
+    @Query("DELETE FROM review_response")
+    suspend fun deleteReviewResponses()
+
+    /** Stores [responses] as the only answers */
+    @Transaction
+    suspend fun replaceReviewResponses(responses: List<ReviewResponse>) {
+        deleteReviewResponses()
+        upsertReviewResponses(responses)
     }
 
     /** Read them as [Settings] through [SettingsRepository] */

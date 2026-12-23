@@ -136,6 +136,16 @@ public final class FakeTuningPickerViewModel: TuningPickerViewModeling {
     }
 }
 
+/// `ui.review.ReviewResponsesViewModel` on the fake store
+@Observable
+public final class FakeReviewResponsesViewModel: ReviewResponsesViewModeling {
+    private let store: FakeStore
+    public init(store: FakeStore = .shared) { self.store = store }
+
+    public var state: ReviewResponsesUiState { ReviewResponsesUiState(responses: store.reviewResponses) }
+}
+
+/// `ui.settings.AdvancedSettingsViewModel` on the fake store
 @Observable
 public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
     private let store: FakeStore
@@ -294,6 +304,7 @@ public final class FakeViewModelFactory: ViewModelFactory {
     public func tuner() -> any TunerViewModeling { FakeTunerViewModel(store: store) }
     public func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling { FakeTuningPickerViewModel(store: store, instrument: instrument) }
     public func advancedSettings() -> any AdvancedSettingsViewModeling { FakeAdvancedSettingsViewModel(store: store) }
+    public func reviewResponses() -> any ReviewResponsesViewModeling { FakeReviewResponsesViewModel(store: store) }
     public func account() -> any AccountViewModeling { FakeAccountViewModel(store: store, billing: services.billing, googleSignIn: services.googleSignIn) }
     public func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling { FakeJoinViewModel(store: store, target: target, id: id, secret: secret) }
     public func tabSharing(tabId: String) -> any TabSharingViewModeling { FakeTabSharingViewModel(store: store, tabId: tabId) }

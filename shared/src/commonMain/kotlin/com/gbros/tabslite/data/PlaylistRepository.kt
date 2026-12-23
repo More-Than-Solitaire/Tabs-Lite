@@ -451,9 +451,12 @@ class PlaylistRepository(
         if (uid != null) removeFromTabsSharedThrough(playlistId, syncId, uid, memberUid)
     }
 
-    /** A pending tab keeps its readers for when its review is cancelled, so it counts too */
+    /**
+     * A pending tab keeps its readers for when its review is cancelled, so it counts too. A declined one doesn't, though it
+     * keeps them as well: the server only lets it change by being submitted again or made private.
+     */
     private suspend fun removeFromTabsSharedThrough(playlistId: Int, syncId: String, uid: String, memberUid: String) {
-        val inPlaylist = dataAccess.getTabsInPlaylist(playlistId).filter { it.isEditableBy(uid) }
+        val inPlaylist = dataAccess.getTabsInPlaylist(playlistId).filter { it.isEditableBy(uid) && it.status != Tab.STATUS_REJECTED }
         val sharedThrough = dataAccess.getOwnEditableTabs(uid).filter { syncId in it.sharedVia }
         val tabIds = (inPlaylist + sharedThrough).map { it.tabId }.distinct()
         // what the server has now, since people join the tabs from their own devices
@@ -463,7 +466,7 @@ class PlaylistRepository(
             } catch (ex: NotFoundException) {
                 emptyList()
             }
-        }.filter { it.isEditableBy(uid) && memberUid in it.readers }
+        }.filter { it.isEditableBy(uid) && it.status != Tab.STATUS_REJECTED && memberUid in it.readers }
         for (tab in readByMember) {
             if (SharingRules.cameThroughPlaylist(backend.fetchTabAccess(tab.tabId, memberUid), syncId)) {
                 withWriteTimeout { backend.removeTabReader(tab.tabId, memberUid) }

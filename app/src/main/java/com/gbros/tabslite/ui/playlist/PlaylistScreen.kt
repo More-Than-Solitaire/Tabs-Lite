@@ -70,7 +70,7 @@ fun NavGraphBuilder.playlistScreen(
         val playlistId = navBackStackEntry.toRoute<PlaylistRoute>().playlistId
         val context = LocalContext.current
         val app = context.appContainer
-        val viewModel = viewModel { PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback) }
+        val viewModel = viewModel { PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback, app.reviews) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         // sent from here, with the current activity, once the ViewModel made the link
         LaunchedEffect(state.linkToSend) {
@@ -225,6 +225,7 @@ fun PlaylistScreen(
 
         PlaylistSongList(
             songs = state.songs,
+            newResponseTabIds = state.newResponseTabIds,
             isLoading = state.isLoading,
             onNavigateToPlaylistEntry = { entryId ->
                 focusManager.clearFocus()  // saves an edited title or description first

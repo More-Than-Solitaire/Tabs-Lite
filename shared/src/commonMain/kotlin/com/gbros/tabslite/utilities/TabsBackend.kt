@@ -10,6 +10,7 @@ import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
+import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
 
@@ -90,10 +91,13 @@ interface TabsBackend {
      */
     suspend fun createTab(tab: TabRequestType, isPrivate: Boolean): Tab
 
-    /** [TabEditRequestType.summary] isn't used. Throws [IllegalStateException] if nobody is signed in. */
-    suspend fun updateOwnTab(update: TabEditRequestType)
+    /**
+     * [resubmit] submits a declined tab for review again with the change, which is the only way to change one.
+     * [TabEditRequestType.summary] isn't used. Throws [IllegalStateException] if nobody is signed in.
+     */
+    suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean = false)
 
-    /** @throws IllegalStateException if nobody is signed in */
+    /** Also forgets the moderators' answer about the tab. Throws [IllegalStateException] if nobody is signed in. */
     suspend fun setOwnTabStatus(tabId: String, status: OwnTabStatus)
 
     /**
@@ -129,11 +133,20 @@ interface TabsBackend {
     /** A blank [text] deletes the note. */
     suspend fun saveMyNote(tabId: String, text: String)
 
-    /** @throws IllegalStateException if nobody is signed in */
+    /** Also forgets the moderators' answer to an earlier one. Throws [IllegalStateException] if nobody is signed in. */
     suspend fun submitTabEdit(edit: TabEditRequestType)
 
     /** Null if there isn't one or nobody is signed in */
     suspend fun fetchMyTabEdit(tabId: String): TabEditRequestType?
+
+    /** What moderators answered about the signed in user's tabs and fixes that the user isn't done with; empty if nobody is signed in */
+    suspend fun fetchReviewResponses(): List<ReviewResponse>
+
+    /** @throws IllegalStateException if nobody is signed in */
+    suspend fun markReviewResponseRead(tabId: String)
+
+    /** Does nothing if there's none. Throws [IllegalStateException] if nobody is signed in. */
+    suspend fun deleteReviewResponse(tabId: String)
 
     /** @throws AccessDeniedException if the server refuses */
     suspend fun createTabInvite(tabId: String, secret: String, invite: SharingRules.Invite)

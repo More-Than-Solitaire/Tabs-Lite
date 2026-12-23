@@ -16,6 +16,7 @@ import { getSyncStatus, requestSync, subscribeSyncStatus, type SyncStatus } from
 import { navigate } from '../router';
 import { Modal } from './components/Modal';
 import { ManageWebSubscription, PlusPurchase } from './components/PlusPurchase';
+import { NewResponsesLink } from './components/ReviewResponses';
 import { useTitle } from './components/useTitle';
 import { PLAY_SUBSCRIPTIONS_URL, ROKU_SUBSCRIPTIONS_URL, SUPPORT_EMAIL } from './links';
 
@@ -133,6 +134,7 @@ function SignedIn({ account }: { account: AccountState }) {
   return (
     <>
       <h1>Account</h1>
+      <NewResponsesLink />
       <p>Signed in as {account.user?.email ?? account.user?.displayName}</p>
       <div class="card">
         <h2>Tabs Lite Pro</h2>

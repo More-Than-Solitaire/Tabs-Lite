@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.data.tab.ReviewOutcome
 import androidx.compose.foundation.layout.fillMaxHeight
 import kotlinx.coroutines.flow.merge
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -392,6 +393,7 @@ private fun TabDestination(
             playlists = app.playlists,
             account = app.account,
             settings = app.settings,
+            reviews = app.reviews,
             audioInput = if (hasMicrophone) app.newAudioInput() else null,
             feedback = app.feedback,
             documents = app.documents,
@@ -546,6 +548,9 @@ private fun TabDestination(
             onSubmitForReview = viewModel::onSubmitForReview,
             onCancelReview = viewModel::onCancelReview,
             onDeleteTab = viewModel::onDeleteTab,
+            onReviewCardShown = viewModel::onReviewCardShown,
+            onDismissReviewCard = viewModel::onDismissReviewCard,
+            onDiscardDeclinedFix = viewModel::onDiscardDeclinedFix,
             onAutoscrollModeChange = viewModel::onAutoscrollModeChange,
             onFollowPositionSet = viewModel::onFollowPositionSet,
             onFollowPositionTapped = viewModel::onFollowPositionTapped,
@@ -693,6 +698,12 @@ fun TabScreen(
     /** Starts autoscroll, which was running where [placeKeeper] starts */
     onContinueAutoscroll: () -> Unit = {},
     onDeleteTab: () -> Unit = {},
+    /** The card with the moderators' answer ([TabUiState.reviewCard]) is on the screen */
+    onReviewCardShown: () -> Unit = {},
+    /** The user closed the card saying that their tab or fix was approved */
+    onDismissReviewCard: () -> Unit = {},
+    /** The user threw away their declined fix */
+    onDiscardDeclinedFix: () -> Unit = {},
     /** Opens the share dialog of a private tab, which shares it with people rather than with its link */
     onSharePrivateTab: () -> Unit = {},
     /** Opens the sheet to join a private tab opened from an invite link, after the user closed it; null if it wasn't */
@@ -1072,6 +1083,21 @@ fun TabScreen(
             }
 
             if (tab != null && !isTv) {
+                state.reviewCard?.let { card ->
+                    ReviewResponseCard(
+                        card = card,
+                        isBusy = state.isChangingStatus,
+                        onShown = onReviewCardShown,
+                        onResubmit = {
+                            if (card.outcome == ReviewOutcome.FixDeclined) onSuggestFixClick(tab.songId, tab.tabId, null)
+                            else onEditOwnClick(tab.songId, tab.tabId, null)
+                        },
+                        onKeepPrivate = onCancelReview,
+                        onDiscardFix = onDiscardDeclinedFix,
+                        onDismiss = onDismissReviewCard,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
                 TabStatusRow(
                     status = tab.status,
                     isOwnTab = state.isOwnTab,
@@ -1388,8 +1414,8 @@ fun TabScreen(
     if (showEditChoice && tab != null) {
         EditTabChoiceDialog(
             title = stringResource(if (importUri != null) R.string.title_import_as else R.string.title_edit_tab_choice),
-            // a declined tab isn't on the server any more to be fixed
-            onSuggestFix = if (tab.status == Tab.STATUS_REJECTED) null else {
+            // a tab that isn't on the server any more can't be fixed
+            onSuggestFix = if (tab.status == Tab.STATUS_GONE) null else {
                 {
                     showEditChoice = false
                     val onWeb = state.suggestFixOnWebUrl

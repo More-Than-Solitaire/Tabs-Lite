@@ -13,6 +13,7 @@ import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.home.StorageStatus
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
 import com.gbros.tabslite.ui.playlist.SharedPlaylistViewModel
+import com.gbros.tabslite.ui.review.ReviewResponsesViewModel
 import com.gbros.tabslite.ui.search.SearchViewModel
 import com.gbros.tabslite.ui.search.SongVersionViewModel
 import com.gbros.tabslite.ui.settings.AdvancedSettingsViewModel
@@ -41,6 +42,7 @@ class IosViewModels(
         playlists = app.playlists,
         account = app.account,
         settings = app.settings,
+        reviews = app.reviews,
         ioDispatcher = Dispatchers.IO,
         // iOS doesn't watch for full storage, so the storage-full banner never shows there
         storage = StorageStatus.Available,
@@ -56,7 +58,7 @@ class IosViewModels(
 
 
     /** The ViewModel of the versions of the song [songId], showing [type] first if it has any */
-    fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, type)
+    fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, app.reviews, type)
 
     /** The tab screen's ViewModel for the tab [tabId]; [openedWithInvite] says whether it was opened from an invite link */
     fun tab(tabId: String, openedWithInvite: Boolean): TabViewModel = tabViewModel(tabId = tabId, entryId = null, openedWithInvite = openedWithInvite)
@@ -73,6 +75,7 @@ class IosViewModels(
         playlists = app.playlists,
         account = app.account,
         settings = app.settings,
+        reviews = app.reviews,
         audioInput = app.newAudioInput(),
         ioDispatcher = Dispatchers.IO,
         feedback = app.feedback,
@@ -85,7 +88,7 @@ class IosViewModels(
     )
 
     /** The playlist screen's ViewModel for the playlist [playlistId] */
-    fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback)
+    fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback, app.reviews)
 
     /** The ViewModel of the playlist shared with the share ID [shareId] */
     fun sharedPlaylist(shareId: String): SharedPlaylistViewModel = SharedPlaylistViewModel(shareId, app.playlists, app.account)
@@ -103,6 +106,7 @@ class IosViewModels(
         settings = app.settings,
         account = app.account,
         feedback = app.feedback,
+        reviews = app.reviews,
         importFile = importFile?.let { document -> { app.documents.readText(document) ?: throw IllegalStateException("Couldn't read the file to import") } },
         editOwn = editOwn,
         initialSongQuery = songQuery,
@@ -116,6 +120,9 @@ class IosViewModels(
 
     /** The advanced settings screen's ViewModel */
     fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account)
+
+    /** The ViewModel of the list of moderators' answers */
+    fun reviewResponses(): ReviewResponsesViewModel = ReviewResponsesViewModel(app.reviews)
 
     /** The account screen's ViewModel */
     fun account(): AccountViewModel = AccountViewModel(app.account)

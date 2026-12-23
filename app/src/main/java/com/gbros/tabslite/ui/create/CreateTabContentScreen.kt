@@ -168,7 +168,7 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
         val importFile: (suspend () -> String)? = route.importUri?.let { uri -> { readImportedFile(contentResolver, uri) } }
         val viewModel = viewModel {
             CreateTabViewModel(
-                route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, app.feedback,
+                route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, app.feedback, app.reviews,
                 importFile = importFile, editOwn = route.editOwn, initialSongQuery = route.songQuery,
                 // keeps the draft if the app's process is stopped while it's in the background
                 savedState = createSavedStateHandle(),
@@ -381,6 +381,12 @@ fun CreateTabContentScreen(
             }
         }
 
+        state.declinedReason?.let { reason ->
+            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                InfoCard(if (reason.isBlank()) stringResource(R.string.label_tab_not_approved) else stringResource(R.string.message_declined_reason, reason))
+            }
+        }
+
         if (state.tabChangedSinceDraft) {
             Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                 InfoCard(stringResource(id = R.string.message_tab_changed_since_draft)) {
@@ -465,7 +471,7 @@ fun CreateTabContentScreen(
                     .readableWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Text(stringResource(id = if (isEditOwn) R.string.action_review_and_save else R.string.action_review_and_submit))
+                Text(stringResource(id = if (isEditOwn && !state.isResubmission) R.string.action_review_and_save else R.string.action_review_and_submit))
             }
         }
     }

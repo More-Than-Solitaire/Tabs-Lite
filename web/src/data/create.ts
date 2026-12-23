@@ -1,8 +1,7 @@
-import { collection, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore/lite';
+import { collection, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore/lite';
 import { getAccount, loadAuth } from '../account/account';
 import { db } from '../firebase';
 import {
-  DIFFICULTIES,
   newArtistDocument,
   newSongDocument,
   newTabDocument,
@@ -14,9 +13,11 @@ import {
   type TabFixFields,
 } from '../model/newTab';
 import { str } from '../model/parse';
+import { parseFix } from '../model/reviewResponse';
 import { nextStatuses } from '../model/sharing';
 import type { SongWriter } from '../model/songPicker';
-import { PENDING, PRIVATE, toTab, type Tab } from '../model/tab';
+import { PENDING, PRIVATE, REJECTED, toTab, type Tab } from '../model/tab';
+import { forgetReviewResponse, reviewResponseDoc } from './reviewResponses';
 import { cacheTab } from './tabs';
 
 /*
@@ -112,11 +113,16 @@ export async function createTab(songId: string, fields: NewTabFields, isPrivate:
 
 /**
  * Submits the signed-in user's suggested fix to the tab with `tabId`, replacing their earlier one if
- * it's still waiting for review. A moderator applies it to the tab once it's approved.
+ * it's still waiting for review. A moderator applies it to the tab once it's approved. Forgets their
+ * answer to an earlier one.
  */
 export async function submitTabFix(tabId: string, fields: TabFixFields): Promise<void> {
   const uid = await submitterUid();
-  await setDoc(doc(db, 'tabs', tabId, 'edits', uid), { ...newTabEditDocument(tabId, fields), updated_at: serverTimestamp() });
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'tabs', tabId, 'edits', uid), { ...newTabEditDocument(tabId, fields), updated_at: serverTimestamp() });
+  batch.delete(reviewResponseDoc(uid, tabId));
+  await batch.commit();
+  forgetReviewResponse(tabId);
 }
 
 /** The signed-in user's fix to the tab with `tabId` that's waiting for review, or null if there isn't one. */
@@ -124,29 +130,31 @@ export async function fetchMyTabFix(tabId: string): Promise<TabFixFields | null>
   const uid = getAccount().user?.uid;
   if (!uid) return null;
   const snapshot = await getDoc(doc(db, 'tabs', tabId, 'edits', uid));
-  if (!snapshot.exists()) return null;
-  const d = snapshot.data();
-  const difficulty = str(d.difficulty);
-  return {
-    content: str(d.content),
-    versionDescription: str(d.version_description),
-    difficulty: DIFFICULTIES.find((d) => d === difficulty) ?? '',
-    tuning: str(d.tuning),
-    capo: typeof d.capo === 'number' ? d.capo : 0,
-    summary: str(d.summary),
-  };
+  return snapshot.exists() ? parseFix(snapshot.data()) : null;
 }
 
 /**
  * Saves the author's edit to their own private or pending tab in place (no review while it's
- * private; a pending one is reviewed as it is when moderators get to it) and returns the tab.
+ * private; a pending one is reviewed as it is when moderators get to it) and returns the tab. A
+ * declined one is submitted for review again with the edit.
  */
 export async function updateOwnTab(tab: Tab, fields: NewTabFields): Promise<Tab> {
   const uid = await submitterUid();
   if (tab.contributorUid !== uid) throw new Error('Only the author can edit this tab.');
-  await updateDoc(doc(db, 'tabs', tab.id), { ...ownTabUpdate(fields), updated_at: serverTimestamp() });
+  const change = { ...ownTabUpdate(fields), updated_at: serverTimestamp() };
+  const resubmit = tab.status === REJECTED;
+  if (resubmit) {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'tabs', tab.id), { ...change, status: PENDING });
+    batch.delete(reviewResponseDoc(uid, tab.id));
+    await batch.commit();
+    forgetReviewResponse(tab.id);
+  } else {
+    await updateDoc(doc(db, 'tabs', tab.id), change);
+  }
   const updated: Tab = {
     ...tab,
+    status: resubmit ? PENDING : tab.status,
     content: fields.content,
     versionDescription: fields.versionDescription,
     difficulty: fields.difficulty,
@@ -159,7 +167,8 @@ export async function updateOwnTab(tab: Tab, fields: NewTabFields): Promise<Tab>
 
 /**
  * Moves the author's own tab between private and pending: submitting it for review, or taking it
- * back while it's waiting. Returns the tab as it is now.
+ * back while it's waiting. A declined one can go to either, which forgets the moderators' answer. Returns
+ * the tab as it is now.
  */
 export async function setOwnTabStatus(tab: Tab, status: typeof PRIVATE | typeof PENDING): Promise<Tab> {
   const uid = await submitterUid();
@@ -172,7 +181,11 @@ export async function setOwnTabStatus(tab: Tab, status: typeof PRIVATE | typeof 
     readers = [uid, ...readers];
     change.readers = readers;
   }
-  await updateDoc(doc(db, 'tabs', tab.id), change);
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'tabs', tab.id), change);
+  batch.delete(reviewResponseDoc(uid, tab.id));
+  await batch.commit();
+  forgetReviewResponse(tab.id);
   const updated: Tab = { ...tab, status, readers };
   cacheTab(updated);
   return updated;

@@ -48,6 +48,12 @@ struct CreateTabContentScreen: View {
                     .padding(.horizontal)
                     .padding(.vertical, 6)
             }
+            if let reason = state.declinedReason {
+                Label(reason.isEmpty ? L.s("label_tab_not_approved") : L.s("message_declined_reason", reason), systemImage: "info.circle")
+                    .font(.footnote)
+                    .padding(.horizontal)
+                    .padding(.vertical, 6)
+            }
             if detailsExpanded { details }
             Picker(L.s("label_create_tab_content"), selection: paneBinding) {
                 Text(L.s("label_editor_mode_visual")).tag(Pane.visual)
@@ -110,7 +116,7 @@ struct CreateTabContentScreen: View {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button(state.mode == .editOwn ? L.s("action_review_and_save") : L.s("action_review_and_submit")) { reviewing = true }
+                Button(state.mode == .editOwn && !state.isResubmission ? L.s("action_review_and_save") : L.s("action_review_and_submit")) { reviewing = true }
             }
         }
         .sheet(isPresented: $pickingChord) {
@@ -506,7 +512,7 @@ private struct ReviewSheet: View {
     private var submits: Bool {
         switch state.mode {
         case .suggestFix: true
-        case .editOwn: false
+        case .editOwn: state.isResubmission
         case .newTab, .newVersion: !state.keepPrivate
         }
     }
@@ -514,7 +520,7 @@ private struct ReviewSheet: View {
     private var submitLabel: String {
         switch state.mode {
         case .suggestFix: L.s("action_submit_fix")
-        case .editOwn: L.s("action_save_changes")
+        case .editOwn: state.isResubmission ? L.s("action_submit_for_review") : L.s("action_save_changes")
         case .newTab, .newVersion: state.keepPrivate ? L.s("action_save_private_tab") : L.s("action_submit_for_review")
         }
     }
