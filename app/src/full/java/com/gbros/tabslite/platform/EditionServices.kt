@@ -17,7 +17,6 @@ import com.gbros.tabslite.data.cast.LanCastTransport
 import com.gbros.tabslite.data.cast.LaunchedTvs
 import com.gbros.tabslite.data.cast.NoCastReceiverTransport
 import com.gbros.tabslite.data.cast.NoCastTransport
-import com.gbros.tabslite.data.cast.PagePeerChannelFactory
 import com.gbros.tabslite.data.cast.SavedTvs
 import com.gbros.tabslite.data.cast.WebRtcCastTransport
 import com.gbros.tabslite.data.firebase.FirestoreCastSignaling
@@ -28,6 +27,7 @@ import com.google.firebase.auth.auth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import org.morethansolitaire.tinywebrtc.TinyWebRtc
 
 /**
  * What the full edition is built with: Firestore and the backend's functions, Firebase accounts, Google sign-in,
@@ -56,10 +56,11 @@ object EditionServices : FirebaseEditionServices() {
         val signaling = FirestoreCastSignaling(firestore, signedInUid = { Firebase.auth.currentUser?.uid })
         val tvs = DialTvs(DialDiscovery(context), ::dialHttpClient, scope)
         val connector = SocketLineConnector(context)
+        val webRtc = TinyWebRtc(context)
         return CompositeCastTransport(
             listOfNotNull(
                 GoogleCastTransport(context),
-                if (WebViewScriptPages.hasWebView(context)) WebRtcCastTransport(signaling, PagePeerChannelFactory(WebViewScriptPages(context)), scope) else null,
+                if (webRtc.isSupported) WebRtcCastTransport(signaling, TinyWebRtcPeerChannelFactory(webRtc), scope) else null,
                 LanCastTransport(LaunchedTvs(tvs, CastDeviceKind.DIAL, scope, searches = true), connector, scope),
                 LanCastTransport(LaunchedTvs(tvs, CastDeviceKind.ROKU, scope, searches = false), connector, scope),
                 LanCastTransport(AppleTvs(NsdBonjourSearch(context), savedTvs, scope), connector, scope),
