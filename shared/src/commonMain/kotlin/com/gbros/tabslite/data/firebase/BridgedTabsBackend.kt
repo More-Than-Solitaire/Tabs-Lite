@@ -72,7 +72,6 @@ class BridgedTabsBackend internal constructor(
         require(song.song_name.isNotBlank()) { "Song name cannot be blank" }
         require(song.artist_name.isNotBlank()) { "Artist name cannot be blank" }
         require(song.artist_id.isNotBlank()) { "Artist ID cannot be blank - ensure the artist has been created first." }
-        require(song.song_genre.isNotBlank()) { "Song genre cannot be blank" }
 
         val existing = lookUp(
             FirestoreQuery(
