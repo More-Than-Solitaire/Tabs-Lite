@@ -5,6 +5,7 @@ import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistTab
+import com.gbros.tabslite.data.playlist.lastChangedFirst
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,7 +17,7 @@ import kotlinx.coroutines.launch
 data class SongSelectionUiState(
     /** The playlist entries of the picked songs */
     val selectedEntryIds: Set<Int> = emptySet(),
-    /** The playlists the songs can be added to */
+    /** The playlists the songs can be added to, last changed first */
     val playlists: List<Playlist> = emptyList(),
     /** The playlist they'd be added to: the one chosen, or else the first of [playlists]; null if there are none */
     val targetPlaylist: Playlist? = null,
@@ -42,7 +43,7 @@ class SongSelection(
 
     /** What's picked, with the playlists it can be added to */
     val state: Flow<SongSelectionUiState> = combine(picked, playlists.observePlaylists()) { picked, all ->
-        val targets = all.filter { it.playlistId != excludedPlaylistId }
+        val targets = all.filter { it.playlistId != excludedPlaylistId }.lastChangedFirst()
         SongSelectionUiState(
             selectedEntryIds = picked.entryIds,
             playlists = targets,
@@ -60,6 +61,10 @@ class SongSelection(
 
     /** Chooses the playlist to add the songs to */
     fun chooseTarget(playlist: Playlist) = picked.update { it.copy(targetPlaylistId = playlist.playlistId) }
+
+    /** The playlist to add to of those in [shown], which may not have caught up with [chooseTarget] yet; null if there are none */
+    fun targetIn(shown: SongSelectionUiState): Playlist? =
+        shown.playlists.find { it.playlistId == picked.value.targetPlaylistId } ?: shown.targetPlaylist
 
     /** Creates a playlist and chooses it as the one to add the songs to */
     fun createTarget(title: String, description: String) {

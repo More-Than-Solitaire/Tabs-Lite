@@ -997,7 +997,6 @@ fun TabScreen(
             else Box(modifier = Modifier.focusRequester(topControlsFocus).focusGroup()) { TabTopAppBar(
                 title = titleBuilder.toString(),
                 allPlaylists = state.addToPlaylist.playlists,
-                selectedPlaylistTitle = state.addToPlaylist.selected?.title,
                 shareUrl = TabLink.link(tab?.tabId.orEmpty()),
                 onShareClick = if (state.sharesPrivateTab) onSharePrivateTab else null,
                 canShare = tab != null,
@@ -1013,7 +1012,6 @@ fun TabScreen(
                 onAddToPlaylist = onAddToPlaylist,
                 onCreatePlaylist = onCreatePlaylist,
                 onPlaylistSelectionChange = onAddPlaylistDialogPlaylistSelected,
-                selectPlaylistConfirmButtonEnabled = state.addToPlaylist.selected != null,
                 onExport = onExport,
                 onChordsPinnedToggled = { onChordsPinnedToggled(it, landscape) },
                 onEditTabClick = {
@@ -1098,13 +1096,21 @@ fun TabScreen(
                 capo = tab?.capo ?: 0,
                 key = tab?.tonalityName.orEmpty(),
                 version = tab?.version ?: 0,
+                tabId = tab?.tabId.orEmpty(),
                 songVersions = state.songVersions,
                 onNavigateToTabById = onNavigateToTabByTabId,
-                belowVersions = if (hasChords) {
-                    { modifier -> SimplifyChordsButton(state = state.chords.simplify, onClick = { openSimplifySheet() }, modifier = modifier) }
-                } else null,
                 showVersions = !isTv,
-            )
+            ) {
+                if (hasChords) {
+                    SimplifyChordsButton(state = state.chords.simplify, onClick = { openSimplifySheet() })
+                    TabTransposeControls(
+                        currentTransposition = state.transpose,
+                        onTransposeResetClick = onTransposeResetClick,
+                        onTransposeUpClick = onTransposeUpClick,
+                        onTransposeDownClick = onTransposeDownClick,
+                    )
+                }
+            }
 
             val note = state.myNote
             if (isTv) {
@@ -1119,14 +1125,6 @@ fun TabScreen(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
-
-            if (hasChords && !isTv) {
-                TabTransposeSection(
-                    currentTransposition = state.transpose,
-                    onTransposeResetClick = onTransposeResetClick,
-                    onTransposeUpClick = onTransposeUpClick,
-                    onTransposeDownClick = onTransposeDownClick
-                )            }
         }
 
         if (chordsInHeader) {
@@ -1372,11 +1370,9 @@ fun TabScreen(
     if (showTvAddToPlaylist) {
         AddToPlaylistDialog(
             playlists = state.addToPlaylist.playlists,
-            selectedPlaylistDropdownText = state.addToPlaylist.selected?.title,
-            onSelectionChange = onAddPlaylistDialogPlaylistSelected,
-            confirmButtonEnabled = state.addToPlaylist.selected != null,
-            onConfirm = {
+            onPlaylistPicked = {
                 showTvAddToPlaylist = false
+                onAddPlaylistDialogPlaylistSelected(it)
                 onAddToPlaylist()
             },
             onCreatePlaylist = onCreatePlaylist,

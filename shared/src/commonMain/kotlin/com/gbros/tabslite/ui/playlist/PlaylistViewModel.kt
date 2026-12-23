@@ -380,7 +380,7 @@ class PlaylistViewModel(
     /** Adds the picked songs to the playlist chosen for them, in this playlist's order */
     fun addSelectedSongsToPlaylist() {
         val state = state.value
-        val target = state.selection.targetPlaylist ?: return
+        val target = selection.targetIn(state.selection) ?: return
         selection.addTo(target, state.songs) { userMessage.value = it }
     }
 

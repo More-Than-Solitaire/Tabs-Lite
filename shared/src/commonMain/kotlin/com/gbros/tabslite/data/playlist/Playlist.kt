@@ -67,3 +67,6 @@ data class Playlist(
         fun isUserPlaylist(playlistId: Int): Boolean = playlistId >= FIRST_USER_PLAYLIST_ID
     }
 }
+
+/** These playlists with the last one changed (a song added, say) first, for picking one to add to */
+fun List<Playlist>.lastChangedFirst(): List<Playlist> = sortedByDescending { it.dateModified }

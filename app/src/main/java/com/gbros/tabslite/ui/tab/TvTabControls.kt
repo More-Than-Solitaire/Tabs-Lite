@@ -73,6 +73,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.ui.common.versionDetails
+import com.gbros.tabslite.ui.common.versionTitle
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.focusRing
 import kotlin.math.roundToInt
@@ -375,7 +377,13 @@ private fun Item(icon: ImageVector, text: String, onClick: () -> Unit) {
 @Composable
 private fun VersionItem(version: Tab, onClick: () -> Unit) {
     DropdownMenuItem(
-        text = { Text(stringResource(R.string.tab_version_number, version.version)) },
+        text = {
+            Column {
+                Text(versionTitle(version))
+                val details = versionDetails(version)
+                if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall)
+            }
+        },
         leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
         trailingIcon = if (version.votes > 0) {
             { Text("%.1f ★".format(version.rating)) }

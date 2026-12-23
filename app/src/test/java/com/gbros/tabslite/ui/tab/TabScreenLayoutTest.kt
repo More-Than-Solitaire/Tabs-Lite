@@ -12,8 +12,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -66,7 +68,7 @@ class TabScreenLayoutTest {
     /** A tab of 40 verses */
     private val loaded = TabUiState(
         loadingState = LoadingState.Success,
-        tab = Tab("1", songName = "Creep", artistName = "Radiohead", difficulty = "intermediate", tuning = "E A D G B E", version = 2),
+        tab = Tab("1", songName = "Creep", artistName = "Radiohead", difficulty = "intermediate", tuning = "E A D G B E", capo = 2, tonalityName = "G", version = 2),
         content = TabContent((1..40).joinToString("\n\n") { "[Verse $it]\n[tab]{ch:Am}line $it[/tab]" }).contentBlocks,
         fontSizeSp = 14f,
         chords = TabChordsUiState(pinnedInLandscape = true, pinnedInPortrait = false, pinnedVariations = List(8) { am }),
@@ -169,25 +171,57 @@ class TabScreenLayoutTest {
         open(fontScale = 2f)
         val up = compose.onNodeWithContentDescription("Transpose up", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertEquals(24.dp, up.right - up.left)
-        // one line each, with the padding around the version
-        for ((text, tallest) in listOf("Simplify" to 60.dp, "Version 2" to 90.dp)) {
-            val node = compose.onNodeWithText(text, useUnmergedTree = true)
-            val bounds = node.getUnclippedBoundsInRoot()
-            assertTrue("$text is ${bounds.bottom - bounds.top} tall", bounds.bottom - bounds.top < tallest)
+        // one line each
+        for (text in listOf("Simplify", "Version 2")) {
+            val bounds = compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue("$text is ${bounds.bottom - bounds.top} tall", bounds.bottom - bounds.top < 60.dp)
         }
-        // beside each other at the usual size, below each other now
-        val difficulty = compose.onNodeWithText("Difficulty", substring = true).getUnclippedBoundsInRoot()
-        val version = compose.onNodeWithText("Version 2", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue(version.top >= difficulty.bottom)
-        assertTrue("Version 2 has ${version.right - version.left}", version.right - version.left >= 250.dp)
+        assertTrue("up to ${up.right}", up.right <= 411.dp)
     }
 
     @Test
-    fun theDetailsStayBesideTheVersionsAtTheUsualSize() {
+    fun theHeaderLeavesMostOfTheScreenToTheMusic() {
         open()
-        val key = compose.onNodeWithText("Capo", substring = true).getUnclippedBoundsInRoot()
-        val version = compose.onNodeWithText("Version 2", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue(version.left >= key.right && version.top < key.bottom)
+        compose.onNodeWithText("Intermediate · Capo 2 · Key: G · E A D G B E").assertIsDisplayed()
+        assertTrue("music from ${musicTop()}", musicTop() < 230.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun theMusicStartsHalfwayDownInLandscape() {
+        open()
+        assertTrue("music from ${musicTop()}", musicTop() < 205.dp)
+    }
+
+    /** Where the first verse starts */
+    private fun musicTop() = compose.onNodeWithText("[Verse 1]", substring = true).getUnclippedBoundsInRoot().top
+
+    @Test
+    fun transposingDoesntMoveItsButtons() {
+        open()
+        fun up() = compose.onNodeWithContentDescription("Transpose up", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        compose.onNodeWithContentDescription("Reset transposition").assertDoesNotExist()
+        val before = up()
+
+        state = state.copy(transpose = 1)
+        compose.waitForIdle()
+
+        assertEquals(before, up())
+        compose.onNodeWithContentDescription("Reset transposition").assertIsDisplayed()
+    }
+
+    @Test
+    fun theVersionMenuMarksTheTabShownAndSaysWhatSetsVersionsApart() {
+        state = loaded.copy(songVersions = listOf(
+            Tab("9", version = 2, votes = 30, rating = 4.6, tonalityName = "Em", difficulty = "novice"),
+            Tab("1", version = 2, votes = 20, rating = 4.5, capo = 2),
+        ))
+        open()
+
+        compose.onNode(hasText("Version 2") and hasClickAction()).performClick()
+
+        compose.onNode(hasText("Em · Novice")).assertIsNotSelected()
+        compose.onNode(hasText("Capo 2", substring = true) and hasClickAction()).assertIsSelected()
     }
 
     @Test

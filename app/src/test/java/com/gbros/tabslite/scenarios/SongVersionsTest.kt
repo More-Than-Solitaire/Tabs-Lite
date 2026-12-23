@@ -126,6 +126,15 @@ class SongVersionsTest {
     }
 
     @Test
+    fun aTabsVersionsAreListedMostVotedFirst() = app.scenario {
+        val first = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 1, votes = 10)
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2, votes = 5)
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 3, votes = 20)
+
+        assertEquals(listOf(3, 1, 2), newTabScreen(first.tabId).state.shown().songVersions.map { it.version })
+    }
+
+    @Test
     fun refreshingATabAddsVersionsCreatedSinceItWasOpened() = app.scenario {
         val first = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 1)
         backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2)

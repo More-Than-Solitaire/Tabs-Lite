@@ -50,6 +50,7 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChord
 import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.playlist.lastChangedFirst
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabTuning
@@ -296,7 +297,7 @@ data class ChordDetailsUiState(
 
 /** The add to playlist dialog */
 data class AddToPlaylistUiState(
-    /** The user's own playlists (not Favorites or Popular) */
+    /** The user's own playlists (not Favorites or Popular), last changed first */
     val playlists: List<Playlist> = emptyList(),
 
     /** The one the user picked, or else the first one */
@@ -875,7 +876,8 @@ class TabViewModel(
 
     /**
      * The song's versions of the same type, so a chords tab's version picker doesn't list bass or drum tabs, and
-     * only the pending, private and taken-down tabs that are this one, the user's own or saved in a playlist
+     * only the pending, private and taken-down tabs that are this one, the user's own or saved in a playlist; most
+     * voted first
      */
     private val songVersions: Flow<List<Tab>> = combine(
         source.map { it?.tab?.let { tab -> VersionsKey(tab.songId, tab.kindKey, tab.tabId) } }.distinctUntilChanged(),
@@ -885,7 +887,8 @@ class TabViewModel(
             if (key == null) {
                 flowOf(emptyList())
             } else {
-                tabs.observeVersions(key.songId, includeTabId = key.tabId, viewerUid = uid).map { versions -> versions.filter { it.kindKey == key.kind } }
+                tabs.observeVersions(key.songId, includeTabId = key.tabId, viewerUid = uid)
+                    .map { versions -> versions.filter { it.kindKey == key.kind }.sortedByDescending { it.votes } }
             }
         }
 
@@ -1032,7 +1035,7 @@ class TabViewModel(
             ),
             chords = chordsPart.chords,
             chordDetails = chordsPart.details,
-            addToPlaylist = AddToPlaylistUiState(user.playlists, screen.selectedPlaylist ?: user.playlists.firstOrNull()),
+            addToPlaylist = user.playlists.lastChangedFirst().let { AddToPlaylistUiState(it, screen.selectedPlaylist ?: it.firstOrNull()) },
             chordSequence = follow.sequence,
             currentChord = (screen.calibration?.eventIndex ?: followState?.eventIndex)?.let { follow.sequence.events.getOrNull(it) },
             calibration = screen.calibration,
