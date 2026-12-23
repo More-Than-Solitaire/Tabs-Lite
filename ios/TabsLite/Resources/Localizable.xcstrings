@@ -924,6 +924,30 @@
         }
       }
     },
+    "action_publish": {
+      "comment": "Button that makes the user's own tab public at once, shown instead of Submit for review to moderators, whose tabs don't need review",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish"
+          }
+        }
+      }
+    },
+    "action_publish_fix": {
+      "comment": "Button that applies a moderator's fix to a tab at once, shown instead of Submit fix",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish fix"
+          }
+        }
+      }
+    },
     "action_raise_capo": {
       "comment": "Accessibility label for the button in the create-tab editor that moves the capo up one fret",
       "extractionState": "manual",
@@ -3072,6 +3096,18 @@
         }
       }
     },
+    "description_keep_private_on_publish": {
+      "comment": "Under the Keep private switch while it's on, for moderators, whose tabs don't need review",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you can see this tab. You can publish it later."
+          }
+        }
+      }
+    },
     "description_leave_shared_tab": {
       "comment": "Explains the Leave button in the share dialog of a private tab someone shared with the user",
       "extractionState": "manual",
@@ -3080,6 +3116,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "You can see this tab because someone shared it with you. If you leave, you'll need a new invite to see it again."
+          }
+        }
+      }
+    },
+    "description_publish_fix": {
+      "comment": "Explains the Suggest a fix option in the Edit this tab dialog to moderators, whose fixes don't need review",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typos, chord placement, or moving notes into the description. Replaces this tab for everyone right away."
           }
         }
       }
@@ -5209,6 +5257,18 @@
         }
       }
     },
+    "message_big_fix_publish": {
+      "comment": "Under title_big_fix, for moderators, whose fixes don't need review. A new version is a tab of its own, beside the one it started from.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It replaces the tab for everyone. As a new version, it gets its own place beside the original."
+          }
+        }
+      }
+    },
     "message_cast_app_missing": {
       "comment": "Shown on the phone when the TV or Cast device it connected to doesn't have the Tabs Lite app, which can only be installed on an Android TV or Google TV",
       "extractionState": "manual",
@@ -5521,6 +5581,42 @@
         }
       }
     },
+    "message_fix_not_published": {
+      "comment": "Body of the dialog shown after a moderator submitted a fix that couldn't be published at once",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It couldn't be published right away, so it's waiting for review."
+          }
+        }
+      }
+    },
+    "message_fix_published_description": {
+      "comment": "Body of the dialog shown after a moderator published a fix to a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone sees the tab with your fix now."
+          }
+        }
+      }
+    },
+    "message_fix_published_title": {
+      "comment": "Title of the dialog shown after a moderator published a fix to a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fix published"
+          }
+        }
+      }
+    },
     "message_fix_submitted_description": {
       "comment": "Body of the dialog shown after the user submitted a suggested fix to a tab",
       "extractionState": "manual",
@@ -5709,6 +5805,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "New song: it's added along with your tab, and shows in search once it's reviewed."
+          }
+        }
+      }
+    },
+    "message_new_song_published_with_tab": {
+      "comment": "In the review sheet when the song is new too and the user is a moderator, whose tabs don't need review",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New song: it's added along with your tab."
           }
         }
       }
@@ -6111,6 +6219,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Someone shared this private tab with you. Only they, and the people they share it with, can see it. It doesn't appear in search or in the public versions of the song.\n\nWhen they change it, you see their changes here. You can add it to your own playlists, and leave it from Share if you don't want it any more."
+          }
+        }
+      }
+    },
+    "message_publish_tab": {
+      "comment": "Body of the dialog confirming that a moderator wants to publish their tab, and under the Keep private switch while it's off",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone can find it in search within a few minutes."
           }
         }
       }
@@ -6547,6 +6667,18 @@
         }
       }
     },
+    "message_tab_not_published": {
+      "comment": "Error message shown to a moderator when their own tab couldn't be published at once",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't publish your tab, so it's waiting for review. Try again later."
+          }
+        }
+      }
+    },
     "message_tab_playlist_entry_not_found": {
       "comment": "Error message when loading the selected tab (in a playlist) from the internet returns a NOT FOUND result. This shouldn't happen, so the user is directed to report the issue to the developer.",
       "extractionState": "manual",
@@ -6555,6 +6687,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Playlist entry not found. Please report this issue to the developer."
+          }
+        }
+      }
+    },
+    "message_tab_published_title": {
+      "comment": "Title of the dialog shown after a moderator published a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab published"
           }
         }
       }
@@ -10349,6 +10493,18 @@
         }
       }
     },
+    "title_publish_tab": {
+      "comment": "Title of the dialog confirming that a moderator wants to publish their private tab, or one waiting for review",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish this tab?"
+          }
+        }
+      }
+    },
     "title_review_responses": {
       "comment": "Title of the screen listing what moderators decided about the user's tabs and suggested fixes",
       "extractionState": "manual",
@@ -10369,6 +10525,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ready to submit?"
+          }
+        }
+      }
+    },
+    "title_review_tab_to_publish": {
+      "comment": "Title of the review sheet when a moderator's tab or fix is published once they confirm",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready to publish?"
           }
         }
       }

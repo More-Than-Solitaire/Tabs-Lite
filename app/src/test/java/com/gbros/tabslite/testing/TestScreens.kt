@@ -931,6 +931,9 @@ class TestTabScreen internal constructor(
      */
     fun submitForReview() = viewModel.onSubmitForReview()
 
+    /** Tap Publish on a moderator's own tab, and confirm */
+    fun publish() = viewModel.onPublish()
+
     /** Delete the user's own private tab, here and on the server */
     fun deleteTab() = viewModel.onDeleteTab()
 

@@ -252,11 +252,25 @@ data class CreateTabUiState(
 
     /** The fix changes so much of the tab that moderators may decline it, so the review offers [CreateTabActions.makeNewVersion] */
     val isBigFix: Boolean = false,
+    /** Whether what the signed in account submits is published without review, as a moderator's */
+    val isModerator: Boolean = false,
+    /** Whether the user's own tab being changed is private (or hasn't loaded yet), so saving it publishes nothing */
+    val isOwnTabPrivate: Boolean = false,
+    /** Once submitted, whether it's public already, rather than private or waiting for review */
+    val wasPublished: Boolean = false,
+
     /** Set once [CreateTabActions.makeNewVersion] has kept the draft: the screen goes on in the new version's editor, which opens with it */
     val newVersionOf: NewVersionOf? = null,
 ) {
     /** Whether submitting sends the user's own declined tab for review again, rather than just saving the change */
     val isResubmission: Boolean get() = mode == CreateTabMode.EditOwn && declinedReason != null
+
+    /** Whether submitting publishes this at once, without review */
+    val publishes: Boolean get() = isModerator && when (mode) {
+        CreateTabMode.NewTab, CreateTabMode.NewVersion -> !keepPrivate
+        CreateTabMode.SuggestFix -> true
+        CreateTabMode.EditOwn -> !isOwnTabPrivate
+    }
 
     /** Whether nothing in [problems] stops the tab from being submitted */
     val canSubmit: Boolean get() = problems.isEmpty()
@@ -447,6 +461,10 @@ class CreateTabViewModel(
         val replacesEarlierFix: Boolean = false,
         /** [Form.declinedReason] */
         val declinedReason: String? = null,
+        /** [Form.isOwnTabPrivate] */
+        val isOwnTabPrivate: Boolean = false,
+        /** [Form.wasPublished] */
+        val wasPublished: Boolean = false,
         /** Whether the tab was submitted successfully */
         val submitted: Boolean,
         /** [Form.createdTabId] */
@@ -501,6 +519,10 @@ class CreateTabViewModel(
         val replacesEarlierFix: Boolean = false,
         /** As [CreateTabUiState.declinedReason] */
         val declinedReason: String? = null,
+        /** As [CreateTabUiState.isOwnTabPrivate] */
+        val isOwnTabPrivate: Boolean = false,
+        /** As [CreateTabUiState.wasPublished] */
+        val wasPublished: Boolean = false,
         /** As [CreateTabUiState.keepPrivate] */
         val keepPrivate: Boolean = true,
         /** As [CreateTabUiState.songLoadFailed] */
@@ -529,7 +551,7 @@ class CreateTabViewModel(
     }
 
     /** The form's fields and progress */
-    private val form = MutableStateFlow(Form(songId = selectedSongId))
+    private val form = MutableStateFlow(Form(songId = selectedSongId, isOwnTabPrivate = mode == CreateTabMode.EditOwn))
 
     /** What the song picker shows */
     private val picker = MutableStateFlow(SongPickerState())
@@ -640,7 +662,7 @@ class CreateTabViewModel(
     private val userMessage = MutableStateFlow<UserMessage?>(null)
 
     /** The signed in account's parts of [state], and the message to show */
-    private data class AccountPart(val uid: String?, val user: AccountUser?, val isPlus: Boolean, val userMessage: UserMessage?)
+    private data class AccountPart(val uid: String?, val user: AccountUser?, val isPlus: Boolean, val isModerator: Boolean, val userMessage: UserMessage?)
 
     /** What the screen shows */
     val state: StateFlow<CreateTabUiState> = combine(
@@ -648,7 +670,7 @@ class CreateTabViewModel(
         combine(preview, isBigFix, ::Pair),
         combine(editorState, picker, ::Pair),
         settings.observe { it.fontStyle to it.tabGuideCardDismissed },
-        combine(account.signedInUid, account.currentUser, account.isPlus, userMessage, ::AccountPart),
+        combine(account.signedInUid, account.currentUser, account.isPlus, account.isModerator, userMessage, ::AccountPart),
     ) { (form, markup, details, baseline), (preview, isBigFix), (editorState, picker), (fontStyle, tabGuideCardDismissed), accountPart ->
         val uid = accountPart.uid
         CreateTabUiState(
@@ -690,6 +712,9 @@ class CreateTabViewModel(
             draftSaved = form.draftSaved,
             songLoadFailed = form.songLoadFailed,
             isBigFix = isBigFix,
+            isModerator = accountPart.isModerator,
+            isOwnTabPrivate = form.isOwnTabPrivate,
+            wasPublished = form.wasPublished,
             newVersionOf = form.newVersionOf,
             accountEmail = accountPart.user?.email,
             isPlus = accountPart.isPlus,
@@ -1191,12 +1216,13 @@ class CreateTabViewModel(
             )
             val sent = sentNow(current.copy(songId = songId, newSongGenre = null))
             try {
-                val completedTab = tabs.createTab(newTab, isPrivate = current.keepPrivate) { created ->
+                val completedTab = tabs.createTab(newTab, isPrivate = current.keepPrivate, publish = account.isModerator.value) { created ->
+                    val published = created.status == Tab.STATUS_APPROVED
                     // search shows neither private nor pending tabs, so Favorites is where the user finds it again
-                    playlists.edit { addToFavorites(created.tabId, 0) }
-                    onArrived(sent, created.tabId)
+                    if (!published) playlists.edit { addToFavorites(created.tabId, 0) }
+                    onArrived(sent, published, created.tabId)
                 }
-                showArrived(sent, completedTab.tabId)
+                showArrived(sent, completedTab.status == Tab.STATUS_APPROVED, completedTab.tabId)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: WriteQueuedException) {
@@ -1235,24 +1261,24 @@ class CreateTabViewModel(
     ).also { lastSent = it }
 
     /** The server has what was [sent], maybe after the screen closed: deletes its draft, and shows that it arrived */
-    private suspend fun onArrived(sent: Sent, createdTabId: String? = null) {
+    private suspend fun onArrived(sent: Sent, published: Boolean, createdTabId: String? = null) {
         deleteSentDraft(sent)
         // on the main thread, which the saved state needs; does nothing once the screen has closed
-        viewModelScope.launch { showArrived(sent, createdTabId) }
+        viewModelScope.launch { showArrived(sent, published, createdTabId) }
     }
 
     /**
      * Shows it's done if nothing changed since it was [sent]. Otherwise the user is told to submit again, which changes
      * what arrived rather than adding another tab. Only the first call for [sent] does anything.
      */
-    private fun showArrived(sent: Sent, createdTabId: String? = null) {
+    private fun showArrived(sent: Sent, published: Boolean, createdTabId: String? = null) {
         if (sent.arrived) return
         sent.arrived = true
         val now = form.value
         val written = snapshotOf(now, markup.value, details.value)
         if (now.keepPrivate == sent.keepPrivate && written == sent.snapshot) {
             unansweredTab = null
-            form.update { it.copy(createdTabId = createdTabId, submissionStatus = LoadingState.Success) }
+            form.update { it.copy(createdTabId = createdTabId, wasPublished = published, submissionStatus = LoadingState.Success) }
             return
         }
         // a later submission says how it went itself
@@ -1398,8 +1424,9 @@ class CreateTabViewModel(
             }
             val sent = sentNow(current)
             try {
-                if (editOwn) tabs.updateOwnTab(changes) { onArrived(sent) } else tabs.submitEdit(changes, uid) { onArrived(sent) }
-                showArrived(sent)
+                val publish = account.isModerator.value
+                val published = if (editOwn) tabs.updateOwnTab(changes, publish) { onArrived(sent, it) } else tabs.submitEdit(changes, uid, publish) { onArrived(sent, it) }
+                showArrived(sent, published)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: WriteQueuedException) {
@@ -1489,7 +1516,7 @@ class CreateTabViewModel(
                 capo = it.capo,
             )
         }
-        form.update { it.copy(original = asTheTabIs.toOriginal(), hasPendingFix = pendingFix != null, declinedReason = declinedReason) }
+        form.update { it.copy(original = asTheTabIs.toOriginal(), hasPendingFix = pendingFix != null, declinedReason = declinedReason, isOwnTabPrivate = tab.isPrivate) }
         fillIn(asTheFixIs ?: asTheTabIs)
     }
 
@@ -1670,6 +1697,8 @@ class CreateTabViewModel(
             hasPendingFix = form.hasPendingFix,
             replacesEarlierFix = form.replacesEarlierFix,
             declinedReason = form.declinedReason,
+            isOwnTabPrivate = form.isOwnTabPrivate,
+            wasPublished = form.wasPublished,
             submitted = form.submissionStatus is LoadingState.Success,
             createdTabId = form.createdTabId,
             isSavedDraft = form.isSavedDraft,
@@ -1833,6 +1862,8 @@ class CreateTabViewModel(
             hasPendingFix = draft.hasPendingFix,
             replacesEarlierFix = draft.replacesEarlierFix,
             declinedReason = draft.declinedReason,
+            isOwnTabPrivate = draft.isOwnTabPrivate,
+            wasPublished = draft.wasPublished,
             keepPrivate = draft.keepPrivate,
             savedDraftEditor = draft.savedDraftEditor ?: draftEditor.takeIf { draft.isSavedDraft },
             partlySent = draft.partlySent,

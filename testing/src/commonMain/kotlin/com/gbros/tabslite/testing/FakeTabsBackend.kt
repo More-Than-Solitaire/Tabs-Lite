@@ -96,6 +96,9 @@ class FakeTabsBackend : TabsBackend {
     @Volatile
     var signedInUid: String? = null
 
+    /** The accounts whose submissions are published without review, as the backend checks ([FakeAccountServer.makeModerator] tells the app) */
+    val moderators = mutableSetOf<String>()
+
     /**
      * Tab IDs in Popular order. Defaults to every tab, most votes first.
      */
@@ -482,6 +485,26 @@ class FakeTabsBackend : TabsBackend {
         )
         if (resubmit) responses.remove(submitter() to tab.tabId)
         Unit
+    }
+
+    override suspend fun publishSubmission(tabId: String, isFix: Boolean): Boolean = respond {
+        // like publishAs in the backend's moderatorReviews.ts
+        val uid = submitter()
+        if (uid !in moderators) deny()
+        val tab = tabs[tabId] ?: throw NotFoundException("Fake server: tab $tabId not found")
+        if (isFix) {
+            val fix = edits[uid to tabId] ?: throw NotFoundException("Fake server: no fix to $tabId")
+            if (tab.status == Tab.STATUS_PENDING) return@respond false
+            tabs[tabId] = tab.copy(content = fix.content, versionDescription = fix.version_description, difficulty = fix.difficulty, tuning = fix.tuning, capo = fix.capo)
+            edits.remove(uid to tabId)
+        } else {
+            if (!tab.isWrittenBy(uid)) deny()
+            if (tab.status != Tab.STATUS_APPROVED) {
+                if (tab.status != Tab.STATUS_PENDING) throw IllegalStateException("Fake server: tab $tabId is ${tab.status}, not pending")
+                tabs[tabId] = tab.copy(status = Tab.STATUS_APPROVED, readers = emptyList())
+            }
+        }
+        true
     }
 
     override suspend fun setOwnTabStatus(tabId: String, status: OwnTabStatus): Unit = respond {

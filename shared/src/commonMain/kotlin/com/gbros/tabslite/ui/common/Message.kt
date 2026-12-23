@@ -65,6 +65,7 @@ enum class Message(val key: String) {
     TabReloadedResetAll("message_tab_reloaded_reset_all"),
     TabSaveFailed("message_tab_save_failed"),
     TabSentWithoutChanges("message_tab_sent_without_changes"),
+    TabNotPublished("message_tab_not_published"),
     TabDeleteFailed("message_tab_delete_failed"),
     TabStatusChangeFailed("message_tab_status_change_failed"),
     TabUnavailableForLegalReasons("message_tab_unavailable_for_legal_reasons"),

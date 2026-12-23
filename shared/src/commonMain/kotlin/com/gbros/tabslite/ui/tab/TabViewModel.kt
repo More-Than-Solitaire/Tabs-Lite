@@ -427,6 +427,8 @@ data class TabUiState(
 
     /** Their own private, pending or declined tab, which they change in place rather than suggesting a fix */
     val canEditOwn: Boolean = false,
+    /** Whether what the signed-in user submits is published without review, as a moderator's */
+    val isModerator: Boolean = false,
     /** Whether this edition has accounts; the getters below say what to show without them */
     val accountsAvailable: Boolean = true,
     /** Whether the user's own tab is being submitted for review, taken back to private or deleted */
@@ -1032,12 +1034,20 @@ class TabViewModel(
         val signedInUid: String?,
         /** The signed-in account's email address, or null */
         val email: String?,
+        /** Whether the signed-in account is a moderator */
+        val isModerator: Boolean,
         /** The user's own playlists (not Favorites or Popular) */
         val playlists: List<Playlist>,
     )
 
     /** What the screen shows that isn't about this tab */
-    private val userPart: Flow<UserPart> = combine(settings.settings, account.isPlus, account.signedInUid, playlists.observePlaylists(), account.currentUser) { settings, isPlus, uid, allPlaylists, user ->
+    private val userPart: Flow<UserPart> = combine(
+        settings.settings,
+        account.isPlus,
+        combine(account.signedInUid, account.isModerator, ::Pair),
+        playlists.observePlaylists(),
+        account.currentUser,
+    ) { settings, isPlus, (uid, isModerator), allPlaylists, user ->
         UserPart(
             fontStyle = settings.fontStyle,
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
@@ -1045,6 +1055,7 @@ class TabViewModel(
             pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             signedInUid = uid,
             email = user?.email,
+            isModerator = isModerator,
             playlists = allPlaylists,
         )
     }.distinctUntilChanged()
@@ -1126,6 +1137,7 @@ class TabViewModel(
             accountsAvailable = account.accountsAvailable,
             isOwnTab = tab?.isWrittenBy(user.signedInUid) == true,
             canEditOwn = tab?.isEditableBy(user.signedInUid) == true,
+            isModerator = user.isModerator,
             isChangingStatus = screen.changingStatus,
             isTabDeleted = screen.deleted,
             fontSizeSp = screen.fontSizeSp,
@@ -2248,10 +2260,22 @@ class TabViewModel(
     }
 
     /** Submits the user's own private or declined tab for review */
-    fun onSubmitForReview() = changeOwnTabStatus(OwnTabStatus.Pending)
+    fun onSubmitForReview() = changeOwnTab("set to pending") { tabs.setOwnTabStatus(it, OwnTabStatus.Pending) }
 
     /** Takes the user's own tab back to private while it's waiting for review, or after it was declined */
-    fun onCancelReview() = changeOwnTabStatus(OwnTabStatus.Private)
+    fun onCancelReview() = changeOwnTab("set to private") { tab ->
+        // a private tab can't be in a playlist shared with a link, where anyone could see it
+        if (playlists.isInLinkSharedPlaylist(tab.tabId)) {
+            screen.update { it.copy(userMessage = UserMessage(Message.PrivateTabInSharedPlaylist, isError = true)) }
+        } else {
+            tabs.setOwnTabStatus(tab, OwnTabStatus.Private)
+        }
+    }
+
+    /** Publishes the moderator's own private or pending tab without review; if that fails, it waits for one */
+    fun onPublish() = changeOwnTab("publish") { tab ->
+        if (!tabs.publishOwnTab(tab)) screen.update { it.copy(userMessage = UserMessage(Message.TabNotPublished, isError = true)) }
+    }
 
     /** Deletes the user's own private tab; [TabUiState.isTabDeleted] is set once it's gone, so the screen closes */
     fun onDeleteTab() {
@@ -2279,8 +2303,8 @@ class TabViewModel(
         }
     }
 
-    /** Sets the user's own private, pending or declined tab to [status]; ignored for other tabs or while a change is running */
-    private fun changeOwnTabStatus(status: OwnTabStatus) {
+    /** Runs [change] on the user's own private, pending or declined tab; ignored for other tabs or while one is running. [what] is for the log. */
+    private fun changeOwnTab(what: String, change: suspend (Tab) -> Unit) {
         val tab = source.value?.tab ?: return
         if (!tab.isEditableBy(account.signedInUid.value) || screen.value.changingStatus) {
             AppLog.w(TAG, "Status change of tab ${tab.tabId} ignored: not the user's own unpublished tab, or already changing")
@@ -2289,19 +2313,14 @@ class TabViewModel(
         screen.update { it.copy(changingStatus = true) }
         viewModelScope.launch(ioDispatcher) {
             try {
-                // a private tab can't be in a playlist shared with a link, where anyone could see it
-                if (status == OwnTabStatus.Private && playlists.isInLinkSharedPlaylist(tab.tabId)) {
-                    screen.update { it.copy(userMessage = UserMessage(Message.PrivateTabInSharedPlaylist, isError = true)) }
-                } else {
-                    tabs.setOwnTabStatus(tab, status)
-                }
+                change(tab)
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: WriteQueuedException) {
-                AppLog.i(TAG, "The server hasn't answered yet about setting tab ${tab.tabId} to ${status.serverName}", ex)
+                AppLog.i(TAG, "The server hasn't answered yet about a change to own tab ${tab.tabId} ($what)", ex)
                 showQueued()
             } catch (ex: Exception) {
-                ErrorReports.unexpected(TAG, "Couldn't set tab ${tab.tabId} to ${status.serverName}", ex, "tab.set_status", ErrorReports.tags("tab_id" to tab.tabId))
+                ErrorReports.unexpected(TAG, "Couldn't change own tab ${tab.tabId} ($what)", ex, "tab.set_status", ErrorReports.tags("tab_id" to tab.tabId))
                 screen.update { it.copy(userMessage = UserMessage(Message.TabStatusChangeFailed, isError = true)) }
             } finally {
                 screen.update { it.copy(changingStatus = false) }

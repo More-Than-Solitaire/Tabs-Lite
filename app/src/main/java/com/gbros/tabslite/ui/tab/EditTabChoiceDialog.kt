@@ -34,6 +34,8 @@ fun EditTabChoiceDialog(
     onDismiss: () -> Unit,
     /** Change the user's own private or pending tab in place, or null if this isn't one */
     onEditOwn: (() -> Unit)? = null,
+    /** Whether a fix is published without review, as a moderator's */
+    publishes: Boolean = false,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -51,7 +53,7 @@ fun EditTabChoiceDialog(
                     EditTabChoice(
                         icon = Icons.Default.Edit,
                         title = stringResource(id = R.string.action_suggest_fix),
-                        description = stringResource(id = R.string.description_suggest_fix),
+                        description = stringResource(id = if (publishes) R.string.description_publish_fix else R.string.description_suggest_fix),
                         onClick = onSuggestFix,
                     )
                 }

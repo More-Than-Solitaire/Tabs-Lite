@@ -53,6 +53,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.TabAccessLost -> R.string.message_tab_access_lost
     Message.TabCreationFailed -> R.string.message_tab_creation_failed
     Message.TabCreationFailedMissingArguments -> R.string.message_tab_creation_failed_missing_arguments
+    Message.TabNotPublished -> R.string.message_tab_not_published
     Message.TabDeleteFailed -> R.string.message_tab_delete_failed
     Message.TabLoadFromPlaylistUnexpectedError -> R.string.message_tab_load_from_playlist_unexpected_error
     Message.TabLoadNoInternet -> R.string.message_tab_load_no_internet

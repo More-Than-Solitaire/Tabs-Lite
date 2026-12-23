@@ -10,7 +10,7 @@ export async function publishSubmission(kind: 'tab' | 'fix', tabId: string): Pro
   try {
     const { published } = await callFunction<{ published: boolean }>('publishSubmission', { kind, tabId });
     // a fix to a tab that's waiting for review itself waits with it
-    countMetric('tab.publish', { kind, outcome: published ? 'success' : 'waiting' });
+    countMetric('tab.publish', { kind, outcome: published ? 'success' : 'pending' });
     return published;
   } catch (e) {
     reportError(e, 'tab.publish', { tab_id: tabId });
