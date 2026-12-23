@@ -145,7 +145,7 @@ fun TabGuideCard(onOpenGuide: () -> Unit, onDismiss: () -> Unit, modifier: Modif
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.weight(1f).padding(start = 16.dp),
             ) {
-                Text(stringResource(R.string.tab_guide_card), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp, bottom = 12.dp))
+                Text(stringResource(R.string.tab_guide_card), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
                 TextButton(onClick = onOpenGuide, contentPadding = PaddingValues(end = 12.dp)) {
                     Text(stringResource(R.string.tab_guide_card_action))
                 }
