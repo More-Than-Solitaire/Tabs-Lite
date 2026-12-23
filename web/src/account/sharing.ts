@@ -52,6 +52,7 @@ import {
 import { getLibrary } from '../store/library';
 import { findSavedTabs } from '../store/offline';
 import { getAccount, loadAuth, subscribeAccount, useAccount, type AccountState } from './account';
+import { onProFeatureUsed } from './sponsorship';
 
 /**
  * Sharing, like the app's PlaylistSharing and TabRepository:
@@ -300,6 +301,7 @@ export async function sharePlaylist(id: string): Promise<string> {
     }
     await playlistDocumentFor(playlist, uid, VISIBILITY_LINK);
     await refreshShares();
+    void onProFeatureUsed();
     return shareLink(id);
   } catch (e) {
     if (e instanceof ShareError) throw e;
@@ -328,6 +330,7 @@ async function createInvite(target: DocumentReference, uid: string): Promise<{ s
   const secret = newSecret();
   const invite = newInvite(uid, Date.now());
   await setDoc(doc(target, 'invites', secret), { by: invite.by, expiresAt: Timestamp.fromMillis(invite.expiresAt) });
+  void onProFeatureUsed();
   return { secret, expiresAt: invite.expiresAt };
 }
 

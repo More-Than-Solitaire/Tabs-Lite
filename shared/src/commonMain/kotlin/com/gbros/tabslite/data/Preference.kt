@@ -122,6 +122,15 @@ data class Preference(
         /** Stores [Settings.chordFollowTapTipShown] */
         const val CHORD_FOLLOW_TAP_TIP_SHOWN: String = "CHORD_FOLLOW_TAP_TIP_SHOWN"
 
+        /** Comma-separated IDs of the [Sponsorship]s the notice about who sponsors Pro has shown */
+        const val SPONSORS_SHOWN: String = "SPONSORS_SHOWN"
+
+        /** The name typed for sponsoring Pro, until the purchase has been linked; empty or missing if there's none */
+        const val SPONSOR_NAME: String = "SPONSOR_NAME"
+
+        /** The purchase token of the last sponsorship linked, so one that renews isn't linked on every start */
+        const val SPONSOR_PURCHASE_LINKED: String = "SPONSOR_PURCHASE_LINKED"
+
         /** Stores [Settings.savedAppleTvs] as JSON */
         const val SAVED_APPLE_TVS: String = "SAVED_APPLE_TVS"
 
@@ -133,7 +142,7 @@ data class Preference(
 
         /**
          * Preferences that are only true of one device, so they're forgotten when a backup is restored onto another
-         * (its client ID, the address of a sign-in under way, what it last reported and cleared, and its microphone's calibration).
+         * (its client ID, the address of a sign-in under way, a sponsorship bought on it, what it last reported and cleared, and its microphone's calibration).
          */
         val DEVICE_SPECIFIC: List<String> = listOf(
             DEVICE_ID,
@@ -141,6 +150,8 @@ data class Preference(
             LAST_ACTIVE_REPORT_DAY,
             LAST_TAB_CACHE_CLEAR,
             CHORD_FOLLOW_CALIBRATION,
+            SPONSOR_NAME,
+            SPONSOR_PURCHASE_LINKED,
         )
     }
 }

@@ -24,7 +24,10 @@ import com.gbros.tabslite.ui.create.CreateTabUiState
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.create.TextSelection
 import com.gbros.tabslite.ui.account.AccountUiState
+import com.gbros.tabslite.data.SponsorPlan
 import com.gbros.tabslite.ui.account.AccountViewModel
+import com.gbros.tabslite.ui.account.SponsorUiState
+import com.gbros.tabslite.ui.account.SponsorViewModel
 import com.gbros.tabslite.ui.common.InviteLinksChoice
 import com.gbros.tabslite.ui.common.JoinUiState
 import com.gbros.tabslite.ui.common.JoinViewModel
@@ -467,6 +470,30 @@ class TestAccountScreen internal constructor(
      * Tap Delete account and confirm
      */
     fun deleteAccount() = viewModel.deleteAccount()
+}
+
+/** The screen for sponsoring Pro for everyone */
+class TestSponsorScreen internal constructor(
+    /** The screen's ViewModel */
+    private val viewModel: SponsorViewModel,
+) : OpenScreen() {
+
+    /** What the screen shows */
+    val state: StateFlow<SponsorUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    /** Type the name to show */
+    fun typeName(name: String) = viewModel.onNameChange(name)
+
+    /** Pick a way to pay */
+    fun choosePlan(plan: SponsorPlan) = viewModel.onPlanSelected(plan)
+
+    /** Tap the button that buys it, and finish the store's purchase sheet */
+    fun buy() = viewModel.buy(TestUiHost)
+
+    /** Tap Try again, after the purchase couldn't be linked */
+    fun retryLink() = viewModel.retryLink()
 }
 
 /**

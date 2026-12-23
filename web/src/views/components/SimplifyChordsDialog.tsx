@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { onProFeatureUsed } from '../../account/sponsorship';
 import {
   applyCustomization,
   LEVEL_DESCRIPTIONS,
@@ -46,7 +47,9 @@ export function SimplifyChordsDialog({
   // without Pro, the chips show what the slider's level keeps, which is what applies
   const profile = isPlus ? applyCustomization(customization, profileForLevel(level)) : profileForLevel(level);
   const customize = (change: (c: ChordCustomization) => ChordCustomization) => {
-    if (isPlus) onChange({ chordCustomization: change(customization) });
+    if (!isPlus) return;
+    onChange({ chordCustomization: change(customization) });
+    void onProFeatureUsed();
   };
 
   return (

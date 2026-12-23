@@ -121,7 +121,7 @@ jobs:
         if: ${{ matrix.name == 'build' && steps.changes.outputs.code == 'true' }}
         run: scripts/check-foss-deps.sh
 
-      # one was most of the app's size (43 MB) until casting used the web view's (PagePeerChannel in :shared)
+      # one was most of the app's size (43 MB) until casting used the web view's (tiny-webrtc)
       - name: Check no app has a WebRTC library
         if: ${{ matrix.name == 'build' && steps.changes.outputs.code == 'true' }}
         run: |

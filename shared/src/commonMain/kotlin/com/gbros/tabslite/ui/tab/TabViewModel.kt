@@ -2231,11 +2231,13 @@ class TabViewModel(
     fun onInstrumentSelected(instrument: Instrument) {
         screen.update { it.copy(instrumentChosenHere = instrument) }
         viewModelScope.launch { settings.setInstrument(instrument) }
+        if (instrument.isPlus) account.onProFeatureUsed()
     }
 
     /** Shows chords for [tuning]'s instrument in [tuning], here and (as the new setting) in other tabs */
     fun onTuningSelected(tuning: ChordTuning) {
         screen.update { it.copy(instrumentChosenHere = tuning.instrument) }
+        if (tuning.isPlus) account.onProFeatureUsed()
         viewModelScope.launch {
             settings.setInstrument(tuning.instrument)
             settings.setChordTuning(tuning)
@@ -2346,6 +2348,7 @@ class TabViewModel(
     /** Changes what the slider's level keeps, moving the slider to the level the changes amount to; Pro only */
     private fun customize(change: (ChordCustomization) -> ChordCustomization) {
         if (!account.isPlus.value) return
+        account.onProFeatureUsed()
         viewModelScope.launch {
             takeOverPhoneSimplify()
             val current = settings.current()

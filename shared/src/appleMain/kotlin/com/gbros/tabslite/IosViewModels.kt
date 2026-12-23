@@ -7,6 +7,7 @@ import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.cast.CastBarViewModel
 import com.gbros.tabslite.ui.cast.CastPickerViewModel
 import com.gbros.tabslite.ui.common.JoinViewModel
+import com.gbros.tabslite.ui.common.SponsorNoticeViewModel
 import com.gbros.tabslite.ui.common.TabSharingViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.home.HomeViewModel
@@ -118,7 +119,7 @@ class IosViewModels(
     fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account)
 
     /** The account screen's ViewModel */
-    fun account(): AccountViewModel = AccountViewModel(app.account)
+    fun account(): AccountViewModel = AccountViewModel(app.account, app.sponsorships)
 
     /** Joining the private tab [id] with the invite [secret] from its link */
     fun joinTab(id: String, secret: String): JoinViewModel = JoinViewModel(SharingRules.Target.Tab, id, secret, app.tabs, app.playlists, app.account)
@@ -128,6 +129,9 @@ class IosViewModels(
 
     /** The sharing sheet of the private tab [tabId] */
     fun tabSharing(tabId: String): TabSharingViewModel = TabSharingViewModel(tabId, app.tabs, app.playlists, app.account)
+
+    /** The dialog that says who sponsors Pro */
+    fun sponsorNotice(): SponsorNoticeViewModel = SponsorNoticeViewModel(app.sponsorships)
 
     /** The cast bar's ViewModel */
     fun castBar(): CastBarViewModel = CastBarViewModel(app.cast)

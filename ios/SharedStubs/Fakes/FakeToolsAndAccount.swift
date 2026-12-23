@@ -297,8 +297,26 @@ public final class FakeViewModelFactory: ViewModelFactory {
     public func account() -> any AccountViewModeling { FakeAccountViewModel(store: store, billing: services.billing, googleSignIn: services.googleSignIn) }
     public func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling { FakeJoinViewModel(store: store, target: target, id: id, secret: secret) }
     public func tabSharing(tabId: String) -> any TabSharingViewModeling { FakeTabSharingViewModel(store: store, tabId: tabId) }
+    public func sponsorNotice() -> any SponsorNoticeViewModeling { FakeSponsorNoticeViewModel() }
     public func castBar() -> any CastBarViewModeling { FakeCastBarViewModel(store: store) }
     public func castPicker() -> any CastPickerViewModeling { FakeCastPickerViewModel(store: store) }
+}
+
+/// The dialog that says who sponsors Pro, which nobody does in the fakes unless a test gives it a `notice`
+@Observable
+public final class FakeSponsorNoticeViewModel: SponsorNoticeViewModeling {
+    public private(set) var state = SponsorNoticeUiState()
+    /// Whether the user has thanked them
+    public private(set) var thanked = false
+
+    public init(notice: SponsorNotice? = nil) { state.notice = notice }
+
+    public func onThank() {
+        thanked = true
+        state.notice = nil
+    }
+
+    public func onDismiss() { state.notice = nil }
 }
 
 /// The casting bar, while the fakes pretend to be connected to a TV (`-casting`, with `-tvTab` for what it shows)
