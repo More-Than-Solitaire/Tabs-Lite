@@ -2607,7 +2607,11 @@ fieldset.card legend {
   padding-top: 0.5rem;
 }
 
-.document-editor > .hint,
+.document-editor > .hint {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
 /* Measures a character of the font it's inside of */
 .ch-probe {
   position: absolute;
