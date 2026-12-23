@@ -20,11 +20,11 @@ export const SIMPLIFY_START_LEVEL = 1;
 /** Pixels per dp the app's autoscroll delays were tuned on: a delay is per 1/2.75 dp on every screen */
 const AUTOSCROLL_REFERENCE_PX_PER_DP = 2.75;
 /** Delay between autoscrolls of one reference pixel at the top of the slider, in ms */
-const MIN_AUTOSCROLL_DELAY_MS = 1;
+const MIN_AUTOSCROLL_DELAY_MS = 1.8;
 /** That delay with the slider in the middle (the default speed), in ms */
-const MIDDLE_AUTOSCROLL_DELAY_MS = 15;
+const MIDDLE_AUTOSCROLL_DELAY_MS = 17.2;
 /** That delay just above the bottom of the slider, in ms */
-const MAX_AUTOSCROLL_DELAY_MS = 74;
+const MAX_AUTOSCROLL_DELAY_MS = 78.5;
 /** Chosen so the middle of the slider gives `MIDDLE_AUTOSCROLL_DELAY_MS` */
 const AUTOSCROLL_CURVE_EXPONENT = Math.log2((MAX_AUTOSCROLL_DELAY_MS - MIN_AUTOSCROLL_DELAY_MS) / (MIDDLE_AUTOSCROLL_DELAY_MS - MIN_AUTOSCROLL_DELAY_MS));
 

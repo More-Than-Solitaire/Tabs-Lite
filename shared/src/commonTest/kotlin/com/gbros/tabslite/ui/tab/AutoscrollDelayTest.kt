@@ -10,8 +10,8 @@ import kotlin.test.Test
 class AutoscrollDelayTest {
     @Test
     fun theSliderGoesFromSlowestToFastest() {
-        assertEquals(74f, autoscrollDelayMs(0.0001f)!!, 0.05f)
-        assertEquals(1f, autoscrollDelayMs(1f)!!, 0.001f)
+        assertEquals(78.5f, autoscrollDelayMs(0.0001f)!!, 0.05f)
+        assertEquals(1.8f, autoscrollDelayMs(1f)!!, 0.001f)
     }
 
     @Test
@@ -22,7 +22,7 @@ class AutoscrollDelayTest {
 
     @Test
     fun theMiddleOfTheSliderIsTheDefaultSpeed() {
-        assertEquals(15f, autoscrollDelayMs(0.5f)!!, 0.001f)
+        assertEquals(17.2f, autoscrollDelayMs(0.5f)!!, 0.001f)
     }
 
     @Test
@@ -33,13 +33,13 @@ class AutoscrollDelayTest {
 
     @Test
     fun onlyTheTopOfTheSliderIsTheFastestSpeed() {
-        assertTrue(autoscrollDelayMs(0.99f)!! > 1f)
+        assertTrue(autoscrollDelayMs(0.99f)!! > 1.8f)
         assertTrue(autoscrollDelayMs(0.9f)!! > autoscrollDelayMs(0.95f)!!)
     }
 
     @Test
     fun positionsOutsideTheSliderAreHeldToItsEnds() {
         assertNull(autoscrollDelayMs(-0.5f))
-        assertEquals(1f, autoscrollDelayMs(1.5f)!!, 0.001f)
+        assertEquals(1.8f, autoscrollDelayMs(1.5f)!!, 0.001f)
     }
 }
