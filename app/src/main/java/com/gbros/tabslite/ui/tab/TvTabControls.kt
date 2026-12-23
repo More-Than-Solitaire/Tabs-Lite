@@ -73,6 +73,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.ui.common.versionDetails
+import com.gbros.tabslite.ui.common.versionTitle
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.focusRing
 import kotlin.math.roundToInt
@@ -324,7 +326,7 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
         val otherVersions = state.songVersions.filter { it.tabId != state.tab?.tabId }
         if (otherVersions.isNotEmpty()) {
             Section(stringResource(R.string.tab_tv_versions))
-            for (version in otherVersions) VersionItem(version, onClick = { actions.onVersion(version.tabId) })
+            for (version in otherVersions) VersionItem(version, state.versionMarks[version.tabId], onClick = { actions.onVersion(version.tabId) })
         }
     }
 }
@@ -373,9 +375,18 @@ private fun Item(icon: ImageVector, text: String, onClick: () -> Unit) {
 
 /** A row that opens another version of the song, with its rating */
 @Composable
-private fun VersionItem(version: Tab, onClick: () -> Unit) {
+private fun VersionItem(version: Tab, marks: VersionMarks?, onClick: () -> Unit) {
     DropdownMenuItem(
-        text = { Text(stringResource(R.string.tab_version_number, version.version)) },
+        text = {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(versionTitle(version))
+                    VersionMarkIcons(marks)
+                }
+                val details = versionDetails(version)
+                if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall)
+            }
+        },
         leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
         trailingIcon = if (version.votes > 0) {
             { Text("%.1f ★".format(version.rating)) }

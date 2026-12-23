@@ -355,7 +355,7 @@ class HomeViewModel(
     /** Favorites first, if songs are picked from both lists */
     fun addSelectedSongsToPlaylist() {
         val state = state.value
-        val target = state.selection.targetPlaylist ?: return
+        val target = selection.targetIn(state.selection) ?: return
         selection.addTo(target, state.favorites.songs + state.popular.songs) { message ->
             progress.update { it.copy(userMessage = message) }
         }

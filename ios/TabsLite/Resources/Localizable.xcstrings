@@ -272,7 +272,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in with a free Tabs Lite account to subscribe, or to use a Pro subscription you already have."
+            "value": "Sign in with a free account to rate tabs, keep notes on them, and submit your own. You can subscribe to Tabs Lite Pro after signing in."
           }
         }
       }
@@ -285,6 +285,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Signed in as %1$@"
+          }
+        }
+      }
+    },
+    "account_title": {
+      "comment": "Title of the screen to sign in or out, and to get Tabs Lite Pro",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
           }
         }
       }
@@ -465,18 +477,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Create invite link"
-          }
-        }
-      }
-    },
-    "action_create_tab": {
-      "comment": "The text of the action button of create-tab page to submit the created tab",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save tab"
           }
         }
       }
@@ -4792,6 +4792,42 @@
         }
       }
     },
+    "label_version_favorite": {
+      "comment": "Accessibility description of the heart icon beside a version of a song that's in the user's Favorites",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Favorites"
+          }
+        }
+      }
+    },
+    "label_version_in_playlist": {
+      "comment": "Accessibility description of the playlist icon beside a version of a song that's in one of the user's playlists",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In a playlist"
+          }
+        }
+      }
+    },
+    "label_version_own": {
+      "comment": "Accessibility description of the pencil icon beside a version of a song that the user wrote",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You wrote this"
+          }
+        }
+      }
+    },
     "list_detail_hide_list": {
       "extractionState": "manual",
       "localizations": {
@@ -4821,6 +4857,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show the list"
+          }
+        }
+      }
+    },
+    "menu_action_account": {
+      "comment": "Row in the main menu that opens the account screen, to sign in and get Tabs Lite Pro. Pro is short for Tabs Lite Pro, the paid subscription.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account & Pro"
           }
         }
       }
@@ -8829,6 +8877,18 @@
         }
       }
     },
+    "tab_simplified": {
+      "comment": "The Simplify button on the tab screen while chords are being simplified. Keep it short.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simplified"
+          }
+        }
+      }
+    },
     "tab_simplify": {
       "comment": "Button under a tab's version picker that opens the simplify chords options, shown while chords aren't simplified",
       "extractionState": "manual",
@@ -9421,6 +9481,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ready to submit?"
+          }
+        }
+      }
+    },
+    "title_review_tab_to_save": {
+      "comment": "Title of the sheet shown before saving a private tab, or changes to the user's own tab, which nobody reviews; it lists the tab's details and anything still missing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready to save?"
           }
         }
       }

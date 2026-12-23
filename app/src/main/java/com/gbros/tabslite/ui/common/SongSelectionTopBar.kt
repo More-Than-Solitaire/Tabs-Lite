@@ -83,12 +83,10 @@ fun SongSelectionTopBar(
 fun SongSelectionAddDialog(selection: SongSelectionUiState, actions: SongSelectionActions, onDismiss: () -> Unit) {
     AddToPlaylistDialog(
         playlists = selection.playlists,
-        selectedPlaylistDropdownText = selection.targetPlaylist?.title,
-        onSelectionChange = actions.onChooseTarget,
-        confirmButtonEnabled = selection.targetPlaylist != null,
         onCreatePlaylist = actions.onCreateTarget,
-        onConfirm = {
+        onPlaylistPicked = {
             onDismiss()
+            actions.onChooseTarget(it)
             actions.onAddToPlaylist()
         },
         onDismiss = onDismiss,
