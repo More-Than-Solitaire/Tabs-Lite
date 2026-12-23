@@ -213,7 +213,7 @@ private fun SongRow(title: String, subtitle: String, picked: Boolean, onClick: (
     }
 }
 
-/** Describing a song that isn't on Tabs Lite yet: its name, artist and (optionally) genre */
+/** Describing a song that isn't on Tabs Lite yet: its name, artist and genre */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NewSongForm(
@@ -256,15 +256,14 @@ private fun NewSongForm(
                 value = genre.label(),
                 onValueChange = {},
                 readOnly = true,
-                label = { Text(stringResource(id = R.string.label_song_genre_optional)) },
+                label = { Text(stringResource(id = R.string.label_song_genre)) },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = genreExpanded) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, true)
             )
             ExposedDropdownMenu(expanded = genreExpanded, onDismissRequest = { genreExpanded = false }) {
-                // "not set" first, then the genres in order
-                (listOf(SongGenre.Other) + SongGenre.entries.filter { it != SongGenre.Other }).forEach { item ->
+                SongGenre.entries.filter { it != SongGenre.Other }.forEach { item ->
                     DropdownMenuItem(
                         text = { Text(item.label()) },
                         onClick = {
