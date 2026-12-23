@@ -73,7 +73,7 @@ android {
         }
     }
 
-    // Firebase, Sentry and WebRTC code of the two flavors built with them
+    // Firebase, Sentry and cast connection code of the two flavors built with them
     sourceSets {
         listOf("full", "amazon").forEach { flavor ->
             getByName(flavor) {
@@ -159,7 +159,6 @@ dependencies {
         firebaseImplementation(libs.firebase.functions)
         firebaseImplementation(libs.firebase.config)
         firebaseImplementation(libs.firebase.storage)
-        firebaseImplementation(libs.stream.webrtc.android)
         firebaseImplementation(libs.androidx.lifecycle.process)
         firebaseImplementation(platform(libs.sentry.bom))
         firebaseImplementation(libs.sentry.android)

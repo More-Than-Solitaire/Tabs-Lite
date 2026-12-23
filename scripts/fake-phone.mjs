@@ -1,4 +1,4 @@
-// Stands in for a phone casting to the Apple TV app, to check the app's end: it opens a tab the TV can't download, sends
+// Stands in for a phone casting to the Apple TV or Fire TV app, to check the app's end: it opens a tab the TV can't download, sends
 // it the tab, scrolls and plays it, and stops, and fails if the TV doesn't say it did each.
 //   node scripts/fake-phone.mjs <host> <port> [--shown "<command to run while the tab is shown, with $NAME for what's shown>"]
 import { execSync } from 'node:child_process';

@@ -33,15 +33,6 @@ class FakePeerChannel(private val number: Int, private val openOnAnswer: Boolean
 
     override suspend fun createOffer(): String = "offer-$number"
 
-    /** The offer SDP answered, or null */
-    var answeredOffer: String? = null
-        private set
-
-    override suspend fun answer(sdp: String): String {
-        answeredOffer = sdp
-        return "answer-$number"
-    }
-
     override suspend fun acceptAnswer(sdp: String) {
         answer = sdp
         if (openOnAnswer) _state.value = PeerChannelState.OPEN

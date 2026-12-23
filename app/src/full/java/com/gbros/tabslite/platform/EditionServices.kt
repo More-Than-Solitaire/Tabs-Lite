@@ -16,6 +16,7 @@ import com.gbros.tabslite.data.cast.LanCastTransport
 import com.gbros.tabslite.data.cast.LaunchedTvs
 import com.gbros.tabslite.data.cast.NoCastReceiverTransport
 import com.gbros.tabslite.data.cast.NoCastTransport
+import com.gbros.tabslite.data.cast.PagePeerChannelFactory
 import com.gbros.tabslite.data.cast.SavedTvs
 import com.gbros.tabslite.data.cast.WebRtcCastTransport
 import com.gbros.tabslite.data.firebase.FirestoreCastSignaling
@@ -52,9 +53,9 @@ object EditionServices : FirebaseEditionServices() {
         val tvs = DialTvs(DialDiscovery(context), ::dialHttpClient, scope)
         val connector = SocketLineConnector(context)
         return CompositeCastTransport(
-            listOf(
+            listOfNotNull(
                 GoogleCastTransport(context),
-                WebRtcCastTransport(signaling, WebRtcPeerChannelFactory(context), scope),
+                if (WebViewScriptPages.hasWebView(context)) WebRtcCastTransport(signaling, PagePeerChannelFactory(WebViewScriptPages(context)), scope) else null,
                 LanCastTransport(LaunchedTvs(tvs, CastDeviceKind.DIAL, scope, searches = true), connector, scope),
                 LanCastTransport(LaunchedTvs(tvs, CastDeviceKind.ROKU, scope, searches = false), connector, scope),
                 LanCastTransport(AppleTvs(NsdBonjourSearch(context), savedTvs, scope), connector, scope),

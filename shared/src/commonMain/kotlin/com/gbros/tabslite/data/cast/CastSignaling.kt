@@ -7,7 +7,7 @@ import kotlinx.serialization.json.Json
 class CastCodeNotFoundException(message: String) : Exception(message)
 
 /**
- * Hands a WebRTC offer to the TV page showing a code, and returns its answer. The TV page (`web/src/data/castPeer.ts`)
+ * Hands a WebRTC offer to the TV page showing a code, and returns its answer. The TV page (`web/src/data/castPairing.ts`)
  * and the backend's rules for `castPairings` follow the same document, so change all three together.
  */
 interface CastSignaling {
