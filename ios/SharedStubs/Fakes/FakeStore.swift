@@ -65,6 +65,20 @@ public final class FakeStore {
     public var hasPro: Bool { isPlus && proAvailable }
     public var signedInEmail: String? = "you@example.com"
     public var sharedSyncIds: Set<String> = ["sync-campfire"]
+    /// What moderators answered about the user's tabs and fixes; none by default (`-responses` adds some)
+    public var reviewResponses: [ReviewResponse] = []
+    /// Moderators decline the user's own tab and approve a fix the user suggested to another
+    public func answerSubmissions() {
+        guard var own = tabs[SampleData.myPrivateTabId], let fixed = tabs["sample-amazing-grace"] else { return }
+        own.status = "rejected"
+        tabs[own.tabId] = own
+        reviewResponses = [
+            ReviewResponse(tabId: own.tabId, outcome: .tabDeclined, reason: "Please move the notes at the top into the description and submit again.", songName: own.songName, artistName: own.artistName),
+            ReviewResponse(tabId: fixed.tabId, outcome: .fixApproved, songName: fixed.songName, artistName: fixed.artistName),
+        ]
+    }
+    /// The answers the user hasn't seen
+    public var newResponses: [ReviewResponse] { isSignedIn ? reviewResponses.filter { !$0.isRead } : [] }
     public var ratings: [String: Int] = [:]
     public var notes: [String: String] = ["sample-amazing-grace": "Slow down on the last line."]
     public var customTunings: [Tuning] = [

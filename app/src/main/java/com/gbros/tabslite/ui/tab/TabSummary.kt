@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.material.icons.filled.Info
 import android.icu.text.CompactDecimalFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -166,10 +167,16 @@ private fun VersionOption(version: Tab, marks: VersionMarks?, current: Boolean) 
             }
         }
         // versions only some people can see, or that aren't approved yet
-        if (version.isPrivate || version.status == Tab.STATUS_PENDING) {
+        val statusIcon = when (version.status) {
+            Tab.STATUS_PRIVATE -> Icons.Default.Lock to R.string.label_private_tab
+            Tab.STATUS_PENDING -> Icons.Default.HourglassTop to R.string.label_tab_under_review
+            Tab.STATUS_REJECTED -> Icons.Default.Info to R.string.label_tab_not_approved
+            else -> null
+        }
+        if (statusIcon != null) {
             Icon(
-                imageVector = if (version.isPrivate) Icons.Default.Lock else Icons.Default.HourglassTop,
-                contentDescription = stringResource(if (version.isPrivate) R.string.label_private_tab else R.string.label_tab_under_review),
+                imageVector = statusIcon.first,
+                contentDescription = stringResource(statusIcon.second),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(start = 6.dp).size(18.dp),
             )

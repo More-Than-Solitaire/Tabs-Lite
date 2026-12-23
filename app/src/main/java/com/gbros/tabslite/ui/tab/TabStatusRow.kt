@@ -33,8 +33,8 @@ import com.gbros.tabslite.ui.common.TabStatusChip
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
- * A badge for a private tab (with [sharedWithCount], people besides the author) or an [isOwnTab] under review or declined, with the
- * author's action moving it on (a spinner while [isChangingStatus]); nothing for any other tab.
+ * A badge for a private tab (with [sharedWithCount], people besides the author), or an [isOwnTab] under review or gone from the server,
+ * with the author's action moving it on (a spinner while [isChangingStatus]); nothing for any other tab. [ReviewResponseCard] says it's declined.
  */
 @Composable
 fun TabStatusRow(
@@ -47,7 +47,7 @@ fun TabStatusRow(
     onDelete: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    if (isOwnTab && status == Tab.STATUS_REJECTED) return NotApprovedRow(modifier)
+    if (isOwnTab && status == Tab.STATUS_GONE) return GoneRow(modifier)
     val isPrivate = status == Tab.STATUS_PRIVATE
     // anyone can see a pending tab, so only its author is told it's waiting for review
     if (!isPrivate && !(isOwnTab && status == Tab.STATUS_PENDING)) return
@@ -60,7 +60,7 @@ fun TabStatusRow(
         horizontalArrangement = Arrangement.Center,
         modifier = modifier.fillMaxWidth()
     ) {
-        TabStatusChip(isPrivate = isPrivate, onClick = { showInfo = true })
+        TabStatusChip(status, onClick = { showInfo = true })
         if (isPrivate && sharedWithCount > 0) {
             AssistChip(
                 onClick = {},
@@ -162,22 +162,22 @@ fun TabStatusRow(
     }
 }
 
-/** A Not approved badge that explains, when tapped, that only this device still has the user's tab */
+/** A badge that explains, when tapped, that only this device still has the user's tab */
 @Composable
-private fun NotApprovedRow(modifier: Modifier = Modifier) {
+private fun GoneRow(modifier: Modifier = Modifier) {
     var showInfo by rememberSaveable { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.Center, modifier = modifier.fillMaxWidth()) {
         AssistChip(
             onClick = { showInfo = true },
-            label = { Text(stringResource(R.string.label_tab_not_approved)) },
+            label = { Text(stringResource(R.string.label_tab_gone)) },
             leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
         )
     }
     if (showInfo) {
         AlertDialog(
             onDismissRequest = { showInfo = false },
-            title = { Text(stringResource(R.string.label_tab_not_approved)) },
-            text = { Text(stringResource(R.string.message_tab_not_approved_info)) },
+            title = { Text(stringResource(R.string.label_tab_gone)) },
+            text = { Text(stringResource(R.string.message_tab_gone_info)) },
             confirmButton = { TextButton(onClick = { showInfo = false }) { Text(stringResource(android.R.string.ok)) } },
         )
     }
@@ -201,11 +201,11 @@ private fun TabStatusRowPendingPreview() {
     }
 }
 
-/** Preview of the user's own tab once moderators declined it. */
+/** Preview of the user's own tab that's only on this device. */
 @Preview(showBackground = true)
 @Composable
 private fun TabStatusRowNotApprovedPreview() {
     AppTheme {
-        TabStatusRow(status = Tab.STATUS_REJECTED, isOwnTab = true, isChangingStatus = false, onSubmitForReview = {}, onCancelReview = {})
+        TabStatusRow(status = Tab.STATUS_GONE, isOwnTab = true, isChangingStatus = false, onSubmitForReview = {}, onCancelReview = {})
     }
 }

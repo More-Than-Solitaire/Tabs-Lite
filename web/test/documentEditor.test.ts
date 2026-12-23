@@ -11,6 +11,7 @@ import {
   sectionTextChanged,
   staffCellTapped,
   staffCursorIn,
+  textCopied,
   TWO_DIGIT_WINDOW_MS,
 } from '../src/model/documentEditor';
 import { contentToMarkup, textOf } from '../src/model/editorContent';
@@ -91,6 +92,15 @@ describe('document editor', () => {
     expect(state.content.sections.map((s) => s.kind)).toEqual(['text', 'staff', 'text']);
     expect(state.staffAsText).toBe(true);
     expect(state.focusRequest).toBe(1);
+  });
+});
+
+describe('the clipboard', () => {
+  it('replaces the selected text with what was copied, chords included', () => {
+    let state = documentEditorState('[tab]{ch:C}one[/tab]\n[tab]{ch:G}two[/tab]');
+    state = sectionTextChanged(textCopied(state, 0, 0, 3), 0, 'one\ntwo', 4, 7);
+    state = sectionTextChanged(state, 0, 'one\none', 7, 7);
+    expect(contentToMarkup(state.content)).toBe('[tab]{ch:C}one[/tab]\n[tab]{ch:C}one[/tab]');
   });
 });
 

@@ -21,6 +21,9 @@ struct LaunchArguments {
     /// `-pro`: start with a Tabs Lite Pro account instead of a free one
     var pro: Bool { has("-pro") }
 
+    /// `-responses`: moderators have answered about some of the fakes' tabs, one of them the user's own
+    var responses: Bool { has("-responses") }
+
     /// `-casting`: the fakes are connected to a TV, so a tab opens with the remote's bar under it (with `-pro`)
     var casting: Bool { has("-casting") }
 

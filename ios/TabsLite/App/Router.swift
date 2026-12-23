@@ -29,11 +29,13 @@ enum Route: Hashable {
     case createTabContent(songId: String, tabId: String?, editTabId: String?, importUri: URL?, editOwn: Bool = false)
     /// `AccountRoute`
     case account
-    /// `AccountRoute(returnWhenSignedIn = true)`: the account screen, opened to sign in for something on the screen under
+    /// `AccountRoute(closeOnSignIn = true)`: the account screen, opened to sign in for something on the screen under
     /// it, which it goes back to afterwards
     case signIn
     /// `AdvancedSettingsRoute`
     case advancedSettings
+    /// `ReviewResponsesRoute`
+    case reviewResponses
     /// `TuningPickerRoute(instrument)`
     case tuningPicker(instrument: TunerInstrument?)
 }
@@ -113,7 +115,7 @@ final class Router {
         switch route {
         case .tab, .playlistEntry: return true
         case .playlist, .sharedPlaylist, .search, .artistSongs, .songVersion, .createTab, .createTabContent, .account, .signIn,
-             .advancedSettings, .tuningPicker:
+             .advancedSettings, .reviewResponses, .tuningPicker:
             return false
         }
     }
@@ -147,7 +149,7 @@ final class Router {
     func push(_ route: Route) {
         if showingSettings {
             switch route {
-            case .account, .signIn, .advancedSettings:
+            case .account, .signIn, .advancedSettings, .reviewResponses:
                 settingsPath.append(route)
                 return
             default:
@@ -208,7 +210,7 @@ final class Router {
         switch current.last {
         case .search, .artistSongs, .songVersion: break
         case nil, .tab, .playlistEntry, .playlist, .sharedPlaylist, .createTab, .createTabContent, .account, .signIn,
-             .advancedSettings, .tuningPicker:
+             .advancedSettings, .reviewResponses, .tuningPicker:
             selectedTab = .search
             popToRoot()
         }
@@ -221,7 +223,7 @@ final class Router {
         guard let route = Router.route(for: url) else { return }
         switch route {
         case .account, .signIn: openAccount()
-        case .advancedSettings:
+        case .advancedSettings, .reviewResponses:
             settingsPath = [route]
             showingSettings = true
         case .search:
@@ -280,6 +282,7 @@ final class Router {
         case ("createsong", _): return .createTab(importUri: nil, songQuery: arg)
         case ("account", _): return .account
         case ("settings", "advanced"): return .advancedSettings
+        case ("settings", "responses"): return .reviewResponses
         case ("tunings", _): return .tuningPicker(instrument: arg.flatMap(TunerInstrument.init(rawValue:)))
         default: return nil
         }

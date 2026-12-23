@@ -283,6 +283,22 @@ struct TabScreen: View {
                     onSignIn: { router.push(.signIn) },
                     onEditNote: { showingNote = true }
                 )
+                if let card = state.reviewCard {
+                    ReviewResponseCard(
+                        card: card,
+                        isBusy: state.isChangingStatus,
+                        viewModel: viewModel,
+                        onResubmit: {
+                            router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil, editOwn: card.outcome == .tabDeclined))
+                        },
+                        showsOwnFix: state.ownFix == .declined
+                    )
+                } else if state.isOwnTab, let status = tab.reviewStatus {
+                    status.font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                }
+                if state.ownFix == .pending {
+                    Label(L.s("message_own_fix_pending"), systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
+                }
                 if state.sharesPrivateTab && tab.isSharedWithOthers {
                     // how many people a private tab is shared with, besides its author (TabStatusRow.kt)
                     Button { showingShare = true } label: {
@@ -461,7 +477,7 @@ struct TabScreen: View {
             }
             Menu {
                 if state.canEditOwn {
-                    // the user's own private or pending tab is changed in place (`navigateToEditOwnTab`)
+                    // the user's own private, pending or declined tab is changed in place (`navigateToEditOwnTab`)
                     Button {
                         router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil, editOwn: true))
                     } label: {

@@ -1,5 +1,7 @@
 package com.gbros.tabslite
 
+import com.gbros.tabslite.ui.review.reviewResponsesScreen
+import com.gbros.tabslite.ui.review.navigateToReviewResponses
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -209,6 +211,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToAccount = navigateToAccount,
             onNavigateToTuner = navController::navigateToTuner,
             onNavigateToAdvancedSettings = navController::navigateToAdvancedSettings,
+            onNavigateToReviewResponses = navController::navigateToReviewResponses,
             tabPane = tabPane,
         )
 
@@ -290,7 +293,16 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
 
         // the account screen, and creating, importing and editing tabs (submitting them needs an account)
         if (accounts) {
-            accountScreen(onNavigateBack = navController::popBackStack, onNavigateToSponsor = navController::navigateToSponsor)
+            reviewResponsesScreen(
+                onNavigateToTab = { navController.navigateToTab(it, TabSource.REVIEW_RESPONSE) },
+                onNavigateBack = navController::popBackStack,
+            )
+            accountScreen(
+                onNavigateBack = navController::popBackStack,
+                // not if the user went back just as it signed in, which would close the screen under it too
+                onSignedIn = { if (navController.currentDestination?.hasRoute<AccountRoute>() == true) navController.popBackStack() },
+                onNavigateToSponsor = navController::navigateToSponsor,
+            )
             sponsorScreen(onNavigateBack = navController::popBackStack)
             tvApprovalScreen(
                 onNavigateBack = navController::popBackStack,

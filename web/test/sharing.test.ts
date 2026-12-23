@@ -170,9 +170,14 @@ describe('private tabs', () => {
     expect(nextStatuses('takedown')).toEqual([]);
   });
 
-  it('lets the author edit their tab while private or pending', () => {
+  it('submits a declined tab again, or makes it private', () => {
+    expect(nextStatuses('rejected')).toEqual(['pending', 'private']);
+  });
+
+  it('lets the author edit their tab unless it is approved', () => {
     expect(canEditDirectly(tab({}), 'owner')).toBe(true);
     expect(canEditDirectly(tab({ status: 'pending' }), 'owner')).toBe(true);
+    expect(canEditDirectly(tab({ status: 'rejected' }), 'owner')).toBe(true);
     expect(canEditDirectly(tab({ status: 'approved' }), 'owner')).toBe(false);
     expect(canEditDirectly(tab({}), 'reader')).toBe(false);
     expect(canEditDirectly(tab({}), null)).toBe(false);

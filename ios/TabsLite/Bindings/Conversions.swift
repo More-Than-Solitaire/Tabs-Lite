@@ -291,6 +291,26 @@ extension SharedStubs.HomeUiState {
         selection = SharedStubs.SongSelectionUiState(state.selection)
         storageFull = state.storageFull
         proAvailable = state.proAvailable
+        newResponses = state.newResponses.map(SharedStubs.ReviewResponse.init)
+    }
+}
+
+extension SharedStubs.ReviewResponse {
+    init(_ response: Shared.ReviewResponse) {
+        self.init(
+            tabId: response.tabId,
+            outcome: response.outcome.sameCase(in: SharedStubs.ReviewOutcome.self),
+            reason: response.reason,
+            isRead: response.isRead,
+            songName: response.songName,
+            artistName: response.artistName
+        )
+    }
+}
+
+extension SharedStubs.ReviewResponsesUiState {
+    init(_ state: Shared.ReviewResponsesUiState) {
+        self.init(responses: state.responses.map(SharedStubs.ReviewResponse.init), isLoading: state.isLoading)
     }
 }
 
@@ -321,6 +341,7 @@ extension SharedStubs.SongVersionUiState {
             versions: state.versions.map(SharedStubs.Tab.init),
             loadingState: SharedStubs.LoadingState(state.loadingState)
         )
+        newResponseTabIds = state.newResponseTabIds
     }
 }
 
@@ -414,6 +435,12 @@ extension SharedStubs.TabUiState {
         noteState = state.noteState.sameCase(in: SharedStubs.NoteState.self)
         canEditNote = state.canEditNote
         canEditOwn = state.canEditOwn
+        isOwnTab = state.isOwnTab
+        isChangingStatus = state.isChangingStatus
+        ownFix = state.ownFix.map { $0.sameCase(in: SharedStubs.OwnFixStatus.self) }
+        reviewCard = state.reviewCard.map {
+            SharedStubs.ReviewCardUiState(outcome: $0.outcome.sameCase(in: SharedStubs.ReviewOutcome.self), reason: $0.reason)
+        }
         fontSizeSp = Double(state.fontSizeSp)
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
         pageTurnerMode = state.pageTurnerMode.sameCase(in: SharedStubs.PageTurnerMode.self)
@@ -487,6 +514,7 @@ extension SharedStubs.PlaylistUiState {
         title = state.title
         description = state.description_
         songs = state.songs.map(SharedStubs.PlaylistTab.init)
+        newResponseTabIds = state.newResponseTabIds
         isPlus = state.isPlus
         shareLink = state.shareLink
         isUpdatingShare = state.isUpdatingShare

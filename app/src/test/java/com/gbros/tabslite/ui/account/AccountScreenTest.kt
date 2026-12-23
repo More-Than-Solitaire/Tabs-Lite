@@ -34,7 +34,7 @@ class AccountScreenTest {
         compose.onNodeWithText("Email me a sign-in link").assertIsDisplayed()
         val free = compose.onNodeWithText("Accounts are free").getUnclippedBoundsInRoot()
         val signIn = compose.onNodeWithText("Sign in with Google").getUnclippedBoundsInRoot()
-        val pro = compose.onNodeWithText("Tabs Lite Pro (optional)").getUnclippedBoundsInRoot()
+        val pro = compose.onNodeWithText("Tabs Lite Pro").getUnclippedBoundsInRoot()
         assertTrue(free.bottom <= signIn.top)
         assertTrue(signIn.bottom <= pro.top)
     }
@@ -82,7 +82,7 @@ class AccountScreenTest {
     fun signingInGoesBackOnceItsDone() {
         var state by mutableStateOf(AccountUiState())
         var returns = 0
-        compose.setContent { ReturnWhenSignedIn(state, onReturn = { returns++ }) }
+        compose.setContent { CloseWhenSignedIn(state, onSignedIn = { returns++ }) }
 
         compose.runOnIdle { assertEquals("signed out", 0, returns) }
         state = AccountUiState(isSignedIn = true, isBusy = true)
@@ -96,7 +96,7 @@ class AccountScreenTest {
     @Test
     fun anEmailedLinkGoesBackWithoutASecondMessage() {
         var returns = 0
-        compose.setContent { ReturnWhenSignedIn(AccountUiState(isSignedIn = true), onReturn = { returns++ }) }
+        compose.setContent { CloseWhenSignedIn(AccountUiState(isSignedIn = true), onSignedIn = { returns++ }) }
 
         compose.runOnIdle { assertEquals(1, returns) }
         assertNull(ShadowToast.getLatestToast())

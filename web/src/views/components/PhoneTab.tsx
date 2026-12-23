@@ -2,7 +2,7 @@ import type { ComponentChildren, RefObject } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { returnAfterSignIn } from '../../account/account';
 import { artistUrl } from '../../data/songs';
-import { PRIVATE, type Tab } from '../../model/tab';
+import { PRIVATE, REJECTED, type Tab } from '../../model/tab';
 import type { PhoneLayout } from '../../model/tabLayout';
 import { songUrl } from '../routes';
 import type { PlaylistPlace, TabActionsState, TabNoteState } from '../TabPage';
@@ -88,7 +88,7 @@ export function PhoneTab({
   facts: TabFacts;
   /** The rating in a few characters, or null for a tab that isn't rated */
   ratingText: string | null;
-  /** Whether it's private or waiting for review */
+  /** Whether it's private or waiting for review, and what moderators answered */
   status: ComponentChildren;
   /** Switches to the song's other versions, or null without Pro */
   versionPicker: ComponentChildren;
@@ -303,7 +303,7 @@ export function PhoneTab({
                   <ActionRow icon="check" disabled={actions.statusBusy} onClick={closeAnd(actions.changeStatus)}>
                     Submit for review
                   </ActionRow>
-                ) : (
+                ) : tab.status === REJECTED ? null : (
                   <ActionRow icon="close" disabled={actions.statusBusy} detail="Makes it private again" onClick={closeAnd(actions.changeStatus)}>
                     Take back from review
                   </ActionRow>

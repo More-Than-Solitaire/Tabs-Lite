@@ -97,8 +97,8 @@ import kotlinx.serialization.Serializable
 /** The Tabs Lite Pro account screen */
 @Serializable
 data class AccountRoute(
-    /** Whether it was opened only to sign in, so it goes back to where the user was once they have */
-    val returnWhenSignedIn: Boolean = false,
+    /** Whether the screen closes once the user has signed in, going back to what they needed an account for */
+    val closeOnSignIn: Boolean = false,
 )
 
 /** Opens the account screen */
@@ -106,23 +106,22 @@ fun NavController.navigateToAccount() {
     navigate(AccountRoute())
 }
 
-/** Opens the account screen to sign in for something on this screen, which it comes back to afterwards */
+/** Opens the account screen to sign in, which then closes by itself */
 fun NavController.navigateToSignIn() {
-    navigate(AccountRoute(returnWhenSignedIn = true))
+    navigate(AccountRoute(closeOnSignIn = true))
 }
 
-/** Registers the account screen */
-fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onNavigateToSponsor: () -> Unit) {
-    composable<AccountRoute> { backStackEntry ->
+/** Registers the account screen; [onSignedIn] closes one opened with [navigateToSignIn] */
+fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onSignedIn: () -> Unit, onNavigateToSponsor: () -> Unit) {
+    composable<AccountRoute> { navBackStackEntry ->
+        val closeOnSignIn = navBackStackEntry.toRoute<AccountRoute>().closeOnSignIn
         val context = LocalContext.current
         val app = context.appContainer
         val account = app.account
         val viewModel = viewModel { AccountViewModel(account, app.sponsorships) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         // a TV stays on the account, as it always has
-        if (backStackEntry.toRoute<AccountRoute>().returnWhenSignedIn && !LocalIsTv.current) {
-            ReturnWhenSignedIn(state, onReturn = onNavigateBack)
-        }
+        if (closeOnSignIn && !LocalIsTv.current) CloseWhenSignedIn(state, onSignedIn)
         AccountScreen(
             state = state,
             // typing on a TV is slow, so it shows a code to approve on a phone instead
@@ -149,16 +148,16 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onNavigateToSponso
     }
 }
 
-/** Calls [onReturn] once someone is signed in, with a message saying so unless the emailed link they used shows its own */
+/** Calls [onSignedIn] once someone is signed in, with a message saying so unless the emailed link they used shows its own */
 @Composable
-internal fun ReturnWhenSignedIn(state: AccountUiState, onReturn: () -> Unit) {
+internal fun CloseWhenSignedIn(state: AccountUiState, onSignedIn: () -> Unit) {
     val context = LocalContext.current
     // not while it's still busy: leaving the screen would cancel the end of signing in
     val isDone = state.isSignedIn && !state.isBusy
     LaunchedEffect(isDone) {
         if (!isDone) return@LaunchedEffect
         if (state.signedInHere) Toast.makeText(context.applicationContext, R.string.account_email_sign_in_succeeded, Toast.LENGTH_SHORT).show()
-        onReturn()
+        onSignedIn()
     }
 }
 
@@ -368,7 +367,7 @@ private fun SignedOutContent(
     }
 
     // subscribing happens after signing in, so the purchase belongs to the account
-    Text(text = stringResource(id = R.string.plus_optional_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
+    Text(text = stringResource(id = R.string.plus_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
     PlusBenefits()
 }
 

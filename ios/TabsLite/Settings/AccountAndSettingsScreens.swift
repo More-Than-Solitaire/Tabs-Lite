@@ -205,7 +205,7 @@ struct AccountScreen: View {
         Section {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text(L.s(state.isSignedIn ? "plus_title" : "plus_optional_title")).font(.title2.bold())
+                    Text(L.s("plus_title")).font(.title2.bold())
                     if state.isPlus { ProBadge(isPlus: true) }
                 }
                 if state.isPlus {

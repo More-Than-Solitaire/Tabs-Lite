@@ -18,6 +18,7 @@ import { isOnlySponsored, joinNames, longDate, sponsoredUntil, sponsorNames } fr
 import { navigate } from '../router';
 import { Modal } from './components/Modal';
 import { ManageWebSubscription, PlusPurchase } from './components/PlusPurchase';
+import { NewResponsesLink } from './components/ReviewResponses';
 import { SponsorPro } from './components/SponsorPro';
 import { useTitle } from './components/useTitle';
 import { PLAY_SUBSCRIPTIONS_URL, ROKU_SUBSCRIPTIONS_URL, SUPPORT_EMAIL } from './links';
@@ -46,11 +47,10 @@ export function AccountPage() {
   return <section>{account.user ? <SignedIn account={account} /> : <SignedOut />}</section>;
 }
 
-/** What Tabs Lite Pro adds, under a heading that says it's optional. */
 function PlusBenefits() {
   return (
     <div class="card">
-      <h2>Tabs Lite Pro (optional)</h2>
+      <h2>Tabs Lite Pro</h2>
       <ul class="benefits">
         <li>Favorites and playlists synced across your devices</li>
         <li>Share playlists with a link, and share private tabs and playlists with people you invite</li>
@@ -145,6 +145,7 @@ function SignedIn({ account }: { account: AccountState }) {
   return (
     <>
       <h1>Account</h1>
+      <NewResponsesLink />
       <p>Signed in as {account.user?.email ?? account.user?.displayName}</p>
       <div class="card">
         <h2>Tabs Lite Pro</h2>

@@ -49,6 +49,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
         state.selection = SongSelectionUiState(selectedEntryIds: selectedEntryIds, playlists: store.playlists, targetPlaylist: store.playlists.first { $0.playlistId == targetPlaylistId } ?? store.playlists.first)
         state.storageFull = storage.startedFull
         state.proAvailable = store.proAvailable
+        state.newResponses = store.newResponses
         return state
     }
 

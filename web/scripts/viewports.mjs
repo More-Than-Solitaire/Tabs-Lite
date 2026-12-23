@@ -27,6 +27,8 @@ const PAGES = [
   ['tuner', '/tuner'],
   ['settings', '/settings'],
   ['account', '/account'],
+  // signed out, it asks to sign in
+  ['responses', '/responses'],
   ['tv', '/tv?code=BCDFGHJK'],
   // without Firebase it can't get a code, so it shows that it's trying again
   ['tv-cast', '/cast'],

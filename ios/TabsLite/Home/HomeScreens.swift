@@ -30,7 +30,7 @@ struct SongListScreen: View {
             }
             ForEach(songList.songs) { song in
                 NavigationLink(value: Route.playlistEntry(entryId: song.entry.entryId)) {
-                    SongRow(tab: song.tab)
+                    SongRow(tab: song.tab, hasNewResponse: state.newResponseTabIds.contains(song.tab.tabId))
                         .tabMenu(song.tab) { menuItems(song) }
                 }
                 .tag(song.entry.entryId)
@@ -280,8 +280,27 @@ struct SettingsScreen: View {
 
     private var state: HomeUiState { viewModel.state }
 
+    /// Opens the tab of the only new answer from moderators, or the list of them
+    private var newResponsesRow: some View {
+        let only = state.newResponses.count == 1 ? state.newResponses.first : nil
+        return Button {
+            if let only { router.push(.tab(tabId: only.tabId)) } else { router.push(.reviewResponses) }
+        } label: {
+            if let only {
+                ActionRowLabel(only.outcome.title, detail: "\(only.songName) · \(only.artistName)", systemImage: NewReviewResponseIcon.systemImage)
+            } else {
+                ActionRowLabel(L.plural("menu_new_review_responses", state.newResponses.count), detail: L.s("menu_description_review_responses"), systemImage: NewReviewResponseIcon.systemImage)
+            }
+        }
+    }
+
     var body: some View {
         Form {
+            if !state.newResponses.isEmpty {
+                // above everything else, and highlighted, as in Android's menu
+                Section { newResponsesRow }
+                    .listRowBackground(Color.accentColor.opacity(0.15))
+            }
             Section {
                 NavigationLink(value: Route.account) {
                     HStack {
