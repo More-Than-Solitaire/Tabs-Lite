@@ -21,7 +21,7 @@ end sub
 ' What Pro adds on a Roku and elsewhere
 function Benefits() as string
     bullet = Chr(10) + Chr(8226) + " "
-    text = "Tabs Lite Pro (optional), for all your devices:"
+    text = "Tabs Lite Pro, for all your devices:"
     text = text + bullet + "Favorites and playlists synced to your account"
     text = text + bullet + "Sharing playlists with a link or with people you invite"
     text = text + bullet + "Showing tabs here from your phone, as a remote"
@@ -48,14 +48,14 @@ sub ShowAccount()
             m.text.text = m.text.text + breaks + "Priority support: support@tabslite.com"
         else
             m.actions.Unshift({ id: "buy", title: "Get Tabs Lite Pro", subtitle: m.price })
-            m.text.text = "Signed in as " + state.email + breaks + "You have a free account." + breaks + Benefits()
+            m.text.text = "Signed in as " + state.email + breaks + Benefits()
         end if
     else
         AddAction("signIn", "Sign in", "With your email address and password")
         AddAction("signUp", "Create a free account", "")
         AddAction("resetPassword", "Set or reset a password", "Emails you a link")
-        m.text.text = "Accounts are free, and you don't need Tabs Lite Pro to sign in. If you already use Tabs Lite with Google or an emailed link, set a password first: it's for the same account." + breaks + Benefits()
-        if m.price <> "" then m.text.text = m.text.text + breaks + "Pro is " + m.price + ". You can get it any time after signing in."
+        m.text.text = "An account is free. If you already use Tabs Lite with Google or an emailed link, set a password first: it's for the same account." + breaks + Benefits()
+        if m.price <> "" then m.text.text = m.text.text + breaks + m.price + " once you've signed in."
     end if
     m.list.items = m.actions
     if m.top.visible and m.list.IsInFocusChain() then m.list.takeFocus = true

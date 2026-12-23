@@ -190,7 +190,7 @@ struct AccountScreen: View {
             } else {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(L.s("account_free_title")).font(.title2.bold())
-                    Text(L.s("account_sign_in_prompt")).font(.subheadline)
+                    Text(L.s("account_free_prompt")).font(.subheadline)
                 }
                 .padding(.vertical, 4)
             }

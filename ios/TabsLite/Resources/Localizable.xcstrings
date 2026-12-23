@@ -193,6 +193,18 @@
         }
       }
     },
+    "account_free_prompt": {
+      "comment": "Shown under the heading Accounts are free, above the sign-in options. Tabs Lite Pro is the paid subscription, which an account doesn't need",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You don't need Tabs Lite Pro to sign in, rate tabs, keep notes on them, or submit your own."
+          }
+        }
+      }
+    },
     "account_free_title": {
       "comment": "Heading above the sign-in options, telling signed out users that an account costs nothing",
       "extractionState": "manual",
@@ -278,13 +290,13 @@
       }
     },
     "account_sign_in_prompt": {
-      "comment": "Shown under the heading Accounts are free, above the sign-in options. Tabs Lite Pro is the paid subscription, which an account doesn't need",
+      "comment": "Shown on an Apple TV above the code to sign in with. Accounts are free; Tabs Lite Pro is bought after signing in",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You don't need Tabs Lite Pro to sign in, rate tabs, keep notes on them, or submit your own."
+            "value": "Sign in with a free account to rate tabs, keep notes on them, and submit your own. You can subscribe to Tabs Lite Pro after signing in."
           }
         }
       }

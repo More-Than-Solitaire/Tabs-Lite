@@ -204,9 +204,8 @@ fun AccountScreen(
                     onSponsor = onSponsor,
                 )
             } else if (tvSignIn != null) {
-                SignInReason(hasUnlinkedPurchase = state.hasUnlinkedPurchase)
                 tvSignIn()
-                OptionalPlus()
+                PlusBenefits()
             } else {
                 SignedOutContent(
                     state = state,
@@ -218,24 +217,6 @@ fun AccountScreen(
             }
         }
     }
-}
-
-/** Above the ways to sign in: that accounts are free and what they're for, or with [hasUnlinkedPurchase], that signing in sets up Pro */
-@Composable
-private fun SignInReason(hasUnlinkedPurchase: Boolean) {
-    if (hasUnlinkedPurchase) {
-        InfoCard(text = stringResource(id = R.string.plus_finish_setup))
-    } else {
-        Text(text = stringResource(id = R.string.account_free_title), style = MaterialTheme.typography.titleLarge)
-        Text(text = stringResource(id = R.string.account_sign_in_prompt))
-    }
-}
-
-/** What Tabs Lite Pro adds, under a heading saying it's optional, so it doesn't look needed to sign in */
-@Composable
-private fun OptionalPlus() {
-    Text(text = stringResource(id = R.string.plus_optional_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
-    PlusBenefits()
 }
 
 /** Says that Pro is sponsored until [until], and by whom, if any names are approved */
@@ -347,7 +328,12 @@ private fun SignedOutContent(
     }
 
     // first, as most come here for something a free account does (rating a tab, say)
-    SignInReason(hasUnlinkedPurchase = state.hasUnlinkedPurchase)
+    if (state.hasUnlinkedPurchase) {
+        InfoCard(text = stringResource(id = R.string.plus_finish_setup))
+    } else {
+        Text(text = stringResource(id = R.string.account_free_title), style = MaterialTheme.typography.titleLarge)
+        Text(text = stringResource(id = R.string.account_free_prompt))
+    }
     SignInOptions(state, isGoogleSignInAvailable, onSignInWithGoogle, onSendEmailLink)
 
     state.proSponsoredUntil?.let { until ->
@@ -355,7 +341,8 @@ private fun SignedOutContent(
     }
 
     // subscribing happens after signing in, so the purchase belongs to the account
-    OptionalPlus()
+    Text(text = stringResource(id = R.string.plus_optional_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
+    PlusBenefits()
 }
 
 /** Sign in with Google (if [isGoogleSignInAvailable]) or by an emailed link */
