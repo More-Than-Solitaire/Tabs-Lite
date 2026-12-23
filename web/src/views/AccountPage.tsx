@@ -52,7 +52,7 @@ function PlusBenefits() {
     <div class="card">
       <h2>Tabs Lite Pro</h2>
       <ul class="benefits">
-        <li>Favorites and playlists synced across your devices</li>
+        <li>Sync favorites and playlists</li>
         <li>Share playlists with a link</li>
         <li>Show tabs on your TV, with your phone as the remote</li>
         <li>Bluetooth page turner and foot pedal support</li>
