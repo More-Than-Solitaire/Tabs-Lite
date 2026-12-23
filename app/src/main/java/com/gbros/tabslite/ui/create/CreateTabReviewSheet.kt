@@ -100,7 +100,7 @@ fun ReviewTabSheet(
 
 /** What [ReviewTabSheet] shows */
 @Composable
-private fun ReviewTabContent(
+internal fun ReviewTabContent(
     state: CreateTabUiState,
     versionDescription: String,
     onFixProblem: (SubmitProblem) -> Unit,
@@ -111,7 +111,8 @@ private fun ReviewTabContent(
 ) {
     val isFix = state.mode == CreateTabMode.SuggestFix
     Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
-        Text(stringResource(id = R.string.title_review_tab), style = MaterialTheme.typography.titleLarge)
+        val submits = isFix || (state.mode != CreateTabMode.EditOwn && !state.keepPrivate)
+        Text(stringResource(id = if (submits) R.string.title_review_tab else R.string.title_review_tab_to_save), style = MaterialTheme.typography.titleLarge)
         if (state.songName.isNotEmpty()) {
             Text(
                 text = "${state.songName} · ${state.artistName}",
@@ -191,7 +192,7 @@ private fun ReviewTabContent(
                                 isFix -> R.string.action_submit_fix
                                 state.mode == CreateTabMode.EditOwn -> R.string.action_save_changes
                                 state.keepPrivate -> R.string.action_save_private_tab
-                                else -> R.string.action_create_tab
+                                else -> R.string.action_submit_for_review
                             }
                         )
                     )

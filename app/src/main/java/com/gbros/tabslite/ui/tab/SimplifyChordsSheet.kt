@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -39,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
@@ -88,16 +88,16 @@ private fun levelDescription(level: Int): Int = when (level) {
     else -> R.string.simplify_level_4_description
 }
 
-/** The button that opens the simplify sheet: "Simplify" while chords are as written, otherwise how they're simplified */
+/** The button that opens the simplify sheet: "Simplify" while chords are as written, otherwise "Simplified"; short, so the header's buttons fit on one row */
 @Composable
 fun SimplifyChordsButton(state: SimplifyChordsUiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
     if (!state.active) {
-        OutlinedButton(onClick = onClick, modifier = modifier) {
+        OutlinedButton(onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 12.dp)) {
             Text(stringResource(R.string.tab_simplify), maxLines = 1)
         }
     } else {
-        FilledTonalButton(onClick = onClick, modifier = modifier) {
-            Text(stringResource(state.shortLabelResId()), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FilledTonalButton(onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 12.dp)) {
+            Text(stringResource(R.string.tab_simplified), maxLines = 1)
         }
     }
 }

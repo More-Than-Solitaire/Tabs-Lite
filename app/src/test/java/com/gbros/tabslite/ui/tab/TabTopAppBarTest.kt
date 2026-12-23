@@ -32,8 +32,6 @@ class TabTopAppBarTest {
                     title = "",
                     shareUrl = "",
                     allPlaylists = emptyList(),
-                    selectedPlaylistTitle = null,
-                    selectPlaylistConfirmButtonEnabled = false,
                     chordsPinned = false,
                     onNavigateBack = {},
                     castButton = { IconButton(onClick = {}) {} },

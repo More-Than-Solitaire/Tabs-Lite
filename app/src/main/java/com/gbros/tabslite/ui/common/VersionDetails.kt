@@ -1,0 +1,31 @@
+package com.gbros.tabslite.ui.common
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tab.Tab
+
+/** A version's number, and which part of the song it is if it says */
+@Composable
+fun versionTitle(version: Tab): String {
+    val title = stringResource(R.string.tab_version_number, version.version)
+    return if (version.part.isBlank()) title else "$title · ${version.part}"
+}
+
+/** What tells this version apart from the others: whichever of its capo, key and difficulty it has */
+@Composable
+fun versionDetails(version: Tab): String = listOfNotNull(
+    if (version.capo > 0) stringResource(R.string.song_version_capo, version.capo) else null,
+    version.tonalityName.ifBlank { null },
+    difficultyLabel(version.difficulty),
+).joinToString(" · ")
+
+/** A tab's stored difficulty in the user's language (as it's stored if it isn't one the app knows); null if it has none */
+@Composable
+fun difficultyLabel(difficulty: String): String? = when (difficulty.lowercase()) {
+    "" -> null
+    "novice" -> stringResource(R.string.difficulty_novice)
+    "intermediate" -> stringResource(R.string.difficulty_intermediate)
+    "advanced" -> stringResource(R.string.difficulty_advanced)
+    else -> difficulty.replaceFirstChar { it.uppercase() }
+}

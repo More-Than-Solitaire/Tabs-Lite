@@ -486,9 +486,10 @@ public struct SongPickerState: Hashable, Sendable {
     public var revision = 0
     public init() {}
 
-    /// Whether the new song has a name and an artist, so it can be picked
+    /// Whether the new song has a name, an artist and a genre, so it can be picked
     public var canPickNewSong: Bool {
         !newSongName.trimmingCharacters(in: .whitespaces).isEmpty && !newSongArtist.trimmingCharacters(in: .whitespaces).isEmpty
+            && newSongGenre != .other
     }
 }
 

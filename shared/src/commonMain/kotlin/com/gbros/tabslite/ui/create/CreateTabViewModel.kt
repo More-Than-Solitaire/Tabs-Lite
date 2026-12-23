@@ -1686,12 +1686,18 @@ class CreateTabViewModel(
     private fun restore(draft: Draft) {
         val editing = draft.editing
         val baselineContent = draft.baselineContent ?: editing.content
+        // versions up to 5.0.7 let a new song be picked without a genre, which can't be submitted: it has to be picked again
+        val songLacksGenre = editing.songId == null && editing.newSongGenre == SongGenre.Other
+        if (songLacksGenre) {
+            picker.update { it.copy(newSongName = draft.songName, newSongArtist = draft.artistName, revision = it.revision + 1) }
+            lookUpArtist(draft.artistName, wait = false)
+        }
         baseline.value = draft.baseline.copy(content = baselineContent)
         form.value = Form(
             songId = editing.songId,
-            songName = draft.songName,
-            artistName = draft.artistName,
-            newSongGenre = editing.newSongGenre,
+            songName = if (songLacksGenre) "" else draft.songName,
+            artistName = if (songLacksGenre) "" else draft.artistName,
+            newSongGenre = editing.newSongGenre.takeUnless { songLacksGenre },
             newSongArtistId = draft.newSongArtistId,
             type = editing.type,
             kind = editing.kind,

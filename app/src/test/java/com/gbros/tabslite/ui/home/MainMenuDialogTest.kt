@@ -37,7 +37,7 @@ class MainMenuDialogTest {
     fun offersProWithoutDonateWhereThereIsPro() {
         // two buttons asking for support side by side was one too many (ANDROID-70)
         show(withPro = true)
-        compose.onNodeWithText("Tabs Lite Pro").assertIsDisplayed()
+        compose.onNodeWithText("Account & Pro").assertIsDisplayed()
         compose.onNodeWithText("Donate").assertDoesNotExist()
     }
 
@@ -45,6 +45,6 @@ class MainMenuDialogTest {
     fun offersDonateWithoutPro() {
         show(withPro = false)
         compose.onNodeWithText("Donate").assertIsDisplayed()
-        compose.onNodeWithText("Tabs Lite Pro").assertDoesNotExist()
+        compose.onNodeWithText("Account & Pro").assertDoesNotExist()
     }
 }

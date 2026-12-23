@@ -23,7 +23,7 @@ export type ArtistMatch = 'unknown' | 'checking' | 'existing' | 'new';
 export interface NewSong {
   songName: string;
   artistName: string;
-  /** A `SONG_GENRES` value, or `''` for none */
+  /** A `SONG_GENRES` value, or `''` in a draft from when it was optional */
   genre: string;
   artistId: string | null;
 }
@@ -47,9 +47,9 @@ export function addNewSongLabel(query: string): string {
   return name ? `Add “${name}” as a new song` : 'Add a new song';
 }
 
-/** Whether the new song has a name and an artist, so it can be picked. */
-export function canPickNewSong(songName: string, artistName: string): boolean {
-  return songName.trim() !== '' && artistName.trim() !== '';
+/** Whether the new song has a name, an artist and a genre, so it can be picked. */
+export function canPickNewSong(songName: string, artistName: string, genre: string): boolean {
+  return songName.trim() !== '' && artistName.trim() !== '' && genre !== '';
 }
 
 /** The new song described in the picker, trimmed, keeping the artist's ID only if the artist was found. */
@@ -65,8 +65,8 @@ export function newSongPick(songName: string, artistName: string, genre: string,
   };
 }
 
-/** The song's name and artist, or null while none is picked. */
-export function pickedSongNames(picked: PickedSong): { songName: string; artistName: string } | null {
+/** The song's name and artist, and its genre if it's new, or null while none is picked. */
+export function pickedSongNames(picked: PickedSong): { songName: string; artistName: string; genre?: string } | null {
   if (picked.kind === 'none') return null;
   return picked.kind === 'existing' ? picked : picked.song;
 }

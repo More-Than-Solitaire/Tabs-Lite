@@ -41,6 +41,8 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.ui.common.versionDetails
+import com.gbros.tabslite.ui.common.versionTitle
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.TabListDetail
 import com.gbros.tabslite.ui.common.TabPane
@@ -207,9 +209,8 @@ private fun SongVersionListItem(version: Tab, onClick: () -> Unit) {
                 .padding(all = 5.dp)
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                val title = stringResource(R.string.tab_version_number, version.version)
                 Text(
-                    text = if (version.part.isBlank()) title else "$title · ${version.part}",
+                    text = versionTitle(version),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 val details = versionDetails(version)
@@ -250,14 +251,6 @@ private fun ratingDescription(version: Tab): String {
     val votes = pluralStringResource(R.plurals.tab_votes, version.votes, version.votes)
     return stringResource(R.string.tab_rating_description, rating, votes)
 }
-
-/** What tells this version apart from the others: whichever of its capo, key and difficulty it has */
-@Composable
-private fun versionDetails(version: Tab): String = listOfNotNull(
-    if (version.capo > 0) stringResource(R.string.song_version_capo, version.capo) else null,
-    version.tonalityName.ifBlank { null },
-    version.difficulty.ifBlank { null }?.replaceFirstChar { it.uppercase() },
-).joinToString(" · ")
 
 /** Preview of [SongVersionScreen] with two types of versions */
 @Composable @Preview

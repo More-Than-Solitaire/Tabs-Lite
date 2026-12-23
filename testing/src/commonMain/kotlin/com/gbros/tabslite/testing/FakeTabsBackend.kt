@@ -395,6 +395,7 @@ class FakeTabsBackend : TabsBackend {
 
     override suspend fun createSong(song: SongRequestType): String = respond {
         val uid = submitter()
+        require(song.song_genre.isNotBlank()) { "Song genre cannot be blank" }
         val existing = songs.values.firstOrNull {
             it.song_name == song.song_name && it.artist_name == song.artist_name &&
                 it.artist_id == song.artist_id && it.song_genre == song.song_genre

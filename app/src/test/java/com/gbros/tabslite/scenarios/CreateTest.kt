@@ -211,6 +211,11 @@ class CreateTest {
 
         screen.newSongUpdated("First Song", "Brand New Band", SongGenre.Other)
         assertEquals(ArtistMatch.New, screen.state.shown().songPicker.artistMatch)
+        // it needs a genre
+        assertFalse(screen.state.shown().songPicker.canPickNewSong)
+        screen.newSongPicked()
+        assertTrue(SubmitProblem.NoSong in screen.state.shown().problems)
+        screen.newSongUpdated("First Song", "Brand New Band", SongGenre.Folk)
         screen.newSongPicked()
         val picked = screen.state.shown()
         assertEquals("First Song", picked.songName)
@@ -252,7 +257,7 @@ class CreateTest {
     @Test
     fun signedOutUsersAddNoSongs() = app.scenario {
         val screen = newCreateTab()
-        screen.newSongUpdated("First Song", "Brand New Band", SongGenre.Other)
+        screen.newSongUpdated("First Song", "Brand New Band", SongGenre.Folk)
         screen.newSongPicked()
         screen.typeContent("[Verse]\n{ch:G}Hello")
         screen.difficultyUpdated(TabDifficulty.novice)
