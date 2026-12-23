@@ -2,7 +2,6 @@ package com.gbros.tabslite.platform
 
 import android.app.Application
 import android.content.Context
-import android.content.Intent
 import androidx.navigation.NavController
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.AccountAuth
@@ -110,9 +109,6 @@ object EditionServices {
      * Nothing to do: screens aren't reported
      */
     fun trackScreens(navController: NavController): () -> Unit = {}
-
-    /** None: this edition isn't cast to */
-    fun castLaunchPayload(intent: Intent): String? = null
 
     /** The log tag */
     private const val TAG = "EditionServices"

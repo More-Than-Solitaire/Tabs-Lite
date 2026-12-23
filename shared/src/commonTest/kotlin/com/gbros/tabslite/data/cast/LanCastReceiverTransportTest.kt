@@ -72,8 +72,27 @@ class LanCastReceiverTransportTest {
     }
 
     @Test
+    fun aPhoneThatConnectsWhileTheAppStartsIsHeard() = runTest {
+        val scope = backgroundScope + UnconfinedTestDispatcher(testScheduler)
+        // a phone waits at the server until it's taken
+        val waiting = Channel<LineConnection>(Channel.UNLIMITED)
+        val transport = LanCastReceiverTransport({ waiting.receiveAsFlow() }, scope)
+        val phone = FakePhone()
+        phone.says.send(CastProtocol.encode(CastCommand.OpenTab("song")))
+        waiting.send(phone)
+        assertFalse(transport.anySenderConnected.first())
+
+        // the app's screens are there
+        val receiver = CastReceiver(transport, scope)
+        assertEquals("song", receiver.pendingOpen.value?.tabId)
+        assertEquals(listOf(CastProtocol.encode(CastTvMessage.State())), phone.heard)
+    }
+
+    @Test
     fun theLatestPhoneWins() = runTest {
-        val transport = LanCastReceiverTransport({ phones }, backgroundScope + UnconfinedTestDispatcher(testScheduler))
+        val scope = backgroundScope + UnconfinedTestDispatcher(testScheduler)
+        val transport = LanCastReceiverTransport({ phones }, scope)
+        CastReceiver(transport, scope)
         val first = FakePhone()
         val second = FakePhone()
         phones.emit(first)
@@ -81,7 +100,7 @@ class LanCastReceiverTransportTest {
         assertTrue(first.closed)
         assertTrue(transport.anySenderConnected.first())
         transport.send("state")
-        assertEquals(listOf("state"), second.heard)
-        assertTrue(first.heard.isEmpty())
+        assertEquals("state", second.heard.last())
+        assertFalse("state" in first.heard)
     }
 }

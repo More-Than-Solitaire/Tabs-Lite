@@ -61,7 +61,7 @@ F-Droid builds the foss edition, which runs on Android TV but has no Google Cast
 
 ## Fire TV (Amazon Appstore)
 
-The `amazon` flavor is the TV app for Fire TV, which has no Google Play or Google Cast. The phone finds it with DIAL (`DialTvs` in `:shared`), which Fire OS answers for the app from `app/src/amazon/res/xml/whisperplay.xml`, and launches it with the ID of a pairing document. The two then talk over WebRTC. Fire TVs on Vega OS don't run Android apps; they can use tabslite.com/cast in their browser.
+The `amazon` flavor is the TV app for Fire TV, which has no Google Play or Google Cast. The phone finds it with DIAL (`DialTvs` in `:shared`), which Fire OS answers for the app from `app/src/amazon/res/xml/whisperplay.xml`, and launches it. The app then takes a plain connection from the phone on port 8791 (`SocketLineServer`), as the Roku app does. Fire TVs on Vega OS don't run Android apps; they can use tabslite.com/cast in their browser.
 
 Once, before the first release:
 
@@ -69,12 +69,11 @@ Once, before the first release:
    ```
    adb install app/build/outputs/apk/amazon/debug/app-amazon-debug.apk
    ```
-   A phone with the full build should then list the Fire TV in its Cast picker, and picking it should open the app and the tab. If the TV isn't listed, `GET <Application-URL>/TabsLite` most likely answers 404, and the name has to be registered once the registry is back.
-2. **Deploy the backend's rules** for `castPairings`, and turn on **Anonymous** sign-in in the Firebase console (Authentication → Sign-in method), which the TV answers phones with.
-3. **Create an [Amazon Developer](https://developer.amazon.com/apps-and-games) account**, add an Android app and upload the `tabslite-amazon` APK. For devices, choose Fire TV only: the manifest requires `android.software.leanback`, so tablets are left out.
-4. **Allow Amazon's signature.** The Appstore signs the app again with its own certificate (its SHA-1 is on the app's page in the developer console). If the Firebase API key is restricted to Android apps (Google Cloud console → APIs & Services → Credentials), add `com.gbros.tabslite` with that SHA-1, or every Firebase call from the Appstore's build is refused.
-5. **Fill in the listing**: the description in `fastlane/metadata`, without what it says about Google Cast; `tvBanner.png` and the screenshots in `tvScreenshots` there; the privacy policy `https://tabslite.com/privacy`; and the content rating questions. Say in the testing notes that casting needs a phone with Tabs Lite Pro, and that everything else works with the remote.
-6. **Check the account screen against Amazon's in-app purchase policy.** Signed in without Pro, it links to buying it on tabslite.com, and says so in words about Google Play.
+   A phone with the full build should then list the Fire TV in its Cast picker, and picking it should open the app and the tab. If the TV isn't listed, `GET <Application-URL>/TabsLite` most likely answers 404, and the name has to be registered once the registry is back. To check the app's end without a phone, open the app on the TV and run `node scripts/fake-phone.mjs <the TV's IP address> 8791`.
+2. **Create an [Amazon Developer](https://developer.amazon.com/apps-and-games) account**, add an Android app and upload the `tabslite-amazon` APK. For devices, choose Fire TV only: the manifest requires `android.software.leanback`, so tablets are left out.
+3. **Allow Amazon's signature.** The Appstore signs the app again with its own certificate (its SHA-1 is on the app's page in the developer console). If the Firebase API key is restricted to Android apps (Google Cloud console → APIs & Services → Credentials), add `com.gbros.tabslite` with that SHA-1, or every Firebase call from the Appstore's build is refused.
+4. **Fill in the listing**: the description in `fastlane/metadata`, without what it says about Google Cast; `tvBanner.png` and the screenshots in `tvScreenshots` there; the privacy policy `https://tabslite.com/privacy`; and the content rating questions. Say in the testing notes that casting needs a phone with Tabs Lite Pro, and that everything else works with the remote.
+5. **Check the account screen against Amazon's in-app purchase policy.** Signed in without Pro, it links to buying it on tabslite.com, and says so in words about Google Play.
 
 A build installed with adb can't be updated from the Appstore, since they're signed differently; uninstall it first.
 

@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
 
@@ -20,7 +22,7 @@ fun interface LineServer {
     fun connections(): Flow<LineConnection>
 }
 
-/** The TV app's end of a [LanCastTransport] session. One phone at a time; the latest to connect wins. */
+/** The TV app's end of a [LanCastTransport] session, once a [CastReceiver] listens. One phone at a time; the latest to connect wins. */
 class LanCastReceiverTransport(
     /** Takes the phones' connections */
     server: LineServer,
@@ -44,7 +46,11 @@ class LanCastReceiverTransport(
     @Volatile private var phone: LineConnection? = null
 
     init {
-        scope.launch { server.connections().collectLatest { serve(it) } }
+        scope.launch {
+            // a phone that opened the app connects while it starts and sends at once, which nobody would hear yet
+            combine(_incoming.subscriptionCount, _senderConnected.subscriptionCount) { incoming, connected -> incoming > 0 && connected > 0 }.first { it }
+            server.connections().collectLatest { serve(it) }
+        }
     }
 
     /** Passes on what the phone on [line] sends until it leaves or another one connects */

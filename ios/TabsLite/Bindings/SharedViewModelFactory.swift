@@ -30,7 +30,7 @@ final class SharedApp {
         let purchases: (any Shared.ProPurchases)? = BridgedProPurchases(bridge: StoreKitService())
         let castTransport: (any Shared.CastTransport)? = IosCastTransportKt.createIosCastTransport(
             googleCast: GoogleCastBridge(),
-            peers: WebRtcPeerConnections(),
+            pages: WebViewScriptPages(),
             firestore: firestore,
             signedInUid: { auth.currentUser.value?.uid }
         )
