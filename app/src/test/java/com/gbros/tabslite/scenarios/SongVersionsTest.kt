@@ -14,6 +14,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.tab.VersionMarks
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -215,6 +216,29 @@ class SongVersionsTest {
 
         assertEquals(setOf(approved.tabId, own.tabId), newSongVersions(approved.songId).state.shown().versions.map { it.tabId }.toSet())
         assertEquals(setOf(approved.tabId, own.tabId), newTabScreen(approved.tabId).state.shown().songVersions.map { it.tabId }.toSet())
+    }
+
+    @Test
+    fun theVersionMenuMarksTheUsersOwnAndSavedVersions() = app.scenario {
+        val shown = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 1)
+        val favorite = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2)
+        val inPlaylist = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 3)
+        val own = backend.addPrivateTab(songName = "Wonderwall", artistName = "Oasis", author = "alice")
+        signIn("alice")
+        newTabScreen(own.tabId).state.shown()  // stores it
+        newTabScreen(favorite.tabId).also { it.state.shown() }.tapFavorite()
+        newHome().createPlaylist("Gig")
+        newTabScreen(inPlaylist.tabId).also { it.state.shown() }.addToPlaylist(newHome().state.shown().playlists.single())
+        settle()
+
+        assertEquals(
+            mapOf(
+                favorite.tabId to VersionMarks(isFavorite = true),
+                inPlaylist.tabId to VersionMarks(inPlaylist = true),
+                own.tabId to VersionMarks(isOwn = true),
+            ),
+            newTabScreen(shown.tabId).state.shown().versionMarks,
+        )
     }
 
     @Test

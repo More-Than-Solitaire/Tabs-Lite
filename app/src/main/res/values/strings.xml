@@ -535,6 +535,9 @@
     <string name="chord_commonness_uncommon" translation_description="How often a kind of chord shows up in songs, shown under its explanation in the simplify chords sheet">Uncommon: in some songs.</string>
     <string name="chord_commonness_rare" translation_description="How often a kind of chord shows up in songs, shown under its explanation in the simplify chords sheet">Rare: in few songs.</string>
     <string name="tab_version_number">Version %d</string>
+    <string name="label_version_own" translation_description="Accessibility description of the pencil icon beside a version of a song that the user wrote">You wrote this</string>
+    <string name="label_version_favorite" translation_description="Accessibility description of the heart icon beside a version of a song that's in the user's Favorites">In Favorites</string>
+    <string name="label_version_in_playlist" translation_description="Accessibility description of the playlist icon beside a version of a song that's in one of the user's playlists">In a playlist</string>
     <string name="tab_version_abbreviation" translation_description="Shortened version number for display in places where space is limited (like in search results)">ver. %s</string>
     <string name="tab_favorite_button_accessibility_text" translation_description="Accessibility text used for the favorite button">Favorite</string>
     <string name="action_add_to_favorites" translation_description="Menu item that adds the tab to the Favorites playlist">Add to favorites</string>

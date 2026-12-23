@@ -50,6 +50,7 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChord
 import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.playlist.SavedTab
 import com.gbros.tabslite.data.playlist.lastChangedFirst
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.tab.Tab
@@ -295,6 +296,16 @@ data class ChordDetailsUiState(
     val loadingState: LoadingState = LoadingState.Loading,
 )
 
+/** What the user has to do with a version of a song */
+data class VersionMarks(
+    /** The user wrote it */
+    val isOwn: Boolean = false,
+    /** It's in Favorites */
+    val isFavorite: Boolean = false,
+    /** It's in at least one of the user's playlists */
+    val inPlaylist: Boolean = false,
+)
+
 /** The add to playlist dialog */
 data class AddToPlaylistUiState(
     /** The user's own playlists (not Favorites or Popular), last changed first */
@@ -370,6 +381,8 @@ data class TabUiState(
     val isFavorite: Boolean = false,
     /** The song's versions of the same type as this tab */
     val songVersions: List<Tab> = emptyList(),
+    /** What the user has to do with each of [songVersions], by tab ID; one they have nothing to do with isn't in it */
+    val versionMarks: Map<String, VersionMarks> = emptyMap(),
     /** The user playlist this tab was opened from, or null if it wasn't opened from one */
     val playlist: TabPlaylistUiState? = null,
     /** How many stars the signed-in user rated this tab with, if they have */
@@ -874,23 +887,42 @@ class TabViewModel(
     /** What decides which versions the version picker lists for a tab */
     private data class VersionsKey(val songId: String, val kind: String, val tabId: String)
 
+    /** What the version picker lists, with [TabUiState.versionMarks] */
+    private data class Versions(val tabs: List<Tab> = emptyList(), val marks: Map<String, VersionMarks> = emptyMap())
+
     /**
      * The song's versions of the same type, so a chords tab's version picker doesn't list bass or drum tabs, and
      * only the pending, private and taken-down tabs that are this one, the user's own or saved in a playlist; most
      * voted first
      */
-    private val songVersions: Flow<List<Tab>> = combine(
+    private val songVersions: Flow<Versions> = combine(
         source.map { it?.tab?.let { tab -> VersionsKey(tab.songId, tab.kindKey, tab.tabId) } }.distinctUntilChanged(),
         account.signedInUid,
     ) { key, uid -> key to uid }
         .flatMapLatest { (key, uid) ->
             if (key == null) {
-                flowOf(emptyList())
+                flowOf(Versions())
             } else {
                 tabs.observeVersions(key.songId, includeTabId = key.tabId, viewerUid = uid)
-                    .map { versions -> versions.filter { it.kindKey == key.kind }.sortedByDescending { it.votes } }
+                    .combine(playlists.observeSavedTabsOfSong(key.songId)) { versions, saved ->
+                        val shown = versions.filter { it.kindKey == key.kind }.sortedByDescending { it.votes }
+                        Versions(shown, versionMarks(shown, saved, uid))
+                    }
             }
         }
+
+    /** The marks of those of [versions] that the user with [uid] wrote or has [saved] */
+    private fun versionMarks(versions: List<Tab>, saved: List<SavedTab>, uid: String?): Map<String, VersionMarks> {
+        val playlistsByTab = saved.groupBy({ it.tabId }, { it.playlistId })
+        return versions.associate { version ->
+            val savedIn = playlistsByTab[version.tabId].orEmpty()
+            version.tabId to VersionMarks(
+                isOwn = version.isWrittenBy(uid),
+                isFavorite = Playlist.FAVORITES_PLAYLIST_ID in savedIn,
+                inPlaylist = savedIn.any { Playlist.isUserPlaylist(it) },
+            )
+        }.filterValues { it != VersionMarks() }
+    }
 
     /** What the screen shows about the tab shown, with the transposition saved for it */
     private data class TabPart(val state: TabUiState, val savedTranspose: Int?)
@@ -906,7 +938,8 @@ class TabViewModel(
                 hasChords = content == null || content.contentBlocks.isEmpty() || content.chords.isNotEmpty(),
                 chordNames = content?.chords?.toList().orEmpty(),
                 isFavorite = isFavorite,
-                songVersions = versions,
+                songVersions = versions.tabs,
+                versionMarks = versions.marks,
                 playlist = playlist,
             ),
             source?.savedTranspose,

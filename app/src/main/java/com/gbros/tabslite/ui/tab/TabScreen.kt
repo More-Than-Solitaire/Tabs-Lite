@@ -1098,6 +1098,7 @@ fun TabScreen(
                 version = tab?.version ?: 0,
                 tabId = tab?.tabId.orEmpty(),
                 songVersions = state.songVersions,
+                versionMarks = state.versionMarks,
                 onNavigateToTabById = onNavigateToTabByTabId,
                 showVersions = !isTv,
             ) {

@@ -129,6 +129,14 @@ class BrokenLinkedListException(
     val orderedEntryIds: List<Int>,
 ) : Exception(message)
 
+/** That a tab is in a playlist (or Favorites) */
+data class SavedTab(
+    /** The tab's ID */
+    @ColumnInfo(name = "tab_id") val tabId: String,
+    /** The playlist's ID */
+    @ColumnInfo(name = "playlist_id") val playlistId: Int,
+)
+
 /** [entryId] and [playlistId] are null if the tab isn't in a playlist */
 data class TabSuggestion(
     /** The suggested tab */

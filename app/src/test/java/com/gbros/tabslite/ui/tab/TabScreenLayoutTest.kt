@@ -215,13 +215,16 @@ class TabScreenLayoutTest {
         state = loaded.copy(songVersions = listOf(
             Tab("9", version = 2, votes = 30, rating = 4.6, tonalityName = "Em", difficulty = "novice"),
             Tab("1", version = 2, votes = 20, rating = 4.5, capo = 2),
-        ))
+        ), versionMarks = mapOf("1" to VersionMarks(isOwn = true, isFavorite = true, inPlaylist = true)))
         open()
 
         compose.onNode(hasText("Version 2") and hasClickAction()).performClick()
 
         compose.onNode(hasText("Em · Novice")).assertIsNotSelected()
         compose.onNode(hasText("Capo 2", substring = true) and hasClickAction()).assertIsSelected()
+        for (mark in listOf("You wrote this", "In Favorites", "In a playlist")) {
+            compose.onNodeWithContentDescription(mark, useUnmergedTree = true).assertIsDisplayed()
+        }
     }
 
     @Test

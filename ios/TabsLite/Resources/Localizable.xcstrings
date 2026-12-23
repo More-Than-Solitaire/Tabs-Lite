@@ -4780,6 +4780,42 @@
         }
       }
     },
+    "label_version_favorite": {
+      "comment": "Accessibility description of the heart icon beside a version of a song that's in the user's Favorites",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Favorites"
+          }
+        }
+      }
+    },
+    "label_version_in_playlist": {
+      "comment": "Accessibility description of the playlist icon beside a version of a song that's in one of the user's playlists",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In a playlist"
+          }
+        }
+      }
+    },
+    "label_version_own": {
+      "comment": "Accessibility description of the pencil icon beside a version of a song that the user wrote",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You wrote this"
+          }
+        }
+      }
+    },
     "list_detail_hide_list": {
       "extractionState": "manual",
       "localizations": {

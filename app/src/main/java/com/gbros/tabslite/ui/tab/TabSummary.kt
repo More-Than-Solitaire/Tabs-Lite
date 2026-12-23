@@ -68,6 +68,8 @@ fun TabSummary(
     /** The ID of the tab shown, which is marked in the version menu */
     tabId: String,
     songVersions: List<Tab>,
+    /** [TabUiState.versionMarks] */
+    versionMarks: Map<String, VersionMarks> = emptyMap(),
     onNavigateToTabById: (String) -> Unit,
     /** Whether to show the version picker and [controls]; a TV has them in its settings panel instead */
     showVersions: Boolean = true,
@@ -87,7 +89,7 @@ fun TabSummary(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            VersionPicker(version = version, tabId = tabId, songVersions = songVersions, onNavigateToTabById = onNavigateToTabById)
+            VersionPicker(version = version, tabId = tabId, songVersions = songVersions, versionMarks = versionMarks, onNavigateToTabById = onNavigateToTabById)
             controls()
         }
     }
@@ -117,7 +119,13 @@ private fun tabDetails(difficulty: String, tuning: String, capo: Int, key: Strin
 
 /** A button with the version shown, which opens a menu of [songVersions] in the order given, each with what sets it apart and its rating */
 @Composable
-private fun VersionPicker(version: Int, tabId: String, songVersions: List<Tab>, onNavigateToTabById: (String) -> Unit) {
+private fun VersionPicker(
+    version: Int,
+    tabId: String,
+    songVersions: List<Tab>,
+    versionMarks: Map<String, VersionMarks>,
+    onNavigateToTabById: (String) -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { expanded = true }, contentPadding = PaddingValues(start = 12.dp, end = 8.dp)) {
@@ -128,7 +136,7 @@ private fun VersionPicker(version: Int, tabId: String, songVersions: List<Tab>, 
             songVersions.forEach { option ->
                 val current = option.tabId == tabId
                 DropdownMenuItem(
-                    text = { VersionOption(option, current) },
+                    text = { VersionOption(option, versionMarks[option.tabId], current) },
                     leadingIcon = {
                         if (current) Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     },
@@ -145,10 +153,13 @@ private fun VersionPicker(version: Int, tabId: String, songVersions: List<Tab>, 
 
 /** What the version menu says about [version], which a screen reader calls selected if it's the [current] one */
 @Composable
-private fun VersionOption(version: Tab, current: Boolean) {
+private fun VersionOption(version: Tab, marks: VersionMarks?, current: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp).semantics { selected = current }) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(versionTitle(version))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(versionTitle(version), modifier = Modifier.weight(1f, fill = false))
+                VersionMarkIcons(marks)
+            }
             val details = versionDetails(version)
             if (details.isNotBlank()) {
                 Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -193,6 +204,7 @@ private fun TabSummaryPreview() {
             version = 1,
             tabId = "0",
             songVersions = listOf(tab, tab.copy(tabId = "1", version = 2, status = Tab.STATUS_PRIVATE), tab.copy(tabId = "2", version = 3, status = Tab.STATUS_PENDING)),
+            versionMarks = mapOf("0" to VersionMarks(isFavorite = true, inPlaylist = true), "1" to VersionMarks(isOwn = true)),
             onNavigateToTabById = {},
         ) {
             SimplifyChordsButton(state = SimplifyChordsUiState(), onClick = {})

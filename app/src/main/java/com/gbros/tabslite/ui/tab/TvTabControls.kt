@@ -326,7 +326,7 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
         val otherVersions = state.songVersions.filter { it.tabId != state.tab?.tabId }
         if (otherVersions.isNotEmpty()) {
             Section(stringResource(R.string.tab_tv_versions))
-            for (version in otherVersions) VersionItem(version, onClick = { actions.onVersion(version.tabId) })
+            for (version in otherVersions) VersionItem(version, state.versionMarks[version.tabId], onClick = { actions.onVersion(version.tabId) })
         }
     }
 }
@@ -375,11 +375,14 @@ private fun Item(icon: ImageVector, text: String, onClick: () -> Unit) {
 
 /** A row that opens another version of the song, with its rating */
 @Composable
-private fun VersionItem(version: Tab, onClick: () -> Unit) {
+private fun VersionItem(version: Tab, marks: VersionMarks?, onClick: () -> Unit) {
     DropdownMenuItem(
         text = {
             Column {
-                Text(versionTitle(version))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(versionTitle(version))
+                    VersionMarkIcons(marks)
+                }
                 val details = versionDetails(version)
                 if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall)
             }
