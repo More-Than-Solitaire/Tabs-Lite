@@ -29,6 +29,17 @@ class TakenDownTabTest {
     }
 
     @Test
+    fun aSavedTabKeepsItsContentWhenTheServersIsBlank() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = "[ch]Em7[/ch] Today is gonna be the day")
+        val tabScreen = newTabScreen(tab.tabId)
+        backend.replaceContent(tab.tabId, "")
+
+        tabScreen.reload()
+
+        assertEquals("[ch]Em7[/ch] Today is gonna be the day", tabScreen.state.shown().tab?.content)
+    }
+
+    @Test
     fun aMissingTabsLiteTabStillAsksToBeReported() = app.scenario {
         val tabScreen = newTabScreen("someUserCreatedTabId")
 

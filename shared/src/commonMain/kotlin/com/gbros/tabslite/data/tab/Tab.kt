@@ -59,8 +59,8 @@ data class Tab(
     @ColumnInfo(name = "tuning") val tuning: String = TabTuning.Standard.notes,
     /** The fret the capo goes on, 0 for none */
     @ColumnInfo(name = "capo") val capo: Int = 0,
-    /** The uid of the chord sheet's author, or "0" when it has no signed-in author */
-    @ColumnInfo(name = "contributor_user_id") val contributorUserId: String = "0",
+    /** The uid of the chord sheet's author, or [NO_AUTHOR] when it has no signed-in author */
+    @ColumnInfo(name = "contributor_user_id") val contributorUserId: String = NO_AUTHOR,
 
     /** The author of the chord sheet (not the author of the song, that's [artistName]) */
     @ColumnInfo(name = "contributor_user_name") val contributorUserName: String = "Unregistered",
@@ -123,6 +123,9 @@ data class Tab(
 
         /** The start of the IDs of tabs, songs and artists from ultimate-guitar.com, whose own IDs are plain numbers */
         const val UG_ID_PREFIX = "7567-"
+
+        /** The author of tabs submitted without an account (from version 4.2.0 or older) or whose author deleted theirs, and of imported ones */
+        const val NO_AUTHOR = "0"
 
         /** The status of a tab a moderator approved, which search and song pages list */
         const val STATUS_APPROVED = "approved"
