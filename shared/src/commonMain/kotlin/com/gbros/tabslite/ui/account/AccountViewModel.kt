@@ -42,8 +42,10 @@ data class AccountUiState(
     /** Whether the account has an App Store subscription, current or lapsed */
     val hasAppStoreSubscription: Boolean = false,
 
-    /** Null if Pro can't be bought on this device */
+    /** Null if Pro can't be bought in the app now */
     val plusPrice: String? = null,
+    /** Whether to offer buying Pro on the website: only on a device without the store, as Google Play doesn't allow the link otherwise */
+    val offersWebPurchase: Boolean = false,
     /** Whether the last Pro purchase failed or couldn't be started (not set for a cancelled one) */
     val purchaseFailed: Boolean = false,
     /** Whether the store has a Pro purchase on this device while the account doesn't have Pro */
@@ -85,6 +87,9 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
 
     /** Whether this edition has Pro */
     private val proAvailable = account.proAvailable
+
+    /** Whether Pro has to be bought on the website, for want of a store on this device */
+    private val offersWebPurchase = proAvailable && !account.isStoreInstalled
 
     /** This screen's own [Progress] */
     private val progress = MutableStateFlow(Progress())
@@ -152,6 +157,7 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         hasPlaySubscription = account.entitlement?.hasPlaySubscription ?: false,
         hasAppStoreSubscription = account.entitlement?.hasAppStoreSubscription ?: false,
         plusPrice = account.product?.formattedPrice,
+        offersWebPurchase = offersWebPurchase,
         purchaseFailed = account.purchaseFailed || progress.purchaseLaunchFailed,
         hasUnlinkedPurchase = account.purchase != null && !account.isPlus,
         nothingToRestore = progress.nothingToRestore,

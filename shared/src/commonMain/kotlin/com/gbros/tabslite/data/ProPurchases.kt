@@ -19,6 +19,9 @@ interface ProPurchases {
         AppStore,
     }
 
+    /** Whether this device has the store at all, even if it can't be reached or doesn't sell Pro now; without it, Pro is bought on the website */
+    val isStoreInstalled: Boolean
+
     /** Null until it loads, or if the store isn't available */
     val product: StateFlow<Product?>
 

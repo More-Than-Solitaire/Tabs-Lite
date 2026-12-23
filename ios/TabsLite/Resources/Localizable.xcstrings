@@ -7231,20 +7231,32 @@
         }
       }
     },
-    "plus_purchase_failed_web": {
-      "comment": "Shown on the Tabs Lite Pro screen after buying the subscription through Google Play failed",
+    "plus_purchase_failed": {
+      "comment": "Shown on the Tabs Lite Pro screen, under the subscribe button, after buying the subscription through Google Play failed",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't buy Pro through Google Play? You can buy it on tabslite.com instead. Sign in there with this account and Pro works here too."
+            "value": "Couldn't buy Pro through Google Play. Try again, or come back later."
+          }
+        }
+      }
+    },
+    "plus_purchase_try_later": {
+      "comment": "Shown on the Tabs Lite Pro screen in place of the subscribe button, when Google Play is on the device but its price for the subscription couldn't be loaded",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabs Lite Pro isn't available from Google Play right now. Check your connection, or try again later."
           }
         }
       }
     },
     "plus_purchase_unavailable": {
-      "comment": "Shown on the Tabs Lite Pro screen when the subscription can't be bought on this device, e.g. an install that didn't come from Google Play",
+      "comment": "Shown on the Tabs Lite Pro screen when the subscription can't be bought on this device because it doesn't have Google Play",
       "extractionState": "manual",
       "localizations": {
         "en": {
