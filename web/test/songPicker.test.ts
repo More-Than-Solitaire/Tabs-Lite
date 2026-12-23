@@ -93,6 +93,16 @@ describe('the song picker', () => {
     expect(submitProblems({ fields, summary: '', song: pickedSongNames(newSong()) })).toEqual([]);
   });
 
+  it("doesn't ask for a genre for a song that's there already, or for changes to a tab", () => {
+    const fields = { content: 'hi', versionDescription: '', difficulty: 'novice' as const, tuning: STANDARD_TUNING, capo: 0 };
+    const picked: PickedSong = { kind: 'existing', songId: 's1', songName: 'Wonderwall', artistName: 'Oasis' };
+    expect(submitProblems({ fields, summary: '', song: pickedSongNames(picked) })).toEqual([]);
+    // another version of a song, as `fetchSongInfo` loads it
+    const song = { songId: 's1', songName: 'Wonderwall', artistId: 'a1', artistName: 'Oasis', songGenre: '' };
+    expect(submitProblems({ fields, summary: '', song })).toEqual([]);
+    expect(submitProblems({ fields: { ...fields, content: 'changed' }, summary: 'typo', original: fields })).toEqual([]);
+  });
+
   it('asks for the genre of a new song in a draft from when it was optional', () => {
     const fields = { content: 'hi', versionDescription: '', difficulty: 'novice' as const, tuning: STANDARD_TUNING, capo: 0 };
     const draft = newSongPick('My Song', 'Me', '', 'new', null);
