@@ -378,10 +378,9 @@ final class FakeViewModelTests: XCTestCase {
 
     func testCreateTabInsertsAtTheCursor() {
         let create = FakeCreateTabViewModel(store: FakeStore(), songId: "song-new")
-        create.contentUpdated(content: "Hello world", selectionStart: 6, selectionEnd: 6)
-        create.insertChord(chord: "G")
-        XCTAssertEqual(create.state.content, "Hello {ch:G}world")
-        XCTAssertEqual(create.state.selectionStart, 12)
+        create.sectionTextChanged(sectionIndex: 0, text: "Hello world", selection: TextSelection(6), composition: nil)
+        create.addChordAtCursor(name: "G")
+        XCTAssertEqual(create.state.content, "[tab]Hello {ch:G}world[/tab]")
         XCTAssertFalse(create.state.problems.contains(.noContent))
     }
 
@@ -413,7 +412,7 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(create.state.songName, "New Song")
         XCTAssertTrue(store.newSongs.isEmpty)
 
-        create.contentUpdated(content: "{ch:G}Hello", selectionStart: 0, selectionEnd: 0)
+        create.sectionTextChanged(sectionIndex: 0, text: "Hello", selection: TextSelection(5), composition: nil)
         create.difficultyUpdated(difficulty: .novice)
         create.tuningUpdated(tuning: TabTuning.allCases[0])
         XCTAssertTrue(create.state.canSubmit)

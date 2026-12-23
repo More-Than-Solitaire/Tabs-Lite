@@ -54,9 +54,6 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
             if editTabId != nil { form.versionDescription = prefill.versionDescription }
         }
         original = form.content
-        form.selectionStart = form.content.utf16.count
-        form.selectionEnd = form.selectionStart
-        form.contentRevision = 1
         form.detailsRevision = 1
         startEditing(form.content)
     }
@@ -95,20 +92,6 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     }
     public func capoUpdated(capo: Int) { form.capo = capo }
 
-    public func contentUpdated(content: String, selectionStart: Int, selectionEnd: Int) {
-        form.content = content
-        form.selectionStart = selectionStart
-        form.selectionEnd = selectionEnd
-    }
-
-    /// `setContent`: replace the content, with the cursor at `cursor`, so the text editor shows it
-    private func setContent(_ text: String, cursor: Int = 0) {
-        form.content = text
-        form.selectionStart = cursor
-        form.selectionEnd = cursor
-        form.contentRevision += 1
-    }
-
     public func versionDescriptionUpdated(versionDescription: String) { form.versionDescription = versionDescription }
     public func summaryUpdated(summary: String) { form.summary = summary }
     public func keepPrivateUpdated(keepPrivate: Bool) { form.keepPrivate = keepPrivate }
@@ -125,23 +108,6 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
 
     /// `tuningToSend`: none for drums, which have no tuning
     private var tuningToSend: String? { TabTuning.forType(form.type).isEmpty ? TabTuning.noTuning : form.tuning?.notes }
-
-    public func insertChord(chord: String) {
-        let chord = sanitizeChordName(chord)
-        guard !chord.isEmpty else { return }
-        let text = "{ch:\(chord)}"
-        let ns = form.content as NSString
-        let start = min(form.selectionStart, form.selectionEnd).clamped(0, ns.length)
-        let end = max(form.selectionStart, form.selectionEnd).clamped(start, ns.length)
-        setContent(ns.replacingCharacters(in: NSRange(location: start, length: end - start), with: text), cursor: start + text.utf16.count)
-    }
-
-    public func editorModeUpdated(mode: EditorMode) {
-        if mode == .visual && form.editorMode != .visual { startEditing(form.content) }
-        // the pad only writes in the visual editor
-        closeFretPad()
-        form.editorMode = mode
-    }
 
     // MARK: Song picker
 
@@ -231,7 +197,6 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     public func onUserMessageAction(action: UserMessage.Action) {
         guard action == .undoDelete, let deleted = deletedStaff else { return }
         deletedStaff = nil
-        if form.editorMode != .visual { startEditing(form.content) }
         let (restored, at) = editor.restoreLines(index: deleted.index, removed: deleted.lines, afterRemoval: deleted.remaining)
         func moved(_ position: DocPosition) -> DocPosition {
             position.line >= at ? DocPosition(line: position.line + deleted.lines.count, column: position.column) : position
@@ -247,7 +212,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     /// The staff deleted last: its lines, where they were, and the content without them
     @ObservationIgnored private var deletedStaff: (index: Int, lines: [DocLine], remaining: EditorContent)?
 
-    // MARK: Visual editor state
+    // MARK: Editor state
 
     /// Set while taking in what a field reported, which it already shows, so it needs no new revision
     @ObservationIgnored private var takingInTyping = false
@@ -301,7 +266,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         takingInTyping = true
         defer { takingInTyping = false }
         // a word the keyboard is still composing was typed, even if it's the one that was copied
-        let clip = composition == nil ? copied.map { ClipState(copied: $0, selection: editorSelection, cursor: selection.max) } : nil
+        let clip = composition == nil ? store.copiedText.map { ClipState(copied: $0, selection: editorSelection, cursor: selection.max) } : nil
         if textChanged { editor = editor.editSection(sectionIndex, text, clip: clip) }
         // the edited section's lines start where they did, so the field's selection maps onto them directly
         let start = EditorContent.positionIn(text, firstLine: section.start, offset: selection.min)
@@ -328,12 +293,9 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         }
     }
 
-    /// The text copied or cut last, or nil if it had no chords
-    @ObservationIgnored private var copied: CopiedText?
-
     /// iOS reports a copy or cut before it happens, while the text is still selected
     public func textCopied() {
-        copied = editorSelection.flatMap { editor.copyText($0) }
+        store.copiedText = editorSelection.flatMap { editor.copyText($0) }
     }
 
     public func staffCellTapped(sectionIndex: Int, line: Int, column: Int) {
@@ -474,14 +436,14 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         writeEditorContent()
     }
 
-    /// Show `markup` in the visual editor
+    /// Show `markup` in the editor
     private func startEditing(_ markup: String) {
         editor = EditorContent.fromMarkup(markup)
         editorSelection = nil
         editorComposition = nil
     }
 
-    private func writeEditorContent() { setContent(TabMarkup.serialize(editor.toDocument())) }
+    private func writeEditorContent() { form.content = TabMarkup.serialize(editor.toDocument()) }
 }
 
 extension Array {

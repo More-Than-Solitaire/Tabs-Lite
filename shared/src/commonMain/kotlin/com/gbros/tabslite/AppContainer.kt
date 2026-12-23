@@ -34,6 +34,7 @@ import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.UsageReporter
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
+import com.gbros.tabslite.data.tab.editor.EditorClipboard
 import com.gbros.tabslite.ui.tab.TabPdfWriter
 import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.ErrorReports
@@ -135,6 +136,9 @@ open class AppContainer(
 
     /** Whether this shows the moderators' answers: not on a TV, where nothing can be submitted */
     private val showsReviews = edition.accountsAvailable && platform in listOf(AppPlatform.ANDROID, AppPlatform.IOS)
+
+    /** Shared by every tab editor, so chords can be copied from one tab to another */
+    val editorClipboard = EditorClipboard()
 
     /** The phone as a remote for the TV app; casting only happens with a real [CastTransport] */
     val cast: CastRepository by lazy { CastRepository(castTransport, appScope) }

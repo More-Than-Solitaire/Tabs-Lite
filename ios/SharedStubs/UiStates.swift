@@ -605,7 +605,6 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var tunings: [TabTuning] = TabTuning.forType(.chords)
     public var capo = 0
     public var askForTuning = false
-    public var editorMode: EditorMode = .visual
     public var preview: [TabContentBlock] = []
     public var fontStyle: FontStyle = .modern
     public var submissionStatus: LoadingState = .notStarted
@@ -626,12 +625,8 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var keepPrivate = true
     /// Whether `keepPrivate` can be changed: not while the tab is being sent, or once the server has it
     public var canChangePrivacy = true
-    /// The tab content markup and the selection in it: the source of truth, which the visual editor writes back to
+    /// The tab's markup, which the editor writes back to on every edit
     public var content = ""
-    public var selectionStart = 0
-    public var selectionEnd = 0
-    /// Goes up when the ViewModel changed `content` itself rather than taking in what was typed
-    public var contentRevision = 0
     public var versionDescription = ""
     public var summary = ""
     /// Goes up when the ViewModel filled in `versionDescription` or `summary` itself

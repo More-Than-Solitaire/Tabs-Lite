@@ -14,7 +14,7 @@ import {
   textCopied,
   TWO_DIGIT_WINDOW_MS,
 } from '../src/model/documentEditor';
-import { contentToMarkup, textOf } from '../src/model/editorContent';
+import { contentToMarkup, parseCopied, storableCopied, textOf } from '../src/model/editorContent';
 import { STANDARD_TUNING } from '../src/model/newTab';
 import { draftKey, parseDraft, sameDraft, type TabDraft } from '../src/model/tabDraft';
 
@@ -104,6 +104,21 @@ describe('the clipboard', () => {
   });
 });
 
+describe('copying between editors', () => {
+  it('pastes the chords copied in another editor, where they were', () => {
+    const song = '[Verse]\nIntro: {ch:C}\n[tab]{ch:G}one {ch:D}two[/tab]';
+    const text = '[Verse]\nIntro: \none two';
+    const from = textCopied(documentEditorState(song), 0, 0, text.length);
+    const copied = parseCopied(JSON.parse(JSON.stringify(storableCopied(from.copied!))));
+    const to = sectionTextChanged({ ...documentEditorState(''), copied }, 0, text, text.length, text.length);
+    expect(contentToMarkup(to.content)).toBe(song);
+  });
+
+  it('ignores what isn’t copied text', () => {
+    for (const value of [null, [], 'text', [{ text: 1 }], [{ text: 'a', chords: 'b' }]]) expect(parseCopied(value)).toBeNull();
+  });
+});
+
 describe('tab drafts', () => {
   const draft: TabDraft = {
     fields: { content: '[tab]hi[/tab]', versionDescription: '', difficulty: 'novice', tuning: STANDARD_TUNING, capo: 0 },
@@ -111,7 +126,6 @@ describe('tab drafts', () => {
     summary: '',
     picked: { kind: 'existing', songId: 's1', songName: 'Song', artistName: 'Artist' },
     keepPrivate: false,
-    editorMode: 'markup',
   };
 
   it('are kept under what the page is open for', () => {
@@ -128,12 +142,14 @@ describe('tab drafts', () => {
     expect(parseDraft({ fields: { content: 1 } })).toBeNull();
     expect(parseDraft({ ...draft, fields: { ...draft.fields, difficulty: 'impossible' } })).toBeNull();
     // drafts saved before tabs had a kind are Chords
-    expect(parseDraft({ fields: draft.fields })).toEqual({ ...draft, kind: 'chords', picked: { kind: 'none' }, keepPrivate: true, editorMode: 'visual' });
+    expect(parseDraft({ fields: draft.fields })).toEqual({ ...draft, kind: 'chords', picked: { kind: 'none' }, keepPrivate: true });
+    // drafts from when there was a markup editor open in the only one there is
+    expect(parseDraft({ ...draft, editorMode: 'markup' })).toEqual(draft);
     expect(parseDraft({ ...draft, kind: 'ukulele' })?.kind).toBe('chords');
   });
 
-  it('are the same whatever editor or privacy they were left with', () => {
-    expect(sameDraft(draft, { ...draft, keepPrivate: true, editorMode: 'visual' })).toBe(true);
+  it('are the same whatever privacy they were left with', () => {
+    expect(sameDraft(draft, { ...draft, keepPrivate: true })).toBe(true);
     expect(sameDraft(draft, { ...draft, summary: 'x' })).toBe(false);
     expect(sameDraft(draft, { ...draft, kind: 'guitarTabs' })).toBe(false);
     expect(sameDraft(draft, { ...draft, fields: { ...draft.fields, capo: 1 } })).toBe(false);

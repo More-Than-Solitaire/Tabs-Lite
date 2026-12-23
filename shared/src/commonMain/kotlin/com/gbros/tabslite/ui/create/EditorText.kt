@@ -20,7 +20,7 @@ data class TextSelection(val start: Int, val end: Int = start) {
  * [selection] and [composition] again when [revision] goes up.
  */
 data class DocumentEditorState(
-    /** What the visual editor shows */
+    /** What the editor shows */
     val content: EditorContent = EditorContent.fromMarkup(""),
     /** Where the cursor or selection is, or null when there's none */
     val selection: DocSelection? = null,

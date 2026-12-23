@@ -27,17 +27,15 @@ import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabFile
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.ClipState
-import com.gbros.tabslite.data.tab.editor.CopiedText
 import com.gbros.tabslite.data.tab.editor.DocLine
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
+import com.gbros.tabslite.data.tab.editor.EditorClipboard
 import com.gbros.tabslite.data.tab.editor.EditorContent
-import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.data.tab.editor.TabMarkup
 import com.gbros.tabslite.data.tab.editor.EditorSection
 import com.gbros.tabslite.data.tab.editor.StaffCursor
 import com.gbros.tabslite.data.tab.editor.TabStaff
-import com.gbros.tabslite.data.tab.editor.sanitizeChordName
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.data.tab.TabContent
@@ -182,8 +180,6 @@ data class CreateTabUiState(
 
     /** The tuning sheet should open: tablature needs a tuning first, to name its strings */
     val askForTuning: Boolean = false,
-    /** Whether the content is edited in the visual editor or as markup */
-    val editorMode: EditorMode = EditorMode.Visual,
     /** [content] parsed into blocks, as the preview shows it */
     val preview: List<TabContentBlock> = emptyList(),
     /** The font setting the preview is shown in */
@@ -216,26 +212,16 @@ data class CreateTabUiState(
     /** Whether [keepPrivate] can be changed: not while the tab is being sent, or once the server has it */
     val canChangePrivacy: Boolean = true,
 
-    /**
-     * The source of truth: the visual editor writes back to it on every edit, and the preview and submission
-     * read from it.
-     */
+    /** The tab's markup: the editor writes back to it on every edit, and the preview and submission read from it */
     val content: String = "",
-    /** Where the selection in [content] starts */
-    val selectionStart: Int = 0,
-    /** Where the selection in [content] ends */
-    val selectionEnd: Int = 0,
-
-    /** Goes up when the ViewModel changed [content] itself, rather than taking in what was typed */
-    val contentRevision: Int = 0,
     /** The version description the user wrote */
     val versionDescription: String = "",
     /** What the user changed, when suggesting a fix */
     val summary: String = "",
 
-    /** Goes up when the ViewModel filled in [versionDescription] or [summary] itself, as [contentRevision] does */
+    /** Goes up when the ViewModel filled in [versionDescription] or [summary] itself, rather than taking in what was typed */
     val detailsRevision: Int = 0,
-    /** What the visual editor shows */
+    /** What the editor shows */
     val editor: DocumentEditorState = DocumentEditorState(),
 
     /** Leaving the screen would lose something, so leaving asks first */
@@ -279,8 +265,6 @@ interface CreateTabActions : IDocumentEditorActions {
     fun kindUpdated(kind: NewTabKind)
     /** Sets the capo fret */
     fun capoUpdated(capo: Int)
-    /** Takes in the text editor's content and selection */
-    fun contentUpdated(content: String, selectionStart: Int, selectionEnd: Int)
     /** Takes in the version description as typed */
     fun versionDescriptionUpdated(versionDescription: String)
     /** Takes in the summary of a fix as typed */
@@ -292,11 +276,6 @@ interface CreateTabActions : IDocumentEditorActions {
 
     /** Whether or not a tuning was chosen */
     fun tuningSheetClosed()
-
-    /** Leaves out characters that would break its markup */
-    fun insertChord(chord: String)
-    /** Switches editors; switching to the visual one shows the current markup in it */
-    fun editorModeUpdated(mode: EditorMode)
 
     /** Songs are searched for once the typing pauses */
     fun songQueryUpdated(query: String)
@@ -348,6 +327,8 @@ class CreateTabViewModel(
     private val feedback: FeedbackSender,
     /** What moderators answered about the user's tabs and fixes, to start again from a declined one */
     private val reviews: ReviewResponseRepository,
+    /** The chords of what was copied last, in any editor */
+    private val clipboard: EditorClipboard,
     /** The time in milliseconds, for telling a two-digit fret from two notes */
     private val clock: () -> Long = TimeSource.Monotonic.markNow().let { start -> { start.elapsedNow().inWholeMilliseconds } },
     /** A file's content and capo replace the tab's */
@@ -441,8 +422,6 @@ class CreateTabViewModel(
         val artistName: String,
         /** [Form.newSongArtistId] */
         val newSongArtistId: String?,
-        /** [Form.editorMode] */
-        val editorMode: EditorMode,
         /** [Form.keepPrivate] */
         val keepPrivate: Boolean,
         /** [Form.hasPendingFix] */
@@ -467,7 +446,7 @@ class CreateTabViewModel(
         val asSaved: Boolean = false,
     )
 
-    /** The form's fields and progress, apart from the text ([markup], [details]), the visual editor and the song picker */
+    /** The form's fields and progress, apart from the text ([markup], [details]), the editor and the song picker */
     private data class Form(
         /** Null while none is picked, or the picked song is new and not added yet */
         val songId: String? = null,
@@ -493,8 +472,6 @@ class CreateTabViewModel(
         val tuningRequest: TuningRequest? = null,
         /** As [CreateTabUiState.capo] */
         val capo: Int = 0,
-        /** As [CreateTabUiState.editorMode] */
-        val editorMode: EditorMode = EditorMode.Visual,
         /** As [CreateTabUiState.submissionStatus] */
         val submissionStatus: LoadingState = LoadingState.NotStarted,
         /** As [CreateTabUiState.createdTabId] */
@@ -550,11 +527,8 @@ class CreateTabViewModel(
     /** The song an imported file names, to pick once the search for it finds it */
     private var pickWhenFound: TabFile.Song? = null
 
-    /** The content markup and the selection in it; [revision] goes up when the ViewModel changed them itself */
-    private data class Markup(val text: String = "", val selection: TextSelection = TextSelection(0), val revision: Int = 0)
-
-    /** [CreateTabUiState.content] and its selection */
-    private val markup = MutableStateFlow(Markup())
+    /** [CreateTabUiState.content] */
+    private val markup = MutableStateFlow("")
 
     /** The version description and fix summary; [revision] goes up when the ViewModel filled them in */
     private data class Details(val versionDescription: String = "", val summary: String = "", val revision: Int = 0)
@@ -569,8 +543,8 @@ class CreateTabViewModel(
     private val baseline = MutableStateFlow(Snapshot(songId = selectedSongId))
 
     /** The fields the user can change, as they are in [form], [markup] and [details] */
-    private fun snapshotOf(form: Form, markup: Markup, details: Details) = Snapshot(
-        content = markup.text,
+    private fun snapshotOf(form: Form, markup: String, details: Details) = Snapshot(
+        content = markup,
         versionDescription = details.versionDescription,
         summary = details.summary,
         type = form.type,
@@ -600,9 +574,9 @@ class CreateTabViewModel(
     private val canChangeType = !changesExistingTab
 
     /** [form], [markup], [details] and [baseline] together, as [state] combines them */
-    private data class Editing(val form: Form, val markup: Markup, val details: Details, val baseline: Snapshot)
+    private data class Editing(val form: Form, val markup: String, val details: Details, val baseline: Snapshot)
 
-    /** What the visual editor shows; [writeEditorContent] copies its edits to [markup] */
+    /** What the editor shows; [writeEditorContent] copies its edits to [markup] */
     private val editorState = MutableStateFlow(DocumentEditorState())
 
     /** The change goes up a revision, so the screen's fields take it in. */
@@ -611,10 +585,10 @@ class CreateTabViewModel(
         if (changed == current) changed else changed.copy(revision = current.revision + 1)
     }
 
-    /** The content as the visual editor shows it */
+    /** The content as the editor shows it */
     private val editor: EditorContent get() = editorState.value.content
 
-    /** Where the cursor is in the visual editor, or null when it isn't placed */
+    /** Where the cursor is in the editor, or null when it isn't placed */
     private val editorSelection: DocSelection? get() = editorState.value.selection
 
     /** The last digit written with the fret pad, which a second digit can join to make a two-digit fret */
@@ -624,14 +598,14 @@ class CreateTabViewModel(
     private var lastDigit: LastDigit? = null
 
     /** The content markup */
-    private val content: String get() = markup.value.text
+    private val content: String get() = markup.value
     /** The version description */
     private val versionDescription: String get() = details.value.versionDescription
     /** The summary of a fix */
     private val summary: String get() = details.value.summary
 
     /** [content] parsed into blocks, as [CreateTabUiState.preview] */
-    private val preview = markup.map { it.text }.distinctUntilChanged().map { text -> TabContent(text).contentBlocks }.flowOn(ioDispatcher)
+    private val preview = markup.map { text -> TabContent(text).contentBlocks }.flowOn(ioDispatcher)
 
     /** The message for [CreateTabUiState.userMessage], or null */
     private val userMessage = MutableStateFlow<UserMessage?>(null)
@@ -663,7 +637,6 @@ class CreateTabViewModel(
             tunings = TabTuning.forType(form.type),
             capo = form.capo,
             askForTuning = form.tuningRequest != null,
-            editorMode = form.editorMode,
             preview = preview,
             fontStyle = fontStyle,
             submissionStatus = form.submissionStatus,
@@ -675,10 +648,7 @@ class CreateTabViewModel(
             declinedReason = form.declinedReason,
             keepPrivate = form.keepPrivate,
             canChangePrivacy = !form.keepsWhatWasSent,
-            content = markup.text,
-            selectionStart = markup.selection.start,
-            selectionEnd = markup.selection.end,
-            contentRevision = markup.revision,
+            content = markup,
             versionDescription = details.versionDescription,
             summary = details.summary,
             detailsRevision = details.revision,
@@ -717,14 +687,14 @@ class CreateTabViewModel(
     }
 
     /** What stops the tab from being submitted, in the order the review sheet lists it */
-    private fun problemsOf(form: Form, markup: Markup, details: Details): List<SubmitProblem> = buildList {
+    private fun problemsOf(form: Form, markup: String, details: Details): List<SubmitProblem> = buildList {
         if (form.songId == null && form.newSongGenre == null) {
             add(SubmitProblem.NoSong)
         } else if (!changesExistingTab && (form.songName.isEmpty() || form.artistName.isEmpty())) {
             // a fix or change to the user's own tab is sent without the song
             add(SubmitProblem.SongNotLoaded)
         }
-        if (markup.text.isBlank()) add(SubmitProblem.NoContent)
+        if (markup.isBlank()) add(SubmitProblem.NoContent)
         if (form.difficulty == TabDifficulty.NotSet) add(SubmitProblem.NoDifficulty)
         val tunings = TabTuning.forType(form.type)
         if (tunings.isNotEmpty() && form.tuning == null) add(SubmitProblem.NoTuning)
@@ -747,15 +717,6 @@ class CreateTabViewModel(
     }
 
     override fun capoUpdated(capo: Int) = form.update { it.copy(capo = capo) }
-
-    override fun contentUpdated(content: String, selectionStart: Int, selectionEnd: Int) {
-        markup.update { it.copy(text = content, selection = TextSelection(selectionStart, selectionEnd)) }
-    }
-
-    /** Replaces the content with [text], with the cursor at [cursor], so the text editor shows it */
-    private fun setContent(text: String, cursor: Int = 0) {
-        markup.update { Markup(text, TextSelection(cursor), it.revision + 1) }
-    }
 
     override fun versionDescriptionUpdated(versionDescription: String) {
         details.update { it.copy(versionDescription = versionDescription) }
@@ -780,24 +741,6 @@ class CreateTabViewModel(
     }
 
     override fun tuningSheetClosed() = form.update { it.copy(tuningRequest = null) }
-
-    override fun insertChord(chord: String) {
-        // braces or line breaks in the name would break its markup (`{ch:A}}`)
-        val name = sanitizeChordName(chord)
-        if (name.isEmpty()) return
-
-        val textToInsert = "{ch:$name}"
-        val selection = markup.value.selection
-        val newText = content.replaceRange(selection.min, selection.max, textToInsert)
-        setContent(newText, cursor = selection.min + textToInsert.length)
-    }
-
-    override fun editorModeUpdated(mode: EditorMode) {
-        if (mode == EditorMode.Visual && form.value.editorMode != EditorMode.Visual) startEditing(content)
-        // the pad only writes in the visual editor, and the screen makes room for it while it's open
-        closeFretPad()
-        form.update { it.copy(editorMode = mode) }
-    }
 
     override fun songQueryUpdated(query: String) {
         if (query == picker.value.query) return
@@ -935,7 +878,7 @@ class CreateTabViewModel(
         val textsBefore = before.content.sections.map(before.content::textOf)
         val textChanged = text != textsBefore[sectionIndex]
         // a word the keyboard is still composing was typed, even if it's the one that was copied
-        val clip = copied?.takeIf { composition == null }?.let { ClipState(it, before.selection, selection.max) }
+        val clip = clipboard.copied?.takeIf { composition == null }?.let { ClipState(it, before.selection, selection.max) }
         val content = if (textChanged) before.content.editSection(sectionIndex, text, clip) else before.content
         // the edited section's lines start where they did, so the field's selection maps onto them directly
         val start = EditorContent.positionIn(text, section.start, selection.min)
@@ -970,16 +913,13 @@ class CreateTabViewModel(
         }
     }
 
-    /** The text copied or cut last, or null if it had no chords */
-    private var copied: CopiedText? = null
-
     /** The last text that was selected, and the content it was in: a copy or cut may be reported once nothing is selected any more */
     private var lastSelected: Pair<EditorContent, DocSelection>? = null
 
     override fun textCopied() {
         val (content, selection) = lastSelected ?: return
         val text = content.copyText(selection)
-        copied = text
+        clipboard.copied = text
         // a cut reported afterwards was taken for deleting the text, which leaves its chords
         if (text != null && editor == content.withoutText(selection)) {
             editorState.update { it.copy(content = content.withoutText(selection, text)) }
@@ -1092,8 +1032,6 @@ class CreateTabViewModel(
     private fun restoreDeletedStaff() {
         val deleted = deletedStaff ?: return
         deletedStaff = null
-        // the visual editor doesn't have what was typed as markup
-        if (form.value.editorMode != EditorMode.Visual) startEditing(content)
         val (restored, at) = editor.restoreLines(deleted.index, deleted.lines, deleted.remaining)
         fun moved(position: DocPosition) = if (position.line >= at) position.copy(line = position.line + deleted.lines.size) else position
         updateEditor { it.copy(content = restored, selection = it.selection?.let { cursor -> DocSelection(moved(cursor.start), moved(cursor.end)) }) }
@@ -1141,25 +1079,26 @@ class CreateTabViewModel(
     private fun DocumentEditorState.withCursorMovedTo(cursor: DocPosition, newContent: EditorContent) =
         copy(content = newContent, selection = DocSelection(cursor), composition = null, focusRequest = focusRequest + 1)
 
-    /** The cursor in the visual editor, or the end of the content if it hasn't been placed */
+    /** The cursor in the editor, or the end of the content if it hasn't been placed */
     private fun cursorOrEnd(): DocPosition = editorSelection?.start ?: editor.lines.lastIndex.coerceAtLeast(0).let { line ->
         DocPosition(line, editor.lines.getOrNull(line)?.line?.text?.length ?: 0)
     }
 
-    /** Applies [edit] to the visual editor's content, and writes it to the markup */
+    /** Applies [edit] to the editor's content, and writes it to the markup */
     private fun editEditor(edit: (EditorContent) -> EditorContent) {
         updateEditor { it.copy(content = edit(it.content)) }
         writeEditorContent()
     }
 
-    /** Shows [markup] in the visual editor */
-    private fun startEditing(markup: String) {
-        updateEditor { it.copy(content = EditorContent.fromMarkup(markup), selection = null, composition = null, fretPadOpen = false) }
+    /** Replaces the content with [text], and shows it in the editor */
+    private fun startEditing(text: String) {
+        markup.value = text
+        updateEditor { it.copy(content = EditorContent.fromMarkup(text), selection = null, composition = null, fretPadOpen = false) }
     }
 
-    /** Replaces the markup with the visual editor's content */
+    /** Replaces the markup with the editor's content */
     private fun writeEditorContent() {
-        setContent(TabMarkup.serialize(editor.toDocument()))
+        markup.value = TabMarkup.serialize(editor.toDocument())
     }
 
     override fun submitTab() {
@@ -1454,7 +1393,6 @@ class CreateTabViewModel(
         val before = baseline.value
         val wasAsSaved = snapshotOf(form.value, markup.value, details.value) == form.value.saved
         if (content == before.content) {
-            setContent(filled.content)
             startEditing(filled.content)
         }
         details.update {
@@ -1563,7 +1501,6 @@ class CreateTabViewModel(
             val imported = TabFile.read(text)
             val before = baseline.value
             if (content == before.content) {
-                setContent(imported.content)
                 startEditing(imported.content)
             }
             form.update { current ->
@@ -1654,7 +1591,6 @@ class CreateTabViewModel(
                 )
             }
             details.update { Details(latest.versionDescription, latest.summary, it.revision + 1) }
-            setContent(latest.content)
             startEditing(latest.content)
             baseline.value = latest
         }
@@ -1682,7 +1618,7 @@ class CreateTabViewModel(
     }
 
     /** The draft to keep for these fields */
-    private fun draftOf(form: Form, markup: Markup, details: Details, baseline: Snapshot): Draft {
+    private fun draftOf(form: Form, markup: String, details: Details, baseline: Snapshot): Draft {
         val editing = snapshotOf(form, markup, details)
         val baselineContent = baseline.content.takeIf { it != editing.content }
         return Draft(
@@ -1694,7 +1630,6 @@ class CreateTabViewModel(
             songName = form.songName,
             artistName = form.artistName,
             newSongArtistId = form.newSongArtistId,
-            editorMode = form.editorMode,
             keepPrivate = form.keepPrivate,
             hasPendingFix = form.hasPendingFix,
             replacesEarlierFix = form.replacesEarlierFix,
@@ -1803,7 +1738,6 @@ class CreateTabViewModel(
             difficulty = editing.difficulty,
             tuning = editing.tuning,
             capo = editing.capo,
-            editorMode = draft.editorMode,
             submissionStatus = if (draft.submitted) LoadingState.Success else LoadingState.NotStarted,
             createdTabId = draft.createdTabId,
             original = draft.original?.copy(content = draft.originalContent ?: baselineContent),
@@ -1815,7 +1749,6 @@ class CreateTabViewModel(
             partlySent = draft.partlySent,
             saved = editing.takeIf { draft.asSaved },
         )
-        markup.value = Markup(editing.content, TextSelection(0), revision = 1)
         details.value = Details(editing.versionDescription, editing.summary, revision = 1)
         startEditing(editing.content)
     }

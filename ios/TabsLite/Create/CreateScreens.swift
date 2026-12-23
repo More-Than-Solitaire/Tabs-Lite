@@ -14,12 +14,11 @@ struct SignInToSubmitCard: View {
 }
 
 /// Writing a tab, a new version of one, or a fix to one (`CreateTabContentScreen.kt`): the visual editor
-/// (`DocumentEditorView`, with the fret pad for tablature) or the markup editor, and a preview
+/// (`DocumentEditorView`, with the fret pad for tablature), and a preview
 struct CreateTabContentScreen: View {
     let viewModel: any CreateTabViewModeling
     @Environment(Router.self) private var router
     @State private var showingPreview = false
-    @State private var pickingChord = false
     @State private var reviewing = false
     /// The user left the review sheet to sign in, so it opens again once they have
     @State private var reviewAfterSignIn = false
@@ -73,10 +72,9 @@ struct CreateTabContentScreen: View {
                     .padding(.vertical, 6)
             }
             if detailsExpanded { details }
-            Picker(L.s("label_create_tab_content"), selection: paneBinding) {
-                Text(L.s("label_editor_mode_visual")).tag(Pane.visual)
-                Text(L.s("label_editor_mode_markup")).tag(Pane.markup)
-                Text(L.s("generic_action_preview")).tag(Pane.preview)
+            Picker(L.s("label_create_tab_content"), selection: previewBinding) {
+                Text(L.s("action_edit_tab_content")).tag(false)
+                Text(L.s("generic_action_preview")).tag(true)
             }
             .pickerStyle(.segmented)
             .padding(.horizontal)
@@ -87,26 +85,8 @@ struct CreateTabContentScreen: View {
                     TabContentView(blocks: state.preview, fontSize: 14, fontStyle: state.fontStyle, notation: .english, onChordClick: { _ in })
                         .padding()
                 }
-            } else if state.editorMode == .visual {
-                DocumentEditorView(state: state, actions: viewModel)
             } else {
-                MarkupTextView(
-                    text: state.content,
-                    selection: state.selectionStart..<max(state.selectionEnd, state.selectionStart),
-                    revision: state.contentRevision,
-                    onChange: { text, range in viewModel.contentUpdated(content: text, selectionStart: range.lowerBound, selectionEnd: range.upperBound) }
-                )
-                .accessibilityLabel(L.s("label_create_tab_content"))
-                .overlay(alignment: .topLeading) {
-                    if state.content.isEmpty {
-                        Text(L.s("label_create_tab_content"))
-                            .font(.body.monospaced())
-                            .foregroundStyle(.tertiary)
-                            .padding(17)
-                            .allowsHitTesting(false)
-                    }
-                }
-                insertBar
+                DocumentEditorView(state: state, actions: viewModel)
             }
         }
         .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
@@ -139,9 +119,6 @@ struct CreateTabContentScreen: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button(state.mode == .editOwn && !state.isResubmission ? L.s("action_review_and_save") : L.s("action_review_and_submit")) { reviewing = true }
             }
-        }
-        .sheet(isPresented: $pickingChord) {
-            ChordPickerSheet(title: L.s("title_add_chord"), usedChords: EditorContent.fromMarkup(state.content).usedChords) { viewModel.insertChord(chord: $0) }
         }
         // the keyboard and the fret pad need the room while writing the content, but not while typing in the details
         // (whose fields would go with them)
@@ -234,17 +211,14 @@ struct CreateTabContentScreen: View {
         summary = state.summary
     }
 
-    /// The segmented control: the editor mode (kept by the ViewModel) or the preview (kept here, as on Android)
-    private enum Pane: Hashable { case visual, markup, preview }
-
-    private var paneBinding: Binding<Pane> {
+    /// The segmented control: the editor or the preview (Android's preview button)
+    private var previewBinding: Binding<Bool> {
         Binding(
-            get: { showingPreview ? .preview : state.editorMode == .visual ? .visual : .markup },
-            set: { pane in
+            get: { showingPreview },
+            set: { showPreview in
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                 if state.editor.fretPadOpen { viewModel.closeFretPad() }
-                showingPreview = pane == .preview
-                if pane != .preview { viewModel.editorModeUpdated(mode: pane == .visual ? .visual : .markup) }
+                showingPreview = showPreview
             }
         )
     }
@@ -331,19 +305,6 @@ struct CreateTabContentScreen: View {
                 }
             }
         }
-    }
-
-    /// The markup editor inserts a chord's markup at the cursor (`MarkupEditor`); sections and tablature are the
-    /// visual editor's
-    private var insertBar: some View {
-        HStack {
-            Button { pickingChord = true } label: { Label(L.s("action_insert_chord"), systemImage: "plus.circle") }
-                .buttonStyle(.bordered)
-            Spacer()
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(.bar)
     }
 }
 
@@ -722,72 +683,6 @@ struct SongPickerSheet: View {
         query = picker.query
         newSongName = picker.newSongName
         newSongArtist = picker.newSongArtist
-    }
-}
-
-/// A monospaced text editor that reports its selection, so chords and sections go in at the cursor. SwiftUI's
-/// `TextEditor` only exposes the selection from iOS 18.
-///
-/// The view keeps what it shows itself, so typing shows at once: it takes `text` and `selection` only when
-/// `revision` goes up (`CreateTabUiState.contentRevision`, when the ViewModel changed the content itself), since
-/// what it reported comes back from the ViewModel a moment later, by which time more may have been typed.
-struct MarkupTextView: UIViewRepresentable {
-    let text: String
-    /// UTF-16 offsets, as `CreateTabUiState.selectionStart` / `selectionEnd` are
-    let selection: Range<Int>
-    let revision: Int
-    let onChange: (_ text: String, _ selection: Range<Int>) -> Void
-
-    func makeUIView(context: Context) -> ContentTextView {
-        let view = ContentTextView()
-        view.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .monospacedSystemFont(ofSize: 15, weight: .regular))
-        view.adjustsFontForContentSizeCategory = true
-        view.autocapitalizationType = .none
-        view.autocorrectionType = .no
-        view.smartQuotesType = .no
-        view.smartDashesType = .no
-        view.alwaysBounceVertical = true
-        view.textContainerInset = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
-        view.delegate = context.coordinator
-        return view
-    }
-
-    func updateUIView(_ view: ContentTextView, context: Context) {
-        let coordinator = context.coordinator
-        coordinator.onChange = onChange
-        // the same revision: the view already shows the newest text; and while the keyboard is composing, it has it
-        guard coordinator.shownRevision != revision, view.markedTextRange == nil else { return }
-        coordinator.shownRevision = revision
-        coordinator.isUpdating = true
-        defer { coordinator.isUpdating = false }
-        if view.text != text {
-            view.text = text
-            // the undo stack's ranges are in the old text
-            view.undoManager?.removeAllActions()
-        }
-        let length = (text as NSString).length
-        let start = min(selection.lowerBound, length)
-        let range = NSRange(location: start, length: min(selection.upperBound, length) - start)
-        if view.selectedRange != range { view.selectedRange = range }
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(onChange: onChange) }
-
-    final class Coordinator: NSObject, UITextViewDelegate {
-        var onChange: (_ text: String, _ selection: Range<Int>) -> Void
-        var isUpdating = false
-        /// The revision the view last took the text of, nil until it has
-        var shownRevision: Int?
-        init(onChange: @escaping (_ text: String, _ selection: Range<Int>) -> Void) { self.onChange = onChange }
-
-        func textViewDidChange(_ textView: UITextView) { report(textView) }
-        func textViewDidChangeSelection(_ textView: UITextView) { report(textView) }
-
-        private func report(_ textView: UITextView) {
-            guard !isUpdating else { return }
-            let range = textView.selectedRange
-            onChange(textView.text, range.location..<(range.location + range.length))
-        }
     }
 }
 

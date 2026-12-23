@@ -26,16 +26,11 @@ final class CreateTabAdapter: CreateTabViewModeling {
     func difficultyUpdated(difficulty: SharedStubs.TabDifficulty) { kotlin.difficultyUpdated(difficulty: difficulty.sameCase(in: Shared.TabDifficulty.self)) }
     func kindUpdated(kind: SharedStubs.NewTabKind) { kotlin.kindUpdated(kind: kind.sameCase(in: Shared.NewTabKind.self)) }
     func capoUpdated(capo: Int) { kotlin.capoUpdated(capo: Int32(capo)) }
-    func contentUpdated(content: String, selectionStart: Int, selectionEnd: Int) {
-        kotlin.contentUpdated(content: content, selectionStart: Int32(selectionStart), selectionEnd: Int32(selectionEnd))
-    }
     func versionDescriptionUpdated(versionDescription: String) { kotlin.versionDescriptionUpdated(versionDescription: versionDescription) }
     func summaryUpdated(summary: String) { kotlin.summaryUpdated(summary: summary) }
     func keepPrivateUpdated(keepPrivate: Bool) { kotlin.keepPrivateUpdated(keepPrivate: keepPrivate) }
     func tuningUpdated(tuning: SharedStubs.TabTuning) { kotlin.tuningUpdated(tuning: tuning.sameCase(in: Shared.TabTuning.self)) }
     func tuningSheetClosed() { kotlin.tuningSheetClosed() }
-    func insertChord(chord: String) { kotlin.insertChord(chord: chord) }
-    func editorModeUpdated(mode: SharedStubs.EditorMode) { kotlin.editorModeUpdated(mode: mode.sameCase(in: Shared.EditorMode.self)) }
     func songQueryUpdated(query: String) { kotlin.songQueryUpdated(query: query) }
     func songPicked(song: SharedStubs.SongChoice) {
         kotlin.songPicked(song: Shared.SongChoice(songId: song.songId, songName: song.songName, artistName: song.artistName))
@@ -161,7 +156,6 @@ extension SharedStubs.CreateTabUiState {
         tunings = state.tunings.map { $0.sameCase(in: SharedStubs.TabTuning.self) }
         capo = Int(state.capo)
         askForTuning = state.askForTuning
-        editorMode = state.editorMode.sameCase(in: SharedStubs.EditorMode.self)
         preview = state.preview.map(SharedStubs.TabContentBlock.init)
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
         submissionStatus = SharedStubs.LoadingState(state.submissionStatus)
@@ -176,9 +170,6 @@ extension SharedStubs.CreateTabUiState {
         keepPrivate = state.keepPrivate
         canChangePrivacy = state.canChangePrivacy
         content = state.content
-        selectionStart = Int(state.selectionStart)
-        selectionEnd = Int(state.selectionEnd)
-        contentRevision = Int(state.contentRevision)
         versionDescription = state.versionDescription
         summary = state.summary
         detailsRevision = Int(state.detailsRevision)

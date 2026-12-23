@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -31,9 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -41,18 +37,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.toFontFamily
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -67,7 +57,6 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
-import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.common.InfoCard
@@ -168,7 +157,7 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
         val importFile: (suspend () -> String)? = route.importUri?.let { uri -> { readImportedFile(contentResolver, uri) } }
         val viewModel = viewModel {
             CreateTabViewModel(
-                route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, app.feedback, app.reviews,
+                route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, app.feedback, app.reviews, app.editorClipboard,
                 importFile = importFile, editOwn = route.editOwn, initialSongQuery = route.songQuery,
                 // keeps the draft if the app's process is stopped while it's in the background
                 savedState = createSavedStateHandle(),
@@ -430,9 +419,7 @@ fun CreateTabContentScreen(
             capo = state.capo,
             hasDescription = state.versionDescription.isNotBlank(),
             hasSummary = state.summary.isNotBlank(),
-            editorMode = state.editorMode,
             onOpen = { keyboardController?.hide(); openDetail = it },
-            onEditorModeChange = actions::editorModeUpdated,
             songName = if (state.canChangeSong) state.songName else null,
             kind = if (state.canChangeType) state.kind else null,
             hasTuning = state.tunings.isNotEmpty(),
@@ -458,21 +445,11 @@ fun CreateTabContentScreen(
                         )
                     }
                 }
-            } else if (state.editorMode == EditorMode.Visual) {
+            } else {
                 DocumentEditor(
                     state = state.editor,
                     actions = actions,
                     modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                MarkupEditor(
-                    content = state.content,
-                    selection = TextSelection(state.selectionStart, state.selectionEnd),
-                    revision = state.contentRevision,
-                    actions = actions,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
         }
@@ -602,44 +579,5 @@ private fun SaveDraftDialog(onSaveDraft: () -> Unit, onDiscard: () -> Unit, onKe
 private fun SaveDraftDialogPreview() {
     AppTheme {
         SaveDraftDialog(onSaveDraft = {}, onDiscard = {}, onKeepEditing = {})
-    }
-}
-
-/** Editing the tab's raw markup, with a field for inserting chords at the cursor */
-@Composable
-private fun MarkupEditor(content: String, selection: TextSelection, revision: Int, actions: CreateTabActions, modifier: Modifier = Modifier) {
-    var chordToInsert by remember { mutableStateOf("") }
-    // kept here so typing shows at once; taken from the state again when the ViewModel changes the content itself
-    var value by remember(revision) { mutableStateOf(TextFieldValue(content, TextRange(selection.start, selection.end))) }
-    val monoFont = remember { Font(R.font.roboto_mono_regular).toFontFamily() }
-    Column(modifier = modifier) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = {
-                value = it
-                actions.contentUpdated(it.text, it.selection.start, it.selection.end)
-            },
-            // so tablature lines up, as it does in the visual editor
-            textStyle = LocalTextStyle.current.copy(fontFamily = monoFont),
-            label = { Text(stringResource(id = R.string.label_create_tab_content)) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        )
-        Row(modifier = Modifier.fillMaxWidth()) {
-            OutlinedTextField(
-                value = chordToInsert,
-                onValueChange = { chordToInsert = it },
-                label = { Text(stringResource(id = R.string.label_create_tab_chord)) },
-                modifier = Modifier.weight(1f),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
-            )
-            TextButton(onClick = {
-                actions.insertChord(chordToInsert)
-                chordToInsert = ""
-            }) {
-                Text(stringResource(id = R.string.action_insert_chord))
-            }
-        }
     }
 }

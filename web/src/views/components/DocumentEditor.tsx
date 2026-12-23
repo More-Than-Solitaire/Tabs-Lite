@@ -29,6 +29,7 @@ import {
 } from '../../model/editorContent';
 import { chordColumns, chordSuggestions, sanitizeChordName } from '../../model/tabDocument';
 import { STAFF_SYMBOLS } from '../../model/tabStaff';
+import { copiedText, rememberCopied } from '../../store/copiedText';
 import { isTouchScreen } from '../links';
 import { Modal } from './Modal';
 
@@ -290,7 +291,12 @@ function ChordTextSection({
   // the system's clipboard only gets the text, so the editor remembers the chords above it
   const reportCopy = (el: HTMLTextAreaElement) => {
     const { selectionStart, selectionEnd } = el;
-    if (selectionStart !== selectionEnd) onChange((s) => textCopied(s, sectionIndex, selectionStart, selectionEnd));
+    if (selectionStart === selectionEnd) return;
+    onChange((s) => {
+      const next = textCopied(s, sectionIndex, selectionStart, selectionEnd);
+      rememberCopied(next.copied);
+      return next;
+    });
   };
 
   // Only report the cursor when it moved, so clicks and arrow keys don't re-render for nothing.
@@ -406,7 +412,11 @@ function ChordTextSection({
           onInput={(e) => report(e.currentTarget)}
           onSelect={(e) => reportCursor(e.currentTarget)}
           onKeyUp={(e) => reportCursor(e.currentTarget)}
-          onFocus={(e) => reportCursor(e.currentTarget)}
+          onFocus={(e) => {
+            // something may have been copied in another editor since, even in another browser tab
+            onChange((s) => ({ ...s, copied: copiedText() }));
+            reportCursor(e.currentTarget);
+          }}
           onCopy={(e) => reportCopy(e.currentTarget)}
           onCut={(e) => reportCopy(e.currentTarget)}
         />
