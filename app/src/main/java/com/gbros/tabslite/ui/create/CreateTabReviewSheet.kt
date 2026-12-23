@@ -13,6 +13,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -84,6 +86,7 @@ fun ReviewTabSheet(
     onSignIn: () -> Unit,
     onDismiss: () -> Unit,
     onKeepPrivateChange: (Boolean) -> Unit = {},
+    onMakeNewVersion: () -> Unit = {},
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         ReviewTabContent(
@@ -94,6 +97,7 @@ fun ReviewTabSheet(
             onRetrySong = onRetrySong,
             onSignIn = onSignIn,
             onKeepPrivateChange = onKeepPrivateChange,
+            onMakeNewVersion = onMakeNewVersion,
         )
     }
 }
@@ -108,6 +112,7 @@ internal fun ReviewTabContent(
     onRetrySong: () -> Unit = {},
     onSignIn: () -> Unit,
     onKeepPrivateChange: (Boolean) -> Unit,
+    onMakeNewVersion: () -> Unit = {},
 ) {
     val isFix = state.mode == CreateTabMode.SuggestFix
     Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
@@ -172,6 +177,8 @@ internal fun ReviewTabContent(
             KeepPrivateSwitch(keepPrivate = state.keepPrivate, enabled = state.canChangePrivacy, onChange = onKeepPrivateChange)
         }
 
+        if (state.isBigFix) BigFixCard(onMakeNewVersion = onMakeNewVersion)
+
         RightsNotice()
 
         if (!state.isSignedIn) {
@@ -212,6 +219,25 @@ private fun ReviewRow(icon: ImageVector, tint: Color, text: String, action: @Com
     }
 }
 
+/** Says that the fix may be too big to be approved, and offers to make it a new version instead */
+@Composable
+private fun BigFixCard(onMakeNewVersion: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(stringResource(id = R.string.title_big_fix), style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = stringResource(id = R.string.message_big_fix),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+            )
+            Button(onClick = onMakeNewVersion) { Text(stringResource(id = R.string.action_make_new_version)) }
+        }
+    }
+}
+
 /** Asks for only tabs the user may share, with a link to the website's copyright policy */
 @Composable
 private fun RightsNotice() {
@@ -249,6 +275,29 @@ private fun ReviewTabContentPreview() {
                 problems = listOf(SubmitProblem.NoDifficulty),
             ),
             versionDescription = "Played with a capo on 2",
+            onFixProblem = {},
+            onSubmit = {},
+            onSignIn = {},
+            onKeepPrivateChange = {},
+        )
+    }
+}
+
+/** Preview of the review of a fix that's better as a new version */
+@Preview(showBackground = true)
+@Composable
+private fun ReviewBigFixPreview() {
+    AppTheme {
+        ReviewTabContent(
+            state = CreateTabUiState(
+                mode = CreateTabMode.SuggestFix,
+                songName = "Wonderwall",
+                artistName = "Oasis",
+                isSignedIn = true,
+                problems = emptyList(),
+                isBigFix = true,
+            ),
+            versionDescription = "",
             onFixProblem = {},
             onSubmit = {},
             onSignIn = {},

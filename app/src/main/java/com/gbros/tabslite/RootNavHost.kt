@@ -46,6 +46,7 @@ import com.gbros.tabslite.ui.account.tvApprovalScreen
 import com.gbros.tabslite.ui.create.createTabContentScreen
 import com.gbros.tabslite.ui.create.navigateToCreateTab
 import com.gbros.tabslite.ui.create.navigateToTabGuide
+import com.gbros.tabslite.ui.create.navigateToVersionOfFix
 import com.gbros.tabslite.ui.create.tabGuideScreen
 import com.gbros.tabslite.ui.create.navigateToCreatedTab
 import com.gbros.tabslite.ui.create.navigateToEditOwnTab
@@ -298,6 +299,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
                 onNavigateBack = navController::popBackStack,
                 onNavigateToAccount = navigateToAccount,
                 onNavigateToGuide = navController::navigateToTabGuide,
+                onNavigateToVersionOfFix = navController::navigateToVersionOfFix,
             )
             tabGuideScreen(onNavigateBack = navController::popBackStack)
         }

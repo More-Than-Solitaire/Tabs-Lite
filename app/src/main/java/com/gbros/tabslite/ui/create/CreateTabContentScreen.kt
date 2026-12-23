@@ -102,6 +102,8 @@ data class CreateTabContentRoute(
     val editOwn: Boolean = false,
     /** What the song picker searches for to start with, when [songId] is null */
     val songQuery: String? = null,
+    /** Whether to open on the review sheet, going on from the one of a fix that became this new version */
+    val review: Boolean = false,
 )
 
 /**
@@ -130,6 +132,13 @@ fun NavController.navigateToSuggestTabFix(songId: String, tabId: String, importU
 /** Change the user's own private or pending tab in place */
 fun NavController.navigateToEditOwnTab(songId: String, tabId: String, importUri: String? = null) {
     navigate(CreateTabContentRoute(songId, editTabId = tabId, importUri = importUri, editOwn = true))
+}
+
+/** Go on with a fix as [version], replacing the fix's editor in the back stack; the new one opens with the draft of it */
+fun NavController.navigateToVersionOfFix(version: NewVersionOf) {
+    navigate(CreateTabContentRoute(version.songId, version.tabId, review = true)) {
+        popUpTo<CreateTabContentRoute> { inclusive = true }
+    }
 }
 
 /** Open the tab that was just created, replacing the editor (which can no longer submit) in the back stack */
@@ -164,6 +173,7 @@ fun NavGraphBuilder.createTabContentScreen(
     onNavigateToTabByTabId: (String) -> Unit,
     onNavigateToAccount: () -> Unit,
     onNavigateToGuide: () -> Unit,
+    onNavigateToVersionOfFix: (NewVersionOf) -> Unit,
 ) {
     composable<CreateTabContentRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<CreateTabContentRoute>()
@@ -189,6 +199,8 @@ fun NavGraphBuilder.createTabContentScreen(
             navigateToTabByTabId = onNavigateToTabByTabId,
             onSignIn = onNavigateToAccount,
             onOpenGuide = onNavigateToGuide,
+            onOpenNewVersion = onNavigateToVersionOfFix,
+            openReview = route.review,
         )
     }
 }
@@ -206,12 +218,15 @@ fun CreateTabContentScreen(
     navigateToTabByTabId: (String) -> Unit,
     onSignIn: () -> Unit,
     onOpenGuide: () -> Unit,
+    onOpenNewVersion: (NewVersionOf) -> Unit = {},
+    /** Whether the review sheet is open to start with */
+    openReview: Boolean = false,
 ) {
     val isFix = state.mode == CreateTabMode.SuggestFix
     val keyboardController = LocalSoftwareKeyboardController.current
     var showPreview by rememberSaveable { mutableStateOf(false) }
     var openDetail by rememberSaveable { mutableStateOf<TabDetail?>(null) }
-    var showReview by rememberSaveable { mutableStateOf(false) }
+    var showReview by rememberSaveable { mutableStateOf(openReview) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     KeepScreenOn()
 
@@ -252,6 +267,7 @@ fun CreateTabContentScreen(
         )
     }
     LaunchedEffect(state.draftSaved) { if (state.draftSaved) navigateBack() }
+    LaunchedEffect(state.newVersionOf) { state.newVersionOf?.let(onOpenNewVersion) }
 
     var successDialogSuppressed by rememberSaveable { mutableStateOf(false) }
     // tablature needs a tuning, to name its strings
@@ -524,6 +540,7 @@ fun CreateTabContentScreen(
             onSignIn = { showReview = false; onSignIn() },
             onDismiss = { showReview = false },
             onKeepPrivateChange = actions::keepPrivateUpdated,
+            onMakeNewVersion = actions::makeNewVersion,
         )
     }
 
