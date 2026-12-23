@@ -25,8 +25,9 @@ enum Route: Hashable {
     /// editor, starting with a search for `songQuery`
     case createTab(importUri: URL?, songQuery: String? = nil)
     /// `CreateTabContentRoute(songId, tabId, editTabId, importUri, editOwn)`: `editOwn` changes the user's own private
-    /// or pending tab `editTabId` in place (`navigateToEditOwnTab`) rather than suggesting a fix to it
-    case createTabContent(songId: String, tabId: String?, editTabId: String?, importUri: URL?, editOwn: Bool = false)
+    /// or pending tab `editTabId` in place (`navigateToEditOwnTab`) rather than suggesting a fix to it. `review` opens
+    /// on the review sheet, going on from the one of a fix that became this new version (`navigateToVersionOfFix`).
+    case createTabContent(songId: String, tabId: String?, editTabId: String?, importUri: URL?, editOwn: Bool = false, review: Bool = false)
     /// `AccountRoute`
     case account
     /// `AccountRoute(closeOnSignIn = true)`: the account screen, opened to sign in for something on the screen under

@@ -34,6 +34,8 @@ const PAGES = [
   ['tv-cast', '/cast'],
   ['about', '/about'],
   ['privacy', '/privacy'],
+  ['guide', '/guide'],
+  ['create', '/create'],
 ];
 
 /** Hosts the check must not reach: production Firestore, Firebase Auth and Functions, and Sentry */

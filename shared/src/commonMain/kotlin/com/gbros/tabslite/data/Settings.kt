@@ -93,6 +93,8 @@ data class Settings(
     val chordFollowCalibration: ChordFollowCalibration = ChordFollowCalibration.DEFAULT,
     /** Whether the user asked not to be shown again which formats Import tab reads */
     val importTabFormatsDismissed: Boolean = false,
+    /** Whether the user closed the card that offers the guide to writing tabs */
+    val tabGuideCardDismissed: Boolean = false,
     /** Whether the tip that a long press opens a chord's chart while following chords has been shown */
     val chordFollowTapTipShown: Boolean = false,
     /** The Apple TVs that were cast to, which the cast picker lists even while the app is closed there */
@@ -158,6 +160,8 @@ data class Settings(
                 chordFollowCalibration = parseChordFollowCalibration(values[Preference.CHORD_FOLLOW_CALIBRATION]),
                 importTabFormatsDismissed = values[Preference.IMPORT_TAB_FORMATS_DISMISSED]?.toBooleanStrictOrNull()
                     ?: defaults.importTabFormatsDismissed,
+                tabGuideCardDismissed = values[Preference.TAB_GUIDE_CARD_DISMISSED]?.toBooleanStrictOrNull()
+                    ?: defaults.tabGuideCardDismissed,
                 chordFollowTapTipShown = values[Preference.CHORD_FOLLOW_TAP_TIP_SHOWN]?.toBooleanStrictOrNull()
                     ?: defaults.chordFollowTapTipShown,
                 savedAppleTvs = parseSavedAppleTvs(values[Preference.SAVED_APPLE_TVS]),
@@ -326,6 +330,9 @@ class SettingsRepository(private val dataAccess: DataAccess) {
 
     /** Saves [Settings.importTabFormatsDismissed] */
     suspend fun setImportTabFormatsDismissed(dismissed: Boolean) = save(Preference.IMPORT_TAB_FORMATS_DISMISSED, dismissed.toString())
+
+    /** Saves [Settings.tabGuideCardDismissed] */
+    suspend fun setTabGuideCardDismissed(dismissed: Boolean) = save(Preference.TAB_GUIDE_CARD_DISMISSED, dismissed.toString())
 
     /** Saves [Settings.chordFollowTapTipShown] */
     suspend fun setChordFollowTapTipShown(shown: Boolean) = save(Preference.CHORD_FOLLOW_TAP_TIP_SHOWN, shown.toString())

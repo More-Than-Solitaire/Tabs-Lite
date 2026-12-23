@@ -17,6 +17,8 @@ struct SignInToSubmitCard: View {
 /// (`DocumentEditorView`, with the fret pad for tablature) or the markup editor, and a preview
 struct CreateTabContentScreen: View {
     let viewModel: any CreateTabViewModeling
+    /// Whether the review sheet opens with the screen
+    var openReview = false
     @Environment(Router.self) private var router
     @State private var showingPreview = false
     @State private var pickingChord = false
@@ -26,6 +28,9 @@ struct CreateTabContentScreen: View {
     /// Asked when leaving with changes (`CreateTabContentScreen.kt`'s `DiscardChangesDialog`)
     @State private var askToDiscard = false
     @State private var pickingSong = false
+    @State private var showingGuide = false
+    /// So the review sheet only opens by itself once, not on coming back from another screen
+    @State private var openedReview = false
     /// The problem the review sheet's Fix was tapped for, fixed once the review sheet has closed
     @State private var fixAfterReview: SubmitProblem?
     @State private var detailsExpanded = true
@@ -38,6 +43,9 @@ struct CreateTabContentScreen: View {
     private enum DetailsField: Hashable { case versionDescription, summary }
 
     private var state: CreateTabUiState { viewModel.state }
+
+    /// Whether something about this tab or draft shows above the editor, which the guide's card leaves the room to
+    private var hasNotice: Bool { state.hasPendingFix || state.replacesEarlierFix || state.isSavedDraft || state.declinedReason != nil }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -69,6 +77,12 @@ struct CreateTabContentScreen: View {
             if let reason = state.declinedReason {
                 Label(reason.isEmpty ? L.s("label_tab_not_approved") : L.s("message_declined_reason", reason), systemImage: "info.circle")
                     .font(.footnote)
+                    .padding(.horizontal)
+                    .padding(.vertical, 6)
+            }
+            // hidden with the details while writing, which needs the room, and while another notice shows
+            if state.showTabGuideCard && detailsExpanded && !showingPreview && !hasNotice {
+                TabGuideCard(onOpenGuide: { showingGuide = true }, onDismiss: { withAnimation { viewModel.dismissTabGuideCard() } })
                     .padding(.horizontal)
                     .padding(.vertical, 6)
             }
@@ -175,7 +189,19 @@ struct CreateTabContentScreen: View {
                 viewModel.staffCellTapped(sectionIndex: staff, line: 0, column: 4)
             }
             if LaunchArguments.current.sheet == .songPicker && state.canChangeSong { pickingSong = true }
+            if LaunchArguments.current.sheet == .tabGuide { showingGuide = true }
         }
+        .onAppear {
+            guard openReview, !openedReview else { return }
+            openedReview = true
+            reviewing = true
+        }
+        .onChange(of: state.newVersionOf) { _, version in
+            guard let version else { return }
+            reviewing = false
+            router.replaceTop(with: .createTabContent(songId: version.songId, tabId: version.tabId, editTabId: nil, importUri: nil, review: true))
+        }
+        .sheet(isPresented: $showingGuide) { TabGuideView() }
         .sheet(isPresented: Binding(get: { state.askForTuning }, set: { if !$0 { viewModel.tuningSheetClosed() } })) {
             TuningChoiceSheet(tunings: state.tunings, selected: state.tuning) { viewModel.tuningUpdated(tuning: $0) }
         }
@@ -508,6 +534,15 @@ private struct ReviewSheet: View {
                                 }
                             }
                             .disabled(submitting || !state.canChangePrivacy)
+                        }
+                    }
+                    if state.isBigFix {
+                        Section {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(L.s("title_big_fix")).font(.headline)
+                                Text(L.s("message_big_fix")).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Button(L.s("action_make_new_version")) { viewModel.makeNewVersion() }.disabled(submitting)
                         }
                     }
                     Section {

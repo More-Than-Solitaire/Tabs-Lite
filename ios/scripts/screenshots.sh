@@ -118,6 +118,7 @@ shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
 # a new tab: the editor opens at once, and its song is picked in a sheet
 shoot 24-new-tab -fakes -route "tabslite://create?q=amazing"
 shoot 25-song-picker -fakes -route "tabslite://create?q=amazing" -openSheet songPicker
+shoot 25b-tab-guide -fakes -route "tabslite://create?q=amazing" -openSheet tabGuide
 shoot 29-search-tab -fakes -tab search
 shoot 30-account-signed-out -fakes -signedOut -route tabslite://account
 shoot 31-song-versions-offline -fakes -route tabslite://song/offline
