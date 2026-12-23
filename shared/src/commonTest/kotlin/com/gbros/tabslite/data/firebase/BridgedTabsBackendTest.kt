@@ -177,6 +177,20 @@ class BridgedTabsBackendTest {
     }
 
     @Test
+    fun tabsOfASongWithoutAGenreCanStillBeAddedAndChanged() = runTest {
+        uid = "u1"
+        // songs from before new ones needed a genre
+        firestore.documents["songs/s1"] = mapOf("artist_id" to "a1", "artist_name" to "Oasis", "song_genre" to "", "song_name" to "Wonderwall")
+
+        val created = backend.createTab(TabRequestType(song_id = "s1", content = "first"), isPrivate = false)
+        // the rules want the song's own genre
+        assertEquals("", firestore.sets.single().second["song_genre"])
+
+        backend.updateOwnTab(TabEditRequestType(tab_id = created.tabId, content = "second"))
+        assertEquals("second", firestore.updates.single().second["content"])
+    }
+
+    @Test
     fun missingTabIsNotFound() = runTest {
         firestore.queryResult = { FirestoreQuerySnapshot(emptyList(), isFromCache = false) }
 

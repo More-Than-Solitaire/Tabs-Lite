@@ -10,6 +10,7 @@ import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.TabMembership
 import com.gbros.tabslite.data.playlist.PlaylistFileExportType
 import com.gbros.tabslite.data.playlist.PlaylistTab
+import com.gbros.tabslite.data.playlist.SavedTab
 import com.gbros.tabslite.data.playlist.SelfContainedPlaylist
 import com.gbros.tabslite.data.sync.PlaylistSharing
 import com.gbros.tabslite.data.sync.PlaylistSyncer
@@ -179,6 +180,9 @@ class PlaylistRepository(
 
     /** The transposition is null if it isn't a favorite; the whole is null until the tab is stored */
     fun observeTabWithFavoriteTranspose(tabId: String): Flow<TabWithTranspose?> = dataAccess.observeTabWithFavoriteTranspose(tabId)
+
+    /** Which of the song's stored tabs are in Favorites or the user's playlists, once for each they're in */
+    fun observeSavedTabsOfSong(songId: String): Flow<List<SavedTab>> = dataAccess.observeSavedTabsOfSong(songId)
 
     /** Whether the tab is in Favorites, as that changes */
     fun observeIsFavorite(tabId: String): Flow<Boolean> = dataAccess.observeTabIsFavorite(tabId)

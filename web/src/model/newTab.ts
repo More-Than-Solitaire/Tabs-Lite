@@ -5,7 +5,7 @@
  */
 import { PENDING, PRIVATE } from './tab';
 
-/** `SongGenre`: stored value (its `toString()`) and a label. `''` ("Other") is no genre, which a new song may have. */
+/** `SongGenre`: stored value (its `toString()`) and a label. A new song needs one; `''` ("Other") is none. */
 export const SONG_GENRES: { value: string; label: string }[] = [
   { value: 'blues', label: 'Blues' },
   { value: 'classical', label: 'Classical' },
@@ -215,6 +215,8 @@ export type SubmitProblem =
   | 'noSong'
   /** The song's name and artist haven't loaded, or the song wasn't found */
   | 'songNotLoaded'
+  /** The new song has no genre, in a draft from when it was optional */
+  | 'noGenre'
   /** A fix or an edit, and the tab it's of hasn't loaded */
   | 'tabNotLoaded'
   | 'noContent'
@@ -232,6 +234,7 @@ export type SubmitProblem =
 export const PROBLEM_TEXT: Record<SubmitProblem, string> = {
   noSong: 'Pick the song this is a tab of',
   songNotLoaded: 'The song’s details haven’t loaded. Check your connection.',
+  noGenre: 'Choose a genre for the new song',
   tabNotLoaded: 'The tab hasn’t loaded. Check your connection.',
   noContent: 'Write the tab’s chords and lyrics',
   noDifficulty: 'Choose a difficulty',
@@ -249,10 +252,11 @@ export interface SubmitCheck {
   /** What a fix says was changed; empty for anything else */
   summary: string;
   /**
-   * The song a new tab is for: null while none is picked, its names empty while they haven't loaded.
+   * The song a new tab is for: null while none is picked, its names empty while they haven't loaded,
+   * its genre only given for a new song.
    * A fix or an edit is sent without the song, so leave this out for them.
    */
-  song?: Pick<SongInfo, 'songName' | 'artistName'> | null;
+  song?: (Pick<SongInfo, 'songName' | 'artistName'> & { genre?: string }) | null;
   /** For a fix or an edit: the tab as it is, or null while it hasn't loaded */
   original?: NewTabFields | null;
   /** The tab's type, whose instrument the tuning must be for */
@@ -267,6 +271,7 @@ export function submitProblems({ fields, summary, song, original, type = 'Chords
     if (!original) problems.push('tabNotLoaded');
   } else if (!song) problems.push('noSong');
   else if (!song.songName || !song.artistName) problems.push('songNotLoaded');
+  else if (song.genre === '') problems.push('noGenre');
   if (!/\S/.test(fields.content)) problems.push('noContent');
   if (!fields.difficulty) problems.push('noDifficulty');
   if (!tuningFits(type, fields.tuning)) problems.push(fields.tuning && tuningFromString(fields.tuning) ? 'tuningDoesNotFitType' : 'noTuning');

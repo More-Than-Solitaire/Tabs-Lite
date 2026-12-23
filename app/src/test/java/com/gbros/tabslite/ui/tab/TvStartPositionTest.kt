@@ -59,12 +59,12 @@ class TvStartPositionTest {
     fun aTabAPhoneOpenedStartsAtTheMusic() {
         open(startAtContent = true)
         compose.onNodeWithText("Verse 1]", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Difficulty", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("E A D G B E", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun aTabOpenedOnTheTvStartsAtItsHeader() {
         open(startAtContent = false)
-        compose.onNodeWithText("Difficulty", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("E A D G B E", substring = true).assertIsDisplayed()
     }
 }

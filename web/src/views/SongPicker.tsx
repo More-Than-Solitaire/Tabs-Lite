@@ -142,7 +142,7 @@ export function SongPicker({
           class="new-song stack"
           onSubmit={(e) => {
             e.preventDefault();
-            if (canPickNewSong(songName, artistName)) onPick(newSongPick(songName, artistName, genre, artist.match, artist.id));
+            if (canPickNewSong(songName, artistName, genre)) onPick(newSongPick(songName, artistName, genre, artist.match, artist.id));
           }}
         >
           <h3>New song</h3>
@@ -158,9 +158,11 @@ export function SongPicker({
             {artist.match === 'new' && <span class="status">New artist: added along with your tab</span>}
           </label>
           <label>
-            Genre (optional)
+            Genre
             <select value={genre} onChange={(e) => setGenre(e.currentTarget.value)}>
-              <option value="">Not set</option>
+              <option value="" disabled>
+                Not set
+              </option>
               {SONG_GENRES.map((g) => (
                 <option key={g.value} value={g.value}>
                   {g.label}
@@ -169,7 +171,7 @@ export function SongPicker({
             </select>
           </label>
           <div class="actions">
-            <button type="submit" class="primary" disabled={!canPickNewSong(songName, artistName)}>
+            <button type="submit" class="primary" disabled={!canPickNewSong(songName, artistName, genre)}>
               Use this song
             </button>
           </div>

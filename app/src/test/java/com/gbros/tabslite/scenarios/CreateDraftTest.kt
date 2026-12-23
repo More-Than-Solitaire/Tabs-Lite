@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.toFontFamily
 import androidx.lifecycle.SavedStateHandle
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.DocPosition
@@ -518,6 +519,36 @@ class CreateDraftTest {
         assertEquals(EditorContent.fromMarkup(restored.content), shown.editor.content)
         restored.capoUpdated(2)
         assertTrue(restored.state.shown().hasUnsavedChanges)
+    }
+
+    @Test
+    fun aDraftWhoseNewSongHasNoGenreAsksForTheSongAgain() = app.scenario {
+        signIn("alice")
+        val savedState = SavedStateHandle()
+        val screen = newCreateTab(savedState = savedState)
+        screen.newSongUpdated("First Song", "Brand New Band", SongGenre.Folk)
+        screen.newSongPicked()
+        screen.typeContent("[Verse]\n{ch:G}Hello")
+        screen.state.shown()
+
+        // as versions up to 5.0.7 saved it when no genre was picked
+        val restoredState = stopProcess(screen, savedState)
+        val draft = restoredState.get<String>("create_tab_draft")!!
+        val withoutGenre = draft.replace("\"Folk\"", "\"Other\"")
+        assertFalse(draft == withoutGenre)
+        restoredState["create_tab_draft"] = withoutGenre
+        val restored = newCreateTab(savedState = restoredState)
+
+        assertEquals("[Verse]\n{ch:G}Hello", restored.content)
+        val shown = restored.state.shown()
+        assertTrue(SubmitProblem.NoSong in shown.problems)
+        // what was typed for the song is kept, so only the genre is missing
+        assertEquals("First Song", shown.songPicker.newSongName)
+        assertEquals("Brand New Band", shown.songPicker.newSongArtist)
+        assertFalse(shown.songPicker.canPickNewSong)
+        restored.newSongUpdated("First Song", "Brand New Band", SongGenre.Folk)
+        restored.newSongPicked()
+        assertFalse(SubmitProblem.NoSong in restored.state.shown().problems)
     }
 
     @Test

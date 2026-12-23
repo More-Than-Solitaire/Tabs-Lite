@@ -86,6 +86,7 @@ type Detail = 'song' | 'summary' | 'type' | 'difficulty' | 'tuning' | 'capo' | '
 const PROBLEM_DETAIL: Record<SubmitProblem, Detail | null> = {
   noSong: 'song',
   songNotLoaded: null,
+  noGenre: 'song',
   tabNotLoaded: null,
   noContent: null,
   noDifficulty: 'difficulty',
@@ -610,7 +611,7 @@ export function CreateTabPage({
 
       <div class="detail-chips" role="toolbar" aria-label="Tab details">
         {canChangeSong && (
-          <DetailChip needsAttention={reviewed && picked.kind === 'none'} onClick={() => setOpenDetail('song')}>
+          <DetailChip needsAttention={reviewed && (picked.kind === 'none' || problems.includes('noGenre'))} onClick={() => setOpenDetail('song')}>
             {song ? `♪ ${song.songName}` : 'Pick song'}
           </DetailChip>
         )}
