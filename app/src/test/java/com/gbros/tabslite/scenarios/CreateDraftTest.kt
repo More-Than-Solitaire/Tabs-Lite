@@ -106,7 +106,7 @@ class CreateDraftTest {
         val state = mutableStateOf(CreateTabUiState(hasUnsavedChanges = true))
         compose.setContent {
             AppTheme {
-                CreateTabContentScreen(state = state.value, actions = NoActions, navigateBack = { navigatedBack++ }, navigateToTabByTabId = {}, onSignIn = {})
+                CreateTabContentScreen(state = state.value, actions = NoActions, navigateBack = { navigatedBack++ }, navigateToTabByTabId = {}, onSignIn = {}, onOpenGuide = {})
             }
         }
 
@@ -140,7 +140,7 @@ class CreateDraftTest {
         }
         compose.setContent {
             AppTheme {
-                CreateTabContentScreen(state = state(), actions = actions, navigateBack = {}, navigateToTabByTabId = {}, onSignIn = {})
+                CreateTabContentScreen(state = state(), actions = actions, navigateBack = {}, navigateToTabByTabId = {}, onSignIn = {}, onOpenGuide = {})
             }
         }
     }

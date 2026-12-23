@@ -40,6 +40,7 @@ class SettingsTest {
         assertEquals(0.5f, settings.autoscrollButtonOpacity)
         assertEquals(false, settings.autoscrollHideSystemBars)
         assertEquals(false, settings.importTabFormatsDismissed)
+        assertEquals(false, settings.tabGuideCardDismissed)
 
         assertEquals(null, settings.tunerTuningId)
         assertEquals(TunerMode.Auto, settings.tunerMode)
@@ -66,6 +67,7 @@ class SettingsTest {
             Preference.AUTOSCROLL_BUTTON_OPACITY to "0.0",
             Preference.AUTOSCROLL_HIDE_SYSTEM_BARS to "true",
             Preference.IMPORT_TAB_FORMATS_DISMISSED to "true",
+            Preference.TAB_GUIDE_CARD_DISMISSED to "true",
             Preference.SAVED_APPLE_TVS to """[{"id":"apple-tv","name":"Den","added":"later"}]""",
             Preference.TUNER_TUNING_ID to "drop-d",
             Preference.TUNER_A4 to "432.0",
@@ -88,6 +90,7 @@ class SettingsTest {
         assertEquals(0f, settings.autoscrollButtonOpacity)
         assertEquals(true, settings.autoscrollHideSystemBars)
         assertEquals(true, settings.importTabFormatsDismissed)
+        assertEquals(true, settings.tabGuideCardDismissed)
         assertEquals(listOf(SavedTv("apple-tv", "Den")), settings.savedAppleTvs)
         assertEquals("drop-d", settings.tunerTuningId)
         assertEquals(432.0, settings.tunerA4Hz, 0.0)

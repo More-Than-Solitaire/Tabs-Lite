@@ -582,6 +582,16 @@ public struct DocumentEditorState: Hashable, Sendable {
     public init() {}
 }
 
+/// `ui.create.NewVersionOf`: where a fix went on as a new version
+public struct NewVersionOf: Hashable, Sendable {
+    public let songId: String
+    public let tabId: String
+    public init(songId: String, tabId: String) {
+        self.songId = songId
+        self.tabId = tabId
+    }
+}
+
 /// `ui.create.CreateTabUiState`
 public struct CreateTabUiState: Hashable, Sendable {
     public var mode: CreateTabMode = .newTab
@@ -608,6 +618,8 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var editorMode: EditorMode = .visual
     public var preview: [TabContentBlock] = []
     public var fontStyle: FontStyle = .modern
+    /// Whether to offer the guide to writing tabs: until its card is closed, and never for a change to the user's own tab
+    public var showTabGuideCard = false
     public var submissionStatus: LoadingState = .notStarted
     public var createdTabId: String? = nil
     public var problems: [SubmitProblem] = [.songNotLoaded, .noContent, .noDifficulty, .noTuning]
@@ -638,6 +650,10 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var detailsRevision = 0
     /// What the visual editor shows
     public var editor = DocumentEditorState()
+    /// The fix changes so much of the tab that moderators may decline it, so the review offers to make it a new version
+    public var isBigFix = false
+    /// Set once `makeNewVersion()` has kept the draft: the screen goes on in the new version's editor
+    public var newVersionOf: NewVersionOf? = nil
     /// A message to show, such as the Undo for a deleted staff
     public var userMessage: UserMessage? = nil
     public init() {}

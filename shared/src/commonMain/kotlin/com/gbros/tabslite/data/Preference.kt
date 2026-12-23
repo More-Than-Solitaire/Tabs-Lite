@@ -116,6 +116,9 @@ data class Preference(
         /** Stores [Settings.importTabFormatsDismissed] */
         const val IMPORT_TAB_FORMATS_DISMISSED: String = "IMPORT_TAB_FORMATS_DISMISSED"
 
+        /** Stores [Settings.tabGuideCardDismissed] */
+        const val TAB_GUIDE_CARD_DISMISSED: String = "TAB_GUIDE_CARD_DISMISSED"
+
         /** Stores [Settings.chordFollowTapTipShown] */
         const val CHORD_FOLLOW_TAP_TIP_SHOWN: String = "CHORD_FOLLOW_TAP_TIP_SHOWN"
 

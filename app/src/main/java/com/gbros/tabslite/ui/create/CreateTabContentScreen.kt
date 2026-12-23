@@ -65,6 +65,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.ListMaxWidth
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.tab.editor.EditorMode
@@ -101,6 +102,8 @@ data class CreateTabContentRoute(
     val editOwn: Boolean = false,
     /** What the song picker searches for to start with, when [songId] is null */
     val songQuery: String? = null,
+    /** Whether to open on the review sheet, going on from the one of a fix that became this new version */
+    val review: Boolean = false,
 )
 
 /**
@@ -131,6 +134,13 @@ fun NavController.navigateToEditOwnTab(songId: String, tabId: String, importUri:
     navigate(CreateTabContentRoute(songId, editTabId = tabId, importUri = importUri, editOwn = true))
 }
 
+/** Go on with a fix as [version], replacing the fix's editor in the back stack; the new one opens with the draft of it */
+fun NavController.navigateToVersionOfFix(version: NewVersionOf) {
+    navigate(CreateTabContentRoute(version.songId, version.tabId, review = true)) {
+        popUpTo<CreateTabContentRoute> { inclusive = true }
+    }
+}
+
 /** Open the tab that was just created, replacing the editor (which can no longer submit) in the back stack */
 fun NavController.navigateToCreatedTab(tabId: String) {
     navigate(TabRoute(tabId, source = UsageMetrics.TabSource.CREATED.value)) {
@@ -158,7 +168,13 @@ internal suspend fun readImportedFile(contentResolver: ContentResolver, uri: Str
 }
 
 /** Registers the tab editor's destination */
-fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigateToTabByTabId: (String) -> Unit, onNavigateToSignIn: () -> Unit) {
+fun NavGraphBuilder.createTabContentScreen(
+    onNavigateBack: () -> Unit,
+    onNavigateToTabByTabId: (String) -> Unit,
+    onNavigateToSignIn: () -> Unit,
+    onNavigateToGuide: () -> Unit,
+    onNavigateToVersionOfFix: (NewVersionOf) -> Unit,
+) {
     composable<CreateTabContentRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<CreateTabContentRoute>()
         val context = LocalContext.current
@@ -182,6 +198,9 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
             navigateBack = onNavigateBack,
             navigateToTabByTabId = onNavigateToTabByTabId,
             onSignIn = onNavigateToSignIn,
+            onOpenGuide = onNavigateToGuide,
+            onOpenNewVersion = onNavigateToVersionOfFix,
+            openReview = route.review,
         )
     }
 }
@@ -198,12 +217,16 @@ fun CreateTabContentScreen(
     navigateBack: () -> Unit,
     navigateToTabByTabId: (String) -> Unit,
     onSignIn: () -> Unit,
+    onOpenGuide: () -> Unit,
+    onOpenNewVersion: (NewVersionOf) -> Unit = {},
+    /** Whether the review sheet is open to start with */
+    openReview: Boolean = false,
 ) {
     val isFix = state.mode == CreateTabMode.SuggestFix
     val keyboardController = LocalSoftwareKeyboardController.current
     var showPreview by rememberSaveable { mutableStateOf(false) }
     var openDetail by rememberSaveable { mutableStateOf<TabDetail?>(null) }
-    var showReview by rememberSaveable { mutableStateOf(false) }
+    var showReview by rememberSaveable { mutableStateOf(openReview) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     KeepScreenOn()
 
@@ -253,6 +276,7 @@ fun CreateTabContentScreen(
         )
     }
     LaunchedEffect(state.draftSaved) { if (state.draftSaved) navigateBack() }
+    LaunchedEffect(state.newVersionOf) { state.newVersionOf?.let(onOpenNewVersion) }
 
     var successDialogSuppressed by rememberSaveable { mutableStateOf(false) }
     // tablature needs a tuning, to name its strings
@@ -423,6 +447,18 @@ fun CreateTabContentScreen(
             }
         }
 
+        // one card at a time, and none while writing, which needs the room
+        val roomForGuideCard = !state.hasPendingFix && !state.replacesEarlierFix && state.declinedReason == null &&
+            !state.tabChangedSinceDraft && !state.isSavedDraft &&
+            !showPreview && !state.editor.fretPadOpen && !WindowInsets.isImeVisible
+        if (state.showTabGuideCard && roomForGuideCard) {
+            TabGuideCard(
+                onOpenGuide = onOpenGuide,
+                onDismiss = actions::dismissTabGuideCard,
+                modifier = Modifier.readableWidth(ListMaxWidth).padding(horizontal = 16.dp),
+            )
+        }
+
         TabDetailChips(
             isFix = isFix,
             difficulty = state.difficulty,
@@ -532,6 +568,7 @@ fun CreateTabContentScreen(
             },
             onDismiss = { showReview = false },
             onKeepPrivateChange = actions::keepPrivateUpdated,
+            onMakeNewVersion = actions::makeNewVersion,
         )
     }
 
