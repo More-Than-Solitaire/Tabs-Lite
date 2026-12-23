@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.net.InetSocketAddress
@@ -64,7 +65,8 @@ internal class SocketLineServer(
                     if (trySend(connection).isFailure) connection.close()
                 }
             } catch (ex: IOException) {
-                close(ex)
+                // closed below, as the app left the screen
+                if (isActive) close(ex)
             }
         }
         awaitClose {

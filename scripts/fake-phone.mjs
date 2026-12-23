@@ -75,6 +75,8 @@ try {
   await expect('it shows the tab, transposed', (s) => s.tabId === TAB_ID && s.transpose === 2);
   await expect('where the tab is scrolled', (s) => typeof s.position === 'number');
   if (onShown) execSync(onShown, { stdio: 'inherit', env: { ...process.env, NAME: 'cast-tab' } });
+  // a slow TV scrolls to the music once it has laid the tab out, which would undo a scroll before that
+  await new Promise((resolve) => setTimeout(resolve, 3000));
   const top = state.position;
   send('ScrollBy', { pages: 0.8 });
   await expect('it scrolled a page', (s) => s.position > top + 1);

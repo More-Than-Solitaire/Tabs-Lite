@@ -8,12 +8,15 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -36,6 +39,13 @@ class SocketLineServerTest {
 
     /** The TV app's end */
     private val tv = LanCastReceiverTransport(SocketLineServer(onScreen, port), scope, heartbeatMs = 50)
+
+    @Before
+    fun listen() {
+        // as the app does once it has started; phones are only taken then
+        scope.launch { tv.senderConnected.collect() }
+        scope.launch { tv.incomingCommands.collect() }
+    }
 
     @After
     fun stop() = scope.cancel()
