@@ -26,9 +26,26 @@ class AccountScreenTest {
 
         compose.onNodeWithText("Account").assertIsDisplayed()
         compose.onNodeWithText("Email me a sign-in link").assertIsDisplayed()
+        val free = compose.onNodeWithText("Accounts are free").getUnclippedBoundsInRoot()
         val signIn = compose.onNodeWithText("Sign in with Google").getUnclippedBoundsInRoot()
-        val pro = compose.onNodeWithText("Tabs Lite Pro").getUnclippedBoundsInRoot()
+        val pro = compose.onNodeWithText("Tabs Lite Pro (optional)").getUnclippedBoundsInRoot()
+        assertTrue(free.bottom <= signIn.top)
         assertTrue(signIn.bottom <= pro.top)
+    }
+
+    @Test
+    fun signedInWithoutProSaysTheAccountIsFree() {
+        show(AccountUiState(isSignedIn = true, plusPrice = "$7.00"))
+
+        compose.onNodeWithText("You have a free account. Tabs Lite Pro is optional.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPurchaseWaitingForAnAccountAsksToSignInForIt() {
+        show(AccountUiState(hasUnlinkedPurchase = true))
+
+        compose.onNodeWithText("This device has a Pro subscription", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Accounts are free").assertDoesNotExist()
     }
 
     @Test

@@ -137,7 +137,10 @@ struct AccountScreen: View {
         Form {
             if state.proAvailable {
                 // signing in comes first, since subscribing needs it and the list of what Pro has would hide it
-                if !state.isSignedIn { signInSection }
+                if !state.isSignedIn {
+                    signInReasonSection
+                    signInSection
+                }
                 proSection
                 if !state.isPlus { purchaseDetailsSection }
             } else {
@@ -178,11 +181,27 @@ struct AccountScreen: View {
         }
     }
 
+    /// Above the ways to sign in: that accounts are free, or with a subscription already on this device, that signing in
+    /// adds it to the account
+    private var signInReasonSection: some View {
+        Section {
+            if state.hasUnlinkedPurchase {
+                Text(L.s("plus_finish_setup")).font(.subheadline)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L.s("account_free_title")).font(.title2.bold())
+                    Text(L.s("account_sign_in_prompt")).font(.subheadline)
+                }
+                .padding(.vertical, 4)
+            }
+        }
+    }
+
     private var proSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text(L.s("plus_title")).font(.title2.bold())
+                    Text(L.s(state.isSignedIn ? "plus_title" : "plus_optional_title")).font(.title2.bold())
                     if state.isPlus { ProBadge(isPlus: true) }
                 }
                 if state.isPlus {
@@ -208,12 +227,9 @@ struct AccountScreen: View {
             }
             .padding(.vertical, 4)
 
-            if !state.isPlus {
-                if !state.isSignedIn {
-                    // subscribing happens after signing in, so the purchase belongs to the account; a subscription
-                    // already on this device is added to the account once signed in (AccountScreen.kt)
-                    Text(L.s(state.hasUnlinkedPurchase ? "plus_finish_setup" : "account_sign_in_prompt")).font(.footnote).foregroundStyle(.secondary)
-                } else if state.hasUnlinkedPurchase {
+            // subscribing happens after signing in, so the purchase belongs to the account
+            if state.isSignedIn && !state.isPlus {
+                if state.hasUnlinkedPurchase {
                     // already bought on this device: it's being added to the account, so not offered again
                     EmptyView()
                 } else if let price = state.plusPrice {

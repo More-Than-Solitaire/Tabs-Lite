@@ -42,10 +42,11 @@ export function AccountPage() {
   return <section>{account.user ? <SignedIn account={account} /> : <SignedOut />}</section>;
 }
 
+/** What Tabs Lite Pro adds, under a heading that says it's optional. */
 function PlusBenefits() {
   return (
     <div class="card">
-      <h2>Tabs Lite Pro</h2>
+      <h2>Tabs Lite Pro (optional)</h2>
       <ul class="benefits">
         <li>Favorites and playlists synced across your devices</li>
         <li>Share playlists with a link, and share private tabs and playlists with people you invite</li>
@@ -81,8 +82,8 @@ function SignedOut() {
   return (
     <>
       <h1>Account</h1>
-      <PlusBenefits />
-      <p>Sign in with a free Tabs Lite account to subscribe, or to use a Pro subscription you already have.</p>
+      <h2>Accounts are free</h2>
+      <p>You don't need Tabs Lite Pro to sign in, rate tabs, keep notes on them, or submit your own.</p>
       {error && <p class="status error">{error}</p>}
       <div class="stack sign-in-options">
         <button type="button" class="primary" disabled={busy} onClick={() => run(signInWithGoogle)}>
@@ -111,6 +112,7 @@ function SignedOut() {
           </form>
         )}
       </div>
+      <PlusBenefits />
     </>
   );
 }
@@ -121,7 +123,7 @@ function SignedIn({ account }: { account: AccountState }) {
   const [error, setError] = useState('');
   const e = account.entitlement;
 
-  let status = "This account doesn't have an active Pro subscription.";
+  let status = 'You have a free account. Tabs Lite Pro is optional.';
   if (account.isPlus && e) {
     status = e.hasNoEndDate ? 'Pro is active with no end date.' : `Pro is active until ${e.expiresAt?.toLocaleDateString()}.`;
   }

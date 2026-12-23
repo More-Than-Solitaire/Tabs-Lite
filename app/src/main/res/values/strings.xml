@@ -601,6 +601,7 @@
 
     <!-- Tabs Lite Pro and accounts -->
     <string name="plus_title" translation_description="The name of the paid Tabs Lite subscription. Usually left untranslated.">Tabs Lite Pro</string>
+    <string name="plus_optional_title" translation_description="Heading above the list of what the paid Tabs Lite Pro subscription adds, shown to users who are signing in, so they know they don't need to buy it. Tabs Lite Pro is a name; don't translate it.">Tabs Lite Pro (optional)</string>
     <string name="plus_intro" translation_description="Short pitch shown at the top of the Tabs Lite Pro screen">Support Tabs Lite and unlock:</string>
     <string name="plus_benefit_sync" translation_description="Tabs Lite Pro benefit: favorites and playlists sync between the user's devices">Favorites and playlists synced across your devices</string>
     <string name="plus_benefit_share" translation_description="Tabs Lite Pro benefit: playlists can be shared with other people using a link">Share playlists with a link</string>
@@ -613,7 +614,8 @@
     <string name="plus_action_subscribe" translation_description="Button to buy the yearly Tabs Lite Pro subscription. %1$s is the localized yearly price, e.g. $7.00">Subscribe for %1$s / year</string>
     <string name="plus_action_get" translation_description="Short button that opens the Tabs Lite Pro screen, shown next to features that need Pro">Get Pro</string>
     <string name="account_title" translation_description="Title of the screen to sign in or out, and to get Tabs Lite Pro">Account</string>
-    <string name="account_sign_in_prompt" translation_description="Shown above the sign-in options to signed out users. Accounts are free; Tabs Lite Pro is bought after signing in">Sign in with a free account to rate tabs, keep notes on them, and submit your own. You can subscribe to Tabs Lite Pro after signing in.</string>
+    <string name="account_free_title" translation_description="Heading above the sign-in options, telling signed out users that an account costs nothing">Accounts are free</string>
+    <string name="account_sign_in_prompt" translation_description="Shown under the heading Accounts are free, above the sign-in options. Tabs Lite Pro is the paid subscription, which an account doesn't need">You don\'t need Tabs Lite Pro to sign in, rate tabs, keep notes on them, or submit your own.</string>
     <string name="plus_purchase_unavailable" translation_description="Shown on the Tabs Lite Pro screen when the subscription can't be bought on this device because it doesn't have Google Play">Tabs Lite Pro can\'t be bought through Google Play on this device, but you can buy it on tabslite.com. Sign in there with this account and Pro works here too.</string>
     <string name="plus_purchase_try_later" translation_description="Shown on the Tabs Lite Pro screen in place of the subscribe button, when Google Play is on the device but its price for the subscription couldn't be loaded">Tabs Lite Pro isn\'t available from Google Play right now. Check your connection, or try again later.</string>
     <string name="plus_purchase_failed" translation_description="Shown on the Tabs Lite Pro screen, under the subscribe button, after buying the subscription through Google Play failed">Couldn\'t buy Pro through Google Play. Try again, or come back later.</string>
@@ -648,7 +650,7 @@
     <string name="account_signed_in_as" translation_description="Shows which account is signed in. %1$s is the email address">Signed in as %1$s</string>
     <string name="account_plus_active" translation_description="Subscription status. %1$s is the date the current subscription period ends">Pro is active until %1$s</string>
     <string name="account_plus_active_no_end_date" translation_description="Subscription status when Pro was given to the account with no end date (no subscription to renew)">Pro is active with no end date</string>
-    <string name="account_plus_inactive" translation_description="Subscription status when the signed in account doesn't have Tabs Lite Pro">This account doesn\'t have an active Pro subscription.</string>
+    <string name="account_plus_inactive" translation_description="Subscription status when the signed in account doesn't have Tabs Lite Pro, the paid subscription">You have a free account. Tabs Lite Pro is optional.</string>
     <string name="account_linking" translation_description="Shown while the app confirms the user's purchase with the server">Setting up Pro…</string>
     <string name="account_link_failed" translation_description="Shown when the app couldn't confirm the user's purchase with the server">Couldn\'t finish setting up Pro. Check your connection and try again.</string>
     <string name="account_link_other_account" translation_description="Shown when this device's Google Play subscription is already attached to a different Tabs Lite account">This Google Play subscription is already used by a different Tabs Lite account. Sign out and sign in with that account instead.</string>

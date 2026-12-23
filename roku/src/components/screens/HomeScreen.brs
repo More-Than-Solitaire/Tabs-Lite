@@ -73,8 +73,8 @@ end function
 ' What the Account section says before it's opened
 function AccountText() as string
     state = m.account.state
-    if not state.signedIn then return "Press OK to sign in or create a free account. With Tabs Lite Pro, your favorites and playlists are the same on all your devices."
-    plan = "Tabs Lite Pro isn't active."
+    if not state.signedIn then return "Press OK to sign in or create an account. Accounts are free. With Tabs Lite Pro, which is optional, your favorites and playlists are the same on all your devices."
+    plan = "You have a free account."
     if state.pro then plan = "Tabs Lite Pro is active."
     return "Signed in as " + state.email + Chr(10) + Chr(10) + plan + " Press OK to manage your account."
 end function

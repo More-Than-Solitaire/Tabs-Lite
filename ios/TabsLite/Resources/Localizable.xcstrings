@@ -193,6 +193,18 @@
         }
       }
     },
+    "account_free_title": {
+      "comment": "Heading above the sign-in options, telling signed out users that an account costs nothing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accounts are free"
+          }
+        }
+      }
+    },
     "account_link_failed": {
       "comment": "Shown when the app couldn't confirm the user's purchase with the server",
       "extractionState": "manual",
@@ -254,25 +266,25 @@
       }
     },
     "account_plus_inactive": {
-      "comment": "Subscription status when the signed in account doesn't have Tabs Lite Pro",
+      "comment": "Subscription status when the signed in account doesn't have Tabs Lite Pro, the paid subscription",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This account doesn't have an active Pro subscription."
+            "value": "You have a free account. Tabs Lite Pro is optional."
           }
         }
       }
     },
     "account_sign_in_prompt": {
-      "comment": "Shown above the sign-in options to signed out users. Accounts are free; Tabs Lite Pro is bought after signing in",
+      "comment": "Shown under the heading Accounts are free, above the sign-in options. Tabs Lite Pro is the paid subscription, which an account doesn't need",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in with a free account to rate tabs, keep notes on them, and submit your own. You can subscribe to Tabs Lite Pro after signing in."
+            "value": "You don't need Tabs Lite Pro to sign in, rate tabs, keep notes on them, or submit your own."
           }
         }
       }
@@ -7227,6 +7239,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Support Tabs Lite and unlock:"
+          }
+        }
+      }
+    },
+    "plus_optional_title": {
+      "comment": "Heading above the list of what the paid Tabs Lite Pro subscription adds, shown to users who are signing in, so they know they don't need to buy it. Tabs Lite Pro is a name; don't translate it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabs Lite Pro (optional)"
           }
         }
       }

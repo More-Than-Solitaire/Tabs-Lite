@@ -28,7 +28,10 @@ struct TVAccountScreen: View {
             if state.isSignedIn {
                 signedIn(model, state)
             } else {
-                Text(L.s(state.proAvailable ? "account_sign_in_prompt" : "ios_tv_account_prompt")).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(L.s("account_free_title")).font(.title3)
+                    Text(L.s(state.proAvailable ? "account_sign_in_prompt" : "ios_tv_account_prompt")).foregroundStyle(.secondary)
+                }
                 TVSignInCode(state: model.signIn) { model.newCode() }
                     .onAppear { model.start() }
                     .onDisappear { model.stop() }
@@ -79,7 +82,7 @@ private struct TVPro: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text(L.s("plus_title")).font(.title3)
+            Text(L.s(state.isSignedIn ? "plus_title" : "plus_optional_title")).font(.title3)
             if state.isPlus {
                 if state.plusHasNoEndDate {
                     Text(L.s("account_plus_active_no_end_date"))
@@ -87,6 +90,7 @@ private struct TVPro: View {
                     Text(L.s("account_plus_active", expires.formatted(date: .long, time: .omitted)))
                 }
             } else if !isSettingUp {
+                if state.isSignedIn { Text(L.s("account_plus_inactive")) }
                 Text(L.s("plus_intro"))
                 ForEach(["plus_benefit_sync", "plus_benefit_chord_tunings", "plus_benefit_simplify", "plus_benefit_support"], id: \.self) { key in
                     Label(L.s(key), systemImage: "checkmark.circle.fill").foregroundStyle(.secondary)

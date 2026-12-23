@@ -197,8 +197,9 @@ fun AccountScreen(
                     onDeleteAccount = onDeleteAccount
                 )
             } else if (tvSignIn != null) {
+                SignInReason(hasUnlinkedPurchase = state.hasUnlinkedPurchase)
                 tvSignIn()
-                PlusBenefits()
+                OptionalPlus()
             } else {
                 SignedOutContent(
                     state = state,
@@ -210,6 +211,24 @@ fun AccountScreen(
             }
         }
     }
+}
+
+/** Above the ways to sign in: that accounts are free and what they're for, or with [hasUnlinkedPurchase], that signing in sets up Pro */
+@Composable
+private fun SignInReason(hasUnlinkedPurchase: Boolean) {
+    if (hasUnlinkedPurchase) {
+        InfoCard(text = stringResource(id = R.string.plus_finish_setup))
+    } else {
+        Text(text = stringResource(id = R.string.account_free_title), style = MaterialTheme.typography.titleLarge)
+        Text(text = stringResource(id = R.string.account_sign_in_prompt))
+    }
+}
+
+/** What Tabs Lite Pro adds, under a heading saying it's optional, so it doesn't look needed to sign in */
+@Composable
+private fun OptionalPlus() {
+    Text(text = stringResource(id = R.string.plus_optional_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
+    PlusBenefits()
 }
 
 /** A card listing what Tabs Lite Pro adds */
@@ -314,14 +333,11 @@ private fun SignedOutContent(
     }
 
     // first, as most come here for something a free account does (rating a tab, say)
-    InfoCard(
-        text = stringResource(id = if (state.hasUnlinkedPurchase) R.string.plus_finish_setup else R.string.account_sign_in_prompt)
-    )
+    SignInReason(hasUnlinkedPurchase = state.hasUnlinkedPurchase)
     SignInOptions(state, isGoogleSignInAvailable, onSignInWithGoogle, onSendEmailLink)
 
     // subscribing happens after signing in, so the purchase belongs to the account
-    Text(text = stringResource(id = R.string.plus_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
-    PlusBenefits()
+    OptionalPlus()
 }
 
 /** Sign in with Google (if [isGoogleSignInAvailable]) or by an emailed link */
