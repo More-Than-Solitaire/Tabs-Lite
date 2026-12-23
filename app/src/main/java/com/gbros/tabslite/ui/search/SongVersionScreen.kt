@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.search
 
+import com.gbros.tabslite.ui.common.NewReviewResponseIcon
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -79,7 +80,7 @@ fun NavGraphBuilder.songVersionScreen(
         val route = navBackStackEntry.toRoute<SongVersionRoute>()
         val app = LocalContext.current.appContainer
         val viewModel = viewModel {
-            SongVersionViewModel(route.songId, app.tabs, app.account, TabType.entries.firstOrNull { it.name == route.type })
+            SongVersionViewModel(route.songId, app.tabs, app.account, app.reviews, TabType.entries.firstOrNull { it.name == route.type })
         }
         SongVersionDestination(
             viewModel = viewModel,
@@ -172,7 +173,7 @@ fun SongVersionScreen(
             CenteredListWidth(contentPadding = navigationBarPadding()) { sides ->
                 LazyColumn(contentPadding = sides) {
                     items(state.versions, key = { it.tabId }) { version ->
-                        SongVersionListItem(version = version) {
+                        SongVersionListItem(version = version, hasNewResponse = version.tabId in state.newResponseTabIds) {
                             onNavigateToTab(version.tabId)
                         }
                     }
@@ -195,9 +196,9 @@ fun SongVersionScreen(
     }
 }
 
-/** One version: its number and part, what sets it apart, its rating and its number of votes */
+/** One version: its number and part, what sets it apart, its rating and its number of votes, and an icon if [hasNewResponse] */
 @Composable
-private fun SongVersionListItem(version: Tab, onClick: () -> Unit) {
+private fun SongVersionListItem(version: Tab, hasNewResponse: Boolean, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .clickable(onClick = onClick)
@@ -222,6 +223,7 @@ private fun SongVersionListItem(version: Tab, onClick: () -> Unit) {
                     )
                 }
             }
+            if (hasNewResponse) NewReviewResponseIcon(modifier = Modifier.padding(horizontal = 8.dp))
             val rating = ratingDescription(version)
             Row(modifier = Modifier.clearAndSetSemantics { contentDescription = rating }) {
                 RatingIcon(rating = version.rating)

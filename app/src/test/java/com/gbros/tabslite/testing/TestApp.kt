@@ -1,5 +1,8 @@
 package com.gbros.tabslite.testing
 
+import com.gbros.tabslite.data.ReviewResponseRepository
+import com.gbros.tabslite.ui.review.ReviewResponsesUiState
+import com.gbros.tabslite.ui.review.ReviewResponsesViewModel
 import android.content.Context
 import android.os.Parcel
 import androidx.core.os.bundleOf
@@ -192,6 +195,9 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     lateinit var account: AccountRepository
         private set
 
+    /** What moderators answered, which the screens share */
+    private lateinit var reviews: ReviewResponseRepository
+
     /** Pro someone sponsors for everyone, on [accountServer] and [playStore] */
     lateinit var sponsorships: SponsorshipRepository
         private set
@@ -351,9 +357,10 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         settle()
     }
 
-    /** The user comes back to the app, which retries the playlist tab downloads that failed */
+    /** The user comes back to the app, which retries the playlist tab downloads that failed and fetches the moderators' answers if that's due */
     fun bringToForeground() {
         playlists.retryMissingTabDownloads()
+        if (edition.accountsAvailable) reviews.refreshIfDue()
         settle()
     }
 
@@ -424,7 +431,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * storage full banner.
      */
     fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents))
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), reviews = reviews, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents))
         return TestHomeScreen(viewModel, documents).also(::open)
     }
 
@@ -458,7 +465,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open a playlist, as from the Playlists tab
      */
     fun newPlaylistScreen(playlistId: Int): TestPlaylistScreen {
-        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account, feedback = feedback, ioDispatcher = dispatcher))
+        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account, feedback = feedback, reviews = reviews, ioDispatcher = dispatcher))
         return TestPlaylistScreen(viewModel).also(::open)
     }
 
@@ -501,7 +508,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * [type] first if it has any
      */
     fun newSongVersions(songId: String, type: TabType? = null): TestSongVersionScreen {
-        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, account = account, initialType = type))
+        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, account = account, reviews = reviews, initialType = type))
         return TestSongVersionScreen(viewModel).also(::open)
     }
 
@@ -545,16 +552,19 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * [songQuery]), from the content of [startingTabId] if given, or from a file [importFile] reads
      */
     fun newCreateTab(songId: String? = null, startingTabId: String? = null, importFile: (suspend () -> String)? = null, songQuery: String? = null, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, feedback, importFile = importFile, initialSongQuery = songQuery, savedState = savedState, ioDispatcher = dispatcher))
+        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, feedback, reviews, importFile = importFile, initialSongQuery = songQuery, savedState = savedState, ioDispatcher = dispatcher))
         return TestCreateTabScreen(viewModel).also(::open)
     }
+
+    /** Open the list of what moderators answered, as from the main menu */
+    fun newReviewResponses(): ReviewResponsesUiState = keep(ReviewResponsesViewModel(reviews)).state.shown()
 
     /**
      * Start suggesting a fix to the tab with [tabId] of the song with [songId], as from the tab screen's
      * Edit tab, Suggest a fix (or from a file the user picked to import, which [importFile] reads)
      */
     fun newSuggestFix(songId: String, tabId: String, importFile: (suspend () -> String)? = null, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, feedback, importFile = importFile, savedState = savedState, ioDispatcher = dispatcher))
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, feedback, reviews, importFile = importFile, savedState = savedState, ioDispatcher = dispatcher))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
@@ -563,7 +573,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * from the tab screen's Edit tab, Edit your tab
      */
     fun newEditOwnTab(songId: String, tabId: String): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, feedback, editOwn = true, ioDispatcher = dispatcher))
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, feedback, reviews, editOwn = true, ioDispatcher = dispatcher))
         return TestCreateTabScreen(viewModel).also(::open)
     }
 
@@ -609,6 +619,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 playlists = playlists,
                 account = account,
                 settings = SettingsRepository(dataAccess),
+                reviews = reviews,
                 ioDispatcher = dispatcher,
                 feedback = feedback,
                 audioInput = microphone,
@@ -741,6 +752,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 accountsAvailable = false,
             )
         }
+        reviews = ReviewResponseRepository(dataAccess, backend, tabs, account.signedInUid, TestScope(dispatcher), clock)
+        if (edition.accountsAvailable) reviews.start()
         account.start()
         startSponsorships()
         // the tab servers see whoever is signed in, as the full edition's backend does. Without accounts the

@@ -27,6 +27,7 @@ import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.GoogleSignIn
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
@@ -129,6 +130,12 @@ open class AppContainer(
     /** Playlists and Favorites, with backups, sharing and sync */
     val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, appScope) }
 
+    /** What moderators answered about the user's tabs and fixes */
+    val reviews: ReviewResponseRepository by lazy { ReviewResponseRepository(dataAccess, backend, tabs, account.signedInUid, appScope) }
+
+    /** Whether this shows the moderators' answers: not on a TV, where nothing can be submitted */
+    private val showsReviews = edition.accountsAvailable && platform in listOf(AppPlatform.ANDROID, AppPlatform.IOS)
+
     /** The phone as a remote for the TV app; casting only happens with a real [CastTransport] */
     val cast: CastRepository by lazy { CastRepository(castTransport, appScope) }
 
@@ -178,6 +185,7 @@ open class AppContainer(
         playlists.start(sync = !storageFull)
         // not from the in-memory copy, which would forget that they were claimed
         if (edition.accountsAvailable && !storageFull) appScope.launch { tabs.claimOldTabsOnSignIn(account.signedInUid) }
+        if (showsReviews) reviews.start()
         appScope.launch { remoteSettings.refresh() }
         appScope.launch {
             account.isPlus.first { it }
@@ -205,6 +213,7 @@ open class AppContainer(
         account.onAppForeground()
         if (!isBackgroundWorkStarted) return
         playlists.retryMissingTabDownloads()
+        if (showsReviews) reviews.refreshIfDue()
         reportUsage()
     }
 

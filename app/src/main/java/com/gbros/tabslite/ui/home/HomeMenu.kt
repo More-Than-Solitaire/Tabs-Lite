@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.home
 
+import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.utilities.launchFilePicker
 import android.content.Context
 import android.content.Intent
@@ -99,6 +100,11 @@ fun HomeMenu(
         action()
     }
     MainMenuDialog(
+        newResponses = state.newResponses,
+        onNewResponsesClicked = closingMenu {
+            val only = state.newResponses.singleOrNull()
+            if (only != null) navigation.toTab(only.tabId, TabSource.REVIEW_RESPONSE) else navigation.toReviewResponses()
+        },
         onDismissRequest = onDismiss,
         // without accounts, tabs are created on the website
         onCreateTabClicked = closingMenu {

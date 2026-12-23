@@ -1,5 +1,9 @@
 package com.gbros.tabslite.ui.home
 
+import com.gbros.tabslite.ui.review.title
+import com.gbros.tabslite.data.tab.ReviewResponse
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.material.icons.filled.MarkUnreadChatAlt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,7 +68,8 @@ import com.gbros.tabslite.utilities.tryOpenUri
 
 /**
  * The app's main menu, opened from the app icon in the home screen's search bar. Creating and
- * importing tabs come first, then the tuner, Send feedback and Advanced settings, and backups.
+ * importing tabs come first, then the tuner, Send feedback and Advanced settings, and backups. Answers from moderators the user
+ * hasn't seen are above them all.
  */
 @Composable
 fun MainMenuDialog(
@@ -88,6 +93,10 @@ fun MainMenuDialog(
     onNavigateToAdvancedSettings: () -> Unit,
     /** The user tapped Send feedback */
     onSendFeedbackClicked: () -> Unit,
+    /** What moderators answered about the user's tabs and fixes that the user hasn't seen */
+    newResponses: List<ReviewResponse> = emptyList(),
+    /** Opens the tab of the only one of [newResponses], or the list of them */
+    onNewResponsesClicked: () -> Unit = {},
 ) {
     // a TV has no files to pick, no browser for the links, and creating a tab needs a touchscreen
     val isTv = LocalIsTv.current
@@ -111,6 +120,7 @@ fun MainMenuDialog(
                     MenuHeader(isWide = isWide, onDismissRequest = onDismissRequest, onNavigateToAccount = onNavigateToAccount, showLeaveReview = showLeaveReview)
 
                     val actions: List<MenuSectionContent> = buildList {
+                        if (newResponses.isNotEmpty()) add { shape -> NewResponsesSection(shape, newResponses, onNewResponsesClicked) }
                         if (!isTv) add { shape ->
                             MenuSection(shape = shape) {
                                 CreateImportButtons(onCreateTabClicked = onCreateTabClicked, onImportTabClicked = onImportTabClicked)
@@ -301,10 +311,15 @@ private fun ProReviewDonateButtons(onNavigateToAccount: (() -> Unit)?, showLeave
 
 /** A card of the menu, with an optional heading */
 @Composable
-private fun MenuSection(shape: Shape, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+private fun MenuSection(
+    shape: Shape,
+    title: String? = null,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
+        colors = CardDefaults.cardColors(color),
         shape = shape
     ) {
         if (title != null) {
@@ -316,6 +331,21 @@ private fun MenuSection(shape: Shape, title: String? = null, content: @Composabl
             )
         }
         content()
+    }
+}
+
+/** The highlighted card at the top of the menu about [responses]: the only one's outcome and song, or how many there are */
+@Composable
+private fun NewResponsesSection(shape: Shape, responses: List<ReviewResponse>, onClick: () -> Unit) {
+    MenuSection(shape = shape, color = MaterialTheme.colorScheme.primaryContainer) {
+        val only = responses.singleOrNull()
+        MenuRow(
+            icon = Icons.Default.MarkUnreadChatAlt,
+            title = if (only != null) only.outcome.title() else pluralStringResource(R.plurals.menu_new_review_responses, responses.size, responses.size),
+            description = if (only != null) "${only.songName} · ${only.artistName}" else stringResource(R.string.menu_description_review_responses),
+            onClick = onClick,
+            showChevron = true,
+        )
     }
 }
 
@@ -410,11 +440,12 @@ private fun AboutCredit() {
     )
 }
 
-/** Preview of [MainMenuDialog] with accounts */
+/** Preview of [MainMenuDialog] with accounts, and an answer from moderators */
 @Composable @Preview
 private fun MainMenuDialogPreview() {
     AppTheme {
         MainMenuDialog(
+            newResponses = listOf(ReviewResponse("1", accountUid = "", isFix = false, isApproved = false, songName = "Wonderwall", artistName = "Oasis")),
             onDismissRequest = {},
             onNavigateToAccount = {},
             onCreateTabClicked = {},

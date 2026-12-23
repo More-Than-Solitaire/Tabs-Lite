@@ -1,3 +1,4 @@
+import { NewResponseIcon } from './components/ReviewResponses';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { typeOf } from '../model/versions';
 import { useAccount } from '../account/account';
@@ -269,6 +270,7 @@ function EntryRow({
           </span>
         )}
       </a>
+      <NewResponseIcon tabId={tab?.id ?? entry.tabId} />
       <span class="row-actions">
         <button
           type="button"

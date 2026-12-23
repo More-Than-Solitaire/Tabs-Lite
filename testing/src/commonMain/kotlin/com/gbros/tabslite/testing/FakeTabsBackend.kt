@@ -17,6 +17,7 @@ import com.gbros.tabslite.data.servertypes.SearchRequestType
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
+import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.TabType
@@ -86,6 +87,8 @@ class FakeTabsBackend : TabsBackend {
     private val reviewPrompted = mutableSetOf<String>()  // user IDs the server told to ask for a store review
     private val notes = mutableMapOf<Pair<String, String>, String>()  // (user ID, tab ID) to note
     private val edits = mutableMapOf<Pair<String, String>, TabEditRequestType>()  // (user ID, tab ID) to suggested fix
+    private val responses = mutableMapOf<Pair<String, String>, ReviewResponse>()  // (user ID, tab ID) to the moderators' answer
+    private var reviewCount = 0L
 
     /**
      * The user the server sees as signed in, or null if nobody is. Set by [TestApp.signIn].
@@ -213,11 +216,45 @@ class FakeTabsBackend : TabsBackend {
     @Synchronized
     fun tab(tabId: String): Tab? = tabs[tabId]
 
-    /** A moderator sets the status of the tab with [tabId], such as `approved` or `rejected` */
+    /** A moderator sets the status of the tab with [tabId], such as `approved` or `rejected`, without telling its author why (as before they could) */
     @Synchronized
     fun review(tabId: String, status: String) {
         tabs[tabId] = tabs.getValue(tabId).copy(status = status)
     }
+
+    /** [uid] suggests a fix to the tab with [tabId], changing its content to [content], on the website or another device */
+    @Synchronized
+    fun suggestElsewhere(tabId: String, uid: String, content: String) {
+        edits[uid to tabId] = TabEditRequestType(tab_id = tabId, content = content)
+    }
+
+    /** Moderators approve the tab with [tabId], or decline it for [declinedFor], and tell its author */
+    @Synchronized
+    fun answerTab(tabId: String, declinedFor: String? = null) {
+        review(tabId, if (declinedFor == null) Tab.STATUS_APPROVED else Tab.STATUS_REJECTED)
+        respondTo(tabs.getValue(tabId).contributorUserId, tabId, isFix = false, declinedFor, fix = null)
+    }
+
+    /** Moderators approve the fix [uid] suggested to the tab with [tabId], or decline it for [declinedFor], and tell them */
+    @Synchronized
+    fun answerFix(tabId: String, uid: String, declinedFor: String? = null) {
+        val fix = edits.remove(uid to tabId) ?: error("$uid suggested no fix to $tabId")
+        if (declinedFor == null) replaceContent(tabId, fix.content)
+        respondTo(uid, tabId, isFix = true, declinedFor, fix = fix.takeIf { declinedFor != null })
+    }
+
+    /** Stores the moderators' answer to [uid], as submitReview in the backend does */
+    private fun respondTo(uid: String, tabId: String, isFix: Boolean, declinedFor: String?, fix: TabEditRequestType?) {
+        val tab = tabs.getValue(tabId)
+        responses[uid to tabId] = ReviewResponse(
+            tabId = tabId, accountUid = uid, isFix = isFix, isApproved = declinedFor == null, reason = declinedFor.orEmpty(),
+            reviewedAt = ++reviewCount, songName = tab.songName, artistName = tab.artistName, fix = fix,
+        )
+    }
+
+    /** The moderators' answer to [uid] about the tab with [tabId] as it is online, or null */
+    @Synchronized
+    fun responseTo(uid: String, tabId: String): ReviewResponse? = responses[uid to tabId]
 
     /**
      * The tab's content changes on the server, as when someone's suggested fix is approved
@@ -429,9 +466,10 @@ class FakeTabsBackend : TabsBackend {
         created
     }
 
-    override suspend fun updateOwnTab(update: TabEditRequestType): Unit = respond {
-        // like firestore.rules: only the author, while the tab is private or pending
+    override suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean): Unit = respond {
+        // like firestore.rules: only the author, while the tab is private or pending, or to submit a declined one again
         val tab = ownEditableTab(update.tab_id)
+        if (tab.status == Tab.STATUS_REJECTED && !resubmit) throw IllegalStateException("Fake server: permission-denied")
         if (update.content.isEmpty()) throw IllegalStateException("Fake server: permission-denied")
         if (!tuningFits(tab.type, tab.instrument, update.tuning) && update.tuning != tab.tuning) throw IllegalStateException("Fake server: permission-denied")
         tabs[tab.tabId] = tab.copy(
@@ -440,7 +478,9 @@ class FakeTabsBackend : TabsBackend {
             difficulty = update.difficulty,
             tuning = update.tuning.ifBlank { TabTuning.Standard.notes },
             capo = update.capo,
+            status = if (resubmit) Tab.STATUS_PENDING else tab.status,
         )
+        if (resubmit) responses.remove(submitter() to tab.tabId)
         Unit
     }
 
@@ -449,6 +489,7 @@ class FakeTabsBackend : TabsBackend {
         val tab = ownEditableTab(tabId)
         val readers = if (status == OwnTabStatus.Private) (tab.readers + tab.contributorUserId).distinct() else tab.readers
         tabs[tabId] = tab.copy(status = status.serverName, readers = readers)
+        responses.remove(submitter() to tabId)
         Unit
     }
 
@@ -486,7 +527,7 @@ class FakeTabsBackend : TabsBackend {
      */
     private fun Tab.isReadableBy(uid: String?): Boolean =
         status in setOf("approved", Tab.STATUS_PENDING) || (isPrivate && uid != null && uid in readers) ||
-            (status == STATUS_TAKEDOWN && isWrittenBy(uid))
+            (status in setOf(STATUS_TAKEDOWN, Tab.STATUS_REJECTED) && isWrittenBy(uid))
 
     override suspend fun fetchArtistId(artistName: String): String = respond {
         if (artistName.isBlank()) return@respond ""
@@ -568,6 +609,22 @@ class FakeTabsBackend : TabsBackend {
         if (edit.content.isEmpty() || edit.summary.length > 500) throw IllegalStateException("Fake server: permission-denied")
         if (!tuningFits(tab.type, tab.instrument, edit.tuning) && edit.tuning != tab.tuning) throw IllegalStateException("Fake server: permission-denied")
         edits[uid to edit.tab_id] = edit
+        responses.remove(uid to edit.tab_id)
+        Unit
+    }
+
+    override suspend fun fetchReviewResponses(): List<ReviewResponse> = respond {
+        responses.filterKeys { (uid, _) -> uid == signedInUid }.values.toList()
+    }
+
+    override suspend fun markReviewResponseRead(tabId: String): Unit = respond {
+        val key = submitter() to tabId
+        responses[key] = responses[key]?.copy(isRead = true) ?: throw IllegalStateException("Fake server: not-found")
+        Unit
+    }
+
+    override suspend fun deleteReviewResponse(tabId: String): Unit = respond {
+        responses.remove(submitter() to tabId)
         Unit
     }
 
@@ -616,7 +673,7 @@ class FakeTabsBackend : TabsBackend {
         val me = signedInUid ?: deny()
         val tab = tabs[tabId] ?: deny()
         val leaving = uid == me && !tab.isWrittenBy(me) && uid in tab.readers
-        if (!leaving && !tab.isEditableBy(me)) deny()
+        if (!leaving && (!tab.isEditableBy(me) || tab.status == Tab.STATUS_REJECTED)) deny()
         tabAccess.remove(tabId to uid)
         tabs[tabId] = tab.copy(readers = tab.readers - uid)
         Unit

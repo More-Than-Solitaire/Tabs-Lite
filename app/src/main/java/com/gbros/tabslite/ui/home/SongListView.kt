@@ -48,6 +48,8 @@ fun SongListView(
      * song; while any are picked, a tap picks or unpicks instead of opening the song.
      */
     onToggleSelected: ((entryId: Int) -> Unit)? = null,
+    /** The tabs moderators answered about that the user hasn't seen the answer to, marked with an icon */
+    newResponseTabIds: Set<String> = emptySet(),
     /** Whether the songs haven't been read yet, so nothing is shown rather than [emptyListText] */
     isLoading: Boolean = false,
 ){
@@ -89,6 +91,7 @@ fun SongListView(
                             },
                             song = song.tab,
                             selected = song.entry.entryId in selectedEntryIds,
+                            hasNewResponse = song.tab.tabId in newResponseTabIds,
                         )
                     }
                     item {

@@ -517,6 +517,18 @@
         }
       }
     },
+    "action_discard_fix": {
+      "comment": "Button on the card saying that moderators declined the user's fix, that deletes the fix instead of submitting it again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard fix"
+          }
+        }
+      }
+    },
     "action_discard_tab_changes": {
       "comment": "Button in the dialog shown when leaving the create-tab editor, which leaves and loses the changes",
       "extractionState": "manual",
@@ -537,6 +549,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Don't show again"
+          }
+        }
+      }
+    },
+    "action_edit_and_resubmit": {
+      "comment": "Button on the card saying that moderators declined the user's tab or fix, that opens it in the editor to change it and submit it again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit and resubmit"
           }
         }
       }
@@ -728,6 +752,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep editing"
+          }
+        }
+      }
+    },
+    "action_keep_tab_private": {
+      "comment": "Button on the card saying that moderators declined the user's tab, that keeps it as a private tab instead of submitting it again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep private"
           }
         }
       }
@@ -4708,6 +4744,18 @@
         }
       }
     },
+    "label_new_review_response": {
+      "comment": "Accessibility label of the icon on a tab in a list, and of the dot on the menu button, when moderators answered about the user's tab or fix and the user hasn't seen it yet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New response from moderators"
+          }
+        }
+      }
+    },
     "label_people_with_access": {
       "comment": "Heading of the list of people a private tab or playlist is shared with",
       "extractionState": "manual",
@@ -4804,8 +4852,20 @@
         }
       }
     },
+    "label_tab_gone": {
+      "comment": "Badge on the user's own tab that was deleted from Tabs Lite, and the title of the dialog explaining it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only on this device"
+          }
+        }
+      }
+    },
     "label_tab_not_approved": {
-      "comment": "Badge on the user's own tab that moderators declined, and the title of the dialog explaining it",
+      "comment": "Badge on the user's own tab that moderators declined, and the title of the card on the tab that says why",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4969,6 +5029,18 @@
         }
       }
     },
+    "menu_description_review_responses": {
+      "comment": "Under the row at the top of the main menu that opens the list of what moderators decided",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About your tabs and suggested fixes"
+          }
+        }
+      }
+    },
     "menu_description_send_feedback": {
       "comment": "Small text under Send feedback in the main menu",
       "extractionState": "manual",
@@ -4977,6 +5049,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Report a bug or suggest an idea"
+          }
+        }
+      }
+    },
+    "menu_new_review_responses": {
+      "comment": "Highlighted row at the top of the main menu when moderators answered about more than one of the user's tabs and fixes, that opens the list of answers",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new response from moderators"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new responses from moderators"
+                }
+              }
+            }
           }
         }
       }
@@ -5227,6 +5323,30 @@
         }
       }
     },
+    "message_declined_reason": {
+      "comment": "Shown in the editor above the tab or fix that moderators declined, while the user changes it to submit it again. %s is the reason the moderators gave.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not approved: %@"
+          }
+        }
+      }
+    },
+    "message_declined_without_reason": {
+      "comment": "Body of the card saying that moderators declined the user's tab, when they gave no reason",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can change it and submit it again."
+          }
+        }
+      }
+    },
     "message_delete_tab": {
       "comment": "Asks the user to confirm deleting their own private tab",
       "extractionState": "manual",
@@ -5235,6 +5355,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "This deletes the tab from Tabs Lite for good, including from your other devices and from anyone you shared it with. It can't be undone."
+          }
+        }
+      }
+    },
+    "message_discard_fix": {
+      "comment": "Body of the dialog confirming that the user wants to delete the fix that moderators declined",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you wrote will be deleted. The tab stays as it is."
           }
         }
       }
@@ -5325,6 +5457,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Thanks, your feedback was sent"
+          }
+        }
+      }
+    },
+    "message_fix_approved": {
+      "comment": "Body of the card saying that moderators approved the user's fix to this tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This tab has your changes now. Thanks!"
           }
         }
       }
@@ -5557,6 +5701,18 @@
         }
       }
     },
+    "message_no_review_responses": {
+      "comment": "Shown on the screen listing what moderators decided about the user's tabs and fixes, when there's nothing in it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No responses right now."
+          }
+        }
+      }
+    },
     "message_no_search_results": {
       "comment": "Info message shown when there are no results to a search query. This could be due to an internet connection issue.",
       "extractionState": "manual",
@@ -5583,6 +5739,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't save your note. Please try again."
+          }
+        }
+      }
+    },
+    "message_own_fix_declined": {
+      "comment": "Under the reason moderators declined the fix the user suggested to a tab. The tab is still shown with the user's changes, to them only.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is still your version of the tab. Only you can see it."
+          }
+        }
+      }
+    },
+    "message_own_fix_pending": {
+      "comment": "Shown above a tab that the user suggested a fix to, which moderators haven't reviewed yet. The tab is shown with the user's changes, to them only.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is the tab with your suggested fix, which is waiting for review. Only you see it until it's approved."
           }
         }
       }
@@ -5911,6 +6091,18 @@
         }
       }
     },
+    "message_replaces_earlier_fix": {
+      "comment": "Shown when suggesting a fix to a tab the user already suggested another fix to, e.g. before they signed in on this device",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You already suggested another fix to this tab. Submitting this one replaces it."
+          }
+        }
+      }
+    },
     "message_review_ready": {
       "comment": "Shown on the review sheet before submitting a tab when nothing is missing",
       "extractionState": "manual",
@@ -6139,6 +6331,18 @@
         }
       }
     },
+    "message_tab_approved": {
+      "comment": "Body of the card saying that moderators approved the user's tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone can find it in search now."
+          }
+        }
+      }
+    },
     "message_tab_changed_since_draft": {
       "comment": "Shown above the create-tab editor when it opened with the draft the user saved of changes to a tab, and someone has changed the tab since. Beside it is the button action_load_latest_version.",
       "extractionState": "manual",
@@ -6223,6 +6427,18 @@
         }
       }
     },
+    "message_tab_gone_info": {
+      "comment": "Explains a tab of the user's that isn't on the server any more. Edit tab and Add a new version are the names of a menu item and an option it opens.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This tab was deleted from Tabs Lite, so nobody else can open it, and this copy is only on this device.\n\nTo submit it again, choose Edit tab, then Add a new version."
+          }
+        }
+      }
+    },
     "message_tab_join_to_open": {
       "comment": "Shown instead of a private tab opened from an invite link, until the user joins it",
       "extractionState": "manual",
@@ -6267,18 +6483,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unexpected error loading tab: %@"
-          }
-        }
-      }
-    },
-    "message_tab_not_approved_info": {
-      "comment": "Explains a tab the user submitted that isn't on the server any more. Edit tab and Add a new version are the names of a menu item and an option it opens.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moderators didn't approve this tab, or you deleted it on another device, so nobody else can open it. This copy is only on this device.\n\nTo change it and submit it again, choose Edit tab, then Add a new version."
           }
         }
       }
@@ -9779,6 +9983,18 @@
         }
       }
     },
+    "title_discard_fix": {
+      "comment": "Title of the dialog confirming that the user wants to delete the fix that moderators declined",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard your fix?"
+          }
+        }
+      }
+    },
     "title_discard_tab_changes": {
       "comment": "Title of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved",
       "extractionState": "manual",
@@ -9817,6 +10033,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preferiti"
+          }
+        }
+      }
+    },
+    "title_fix_approved": {
+      "comment": "Title of the card on a tab saying that moderators approved the fix the user suggested to it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your fix was approved"
+          }
+        }
+      }
+    },
+    "title_fix_not_approved": {
+      "comment": "Title of the card on a tab saying that moderators declined the fix the user suggested to it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your fix wasn't approved"
           }
         }
       }
@@ -9929,6 +10169,18 @@
         }
       }
     },
+    "title_review_responses": {
+      "comment": "Title of the screen listing what moderators decided about the user's tabs and suggested fixes",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Responses from moderators"
+          }
+        }
+      }
+    },
     "title_review_tab": {
       "comment": "Title of the sheet shown before submitting a new tab or a fix, listing the tab's details and anything still missing",
       "extractionState": "manual",
@@ -9985,6 +10237,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Submit for review?"
+          }
+        }
+      }
+    },
+    "title_tab_approved": {
+      "comment": "Title of the card on the user's own tab saying that moderators approved it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your tab was approved"
           }
         }
       }

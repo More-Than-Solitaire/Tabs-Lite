@@ -100,6 +100,10 @@ shoot 11-tuner -fakes -tab tuner
 shoot 12-tuning-picker -fakes -tab tuner -route tabslite://tunings/guitar
 shoot 13-settings -fakes -tab settings
 shoot 14-advanced-settings -fakes -tab settings -route tabslite://settings/advanced
+shoot 14b-settings-responses -fakes -responses -tab settings
+shoot 14c-responses -fakes -responses -tab settings -route tabslite://settings/responses
+shoot 14d-tab-declined -fakes -responses -route tabslite://tab/sample-wayfaring-stranger
+shoot 14e-favorites-responses -fakes -responses -tab favorites
 shoot 15-account -fakes -route tabslite://account
 shoot 16-visual-editor -fakes -route tabslite://create/song-amazing-grace/sample-amazing-grace
 shoot 17-fret-pad -fakes -route tabslite://create/song-greensleeves/sample-greensleeves -fretPad

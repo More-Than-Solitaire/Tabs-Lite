@@ -65,6 +65,18 @@ public final class FakeTabViewModel: TabViewModeling {
 
     private var tab: Tab? { store.tabs[tabId] }
 
+    public func onSubmitForReview() { store.tabs[tabId]?.status = "pending" }
+    public func onCancelReview() {
+        store.tabs[tabId]?.status = "private"
+        store.reviewResponses.removeAll { $0.tabId == tabId }
+    }
+    public func onReviewCardShown() {
+        guard let index = store.reviewResponses.firstIndex(where: { $0.tabId == tabId }) else { return }
+        store.reviewResponses[index].isRead = true
+    }
+    public func onDismissReviewCard() { store.reviewResponses.removeAll { $0.tabId == tabId } }
+    public func onDiscardDeclinedFix() { store.reviewResponses.removeAll { $0.tabId == tabId } }
+
     public var state: TabUiState {
         var state = TabUiState()
         let settings = store.settings
@@ -109,7 +121,11 @@ public final class FakeTabViewModel: TabViewModeling {
         state.myNote = store.notes[tab.tabId]
         state.canEditNote = store.isSignedIn
         // the fake's user writes tabs as "you"
-        state.canEditOwn = store.isSignedIn && tab.contributorUserName == "you" && (tab.status == "private" || tab.status == "pending")
+        state.isOwnTab = store.isSignedIn && tab.contributorUserName == "you"
+        state.canEditOwn = state.isOwnTab && ["private", "pending", "rejected"].contains(tab.status)
+        if let response = store.reviewResponses.first(where: { $0.tabId == tab.tabId }) {
+            state.reviewCard = ReviewCardUiState(outcome: response.outcome, reason: response.reason)
+        }
         state.fontSizeSp = fontSize
         state.fontStyle = settings.fontStyle
         state.pageTurnerMode = store.hasPro ? settings.pageTurnerMode : .off

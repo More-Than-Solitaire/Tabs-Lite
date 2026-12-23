@@ -221,6 +221,10 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         form.submissionStatus = .success
     }
 
+    // the fake keeps no drafts
+    public func keepDraftForSignIn() {}
+    public func discardDraft() {}
+
     // MARK: Messages
 
     public func onUserMessageShown() { form.userMessage = nil }

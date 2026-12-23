@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
@@ -38,6 +39,9 @@ data class SongVersionUiState(
     /** Most voted first */
     val versions: List<Tab> = emptyList(),
 
+    /** The tabs moderators answered about that the user hasn't seen the answer to, which the list marks */
+    val newResponseTabIds: Set<String> = emptySet(),
+
     /** Fetching the song's versions; after an error, [versions] still has the ones already on the device */
     val loadingState: LoadingState = LoadingState.Loading,
 
@@ -53,6 +57,8 @@ class SongVersionViewModel(
     /** The song's versions, and the search bar's suggestions */
     private val tabs: TabRepository,
     account: AccountRepository,
+    /** What moderators answered about the user's tabs and fixes */
+    reviews: ReviewResponseRepository,
     initialType: TabType? = null,
 ) : ViewModel() {
 
@@ -69,7 +75,7 @@ class SongVersionViewModel(
     private val loadingState = MutableStateFlow<LoadingState>(LoadingState.Loading)
 
     /** What the song versions screen shows */
-    val state: StateFlow<SongVersionUiState> = combine(versions, chosenType, loadingState, searchQueryRevision) { versions, chosen, loadingState, searchQueryRevision ->
+    val state: StateFlow<SongVersionUiState> = combine(versions, chosenType, loadingState, searchQueryRevision, reviews.unreadTabIds) { versions, chosen, loadingState, searchQueryRevision, newResponses ->
         val byType = versions.filter { it.tabType != null }.groupBy { it.tabType!! }
         val typeCounts = TabType.entries.filter { it in byType }.associateWith { byType.getValue(it).size }
         val selected = chosen?.takeIf { it in byType } ?: typeCounts.keys.firstOrNull()
@@ -78,6 +84,7 @@ class SongVersionViewModel(
             typeCounts = typeCounts,
             selectedType = selected,
             versions = byType[selected].orEmpty().sortedByDescending { it.votes },
+            newResponseTabIds = newResponses,
             loadingState = loadingState,
             searchQueryRevision = searchQueryRevision,
         )

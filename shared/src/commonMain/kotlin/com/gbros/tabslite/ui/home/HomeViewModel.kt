@@ -7,9 +7,11 @@ import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.PlaylistRepository.ImportStatus
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
@@ -103,6 +105,8 @@ data class HomeUiState(
     val userMessage: UserMessage? = null,
     /** The songs picked from Favorites or Popular to add to a playlist */
     val selection: SongSelectionUiState = SongSelectionUiState(),
+    /** What moderators answered about the user's tabs and fixes that the user hasn't seen, latest first; the menu says so */
+    val newResponses: List<ReviewResponse> = emptyList(),
 
     /**
      * The device storage was full when the app started, so it runs on an in-memory copy of the saved
@@ -110,6 +114,9 @@ data class HomeUiState(
      */
     val storageFull: Boolean = false,
 ) {
+    /** The tabs [newResponses] is about, which the lists mark */
+    val newResponseTabIds: Set<String> = newResponses.mapTo(mutableSetOf()) { it.tabId }
+
     /** Whether the menu has the account entry, which only editions with accounts have */
     val showAccount: Boolean get() = accountsAvailable
 
@@ -154,6 +161,8 @@ class HomeViewModel(
     private val account: AccountRepository,
     /** The sort orders and other settings this screen shows and changes */
     private val settings: SettingsRepository,
+    /** What moderators answered about the user's tabs and fixes */
+    reviews: ReviewResponseRepository,
     /** Where backup files are read and written and feedback is sent, which block */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** Whether storage is full, for the storage full banner */
@@ -222,9 +231,10 @@ class HomeViewModel(
         combine(playlists.sharedSyncIds, playlists.sharedWithPeopleSyncIds) { link, people -> link to people },
         combine(account.isPlus, account.currentUser) { isPlus, user -> isPlus to user?.email },
         progress,
-        combine(runningImport, playlistQuery) { import, query -> import to query },
-    ) { state, (shared, withPeople), (isPlus, email), progress, (import, query) ->
+        combine(runningImport, playlistQuery, reviews.unread, ::Triple),
+    ) { state, (shared, withPeople), (isPlus, email), progress, (import, query, newResponses) ->
         state.copy(
+            newResponses = newResponses,
             playlists = filterPlaylists(state.playlists, query),
             playlistQuery = query,
             playlistCount = state.playlists.size,
