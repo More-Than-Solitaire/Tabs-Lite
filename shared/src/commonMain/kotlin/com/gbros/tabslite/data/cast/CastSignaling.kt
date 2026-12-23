@@ -1,6 +1,5 @@
 package com.gbros.tabslite.data.cast
 
-import com.gbros.tabslite.utilities.secureRandomBytes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -17,36 +16,6 @@ interface CastSignaling {
      * is returned as written. Throws [CastCodeNotFoundException] if no TV shows it.
      */
     suspend fun exchange(code: String, offer: String): String
-}
-
-/** Hands a WebRTC offer to a TV app the phone launches ([DialTvs]), and returns its answer */
-interface CastLaunchSignaling {
-    /**
-     * Stores [offer] (as [SessionDescription.encode] writes it) under a new unguessable ID, runs [launch] with that ID, which
-     * must get it to the TV app, and waits for the app's answer, returned as written. Throws what [launch] throws.
-     */
-    suspend fun offer(offer: String, launch: suspend (launchId: String) -> Unit): String
-}
-
-/** The TV app's side of [CastLaunchSignaling] */
-interface CastAnswerSignaling {
-    /** The phone's offer stored under [launchId]; throws [CastCodeNotFoundException] if there's none (any more) */
-    suspend fun offer(launchId: String): String
-
-    /** Gives the phone the TV's [answer] (as [SessionDescription.encode] writes it) to the offer under [launchId] */
-    suspend fun answer(launchId: String, answer: String)
-}
-
-/** The IDs phones store offers under for a TV app to answer. Whoever knows one can answer it, so they can't be guessed. */
-object CastLaunchId {
-    /** 32 hex digits (128 random bits); the backend's rules check the same shape */
-    private val PATTERN = Regex("[0-9a-f]{32}")
-
-    /** A new ID, from the system's secure random numbers */
-    fun new(): String = secureRandomBytes(16).toHexString()
-
-    /** Whether [text], which any app on the TV may have sent, has the shape of an ID */
-    fun isValid(text: String): Boolean = PATTERN.matches(text)
 }
 
 /** A WebRTC session description as the signaling document holds it: the JSON of a browser's `RTCSessionDescriptionInit` */

@@ -95,9 +95,9 @@ class LanCastTransportTest {
         }
         val tvs = DialTvs(object : DialSearch { override fun answers() = heard }, { http }, scope)
         val transport = LanCastTransport(
-            RokuTvs(tvs, scope),
+            LaunchedTvs(tvs, CastDeviceKind.ROKU, scope, searches = false),
             { host, port ->
-                assertEquals("192.168.1.30" to RokuTvs.PORT, host to port)
+                assertEquals("192.168.1.30" to LaunchedTvs.PORT, host to port)
                 if (appOpen) FakeLine().also { connections += it; onConnect() } else null
             },
             scope,
@@ -195,7 +195,7 @@ class LanCastTransportTest {
         launches = false
         transport.connect(ROKU)
         assertIs<CastConnection.Connecting>(transport.connection.value)
-        advanceTimeBy(50_000)
+        advanceTimeBy(65_000)
         assertEquals(CastFailure.TIMED_OUT, assertIs<CastConnection.Failed>(transport.connection.value).reason)
 
         launchStatus = HttpStatusCode.NotFound

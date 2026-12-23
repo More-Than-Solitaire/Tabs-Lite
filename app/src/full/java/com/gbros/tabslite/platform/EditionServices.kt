@@ -1,22 +1,21 @@
 package com.gbros.tabslite.platform
 
 import android.content.Context
-import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.gbros.tabslite.data.GoogleSignIn
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.StoreReview
 import com.gbros.tabslite.data.cast.AppleTvs
+import com.gbros.tabslite.data.cast.CastDeviceKind
 import com.gbros.tabslite.data.cast.CastReceiverTransport
 import com.gbros.tabslite.data.cast.CastTransport
 import com.gbros.tabslite.data.cast.CompositeCastTransport
-import com.gbros.tabslite.data.cast.DialSessions
 import com.gbros.tabslite.data.cast.DialTvs
 import com.gbros.tabslite.data.cast.LanCastTransport
+import com.gbros.tabslite.data.cast.LaunchedTvs
 import com.gbros.tabslite.data.cast.NoCastReceiverTransport
 import com.gbros.tabslite.data.cast.NoCastTransport
-import com.gbros.tabslite.data.cast.RokuTvs
 import com.gbros.tabslite.data.cast.SavedTvs
 import com.gbros.tabslite.data.cast.WebRtcCastTransport
 import com.gbros.tabslite.data.firebase.FirestoreCastSignaling
@@ -43,21 +42,21 @@ object EditionServices : FirebaseEditionServices() {
     fun storeReview(context: Context): StoreReview = PlayStoreReview(context)
 
     /**
-     * The phone's link to a TV, with Google Cast, WebRTC (Fire TV, TV browsers) or a plain connection (Roku, Apple TV, whose TVs
-     * cast to are kept in [savedTvs]). A TV has none: it's the other end.
+     * The phone's link to a TV, with Google Cast, WebRTC (TV browsers) or a plain connection (Fire TV, Roku, and Apple TV, whose
+     * TVs cast to are kept in [savedTvs]). A TV has none: it's the other end.
      */
     fun castTransport(context: Context, savedTvs: SavedTvs): CastTransport {
         if (context.isTelevision()) return NoCastTransport
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val signaling = FirestoreCastSignaling(firestore, signedInUid = { Firebase.auth.currentUser?.uid })
         val tvs = DialTvs(DialDiscovery(context), ::dialHttpClient, scope)
-        val dial = DialSessions(tvs, signaling)
         val connector = SocketLineConnector(context)
         return CompositeCastTransport(
             listOf(
                 GoogleCastTransport(context),
-                WebRtcCastTransport(signaling, WebRtcPeerChannelFactory(context), scope, dial = dial),
-                LanCastTransport(RokuTvs(tvs, scope), connector, scope),
+                WebRtcCastTransport(signaling, WebRtcPeerChannelFactory(context), scope),
+                LanCastTransport(LaunchedTvs(tvs, CastDeviceKind.DIAL, scope, searches = true), connector, scope),
+                LanCastTransport(LaunchedTvs(tvs, CastDeviceKind.ROKU, scope, searches = false), connector, scope),
                 LanCastTransport(AppleTvs(NsdBonjourSearch(context), savedTvs, scope), connector, scope),
             ),
             scope,
@@ -75,7 +74,4 @@ object EditionServices : FirebaseEditionServices() {
      */
     @Composable
     fun CastButton(modifier: Modifier = Modifier) = CastPickerButton(modifier)
-
-    /** None: Google Cast launches the TV app without saying anything */
-    fun castLaunchPayload(intent: Intent): String? = null
 }
