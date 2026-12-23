@@ -9,14 +9,17 @@ import kotlin.math.pow
  */
 const val AUTOSCROLL_REFERENCE_PX_PER_DP = 2.75f
 
+// The speeds 4.2.0 really had, measured on a phone, which users are used to: each pixel took longer than its nominal delays
+// of 1, 15 and 74 ms, most of all at the top, where it couldn't keep up.
+
 /** Shortest delay between autoscrolls of 1 reference pixel (fastest speed, at the top of the slider), in milliseconds */
-private const val MIN_AUTOSCROLL_DELAY_MS = 1f
+private const val MIN_AUTOSCROLL_DELAY_MS = 1.8f
 
 /** Delay between autoscrolls of 1 reference pixel with the slider in the middle (the default speed), in milliseconds */
-private const val MIDDLE_AUTOSCROLL_DELAY_MS = 15f
+private const val MIDDLE_AUTOSCROLL_DELAY_MS = 17.2f
 
 /** Longest delay between autoscrolls of 1 reference pixel (slowest speed, just above the bottom of the slider), in milliseconds */
-private const val MAX_AUTOSCROLL_DELAY_MS = 74f
+private const val MAX_AUTOSCROLL_DELAY_MS = 78.5f
 
 /** Chosen so the middle of the slider gives [MIDDLE_AUTOSCROLL_DELAY_MS] */
 private val AUTOSCROLL_CURVE_EXPONENT =

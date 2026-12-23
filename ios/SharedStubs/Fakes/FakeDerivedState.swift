@@ -27,12 +27,12 @@ extension TabUiState {
     }
 }
 
-/// `autoscrollDelayMs()`: the autoscroll speed curve, a power curve from 74 ms just above 0, through (0.5, 15),
-/// to (1, 1); nil (stopped) at 0
+/// `autoscrollDelayMs()`: the autoscroll speed curve, a power curve from 78.5 ms just above 0, through (0.5, 17.2),
+/// to (1, 1.8); nil (stopped) at 0
 enum FakeAutoscrollSpeed {
-    private static let minDelayMs = 1.0
-    private static let middleDelayMs = 15.0
-    private static let maxDelayMs = 74.0
+    private static let minDelayMs = 1.8
+    private static let middleDelayMs = 17.2
+    private static let maxDelayMs = 78.5
     private static let curveExponent = log2((maxDelayMs - minDelayMs) / (middleDelayMs - minDelayMs))
 
     static func delayMs(sliderPosition: Double) -> Double? {

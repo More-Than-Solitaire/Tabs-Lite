@@ -144,8 +144,8 @@ sub TestSettings()
 end sub
 
 sub TestAutoscrollSpeed()
-    ' the Android TV app's default speed: 15 ms per 1/2.75 dp, at 2 pixels per dp
-    Check(Int(AutoscrollPixelsPerSecond(5) * 10 + 0.5), 485)
+    ' the Android TV app's default speed: 17.2 ms per 1/2.75 dp, at 2 pixels per dp
+    Check(Int(AutoscrollPixelsPerSecond(5) * 10 + 0.5), 423)
     Check(AutoscrollPixelsPerSecond(1) < AutoscrollPixelsPerSecond(9), true)
 end sub
 
