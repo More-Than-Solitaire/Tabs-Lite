@@ -15,6 +15,7 @@ import {
 } from '../../model/documentEditor';
 import {
   addChordAt,
+  clickAddsChord,
   contentChords,
   moveChordBy,
   moveChordTo,
@@ -243,8 +244,8 @@ const PROBE = '0000000000';
 
 /**
  * A section of text in a textarea, with its chords drawn in the room above each line. Clicking in that
- * room above a letter adds a chord there; clicking a chord opens its menu, and dragging it moves it
- * above another letter of the section.
+ * room above a letter adds a chord there (see `clickAddsChord`); clicking a chord opens its menu, and
+ * dragging it moves it above another letter of the section.
  */
 function ChordTextSection({
   content,
@@ -271,13 +272,14 @@ function ChordTextSection({
   const marks = chordMarks(content, section);
   const widest = Math.max(0, ...texts.map((t) => t.length), ...marks.map((m) => m.column + m.name.length));
 
-  /** The row and column of the section under a pointer, and whether it's in the room above the letters */
+  /** The row and column of the section under a pointer, and whether a click there adds a chord rather than moving the cursor */
   const placeAt = (clientX: number, clientY: number, metrics: Metrics) => {
     const y = clientY - metrics.top;
     const row = Math.floor(y / metrics.lineHeight);
     const column = Math.max(0, Math.floor((clientX - metrics.left) / metrics.charWidth));
-    const inChordRoom = y - row * metrics.lineHeight < LETTERS_TOP_EM * metrics.fontSize;
-    return { row, column, inChordRoom };
+    const aboveLetters = y - row * metrics.lineHeight < LETTERS_TOP_EM * metrics.fontSize;
+    const addsChord = aboveLetters && row >= 0 && row < texts.length && clickAddsChord(content, section.start + row);
+    return { row, column, addsChord };
   };
 
   const report = (el: HTMLTextAreaElement) => onChange((s) => sectionTextChanged(s, sectionIndex, el.value, el.selectionStart, el.selectionEnd));
@@ -361,14 +363,13 @@ function ChordTextSection({
           onMouseDown={(e) => {
             if (e.button !== 0) return;
             const place = placeAt(e.clientX, e.clientY, measure(e.currentTarget, probe.current));
-            if (!place.inChordRoom || place.row < 0 || place.row >= texts.length) return;
-            // a click above the letters adds a chord rather than moving the cursor
+            if (!place.addsChord) return;
             e.preventDefault();
             onChordRequest({ kind: 'add', position: { line: section.start + place.row, column: place.column } });
           }}
           onMouseMove={(e) => {
             const place = placeAt(e.clientX, e.clientY, measure(e.currentTarget, probe.current));
-            e.currentTarget.style.cursor = place.inChordRoom && place.row >= 0 && place.row < texts.length ? 'copy' : '';
+            e.currentTarget.style.cursor = place.addsChord ? 'copy' : '';
           }}
         />
         {dropTarget && <span class="doc-drop" style={{ left: `${dropTarget.column}ch`, top: `${(dropTarget.line - section.start) * LINE_HEIGHT_EM}em` }} />}
