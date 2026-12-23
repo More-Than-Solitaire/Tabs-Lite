@@ -109,6 +109,12 @@ interface TabsBackend {
     suspend fun createArtist(artistName: String): String
 
     /**
+     * Makes the signed in user the author of those of [tabIds] (at most [MAX_CLAIMED_TABS]) that have none, and returns
+     * the ones that are theirs now. The first account to claim a tab gets it, as nothing says who wrote it.
+     */
+    suspend fun claimTabs(tabIds: List<String>): List<String>
+
+    /**
      * [stars] is 1-5; replaces the user's earlier rating of the tab if they have one. [canAskForReview] says the app can show
      * the store's review sheet, so a first 5-star rating uses up the account's one prompt ([RatingResult.askForReview]).
      */
@@ -202,6 +208,9 @@ interface TabsBackend {
          * approved, pending, or private and readable by the user.
          */
         const val MAX_TABS_PER_FETCH = 10
+
+        /** The most tabs the server claims in one [claimTabs] */
+        const val MAX_CLAIMED_TABS = 100
     }
 }
 

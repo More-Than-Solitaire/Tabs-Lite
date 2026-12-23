@@ -78,17 +78,23 @@ interface DataAccess {
 
     /**
      * Leaves out pending, private, declined and taken-down tabs (which only their link opens, if anything)
-     * unless they're [includeTabId], written by [viewerUid] or in a playlist
+     * unless they're [includeTabId], written by [viewerUid] or in a playlist. Downloaded pending tabs with no author are
+     * listed too: the user may have submitted them from version 4.2.0 or older, which had no accounts.
      */
     @Query(
         "SELECT * FROM tabs WHERE song_id = :songId AND (status NOT IN ('${Tab.STATUS_PENDING}', '${Tab.STATUS_PRIVATE}', '${Tab.STATUS_TAKEDOWN}', '${Tab.STATUS_REJECTED}') OR id = :includeTabId " +
-            "OR contributor_user_id = :viewerUid OR id IN (SELECT tab_id FROM playlist_entry))"
+            "OR contributor_user_id = :viewerUid OR id IN (SELECT tab_id FROM playlist_entry) " +
+            "OR (status = '${Tab.STATUS_PENDING}' AND contributor_user_id = '${Tab.NO_AUTHOR}' AND content != ''))"
     )
     fun getTabsBySongId(songId: String, includeTabId: String? = null, viewerUid: String? = null): Flow<List<Tab>>
 
     /** The stored tabs of the song named [songName]: only approved ones, unless [allowPending] (then every status) */
     @Query("SELECT * FROM tabs WHERE song_name = :songName AND (:allowPending OR status == '${Tab.STATUS_APPROVED}')")
     fun getTabsBySongName(songName: String, allowPending: Boolean = false): Flow<List<Tab>>
+
+    /** Makes the account [uid] the author of the stored tabs with [tabIds], at most 998 */
+    @Query("UPDATE tabs SET contributor_user_id = :uid, contributor_user_name = '' WHERE id IN (:tabIds)")
+    suspend fun setAuthor(tabIds: List<String>, uid: String)
 
     /** Stores [tab], replacing any stored tab with its ID */
     @Upsert
@@ -104,11 +110,12 @@ interface DataAccess {
 
     /**
      * The rest of each tab stays, as search results store it. Returns how many tabs' content was forgotten. Unpublished
-     * tabs users wrote are kept: a declined one, stored as pending until it's next opened, may have its only copy here.
+     * tabs are kept: a declined one, stored as pending until it's next opened, may have its only copy here. That includes
+     * ones with no author, since the user may have submitted them from version 4.2.0 or older, which had no accounts.
      */
     @Query(
         "UPDATE tabs SET content = '' WHERE content != '' AND id NOT IN (SELECT tab_id FROM playlist_entry) AND id NOT IN (:keepTabIds) " +
-            "AND NOT (status IN ('${Tab.STATUS_REJECTED}', '${Tab.STATUS_PENDING}', '${Tab.STATUS_PRIVATE}') AND contributor_user_id NOT IN ('', '0'))"
+            "AND status NOT IN ('${Tab.STATUS_REJECTED}', '${Tab.STATUS_PENDING}', '${Tab.STATUS_PRIVATE}')"
     )
     suspend fun clearContentOfTabsNotInPlaylists(keepTabIds: List<String>): Int
 
@@ -719,6 +726,10 @@ interface DataAccess {
     /** Stores [preference], replacing any with its name */
     @Upsert
     suspend fun upsert(preference: Preference)
+
+    /** Deletes the stored value of the preference [name], if there is one */
+    @Query("DELETE FROM preferences WHERE name = :name")
+    suspend fun deletePreference(name: String)
 
     /** Saves [preferences] in one write, so nothing sees some of them changed and not others */
     @Upsert

@@ -163,6 +163,8 @@ open class AppContainer(
     protected open fun startWork() {
         account.start()
         playlists.start(sync = !storageFull)
+        // not from the in-memory copy, which would forget that they were claimed
+        if (edition.accountsAvailable && !storageFull) appScope.launch { tabs.claimOldTabsOnSignIn(account.signedInUid) }
         appScope.launch { remoteSettings.refresh() }
         appScope.launch {
             account.isPlus.first { it }

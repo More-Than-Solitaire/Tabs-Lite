@@ -273,6 +273,14 @@ class BridgedTabsBackendTest {
     }
 
     @Test
+    fun claimingTabsGoesThroughTheClaimTabsFunction() = runTest {
+        functionsResult = mapOf("claimed" to listOf("t1"))
+
+        assertEquals(listOf("t1"), backend.claimTabs(listOf("t1", "t2")))
+        assertEquals("claimTabs" to mapOf<String, Any?>("tabIds" to listOf("t1", "t2")), functions.calls.single())
+    }
+
+    @Test
     fun ratingGoesThroughTheRateTabFunction() = runTest {
         val result = backend.rateTab("t1", 5)
 

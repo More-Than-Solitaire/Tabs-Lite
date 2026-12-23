@@ -20,6 +20,7 @@ import com.gbros.tabslite.data.NoEntitlements
 import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
@@ -270,6 +271,12 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     fun signIn(uid: String?) {
         accountServer.signInAs(uid)
+        settle()
+    }
+
+    /** The app was upgraded from version 4.2.0, with the tabs with [tabIds] saved without an author */
+    fun upgradeFromOldVersionWith(tabIds: List<String>) {
+        TestScope(dispatcher).launch { dataAccess.upsert(Preference(Preference.OLD_TABS_TO_CLAIM, tabIds.joinToString(","))) }
         settle()
     }
 
@@ -714,6 +721,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         if (edition.accountsAvailable) {
             TestScope(dispatcher).launch { accountServer.currentUser.collect { user -> backend.signedInUid = user?.uid; remotePlaylists.signedInUid = user?.uid } }
         }
+        if (edition.accountsAvailable) TestScope(dispatcher).launch { tabs.claimOldTabsOnSignIn(account.signedInUid) }
         // the servers check invites and Pro as the Firestore rules do, on the app's clock
         backend.now = { nowMs }
         backend.isEntitled = accountServer::hasPro

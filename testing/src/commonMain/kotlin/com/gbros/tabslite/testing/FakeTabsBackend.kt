@@ -502,6 +502,17 @@ class FakeTabsBackend : TabsBackend {
         }
     }
 
+    override suspend fun claimTabs(tabIds: List<String>): List<String> = respond {
+        // like the claimTabs Cloud Function
+        val uid = signedInUid ?: throw IllegalStateException("Fake server: unauthenticated")
+        if (tabIds.size !in 1..TabsBackend.MAX_CLAIMED_TABS) throw IllegalArgumentException("Fake server: invalid-argument")
+        for (tab in tabIds.mapNotNull { tabs[it] }) {
+            val claimable = tab.status in setOf("approved", Tab.STATUS_PENDING, Tab.STATUS_REJECTED)
+            if (tab.contributorUserId == Tab.NO_AUTHOR && claimable) tabs[tab.tabId] = tab.copy(contributorUserId = uid, contributorUserName = "")
+        }
+        tabIds.filter { tabs[it]?.contributorUserId == uid }
+    }
+
     override suspend fun rateTab(tabId: String, stars: Int, canAskForReview: Boolean): RatingResult = respond {
         // like the rateTab Cloud Function
         val uid = signedInUid ?: throw IllegalStateException("Fake server: unauthenticated")

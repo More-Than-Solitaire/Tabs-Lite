@@ -49,6 +49,7 @@ import kotlin.concurrent.atomics.update
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -91,7 +92,7 @@ class TabRepository(
         return try {
             // the author's own copy is worth showing without a long wait for a server that doesn't answer
             val fetched = if (own != null && !forceDownload) withTimeoutOrNull(OWN_TAB_RECHECK_TIMEOUT_MS) { backend.fetchTab(tabId) } ?: return own else backend.fetchTab(tabId)
-            fetched.also { dataAccess.upsert(it) }
+            store(fetched)
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: NotFoundException) {
@@ -114,6 +115,14 @@ class TabRepository(
                 throw ex
             }
         }
+    }
+
+    /** Stores [fetched] and returns it as stored: with the content already here if the server's is blank, as this may be the last copy */
+    private suspend fun store(fetched: Tab): Tab {
+        val storedContent = if (fetched.content.isBlank()) dataAccess.getTabs(listOf(fetched.tabId)).firstOrNull()?.content else null
+        val tab = if (storedContent.isNullOrBlank()) fetched else fetched.copy(content = storedContent)
+        dataAccess.upsert(tab)
+        return tab
     }
 
     /**
@@ -168,8 +177,8 @@ class TabRepository(
     }
 
     /**
-     * Pending, private and taken-down tabs are only listed if they're [includeTabId] (the tab that's
-     * open), written by [viewerUid] or saved in a playlist.
+     * Pending, private and taken-down tabs are only listed if they're [includeTabId] (the tab that's open), written
+     * by [viewerUid], saved in a playlist, or pending and maybe submitted here by version 4.2.0 or older.
      */
     fun observeVersions(songId: String, includeTabId: String? = null, viewerUid: String? = null): Flow<List<Tab>> =
         dataAccess.getTabsBySongId(songId, includeTabId, viewerUid)
@@ -186,7 +195,7 @@ class TabRepository(
     suspend fun refreshVersionsIfMissing(tab: Tab, force: Boolean = false) {
         if (tab.songId.isBlank()) return
         if (!force) {
-            val othersStored = observeVersions(tab.songId).first().any { it.kindKey == tab.kindKey && it.tabId != tab.tabId }
+            val othersStored = observeVersions(tab.songId).first().any { it.kindKey == tab.kindKey && it.tabId != tab.tabId && it.status != Tab.STATUS_PENDING }
             if (othersStored) return
         }
         refreshVersions(tab.songId)
@@ -198,6 +207,29 @@ class TabRepository(
     /** Fetches and stores the tabs whose song is named exactly [songName] */
     suspend fun refreshExactMatches(songName: String, allowPending: Boolean) {
         dataAccess.upsertAll(backend.fetchTabsBySongName(songName, allowPending))
+    }
+
+    /**
+     * Whenever an account signs in, makes it the author of the tabs in [Preference.OLD_TABS_TO_CLAIM], until that works
+     * once. Collects [signedInUid] for as long as the app runs.
+     */
+    suspend fun claimOldTabsOnSignIn(signedInUid: Flow<String?>) = signedInUid.filterNotNull().collect { uid ->
+        try {
+            claimOldTabs(uid)
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (ex: Exception) {
+            // tried again when the app next starts
+            ErrorReports.unexpected(TAG, "Couldn't claim the tabs from an older version", ex, "tab.claim_old")
+        }
+    }
+
+    /** Claims the old tabs for the account [uid], then forgets which they were, so no other account claims them */
+    private suspend fun claimOldTabs(uid: String) {
+        val tabIds = dataAccess.getPreferenceValue(Preference.OLD_TABS_TO_CLAIM)?.split(',').orEmpty()
+        if (tabIds.isEmpty()) return
+        for (chunk in tabIds.chunked(TabsBackend.MAX_CLAIMED_TABS)) dataAccess.setAuthor(backend.claimTabs(chunk), uid)
+        dataAccess.deletePreference(Preference.OLD_TABS_TO_CLAIM)
     }
 
     /** [stars] is 1-5; it replaces the user's earlier rating of the tab. See [TabsBackend.rateTab] for [canAskForReview]. */
@@ -571,7 +603,7 @@ class TabRepository(
 
     /** The tab from the server, stored, if the user can read it; null if they can't */
     private suspend fun fetchReadable(tabId: String): Tab? = try {
-        backend.fetchTab(tabId).also { dataAccess.upsert(it) }
+        store(backend.fetchTab(tabId))
     } catch (ex: NotFoundException) {
         null
     }

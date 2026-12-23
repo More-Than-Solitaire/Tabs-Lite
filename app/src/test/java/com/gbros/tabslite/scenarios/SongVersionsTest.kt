@@ -170,7 +170,7 @@ class SongVersionsTest {
     @Test
     fun aPendingTabOpensFromItsLinkButIsntListedWithItsSong() = app.scenario {
         val approved = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 1)
-        val pending = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2, status = "pending")
+        val pending = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2, status = "pending", author = "bob")
 
         // opened from its link, so it's stored, and its own version picker lists it
         val pendingState = newTabScreen(pending.tabId).state.shown()
@@ -180,6 +180,17 @@ class SongVersionsTest {
         // but other versions' pickers and the song's version list don't
         assertEquals(listOf(approved.tabId), newTabScreen(approved.tabId).state.shown().songVersions.map { it.tabId })
         assertEquals(listOf(approved.tabId), newSongVersions(approved.songId).state.shown().versions.map { it.tabId })
+    }
+
+    @Test
+    fun aPendingTabWithNoAuthorIsListedWithItsSong() = app.scenario {
+        val approved = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 1)
+        // as version 4.2.0, which had no accounts, submitted and stored the user's own tabs
+        val submitted = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2, status = "pending", author = "0")
+
+        // opening it still finds the song's other versions
+        assertEquals(listOf(1, 2), newTabScreen(submitted.tabId).state.shown().songVersions.map { it.version }.sorted())
+        assertEquals(listOf(1, 2), newSongVersions(approved.songId).state.shown().versions.map { it.version }.sorted())
     }
 
     @Test
