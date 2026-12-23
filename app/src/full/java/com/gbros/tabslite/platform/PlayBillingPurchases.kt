@@ -26,6 +26,8 @@ import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +43,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) : ProPurchases, PurchasesUpdatedListener {
     /** The application context, for the billing client and watching the activities */
     private val context = context.applicationContext
+
+    // Play services that are only disabled or out of date still count, as the user can fix those
+    override val isStoreInstalled: Boolean by lazy {
+        GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this.context) !in NO_PLAY_SERVICES
+    }
 
     /** The Play Billing client, once [start] has made it */
     @Volatile
@@ -414,6 +421,9 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
     }
 
     private companion object {
+        /** What Google reports on a device without genuine Play services */
+        val NO_PLAY_SERVICES = setOf(ConnectionResult.SERVICE_MISSING, ConnectionResult.SERVICE_INVALID)
+
         /** Connection attempts before waiting for the app to come to the foreground again */
         const val MAX_CONNECTION_ATTEMPTS = 4
         /** The wait before the first retry, doubled for each one after it */

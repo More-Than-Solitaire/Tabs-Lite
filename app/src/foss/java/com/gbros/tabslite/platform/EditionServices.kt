@@ -3,6 +3,7 @@ package com.gbros.tabslite.platform
 import android.app.Application
 import android.content.Context
 import androidx.navigation.NavController
+import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.AccountFunctions
@@ -42,6 +43,9 @@ import kotlinx.coroutines.CoroutineScope
 object EditionServices {
     /** This build's edition */
     val edition = Edition.FOSS
+
+    /** Only used in usage metrics, which this edition doesn't send, so a TV isn't told apart */
+    fun platform(context: Context): AppPlatform = AppPlatform.ANDROID
 
     /** The [TabsBackend], on tabslite.com's API */
     val backend: TabsBackend by lazy { ProxyTabsBackend() }

@@ -66,10 +66,20 @@ export function getAccount(): AccountState {
 
 /** The account once any saved session is restored. Doesn't load Auth if nobody signed in here. */
 export function whenAccountReady(): Promise<AccountState> {
-  if (state.ready) return Promise.resolve(state);
+  return whenAccount((s) => s.ready);
+}
+
+/** Resolves once it's known whether someone is signed in and whether they have Pro */
+export function whenPlusKnown(): Promise<AccountState> {
+  return whenAccount((s) => s.ready && s.plusKnown);
+}
+
+/** Resolves with the account state as soon as [matches] is true of it */
+function whenAccount(matches: (s: AccountState) => boolean): Promise<AccountState> {
+  if (matches(state)) return Promise.resolve(state);
   return new Promise((resolve) => {
     const unsubscribe = subscribeAccount((s) => {
-      if (!s.ready) return;
+      if (!matches(s)) return;
       unsubscribe();
       resolve(s);
     });

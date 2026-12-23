@@ -129,6 +129,43 @@ class UsageMetricsTest {
     }
 
     @Test
+    fun usageIsReportedWithThePlatformAndTheAccountsPro() = app.scenario {
+        signInWithPro("subscriber")
+
+        reportUsage()
+
+        val active = metrics.named("app.active").first().attributes
+        assertEquals("android", active["app_platform"])
+        assertEquals(true, active["signed_in"])
+        assertEquals(true, active["pro"])
+    }
+
+    @Test
+    fun usageWaitsForProThatLoadsSlowly() = app.scenario {
+        accountServer.entitlementDelayMs = 20_000
+        accountServer.grantPro("subscriber")
+        accountServer.signInAs("subscriber")
+        settleFor(1_000)
+
+        reportUsage()
+
+        assertEquals(listOf(true, true), metrics.named("app.active").map { it.attributes["pro"] })
+    }
+
+    @Test
+    fun usageIsStillReportedWhenProNeverLoads() = app.scenario {
+        accountServer.entitlementDelayMs = 24 * 60 * 60 * 1000
+        accountServer.signInAs("offline-user")
+        settleFor(1_000)
+
+        reportUsage()
+
+        val active = metrics.named("app.active").first().attributes
+        assertEquals(true, active["signed_in"])
+        assertEquals(false, active["pro"])
+    }
+
+    @Test
     fun aSearchIsRecordedOncePerResultsScreen() = app.scenario {
         backend.addTab(songName = "Wonderwall", artistName = "Oasis")
 

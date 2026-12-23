@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createPlaylist, emptyLibrary, FAVORITES_ID, toggleFavorite, updatePlaylist, appendEntry } from '../src/model/playlists';
-import { duePeriods, libraryStats, ratingChange, tabSource, utcDay, votesBucket } from '../src/model/usage';
+import { duePeriods, isRobot, libraryStats, osName, ratingChange, tabSource, utcDay, votesBucket } from '../src/model/usage';
 
 describe('duePeriods', () => {
   it('reports the day and the month the first time', () => {
@@ -22,6 +22,39 @@ describe('duePeriods', () => {
 
   it('uses UTC days', () => {
     expect(utcDay(new Date(Date.UTC(2026, 11, 31, 23, 30)))).toBe('2026-12-31');
+  });
+});
+
+describe('osName', () => {
+  const browser = (platform: string) => `Mozilla/5.0 (${platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36`;
+
+  it('names the operating system', () => {
+    expect(osName(browser('Windows NT 10.0; Win64; x64'), 0)).toBe('Windows');
+    expect(osName(browser('Macintosh; Intel Mac OS X 10_15_7'), 0)).toBe('macOS');
+    expect(osName(browser('X11; Linux x86_64'), 0)).toBe('Linux');
+    expect(osName(browser('X11; CrOS x86_64 14541.0.0'), 0)).toBe('ChromeOS');
+    expect(osName(browser('Linux; Android 10; K'), 5)).toBe('Android');
+    expect(osName(browser('iPhone; CPU iPhone OS 18_7 like Mac OS X'), 5)).toBe('iOS');
+    expect(osName('something else', 0)).toBe('Other');
+  });
+
+  it('knows an iPad that says it is a Mac by its touch screen', () => {
+    expect(osName(browser('Macintosh; Intel Mac OS X 10_15_7'), 5)).toBe('iOS');
+  });
+
+  it("doesn't take a TV for a Linux computer", () => {
+    expect(osName(browser('SMART-TV; LINUX; Tizen 7.0'), 0)).toBe('TV');
+    expect(osName(browser('Web0S; Linux/SmartTV'), 0)).toBe('TV');
+  });
+});
+
+describe('isRobot', () => {
+  it('knows scripted browsers and crawlers', () => {
+    expect(isRobot('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/148.0.0.0 Safari/537.36', true)).toBe(true);
+    expect(isRobot('Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/148.0.0.0 Safari/537.36', false)).toBe(true);
+    expect(isRobot('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', false)).toBe(true);
+    expect(isRobot('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/148.0.0.0 Safari/537.36', false)).toBe(false);
+    expect(isRobot('Mozilla/5.0 (Linux; Android 9; CUBOT X19) Chrome/148.0.0.0 Mobile Safari/537.36', false)).toBe(false);
   });
 });
 

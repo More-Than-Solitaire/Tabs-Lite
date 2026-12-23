@@ -212,12 +212,16 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions, Spon
     /** Whether a listen that fails first gives an entitlement from the device's cache (that there's none) */
     var entitlementCached = false
 
+    /** How long an entitlement takes to load, in ms */
+    var entitlementDelayMs = 0L
+
     /** How many times an entitlement has been listened to */
     var entitlementListens = 0
         private set
 
     override fun observe(uid: String): Flow<EntitlementSource.Update> = flow {
         entitlementListens++
+        delay(entitlementDelayMs)
         if (entitlementListenFails) {
             if (entitlementCached) emit(EntitlementSource.Update.Loaded(null))
             emit(EntitlementSource.Update.Failed)

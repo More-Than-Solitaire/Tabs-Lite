@@ -259,24 +259,26 @@ private fun PlusBenefits() {
     }
 }
 
-/** The subscribe button showing [price] (plus a link to buy on the website if [purchaseFailed]), or just the link without a price */
+/** The subscribe button showing [price], or why there's none: a link to buy on the website if [offersWebPurchase], otherwise to try later */
 @Composable
-private fun SubscribeButton(price: String?, purchaseFailed: Boolean, onSubscribe: () -> Unit, enabled: Boolean) {
+private fun SubscribeButton(price: String?, offersWebPurchase: Boolean, purchaseFailed: Boolean, onSubscribe: () -> Unit, enabled: Boolean) {
     if (price != null) {
         Button(modifier = Modifier.fillMaxWidth(), onClick = onSubscribe, enabled = enabled) {
             Text(text = stringResource(id = R.string.plus_action_subscribe, price))
         }
         if (purchaseFailed) {
-            BuyOnWebsite(message = stringResource(id = R.string.plus_purchase_failed_web))
+            InfoCard(text = stringResource(id = R.string.plus_purchase_failed))
         }
-    } else {
+    } else if (offersWebPurchase) {
         BuyOnWebsite(message = stringResource(id = R.string.plus_purchase_unavailable))
+    } else {
+        InfoCard(text = stringResource(id = R.string.plus_purchase_try_later))
     }
 }
 
 /**
- * Points to buying Pro on tabslite.com, for when it can't be bought through Google Play on this
- * device. A subscription bought there applies here once the user is signed in to the same account.
+ * Points to buying Pro on tabslite.com, for a device without Google Play (which doesn't allow the
+ * link where it's installed). A subscription bought there applies here once the user is signed in to the same account.
  */
 @Composable
 private fun BuyOnWebsite(message: String) {
@@ -497,7 +499,7 @@ private fun SignedInContent(
     } else {
         InfoCard(text = stringResource(id = R.string.account_plus_inactive))
         PlusBenefits()
-        SubscribeButton(price = state.plusPrice, purchaseFailed = state.purchaseFailed, onSubscribe = onSubscribe, enabled = !state.isBusy)
+        SubscribeButton(price = state.plusPrice, offersWebPurchase = state.offersWebPurchase, purchaseFailed = state.purchaseFailed, onSubscribe = onSubscribe, enabled = !state.isBusy)
     }
 
     if (state.isPlus) {
@@ -586,13 +588,26 @@ private fun AccountScreenSignedInPreview() {
     }
 }
 
-/** Preview of [AccountScreen] signed in where Pro can't be bought in the app */
+/** Preview of [AccountScreen] signed in on a device without Google Play */
 @Composable @Preview
 private fun AccountScreenPurchaseUnavailablePreview() {
     AppTheme {
         AccountScreen(
-            state = accountStateForPreview(signedIn = true).copy(isPlus = false, hasPlaySubscription = false, plusPrice = null),
+            state = accountStateForPreview(signedIn = true).copy(isPlus = false, hasPlaySubscription = false, plusPrice = null, offersWebPurchase = true),
             isGoogleSignInAvailable = false,
+            onNavigateBack = {}, onSubscribe = {}, onSignInWithGoogle = {}, onSendEmailLink = {}, onFinishEmailSignIn = {},
+            onRetryLink = {}, onSignOut = {}, onDeleteAccount = {}, onDismissError = {}
+        )
+    }
+}
+
+/** Preview of [AccountScreen] signed in where Google Play is installed but doesn't sell Pro now */
+@Composable @Preview
+private fun AccountScreenPurchaseTryLaterPreview() {
+    AppTheme {
+        AccountScreen(
+            state = accountStateForPreview(signedIn = true).copy(isPlus = false, hasPlaySubscription = false, plusPrice = null),
+            isGoogleSignInAvailable = true,
             onNavigateBack = {}, onSubscribe = {}, onSignInWithGoogle = {}, onSendEmailLink = {}, onFinishEmailSignIn = {},
             onRetryLink = {}, onSignOut = {}, onDeleteAccount = {}, onDismissError = {}
         )

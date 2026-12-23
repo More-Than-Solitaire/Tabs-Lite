@@ -51,6 +51,8 @@ object NoAccountFunctions : AccountFunctions {
 
 /** No store to buy Pro from: there's no product, and never a purchase */
 object NoProPurchases : ProPurchases {
+    override val isStoreInstalled: Boolean = false
+
     override val product: StateFlow<ProPurchases.Product?> = MutableStateFlow<ProPurchases.Product?>(null).asStateFlow()
 
     override val purchase: StateFlow<ProPurchases.Purchase?> = MutableStateFlow<ProPurchases.Purchase?>(null).asStateFlow()

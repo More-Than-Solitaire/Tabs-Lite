@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
@@ -761,7 +762,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         usage = UsageReporter(
             dataAccess = { dataAccess },
             settings = SettingsRepository(dataAccess),
-            accountState = { (account.signedInUid.value != null) to account.isPlus.value },
+            platform = AppPlatform.ANDROID,
+            accountState = account::awaitSignedInAndPro,
             today = { clock.now().toLocalDateTime(TimeZone.UTC).date },
         )
         UsageMetrics.sink = metrics

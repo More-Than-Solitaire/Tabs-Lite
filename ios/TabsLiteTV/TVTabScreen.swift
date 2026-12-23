@@ -72,7 +72,10 @@ private struct TVTabContent: View {
             TVTabSettings(viewModel: viewModel) { router.open($0) }
         }
         .fullScreenCover(isPresented: Binding(get: { state.chordDetails != nil }, set: { if !$0 { viewModel.onChordDetailsDismiss() } })) {
-            TVChordDetails(viewModel: viewModel)
+            TVChordDetails(viewModel: viewModel) {
+                viewModel.onChordDetailsDismiss()
+                router.open(.account)
+            }
         }
     }
 
