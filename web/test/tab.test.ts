@@ -26,7 +26,8 @@ describe('toTab', () => {
 
   it('leaves a status it does not know blank', () => {
     expect(toTab({ status: 'approved' }).status).toBe('approved');
-    expect(toTab({ status: 'rejected' }).status).toBe('');
+    expect(toTab({ status: 'rejected' }).status).toBe('rejected');
+    expect(toTab({ status: 'something new' }).status).toBe('');
     expect(toTab({}).status).toBe('');
   });
 });

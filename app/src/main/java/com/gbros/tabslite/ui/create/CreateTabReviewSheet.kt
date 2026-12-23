@@ -38,6 +38,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.ui.common.label
 import com.gbros.tabslite.ui.tab.capoText
@@ -116,7 +117,7 @@ internal fun ReviewTabContent(
 ) {
     val isFix = state.mode == CreateTabMode.SuggestFix
     Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
-        val submits = isFix || (state.mode != CreateTabMode.EditOwn && !state.keepPrivate)
+        val submits = isFix || state.isResubmission || (state.mode != CreateTabMode.EditOwn && !state.keepPrivate)
         Text(stringResource(id = if (submits) R.string.title_review_tab else R.string.title_review_tab_to_save), style = MaterialTheme.typography.titleLarge)
         if (state.songName.isNotEmpty()) {
             Text(
@@ -181,6 +182,7 @@ internal fun ReviewTabContent(
 
         RightsNotice()
 
+        if (state.replacesEarlierFix) InfoCard(stringResource(id = R.string.message_replaces_earlier_fix))
         if (!state.isSignedIn) {
             SignInToSubmitCard(onSignIn = onSignIn)
         } else {
@@ -197,6 +199,7 @@ internal fun ReviewTabContent(
                         stringResource(
                             id = when {
                                 isFix -> R.string.action_submit_fix
+                                state.isResubmission -> R.string.action_submit_for_review
                                 state.mode == CreateTabMode.EditOwn -> R.string.action_save_changes
                                 state.keepPrivate -> R.string.action_save_private_tab
                                 else -> R.string.action_submit_for_review

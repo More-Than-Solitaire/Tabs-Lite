@@ -6,8 +6,10 @@ export const PENDING = 'pending';
 export const PRIVATE = 'private';
 /** Taken down after a copyright notice: readable only by its signed-in author */
 export const TAKEDOWN = 'takedown';
+/** Declined by moderators: readable only by its signed-in author, who can change it and submit it again */
+export const REJECTED = 'rejected';
 
-const TAB_STATUSES = [APPROVED, PENDING, PRIVATE, TAKEDOWN] as const;
+const TAB_STATUSES = [APPROVED, PENDING, PRIVATE, TAKEDOWN, REJECTED] as const;
 export type TabStatus = (typeof TAB_STATUSES)[number];
 
 /** A tab as stored in the Firestore `tabs` collection (subset of `TabRequestType`). */

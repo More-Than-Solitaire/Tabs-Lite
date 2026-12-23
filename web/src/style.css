@@ -2693,7 +2693,11 @@ fieldset.card legend {
   font-weight: 700;
   line-height: 1.2;
   cursor: grab;
-  touch-action: none;
+  /* a touch scrolls the page until the chord is held */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .doc-chord button:hover,
@@ -3439,6 +3443,92 @@ fieldset.card legend {
   color: var(--on-secondary-container);
   font-size: 0.8rem;
   font-weight: 600;
+}
+
+/* ---- Moderators' answers ---- */
+
+/* On the account's button or link while there's an answer the user hasn't seen */
+.new-dot {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-left: 0.35rem;
+  border-radius: 50%;
+  background: var(--error);
+}
+
+.avatar {
+  position: relative;
+}
+
+.avatar .new-dot {
+  position: absolute;
+  top: -0.1rem;
+  right: -0.1rem;
+  margin: 0;
+}
+
+.new-responses {
+  margin: 0.5rem 0;
+  padding: 0.25rem 1rem;
+  border-radius: 1rem;
+  background: var(--primary-container);
+}
+
+.new-responses .action-row,
+.new-responses .action-row .icon,
+.new-responses .action-row small {
+  color: var(--on-primary-container);
+}
+
+.new-response {
+  align-self: center;
+  color: var(--primary);
+}
+
+.response-list a {
+  flex-direction: column;
+}
+
+.response-outcome,
+.response-reason {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.review-response {
+  display: flex;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.review-response.approved {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.review-response > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.review-response h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.review-response p {
+  margin: 0.25rem 0 0.75rem;
+}
+
+.review-response .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .tab-status .members-badge {

@@ -171,7 +171,7 @@ internal suspend fun readImportedFile(contentResolver: ContentResolver, uri: Str
 fun NavGraphBuilder.createTabContentScreen(
     onNavigateBack: () -> Unit,
     onNavigateToTabByTabId: (String) -> Unit,
-    onNavigateToAccount: () -> Unit,
+    onNavigateToSignIn: () -> Unit,
     onNavigateToGuide: () -> Unit,
     onNavigateToVersionOfFix: (NewVersionOf) -> Unit,
 ) {
@@ -184,7 +184,7 @@ fun NavGraphBuilder.createTabContentScreen(
         val importFile: (suspend () -> String)? = route.importUri?.let { uri -> { readImportedFile(contentResolver, uri) } }
         val viewModel = viewModel {
             CreateTabViewModel(
-                route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, app.feedback,
+                route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, app.feedback, app.reviews,
                 importFile = importFile, editOwn = route.editOwn, initialSongQuery = route.songQuery,
                 // keeps the draft if the app's process is stopped while it's in the background
                 savedState = createSavedStateHandle(),
@@ -197,7 +197,7 @@ fun NavGraphBuilder.createTabContentScreen(
             actions = viewModel,
             navigateBack = onNavigateBack,
             navigateToTabByTabId = onNavigateToTabByTabId,
-            onSignIn = onNavigateToAccount,
+            onSignIn = onNavigateToSignIn,
             onOpenGuide = onNavigateToGuide,
             onOpenNewVersion = onNavigateToVersionOfFix,
             openReview = route.review,
@@ -229,6 +229,15 @@ fun CreateTabContentScreen(
     var showReview by rememberSaveable { mutableStateOf(openReview) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     KeepScreenOn()
+
+    // back from signing in to submit: carry on where the user was
+    var reviewAfterSignIn by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.isSignedIn) {
+        if (state.isSignedIn && reviewAfterSignIn) {
+            reviewAfterSignIn = false
+            showReview = true
+        }
+    }
 
     // leaving would lose what the user changed, so ask first
     var askToSaveDraft by rememberSaveable { mutableStateOf(false) }
@@ -405,6 +414,18 @@ fun CreateTabContentScreen(
             }
         }
 
+        if (state.replacesEarlierFix) {
+            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                InfoCard(stringResource(id = R.string.message_replaces_earlier_fix))
+            }
+        }
+
+        state.declinedReason?.let { reason ->
+            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                InfoCard(if (reason.isBlank()) stringResource(R.string.label_tab_not_approved) else stringResource(R.string.message_declined_reason, reason))
+            }
+        }
+
         if (state.tabChangedSinceDraft) {
             Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                 InfoCard(stringResource(id = R.string.message_tab_changed_since_draft)) {
@@ -427,7 +448,8 @@ fun CreateTabContentScreen(
         }
 
         // one card at a time, and none while writing, which needs the room
-        val roomForGuideCard = !state.hasPendingFix && !state.tabChangedSinceDraft && !state.isSavedDraft &&
+        val roomForGuideCard = !state.hasPendingFix && !state.replacesEarlierFix && state.declinedReason == null &&
+            !state.tabChangedSinceDraft && !state.isSavedDraft &&
             !showPreview && !state.editor.fretPadOpen && !WindowInsets.isImeVisible
         if (state.showTabGuideCard && roomForGuideCard) {
             TabGuideCard(
@@ -500,7 +522,7 @@ fun CreateTabContentScreen(
                     .readableWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Text(stringResource(id = if (isEditOwn) R.string.action_review_and_save else R.string.action_review_and_submit))
+                Text(stringResource(id = if (isEditOwn && !state.isResubmission) R.string.action_review_and_save else R.string.action_review_and_submit))
             }
         }
     }
@@ -537,7 +559,13 @@ fun CreateTabContentScreen(
             },
             onSubmit = actions::submitTab,
             onRetrySong = actions::retrySongDetails,
-            onSignIn = { showReview = false; onSignIn() },
+            onSignIn = {
+                // the app may be closed while the user signs in, e.g. in their email app
+                actions.keepDraftForSignIn()
+                reviewAfterSignIn = true
+                showReview = false
+                onSignIn()
+            },
             onDismiss = { showReview = false },
             onKeepPrivateChange = actions::keepPrivateUpdated,
             onMakeNewVersion = actions::makeNewVersion,

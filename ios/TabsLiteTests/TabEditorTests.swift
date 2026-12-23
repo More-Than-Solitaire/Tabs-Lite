@@ -209,12 +209,6 @@ final class EditorContentTests: XCTestCase {
         XCTAssertEqual(c.offsetIn(section, DocPosition(line: 1, column: 2)), 6)
     }
 
-    func testTapsAddChordsAboveWordsAndChordsOnly() {
-        let c = content("[Verse 2]", "", "  ", "lyrics", "{ch:Am}", "[Riff] {ch:G}")
-        XCTAssertEqual(c.lines.indices.map { c.tapAddsChord($0) }, [false, false, false, true, true, true])
-        XCTAssertFalse(c.tapAddsChord(c.lines.count))
-    }
-
     func testTypingBeforeAChordMovesIt() {
         XCTAssertEqual(chords(content("hello {ch:G}world").editSection(0, "hello big world"), 0), [p(10, "G")])
     }
@@ -250,6 +244,31 @@ final class EditorContentTests: XCTestCase {
     func testNewLinesJoinTheBlockOfTheLineTheyWereTypedOn() {
         let edited = EditorContent.fromMarkup("Intro: {ch:C}\n[tab]{ch:G}lyrics[/tab]").editSection(0, "Intro: \nnotes\nlyrics")
         XCTAssertEqual(markupOf(edited), "Intro: {ch:C}\n[tab]notes[/tab]\n[tab]{ch:G}lyrics[/tab]")
+    }
+
+    func testDeletingAHeadingKeepsTheChordsAboveTheLyricUnderIt() {
+        let song = EditorContent.fromMarkup("[tab]{ch:C}one[/tab]\n\n[Verse 2]\n[tab]{ch:G}two[/tab]")
+        XCTAssertEqual(markupOf(song.editSection(0, "one\n\ntwo")), "[tab]{ch:C}one[/tab]\n\n[tab]{ch:G}two[/tab]")
+    }
+
+    func testALineTypedAtTheEndOfAVerseGetsItsChordsAbove() {
+        let song = EditorContent.fromMarkup("[tab]{ch:C}one[/tab]\n\n[Verse 2]\n[tab]{ch:G}two[/tab]")
+        let typed = song.editSection(0, "one\n\n\n[Verse 2]\ntwo").editSection(0, "one\nnew words\n\n[Verse 2]\ntwo")
+        XCTAssertEqual(
+            markupOf(typed.addChord(line: 1, column: 4, name: "Am")),
+            "[tab]{ch:C}one[/tab]\n[tab]new {ch:Am}words[/tab]\n\n[Verse 2]\n[tab]{ch:G}two[/tab]"
+        )
+    }
+
+    func testCuttingAndPastingBringsTheChordsBack() {
+        let c = content("{ch:C}one {ch:G}two {ch:D}three")
+        let selection = DocSelection(start: DocPosition(line: 0, column: 4), end: DocPosition(line: 0, column: 8))
+        guard let copied = c.copyText(selection) else { return XCTFail("nothing copied") }
+        let cut = c.editSection(0, "one three", clip: ClipState(copied: copied, selection: selection, cursor: 4))
+        XCTAssertEqual(markupOf(cut), "[tab]{ch:C}one {ch:D}three[/tab]")
+        let cursor = DocSelection(start: DocPosition(line: 0, column: 4))
+        let pasted = cut.editSection(0, "one two three", clip: ClipState(copied: copied, selection: cursor, cursor: 8))
+        XCTAssertEqual(markupOf(pasted), markupOf(c))
     }
 
     func testTablatureTypedOutsideATabBlockMovesIntoOne() {

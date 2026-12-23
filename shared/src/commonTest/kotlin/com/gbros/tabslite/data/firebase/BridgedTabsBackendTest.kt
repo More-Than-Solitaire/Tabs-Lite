@@ -5,6 +5,7 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
+import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.utilities.ErrorReporter
 import com.gbros.tabslite.utilities.ErrorReports
@@ -215,10 +216,68 @@ class BridgedTabsBackendTest {
 
         backend.setOwnTabStatus("t1", OwnTabStatus.Private)
 
-        val (path, fields) = firestore.updates.single()
-        assertEquals("tabs/t1", path)
-        assertEquals("private", fields["status"])
-        assertEquals(FirestoreFieldValue.ArrayUnion(listOf("u1")), fields["readers"])
+        val (update, delete) = firestore.batches.single()
+        update as FirestoreWrite.Update
+        assertEquals("tabs/t1", update.path)
+        assertEquals("private", update.fields["status"])
+        assertEquals(FirestoreFieldValue.ArrayUnion(listOf("u1")), update.fields["readers"])
+        assertEquals(FirestoreWrite.Delete("reviewResponses/u1/tabs/t1"), delete)
+    }
+
+    @Test
+    fun submittingADeclinedTabAgainChangesItAndForgetsTheAnswerTogether() = runTest {
+        uid = "u1"
+
+        backend.updateOwnTab(TabEditRequestType(tab_id = "t1", content = "better"), resubmit = true)
+
+        val (update, delete) = firestore.batches.single()
+        update as FirestoreWrite.Update
+        assertEquals("tabs/t1", update.path)
+        assertEquals("pending", update.fields["status"])
+        assertEquals("better", update.fields["content"])
+        assertEquals(FirestoreWrite.Delete("reviewResponses/u1/tabs/t1"), delete)
+    }
+
+    @Test
+    fun suggestingAFixForgetsTheAnswerToAnEarlierOne() = runTest {
+        uid = "u1"
+
+        backend.submitTabEdit(TabEditRequestType(tab_id = "t1", content = "better"))
+
+        val (set, delete) = firestore.batches.single()
+        set as FirestoreWrite.Set
+        assertEquals("tabs/t1/edits/u1", set.path)
+        assertEquals("pending", set.fields["status"])
+        assertFalse(set.merge)
+        assertEquals(FirestoreWrite.Delete("reviewResponses/u1/tabs/t1"), delete)
+    }
+
+    @Test
+    fun reviewResponsesAreReadWithADeclinedFix() = runTest {
+        assertEquals(emptyList(), backend.fetchReviewResponses())
+        assertEquals(emptyList(), firestore.queries)
+
+        uid = "u1"
+        val declined = mapOf(
+            "kind" to "fix", "decision" to "reject", "reason" to "Say why.", "reviewed_at" to 5L, "read" to true,
+            "song_name" to "Wonderwall", "artist_name" to "Oasis", "fix" to mapOf("content" to "better", "capo" to 2L, "summary" to "typo"),
+        )
+        val approved = mapOf("kind" to "tab", "decision" to "approve", "reason" to "", "reviewed_at" to 6L, "read" to false)
+        firestore.queryResult = { FirestoreQuerySnapshot(listOf(FirestoreDocument("t1", declined), FirestoreDocument("t2", approved)), isFromCache = false) }
+
+        val (fix, tab) = backend.fetchReviewResponses()
+
+        assertEquals(
+            ReviewResponse(
+                tabId = "t1", accountUid = "u1", isFix = true, isApproved = false, reason = "Say why.", reviewedAt = 5, isRead = true,
+                songName = "Wonderwall", artistName = "Oasis", fix = TabEditRequestType(tab_id = "t1", content = "better", capo = 2, summary = "typo"),
+            ),
+            fix,
+        )
+        assertEquals(ReviewResponse(tabId = "t2", accountUid = "u1", isFix = false, isApproved = true, reviewedAt = 6), tab)
+        val (query, serverOnly) = firestore.queries.single()
+        assertEquals("reviewResponses/u1/tabs", query.collectionPath)
+        assertTrue(query.limit > 0 && query.filter != null && serverOnly)
     }
 
     @Test

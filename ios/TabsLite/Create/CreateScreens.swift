@@ -23,6 +23,8 @@ struct CreateTabContentScreen: View {
     @State private var showingPreview = false
     @State private var pickingChord = false
     @State private var reviewing = false
+    /// The user left the review sheet to sign in, so it opens again once they have
+    @State private var reviewAfterSignIn = false
     /// Asked when leaving with changes (`CreateTabContentScreen.kt`'s `DiscardChangesDialog`)
     @State private var askToDiscard = false
     @State private var pickingSong = false
@@ -42,10 +44,13 @@ struct CreateTabContentScreen: View {
 
     private var state: CreateTabUiState { viewModel.state }
 
+    /// Whether something about this tab or draft shows above the editor, which the guide's card leaves the room to
+    private var hasNotice: Bool { state.hasPendingFix || state.replacesEarlierFix || state.isSavedDraft || state.declinedReason != nil }
+
     var body: some View {
         VStack(spacing: 0) {
             if !state.isSignedIn {
-                SignInToSubmitCard { router.push(.account) }.padding(.horizontal)
+                SignInToSubmitCard { signIn() }.padding(.horizontal)
             }
             if state.hasPendingFix {
                 Label(L.s("message_pending_fix"), systemImage: "info.circle")
@@ -53,8 +58,30 @@ struct CreateTabContentScreen: View {
                     .padding(.horizontal)
                     .padding(.vertical, 6)
             }
-            // hidden with the details while writing, which needs the room
-            if state.showTabGuideCard && detailsExpanded && !showingPreview && !state.hasPendingFix {
+            if state.replacesEarlierFix {
+                Label(L.s("message_replaces_earlier_fix"), systemImage: "info.circle")
+                    .font(.footnote)
+                    .padding(.horizontal)
+                    .padding(.vertical, 6)
+            }
+            if state.isSavedDraft && state.submissionStatus != .success {
+                HStack {
+                    Label(L.s("message_saved_draft"), systemImage: "info.circle")
+                    Spacer()
+                    Button(L.s("action_discard_tab_changes")) { askToDiscard = true }
+                }
+                .font(.footnote)
+                .padding(.horizontal)
+                .padding(.vertical, 6)
+            }
+            if let reason = state.declinedReason {
+                Label(reason.isEmpty ? L.s("label_tab_not_approved") : L.s("message_declined_reason", reason), systemImage: "info.circle")
+                    .font(.footnote)
+                    .padding(.horizontal)
+                    .padding(.vertical, 6)
+            }
+            // hidden with the details while writing, which needs the room, and while another notice shows
+            if state.showTabGuideCard && detailsExpanded && !showingPreview && !hasNotice {
                 TabGuideCard(onOpenGuide: { showingGuide = true }, onDismiss: { withAnimation { viewModel.dismissTabGuideCard() } })
                     .padding(.horizontal)
                     .padding(.vertical, 6)
@@ -103,7 +130,10 @@ struct CreateTabContentScreen: View {
         // with unsaved changes the back button asks first (also turning off the swipe back, which would skip the question)
         .navigationBarBackButtonHidden(state.hasUnsavedChanges)
         .confirmationDialog(L.s("title_discard_tab_changes"), isPresented: $askToDiscard, titleVisibility: .visible) {
-            Button(L.s("action_discard_tab_changes"), role: .destructive) { router.pop() }
+            Button(L.s("action_discard_tab_changes"), role: .destructive) {
+                viewModel.discardDraft()
+                router.pop()
+            }
             Button(L.s("action_keep_editing"), role: .cancel) {}
         } message: {
             Text(L.s("message_discard_tab_changes"))
@@ -121,7 +151,7 @@ struct CreateTabContentScreen: View {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button(state.mode == .editOwn ? L.s("action_review_and_save") : L.s("action_review_and_submit")) { reviewing = true }
+                Button(state.mode == .editOwn && !state.isResubmission ? L.s("action_review_and_save") : L.s("action_review_and_submit")) { reviewing = true }
             }
         }
         .sheet(isPresented: $pickingChord) {
@@ -132,7 +162,15 @@ struct CreateTabContentScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { note in
             if note.object is ContentTextInput { withAnimation { detailsExpanded = false } }
         }
-        .onAppear(perform: takeDetailsFromState)
+        .onAppear {
+            takeDetailsFromState()
+            // here rather than on signing in, when the account screen still covers this one and no sheet can open
+            if reviewAfterSignIn && state.isSignedIn { reviewing = true }
+            reviewAfterSignIn = false
+        }
+        .onChange(of: state.isSignedIn) { _, signedIn in
+            if signedIn && reviewAfterSignIn { router.closeAccount() }
+        }
         .onChange(of: state.detailsRevision) { takeDetailsFromState() }
         // every change goes to the ViewModel, as on Android: `state` comes back a moment later, so comparing with it
         // would skip an edit that undoes one it hasn't shown yet. Taking the state's text in sends it back unchanged.
@@ -184,12 +222,19 @@ struct CreateTabContentScreen: View {
                 router.replaceTop(with: .tab(tabId: tabId))
             }, onSignIn: {
                 reviewing = false
-                router.push(.account)
+                signIn()
             }, onFix: { problem in
                 fixAfterReview = problem
                 reviewing = false
             })
         }
+    }
+
+    /// Sign in to submit, keeping what's written even if the app is closed meanwhile (e.g. while in the email app)
+    private func signIn() {
+        viewModel.keepDraftForSignIn()
+        reviewAfterSignIn = true
+        router.push(.account)
     }
 
     /// Show where to fix `problem` (`SubmitProblem.detail()`): the song picker, or the field in the details
@@ -510,6 +555,9 @@ private struct ReviewSheet: View {
                     if let error = L.error(state.submissionStatus) {
                         Section { Text(error).foregroundStyle(.red) }
                     }
+                    if state.replacesEarlierFix {
+                        Section { Label(L.s("message_replaces_earlier_fix"), systemImage: "info.circle").font(.footnote) }
+                    }
                     Section {
                         if state.isSignedIn {
                             Button(action: submit) {
@@ -538,7 +586,7 @@ private struct ReviewSheet: View {
     private var submits: Bool {
         switch state.mode {
         case .suggestFix: true
-        case .editOwn: false
+        case .editOwn: state.isResubmission
         case .newTab, .newVersion: !state.keepPrivate
         }
     }
@@ -546,7 +594,7 @@ private struct ReviewSheet: View {
     private var submitLabel: String {
         switch state.mode {
         case .suggestFix: L.s("action_submit_fix")
-        case .editOwn: L.s("action_save_changes")
+        case .editOwn: state.isResubmission ? L.s("action_submit_for_review") : L.s("action_save_changes")
         case .newTab, .newVersion: state.keepPrivate ? L.s("action_save_private_tab") : L.s("action_submit_for_review")
         }
     }

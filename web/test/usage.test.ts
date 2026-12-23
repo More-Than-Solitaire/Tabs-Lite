@@ -88,6 +88,7 @@ describe('tabSource', () => {
     expect(tabSource('/song/:id', null, FAVORITES_ID)).toBe('search');
     expect(tabSource('/songs', null, FAVORITES_ID)).toBe('browse');
     expect(tabSource('/tab/:id', null, FAVORITES_ID)).toBe('version');
+    expect(tabSource('/responses', null, FAVORITES_ID)).toBe('review_response');
     expect(tabSource(null, null, FAVORITES_ID)).toBe('link');
   });
 

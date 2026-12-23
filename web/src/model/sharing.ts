@@ -14,7 +14,7 @@
  */
 import { strings } from './parse';
 import { VISIBILITY_LINK } from './remotePlaylists';
-import { PENDING, PRIVATE, type Tab, type TabStatus } from './tab';
+import { PENDING, PRIVATE, REJECTED, type Tab, type TabStatus } from './tab';
 
 /**
  * How long an invite link works. The Firestore rules' `maxInviteLifetime()` and the app's
@@ -189,16 +189,17 @@ export function isSharedWithOthers(tab: Pick<PrivateTabInfo, 'status' | 'readers
   return isPrivate(tab) && tab.readers.length > 1;
 }
 
-/** The statuses an author can move their own tab to from `status`: submitting it for review, or taking it back. */
+/** The statuses an author can move their own tab to from `status`: submitting it for review (again, if it was declined), or making it private. */
 export function nextStatuses(status: Tab['status']): TabStatus[] {
   if (status === PRIVATE) return [PENDING];
   if (status === PENDING) return [PRIVATE];
+  if (status === REJECTED) return [PENDING, PRIVATE];
   return [];
 }
 
-/** Whether `uid` can edit the tab directly, rather than suggesting a fix: their own tab while it's private or pending. */
+/** Whether `uid` can edit the tab directly, rather than suggesting a fix: their own tab while it's private or pending, or once it's declined. */
 export function canEditDirectly(tab: Pick<PrivateTabInfo, 'status' | 'contributorUid'>, uid: string | null | undefined): boolean {
-  return isAuthor(tab, uid) && (tab.status === PRIVATE || tab.status === PENDING);
+  return isAuthor(tab, uid) && (tab.status === PRIVATE || tab.status === PENDING || tab.status === REJECTED);
 }
 
 /**
@@ -250,12 +251,13 @@ export function isMember(data: Record<string, unknown> | undefined, uid: string 
 /**
  * The tabs someone removed from `playlistId` may have joined through it: `owner`'s private and
  * pending tabs (a pending tab keeps its readers for when its review is cancelled) that are in it
- * (`inPlaylist`) or still share through it after being taken out.
+ * (`inPlaylist`) or still share through it after being taken out. Not declined ones, whose readers the
+ * server only lets change once they're submitted again or made private.
  */
 export function tabsSharedThrough(tabs: PrivateTabInfo[], inPlaylist: ReadonlySet<string>, playlistId: string, owner: string): string[] {
   return [
     ...new Set(
-      tabs.filter((t) => canEditDirectly(t, owner) && (inPlaylist.has(t.id) || t.sharedVia.includes(playlistId))).map((t) => t.id),
+      tabs.filter((t) => canEditDirectly(t, owner) && t.status !== REJECTED && (inPlaylist.has(t.id) || t.sharedVia.includes(playlistId))).map((t) => t.id),
     ),
   ];
 }

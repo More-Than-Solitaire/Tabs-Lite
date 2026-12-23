@@ -1,5 +1,8 @@
 package com.gbros.tabslite.data
 
+import com.gbros.tabslite.data.servertypes.TabEditRequestType
+import com.gbros.tabslite.data.tab.ReviewResponse
+import com.gbros.tabslite.data.tab.SuggestedFix
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
@@ -293,5 +296,31 @@ class MigrationTest {
         savedWithOldTabs(listOf("APP_THEME", "INSTRUMENT"))
 
         assertNull(open().dataAccess().getPreferenceValue(Preference.OLD_TABS_TO_CLAIM))
+    }
+
+    @Test
+    fun moderatorsAnswersCanBeStoredAfterUpgrading() = runBlocking {
+        savedWithOldTabs(emptyList())
+        val fix = TabEditRequestType(tab_id = "favorite", content = "[ch]G[/ch]", summary = "typo")
+        val declined = ReviewResponse("favorite", accountUid = "alice", isFix = true, isApproved = false, reason = "Say why.", fix = fix)
+        val approved = ReviewResponse("submitted", accountUid = "alice", isFix = false, isApproved = true)
+
+        val dataAccess = open().dataAccess()
+        dataAccess.replaceReviewResponses(listOf(declined, approved))
+
+        assertEquals(setOf(declined, approved), dataAccess.getReviewResponses("alice").toSet())
+        assertEquals("[ch]Am[/ch]", dataAccess.getTabInstance("submitted").content)
+    }
+
+    @Test
+    fun suggestedFixesCanBeStoredAfterUpgrading() = runBlocking {
+        savedWithOldTabs(emptyList())
+        val fix = SuggestedFix("favorite", uid = "alice", content = "[ch]G[/ch]", versionDescription = "", difficulty = "novice", tuning = "E A D G B E", capo = 2)
+
+        val dataAccess = open().dataAccess()
+        dataAccess.saveSuggestedFix(fix)
+
+        assertEquals(fix, dataAccess.getSuggestedFix("favorite", "alice"))
+        assertNull(dataAccess.getSuggestedFix("favorite", "bob"))
     }
 }

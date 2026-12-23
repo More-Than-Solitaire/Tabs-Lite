@@ -41,6 +41,7 @@ struct RootView: View {
                 }
             }
         }
+        .environment(\.hasNewReviewResponse, !home.state.newResponses.isEmpty)
         .sheet(isPresented: Binding(get: { router.showingSettings }, set: { router.showingSettings = $0 }), onDismiss: { router.settingsPath = [] }) {
             SettingsSheet(home: home, factory: factory)
         }
@@ -240,6 +241,8 @@ struct RouteDestination: View {
             WithViewModel(make: { factory.account() }) { AccountScreen(viewModel: $0) }
         case .advancedSettings:
             WithViewModel(make: { factory.advancedSettings() }) { AdvancedSettingsScreen(viewModel: $0) }
+        case .reviewResponses:
+            WithViewModel(make: { factory.reviewResponses() }) { ReviewResponsesScreen(viewModel: $0) }
         case .tuningPicker(let instrument):
             WithViewModel(make: { factory.tuningPicker(instrument: instrument) }) { TuningPickerScreen(viewModel: $0) }
         }

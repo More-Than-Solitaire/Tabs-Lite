@@ -137,6 +137,16 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onFavoriteButtonClick()
     func onRate(stars: Int)
     func onSaveNote(text: String)
+    /// Submits the user's own private or declined tab for review
+    func onSubmitForReview()
+    /// Makes the user's own pending or declined tab private
+    func onCancelReview()
+    /// The card with the moderators' answer (`TabUiState.reviewCard`) is on the screen
+    func onReviewCardShown()
+    /// The user closed the card about an approval
+    func onDismissReviewCard()
+    /// The user threw away their declined fix to this tab
+    func onDiscardDeclinedFix()
     /// Loads the user's note again, after it failed to load
     func onRetryNote()
     func onAddPlaylistDialogPlaylistSelected(selection: Playlist)
@@ -226,7 +236,8 @@ public protocol DocumentEditorActions: AnyObject {
     /// The text field showing the section at `sectionIndex` changed: its text, or just where the cursor is, and the
     /// text the keyboard is composing
     func sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?)
-    func addChord(line: Int, column: Int, name: String)
+    /// The text last selected was copied or cut (called just before or after); pasting it brings its chords back
+    func textCopied()
     /// Put a chord above the character after the cursor
     func addChordAtCursor(name: String)
     func renameChord(line: Int, chordIndex: Int, name: String)
@@ -277,6 +288,10 @@ public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     /// Write the tab for the new song described in the song picker. Nothing is added until the tab is submitted.
     func newSongPicked()
     func submitTab()
+    /// Save what's written, if anything is, without closing the screen: called before leaving to sign in
+    func keepDraftForSignIn()
+    /// Forget what's written as the screen closes, and the draft it was saved in, if any
+    func discardDraft()
     func onUserMessageShown()
     func onUserMessageAction(action: UserMessage.Action)
 }
@@ -317,6 +332,11 @@ public protocol AdvancedSettingsViewModeling: AnyObject, Observable {
     func setChordNotation(notation: ChordNotation)
 }
 
+/// `ui.review.ReviewResponsesViewModel`: the list of what moderators answered
+public protocol ReviewResponsesViewModeling: AnyObject, Observable {
+    var state: ReviewResponsesUiState { get }
+}
+
 /// `ui.account.AccountViewModel`, with Sign in with Apple and StoreKit in place of Play Billing
 public protocol AccountViewModeling: AnyObject, Observable {
     var state: AccountUiState { get }
@@ -355,6 +375,7 @@ public protocol ViewModelFactory: AnyObject {
     func tuner() -> any TunerViewModeling
     func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling
     func advancedSettings() -> any AdvancedSettingsViewModeling
+    func reviewResponses() -> any ReviewResponsesViewModeling
     func account() -> any AccountViewModeling
     /// Joining `target` `id` with the invite `secret` from its link
     func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling

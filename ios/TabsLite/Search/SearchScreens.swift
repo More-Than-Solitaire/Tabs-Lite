@@ -220,7 +220,7 @@ struct SongVersionScreen: View {
             ForEach(state.versions) { version in
                 NavigationLink(value: Route.tab(tabId: version.tabId)) {
                     VStack(alignment: .leading, spacing: 4) {
-                        SongRow(tab: version, showVersion: true)
+                        SongRow(tab: version, showVersion: true, hasNewResponse: state.newResponseTabIds.contains(version.tabId))
                             .tabMenu(version)
                         if !version.versionDescription.isEmpty {
                             Text(version.versionDescription)

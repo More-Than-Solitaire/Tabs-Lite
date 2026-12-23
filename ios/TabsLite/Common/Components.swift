@@ -6,6 +6,8 @@ import UIKit
 struct SongRow: View {
     let tab: Tab
     var showVersion = false
+    /// Moderators answered about the tab, and the user hasn't seen that yet
+    var hasNewResponse = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -24,9 +26,11 @@ struct SongRow: View {
                     if let type = tab.tabType { TabTypeLabel(type: type) }
                     if showVersion { Text(L.s("tab_version_number", tab.version)).font(.caption).foregroundStyle(.secondary) }
                     if tab.capo > 0 { Text(L.s("song_version_capo", tab.capo)).font(.caption).foregroundStyle(.secondary) }
+                    if let status = tab.reviewStatus { status.font(.caption).foregroundStyle(.secondary) }
                 }
             }
             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
+            if hasNewResponse { NewReviewResponseIcon() }
             RatingStars(rating: tab.rating, votes: tab.votes)
         }
         .padding(.vertical, 2)
@@ -83,15 +87,25 @@ private struct HighlightedWhenOpen: ViewModifier {
     }
 }
 
-/// Opens the settings, on each tab's first screen
+/// Opens the settings, on each tab's first screen, with a dot if moderators answered about one of the user's tabs
 struct SettingsButton: View {
     @Environment(Router.self) private var router
+    @Environment(\.hasNewReviewResponse) private var hasNewResponse
 
     var body: some View {
         Button { router.showingSettings = true } label: {
             Label(L.s("menu_section_settings"), systemImage: "gearshape")
+                .overlay(alignment: .topTrailing) {
+                    if hasNewResponse { Circle().fill(.red).frame(width: 8, height: 8).offset(x: 2, y: -2) }
+                }
         }
+        .accessibilityValue(hasNewResponse ? L.s("label_new_review_response") : "")
     }
+}
+
+extension EnvironmentValues {
+    /// Whether moderators answered about one of the user's tabs or fixes and the user hasn't seen it (set by `RootView`)
+    @Entry var hasNewReviewResponse = false
 }
 
 /// What a row that does something says, with an optional line under it. The icon has the accent colour and the text
