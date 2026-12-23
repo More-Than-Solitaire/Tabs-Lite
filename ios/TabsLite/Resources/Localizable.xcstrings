@@ -816,6 +816,18 @@
         }
       }
     },
+    "action_make_new_version": {
+      "comment": "Button under message_big_fix, which turns the fix into a new version of the song with the same changes",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make it a new version"
+          }
+        }
+      }
+    },
     "action_move_chord_left": {
       "comment": "Menu item in the visual tab editor that moves a chord one character to the left",
       "extractionState": "manual",
@@ -5161,6 +5173,18 @@
         }
       }
     },
+    "message_big_fix": {
+      "comment": "Under title_big_fix: moderators only accept small fixes. A new version is a tab of its own, beside the one it started from.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moderators may decline a fix this big. As a new version, it gets its own place beside the original."
+          }
+        }
+      }
+    },
     "message_cast_app_missing": {
       "comment": "Shown on the phone when the TV or Cast device it connected to doesn't have the Tabs Lite app, which can only be installed on an Android TV or Google TV",
       "extractionState": "manual",
@@ -9064,6 +9088,174 @@
         }
       }
     },
+    "tab_guide_card": {
+      "comment": "Card above the create-tab editor, for people who haven't written tabs before. Under it is the button tab_guide_card_action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New to writing tabs? See how it works and what gets approved."
+          }
+        }
+      }
+    },
+    "tab_guide_card_action": {
+      "comment": "Button on the card tab_guide_card, which opens the guide",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the guide"
+          }
+        }
+      }
+    },
+    "tab_guide_chords": {
+      "comment": "Page 1 of the guide to writing tabs. The bar is the row of buttons under the editor, with the chords already in the tab and a Chord button.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place the cursor before a word, then pick a chord from the bar below."
+          }
+        }
+      }
+    },
+    "tab_guide_chords_title": {
+      "comment": "Heading of page 1 of the guide to writing tabs. Its picture is a line of lyrics with chords above it and the cursor before a word.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a chord"
+          }
+        }
+      }
+    },
+    "tab_guide_music": {
+      "comment": "Page 2 of the guide to writing tabs. The description is a field of its own, apart from the tab.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes and links go in the description."
+          }
+        }
+      }
+    },
+    "tab_guide_music_no": {
+      "comment": "In the picture on page 2 of the guide to writing tabs, after a cross: what doesn't belong in a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credits, ads, links"
+          }
+        }
+      }
+    },
+    "tab_guide_music_title": {
+      "comment": "Heading of page 2 of the guide to writing tabs, about what moderators approve",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the music"
+          }
+        }
+      }
+    },
+    "tab_guide_music_yes": {
+      "comment": "In the picture on page 2 of the guide to writing tabs, after a tick: what belongs in a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chords, lyrics, tablature"
+          }
+        }
+      }
+    },
+    "tab_guide_page": {
+      "comment": "What a screen reader says for the dots under the guide to writing tabs. %1$lld is the page's number and %2$lld how many there are.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "tab_guide_share": {
+      "comment": "Page 3 of the guide to writing tabs. Keep private is the switch label_keep_private, which is on for new tabs.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off Keep private, and moderators will review it."
+          }
+        }
+      }
+    },
+    "tab_guide_share_title": {
+      "comment": "Heading of page 3 of the guide to writing tabs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready to share?"
+          }
+        }
+      }
+    },
+    "tab_guide_start": {
+      "comment": "Button on the last page of the guide to writing tabs, which goes back to the editor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start writing"
+          }
+        }
+      }
+    },
+    "tab_guide_title": {
+      "comment": "Title of the guide to writing tabs: three pages with a picture, a heading and a sentence or two each",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writing a tab"
+          }
+        }
+      }
+    },
+    "tab_guide_whole_tab": {
+      "comment": "Page 2 of the guide to writing tabs. A part is the intro or the solo, for example; it's said in the description.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write the whole tab, or say which part it is."
+          }
+        }
+      }
+    },
     "tab_key": {
       "extractionState": "manual",
       "localizations": {
@@ -9913,6 +10105,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aggiungi alla playlist"
+          }
+        }
+      }
+    },
+    "title_big_fix": {
+      "comment": "Heading of a card in the review sheet, when the user's suggested fix changes a large part of the tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is a big change"
           }
         }
       }

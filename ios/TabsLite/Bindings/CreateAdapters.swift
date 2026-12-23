@@ -23,6 +23,8 @@ final class CreateTabAdapter: CreateTabViewModeling {
 
     deinit { lifetime.clear() }
 
+    func dismissTabGuideCard() { kotlin.dismissTabGuideCard() }
+    func makeNewVersion() { kotlin.makeNewVersion() }
     func difficultyUpdated(difficulty: SharedStubs.TabDifficulty) { kotlin.difficultyUpdated(difficulty: difficulty.sameCase(in: Shared.TabDifficulty.self)) }
     func kindUpdated(kind: SharedStubs.NewTabKind) { kotlin.kindUpdated(kind: kind.sameCase(in: Shared.NewTabKind.self)) }
     func capoUpdated(capo: Int) { kotlin.capoUpdated(capo: Int32(capo)) }
@@ -158,6 +160,9 @@ extension SharedStubs.CreateTabUiState {
         askForTuning = state.askForTuning
         preview = state.preview.map(SharedStubs.TabContentBlock.init)
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
+        showTabGuideCard = state.showTabGuideCard
+        isBigFix = state.isBigFix
+        newVersionOf = state.newVersionOf.map { SharedStubs.NewVersionOf(songId: $0.songId, tabId: $0.tabId) }
         submissionStatus = SharedStubs.LoadingState(state.submissionStatus)
         createdTabId = state.createdTabId
         problems = state.problems.map { $0.sameCase(in: SharedStubs.SubmitProblem.self) }

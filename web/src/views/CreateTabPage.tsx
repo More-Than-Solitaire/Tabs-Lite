@@ -5,10 +5,11 @@ import { useAccount } from '../account/account';
 import { createTab, fetchSongInfo, songWriter, submitTabFix, updateOwnTab } from '../data/create';
 import { fetchTab, refreshTab, type Tab } from '../data/tabs';
 import { OfflineError } from '../model/errors';
+import { isBigChange } from '../model/fixSize';
 import { canEditDirectly } from '../model/sharing';
 import { PENDING, REJECTED } from '../model/tab';
 import { fetchMyTabFix } from '../data/ownFixes';
-import { getReviewResponses } from '../data/reviewResponses';
+import { discardReviewResponse, getReviewResponses } from '../data/reviewResponses';
 import {
   DEFAULT_TAB_KIND,
   hasTunings,
@@ -58,9 +59,10 @@ import { DocumentEditor } from './components/DocumentEditor';
 import { FeedbackButton } from './components/Feedback';
 import { Modal } from './components/Modal';
 import { SignInToSubmit } from './components/SignInToSubmit';
+import { TabGuideCard } from './components/TabGuideCard';
 import { TabContentBlocks } from './components/TabContentBlocks';
 import { useTitle } from './components/useTitle';
-import { songUrl, tabUrl } from './routes';
+import { createTabUrl, songUrl, tabUrl } from './routes';
 import { SongPicker } from './SongPicker';
 import { capitalize } from './text';
 
@@ -140,6 +142,7 @@ export function CreateTabPage({
   fromTabId,
   fixTabId,
   editTabId,
+  startInReview = false,
 }: {
   songId?: string;
   songQuery?: string;
@@ -147,6 +150,8 @@ export function CreateTabPage({
   fromTabId?: string;
   fixTabId?: string;
   editTabId?: string;
+  /** Start on the review, going on from the one of a fix that became this new version */
+  startInReview?: boolean;
 }) {
   const mode: Mode = fixTabId ? 'fix' : editTabId ? 'edit' : fromTabId ? 'version' : 'new';
   /** The tab a fix or an edit is of */
@@ -166,6 +171,11 @@ export function CreateTabPage({
     return saved ? { draft: saved, isSavedDraft: true } : null;
   });
   const start = restored?.draft;
+  /** This came from a fix, and the user had saved another draft of a version, which finishing this one must leave alone */
+  const [besideSavedDraft] = useState(() => startInReview && !!restored && !restored.isSavedDraft && !!savedDraft(key));
+  const forgetSavedDraft = () => {
+    if (!besideSavedDraft) deleteSavedDraft(key);
+  };
 
   const [songState, setSongState] = useState<SongState>(songId ? { kind: 'loading' } : { kind: 'none' });
   /** A new tab's song, picked in the editor */
@@ -226,7 +236,7 @@ export function CreateTabPage({
   const [openDetail, setOpenDetail] = useState<Detail | null>(canChangeSong && !songId && !start && (songQuery !== '' || newSong) ? 'song' : null);
   /** Why the tuning dialog opened without the user asking: to add tablature once there's a tuning, or tablature was typed */
   const [tuningRequest, setTuningRequest] = useState<'insertTablature' | 'tablature' | null>(null);
-  const [showReview, setShowReview] = useState(false);
+  const [showReview, setShowReview] = useState(startInReview);
   /** Whether the user has tried to submit, from when the details still missing are marked */
   const [reviewed, setReviewed] = useState(false);
   /** Leaving with changes: goes where the user was going, once they say what to do with the changes */
@@ -481,8 +491,36 @@ export function CreateTabPage({
   };
 
   const discardAndLeave = (leave: () => void) => {
-    deleteSavedDraft(key);
+    forgetSavedDraft();
     leaveWith(leave);
+  };
+
+  /** Whether the review offers to make the fix a new version, since moderators may decline one this big */
+  const isBigFix = useMemo(
+    () => showReview && mode === 'fix' && !!original && isBigChange(original.content, markup, details.versionDescription),
+    [showReview, mode, original, markup, details.versionDescription],
+  );
+
+  /** Go on with the fix as a new version for everyone, on its own page, which opens with what's written here */
+  const makeNewVersion = () => {
+    if (!songId || !fixTabId) return;
+    const kind = kindOfType(baseTabType);
+    const tuning = tuningFits(kindType(kind), details.tuning) ? details.tuning : '';
+    const draft: TabDraft = { ...snapshot, fields: { ...snapshot.fields, tuning }, kind, summary: '', keepPrivate: false };
+    const versionKey = draftKey({ songId, fromTabId: fixTabId });
+    let isSaved = false;
+    if (!savedDraft(versionKey)) {
+      try {
+        saveDraft(versionKey, draft);
+        isSaved = true;
+      } catch {
+        // storage is full or disabled: it's still kept until this browser tab closes
+      }
+    }
+    keepWorkingDraft(versionKey, { draft, isSavedDraft: isSaved });
+    // the version takes the declined fix's place, which would otherwise stay on the tab to send again
+    if (isSaved && declinedReason !== null) discardReviewResponse(fixTabId);
+    discardAndLeave(() => navigate(`${createTabUrl(songId, fixTabId)}&review=1`, true));
   };
 
   const song = canChangeSong ? pickedSongNames(picked) : songState.kind === 'loaded' ? songState.song : null;
@@ -589,7 +627,7 @@ export function CreateTabPage({
       const tab = await createTab(tabSongId, fields, keepPrivate, kindType(tabKind));
       // Private and pending tabs don't show up in search, so keep the new one in Favorites.
       updateLibrary((lib) => (isFavorite(lib, tab.id) ? lib : toggleFavorite(lib, tab.id, 0)));
-      deleteSavedDraft(key);
+      forgetSavedDraft();
       mayLeave.current = true;
       setSubmission({ kind: 'done', tabId: tab.id });
     } catch (e) {
@@ -656,6 +694,9 @@ export function CreateTabPage({
         </div>
       )}
       {draftError && <p class="status error">{draftError}</p>}
+
+      {/* one card at a time */}
+      {mode !== 'edit' && !hasPendingFix && !replacesEarlierFix && declinedReason === null && !isSavedDraft && <TabGuideCard />}
 
       <div class="detail-chips" role="toolbar" aria-label="Tab details">
         {canChangeSong && (
@@ -769,6 +810,7 @@ export function CreateTabPage({
           signedIn={!!uid}
           signInReady={account.ready}
           submission={submission}
+          onMakeNewVersion={isBigFix ? makeNewVersion : undefined}
           failed={text.failed}
           onFix={(problem) => {
             setShowReview(false);
@@ -1036,6 +1078,7 @@ function ReviewDialog({
   signedIn,
   signInReady,
   submission,
+  onMakeNewVersion,
   failed,
   onFix,
   onSubmit,
@@ -1061,6 +1104,8 @@ function ReviewDialog({
   signedIn: boolean;
   signInReady: boolean;
   submission: Submission;
+  /** Set for a fix that's better as a new version */
+  onMakeNewVersion?: () => void;
   failed: string;
   onFix: (problem: SubmitProblem) => void;
   onSubmit: () => void;
@@ -1125,6 +1170,15 @@ function ReviewDialog({
           </span>
           <input type="checkbox" role="switch" checked={keepPrivate} onChange={(e) => onKeepPrivateChange(e.currentTarget.checked)} />
         </label>
+      )}
+      {onMakeNewVersion && (
+        <div class="notice big-fix">
+          <strong>This is a big change</strong>
+          <p>Moderators may decline a fix this big. As a new version, it gets its own place beside the original.</p>
+          <button type="button" disabled={submitting} onClick={onMakeNewVersion}>
+            Make it a new version
+          </button>
+        </div>
       )}
       <p class="hint">
         {hint} Only submit tabs you wrote or have the right to share. <a href="/dmca">Copyright policy</a>

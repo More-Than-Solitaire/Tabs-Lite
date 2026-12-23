@@ -30,6 +30,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         self.clock = clock
         form.mode = editTabId != nil ? (editOwn ? .editOwn : .suggestFix) : tabId != nil ? .newVersion : .newTab
         form.canChangeSong = form.mode == .newTab
+        form.showTabGuideCard = form.mode != .editOwn
         form.canChangeType = form.mode == .newTab || form.mode == .newVersion
         if let songId {
             let song = store.tabs.values.first { $0.songId == songId }
@@ -78,11 +79,19 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         if form.summary.count > 500 { problems.append(.summaryTooLong) }
         if (form.mode == .suggestFix || form.mode == .editOwn) && form.content == original { problems.append(.nothingChanged) }
         state.problems = problems
+        // `FixSize` is Kotlin's; losing half of the tab is enough to show the offer
+        state.isBigFix = form.mode == .suggestFix && form.content.count * 2 < original.count
         return state
     }
 
     // MARK: CreateTabActions
 
+    public func dismissTabGuideCard() { form.showTabGuideCard = false }
+    /// The fakes keep no drafts, so the new version opens with the tab as it is
+    public func makeNewVersion() {
+        guard form.mode == .suggestFix, let songId, let editTabId else { return }
+        form.newVersionOf = NewVersionOf(songId: songId, tabId: editTabId)
+    }
     public func difficultyUpdated(difficulty: TabDifficulty) { form.difficulty = difficulty }
     public func kindUpdated(kind: NewTabKind) {
         guard form.canChangeType else { return }

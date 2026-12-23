@@ -3032,6 +3032,146 @@ fieldset.card legend {
   font-size: 0.9em;
 }
 
+/* The guide to writing tabs (TabGuide.tsx): its pages in a dialog, or all at once at /guide */
+.guide-picture {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  height: 11rem;
+  border-radius: 1rem;
+  background: var(--bg);
+}
+.guide-grid .guide-picture {
+  background: var(--surface);
+}
+.guide-card h2 {
+  margin: 1.25rem 0 0.25rem;
+  font-size: 1.25rem;
+}
+.guide-card p {
+  margin: 0 0 0.35rem;
+  color: var(--muted);
+}
+.guide-picture pre {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 1.05rem;
+}
+.guide-picture b {
+  color: var(--chord);
+}
+.guide-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.2em;
+  margin-right: -2px;
+  vertical-align: text-bottom;
+  background: var(--chord);
+}
+.guide-chips {
+  display: flex;
+  gap: 0.5rem;
+}
+.guide-chips span,
+.guide-switch {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+.guide-chips .picked {
+  border-color: var(--chord);
+  color: var(--chord);
+  font-weight: 700;
+}
+.guide-picture ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guide-picture li {
+  margin: 0.5rem 0;
+}
+.guide-picture .yes::before {
+  content: '✓ ';
+  color: var(--chord);
+}
+.guide-picture .no::before {
+  content: '✕ ';
+  color: var(--error);
+}
+.guide-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+}
+.guide-toggle {
+  width: 2.2rem;
+  height: 1.25rem;
+  border: 2px solid var(--muted);
+  border-radius: 1rem;
+}
+.guide-toggle::before {
+  display: block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin: 0.14rem;
+  border-radius: 50%;
+  background: var(--muted);
+  content: '';
+}
+.guide-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+.guide-dots {
+  display: flex;
+  flex: 1;
+  gap: 0.4rem;
+}
+.guide-dots span {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--border);
+}
+.guide-dots .current {
+  background: var(--chord);
+}
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1.5rem;
+}
+
+/* The review's offer to make a big fix a new version */
+.big-fix {
+  margin: 0.75rem 0;
+}
+.big-fix p {
+  margin: 0.25rem 0 0.6rem;
+}
+
+.tab-guide-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.tab-guide-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: center;
+  gap: 0 1rem;
+}
+
 .share-link {
   width: 100%;
 }

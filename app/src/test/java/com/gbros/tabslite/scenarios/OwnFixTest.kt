@@ -222,6 +222,28 @@ class OwnFixTest {
     }
 
     @Test
+    fun aDeclinedFixThatBecomesANewVersionLeavesTheTab() = app.scenario {
+        val tab = wonderwall()
+        signIn("alice")
+        suggest(tab, FIXED)
+        backend.answerFix(tab.tabId, uid = "alice", declinedFor = "Please submit this as a new version.")
+        assertEquals(FIXED, newTabScreen(tab.tabId).state.shown().tab?.content)
+
+        val fix = newSuggestFix(tab.songId, tab.tabId)
+        assertEquals("Please submit this as a new version.", fix.state.shown().declinedReason)
+        fix.makeNewVersion()
+        fix.state.shown()
+
+        val version = newCreateTab(tab.songId, startingTabId = tab.tabId).state.shown()
+        assertEquals(FIXED, version.content)
+        assertFalse(version.keepPrivate)
+        assertNull(version.declinedReason)
+        val original = newTabScreen(tab.tabId).state.shown()
+        assertEquals(PUBLISHED, original.tab?.content)
+        assertNull(original.reviewCard)
+    }
+
+    @Test
     fun anApprovedFixIsTheTabForEveryone() = app.scenario {
         val tab = wonderwall()
         signIn("alice")

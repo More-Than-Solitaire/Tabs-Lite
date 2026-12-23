@@ -9,6 +9,7 @@ import com.gbros.tabslite.ui.create.ArtistMatch
 import com.gbros.tabslite.ui.create.CreateTabMode
 import com.gbros.tabslite.ui.create.FretPadKey
 import com.gbros.tabslite.ui.create.NewTabKind
+import com.gbros.tabslite.ui.create.NewVersionOf
 import com.gbros.tabslite.ui.create.SongChoice
 import com.gbros.tabslite.ui.create.SubmitProblem
 import com.gbros.tabslite.data.tab.SongGenre
@@ -720,5 +721,81 @@ class CreateTest {
         val bass = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Bass Tabs", tuning = "D A D G")
         assertNull(newCreateTab(ukulele.songId, startingTabId = ukulele.tabId).state.shown().tuning)
         assertEquals(TabTuning.BassDropD, newCreateTab(bass.songId, startingTabId = bass.tabId).state.shown().tuning)
+    }
+
+    @Test
+    fun theGuideIsOfferedUntilItsCardIsClosed() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val own = backend.addPrivateTab("Wonderwall", author = "alice")
+
+        val newTab = newCreateTab()
+        assertTrue(newTab.state.shown().showTabGuideCard)
+        assertTrue(newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).state.shown().showTabGuideCard)
+        assertTrue(newSuggestFix(wonderwall.songId, wonderwall.tabId).state.shown().showTabGuideCard)
+        // they've written this one already
+        assertFalse(newEditOwnTab(own.songId, own.tabId).state.shown().showTabGuideCard)
+
+        newTab.dismissTabGuideCard()
+        assertFalse(newTab.state.shown().showTabGuideCard)
+        assertFalse(newSuggestFix(wonderwall.songId, wonderwall.tabId).state.shown().showTabGuideCard)
+    }
+
+    @Test
+    fun aBigFixCanBecomeANewVersion() = app.scenario {
+        signIn("alice")
+        val verse = List(8) { "[tab]{ch:G}Today is {ch:C}gonna be the day[/tab]" }.joinToString("\n")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Verse]\n$verse", type = "Tabs", capo = 2)
+
+        val fix = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        assertFalse(fix.state.shown().isBigFix)
+        fix.typeContent("[Verse]\n${verse.replaceFirst("Today", "Someday")}")
+        assertFalse(fix.state.shown().isBigFix)
+
+        val changed = "[Verse]\n${verse.replace("{ch:G}", "{ch:A}").replace("{ch:C}", "{ch:D}")}"
+        fix.typeContent(changed)
+        fix.capoUpdated(0)
+        fix.summaryUpdated("Easier key")
+        assertTrue(fix.state.shown().isBigFix)
+        fix.makeNewVersion()
+        assertEquals(NewVersionOf(wonderwall.songId, wonderwall.tabId), fix.state.shown().newVersionOf)
+
+        // what the screen opens then
+        val version = newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId)
+        val shown = version.state.shown()
+        assertEquals(changed, shown.content)
+        assertEquals(0, shown.capo)
+        assertEquals(NewTabKind.GuitarTabs, shown.kind)
+        assertFalse(shown.keepPrivate)
+        assertEquals(emptyList<SubmitProblem>(), shown.problems)
+        version.submitTab()
+        assertEquals(LoadingState.Success, version.state.shown().submissionStatus)
+
+        assertEquals(emptyMap<String, Any>(), backend.editsOf(wonderwall.tabId))
+        assertEquals(listOf("approved", "pending"), backend.tabsOf("Wonderwall").map { it.status })
+        // and its draft is gone
+        assertFalse(newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).state.shown().isSavedDraft)
+    }
+
+    @Test
+    fun makingABigFixANewVersionKeepsAnEarlierDraftOfOne() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).run {
+            typeContent("[Verse]\nMy own version")
+            saveDraft()
+            assertTrue(state.shown().draftSaved)
+        }
+
+        newSuggestFix(wonderwall.songId, wonderwall.tabId).run {
+            typeContent("[Verse]\nFrom the fix")
+            makeNewVersion()
+            state.shown()
+        }
+
+        val fromTheFix = newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId)
+        assertEquals("[Verse]\nFrom the fix", fromTheFix.state.shown().content)
+        fromTheFix.discardDraft()
+        assertEquals("[Verse]\nMy own version", newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).state.shown().content)
     }
 }
