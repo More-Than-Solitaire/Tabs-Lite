@@ -50,7 +50,7 @@ export function SignInPage() {
       <section>
         <h1>Sign in to Tabs Lite</h1>
         <p>
-          <a href="/account">Sign in on the Account page</a> with Google or an emailed link.
+          <a href="/account">Sign in on the Account page</a> with Google or an emailed link. Accounts are free.
         </p>
       </section>
     );

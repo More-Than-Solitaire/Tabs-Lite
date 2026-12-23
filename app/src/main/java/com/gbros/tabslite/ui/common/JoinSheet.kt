@@ -49,7 +49,7 @@ fun JoinWithInvite(
     id: String,
     secret: String,
     onJoined: () -> Unit,
-    onNavigateToAccount: () -> Unit,
+    onNavigateToSignIn: () -> Unit,
     visible: Boolean,
     onDismiss: () -> Unit,
 ) {
@@ -70,7 +70,7 @@ fun JoinWithInvite(
             state = state,
             onNameChange = viewModel::onNameChange,
             onJoin = viewModel::join,
-            onSignIn = onNavigateToAccount,
+            onSignIn = onNavigateToSignIn,
             onDismiss = onDismiss,
         )
     }

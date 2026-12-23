@@ -248,6 +248,7 @@ fun NavGraphBuilder.tabScreen(
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
+    onNavigateToSignIn: () -> Unit,
 ) {
     composable<TabRoute>(
         deepLinks = listOf(navDeepLink { uriPattern = TabLink.INVITE_LINK_PATTERN })
@@ -270,6 +271,7 @@ fun NavGraphBuilder.tabScreen(
             onNavigateToSuggestFix = onNavigateToSuggestFix,
             onNavigateToEditOwnTab = onNavigateToEditOwnTab,
             onNavigateToAccount = onNavigateToAccount,
+            onNavigateToSignIn = onNavigateToSignIn,
         )
     }
 
@@ -290,6 +292,7 @@ fun NavGraphBuilder.tabScreen(
             onNavigateToSuggestFix = onNavigateToSuggestFix,
             onNavigateToEditOwnTab = onNavigateToEditOwnTab,
             onNavigateToAccount = onNavigateToAccount,
+            onNavigateToSignIn = onNavigateToSignIn,
         )
     }
 }
@@ -304,6 +307,7 @@ fun tabPane(
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
+    onNavigateToSignIn: () -> Unit,
 ) = TabPane { target, controls ->
     TabDestination(
         tabId = (target as? TabTarget.Tab)?.tabId,
@@ -327,6 +331,7 @@ fun tabPane(
         onNavigateToSuggestFix = onNavigateToSuggestFix,
         onNavigateToEditOwnTab = onNavigateToEditOwnTab,
         onNavigateToAccount = onNavigateToAccount,
+        onNavigateToSignIn = onNavigateToSignIn,
         navigationIcon = controls.onToggleList?.let { onToggleList ->
             { ToggleListButton(listShown = controls.listShown, onClick = onToggleList) }
         },
@@ -365,6 +370,7 @@ private fun TabDestination(
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
+    onNavigateToSignIn: () -> Unit,
     navigationIcon: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -539,7 +545,8 @@ private fun TabDestination(
             onExport = viewModel::onExport,
             onUserMessageShown = viewModel::onUserMessageShown,
             onRate = viewModel::onRate,
-            onSignInToRate = onNavigateToAccount,
+            onSignInToRate = onNavigateToSignIn,
+            onNavigateToAccount = onNavigateToAccount,
             onSaveNote = viewModel::onSaveNote,
             onRetryNote = viewModel::onRetryNote,
             onSendFeedback = viewModel::sendFeedback,
@@ -617,7 +624,7 @@ private fun TabDestination(
             id = tabId,
             secret = invite,
             onJoined = viewModel::onAccessChanged,
-            onNavigateToAccount = onNavigateToAccount,
+            onNavigateToSignIn = onNavigateToSignIn,
             visible = showJoinSheet,
             onDismiss = { showJoinSheet = false },
         )
@@ -673,6 +680,7 @@ fun TabScreen(
     onRate: (stars: Int) -> Unit,
     /** Opens the account screen, to sign in to rate the tab or write a note, or to get Pro for a Pro instrument or tuning */
     onSignInToRate: () -> Unit,
+    onNavigateToAccount: () -> Unit,
     onNewVersionClick: (songId: String, tabId: String, importUri: String?) -> Unit,
     onSuggestFixClick: (songId: String, tabId: String, importUri: String?) -> Unit,
     onSaveNote: (text: String) -> Unit = {},
@@ -841,7 +849,7 @@ fun TabScreen(
             onDismiss = onChordDetailsDismiss,
             onInstrumentSelected = onInstrumentSelected,
             onTuningSelected = onTuningSelected,
-            onNavigateToAccount = onSignInToRate,
+            onNavigateToAccount = onNavigateToAccount,
             onUseFlatsToggled = { onUseFlatsToggled(it, UseFlatsToggleLocation.ChordSheet) },
             onNotationChange = onChordNotationChange,
             // opens on top of the chord sheet, so closing it comes back to the chord
@@ -1595,6 +1603,7 @@ private fun TabViewPreview() {
             onUserMessageShown = { },
             onRate = { },
             onSignInToRate = { },
+            onNavigateToAccount = { },
             onNavigateToTabByTabId = { _ -> },
             onChordsPinnedToggled = { _, _ -> },
             onNewVersionClick = { _, _, _ -> },

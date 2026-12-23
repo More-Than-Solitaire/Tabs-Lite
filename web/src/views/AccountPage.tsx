@@ -87,9 +87,9 @@ function SignedOut() {
   return (
     <>
       <h1>Account</h1>
-      <PlusBenefits />
+      <h2>Accounts are free</h2>
+      <p>You don't need Tabs Lite Pro to sign in, rate tabs, keep notes on them, or submit your own.</p>
       {until && <p class="status">Pro is sponsored for everyone until {longDate(until)}. Sign in with a free account to get it.</p>}
-      <p>Sign in with a free Tabs Lite account to subscribe, or to use a Pro subscription you already have.</p>
       {error && <p class="status error">{error}</p>}
       <div class="stack sign-in-options">
         <button type="button" class="primary" disabled={busy} onClick={() => run(signInWithGoogle)}>
@@ -118,6 +118,7 @@ function SignedOut() {
           </form>
         )}
       </div>
+      <PlusBenefits />
     </>
   );
 }
@@ -129,7 +130,7 @@ function SignedIn({ account }: { account: AccountState }) {
   const e = account.entitlement;
   const { active } = useSponsorships();
 
-  let status = "This account doesn't have an active Pro subscription.";
+  let status = 'You have a free account. Tabs Lite Pro is optional.';
   if (account.isPlus && e) {
     const until = sponsoredUntil(active) ?? e.sponsoredUntil;
     const names = sponsorNames(active);

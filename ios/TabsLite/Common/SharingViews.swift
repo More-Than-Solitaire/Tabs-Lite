@@ -111,7 +111,7 @@ private struct JoinWithInviteModifier: ViewModifier {
                     JoinSheet(viewModel: viewModel) {
                         isPresented = false
                         reopenOnReturn = true
-                        router.push(.account)
+                        router.push(.signIn)
                     }
                 }
             }

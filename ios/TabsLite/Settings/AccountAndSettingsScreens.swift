@@ -30,7 +30,7 @@ struct AdvancedSettingsScreen: View {
                 }
                 .disabled(!state.signedIn)
                 if !state.signedIn {
-                    Button(L.s("smart_scroll_sign_in")) { router.push(.account) }
+                    Button(L.s("smart_scroll_sign_in")) { router.push(.signIn) }
                 }
             }
 
@@ -125,6 +125,8 @@ struct AdvancedSettingsScreen: View {
 /// buying Pro with StoreKit instead of Google Play. An edition without Pro only has the account.
 struct AccountScreen: View {
     let viewModel: any AccountViewModeling
+    /// Called once someone signs in, when the screen was opened to sign in for something else
+    var onSignedIn: (() -> Void)?
     @Environment(\.openURL) private var openURL
     @State private var email = ""
     @State private var confirmingDelete = false
@@ -137,7 +139,10 @@ struct AccountScreen: View {
         Form {
             if state.proAvailable {
                 // signing in comes first, since subscribing needs it and the list of what Pro has would hide it
-                if !state.isSignedIn { signInSection }
+                if !state.isSignedIn {
+                    signInReasonSection
+                    signInSection
+                }
                 proSection
                 if !state.isPlus { purchaseDetailsSection }
             } else {
@@ -150,6 +155,8 @@ struct AccountScreen: View {
         .navigationTitle(L.s(state.proAvailable ? "ios_account_and_pro_title" : "ios_account_title"))
         .navigationBarTitleDisplayMode(.inline)
         .disabled(state.isBusy)
+        // not while it's still busy: leaving the screen would cancel the end of signing in
+        .onChange(of: state.isSignedIn && !state.isBusy) { _, isDone in if isDone { onSignedIn?() } }
         .overlay { if state.isBusy { ProgressView() } }
         .alert(L.s("error"), isPresented: Binding(get: { state.errorMessage != nil || state.purchaseFailed }, set: { if !$0 { viewModel.dismissError() } })) {
             Button(L.s("generic_action_dismiss"), role: .cancel) { viewModel.dismissError() }
@@ -175,6 +182,22 @@ struct AccountScreen: View {
             Section { Text(L.s("ios_pro_unavailable")).font(.subheadline) }
         } else if !state.isSignedIn {
             Section { Text(L.s("ios_account_free_prompt")).font(.subheadline) }
+        }
+    }
+
+    /// Above the ways to sign in: that accounts are free, or with a subscription already on this device, that signing in
+    /// adds it to the account
+    private var signInReasonSection: some View {
+        Section {
+            if state.hasUnlinkedPurchase {
+                Text(L.s("plus_finish_setup")).font(.subheadline)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L.s("account_free_title")).font(.title2.bold())
+                    Text(L.s("account_free_prompt")).font(.subheadline)
+                }
+                .padding(.vertical, 4)
+            }
         }
     }
 
@@ -208,12 +231,9 @@ struct AccountScreen: View {
             }
             .padding(.vertical, 4)
 
-            if !state.isPlus {
-                if !state.isSignedIn {
-                    // subscribing happens after signing in, so the purchase belongs to the account; a subscription
-                    // already on this device is added to the account once signed in (AccountScreen.kt)
-                    Text(L.s(state.hasUnlinkedPurchase ? "plus_finish_setup" : "account_sign_in_prompt")).font(.footnote).foregroundStyle(.secondary)
-                } else if state.hasUnlinkedPurchase {
+            // subscribing happens after signing in, so the purchase belongs to the account
+            if state.isSignedIn && !state.isPlus {
+                if state.hasUnlinkedPurchase {
                     // already bought on this device: it's being added to the account, so not offered again
                     EmptyView()
                 } else if let price = state.plusPrice {
