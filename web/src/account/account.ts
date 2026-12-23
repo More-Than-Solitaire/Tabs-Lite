@@ -22,6 +22,10 @@ export interface Entitlement {
   hasStripeSubscription: boolean;
   /** Bought in the Roku app, which only Roku can cancel. Missing in ones saved before it existed. */
   hasRokuSubscription?: boolean;
+  /** Whether any store, grant or sponsor ever gave the account Pro. Missing in ones saved before it existed. */
+  hasSources?: boolean;
+  /** Whether the account publishes without review and reviews what others submit, with or without Pro */
+  isModerator?: boolean;
 }
 
 /** An entitlement also says whose Pro it is: the account's own, or sponsored for everyone */
@@ -33,6 +37,8 @@ export interface AccountState {
   user: { uid: string; email: string | null; displayName: string | null } | null;
   entitlement: Entitlement | null;
   isPlus: boolean;
+  /** Whether to offer publishing without review, and the review page. The backend checks it again. */
+  isModerator: boolean;
   /** False while a signed-in account's Pro entitlement is first loading, so `isPlus` isn't final yet */
   plusKnown: boolean;
   /** Set while Firebase Auth couldn't be downloaded, so someone may be signed in though `user` is null */
@@ -49,7 +55,7 @@ const RESTORE_RETRY_MS = 5000;
 /** The signed-in account's last known Pro entitlement, so Pro works until it expires when it can't be loaded (offline). */
 const ENTITLEMENT_KEY = 'tabslite:entitlement';
 
-let state: AccountState = { ready: false, user: null, entitlement: null, isPlus: false, plusKnown: false };
+let state: AccountState = { ready: false, user: null, entitlement: null, isPlus: false, isModerator: false, plusKnown: false };
 const listeners = new Set<(s: AccountState) => void>();
 let authPromise: Promise<Auth> | null = null;
 /** Whether the entitlement couldn't be loaded the last time, so it's tried again on `online` and focus */
@@ -152,12 +158,12 @@ async function onUser(user: User | null) {
   if (!user) {
     entitlementFailed = false;
     saveEntitlement(null);
-    setState({ ready: true, restoreFailed: false, user: null, entitlement: null, isPlus: false, plusKnown: true });
+    setState({ ready: true, restoreFailed: false, user: null, entitlement: null, isPlus: false, isModerator: false, plusKnown: true });
     return;
   }
   // a token refresh for the same account keeps what's known; a new account waits for its entitlement
-  const plusKnown = state.user?.uid === user.uid && state.plusKnown;
-  setState({ ready: true, restoreFailed: false, plusKnown, user: { uid: user.uid, email: user.email, displayName: user.displayName } });
+  const isSame = state.user?.uid === user.uid;
+  setState({ ready: true, restoreFailed: false, plusKnown: isSame && state.plusKnown, isModerator: isSame && state.isModerator, user: { uid: user.uid, email: user.email, displayName: user.displayName } });
   await refreshEntitlement();
 }
 
@@ -171,7 +177,7 @@ export async function refreshEntitlement(): Promise<void> {
     const entitlement = snapshot.exists() ? parseEntitlement(snapshot.data()) : null;
     entitlementFailed = false;
     saveEntitlement(entitlement && { uid, ...entitlement });
-    setState({ entitlement, isPlus: isCurrent(entitlement), plusKnown: true });
+    setState({ entitlement, isPlus: isCurrent(entitlement), isModerator: entitlement?.isModerator === true, plusKnown: true });
     watchExpiry(entitlement);
   } catch (e) {
     console.warn("Couldn't load the Pro entitlement", e);
@@ -179,7 +185,7 @@ export async function refreshEntitlement(): Promise<void> {
     entitlementFailed = true;
     // until `plusKnown`, the state may still be another account's
     const entitlement = savedEntitlement(uid) ?? (state.plusKnown ? state.entitlement : null);
-    setState({ entitlement, isPlus: isCurrent(entitlement), plusKnown: true });
+    setState({ entitlement, isPlus: isCurrent(entitlement), isModerator: entitlement?.isModerator === true, plusKnown: true });
     watchExpiry(entitlement);
   }
 }
@@ -240,6 +246,8 @@ export function parseEntitlement(data: Record<string, unknown>): Entitlement {
     hasPlaySubscription: SOURCE.play in sources,
     hasStripeSubscription: SOURCE.stripe in sources,
     hasRokuSubscription: SOURCE.roku in sources,
+    hasSources: Object.keys(sources).length > 0,
+    isModerator: data.moderator === true,
     sponsoredUntil: activeUntil(sources[SOURCE.sponsor]),
     isSponsor: sources[SOURCE.sponsor]?.isSponsor === true,
     ownProUntil: Math.max(0, ...own) ? new Date(Math.max(...own)) : null,

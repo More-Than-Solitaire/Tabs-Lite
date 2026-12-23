@@ -167,8 +167,9 @@ export function startSponsorships(): void {
       uid = current;
       if (state.notice) setState({ notice: null }); // it was for the account that signed out
     }
-    // an account that existed then has an entitlement, even once it has ended
-    if (current && account.plusKnown && !account.entitlement && claimedFor !== current) void claim(current);
+    // an account that existed then has an entitlement from the sponsor, even once it has ended
+    const hadPro = account.entitlement !== null && account.entitlement.hasSources !== false;
+    if (current && account.plusKnown && !hadPro && claimedFor !== current) void claim(current);
   });
 }
 

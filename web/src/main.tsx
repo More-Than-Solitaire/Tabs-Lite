@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import './style.css';
-import type { ComponentChildren } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import type { ComponentChildren, ComponentType } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { getAccount, initAccount, subscribeAccount, useAccount } from './account/account';
 import { startSharing } from './account/sharing';
 import { onProFeatureUsed, startSponsorships } from './account/sponsorship';
@@ -12,7 +12,7 @@ import { FAVORITES_ID, getPlaylist } from './model/playlists';
 import { getLibrary } from './store/library';
 import { interceptLinks, navigate, replaceUrl, useShownLocation } from './router';
 import { isApplePlatform, searchShortcut, TYPING_SELECTOR } from './model/shortcuts';
-import { initSentry, setReportAccount, setReportTags } from './sentry';
+import { initSentry, reportError, setReportAccount, setReportTags } from './sentry';
 import { startUsageMetrics } from './usage';
 import { registerServiceWorker } from './serviceWorker';
 import { startInstallPrompt } from './store/install';
@@ -47,7 +47,9 @@ import { OfflineBanner } from './views/components/OfflineBanner';
 import { ListPagePlaceholder, SearchPagePlaceholder, SongPagePlaceholder } from './views/components/Placeholders';
 import { Feedback, FeedbackButton } from './views/components/Feedback';
 import { Icon } from './views/components/Icon';
+import { LoadProblem } from './views/components/LoadProblem';
 import { PhoneHeader, PhoneNav } from './views/components/PhoneNav';
+import { SignInLink } from './views/components/SignInLink';
 import { Snackbar } from './views/components/Snackbar';
 import { SponsorDialog } from './views/components/SponsorDialog';
 import { usePageChange } from './views/components/usePageChange';
@@ -120,6 +122,7 @@ function App({ url }: { url: URL }) {
   if (/^\/tuner\/?$/.test(path)) return <TunerPage />;
   if (/^\/account\/?$/.test(path)) return <AccountPage />;
   if (/^\/responses\/?$/.test(path)) return <ResponsesPage />;
+  if (/^\/review\/?$/.test(path)) return <ModeratorReview />;
   if (/^\/sign-in\/?$/.test(path)) return <SignInPage />;
   if (/^\/tv\/?$/.test(path)) return <TvPage linkCode={url.searchParams.get('code') ?? ''} />;
   // the TV cast page runs on its own, without the site around it (see the end of this file)
@@ -181,6 +184,34 @@ function ProOnly({ placeholder, children }: { placeholder: ComponentChildren; ch
   return isPlus ? <>{children}</> : <HomePage />;
 }
 
+/** The review page, in a chunk of its own as only moderators open it. Anyone else gets the home page, or signs in first. */
+function ModeratorReview() {
+  const { ready, user, plusKnown, isModerator } = useAccount();
+  const [page, setPage] = useState<{ Page: ComponentType } | 'failed' | null>(null);
+  const load = () => {
+    setPage(null);
+    import('./views/ReviewPage').then(
+      ({ ReviewPage }) => setPage({ Page: ReviewPage }),
+      (e: unknown) => {
+        reportError(e, 'review.load');
+        setPage('failed');
+      },
+    );
+  };
+  useEffect(() => {
+    if (isModerator) load();
+  }, [isModerator]);
+  if (ready && !user)
+    return (
+      <p class="status">
+        <SignInLink>Sign in</SignInLink> to review tabs and fixes.
+      </p>
+    );
+  if (plusKnown && !isModerator) return <HomePage />;
+  if (page === 'failed') return <LoadProblem onRetry={load}>Couldn’t load this page.</LoadProblem>;
+  return page ? <page.Page /> : <p class="status">Loading…</p>;
+}
+
 /** Pages that have a search box of their own, so the header doesn't add another */
 function hasOwnSearch(path: string): boolean {
   return path === '/' || /^\/search\/?$/.test(path);
@@ -188,7 +219,7 @@ function hasOwnSearch(path: string): boolean {
 
 /** The site's name and links across the top, on tablets and computers. */
 function Header({ path }: { path: string }) {
-  const { isPlus } = useAccount();
+  const { isPlus, isModerator } = useAccount();
   return (
     <header class="site-header">
       <a href="/" class="site-name">
@@ -196,7 +227,7 @@ function Header({ path }: { path: string }) {
         <span>Tabs Lite</span>
       </a>
       <nav aria-label="Main" data-move="fade">
-        {headerLinks(isPlus).map(({ href, label, icon }) => (
+        {headerLinks(isPlus, isModerator).map(({ href, label, icon }) => (
           <a key={href} href={href} aria-current={isCurrentLink(href, path) ? 'page' : undefined}>
             <span class="nav-icon">
               <Icon name={icon} />

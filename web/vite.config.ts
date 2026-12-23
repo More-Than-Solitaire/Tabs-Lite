@@ -4,10 +4,10 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
-/** Whether `output` is only for pages that load it on demand: playlist sync, the TV cast page, and the full Firestore SDK they share */
+/** Whether `output` is only for pages that load it on demand: playlist sync, the TV cast page, moderators' review page, and the full Firestore SDK they share */
 function onDemandOnly(output: { type: string; name?: string; moduleIds?: string[] }): boolean {
   if (output.type !== 'chunk') return false;
-  if (output.name === 'livePlaylists' || output.name === 'TvCastPage') return true;
+  if (['livePlaylists', 'TvCastPage', 'ReviewPage'].includes(output.name ?? '')) return true;
   return (output.moduleIds ?? []).some((id) => /@firebase[\\/]firestore[\\/]dist[\\/]index\.esm/.test(id));
 }
 

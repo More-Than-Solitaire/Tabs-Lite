@@ -29,6 +29,7 @@ const PAGES = [
   ['account', '/account'],
   // signed out, it asks to sign in
   ['responses', '/responses'],
+  ['review', '/review'],
   ['tv', '/tv?code=BCDFGHJK'],
   // without Firebase it can't get a code, so it shows that it's trying again
   ['tv-cast', '/cast'],

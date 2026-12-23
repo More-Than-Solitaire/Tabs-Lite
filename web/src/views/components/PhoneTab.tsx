@@ -299,10 +299,17 @@ export function PhoneTab({
                 <ActionRow icon="edit" href={actions.editUrl}>
                   Edit
                 </ActionRow>
-                {tab.status === PRIVATE ? (
-                  <ActionRow icon="check" disabled={actions.statusBusy} onClick={closeAnd(actions.changeStatus)}>
-                    Submit for review
+                {actions.publish && (
+                  <ActionRow icon="check" disabled={actions.statusBusy} onClick={closeAnd(actions.publish)}>
+                    Publish
                   </ActionRow>
+                )}
+                {tab.status === PRIVATE ? (
+                  !actions.publish && (
+                    <ActionRow icon="check" disabled={actions.statusBusy} onClick={closeAnd(actions.changeStatus)}>
+                      Submit for review
+                    </ActionRow>
+                  )
                 ) : tab.status === REJECTED ? null : (
                   <ActionRow icon="close" disabled={actions.statusBusy} detail="Makes it private again" onClick={closeAnd(actions.changeStatus)}>
                     Take back from review
@@ -312,7 +319,7 @@ export function PhoneTab({
             )}
             {actions.contribute && (
               <>
-                <ActionRow icon="edit" href={actions.contribute.fix} detail="Typos or chord placement, for everyone once moderators approve it">
+                <ActionRow icon="edit" href={actions.contribute.fix} detail={`Typos or chord placement, for everyone ${actions.publishes ? 'right away' : 'once moderators approve it'}`}>
                   Suggest a fix
                 </ActionRow>
                 <ActionRow icon="add" href={actions.contribute.version} detail="Different wording, chords or arrangement, beside this one">
