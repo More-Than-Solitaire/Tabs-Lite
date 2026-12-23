@@ -15,7 +15,7 @@ struct TabGuideView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
                     heading("tab_guide_how_title")
                     ForEach(howItWorks, id: \.self, content: point)
                     heading("tab_guide_rules_title").padding(.top, 8)

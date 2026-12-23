@@ -738,7 +738,7 @@ class CreateTest {
     fun theGuideIsOfferedUntilItsCardIsClosed() = app.scenario {
         signIn("alice")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
-        val own = backend.addTab(songName = "Wonderwall", artistName = "Oasis", contributorUserId = "alice", status = "private")
+        val own = backend.addPrivateTab("Wonderwall", author = "alice")
 
         val newTab = newCreateTab()
         assertTrue(newTab.state.shown().showTabGuideCard)

@@ -8483,7 +8483,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Write the chord shapes you play, not how they sound."
+            "value": "Write the shapes you play, not how they sound."
           }
         }
       }
@@ -8627,7 +8627,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The type, tuning and capo have to fit what you wrote."
+            "value": "The type, tuning and capo have to fit it."
           }
         }
       }

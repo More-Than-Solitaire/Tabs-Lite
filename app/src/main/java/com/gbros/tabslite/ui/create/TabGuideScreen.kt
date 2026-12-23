@@ -97,7 +97,7 @@ fun TabGuideScreen(onNavigateBack: () -> Unit) {
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                 .readableWidth()
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             GuideHeading(R.string.tab_guide_how_title)
             HOW_IT_WORKS.forEach { GuidePointText(it) }
