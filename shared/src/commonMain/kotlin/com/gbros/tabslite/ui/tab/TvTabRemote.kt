@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -105,7 +106,8 @@ interface TvCastListener {
 /** Tells [listener] what the phone asks [receiver] for, for as long as the app runs */
 fun listenForCasts(receiver: CastReceiver, listener: TvCastListener) {
     MainScope().launch(Dispatchers.Main.immediate) {
-        receiver.commands.collect { command ->
+        // a phone may have asked for its tab before this collects
+        receiver.commands.onSubscription { receiver.pendingOpen.value?.let { emit(it) } }.collect { command ->
             when (command) {
                 is CastCommand.OpenTab -> listener.onOpenTab(command.tabId)
                 CastCommand.Stop -> listener.onStop()

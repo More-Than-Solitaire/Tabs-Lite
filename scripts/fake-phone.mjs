@@ -1,4 +1,4 @@
-// Stands in for a phone casting to the Apple TV app, to check the app's end: it opens a tab the TV can't download, sends
+// Stands in for a phone casting to the Apple TV or Fire TV app, to check the app's end: it opens a tab the TV can't download, sends
 // it the tab, scrolls and plays it, and stops, and fails if the TV doesn't say it did each.
 //   node scripts/fake-phone.mjs <host> <port> [--shown "<command to run while the tab is shown, with $NAME for what's shown>"]
 import { execSync } from 'node:child_process';
@@ -75,6 +75,8 @@ try {
   await expect('it shows the tab, transposed', (s) => s.tabId === TAB_ID && s.transpose === 2);
   await expect('where the tab is scrolled', (s) => typeof s.position === 'number');
   if (onShown) execSync(onShown, { stdio: 'inherit', env: { ...process.env, NAME: 'cast-tab' } });
+  // a slow TV scrolls to the music once it has laid the tab out, which would undo a scroll before that
+  await new Promise((resolve) => setTimeout(resolve, 3000));
   const top = state.position;
   send('ScrollBy', { pages: 0.8 });
   await expect('it scrolled a page', (s) => s.position > top + 1);

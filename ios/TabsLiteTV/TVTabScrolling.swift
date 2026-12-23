@@ -88,12 +88,21 @@ extension TVTabScroller: @preconcurrency Shared.TvTabScroller {
 /// Lies over the tab and takes the remote's focus, so up and down scroll the tab instead of moving between buttons
 struct TVTabSurface: UIViewRepresentable {
     let scroller: TVTabScroller
+    /// Whether there are chords at the end of the tab, which right moves to
+    let hasChordsBeside: Bool
+    /// The middle of the remote's clickpad was pressed
+    let onSelect: () -> Void
 
     func makeUIView(context: Context) -> SurfaceView { SurfaceView(scroller: scroller) }
-    func updateUIView(_ uiView: SurfaceView, context: Context) {}
+    func updateUIView(_ uiView: SurfaceView, context: Context) {
+        uiView.hasChordsBeside = hasChordsBeside
+        uiView.onSelect = onSelect
+    }
 
     final class SurfaceView: UIView {
         private let scroller: TVTabScroller
+        var hasChordsBeside = false
+        var onSelect: () -> Void = {}
         /// Where the tab was when the finger touched the remote
         private var dragStart: CGFloat = 0
 
@@ -120,11 +129,13 @@ struct TVTabSurface: UIViewRepresentable {
         override func shouldUpdateFocus(in context: UIFocusUpdateContext) -> Bool {
             guard context.previouslyFocusedItem === self else { return super.shouldUpdateFocus(in: context) }
             if context.focusHeading.contains(.up) { return scroller.isAtTop }
+            if context.focusHeading == .right { return hasChordsBeside }
             return context.focusHeading.isDisjoint(with: [.down, .left, .right])
         }
 
         override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
             switch presses.first?.type {
+            case .select: onSelect()
             case .downArrow: scroller.page(Self.pagePart)
             case .upArrow where !scroller.isAtTop: scroller.page(-Self.pagePart)
             default: super.pressesBegan(presses, with: event)

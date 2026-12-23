@@ -135,6 +135,7 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onCreatePlaylist(title: String, description: String)
     func onZoom(zoomFactor: Double)
     func onZoomFinished()
+    func onFontStyleChange(style: FontStyle)
     func onInstrumentSelected(instrument: Instrument)
     func onTuningSelected(tuning: ChordTuning)
     func onUseFlatsToggled(useFlats: Bool, from: UseFlatsToggleLocation)

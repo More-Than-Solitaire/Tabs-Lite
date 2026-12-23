@@ -1,16 +1,15 @@
 package com.gbros.tabslite.data.firebase
 
 import com.gbros.tabslite.data.cast.CastCodeNotFoundException
-import com.gbros.tabslite.data.cast.CastLaunchId
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
+import kotlin.time.Clock
 
-/** Tests of the launch side of [FirestoreCastSignaling], and of [FirestoreCastAnswerSignaling] */
+/** Tests of [FirestoreCastSignaling] */
 class FirestoreCastSignalingTest {
     /** The pairing documents */
     private val firestore = FakeFirestoreBridge()
@@ -18,48 +17,34 @@ class FirestoreCastSignalingTest {
     /** The phone, signed in as pro-user */
     private val phone = FirestoreCastSignaling(firestore, signedInUid = { "pro-user" })
 
-    /** The TV app, signed in anonymously */
-    private val tv = FirestoreCastAnswerSignaling(firestore, signIn = { "tv-anon" })
+    /** The pairing document of the TV page showing ABC234 */
+    private val path = "castPairings/ABC234"
+
+    /** What a TV page writes, valid for another [minutes] */
+    private fun pairing(minutes: Int = 10) = mapOf("tvUid" to "tv-anon", "expiresAt" to Clock.System.now().toEpochMilliseconds() + minutes * 60_000L)
 
     @Test
-    fun aLaunchStoresTheOfferThenWaitsForTheAnswerAndCleansUp() = runTest {
-        var launched: String? = null
-        val answer = async { phone.offer("the offer") { launched = it } }
+    fun addsTheOfferThenWaitsForTheAnswer() = runTest {
+        firestore.documents[path] = pairing()
+        val answer = async { phone.exchange("ABC234", "the offer") }
         testScheduler.runCurrent()
-        val id = launched!!
-        assertTrue(CastLaunchId.isValid(id))
-        val (path, fields, _) = firestore.sets.single()
-        assertEquals("castPairings/$id", path)
         // exactly what the backend's rules allow
-        assertEquals(setOf("senderUid", "createdAt", "expiresAt", "offer"), fields.keys)
-        assertEquals("pro-user", fields["senderUid"])
+        assertEquals(path to mapOf<String, Any?>("offer" to "the offer", "senderUid" to "pro-user"), firestore.updates.single())
 
         val listener = firestore.documentListeners.getValue(path)
-        listener.onDocument(FirestoreDocument(id, mapOf("offer" to "the offer")))
-        listener.onDocument(FirestoreDocument(id, mapOf("offer" to "the offer", "answer" to "the answer")))
+        listener.onDocument(FirestoreDocument("ABC234", mapOf("offer" to "the offer")))
+        listener.onDocument(FirestoreDocument("ABC234", mapOf("offer" to "the offer", "answer" to "the answer")))
         assertEquals("the answer", answer.await())
-        assertEquals(listOf(path), firestore.deletes)
     }
 
     @Test
-    fun aFailedLaunchDeletesTheOffer() = runTest {
-        assertFailsWith<IllegalStateException> { phone.offer("the offer") { error("refused") } }
-        assertEquals(1, firestore.deletes.size)
-    }
-
-    @Test
-    fun theTvReadsTheOfferAndAnswersWithItsUid() = runTest {
-        val id = CastLaunchId.new()
-        firestore.documents["castPairings/$id"] = mapOf("offer" to "the offer")
-        assertEquals("the offer", tv.offer(id))
-        tv.answer(id, "the answer")
-        assertEquals("castPairings/$id" to mapOf<String, Any?>("answer" to "the answer", "tvUid" to "tv-anon"), firestore.updates.single())
-    }
-
-    @Test
-    fun anOfferTheRulesRefuseIsGone() = runTest {
-        assertFailsWith<CastCodeNotFoundException> { tv.offer(CastLaunchId.new()) }
+    fun aCodeThatIsWrongExpiredOrTakenIsNotFound() = runTest {
+        assertFailsWith<CastCodeNotFoundException> { phone.exchange("ABC234", "the offer") }
+        firestore.documents[path] = pairing(minutes = -1)
+        assertFailsWith<CastCodeNotFoundException> { phone.exchange("ABC234", "the offer") }
+        firestore.documents[path] = pairing() + ("offer" to "another phone's")
+        assertFailsWith<CastCodeNotFoundException> { phone.exchange("ABC234", "the offer") }
         firestore.documentError = FirebaseBridgeError(FirebaseBridgeException.PERMISSION_DENIED, "refused")
-        assertFailsWith<CastCodeNotFoundException> { tv.offer(CastLaunchId.new()) }
+        assertFailsWith<CastCodeNotFoundException> { phone.exchange("ABC234", "the offer") }
     }
 }

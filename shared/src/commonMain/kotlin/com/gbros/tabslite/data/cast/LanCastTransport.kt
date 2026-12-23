@@ -40,7 +40,7 @@ fun interface LineConnector {
 }
 
 /**
- * Casts to a TV app without WebRTC (Roku, Apple TV): the app takes a plain connection, on which each message is a line, once
+ * Casts to a TV app on the same Wi-Fi (Roku, Fire TV, Apple TV): the app takes a plain connection, on which each message is a line, once
  * [tvs] has found it and it's open. Anyone on the network could do the same, as with Google Cast, and what's sent isn't encrypted.
  */
 class LanCastTransport(
