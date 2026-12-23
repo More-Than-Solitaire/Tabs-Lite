@@ -151,7 +151,7 @@ end function
 ' How fast autoscroll moves at a speed from 0, stopped, to 10, in 1080p pixels a second: the Android TV app's curve (AutoscrollSpeed.kt), whose middle is 5
 function AutoscrollPixelsPerSecond(speed as float) as float
     if speed <= 0 then return 0
-    exponent = Log(73 / 14) / Log(2)
-    delayMs = 1 + 73 * ((1 - speed / 10) ^ exponent)
+    exponent = Log(76.7 / 15.4) / Log(2)
+    delayMs = 1.8 + 76.7 * ((1 - speed / 10) ^ exponent)
     return 1000 / delayMs * 2 / 2.75
 end function

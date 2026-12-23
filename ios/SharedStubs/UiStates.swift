@@ -126,7 +126,7 @@ public struct AutoscrollUiState: Hashable, Sendable {
     public var systemBarsHidden = false
     /// Kotlin's: the delay in milliseconds between 1px autoscrolls for `sliderPosition` (the speed curve,
     /// `autoscrollDelayMs`), or nil at the bottom of the slider, which stops scrolling
-    public var delayMs: Double? = 15
+    public var delayMs: Double? = 17.2
     public init() {}
 }
 
