@@ -1,32 +1,40 @@
 import SwiftUI
 
-/// How to write a tab and what moderators approve (`TabGuideScreen.kt`), short enough to fit a phone's screen
-/// without scrolling, except with large text
+/// How to write a tab and what moderators approve, a picture and a sentence or two on each of three pages
+/// (`TabGuideScreen.kt`)
 struct TabGuideView: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var page = 0
 
-    /// What's hard to guess about the editor: the string keys of each point's text, whose name adds `_title`
-    private let howItWorks = ["tab_guide_chords", "tab_guide_capo", "tab_guide_private"]
-    /// The moderators' rules people are most likely to trip on, as string keys like `howItWorks`
-    private let rules = [
-        "tab_guide_rule_music", "tab_guide_rule_credits", "tab_guide_rule_whole_song", "tab_guide_rule_details", "tab_guide_rule_fixes",
-    ]
+    private static let pages = 3
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
-                    heading("tab_guide_how_title")
-                    ForEach(howItWorks, id: \.self, content: point)
-                    heading("tab_guide_rules_title").padding(.top, 8)
-                    ForEach(rules, id: \.self, content: point)
-                    Text(L.s("tab_guide_declined")).font(.subheadline).padding(.top, 8)
+            VStack(spacing: 0) {
+                TabView(selection: $page) {
+                    GuidePage(title: "tab_guide_chords_title", text: ["tab_guide_chords"]) { ChordsPicture() }.tag(0)
+                    GuidePage(title: "tab_guide_music_title", text: ["tab_guide_music", "tab_guide_whole_tab"]) { MusicPicture() }.tag(1)
+                    GuidePage(title: "tab_guide_share_title", text: ["tab_guide_share"]) { SharePicture() }.tag(2)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal)
-                .padding(.bottom)
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                HStack {
+                    HStack(spacing: 8) {
+                        ForEach(0..<Self.pages, id: \.self) { index in
+                            Circle().fill(index == page ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary)).frame(width: 8, height: 8)
+                        }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(L.s("tab_guide_page", page + 1, Self.pages))
+                    Spacer()
+                    Button(L.s(isLast ? "tab_guide_start" : "generic_action_next")) {
+                        if isLast { dismiss() } else { withAnimation { page += 1 } }
+                    }
+                    .buttonStyle(.tintProminent)
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
+                .frame(maxWidth: formMaxWidth)
             }
-            .readableWidth()
             .navigationTitle(L.s("tab_guide_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -35,17 +43,108 @@ struct TabGuideView: View {
         }
     }
 
-    /// The heading of a part of the guide
-    private func heading(_ key: String) -> some View {
-        Text(L.s(key)).font(.headline).foregroundStyle(.tint).accessibilityAddTraits(.isHeader)
+    private var isLast: Bool { page == Self.pages - 1 }
+}
+
+/// A page of the guide: its picture, with the title and the sentences of `text` (both string keys) under it, or beside
+/// it on a phone held sideways, which has little height
+private struct GuidePage<Picture: View>: View {
+    let title: String
+    let text: [String]
+    @ViewBuilder let picture: Picture
+    @Environment(\.verticalSizeClass) private var height
+
+    var body: some View {
+        ScrollView {
+            Group {
+                if height == .compact {
+                    HStack(spacing: 24) {
+                        pictureFrame.frame(height: 160)
+                        words
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 24) {
+                        pictureFrame.frame(height: 240)
+                        words
+                    }
+                }
+            }
+            .frame(maxWidth: height == .compact ? listMaxWidth : formMaxWidth)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 8)
+        }
     }
 
-    /// A point of the guide, with its name above its text
-    private func point(_ key: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(L.s("\(key)_title")).font(.subheadline.weight(.semibold))
-            Text(L.s(key)).font(.subheadline).foregroundStyle(.secondary)
+    /// The words say the same as the picture
+    private var pictureFrame: some View {
+        picture
+            .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 24))
+            .accessibilityHidden(true)
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L.s(title)).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            ForEach(text, id: \.self) { Text(L.s($0)).foregroundStyle(.secondary) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A line of lyrics (in the public domain) with the cursor before a word, and the bar of chords to pick from
+private struct ChordsPicture: View {
+    var body: some View {
+        VStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: "G       C").bold().foregroundStyle(.tint)
+                HStack(spacing: 0) {
+                    Text(verbatim: "Amazing ")
+                    Text(verbatim: "grace").overlay(alignment: .leading) { Rectangle().fill(.tint).frame(width: 2) }
+                }
+            }
+            .font(.body.monospaced())
+            HStack(spacing: 8) {
+                chip("G", picked: false)
+                chip("C", picked: true)
+                chip("+ " + L.s("label_create_tab_chord"), picked: false)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+    }
+
+    /// A chord to pick, outlined in the tint if it's the one `picked`
+    private func chip(_ text: String, picked: Bool) -> some View {
+        Text(text)
+            .font(.subheadline.weight(picked ? .bold : .medium))
+            .foregroundStyle(picked ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(picked ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary), lineWidth: picked ? 2 : 1) }
+    }
+}
+
+/// What belongs in a tab, and what doesn't
+private struct MusicPicture: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Label { Text(L.s("tab_guide_music_yes")) } icon: { Image(systemName: "checkmark").foregroundStyle(.green) }
+            Label { Text(L.s("tab_guide_music_no")) } icon: { Image(systemName: "xmark").foregroundStyle(.red) }
+        }
+    }
+}
+
+/// The review's Keep private switch, turned off
+private struct SharePicture: View {
+    var body: some View {
+        Toggle(isOn: .constant(false)) { Label(L.s("label_keep_private"), systemImage: "lock") }
+            .fixedSize()
+            .padding()
+            .background(.background, in: RoundedRectangle(cornerRadius: 12))
+            .allowsHitTesting(false)
     }
 }
 

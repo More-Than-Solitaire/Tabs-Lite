@@ -17,6 +17,8 @@ struct SignInToSubmitCard: View {
 /// (`DocumentEditorView`, with the fret pad for tablature) or the markup editor, and a preview
 struct CreateTabContentScreen: View {
     let viewModel: any CreateTabViewModeling
+    /// Whether the review sheet opens with the screen
+    var openReview = false
     @Environment(Router.self) private var router
     @State private var showingPreview = false
     @State private var pickingChord = false
@@ -25,6 +27,8 @@ struct CreateTabContentScreen: View {
     @State private var askToDiscard = false
     @State private var pickingSong = false
     @State private var showingGuide = false
+    /// So the review sheet only opens by itself once, not on coming back from another screen
+    @State private var openedReview = false
     /// The problem the review sheet's Fix was tapped for, fixed once the review sheet has closed
     @State private var fixAfterReview: SubmitProblem?
     @State private var detailsExpanded = true
@@ -151,6 +155,16 @@ struct CreateTabContentScreen: View {
             }
             if LaunchArguments.current.sheet == .songPicker && state.canChangeSong { pickingSong = true }
             if LaunchArguments.current.sheet == .tabGuide { showingGuide = true }
+        }
+        .onAppear {
+            guard openReview, !openedReview else { return }
+            openedReview = true
+            reviewing = true
+        }
+        .onChange(of: state.newVersionOf) { _, version in
+            guard let version else { return }
+            reviewing = false
+            router.replaceTop(with: .createTabContent(songId: version.songId, tabId: version.tabId, editTabId: nil, importUri: nil, review: true))
         }
         .sheet(isPresented: $showingGuide) { TabGuideView() }
         .sheet(isPresented: Binding(get: { state.askForTuning }, set: { if !$0 { viewModel.tuningSheetClosed() } })) {
@@ -478,6 +492,15 @@ private struct ReviewSheet: View {
                                 }
                             }
                             .disabled(submitting || !state.canChangePrivacy)
+                        }
+                    }
+                    if state.isBigFix {
+                        Section {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(L.s("title_big_fix")).font(.headline)
+                                Text(L.s("message_big_fix")).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Button(L.s("action_make_new_version")) { viewModel.makeNewVersion() }.disabled(submitting)
                         }
                     }
                     Section {

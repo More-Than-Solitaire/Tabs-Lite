@@ -251,6 +251,8 @@ public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     var state: CreateTabUiState { get }
     /// Close the card that offers the guide to writing tabs, for good
     func dismissTabGuideCard()
+    /// Turn a fix into a public new version with the same changes; `newVersionOf` then says where
+    func makeNewVersion()
     func difficultyUpdated(difficulty: TabDifficulty)
     /// What a new tab or version is; ignored for a fix or a change to the user's own tab
     func kindUpdated(kind: NewTabKind)
