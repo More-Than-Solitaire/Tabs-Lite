@@ -22,7 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The chord button drawn from a shared layout is the size and shape of the one that lays out its own text, and acts like it */
+/** The chord button drawn from a shared layout looks like the chord name that lays out its own text, and can be tapped */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
@@ -40,7 +40,7 @@ class ChordButtonTest {
                 val name = measurer.measure("F#m7", chordNameStyle(18f, null))
                 Column {
                     for (highlighted in listOf(false, true)) {
-                        ChordButton(Modifier.testTag("text $highlighted"), text = "F#m7", fontSizeSp = 18f, highlighted = highlighted) {}
+                        ChordName("F#m7", fontSizeSp = 18f, Modifier.testTag("text $highlighted"), highlighted = highlighted)
                         ChordButton(name, Modifier.testTag("shared $highlighted"), highlighted = highlighted) { clicks += "shared $highlighted" }
                     }
                 }

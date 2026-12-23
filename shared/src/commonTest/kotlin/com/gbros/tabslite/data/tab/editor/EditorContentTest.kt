@@ -39,14 +39,6 @@ class EditorContentTest {
     }
 
     @Test
-    fun tapsAddChordsAboveWordsAndChordsOnly() {
-        val content = content("[Verse 2]", "", "  ", "lyrics", "{ch:Am}", "[Riff] {ch:G}")
-        assertEquals(listOf(false, false, false, true, true, true), content.lines.indices.map { content.tapAddsChord(it) })
-        // an empty section after a staff has no line of its own
-        assertEquals(false, content.tapAddsChord(content.lines.size))
-    }
-
-    @Test
     fun tablatureIsItsOwnSection() {
         val sections = EditorContent.fromMarkup(sample).sections
         assertEquals(listOf(Kind.Text, Kind.Staff, Kind.Text), sections.map { it.kind })

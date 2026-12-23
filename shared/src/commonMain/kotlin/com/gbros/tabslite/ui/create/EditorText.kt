@@ -43,10 +43,7 @@ interface IDocumentEditorActions {
      * [composition] is the text the keyboard is still composing, if any.
      */
     fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?)
-    /** Puts chord [name] above [column] of [line] */
-    fun addChord(line: Int, column: Int, name: String)
-
-    /** Puts it above the character after the cursor */
+    /** Puts chord [name] above the character after the cursor */
     fun addChordAtCursor(name: String)
     /** Renames chord [chordIndex] of [line] to [name] */
     fun renameChord(line: Int, chordIndex: Int, name: String)

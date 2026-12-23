@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.tab
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
@@ -41,16 +42,14 @@ import com.gbros.tabslite.ui.theme.AppTheme
 /** Space on each side of a chord button's name */
 internal val CHORD_BUTTON_PADDING = 3.dp
 
-/** A tappable chord name, filled in while [highlighted] (the chord being played while following chords). */
+/** A chord name that looks like a [ChordButton], filled in while [highlighted], for a parent that handles touches itself */
 @Composable
-fun ChordButton(
-    modifier: Modifier = Modifier,
+fun ChordName(
     text: String,
     fontSizeSp: Float,
-    fontFamily: FontFamily? = null,
+    modifier: Modifier = Modifier,
     highlighted: Boolean = false,
-    onClick: () -> Unit
-){
+) {
     val colors = MaterialTheme.colorScheme
     BasicText(
         text = text,
@@ -59,14 +58,14 @@ fun ChordButton(
                 if (highlighted) Modifier.background(colors.primaryContainer, MaterialTheme.shapes.extraSmall)
                 else Modifier
             )
-            .clickable(onClick = onClick)
             .padding(horizontal = CHORD_BUTTON_PADDING, vertical = 0.dp),
-        style = chordNameStyle(fontSizeSp, fontFamily).copy(color = chordNameColor(colors, highlighted))
+        style = chordNameStyle(fontSizeSp, fontFamily = null).copy(color = chordNameColor(colors, highlighted))
     )
 }
 
 /**
- * [ChordButton] for a [name] already laid out with [chordNameStyle]: a tab has many, and a [BasicText] each made the TV miss frames.
+ * A tappable chord name, filled in while [highlighted] (the chord being played while following chords). The [name] is
+ * already laid out with [chordNameStyle]: a tab has many, and a [BasicText] each made the TV miss frames.
  * With [onLongClick] (while following chords), a tap follows from the chord and a long press opens its chart.
  */
 @Composable
@@ -149,11 +148,14 @@ private class ChordNameNode(
     }
 }
 
-/** Preview of a chord button. */
+/** Preview of a chord name, as is and highlighted */
 @Preview
 @Composable
-private fun ChordButtonPreview() {
+private fun ChordNamePreview() {
     AppTheme {
-        ChordButton(text = "Am", fontSizeSp = 14f, fontFamily = null, onClick = {})
+        Row {
+            ChordName(text = "Am", fontSizeSp = 14f)
+            ChordName(text = "Am", fontSizeSp = 14f, highlighted = true)
+        }
     }
 }

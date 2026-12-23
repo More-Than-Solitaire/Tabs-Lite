@@ -1055,8 +1055,6 @@ class CreateTabViewModel(
     /** The text of each line of [section] */
     private fun staffLines(section: EditorSection): List<String> = (section.start until section.end).map { editor.lines[it].line.text }
 
-    override fun addChord(line: Int, column: Int, name: String) = editEditor { it.addChord(line, column, name) }
-
     override fun addChordAtCursor(name: String) {
         val cursor = cursorOrEnd()
         editEditor { it.addChord(cursor.line, cursor.column, name) }
