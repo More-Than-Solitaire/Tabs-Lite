@@ -455,6 +455,13 @@ jobs:
             TABSLITE_FIREBASE_USE_PLIST=NO SENTRY_DSN= \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO \
             > build-free.log 2>&1 || { grep -E "error:| e: " build-free.log | sort -u; tail -n 40 build-free.log; exit 1; }
+          # the code may be in a debug dylib beside the executable
+          links_storekit() {
+            find "$1" -type f \( -name "$2" -o -name '*.dylib' \) -exec otool -L {} \; | grep StoreKit > /dev/null
+          }
+          APPS=build/Build/Products/Debug-appletvsimulator
+          links_storekit "$APPS/TabsLiteTV.app" TabsLiteTV || { echo "::error::The check found no StoreKit in the full TV app"; exit 1; }
+          if links_storekit "$APPS/TabsLiteTVFree.app" TabsLiteTVFree; then echo "::error::The free TV app links StoreKit"; exit 1; fi
 
       - name: Stop Gradle
         working-directory: .
