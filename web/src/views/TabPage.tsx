@@ -19,7 +19,6 @@ import {
   editTabUrl,
   playlistTabUrl,
   playlistUrl,
-  songUrl,
   suggestFixUrl,
   tabUrl,
   type PlaylistContext,
@@ -69,6 +68,7 @@ import { useTitle } from './components/useTitle';
 import { useUidChange } from './components/useUidChange';
 import { useTabGestures } from './components/useTabGestures';
 import { useWakeLock } from './components/useWakeLock';
+import { VersionPicker } from './components/VersionPicker';
 
 type State =
   | { kind: 'loading' }
@@ -449,6 +449,7 @@ function TabView({
     },
   });
 
+  const versionPicker = isPlus && tab.songId ? <VersionPicker tab={tab} uid={uid} phone={phone !== null} /> : null;
   const dialogs = (
     <>
       {actions.dialogs}
@@ -485,6 +486,7 @@ function TabView({
             {reviewResponse}
           </>
         }
+        versionPicker={versionPicker}
         isPlus={isPlus}
         actions={actions}
         note={note}
@@ -535,7 +537,16 @@ function TabView({
   return (
     // `data-tablet` is for the stylesheet, so it follows the same rule as the text size and the rail's width
     <article ref={article} data-tablet={isTablet(viewport.width, viewport.height) ? '' : undefined}>
-      <TabHeader tab={tab} rating={rating} uid={uid} isPlus={isPlus} transpose={transpose} useFlats={prefs.useFlats} notation={prefs.chordNotation} />
+      <TabHeader
+        tab={tab}
+        rating={rating}
+        uid={uid}
+        isPlus={isPlus}
+        transpose={transpose}
+        useFlats={prefs.useFlats}
+        notation={prefs.chordNotation}
+        versionPicker={versionPicker}
+      />
       {reviewResponse}
       <TabActions tab={tab} actions={actions} />
 
@@ -604,6 +615,7 @@ function TabHeader({
   transpose,
   useFlats,
   notation,
+  versionPicker,
 }: {
   tab: Tab;
   rating: Rating;
@@ -614,6 +626,8 @@ function TabHeader({
   useFlats: boolean;
   /** How the key is written, like the tab's chords */
   notation: ChordNotation;
+  /** Switches to the song's other versions, or null without Pro */
+  versionPicker: ComponentChildren;
 }) {
   const ratingText = isPrivate(tab) ? null : shortRating(rating.rating, rating.votes);
   const facts = tabFacts(tab, transpose, useFlats, notation);
@@ -623,16 +637,10 @@ function TabHeader({
     <header class="tab-header">
       <h1>
         {tab.songName}
-        {tab.version > 1 && <span class="version"> (ver {tab.version})</span>}
+        {!versionPicker && tab.version > 1 && <span class="version"> (ver {tab.version})</span>}
       </h1>
       <p class="artist">
         {isPlus ? <a href={artistUrl(tab.artistId, tab.artistName)}>{tab.artistName}</a> : tab.artistName}
-        {isPlus && tab.songId && (
-          <>
-            {' · '}
-            <a href={songUrl(tab.songId)}>Other versions</a>
-          </>
-        )}
         {ratingText && (
           <>
             {' · '}
@@ -641,7 +649,10 @@ function TabHeader({
         )}
       </p>
       <TabStatus tab={tab} uid={uid} />
-      <p class="details">{details.join(' · ')}</p>
+      <div class="tab-summary">
+        <p class="details">{details.join(' · ')}</p>
+        {versionPicker}
+      </div>
       <TabDescription key={tab.id} text={tab.versionDescription} />
     </header>
   );

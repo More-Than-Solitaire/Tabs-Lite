@@ -56,6 +56,7 @@ export function PhoneTab({
   facts,
   ratingText,
   status,
+  versionPicker,
   isPlus,
   actions,
   note,
@@ -89,6 +90,8 @@ export function PhoneTab({
   ratingText: string | null;
   /** Whether it's private or waiting for review, and what moderators answered */
   status: ComponentChildren;
+  /** Switches to the song's other versions, or null without Pro */
+  versionPicker: ComponentChildren;
   isPlus: boolean;
   actions: TabActionsState;
   note: TabNoteState;
@@ -228,10 +231,13 @@ export function PhoneTab({
         {chords?.pinnedStrip}
       </div>
 
-      <button type="button" class="tab-meta" aria-haspopup="dialog" onClick={() => setSheet('details')}>
-        <span>{meta}</span>
-        <Icon name="down" />
-      </button>
+      <div class="tab-summary">
+        <button type="button" class="tab-meta" aria-haspopup="dialog" onClick={() => setSheet('details')}>
+          <span>{meta}</span>
+          <Icon name="down" />
+        </button>
+        {versionPicker}
+      </div>
       {status}
       {castMessage}
 
