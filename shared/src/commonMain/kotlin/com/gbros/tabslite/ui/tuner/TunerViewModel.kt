@@ -79,7 +79,7 @@ data class TunerUiState(
 class TunerViewModel(
     /** Where the tuner settings are read and saved */
     private val settings: SettingsRepository,
-    account: AccountRepository,
+    private val account: AccountRepository,
     /** The microphone */
     private val audioInput: AudioInput,
     audioOutput: AudioOutput,
@@ -287,6 +287,7 @@ class TunerViewModel(
     fun setA4(hz: Double) {
         if (!config.value.isPlus) return
         save { setTunerA4Hz(hz) }
+        account.onProFeatureUsed()
     }
 
     /** Saves whether there's haptic feedback when a string comes in tune */

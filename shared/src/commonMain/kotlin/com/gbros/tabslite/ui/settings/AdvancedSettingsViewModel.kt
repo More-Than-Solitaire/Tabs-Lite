@@ -88,18 +88,21 @@ class AdvancedSettingsViewModel(
     fun setAutoscrollButtonOpacity(opacity: Float) {
         if (!account.isPlus.value) return
         viewModelScope.launch { settings.setAutoscrollButtonOpacity(opacity) }
+        account.onProFeatureUsed()
     }
 
     /** Ignored without Pro */
     fun setAutoscrollHideSystemBars(hide: Boolean) {
         if (!account.isPlus.value) return
         viewModelScope.launch { settings.setAutoscrollHideSystemBars(hide) }
+        account.onProFeatureUsed()
     }
 
     /** Ignored without Pro */
     fun setPageTurnerMode(mode: PageTurnerMode) {
         if (!account.isPlus.value) return
         viewModelScope.launch { settings.setPageTurnerMode(mode) }
+        account.onProFeatureUsed()
     }
 
     /** Saves how chord and note names are written */

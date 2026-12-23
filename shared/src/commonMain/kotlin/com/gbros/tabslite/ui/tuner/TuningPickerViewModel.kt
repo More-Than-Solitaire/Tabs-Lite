@@ -66,7 +66,7 @@ data class TuningPickerUiState(
 class TuningPickerViewModel(
     /** Where the selected tuning and the custom tunings are saved */
     private val settings: SettingsRepository,
-    account: AccountRepository,
+    private val account: AccountRepository,
     initialInstrument: TunerInstrument?,
 ) : ViewModel() {
 
@@ -110,6 +110,7 @@ class TuningPickerViewModel(
     fun selectTuning(tuning: Tuning) {
         if (!tuning.isAvailable(state.value.isPlus)) return
         save { setTunerTuningId(tuning.id) }
+        if (tuning.isPlus || tuning.instrument.isPlus) account.onProFeatureUsed()
     }
 
     /** A blank id makes a new custom tuning. */
@@ -123,6 +124,7 @@ class TuningPickerViewModel(
             setTunerTuningId(toSave.id)
         }
         UsageMetrics.tunerCustomTuningSaved(toSave.instrument.name, isNew)
+        account.onProFeatureUsed()
     }
 
     /** Deletes a custom tuning; if it was selected, the instrument's first built-in tuning is selected instead */

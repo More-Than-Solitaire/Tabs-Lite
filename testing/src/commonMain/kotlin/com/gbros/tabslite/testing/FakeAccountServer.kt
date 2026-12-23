@@ -1,11 +1,16 @@
 package com.gbros.tabslite.testing
 
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.EntitlementSource
+import com.gbros.tabslite.data.OwnSponsorship
+import com.gbros.tabslite.data.Sponsorship
+import com.gbros.tabslite.data.SponsorshipSource
 import com.gbros.tabslite.data.TvSignInCode
 import com.gbros.tabslite.data.TvSignInPoll
 import kotlinx.coroutines.awaitCancellation
@@ -23,7 +28,7 @@ import kotlinx.coroutines.flow.map
  * An in-memory stand-in for the account backend: who's signed in on this device, the Pro entitlements and the account functions.
  * Like [FakeTabsBackend] it behaves like the real server: linking a purchase grants Pro, and it can only be linked to one account.
  */
-class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
+class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions, SponsorshipSource {
 
     private val signedIn = MutableStateFlow<AccountUser?>(null)
     private val entitlements = MutableStateFlow<Map<String, Map<String, Any?>>>(emptyMap())
@@ -85,12 +90,87 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions {
         return entitlement["active"] == true && ((entitlement["expiresAt"] as? Long) ?: 0L) > Clock.System.now().toEpochMilliseconds()
     }
 
-    private fun setEntitlement(uid: String, active: Boolean, expiresAtMs: Long, source: String) {
-        entitlements.value += uid to mapOf(
-            "active" to active,
-            "expiresAt" to expiresAtMs,
-            "tier" to "plus",
-            "sources" to mapOf(source to mapOf("active" to active, "expiresAt" to expiresAtMs)),
+    private fun setEntitlement(uid: String, active: Boolean, expiresAtMs: Long, source: String, extra: Map<String, Any> = emptyMap()) {
+        val others = (entitlements.value[uid]?.get("sources") as? Map<*, *>).orEmpty()
+        entitlements.value += uid to summarize(others + (source to mapOf("active" to active, "expiresAt" to expiresAtMs) + extra))
+    }
+
+    /** The entitlement that [sources] add up to, as the backend's `summarizeSources` */
+    private fun summarize(sources: Map<*, *>): Map<String, Any?> {
+        val active = sources.values.map { it as Map<*, *> }.filter { it["active"] == true }
+        val ends = active.ifEmpty { sources.values.map { it as Map<*, *> } }.map { it["expiresAt"] as Long }
+        return mapOf("active" to active.isNotEmpty(), "expiresAt" to ends.max(), "tier" to "plus", "sources" to sources)
+    }
+
+    //#endregion
+
+    //#region sponsoring Pro for everyone
+
+    /** Who sponsors Pro, by ID */
+    private val sponsorships = mutableMapOf<String, Sponsorship>()
+
+    /** The account that paid for each sponsorship, by ID */
+    private val sponsorUids = mutableMapOf<String, String>()
+
+    /** The accounts that thanked each sponsor, by sponsorship ID */
+    val thanks = mutableMapOf<String, MutableSet<String>>()
+
+    /** The sponsorships linked from this device's store: the product and the name typed */
+    val linkedSponsorships = mutableListOf<Pair<String, String>>()
+
+    /** How many times who sponsors Pro has been read */
+    var sponsorshipReads = 0
+        private set
+
+    /**
+     * [by] pays for Pro for everyone until [endsAtMs]. The accounts that have an entitlement get it now, and others
+     * when their app asks ([claimSponsoredPro]). [name] shows once [approveSponsor] is called.
+     */
+    fun sponsorPro(id: String, endsAtMs: Long, by: String = "sponsor-$id", renews: Boolean = false) {
+        val ends = Instant.fromEpochMilliseconds(endsAtMs)
+        sponsorships[id] = Sponsorship(id, sponsorships[id]?.name, endsAt = ends, proUntil = if (renews) ends + 3.days else ends)
+        sponsorUids[id] = by
+        (entitlements.value.keys + by).forEach(::giveSponsoredPro)
+    }
+
+    /** The maintainer approves [name] as the name of the sponsorship [id] */
+    fun approveSponsor(id: String, name: String) {
+        sponsorships[id] = sponsorships.getValue(id).copy(name = name)
+    }
+
+    private fun giveSponsoredPro(uid: String) {
+        val until = sponsorships.values.maxOfOrNull { it.proUntil } ?: return
+        val extra = if (uid in sponsorUids.values) mapOf("isSponsor" to true) else emptyMap()
+        setEntitlement(uid, active = true, expiresAtMs = until.toEpochMilliseconds(), source = "sponsor", extra = extra)
+    }
+
+    override suspend fun active(now: Instant): List<Sponsorship> {
+        sponsorshipReads++
+        if (unreachable) throw IllegalStateException("Fake server: unreachable")
+        return sponsorships.values.filter { it.proUntil > now }
+    }
+
+    override suspend fun thank(sponsorshipId: String, uid: String) {
+        thanks.getOrPut(sponsorshipId) { mutableSetOf() } += uid
+    }
+
+    override suspend fun claimSponsoredPro() {
+        giveSponsoredPro(requireNotNull(signedIn.value).uid)
+    }
+
+    override suspend fun linkPlaySponsorship(purchaseToken: String, productId: String, name: String) {
+        if (unreachable) throw AccountFunctions.FunctionException("UNAVAILABLE", "Try again")
+        val uid = signedIn.value?.uid ?: throw AccountFunctions.FunctionException("UNAUTHENTICATED", "Sign in first")
+        val buyer = purchaseBuyers[purchaseToken]
+        if (buyer != null && buyer != uid) throw AccountFunctions.FunctionException(AccountFunctions.FunctionException.PERMISSION_DENIED, "Another account's")
+        linkedSponsorships += productId to name
+        sponsorPro(purchaseToken, Clock.System.now().toEpochMilliseconds() + YEAR_MS, by = uid, renews = productId == "tabslite_sponsor_yearly")
+    }
+
+    override suspend fun mySponsorships(): List<OwnSponsorship> = sponsorships.values.filter { sponsorUids[it.id] == signedIn.value?.uid }.map {
+        OwnSponsorship(
+            id = it.id, endsAt = it.endsAt, isActive = true, renews = it.proUntil > it.endsAt, isFromGooglePlay = true, name = it.name,
+            nameStatus = if (it.name == null) OwnSponsorship.NameStatus.Waiting else OwnSponsorship.NameStatus.Approved, thanks = thanks[it.id]?.size ?: 0,
         )
     }
 

@@ -1,3 +1,4 @@
+import { onProFeatureUsed } from '../../account/sponsorship';
 import { navigate } from '../../router';
 import {
   INSTRUMENTS,
@@ -36,6 +37,7 @@ export function ChordInstrumentPicker({ choice, isPlus, onChange, chordTunings }
       return;
     }
     onChange({ instrument });
+    if (instrumentInfo(instrument).pro) void onProFeatureUsed();
   };
 
   const chooseTuning = (notes: string, select: HTMLSelectElement) => {
@@ -47,6 +49,7 @@ export function ChordInstrumentPicker({ choice, isPlus, onChange, chordTunings }
       return;
     }
     onChange({ instrument: choice.instrument, chordTunings: { ...chordTunings, [choice.instrument]: notes } });
+    if (tuning.pro) void onProFeatureUsed();
   };
 
   return (

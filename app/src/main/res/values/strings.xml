@@ -599,6 +599,44 @@
     <string name="message_export_failed" translation_description="Error message shown when exporting a tab to a file failed">Couldn\'t export the tab. Please try again.</string>
     <string name="message_import_failed" translation_description="Error message shown in the tab editor when a file the user picked to import couldn't be read as a tab. %s is the error message from the system.">Couldn\'t import the file. %s</string>
 
+    <!-- Sponsoring Tabs Lite Pro for everyone -->
+    <string name="sponsor_notice_title" translation_description="Title of the dialog shown the first time someone uses a Tabs Lite Pro feature that another person paid for on everyone\'s behalf">This is a Pro feature</string>
+    <string name="sponsor_notice_message" translation_description="Body of that dialog. %1$s is the name of the person who paid for Pro for everyone (or several names), %2$s is a date">Pro has been sponsored for everyone by %1$s, until %2$s.</string>
+    <string name="sponsor_notice_thanks" translation_description="Button in that dialog: thanks the sponsor and closes it">Thanks!</string>
+    <string name="sponsor_names_and" translation_description="A list of names. %1$s is one name, or several separated by commas, and %2$s is the last one">%1$s and %2$s</string>
+    <string name="sponsor_active" translation_description="Subscription status when someone else paid for Tabs Lite Pro for everyone. %1$s is a date">Pro is sponsored for everyone until %1$s</string>
+    <string name="sponsor_active_by" translation_description="Subscription status when someone else paid for Tabs Lite Pro for everyone. %1$s is their name (or several names), %2$s is a date">Pro is sponsored for everyone by %1$s, until %2$s</string>
+    <string name="sponsor_sign_in_to_get" translation_description="Shown to signed out users while someone has paid for Tabs Lite Pro for everyone. %1$s is a date">Pro is sponsored for everyone until %1$s. Sign in with a free account to get it.</string>
+    <string name="sponsor_title" translation_description="Title of the screen, and the button that opens it, to pay for Tabs Lite Pro for every user of the app">Sponsor Pro for everyone</string>
+    <string name="sponsor_intro" translation_description="Explains sponsoring on that screen">Give Tabs Lite Pro to everyone with an account for a year, starting when you pay. The first time they use a Pro feature, they\'ll see your name.</string>
+    <string name="sponsor_already" translation_description="Shown on the sponsoring screen when someone else already sponsors Pro. Both are dates">Pro is already sponsored until %1$s. Your year would run from today until %2$s.</string>
+    <string name="sponsor_name_label" translation_description="Label of the field for the name other users will see as the sponsor">Name to show</string>
+    <string name="sponsor_name_hint" translation_description="Hint under the sponsor name field">Everyone can see this name, once we\'ve checked it. Up to 40 characters.</string>
+    <string name="sponsor_name_unusable" translation_description="Error under the sponsor name field">Use up to 40 characters, without links or email addresses.</string>
+    <string name="sponsor_plan_once" translation_description="A way to pay for sponsoring: one payment for one year">One year</string>
+    <string name="sponsor_plan_once_terms" translation_description="Under \'One year\'. %1$s is the price">%1$s once</string>
+    <string name="sponsor_plan_yearly" translation_description="A way to pay for sponsoring: a subscription that renews by itself">Every year</string>
+    <string name="sponsor_plan_yearly_terms" translation_description="Under \'Every year\'. %1$s is the price per year">%1$s a year, renews automatically until you cancel</string>
+    <string name="sponsor_action_buy" translation_description="Button that pays for one year of Pro for everyone. %1$s is the price">Sponsor a year for %1$s</string>
+    <string name="sponsor_action_buy_yearly" translation_description="Button that starts a yearly subscription paying for Pro for everyone. %1$s is the yearly price">Sponsor for %1$s / year</string>
+    <string name="sponsor_payment_pending" translation_description="Shown when Google Play waits for a payment, for example one made with cash in a shop">Google Play is waiting for your payment. Your year starts when it arrives.</string>
+    <string name="sponsor_purchase_failed" translation_description="Shown when buying the sponsorship failed">The purchase didn\'t go through. You haven\'t been charged.</string>
+    <string name="sponsor_linking" translation_description="Shown while the app confirms the sponsorship with the server">Giving everyone Pro…</string>
+    <string name="sponsor_linked" translation_description="Shown once the sponsorship was confirmed">Thank you! Everyone gets Pro over the next few minutes.</string>
+    <string name="sponsor_link_failed" translation_description="Shown when the app couldn\'t confirm the sponsorship with the server. The payment was made.">Your payment went through, but we couldn\'t set up the sponsorship. Check your connection and try again.</string>
+    <string name="sponsor_link_other_account" translation_description="Shown when the sponsorship was bought while signed in to a different account">This sponsorship was bought with a different Tabs Lite account. Sign in with that account to finish setting it up.</string>
+    <string name="sponsor_own_active" translation_description="Status of the user\'s own sponsorship. %1$s is a date">You\'re sponsoring Pro for everyone until %1$s</string>
+    <string name="sponsor_own_renews" translation_description="Status of the user\'s own yearly sponsorship. %1$s is the date it\'s charged again">You\'re sponsoring Pro for everyone. Renews on %1$s</string>
+    <string name="sponsor_own_ended" translation_description="Status of the user\'s own sponsorship once it\'s over. %1$s is a date">Your sponsorship ended on %1$s</string>
+    <string name="sponsor_name_waiting" translation_description="%1$s is the name the user wants shown as the sponsor">\"%1$s\" is waiting to be checked. Until then, your name isn\'t shown.</string>
+    <string name="sponsor_name_approved" translation_description="%1$s is the name shown as the sponsor">Shown as \"%1$s\"</string>
+    <string name="sponsor_name_not_shown" translation_description="Shown when the sponsor\'s name wasn\'t approved or there is none">Your name isn\'t shown.</string>
+    <string name="sponsor_manage_elsewhere" translation_description="Shown for a yearly sponsorship that wasn\'t bought in this app">Manage it where you bought it.</string>
+    <plurals name="sponsor_thanks_count" translation_description="How many people tapped Thanks on the dialog about the user\'s sponsorship">
+        <item quantity="one">%1$d person said thanks</item>
+        <item quantity="other">%1$d people said thanks</item>
+    </plurals>
+
     <!-- Tabs Lite Pro and accounts -->
     <string name="plus_title" translation_description="The name of the paid Tabs Lite subscription. Usually left untranslated.">Tabs Lite Pro</string>
     <string name="plus_optional_title" translation_description="Heading above the list of what the paid Tabs Lite Pro subscription adds, shown to users who are signing in, so they know they don't need to buy it. Tabs Lite Pro is a name; don't translate it.">Tabs Lite Pro (optional)</string>

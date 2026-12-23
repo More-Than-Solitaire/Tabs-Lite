@@ -657,6 +657,14 @@ final class ProGatingTests: XCTestCase {
         }
     }
 
+    func testTheSponsorNoticeNamesEverySponsor() {
+        XCTAssertEqual(SponsorNoticeModifier.names(["Sam"]), "Sam")
+        XCTAssertEqual(SponsorNoticeModifier.names(["Sam", "Kim"]), "Sam and Kim")
+        XCTAssertEqual(SponsorNoticeModifier.names(["Sam", "Kim", "Lee"]), "Sam, Kim and Lee")
+        let notice = SponsorNotice(names: ["Sam", "Kim"], until: Date(timeIntervalSince1970: 1_800_000_000))
+        XCTAssertTrue(SponsorNoticeModifier.message(notice).hasPrefix("Pro has been sponsored for everyone by Sam and Kim, until "))
+    }
+
     func testProCostsEightNinetyNineAYear() {
         let account = FakeAccountViewModel(store: store(pro: false), billing: FakeStoreBilling())
         XCTAssertEqual(account.state.plusPrice, "$8.99")

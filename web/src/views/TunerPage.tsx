@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useAccount } from '../account/account';
+import { onProFeatureUsed } from '../account/sponsorship';
 import { listen, playTone, stopTone, TONE_IGNORE_MS, type Listener } from '../audio/tunerAudio';
 import { PitchTracker, windowSizeFor, type PitchResult, type TunerReading } from '../model/pitch';
 import {
@@ -200,7 +201,12 @@ export function TunerPage() {
           <span class="visually-hidden">Tuning</span>
           <select
             value={tuning.id}
-            onChange={(e) => setSettings({ ...settings, tuningId: e.currentTarget.value })}
+            onChange={(e) => {
+              const tuningId = e.currentTarget.value;
+              setSettings({ ...settings, tuningId });
+              const chosen = [...INSTRUMENT_IDS.flatMap(presetsFor), ...custom].find((t) => t.id === tuningId);
+              if (chosen && !isAvailable(chosen, false)) void onProFeatureUsed();
+            }}
           >
             {INSTRUMENT_IDS.map((instrument) => (
               <optgroup key={instrument} label={INSTRUMENTS[instrument].name + (INSTRUMENTS[instrument].isPlus && !isPlus ? ' (Pro)' : '')}>
@@ -314,7 +320,10 @@ export function TunerPage() {
               step={0.5}
               disabled={!isPlus}
               value={a4Hz}
-              onChange={(e) => setSettings({ ...settings, a4Hz: clampA4(Number(e.currentTarget.value)) })}
+              onChange={(e) => {
+                setSettings({ ...settings, a4Hz: clampA4(Number(e.currentTarget.value)) });
+                void onProFeatureUsed();
+              }}
             />
             Hz
             <button type="button" disabled={!isPlus || a4Hz === DEFAULT_A4_HZ} onClick={() => setSettings({ ...settings, a4Hz: DEFAULT_A4_HZ })}>
@@ -357,6 +366,7 @@ export function TunerPage() {
             const [withTuning] = withCustomTuning(settings, t);
             setSettings(withTuning);
             setEditing(null);
+            void onProFeatureUsed();
           }}
           onDelete={
             editing.id

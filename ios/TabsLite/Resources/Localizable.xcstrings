@@ -8401,6 +8401,414 @@
         }
       }
     },
+    "sponsor_action_buy": {
+      "comment": "Button that pays for one year of Pro for everyone. %1$@ is the price",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sponsor a year for %1$@"
+          }
+        }
+      }
+    },
+    "sponsor_action_buy_yearly": {
+      "comment": "Button that starts a yearly subscription paying for Pro for everyone. %1$@ is the yearly price",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sponsor for %1$@ / year"
+          }
+        }
+      }
+    },
+    "sponsor_active": {
+      "comment": "Subscription status when someone else paid for Tabs Lite Pro for everyone. %1$@ is a date",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro is sponsored for everyone until %1$@"
+          }
+        }
+      }
+    },
+    "sponsor_active_by": {
+      "comment": "Subscription status when someone else paid for Tabs Lite Pro for everyone. %1$@ is their name (or several names), %2$@ is a date",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro is sponsored for everyone by %1$@, until %2$@"
+          }
+        }
+      }
+    },
+    "sponsor_already": {
+      "comment": "Shown on the sponsoring screen when someone else already sponsors Pro. Both are dates",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro is already sponsored until %1$@. Your year would run from today until %2$@."
+          }
+        }
+      }
+    },
+    "sponsor_intro": {
+      "comment": "Explains sponsoring on that screen",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give Tabs Lite Pro to everyone with an account for a year, starting when you pay. The first time they use a Pro feature, they'll see your name."
+          }
+        }
+      }
+    },
+    "sponsor_link_failed": {
+      "comment": "Shown when the app couldn't confirm the sponsorship with the server. The payment was made.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your payment went through, but we couldn't set up the sponsorship. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "sponsor_link_other_account": {
+      "comment": "Shown when the sponsorship was bought while signed in to a different account",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This sponsorship was bought with a different Tabs Lite account. Sign in with that account to finish setting it up."
+          }
+        }
+      }
+    },
+    "sponsor_linked": {
+      "comment": "Shown once the sponsorship was confirmed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thank you! Everyone gets Pro over the next few minutes."
+          }
+        }
+      }
+    },
+    "sponsor_linking": {
+      "comment": "Shown while the app confirms the sponsorship with the server",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giving everyone Pro…"
+          }
+        }
+      }
+    },
+    "sponsor_manage_elsewhere": {
+      "comment": "Shown for a yearly sponsorship that wasn't bought in this app",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage it where you bought it."
+          }
+        }
+      }
+    },
+    "sponsor_name_approved": {
+      "comment": "%1$@ is the name shown as the sponsor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown as \"%1$@\""
+          }
+        }
+      }
+    },
+    "sponsor_name_hint": {
+      "comment": "Hint under the sponsor name field",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone can see this name, once we've checked it. Up to 40 characters."
+          }
+        }
+      }
+    },
+    "sponsor_name_label": {
+      "comment": "Label of the field for the name other users will see as the sponsor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name to show"
+          }
+        }
+      }
+    },
+    "sponsor_name_not_shown": {
+      "comment": "Shown when the sponsor's name wasn't approved or there is none",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your name isn't shown."
+          }
+        }
+      }
+    },
+    "sponsor_name_unusable": {
+      "comment": "Error under the sponsor name field",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use up to 40 characters, without links or email addresses."
+          }
+        }
+      }
+    },
+    "sponsor_name_waiting": {
+      "comment": "%1$@ is the name the user wants shown as the sponsor",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "\"%1$@\" is waiting to be checked. Until then, your name isn't shown."
+          }
+        }
+      }
+    },
+    "sponsor_names_and": {
+      "comment": "A list of names. %1$@ is one name, or several separated by commas, and %2$@ is the last one",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ and %2$@"
+          }
+        }
+      }
+    },
+    "sponsor_notice_message": {
+      "comment": "Body of that dialog. %1$@ is the name of the person who paid for Pro for everyone (or several names), %2$@ is a date",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro has been sponsored for everyone by %1$@, until %2$@."
+          }
+        }
+      }
+    },
+    "sponsor_notice_thanks": {
+      "comment": "Button in that dialog: thanks the sponsor and closes it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thanks!"
+          }
+        }
+      }
+    },
+    "sponsor_notice_title": {
+      "comment": "Title of the dialog shown the first time someone uses a Tabs Lite Pro feature that another person paid for on everyone's behalf",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is a Pro feature"
+          }
+        }
+      }
+    },
+    "sponsor_own_active": {
+      "comment": "Status of the user's own sponsorship. %1$@ is a date",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're sponsoring Pro for everyone until %1$@"
+          }
+        }
+      }
+    },
+    "sponsor_own_ended": {
+      "comment": "Status of the user's own sponsorship once it's over. %1$@ is a date",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your sponsorship ended on %1$@"
+          }
+        }
+      }
+    },
+    "sponsor_own_renews": {
+      "comment": "Status of the user's own yearly sponsorship. %1$@ is the date it's charged again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're sponsoring Pro for everyone. Renews on %1$@"
+          }
+        }
+      }
+    },
+    "sponsor_payment_pending": {
+      "comment": "Shown when Google Play waits for a payment, for example one made with cash in a shop",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Play is waiting for your payment. Your year starts when it arrives."
+          }
+        }
+      }
+    },
+    "sponsor_plan_once": {
+      "comment": "A way to pay for sponsoring: one payment for one year",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One year"
+          }
+        }
+      }
+    },
+    "sponsor_plan_once_terms": {
+      "comment": "Under 'One year'. %1$@ is the price",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ once"
+          }
+        }
+      }
+    },
+    "sponsor_plan_yearly": {
+      "comment": "A way to pay for sponsoring: a subscription that renews by itself",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every year"
+          }
+        }
+      }
+    },
+    "sponsor_plan_yearly_terms": {
+      "comment": "Under 'Every year'. %1$@ is the price per year",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ a year, renews automatically until you cancel"
+          }
+        }
+      }
+    },
+    "sponsor_purchase_failed": {
+      "comment": "Shown when buying the sponsorship failed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The purchase didn't go through. You haven't been charged."
+          }
+        }
+      }
+    },
+    "sponsor_sign_in_to_get": {
+      "comment": "Shown to signed out users while someone has paid for Tabs Lite Pro for everyone. %1$@ is a date",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro is sponsored for everyone until %1$@. Sign in with a free account to get it."
+          }
+        }
+      }
+    },
+    "sponsor_thanks_count": {
+      "comment": "How many people tapped Thanks on the dialog about the user's sponsorship",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld person said thanks"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld people said thanks"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "sponsor_title": {
+      "comment": "Title of the screen, and the button that opens it, to pay for Tabs Lite Pro for every user of the app",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sponsor Pro for everyone"
+          }
+        }
+      }
+    },
     "tab_action_report_problem": {
       "comment": "Item in the tab screen's three-dot menu that opens the feedback form about this tab",
       "extractionState": "manual",

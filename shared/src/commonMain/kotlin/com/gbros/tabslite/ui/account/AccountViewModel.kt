@@ -6,9 +6,12 @@ import com.gbros.tabslite.data.AccountError
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.ProPurchases
+import com.gbros.tabslite.data.Sponsorship
+import com.gbros.tabslite.data.SponsorshipRepository
 import com.gbros.tabslite.data.StoreRestoreResult
 import com.gbros.tabslite.data.TvSignInState
 import com.gbros.tabslite.data.UiHost
+import com.gbros.tabslite.data.shownEnd
 import com.gbros.tabslite.ui.common.Message
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 /** What the account screen shows: signing in, Tabs Lite Pro and buying it */
@@ -41,6 +45,16 @@ data class AccountUiState(
     val hasPlaySubscription: Boolean = false,
     /** Whether the account has an App Store subscription, current or lapsed */
     val hasAppStoreSubscription: Boolean = false,
+
+    /**
+     * When the Pro someone sponsors for everyone ends, for a user who has it from them or would by signing in; null for
+     * someone with their own Pro, and while nobody sponsors it
+     */
+    val proSponsoredUntil: Instant? = null,
+    /** The approved names of who sponsors it, with [proSponsoredUntil]; may be empty */
+    val proSponsors: List<String> = emptyList(),
+    /** Whether the account can sponsor Pro for everyone on this device, or already does */
+    val canSponsorPro: Boolean = false,
 
     /** Null if Pro can't be bought in the app now */
     val plusPrice: String? = null,
@@ -69,7 +83,14 @@ data class AccountUiState(
 )
 
 /** The account screen: signing in and out, buying Pro, deleting the account, and signing in on a TV */
-class AccountViewModel(private val account: AccountRepository) : ViewModel() {
+class AccountViewModel(
+    /** The signed in account, and buying Pro */
+    private val account: AccountRepository,
+    /** Who sponsors Pro for everyone */
+    private val sponsorships: SponsorshipRepository,
+    /** The time a sponsorship's end is checked against */
+    private val clock: Clock = Clock.System,
+) : ViewModel() {
 
     /** What this screen keeps track of itself, rather than reading from the account */
     private data class Progress(
@@ -114,6 +135,10 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         val linkState: AccountRepository.LinkState,
         /** A sign-in link waiting for the user to enter their address, or null */
         val pendingEmailLink: String?,
+        /** Who sponsors Pro for everyone now */
+        val sponsors: List<Sponsorship>,
+        /** Whether the store sells sponsorships */
+        val sellsSponsorships: Boolean,
     )
 
     /** [Account], updated whenever any of the account's flows changes */
@@ -121,8 +146,9 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         combine(account.currentUser, account.entitlement, account.isPlus, ::Triple),
         combine(account.plusProduct, account.purchase, account.purchaseFailed, ::Triple),
         combine(account.linkState, account.pendingEmailLink, account.hasUnavailablePro, ::Triple),
-    ) { (user, entitlement, isPlus), (product, purchase, purchaseFailed), (linkState, pendingEmailLink, hasUnavailablePro) ->
-        Account(user, entitlement, isPlus, hasUnavailablePro, product, purchase, purchaseFailed, linkState, pendingEmailLink)
+        combine(sponsorships.active, account.sponsorProducts, ::Pair),
+    ) { (user, entitlement, isPlus), (product, purchase, purchaseFailed), (linkState, pendingEmailLink, hasUnavailablePro), (sponsors, sponsorProducts) ->
+        Account(user, entitlement, isPlus, hasUnavailablePro, product, purchase, purchaseFailed, linkState, pendingEmailLink, sponsors, sponsorProducts.isNotEmpty())
     }
 
     /**
@@ -139,11 +165,27 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         purchaseFailed = account.purchaseFailed.value,
         linkState = account.linkState.value,
         pendingEmailLink = account.pendingEmailLink.value,
+        sponsors = sponsorships.active.value,
+        sellsSponsorships = account.sponsorProducts.value.isNotEmpty(),
     )
 
     /** What the screen shows */
     val state: StateFlow<AccountUiState> = combine(accountState, progress, ::uiState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), uiState(currentAccount(), progress.value))
+
+    init {
+        viewModelScope.launch { sponsorships.refresh() }
+    }
+
+    /** When sponsored Pro ends, for [AccountUiState.proSponsoredUntil] */
+    private fun sponsoredUntil(account: Account): Instant? {
+        val now = clock.now()
+        val shown = account.sponsors.filter { it.proUntil > now }.maxOfOrNull { it.shownEnd(now) }
+        if (account.user == null) return shown
+        // the entitlement says so even if who sponsors it couldn't be loaded
+        val entitlement = account.entitlement?.takeIf { account.isPlus && it.isOnlySponsoredAt(now) } ?: return null
+        return shown ?: entitlement.sponsoredUntil
+    }
 
     /** The screen's state from the account and this screen's [Progress] */
     private fun uiState(account: Account, progress: Progress) = AccountUiState(
@@ -151,11 +193,15 @@ class AccountViewModel(private val account: AccountRepository) : ViewModel() {
         isSignedIn = account.user != null,
         isPlus = account.isPlus,
         proAvailable = proAvailable,
-        hasUnavailablePro = account.hasUnavailablePro,
+        // sponsored Pro is everyone's, so there's nothing of theirs that doesn't work here
+        hasUnavailablePro = account.hasUnavailablePro && account.entitlement?.isOnlySponsoredAt(clock.now()) != true,
         plusExpiresAt = account.entitlement?.expiresAt,
         plusHasNoEndDate = account.entitlement?.hasNoEndDate ?: false,
         hasPlaySubscription = account.entitlement?.hasPlaySubscription ?: false,
         hasAppStoreSubscription = account.entitlement?.hasAppStoreSubscription ?: false,
+        proSponsoredUntil = sponsoredUntil(account),
+        proSponsors = account.sponsors.filter { it.proUntil > clock.now() }.mapNotNull { it.name },
+        canSponsorPro = account.user != null && (account.sellsSponsorships || account.entitlement?.isSponsor == true),
         plusPrice = account.product?.formattedPrice,
         offersWebPurchase = offersWebPurchase,
         purchaseFailed = account.purchaseFailed || progress.purchaseLaunchFailed,

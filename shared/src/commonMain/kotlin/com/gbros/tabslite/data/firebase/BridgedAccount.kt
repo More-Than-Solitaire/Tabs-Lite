@@ -5,6 +5,7 @@ import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.GoogleSignIn
+import com.gbros.tabslite.data.OwnSponsorship
 import com.gbros.tabslite.data.TvSignInCode
 import com.gbros.tabslite.data.TvSignInPoll
 import com.gbros.tabslite.data.UiHost
@@ -189,6 +190,19 @@ class BridgedAccountFunctions(private val functions: FunctionsBridge) : AccountF
 
     override suspend fun linkAppStorePurchase(signedTransaction: String) {
         call("linkAppStorePurchase", mapOf("signedTransaction" to signedTransaction))
+    }
+
+    override suspend fun linkPlaySponsorship(purchaseToken: String, productId: String, name: String) {
+        call("linkPlaySponsorship", mapOf("purchaseToken" to purchaseToken, "productId" to productId, "name" to name))
+    }
+
+    override suspend fun mySponsorships(): List<OwnSponsorship> {
+        val data = call("mySponsorship", null) as Map<*, *>
+        return (data["sponsorships"] as List<*>).map { OwnSponsorship.fromMap(it as Map<*, *>) }
+    }
+
+    override suspend fun claimSponsoredPro() {
+        call("claimSponsoredPro", null)
     }
 
     override suspend fun deleteAccount() {

@@ -2,7 +2,9 @@ package com.gbros.tabslite.ui.tab
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
@@ -49,8 +51,8 @@ class ChordButtonTest {
             val text = compose.onNodeWithTag("text $highlighted").captureToImage().toPixelMap()
             val shared = compose.onNodeWithTag("shared $highlighted").captureToImage().toPixelMap()
             assertEquals(text.width to text.height, shared.width to shared.height)
-            // Robolectric draws BasicText in black rather than its color, so compare where each draws, not in what color
             assertEquals("highlighted $highlighted", text.ink(), shared.ink())
+            assertEquals("highlighted $highlighted", text.darkest(), shared.darkest())
         }
 
         compose.onNodeWithTag("shared true").performClick()
@@ -58,6 +60,9 @@ class ChordButtonTest {
         // TalkBack and the tests find a chord by its name
         assertEquals(4, compose.onAllNodes(hasText("F#m7")).fetchSemanticsNodes().size)
     }
+
+    /** The darkest color drawn, which in the light theme is the text's */
+    private fun PixelMap.darkest(): Color = (0 until height).flatMap { y -> (0 until width).map { x -> this[x, y] } }.minBy { it.luminance() }
 
     /** Which pixels differ from the top left one, the background, as one row of characters per row of pixels */
     private fun PixelMap.ink(): String = (0 until height).joinToString("\n") { y ->

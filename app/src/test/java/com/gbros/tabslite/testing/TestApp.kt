@@ -20,6 +20,8 @@ import com.gbros.tabslite.data.NoAccountFunctions
 import com.gbros.tabslite.data.NoEntitlements
 import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
+import com.gbros.tabslite.data.NoSponsorships
+import com.gbros.tabslite.data.SponsorshipRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.SettingsRepository
@@ -32,6 +34,7 @@ import com.gbros.tabslite.ui.tuner.TunerViewModel
 import com.gbros.tabslite.ui.tuner.TuningPickerViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.account.AccountViewModel
+import com.gbros.tabslite.ui.account.SponsorViewModel
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.common.JoinViewModel
 import com.gbros.tabslite.ui.common.TabSharingViewModel
@@ -187,6 +190,10 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
 
     /** The account repository, on the fake account services in the full edition and the `No*` ones in foss */
     lateinit var account: AccountRepository
+        private set
+
+    /** Pro someone sponsors for everyone, on [accountServer] and [playStore] */
+    lateinit var sponsorships: SponsorshipRepository
         private set
 
     /** The playlist repository, made again by [restartPlaylistSync] */
@@ -502,8 +509,26 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the Tabs Lite Pro account screen
      */
     fun newAccountScreen(): TestAccountScreen {
-        val viewModel = keep(AccountViewModel(account))
+        val viewModel = keep(AccountViewModel(account, sponsorships, clock))
         return TestAccountScreen(viewModel).also(::open)
+    }
+
+    /** Open the screen for sponsoring Pro for everyone, from the account screen */
+    fun newSponsorScreen(): TestSponsorScreen {
+        val viewModel = keep(SponsorViewModel(account, sponsorships, clock))
+        return TestSponsorScreen(viewModel).also(::open)
+    }
+
+    /** Tap Thanks on the notice about who sponsors Pro */
+    fun thankSponsors() {
+        TestScope(dispatcher).launch { sponsorships.thank() }
+        settle()
+    }
+
+    /** Close the notice about who sponsors Pro without thanking them */
+    fun dismissSponsorNotice() {
+        TestScope(dispatcher).launch { sponsorships.dismissNotice() }
+        settle()
     }
 
     /**
@@ -717,6 +742,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             )
         }
         account.start()
+        startSponsorships()
         // the tab servers see whoever is signed in, as the full edition's backend does. Without accounts the
         // app never signs in, so they always see a signed-out reader.
         if (edition.accountsAvailable) {
@@ -745,6 +771,19 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         // what the app inserts on every launch
         TestScope(dispatcher).launch { DefaultData.insert(dataAccess) }
         settle()
+    }
+
+    /** Makes [sponsorships], as on each start of the app, and starts its account work */
+    fun startSponsorships() {
+        sponsorships = SponsorshipRepository(
+            dataAccess = dataAccess,
+            scope = TestScope(dispatcher),
+            account = account,
+            source = if (edition.accountsAvailable) accountServer else NoSponsorships,
+            functions = if (edition.accountsAvailable) accountServer else NoAccountFunctions,
+            clock = clock,
+        )
+        sponsorships.start()
     }
 
     /** Makes [playlists] on a new [playlistScope] and starts its account work */
