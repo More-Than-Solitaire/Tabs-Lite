@@ -25,6 +25,12 @@ export async function fetchSong(songId: string): Promise<Song | null> {
   return snapshot.exists() ? toSong(snapshot.id, snapshot.data()) : null;
 }
 
+/** The versions this page has fetched, by song ID, so listing them again doesn't read them again */
+const fetchedVersions = new Map<string, Tab[]>();
+
+/** What `fetchSongVersions` last returned for a song on this page, or null if it hasn't. */
+export const knownSongVersions = (songId: string): Tab[] | null => fetchedVersions.get(songId) ?? null;
+
 /**
  * A song's approved versions, best first. Includes content, which the version list doesn't show.
  * Pending tabs open from their link but aren't listed until they're approved.
@@ -36,6 +42,7 @@ export async function fetchSongVersions(songId: string): Promise<Tab[]> {
   const snapshot = await getDocs(q);
   const versions = snapshot.docs.map((d) => toTab(d.data(), d.id)).sort(byRatingThenVotes);
   for (const tab of versions) rememberTabNames([tab.id], tab);
+  fetchedVersions.set(songId, versions);
   return versions;
 }
 
