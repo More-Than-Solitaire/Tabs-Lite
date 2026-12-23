@@ -222,7 +222,7 @@ struct AccountScreen: View {
                         Text(L.s("account_plus_inactive")).font(.subheadline).foregroundStyle(.secondary)
                     }
                     Text(L.s("plus_intro")).font(.subheadline)
-                    ForEach(["plus_benefit_sync", "plus_benefit_share", "plus_benefit_cast", "plus_benefit_pedal", "plus_benefit_tuner", "plus_benefit_chord_tunings", "plus_benefit_simplify", "plus_benefit_support"], id: \.self) { key in
+                    ForEach(["plus_benefit_sync", "plus_benefit_share", "plus_benefit_pedal", "plus_benefit_instruments", "plus_benefit_simplify", "plus_benefit_support"], id: \.self) { key in
                         Label(L.s(key), systemImage: "checkmark.circle.fill")
                             .font(.subheadline)
                             .labelStyle(BenefitLabelStyle())

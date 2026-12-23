@@ -88,7 +88,7 @@ private struct TVPro: View {
                 }
             } else if !isSettingUp {
                 Text(L.s("plus_intro"))
-                ForEach(["plus_benefit_sync", "plus_benefit_chord_tunings", "plus_benefit_simplify", "plus_benefit_support"], id: \.self) { key in
+                ForEach(["plus_benefit_sync", "plus_benefit_instruments", "plus_benefit_simplify", "plus_benefit_support"], id: \.self) { key in
                     Label(L.s(key), systemImage: "checkmark.circle.fill").foregroundStyle(.secondary)
                 }
                 if state.isSignedIn { buy } else if state.hasUnlinkedPurchase { Text(L.s("plus_finish_setup")) }

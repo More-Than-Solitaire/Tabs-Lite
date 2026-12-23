@@ -7339,26 +7339,14 @@
         }
       }
     },
-    "plus_benefit_cast": {
-      "comment": "Tabs Lite Pro benefit: with Google Cast, a tab is shown on a TV and controlled from the phone",
+    "plus_benefit_instruments": {
+      "comment": "Tabs Lite Pro benefit: chord diagrams and the tuner have more instruments (such as 7-string guitar and tenor banjo) and alternate tunings",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show tabs on your TV, with your phone as the remote"
-          }
-        }
-      }
-    },
-    "plus_benefit_chord_tunings": {
-      "comment": "Tabs Lite Pro benefit: chord diagrams can be shown for 7-string guitar and tenor banjo, and in alternate tunings",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chord diagrams for 7-string guitar and tenor banjo, and in alternate tunings"
+            "value": "More instruments and alternate tunings"
           }
         }
       }
@@ -7376,13 +7364,13 @@
       }
     },
     "plus_benefit_share": {
-      "comment": "Tabs Lite Pro benefit: playlists can be shared with other people using a link",
+      "comment": "Tabs Lite Pro benefit: playlists, and tabs only the user can see, can be shared with other people",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share playlists with a link"
+            "value": "Share playlists and private tabs"
           }
         }
       }
@@ -7394,7 +7382,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pick exactly which chords simplified tabs keep"
+            "value": "Custom tab simplification"
           }
         }
       }
@@ -7418,19 +7406,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Favorites and playlists synced across your devices"
-          }
-        }
-      }
-    },
-    "plus_benefit_tuner": {
-      "comment": "Tabs Lite Pro benefit: extra features in the instrument tuner",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alternate and custom tunings, more instruments, and pitch calibration in the tuner"
+            "value": "Sync favorites and playlists"
           }
         }
       }

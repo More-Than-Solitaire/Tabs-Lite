@@ -264,10 +264,8 @@ private fun PlusBenefits() {
             listOf(
                 R.string.plus_benefit_sync,
                 R.string.plus_benefit_share,
-                R.string.plus_benefit_cast,
                 R.string.plus_benefit_pedal,
-                R.string.plus_benefit_tuner,
-                R.string.plus_benefit_chord_tunings,
+                R.string.plus_benefit_instruments,
                 R.string.plus_benefit_simplify,
                 R.string.plus_benefit_support
             ).forEach { benefit ->
