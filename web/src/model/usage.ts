@@ -24,6 +24,29 @@ export function duePeriods(lastDay: string | null, today: string): UsagePeriod[]
   return lastDay?.slice(0, 7) === today.slice(0, 7) ? ['day'] : ['day', 'month'];
 }
 
+/**
+ * The operating system the browser runs on, named as Sentry names the apps' (`os.name`), or `Other`. iPads are `iOS`,
+ * as in the app.
+ */
+export function osName(userAgent: string, maxTouchPoints: number): string {
+  if (/iPhone|iPad|iPod/.test(userAgent)) return 'iOS';
+  // iPads say they're Macs, but no Mac has a touch screen
+  if (/Macintosh|Mac OS X/.test(userAgent)) return maxTouchPoints > 1 ? 'iOS' : 'macOS';
+  if (/Windows/.test(userAgent)) return 'Windows';
+  // these two also say Linux, and some TVs say Android
+  if (/Tizen|SMART-TV|SmartTV|Web0S|webOS/i.test(userAgent)) return 'TV';
+  if (/Android/.test(userAgent)) return 'Android';
+  if (/CrOS/.test(userAgent)) return 'ChromeOS';
+  if (/Linux|X11/.test(userAgent)) return 'Linux';
+  return 'Other';
+}
+
+/** Whether a script or a search engine's crawler is running the browser, so nobody is using the site */
+export function isRobot(userAgent: string, webdriver: boolean): boolean {
+  // not any word ending in "bot": Cubot makes phones
+  return webdriver || /HeadlessChrome|bot[/-]|crawler|spider/i.test(userAgent);
+}
+
 /** The settings as `app.active` attributes, named as in the app where they're the same setting */
 export function settingsAttributes(p: Preferences): Attributes {
   return {

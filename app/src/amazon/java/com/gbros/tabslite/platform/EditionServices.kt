@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.data.GoogleSignIn
 import com.gbros.tabslite.data.NoGoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
@@ -26,6 +27,9 @@ import kotlinx.coroutines.flow.map
  * accounts and Sentry, without what needs Google Play. The other flavors' files of the same name have the same API.
  */
 object EditionServices : FirebaseEditionServices() {
+    /** Always a Fire TV, the only device this flavor is for */
+    fun platform(context: Context): AppPlatform = AppPlatform.FIRE_TV
+
     /** None: a TV signs in with a code approved on a phone */
     fun googleSignIn(context: Context): GoogleSignIn = NoGoogleSignIn
 

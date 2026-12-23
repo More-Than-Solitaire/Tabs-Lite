@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data
 
+import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
@@ -23,8 +24,10 @@ class UsageReporter(
     private val dataAccess: () -> DataAccess,
     /** The settings sent with each `app.active` report */
     private val settings: SettingsRepository,
-    /** Whether someone is signed in, and whether they have Tabs Lite Pro */
-    private val accountState: () -> Pair<Boolean, Boolean>,
+    /** What the app runs on, sent with each `app.active` report */
+    private val platform: AppPlatform,
+    /** Whether someone is signed in, and whether they have Tabs Lite Pro, once that's known */
+    private val accountState: suspend () -> Pair<Boolean, Boolean>,
     /** Today's date in UTC */
     private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.UTC) },
 ) {
@@ -37,10 +40,12 @@ class UsageReporter(
             val day = today()
             val lastDay = dataAccess().getPreferenceValue(Preference.LAST_ACTIVE_REPORT_DAY)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             if (lastDay == day) return@withLock
+            // before the day is saved, since it can wait and the app may be stopped meanwhile
+            val (signedIn, pro) = accountState()
             // saved first, so a failure below can't make it report again and again
             dataAccess().upsert(Preference(Preference.LAST_ACTIVE_REPORT_DAY, day.toString()))
 
-            val attributes = attributes(settings.current())
+            val attributes = attributes(settings.current(), signedIn, pro)
             UsageMetrics.appActive("day", attributes)
             if (lastDay == null || lastDay.year != day.year || lastDay.month != day.month) {
                 UsageMetrics.appActive("month", attributes)
@@ -71,9 +76,10 @@ class UsageReporter(
     }
 
     /** Each has few values, so the share of users on each can be counted */
-    internal fun attributes(settings: Settings): Map<String, Any> {
-        val (signedIn, pro) = accountState()
+    private fun attributes(settings: Settings, signedIn: Boolean, pro: Boolean): Map<String, Any> {
         return mapOf(
+            // not "platform", which Sentry's search refuses as an attribute
+            "app_platform" to platform.metricName,
             "signed_in" to signedIn,
             "pro" to pro,
             "setting.theme" to settings.appTheme.name,

@@ -48,6 +48,7 @@ fun createIosAppContainer(
     metrics?.let { UsageMetrics.sink = it }
     return AppContainer(
         edition = edition,
+        platform = AppPlatform.IOS,
         database = AppDatabase.create(),
         backend = backend,
         auth = auth,

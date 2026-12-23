@@ -12,13 +12,17 @@ In Sentry, open Explore → Metrics, or use the Sentry MCP `search_metrics` tool
 - `avg(value)`, `p50(value)`, `sum(value)`: for distributions
 - `count_unique(user.id)`: distinct installs. Only Android sends `user.id` with metrics (Sentry's anonymous installation ID, never the account's ID, which is only on errors and logs); iOS and the website don't, so for cross-platform numbers use `app.active` below.
 
+The F-Droid (foss) edition and the Roku app send nothing, so they're in none of these numbers. Neither are robots: the Test Lab devices Google Play tests each release on send no metrics (up to 5.0.7 they did, about 4 new "installs" per release, on `device.model` `OnePlus8Pro`, `sdk_gphone16k_arm64` and `sdk_gphone64_arm64`), and the website sends no `app.active` for scripted browsers and crawlers.
+
 Android also adds `screen.class`, `orientation` and window size to every sample, and the tab display metrics add the zoom and autoscroll values.
 
 ## Answers
 
 | Question | Query |
 | --- | --- |
-| Monthly active users per platform | `metric.name:app.active period:month`, `count(value)` grouped by `project`, over one calendar month (UTC). Each install sends one `period:month` sample the first time it's used in a month. Daily: `period:day`. Android only: `count_unique(user.id)` over any metric. |
+| Monthly active users per platform | `metric.name:app.active period:month environment:production`, `count(value)` grouped by `app_platform` (`android`, `android_tv`, `fire_tv`, `ios`, `apple_tv` or `web`), over one calendar month (UTC). Each install or browser sends one `period:month` sample the first time it's used in a month, so someone who uses two counts twice. Daily: `period:day`. Reports from before `app_platform` was added (app 5.0.7 and older) don't have it: group by `project` for those. Android only: `count_unique(user.id)` over any metric. |
+| Which systems the website is used on | As above with `app_platform:web`, grouped by `os.name` (`Windows`, `macOS`, `Linux`, `ChromeOS`, `Android`, `iOS`, which includes iPads, `TV` or `Other`). |
+| Active users with Pro | As above, grouped by `app_platform` and `tags[pro,boolean]` (and `tags[signed_in,boolean]`). `pro` is about the account, so a subscriber counts on the iOS free edition and Apple TV too, where Pro does nothing. |
 | Tabs opened | `metric.name:tab.opened outcome:success`, `count(value)`. Group by `source` for where they were opened from (`search`, `favorites`, `popular`, `playlist`, `playlist_navigation`, `shared_playlist`, `version`, `created`, `remote` (opened on a TV from the phone, Cast), `cast_bar` (back to the remote from the bar shown while casting), `link`; the website also has `browse` and `other`). |
 | Share of users on each setting | `metric.name:app.active period:month`, `count(value)` grouped by a `setting.*` attribute (e.g. `setting.theme`, `setting.instrument`, `setting.chord_notation`, `setting.autoscroll_mode`, `setting.page_turner_mode`, `setting.font_style`), divided by the month's total. Also `signed_in` and `pro`. |
 | Playlists per user | `metric.name:library.playlists`, `avg(value)` (one sample per install per month; Favorites isn't counted). |
@@ -45,7 +49,7 @@ Android also adds `screen.class`, `orientation` and window size to every sample,
 
 Engagement:
 
-- `app.active` (count): first use in a UTC day or month (`period`), with `signed_in`, `pro` and the `setting.*` attributes. The website adds `installed` (opened as an installed app).
+- `app.active` (count): first use in a UTC day or month (`period`), with `app_platform`, `signed_in`, `pro` and the `setting.*` attributes. It waits for the account's Pro status (up to 30 s in the app), and `pro` is false if that doesn't load. The website adds `installed` (opened as an installed app) and `os.name`, which Sentry adds in the apps.
 - `library.playlists`, `library.playlists_with_description`, `library.playlist_tabs`, `library.favorites`, `library.downloaded_tabs` (distributions, monthly; the website has no `downloaded_tabs`).
 - `library.playlist.tabs` (distribution, monthly): one per playlist, with `kind` and `has_description`.
 - `screen.viewed` (count): a screen was shown, by `screen` (Android route names like `SearchRoute`; website route names like `/tab/:id`).
