@@ -73,6 +73,30 @@ final class TabSearchBarAdapter: TabSearchBarViewModeling {
     func onOpened() { kotlin.onOpened() }
 }
 
+// MARK: - Who sponsors Pro
+
+@Observable
+final class SponsorNoticeAdapter: SponsorNoticeViewModeling {
+    private let kotlin: Shared.SponsorNoticeViewModel
+    private let lifetime: ViewModelLifetime
+    private(set) var state: SharedStubs.SponsorNoticeUiState
+    @ObservationIgnored private var collector: StateCollector?
+
+    init(_ kotlin: Shared.SponsorNoticeViewModel) {
+        self.kotlin = kotlin
+        lifetime = ViewModelLifetime(viewModel: kotlin)
+        state = SharedStubs.SponsorNoticeUiState(kotlin.state.value)
+        collector = StateCollector(kotlin.state) { [weak self] value in
+            self?.state = SharedStubs.SponsorNoticeUiState(value)
+        }
+    }
+
+    deinit { lifetime.clear() }
+
+    func onThank() { kotlin.onThank() }
+    func onDismiss() { kotlin.onDismiss() }
+}
+
 // MARK: - Cast bar
 
 @Observable

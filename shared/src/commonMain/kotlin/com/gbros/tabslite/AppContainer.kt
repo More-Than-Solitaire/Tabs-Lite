@@ -2,7 +2,10 @@ package com.gbros.tabslite
 
 import com.gbros.tabslite.utilities.NetworkConditions
 import com.gbros.tabslite.data.ChordFollowRecordingStore
+import com.gbros.tabslite.data.NoSponsorships
 import com.gbros.tabslite.data.NoStoreReview
+import com.gbros.tabslite.data.SponsorshipRepository
+import com.gbros.tabslite.data.SponsorshipSource
 import com.gbros.tabslite.data.StoreReview
 import com.gbros.tabslite.utilities.RemoteSettings
 import androidx.sqlite.SQLiteException
@@ -17,6 +20,7 @@ import com.gbros.tabslite.data.cast.CastRepository
 import com.gbros.tabslite.data.cast.CastReceiver
 import com.gbros.tabslite.data.cast.CastReceiverTransport
 import com.gbros.tabslite.data.cast.CastTransport
+import com.gbros.tabslite.data.cast.CastUiState
 import com.gbros.tabslite.data.cast.NoCastReceiverTransport
 import com.gbros.tabslite.data.cast.NoCastTransport
 import com.gbros.tabslite.data.DefaultData
@@ -41,7 +45,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.concurrent.atomics.AtomicBoolean
 
@@ -80,6 +86,7 @@ open class AppContainer(
     val storageFull: Boolean = false,
     /** The phone's connection to the TV app, started once the account has Pro */
     private val castTransport: CastTransport = NoCastTransport,
+    sponsorshipSource: SponsorshipSource = NoSponsorships,
     castReceiverTransport: CastReceiverTransport = NoCastReceiverTransport,
     /** Settings changed without a release, such as how many chord following sessions are recorded */
     private val remoteSettings: RemoteSettings = RemoteSettings.None,
@@ -116,6 +123,9 @@ open class AppContainer(
             proAvailable = edition.proAvailable,
         )
     }
+
+    /** Pro someone sponsors for everyone: who does, the notice that says so, and sponsoring it */
+    val sponsorships: SponsorshipRepository by lazy { SponsorshipRepository(dataAccess, appScope, account, sponsorshipSource, accountFunctions) }
 
     /** Playlists and Favorites, with backups, sharing and sync */
     val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, appScope) }
@@ -171,6 +181,7 @@ open class AppContainer(
     /** Starts the account, playlists and Pro's cast transport, inserts the default rows and reports usage */
     protected open fun startWork() {
         account.start()
+        sponsorships.start()
         playlists.start(sync = !storageFull)
         // not from the in-memory copy, which would forget that they were claimed
         if (edition.accountsAvailable && !storageFull) appScope.launch { tabs.claimOldTabsOnSignIn(account.signedInUid) }
@@ -179,6 +190,7 @@ open class AppContainer(
         appScope.launch {
             account.isPlus.first { it }
             castTransport.start()
+            cast.uiState.map { it is CastUiState.Connected }.distinctUntilChanged().collect { connected -> if (connected) account.onProFeatureUsed() }
         }
 
         appScope.launch {

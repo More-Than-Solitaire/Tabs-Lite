@@ -9,6 +9,7 @@ import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.GoogleSignIn
 import com.gbros.tabslite.data.NoProPurchases
 import com.gbros.tabslite.data.ProPurchases
+import com.gbros.tabslite.data.SponsorshipSource
 import com.gbros.tabslite.data.cast.CastTransport
 import com.gbros.tabslite.data.cast.NoCastTransport
 import com.gbros.tabslite.data.create
@@ -32,6 +33,7 @@ fun createIosAppContainer(
     auth: AccountAuth,
     googleSignIn: GoogleSignIn,
     entitlements: EntitlementSource,
+    sponsorships: SponsorshipSource,
     accountFunctions: AccountFunctions,
     purchases: ProPurchases?,
     remotePlaylists: RemotePlaylistStore,
@@ -54,6 +56,7 @@ fun createIosAppContainer(
         auth = auth,
         googleSignIn = googleSignIn,
         entitlements = entitlements,
+        sponsorshipSource = sponsorships,
         accountFunctions = accountFunctions,
         purchases = { purchases ?: NoProPurchases },
         remotePlaylists = remotePlaylists,

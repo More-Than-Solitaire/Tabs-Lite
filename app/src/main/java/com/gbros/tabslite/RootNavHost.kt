@@ -40,6 +40,10 @@ import androidx.navigation.compose.rememberNavController
 import com.gbros.tabslite.ui.account.AccountRoute
 import com.gbros.tabslite.ui.account.accountScreen
 import com.gbros.tabslite.ui.account.navigateToAccount
+import com.gbros.tabslite.ui.account.navigateToSponsor
+import com.gbros.tabslite.ui.account.sponsorScreen
+import com.gbros.tabslite.ui.common.SponsorNoticeDialog
+import com.gbros.tabslite.ui.common.SponsorNoticeViewModel
 import com.gbros.tabslite.ui.account.tvApprovalScreen
 import com.gbros.tabslite.ui.create.createTabContentScreen
 import com.gbros.tabslite.ui.create.navigateToCreateTab
@@ -175,6 +179,11 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         }
     }
 
+    // over whichever screen the Pro feature was used on
+    val sponsorNoticeViewModel = viewModel { SponsorNoticeViewModel(app.sponsorships) }
+    val sponsorNotice by sponsorNoticeViewModel.state.collectAsStateWithLifecycle()
+    sponsorNotice.notice?.let { SponsorNoticeDialog(it, onThank = sponsorNoticeViewModel::onThank, onDismiss = sponsorNoticeViewModel::onDismiss) }
+
     val castBarViewModel = viewModel { CastBarViewModel(app.cast) }
     val castBar by castBarViewModel.state.collectAsStateWithLifecycle()
     // not over the keyboard
@@ -279,11 +288,12 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
 
         // the account screen, and creating, importing and editing tabs (submitting them needs an account)
         if (accounts) {
-            accountScreen(onNavigateBack = navController::popBackStack)
             reviewResponsesScreen(
                 onNavigateToTab = { navController.navigateToTab(it, TabSource.REVIEW_RESPONSE) },
                 onNavigateBack = navController::popBackStack,
             )
+            accountScreen(onNavigateBack = navController::popBackStack, onNavigateToSponsor = navController::navigateToSponsor)
+            sponsorScreen(onNavigateBack = navController::popBackStack)
             tvApprovalScreen(
                 onNavigateBack = navController::popBackStack,
                 onNavigateToAccount = navigateToAccount,

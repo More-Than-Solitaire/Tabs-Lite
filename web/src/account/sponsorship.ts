@@ -1,0 +1,191 @@
+import { useEffect, useState } from 'preact/hooks';
+import { collection, doc, getDocs, limit, query, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore/lite';
+import { db } from '../firebase';
+import { noticeFor, type SponsorNotice, type Sponsorship } from '../model/sponsorship';
+import { countMetric, reportError } from '../sentry';
+import { callFunction, getAccount, refreshEntitlement, subscribeAccount } from './account';
+
+/**
+ * Pro that someone sponsors for everyone, mirroring the app's SponsorshipRepository: who sponsors it, the dialog that
+ * says so the first time an account uses a Pro feature, and the account's own sponsorships.
+ */
+
+export interface SponsorshipState {
+  /** Who sponsors Pro now, once something has asked (`loadSponsorships`); empty until then */
+  active: Sponsorship[];
+  /** The dialog to show now, or null */
+  notice: SponsorNotice | null;
+}
+
+/** One of the account's own sponsorships, as the backend's `mySponsorship` returns it. Times are epoch ms. */
+export interface OwnSponsorship {
+  id: string;
+  endsAt: number;
+  store: 'stripe' | 'google_play';
+  autoRenewing: boolean;
+  /** Whether everyone has Pro from it now */
+  active: boolean;
+  /** The name shown to everyone, or the one waiting or hidden */
+  name: string | null;
+  nameStatus: 'waiting' | 'approved' | 'hidden' | 'none';
+  /** How many accounts said thanks */
+  thanks: number;
+}
+
+/** The IDs of the sponsorships the dialog has shown in this browser */
+const SHOWN_KEY = 'tabslite:sponsorsShown';
+/** The most IDs remembered as shown */
+const MAX_REMEMBERED = 50;
+/** The most sponsorships read at once, which is all the rules allow */
+const MAX_ACTIVE = 10;
+/** How long they're used before they're read again, as a name may be approved or someone else sponsor Pro */
+const KEEP_FOR_MS = 6 * 60 * 60 * 1000;
+/** How long after failing to load them they're tried again */
+const RETRY_AFTER_MS = 60 * 1000;
+
+let state: SponsorshipState = { active: [], notice: null };
+const listeners = new Set<(s: SponsorshipState) => void>();
+let loadedAt = 0;
+let failedAt = 0;
+let loading: Promise<void> | null = null;
+/** The account sponsored Pro has been asked for, so it's asked for once per visit */
+let claimedFor: string | null = null;
+
+function setState(change: Partial<SponsorshipState>) {
+  state = { ...state, ...change };
+  listeners.forEach((l) => l(state));
+}
+
+/** Who sponsors Pro and the dialog about it, re-rendering on changes */
+export function useSponsorships(): SponsorshipState {
+  const [s, set] = useState(state);
+  useEffect(() => {
+    set(state);
+    listeners.add(set);
+    return () => {
+      listeners.delete(set);
+    };
+  }, []);
+  return s;
+}
+
+/** Loads who sponsors Pro, unless it was loaded in the last few hours or just failed. Never throws. */
+export function loadSponsorships(): Promise<void> {
+  const now = Date.now();
+  if (now - loadedAt < KEEP_FOR_MS || now - failedAt < RETRY_AFTER_MS) return Promise.resolve();
+  loading ??= (async () => {
+    try {
+      const { docs } = await getDocs(query(collection(db, 'sponsorships'), where('proUntil', '>', Timestamp.now()), limit(MAX_ACTIVE)));
+      loadedAt = Date.now();
+      failedAt = 0;
+      setState({ active: docs.map((d) => parseSponsorship(d.id, d.data())).filter((s): s is Sponsorship => s !== null) });
+    } catch (e) {
+      failedAt = Date.now();
+      reportError(e, 'sponsorship.load');
+    } finally {
+      loading = null;
+    }
+  })();
+  return loading;
+}
+
+function parseSponsorship(id: string, data: Record<string, unknown>): Sponsorship | null {
+  const { name, endsAt, proUntil } = data;
+  if (!(endsAt instanceof Timestamp) || !(proUntil instanceof Timestamp)) return null;
+  return { id, name: typeof name === 'string' ? name : null, endsAt: endsAt.toDate(), proUntil: proUntil.toDate() };
+}
+
+function shownIds(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(SHOWN_KEY) ?? '[]');
+    return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The IDs shown while storage is disabled, so the dialog doesn't keep coming back during a visit */
+let shownThisVisit: string[] = [];
+
+/**
+ * The user chose something that needs Pro: shows the dialog about who sponsors it, if that's why they have it. Not for
+ * what goes on while they play (page turns, sync), which it would interrupt.
+ */
+export async function onProFeatureUsed(): Promise<void> {
+  const uid = getAccount().user?.uid;
+  // checked before anything is read, as most accounts with their own Pro never need it
+  if (!uid || !getAccount().isPlus || state.notice || !needsNotice()) return;
+  await loadSponsorships();
+  const account = getAccount();
+  if (account.user?.uid !== uid || !account.isPlus || state.notice) return;
+  const notice = noticeFor(account.entitlement, state.active, [...shownIds(), ...shownThisVisit]);
+  if (!notice) return;
+  setState({ notice });
+  countMetric('sponsor.notice_shown', { sponsors: notice.names.length });
+}
+
+/** Whether the account's Pro is only sponsored; `noticeFor` with a made-up sponsor, so there's one rule */
+function needsNotice(): boolean {
+  const soon = new Date(Date.now() + 1000);
+  return noticeFor(getAccount().entitlement, [{ id: '', name: '-', endsAt: soon, proUntil: soon }], []) !== null;
+}
+
+/** Closes the dialog, which isn't shown again until someone else sponsors Pro */
+export function dismissSponsorNotice(): void {
+  const notice = state.notice;
+  if (!notice) return;
+  shownThisVisit = [...shownThisVisit, ...notice.ids];
+  try {
+    const ids = [...new Set([...shownIds(), ...notice.ids])].slice(-MAX_REMEMBERED);
+    localStorage.setItem(SHOWN_KEY, JSON.stringify(ids));
+  } catch {
+    // storage disabled: remembered for this visit
+  }
+  setState({ notice: null });
+}
+
+/** Closes the dialog and thanks everyone in it. The backend counts an account's thanks once. */
+export async function thankSponsors(): Promise<void> {
+  const notice = state.notice;
+  const uid = getAccount().user?.uid;
+  dismissSponsorNotice();
+  if (!notice || !uid) return;
+  countMetric('sponsor.thanked');
+  try {
+    await Promise.all(notice.ids.map((id) => setDoc(doc(db, 'sponsorships', id, 'thanks', uid), { uid, createdAt: serverTimestamp() })));
+  } catch (e) {
+    reportError(e, 'sponsorship.thank');
+  }
+}
+
+/** Starts asking for the sponsored Pro everyone has when an account made since it was paid for signs in */
+export function startSponsorships(): void {
+  let uid: string | null = null;
+  subscribeAccount((account) => {
+    const current = account.user?.uid ?? null;
+    if (current !== uid) {
+      uid = current;
+      if (state.notice) setState({ notice: null }); // it was for the account that signed out
+    }
+    // an account that existed then has an entitlement, even once it has ended
+    if (current && account.plusKnown && !account.entitlement && claimedFor !== current) void claim(current);
+  });
+}
+
+async function claim(uid: string): Promise<void> {
+  claimedFor = uid;
+  await loadSponsorships();
+  if (!state.active.length || getAccount().user?.uid !== uid) return;
+  try {
+    await callFunction('claimSponsoredPro');
+    await refreshEntitlement();
+  } catch (e) {
+    // the backend goes through new accounts itself within the hour
+    reportError(e, 'sponsorship.claim');
+  }
+}
+
+/** The sponsorships the signed-in account paid for, newest first */
+export async function fetchOwnSponsorships(): Promise<OwnSponsorship[]> {
+  return (await callFunction<{ sponsorships: OwnSponsorship[] }>('mySponsorship')).sponsorships;
+}

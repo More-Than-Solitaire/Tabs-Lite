@@ -189,6 +189,7 @@ class PlaylistViewModel(
     fun share() = updateShare(Message.PlaylistShareFailed) {
         val link = playlists.share(playlistId)
         shareProgress.update { it.copy(linkToSend = link) }
+        account.onProFeatureUsed()
     }
 
     /** The screen sent [PlaylistUiState.linkToSend], so it isn't sent again */
@@ -243,6 +244,7 @@ class PlaylistViewModel(
             try {
                 val link = playlists.invite(playlistId)
                 shareProgress.update { it.copy(isCreatingInvite = false, inviteLink = link, linkToSend = link) }
+                account.onProFeatureUsed()
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {

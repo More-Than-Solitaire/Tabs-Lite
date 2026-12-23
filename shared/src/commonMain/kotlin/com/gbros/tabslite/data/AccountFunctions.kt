@@ -36,6 +36,26 @@ interface AccountFunctions {
     }
 
     /**
+     * Asks the backend to verify a Play purchase that sponsors Pro for everyone (`linkPlaySponsorship`), to be shown as
+     * from [name] once that's approved
+     * @throws FunctionException if the backend refused it
+     */
+    suspend fun linkPlaySponsorship(purchaseToken: String, productId: String, name: String): Unit =
+        throw UnsupportedOperationException("Sponsorships aren't sold on this platform")
+
+    /**
+     * The sponsorships the signed-in account paid for, newest first (`mySponsorship`)
+     * @throws FunctionException if the backend refused it
+     */
+    suspend fun mySponsorships(): List<OwnSponsorship> = emptyList()
+
+    /**
+     * Gives the signed-in account the Pro someone sponsors for everyone (`claimSponsoredPro`), if anyone does
+     * @throws FunctionException if the backend refused it
+     */
+    suspend fun claimSponsoredPro() = Unit
+
+    /**
      * Asks the backend to permanently delete the signed-in account (`deleteAccount`)
      * @throws FunctionException if the backend refused it
      */

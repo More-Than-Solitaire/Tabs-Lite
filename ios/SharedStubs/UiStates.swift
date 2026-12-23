@@ -315,6 +315,26 @@ public struct TabRemoteUiState: Hashable, Sendable {
     public init(tvName: String) { self.tvName = tvName }
 }
 
+/// `data.SponsorNotice`: who sponsors the Pro the user has
+public struct SponsorNotice: Hashable, Sendable {
+    /// The approved names of everyone who sponsors Pro now, at least one
+    public var names: [String]
+    /// When the last of their sponsorships ends
+    public var until: Date
+
+    public init(names: [String], until: Date) {
+        self.names = names
+        self.until = until
+    }
+}
+
+/// `ui.common.SponsorNoticeUiState`: the dialog that says who sponsors Pro, over any screen
+public struct SponsorNoticeUiState: Hashable, Sendable {
+    /// Nil while there's nothing to show
+    public var notice: SponsorNotice? = nil
+    public init() {}
+}
+
 /// `ui.cast.CastBarUiState`: what the TV shows, on every screen but the remote while casting
 public struct CastBarUiState: Hashable, Sendable {
     public var isVisible = false

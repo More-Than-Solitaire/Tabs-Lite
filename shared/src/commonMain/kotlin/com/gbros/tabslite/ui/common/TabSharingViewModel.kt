@@ -136,6 +136,7 @@ class TabSharingViewModel(
             try {
                 val link = tabs.invite(tab, account.signedInUid.value, account.isPlus.value)
                 progress.update { it.copy(inviteLink = link, linkToSend = link, isCreatingInvite = false) }
+                account.onProFeatureUsed()
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {

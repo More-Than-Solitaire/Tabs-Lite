@@ -366,6 +366,15 @@ extension SharedStubs.TabRemoteUiState {
     }
 }
 
+extension SharedStubs.SponsorNoticeUiState {
+    init(_ state: Shared.SponsorNoticeUiState) {
+        self.init()
+        notice = state.notice.map {
+            SharedStubs.SponsorNotice(names: $0.names, until: Date(timeIntervalSince1970: Double($0.until.toEpochMilliseconds()) / 1000))
+        }
+    }
+}
+
 extension SharedStubs.CastBarUiState {
     init(_ state: Shared.CastBarUiState) {
         self.init()

@@ -9,6 +9,7 @@ struct RootView: View {
     @Environment(Router.self) private var router
     @State private var homeBox = LazyBox<any HomeViewModeling>()
     @State private var castBarBox = LazyBox<any CastBarViewModeling>()
+    @State private var sponsorNoticeBox = LazyBox<any SponsorNoticeViewModeling>()
 
     var body: some View {
         let home = homeBox.get { factory.home() }
@@ -44,6 +45,7 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { router.showingSettings }, set: { router.showingSettings = $0 }), onDismiss: { router.settingsPath = [] }) {
             SettingsSheet(home: home, factory: factory)
         }
+        .modifier(SponsorNoticeModifier(viewModel: sponsorNoticeBox.get { factory.sponsorNotice() }))
         .preferredColorScheme(home.state.appTheme.colorScheme)
         .onChange(of: isWide, initial: true) { _, isWide in
             router.setSplit(isWide)

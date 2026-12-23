@@ -145,6 +145,7 @@ and UI tests use; on the Kotlin code the editor state is converted and Kotlin do
 | `AccountAuth` | `BridgedAccountAuth` over `AuthBridge` (Swift `FirebaseAuthBridge`, Firebase Auth): Google, Apple and email-link sign-in |
 | `GoogleSignIn` | `BridgedGoogleSignIn` over `GoogleSignInBridge` (Swift `GoogleSignInService`, GoogleSignIn-iOS) |
 | `EntitlementSource` | `BridgedEntitlementSource`: a listener on `entitlements/{uid}` through `FirestoreBridge` |
+| `SponsorshipSource` | `BridgedSponsorshipSource`: who sponsors Pro for everyone (`sponsorships`), through `FirestoreBridge`. The app shows the notice (`SponsorNotice.swift`) but sells no sponsorships |
 | `AccountFunctions` | `BridgedAccountFunctions` over `FunctionsBridge` (`deleteAccount`) |
 | `ProPurchases` | `BridgedProPurchases` over `StoreBridge` (Swift `StoreKitService`, StoreKit 2), section 8 |
 | `RemotePlaylistStore` | `BridgedRemotePlaylistStore` over `FirestoreBridge`: playlist sync and shared playlists |

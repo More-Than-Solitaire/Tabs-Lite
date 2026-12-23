@@ -294,7 +294,8 @@ private fun chordMarks(content: EditorContent, section: EditorSection): List<Cho
 
 /**
  * A section of text, with its chords drawn in the room above each line. Tapping in that room above a letter adds a
- * chord there; tapping a chord opens its menu, and dragging it moves it above another letter of the section.
+ * chord there (see [EditorContent.tapAddsChord]); tapping a chord opens its menu, and dragging it moves it above
+ * another letter of the section.
  */
 @Composable
 private fun ChordTextField(
@@ -327,6 +328,7 @@ private fun ChordTextField(
     val marks = chordMarks(content, section)
     val currentOnAddChord by rememberUpdatedState(onAddChord)
     val currentText by rememberUpdatedState(value.text)
+    val currentContent by rememberUpdatedState(content)
 
     Box(
         modifier = Modifier
@@ -337,11 +339,15 @@ private fun ChordTextField(
                     val textLayout = layout ?: return@awaitEachGesture
                     if (chordBounds.values.any { it.inflate(8.dp.toPx()).contains(down.position) }) return@awaitEachGesture
                     val target = chordTarget(textLayout, currentText, down.position, fontSizePx, charWidthPx) ?: return@awaitEachGesture
+                    val position = positionOf(currentText, section.start, target)
+                    if (!currentContent.tapAddsChord(position.line)) return@awaitEachGesture
                     val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
+                    // a long press selects text
+                    if (up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) return@awaitEachGesture
                     if ((up.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
                     // a tap above the letters adds a chord rather than moving the cursor
                     up.consume()
-                    currentOnAddChord(positionOf(currentText, section.start, target))
+                    currentOnAddChord(position)
                 }
             }
             .drawBehind {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useAccount } from '../account/account';
+import { onProFeatureUsed } from '../account/sponsorship';
 import { chordChoice } from '../model/chordInstruments';
 import { MAX_OTHER_TABS } from '../model/offline';
 import { savedTabInfo } from '../store/offline';
@@ -60,7 +61,10 @@ export function SettingsPage() {
             ['lineDown', 'Scroll a few lines at a time'],
             ['off', 'Browser default'],
           ]}
-          onChange={(pageTurnerMode) => set({ pageTurnerMode })}
+          onChange={(pageTurnerMode) => {
+            set({ pageTurnerMode });
+            void onProFeatureUsed();
+          }}
         />
       </fieldset>
       <fieldset>

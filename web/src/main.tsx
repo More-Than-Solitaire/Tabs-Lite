@@ -4,6 +4,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { getAccount, initAccount, subscribeAccount, useAccount } from './account/account';
 import { startSharing } from './account/sharing';
+import { onProFeatureUsed, startSponsorships } from './account/sponsorship';
 import { startSync } from './account/sync';
 import { startOfflineSync } from './data/offlineSync';
 import { startPrivateTabCleanup } from './data/tabs';
@@ -47,10 +48,11 @@ import { Feedback, FeedbackButton } from './views/components/Feedback';
 import { Icon } from './views/components/Icon';
 import { PhoneHeader, PhoneNav } from './views/components/PhoneNav';
 import { Snackbar } from './views/components/Snackbar';
+import { SponsorDialog } from './views/components/SponsorDialog';
 import { usePageChange } from './views/components/usePageChange';
 import { usePhone } from './views/components/usePhone';
 import { CastBar } from './views/components/Cast';
-import { startCast } from './data/cast';
+import { startCast, subscribeCast } from './data/cast';
 import { PLAY_STORE_URL } from './views/links';
 import { headerLinks, isCurrentLink } from './views/navigation';
 import { createUrl, inviteParam, parsePlaylistContext, searchKinds, transposeParam } from './views/routes';
@@ -169,6 +171,10 @@ function FullPageLoad() {
  */
 function ProOnly({ placeholder, children }: { placeholder: ComponentChildren; children: ComponentChildren }) {
   const { isPlus, plusKnown } = useAccount();
+  const allowed = plusKnown && isPlus;
+  useEffect(() => {
+    if (allowed) void onProFeatureUsed();
+  }, [allowed]);
   if (!plusKnown) return <>{placeholder}</>;
   return isPlus ? <>{children}</> : <HomePage />;
 }
@@ -278,6 +284,7 @@ function Root() {
       {phone && <PhoneNav path={url.pathname} layout={phone} />}
       <Feedback />
       <Snackbar />
+      <SponsorDialog />
       <p class="visually-hidden" aria-live="polite">
         {announcement}
       </p>
@@ -298,6 +305,12 @@ if (TV_CAST_PATH.test(location.pathname)) {
   });
   // casting is Pro, so only Pro accounts load Google's Cast SDK
   subscribeAccount((account) => account.isPlus && startCast());
+  let casting = false;
+  subscribeCast(({ status }) => {
+    if (status.kind === 'connected' && !casting) void onProFeatureUsed();
+    casting = status.kind === 'connected';
+  });
+  startSponsorships();
   applyTheme();
   initAccount();
   startSharing();
