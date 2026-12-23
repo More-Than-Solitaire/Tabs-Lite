@@ -75,16 +75,17 @@ data class EditorContent(val lines: List<DocLine>) {
 
     /**
      * Keeps each chord above the character it was placed on. Lines that turn into tablature (or stop being tablature)
-     * move to the matching kind of section. With [clip], text that was cut and pasted takes its chords along.
+     * move to the matching kind of section. With [clip], text that was cut and pasted takes its chords along. [cursor] is
+     * where the cursor is after the edit, as an offset in [newText], or null if that isn't known.
      */
-    fun editSection(sectionIndex: Int, newText: String, clip: ClipState? = null): EditorContent {
+    fun editSection(sectionIndex: Int, newText: String, clip: ClipState? = null, cursor: Int? = null): EditorContent {
         val section = sections.getOrNull(sectionIndex) ?: return this
         val known = clip?.let { clipEdit(section, newText, it) }
         // the chords of the text that was cut or pasted over go with it
         val source = if (known == null || known.start == known.end) this else withoutChords(DocSelection(positionIn(section, known.start), positionIn(section, known.end)))
         val old = source.lines.subList(section.start, section.end)
         val newOrigin = if (old.isEmpty()) neighbourOrigin(section.start) else newTabBlock()
-        val edited = editLines(old, newText, newOrigin, known).map { reclassify(it) }
+        val edited = editLines(old, newText, newOrigin, known, cursor).map { reclassify(it) }
         return EditorContent(lines.subList(0, section.start) + edited + lines.subList(section.end, lines.size))
     }
 
@@ -157,6 +158,69 @@ data class EditorContent(val lines: List<DocLine>) {
         if (cleanName.isEmpty()) return this
         return chordsAbove(line).updateChordLine(line) { it.copy(chords = (it.chords + PlacedChord(characterStart(it.text, column.coerceAtLeast(0)), cleanName)).sortedBy { c -> c.offset }) }
     }
+
+    /**
+     * Adds chord [name] at [cursor], and returns where the cursor goes. Lyrics can be typed under a chord, so the cursor
+     * stays, but after another chord with no words between them it's a row of chords: the cursor goes past each one.
+     */
+    fun addChordAtCursor(cursor: DocPosition, name: String): Pair<EditorContent, DocPosition> {
+        val cleanName = sanitizeChordName(name)
+        val chordLine = lines.getOrNull(cursor.line)?.line as? ChordLine
+        val row = chordLine?.let(::chordRow).orEmpty()
+        val before = row.count { it.offset <= cursor.column }
+        if (cleanName.isEmpty() || chordLine == null || before == 0) return addChord(cursor.line, cursor.column, name) to cursor
+        val spread = spread(row.take(before) + PlacedChord(cursor.column, cleanName) + row.drop(before))
+        return updateChordLine(cursor.line) { it.withRow(spread) } to cursor.copy(column = endOf(spread[before]))
+    }
+
+    /**
+     * Makes room under each chord of the row [cursor] is in, so the cursor can get to where the chords are drawn: a
+     * crowded row is drawn wider than its text. Returns where the cursor goes; past the row if it was at the line's end.
+     */
+    fun spreadChordRow(cursor: DocPosition): Pair<EditorContent, DocPosition> {
+        val chordLine = lines.getOrNull(cursor.line)?.line as? ChordLine ?: return this to cursor
+        val row = chordRow(chordLine)
+        if (row.size < 2 || cursor.column < row.first().offset) return this to cursor
+        val spread = chordLine.withRow(spread(row))
+        if (spread == chordLine) return this to cursor
+        val chordAtCursor = row.indexOfFirst { it.offset == cursor.column }
+        val column = when {
+            cursor.column >= chordLine.text.length -> spread.text.length
+            chordAtCursor != -1 -> chordRow(spread)[chordAtCursor].offset
+            else -> cursor.column
+        }
+        return updateChordLine(cursor.line) { spread } to cursor.copy(column = column)
+    }
+
+    /**
+     * What Backspace does just after a chord in a row, which the text field reports as [newText] with the cursor at
+     * [newCursor]: deletes the chord and its space, rather than one of the spaces or the line break. Returns where the
+     * cursor goes, or null if this edit isn't that.
+     */
+    fun backspaceChord(sectionIndex: Int, newText: String, selection: DocSelection?, newCursor: Int): Pair<EditorContent, DocPosition>? {
+        val section = sections.getOrNull(sectionIndex) ?: return null
+        val cursor = selection?.start?.takeIf { it == selection.end && it.line in section.start until section.end } ?: return null
+        val offset = offsetIn(section, cursor)
+        if (offset == 0 || newCursor != offset - 1 || newText != textOf(section).removeRange(offset - 1, offset)) return null
+
+        val chordLine = lines[cursor.line].line as? ChordLine ?: return null
+        val row = chordRow(chordLine)
+        val wordless = chordLine.text.isBlank()
+        // after words, a single chord is above where the next word goes, so its spaces are deleted like any others
+        if (row.size < 2 && !wordless) return null
+        val chord = row.lastOrNull { it.offset < cursor.column }?.takeIf { cursor.column <= endOf(it) }
+            ?: row.lastOrNull { wordless && it.offset == cursor.column && row.first().offset == cursor.column }
+            ?: return null
+        val removed = cursor.column - chord.offset
+        val edited = chordLine.copy(
+            text = chordLine.text.removeRange(chord.offset, cursor.column),
+            chords = chordLine.chords.filter { it !== chord }.map { if (it.offset >= cursor.column) it.copy(offset = it.offset - removed) else it },
+        )
+        return updateChordLine(cursor.line) { edited } to cursor.copy(column = chord.offset)
+    }
+
+    /** The end of the content, always in a text section */
+    fun end(): DocPosition = sections.last().let { positionIn(it, textOf(it).length) }
 
     /** Renames the chord at [chordIndex] on [line]; nothing changes if the name is empty once cleaned */
     fun renameChord(line: Int, chordIndex: Int, name: String): EditorContent {
@@ -346,6 +410,28 @@ data class EditorContent(val lines: List<DocLine>) {
     internal data class KnownEdit(val start: Int, val end: Int, val pasted: List<DocLine>)
 
     companion object {
+        /** Empty columns after each chord in a row, enough that none is drawn wider than its room */
+        private const val ROW_GAP = 2
+
+        /** The chords of [line] with no words under or after them, in order */
+        private fun chordRow(line: ChordLine): List<PlacedChord> {
+            val wordsEnd = line.text.trimEnd().length
+            return line.chords.filter { it.offset >= wordsEnd }
+        }
+
+        /** The first column after [chord]'s room in a row */
+        private fun endOf(chord: PlacedChord): Int = chord.offset + chord.name.length + ROW_GAP
+
+        /** [row] with each chord moved right as far as the one before needs */
+        private fun spread(row: List<PlacedChord>): List<PlacedChord> {
+            var free = 0
+            return row.map { chord -> chord.copy(offset = maxOf(chord.offset, free)).also { free = endOf(it) } }
+        }
+
+        /** This line with its row of chords replaced by [row], and spaces to the end of it */
+        private fun ChordLine.withRow(row: List<PlacedChord>): ChordLine =
+            copy(text = text.padEnd(endOf(row.last())), chords = chords.dropLast(chordRow(this).size) + row)
+
         /** The chords of [docLine]; none if it's tablature or null */
         private fun chordsIn(docLine: DocLine?): List<PlacedChord> = (docLine?.line as? ChordLine)?.chords.orEmpty()
 
@@ -423,15 +509,15 @@ data class EditorContent(val lines: List<DocLine>) {
          *
          * A line stays in the block of the text it keeps: a `[tab]` block if it joins lines of both kinds, as outside
          * one the tab screen would put its chords between the words. New text goes in the `[tab]` block it's next to,
-         * or else in [newOrigin]. [known] says where the edit is, if that needn't be worked out.
+         * or else in [newOrigin]. [known] says where the edit is, if that needn't be worked out from the text and [cursor].
          */
-        internal fun editLines(old: List<DocLine>, newText: String, newOrigin: LineOrigin, known: KnownEdit? = null): List<DocLine> {
+        internal fun editLines(old: List<DocLine>, newText: String, newOrigin: LineOrigin, known: KnownEdit? = null, cursor: Int? = null): List<DocLine> {
             val oldText = old.joinToString("\n") { it.line.text }
             if (oldText == newText && old.isNotEmpty()) return old
             val newTexts = newText.split('\n')
             if (old.isEmpty()) return newTexts.mapIndexed { i, text -> DocLine(ChordLine(text, chordsIn(known?.pasted?.getOrNull(i))), newOrigin) }
 
-            val (prefix, suffix) = if (known != null) known.start to oldText.length - known.end else commonAffix(oldText, newText)
+            val (prefix, suffix) = if (known != null) known.start to oldText.length - known.end else commonAffix(oldText, newText, cursor)
             val oldEnd = oldText.length - suffix
             val newEnd = newText.length - suffix
 
@@ -458,7 +544,7 @@ data class EditorContent(val lines: List<DocLine>) {
                     chordsByLine[i] += chordsIn(line).map { if (i == 0) it.copy(offset = it.offset + start.column) else it }
                 }
             } else if (first == oldStop.line && first == newStop.line) {
-                chordsByLine[0] += shiftChords(old[first].line.text, newTexts[first], chordsOf(first))
+                chordsByLine[0] += shiftChords(old[first].line.text, newTexts[first], chordsOf(first), start.column, old[first].line.text.length - oldStop.column)
             } else {
                 for (i in first..oldStop.line) {
                     chordsOf(i).forEach { chord ->
