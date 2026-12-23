@@ -29,6 +29,9 @@ enum Route: Hashable {
     case createTabContent(songId: String, tabId: String?, editTabId: String?, importUri: URL?, editOwn: Bool = false)
     /// `AccountRoute`
     case account
+    /// `AccountRoute(returnWhenSignedIn = true)`: the account screen, opened to sign in for something on the screen under
+    /// it, which it goes back to afterwards
+    case signIn
     /// `AdvancedSettingsRoute`
     case advancedSettings
     /// `TuningPickerRoute(instrument)`
@@ -109,7 +112,7 @@ final class Router {
     static func isTabRoute(_ route: Route) -> Bool {
         switch route {
         case .tab, .playlistEntry: return true
-        case .playlist, .sharedPlaylist, .search, .artistSongs, .songVersion, .createTab, .createTabContent, .account,
+        case .playlist, .sharedPlaylist, .search, .artistSongs, .songVersion, .createTab, .createTabContent, .account, .signIn,
              .advancedSettings, .tuningPicker:
             return false
         }
@@ -144,7 +147,7 @@ final class Router {
     func push(_ route: Route) {
         if showingSettings {
             switch route {
-            case .account, .advancedSettings:
+            case .account, .signIn, .advancedSettings:
                 settingsPath.append(route)
                 return
             default:
@@ -204,7 +207,7 @@ final class Router {
         showingSettings = false
         switch current.last {
         case .search, .artistSongs, .songVersion: break
-        case nil, .tab, .playlistEntry, .playlist, .sharedPlaylist, .createTab, .createTabContent, .account,
+        case nil, .tab, .playlistEntry, .playlist, .sharedPlaylist, .createTab, .createTabContent, .account, .signIn,
              .advancedSettings, .tuningPicker:
             selectedTab = .search
             popToRoot()
@@ -217,7 +220,7 @@ final class Router {
     func open(_ url: URL) {
         guard let route = Router.route(for: url) else { return }
         switch route {
-        case .account: openAccount()
+        case .account, .signIn: openAccount()
         case .advancedSettings:
             settingsPath = [route]
             showingSettings = true
@@ -232,9 +235,23 @@ final class Router {
 
     /// Open the account screen in the settings, unless it's showing already
     func openAccount() {
-        if case .account = showingSettings ? settingsPath.last : current.last { return }
+        switch showingSettings ? settingsPath.last : current.last {
+        case .account, .signIn: return
+        default: break
+        }
         settingsPath = [.account]
         showingSettings = true
+    }
+
+    /// Whether the account screen is open to sign in for something under it (`Route.signIn`)
+    var isSigningIn: Bool { settingsPath.contains(.signIn) || paths.values.contains { $0.contains(.signIn) } }
+
+    /// Someone signed in: goes back to what they signed in for, and says so
+    func finishSignIn() {
+        guard isSigningIn else { return }
+        settingsPath.removeAll { $0 == .signIn }
+        for tab in paths.keys { paths[tab]?.removeAll { $0 == .signIn } }
+        signInNotice = .signedIn
     }
 
     /// How an email sign-in link went, shown over the window (`SignInLinks`)

@@ -170,7 +170,7 @@
       }
     },
     "account_email_sign_in_succeeded": {
-      "comment": "Short message shown after the emailed sign-in link signed the user in",
+      "comment": "Short message shown after the user signed in",
       "extractionState": "manual",
       "localizations": {
         "en": {

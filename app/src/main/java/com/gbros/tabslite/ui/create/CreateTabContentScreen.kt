@@ -158,7 +158,7 @@ internal suspend fun readImportedFile(contentResolver: ContentResolver, uri: Str
 }
 
 /** Registers the tab editor's destination */
-fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigateToTabByTabId: (String) -> Unit, onNavigateToAccount: () -> Unit) {
+fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigateToTabByTabId: (String) -> Unit, onNavigateToSignIn: () -> Unit) {
     composable<CreateTabContentRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<CreateTabContentRoute>()
         val context = LocalContext.current
@@ -181,7 +181,7 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
             actions = viewModel,
             navigateBack = onNavigateBack,
             navigateToTabByTabId = onNavigateToTabByTabId,
-            onSignIn = onNavigateToAccount,
+            onSignIn = onNavigateToSignIn,
         )
     }
 }

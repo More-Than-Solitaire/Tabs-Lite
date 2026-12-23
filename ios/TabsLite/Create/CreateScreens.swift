@@ -40,7 +40,7 @@ struct CreateTabContentScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             if !state.isSignedIn {
-                SignInToSubmitCard { router.push(.account) }.padding(.horizontal)
+                SignInToSubmitCard { router.push(.signIn) }.padding(.horizontal)
             }
             if state.hasPendingFix {
                 Label(L.s("message_pending_fix"), systemImage: "info.circle")
@@ -161,7 +161,7 @@ struct CreateTabContentScreen: View {
                 router.replaceTop(with: .tab(tabId: tabId))
             }, onSignIn: {
                 reviewing = false
-                router.push(.account)
+                router.push(.signIn)
             }, onFix: { problem in
                 fixAfterReview = problem
                 reviewing = false

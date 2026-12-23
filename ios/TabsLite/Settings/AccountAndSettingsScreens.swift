@@ -30,7 +30,7 @@ struct AdvancedSettingsScreen: View {
                 }
                 .disabled(!state.signedIn)
                 if !state.signedIn {
-                    Button(L.s("smart_scroll_sign_in")) { router.push(.account) }
+                    Button(L.s("smart_scroll_sign_in")) { router.push(.signIn) }
                 }
             }
 
@@ -125,6 +125,8 @@ struct AdvancedSettingsScreen: View {
 /// buying Pro with StoreKit instead of Google Play. An edition without Pro only has the account.
 struct AccountScreen: View {
     let viewModel: any AccountViewModeling
+    /// Called once someone signs in, when the screen was opened to sign in for something else
+    var onSignedIn: (() -> Void)?
     @Environment(\.openURL) private var openURL
     @State private var email = ""
     @State private var confirmingDelete = false
@@ -153,6 +155,8 @@ struct AccountScreen: View {
         .navigationTitle(L.s(state.proAvailable ? "ios_account_and_pro_title" : "ios_account_title"))
         .navigationBarTitleDisplayMode(.inline)
         .disabled(state.isBusy)
+        // not while it's still busy: leaving the screen would cancel the end of signing in
+        .onChange(of: state.isSignedIn && !state.isBusy) { _, isDone in if isDone { onSignedIn?() } }
         .overlay { if state.isBusy { ProgressView() } }
         .alert(L.s("error"), isPresented: Binding(get: { state.errorMessage != nil || state.purchaseFailed }, set: { if !$0 { viewModel.dismissError() } })) {
             Button(L.s("generic_action_dismiss"), role: .cancel) { viewModel.dismissError() }

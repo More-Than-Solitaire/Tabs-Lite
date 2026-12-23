@@ -1,16 +1,22 @@
 package com.gbros.tabslite.ui.account
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import com.gbros.tabslite.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 
 /** The account screen's layout */
 @RunWith(RobolectricTestRunner::class)
@@ -70,6 +76,30 @@ class AccountScreenTest {
         compose.onNodeWithText("$7.00", substring = true).assertExists()
         compose.onNodeWithText("Couldn't buy Pro through Google Play", substring = true).assertExists()
         compose.onNodeWithText("tabslite.com", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun signingInGoesBackOnceItsDone() {
+        var state by mutableStateOf(AccountUiState())
+        var returns = 0
+        compose.setContent { ReturnWhenSignedIn(state, onReturn = { returns++ }) }
+
+        compose.runOnIdle { assertEquals("signed out", 0, returns) }
+        state = AccountUiState(isSignedIn = true, isBusy = true)
+        compose.runOnIdle { assertEquals("still signing in", 0, returns) }
+        state = AccountUiState(isSignedIn = true, signedInHere = true)
+        compose.runOnIdle { assertEquals("Signed in", ShadowToast.getTextOfLatestToast()) }
+        state = AccountUiState(isSignedIn = true, signedInHere = true, isPlus = true)
+        compose.runOnIdle { assertEquals("signed in", 1, returns) }
+    }
+
+    @Test
+    fun anEmailedLinkGoesBackWithoutASecondMessage() {
+        var returns = 0
+        compose.setContent { ReturnWhenSignedIn(AccountUiState(isSignedIn = true), onReturn = { returns++ }) }
+
+        compose.runOnIdle { assertEquals(1, returns) }
+        assertNull(ShadowToast.getLatestToast())
     }
 
     /** Shows the screen with [state] */

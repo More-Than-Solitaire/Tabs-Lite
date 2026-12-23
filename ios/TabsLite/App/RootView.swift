@@ -209,6 +209,7 @@ private extension View {
 struct RouteDestination: View {
     let route: Route
     let factory: any ViewModelFactory
+    @Environment(Router.self) private var router
 
     var body: some View {
         switch route {
@@ -238,6 +239,8 @@ struct RouteDestination: View {
             WithViewModel(make: { factory.createTab(songId: songId, tabId: tabId, editTabId: editTabId, editOwn: editOwn, importFile: importUri, songQuery: nil) }) { CreateTabContentScreen(viewModel: $0) }
         case .account:
             WithViewModel(make: { factory.account() }) { AccountScreen(viewModel: $0) }
+        case .signIn:
+            WithViewModel(make: { factory.account() }) { AccountScreen(viewModel: $0, onSignedIn: { router.finishSignIn() }) }
         case .advancedSettings:
             WithViewModel(make: { factory.advancedSettings() }) { AdvancedSettingsScreen(viewModel: $0) }
         case .tuningPicker(let instrument):

@@ -106,6 +106,37 @@ final class SignInLinkTests: XCTestCase {
         XCTAssertFalse(onATab.showingSettings)
     }
 
+    func testSigningInGoesBackToWhatItWasFor() {
+        let router = Router()
+        router.push(.tab(tabId: "a"))
+        router.push(.signIn)
+        XCTAssertTrue(router.isSigningIn)
+        router.openAccount()
+        XCTAssertFalse(router.showingSettings, "the account screen is already open")
+
+        router.finishSignIn()
+        XCTAssertEqual(router.paths[.favorites], [.tab(tabId: "a")])
+        XCTAssertEqual(router.signInNotice?.isError, false)
+    }
+
+    func testSigningInFromTheSettingsGoesBackToThem() {
+        let router = Router()
+        router.showingSettings = true
+        router.push(.advancedSettings)
+        router.push(.signIn)
+        router.finishSignIn()
+        XCTAssertTrue(router.showingSettings)
+        XCTAssertEqual(router.settingsPath, [.advancedSettings])
+    }
+
+    func testTheAccountScreenStaysOpenAfterSigningIn() {
+        let router = Router()
+        router.openAccount()
+        router.finishSignIn()
+        XCTAssertEqual(router.settingsPath, [.account])
+        XCTAssertNil(router.signInNotice)
+    }
+
     func testAFailureIsAnError() {
         let notice = SignInNotice(failure: "the link expired")
         XCTAssertTrue(notice.isError)

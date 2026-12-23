@@ -682,7 +682,7 @@
     <string name="account_email_label" translation_description="Label of the email address field on the sign-in screen">Email</string>
     <string name="account_action_send_email_link" translation_description="Button that emails a passwordless sign-in link to the address the user entered">Email me a sign-in link</string>
     <string name="account_email_link_sent" translation_description="Shown after a sign-in link was emailed. %1$s is the email address">We sent a sign-in link to %1$s. Open it on this device to finish signing in.</string>
-    <string name="account_email_sign_in_succeeded" translation_description="Short message shown after the emailed sign-in link signed the user in">Signed in</string>
+    <string name="account_email_sign_in_succeeded" translation_description="Short message shown after the user signed in">Signed in</string>
     <string name="account_email_sign_in_failed" translation_description="Short message shown when the emailed sign-in link couldn't sign the user in. %1$s is the error details">Couldn\'t sign in: %1$s</string>
     <string name="account_email_link_confirm_prompt" translation_description="Shown when a sign-in link was opened on a different device than the one it was requested on, asking for the email address to finish signing in">This sign-in link was requested on another device. Enter the email address it was sent to, to finish signing in here.</string>
     <string name="account_action_finish_sign_in" translation_description="Button that finishes signing in with an emailed link after the user enters their email address">Finish signing in</string>

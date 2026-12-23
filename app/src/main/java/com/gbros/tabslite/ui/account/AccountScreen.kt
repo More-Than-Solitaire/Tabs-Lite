@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.account
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -69,6 +70,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
@@ -94,21 +96,33 @@ import kotlinx.serialization.Serializable
 
 /** The Tabs Lite Pro account screen */
 @Serializable
-data object AccountRoute
+data class AccountRoute(
+    /** Whether it was opened only to sign in, so it goes back to where the user was once they have */
+    val returnWhenSignedIn: Boolean = false,
+)
 
 /** Opens the account screen */
 fun NavController.navigateToAccount() {
-    navigate(AccountRoute)
+    navigate(AccountRoute())
+}
+
+/** Opens the account screen to sign in for something on this screen, which it comes back to afterwards */
+fun NavController.navigateToSignIn() {
+    navigate(AccountRoute(returnWhenSignedIn = true))
 }
 
 /** Registers the account screen */
 fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onNavigateToSponsor: () -> Unit) {
-    composable<AccountRoute> {
+    composable<AccountRoute> { backStackEntry ->
         val context = LocalContext.current
         val app = context.appContainer
         val account = app.account
         val viewModel = viewModel { AccountViewModel(account, app.sponsorships) }
         val state by viewModel.state.collectAsStateWithLifecycle()
+        // a TV stays on the account, as it always has
+        if (backStackEntry.toRoute<AccountRoute>().returnWhenSignedIn && !LocalIsTv.current) {
+            ReturnWhenSignedIn(state, onReturn = onNavigateBack)
+        }
         AccountScreen(
             state = state,
             // typing on a TV is slow, so it shows a code to approve on a phone instead
@@ -132,6 +146,19 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onNavigateToSponso
             // typing a name on a TV is slow, and what's bought on a phone counts there too
             onSponsor = if (LocalIsTv.current) null else onNavigateToSponsor,
         )
+    }
+}
+
+/** Calls [onReturn] once someone is signed in, with a message saying so unless the emailed link they used shows its own */
+@Composable
+internal fun ReturnWhenSignedIn(state: AccountUiState, onReturn: () -> Unit) {
+    val context = LocalContext.current
+    // not while it's still busy: leaving the screen would cancel the end of signing in
+    val isDone = state.isSignedIn && !state.isBusy
+    LaunchedEffect(isDone) {
+        if (!isDone) return@LaunchedEffect
+        if (state.signedInHere) Toast.makeText(context.applicationContext, R.string.account_email_sign_in_succeeded, Toast.LENGTH_SHORT).show()
+        onReturn()
     }
 }
 

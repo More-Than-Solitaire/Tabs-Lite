@@ -280,7 +280,7 @@ struct TabScreen: View {
                     viewModel: viewModel,
                     onArtist: { router.push(.artistSongs(artistId: tab.artistId)) },
                     onVersion: { router.swapToTab(tabId: $0.tabId) },
-                    onSignIn: { router.push(.account) },
+                    onSignIn: { router.push(.signIn) },
                     onEditNote: { showingNote = true }
                 )
                 if state.sharesPrivateTab && tab.isSharedWithOthers {

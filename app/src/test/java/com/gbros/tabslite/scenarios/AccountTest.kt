@@ -48,8 +48,20 @@ class AccountTest {
         val state = screen.state.shown()
         assertTrue(state.isSignedIn)
         assertEquals("player@example.com", state.signedInEmail)
+        assertTrue(state.signedInHere)
         assertFalse(state.isPlus)
         assertNull(state.error)
+    }
+
+    @Test
+    fun signingInAnotherWayIsntSignedInHere() = app.scenario {
+        val screen = newAccountScreen()
+
+        signIn("player")
+
+        val state = screen.state.shown()
+        assertTrue(state.isSignedIn)
+        assertFalse(state.signedInHere)
     }
 
     @Test
