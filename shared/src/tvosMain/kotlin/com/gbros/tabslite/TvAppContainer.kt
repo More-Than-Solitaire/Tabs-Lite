@@ -64,6 +64,7 @@ private class TvAppContainer(
     feedback: FeedbackSender,
 ) : AppContainer(
     edition = edition,
+    platform = AppPlatform.APPLE_TV,
     database = AppDatabase.create(NSCachesDirectory),
     backend = backend,
     auth = auth,

@@ -43,6 +43,7 @@ class AndroidAppContainer private constructor(
     database: AppDatabase,
 ) : AppContainer(
     edition = EditionServices.edition,
+    platform = EditionServices.platform(context),
     database = database,
     backend = EditionServices.backend,
     auth = EditionServices.auth(context),

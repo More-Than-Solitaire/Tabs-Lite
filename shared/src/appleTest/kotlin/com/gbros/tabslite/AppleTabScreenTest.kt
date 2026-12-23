@@ -37,6 +37,7 @@ class AppleTabScreenTest {
     /** The app, without accounts, as on Apple TV */
     private val app = AppContainer(
         edition = Edition.FOSS,
+        platform = AppPlatform.APPLE_TV,
         database = Room.inMemoryDatabaseBuilder<AppDatabase>()
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
