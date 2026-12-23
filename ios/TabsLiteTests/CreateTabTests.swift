@@ -127,3 +127,23 @@ final class FakeCreateTabTests: XCTestCase {
         XCTAssertEqual(store.tabs.count, tabCount)
     }
 }
+
+/// Touching the chords of the visual tab editor
+@MainActor
+final class ChordTextTouchTests: XCTestCase {
+    /// A tap moves the cursor to the letter under the chord, and the chord's menu is left for holding it
+    func testTappingAChordMovesTheCursorToItsLetter() throws {
+        let content = EditorContent.fromMarkup("[Verse]\nfirst {ch:Am}line")
+        let section = content.sections[0]
+        let view = ChordTextUIView()
+        view.setStyledText(content.textOf(section))
+        view.setMarks(ChordMark.marks(content, section)) { _ in UIMenu(children: []) }
+
+        let button = try XCTUnwrap(view.subviews.compactMap { $0 as? UIButton }.first)
+        XCTAssertFalse(button.showsMenuAsPrimaryAction)
+        XCTAssertNotNil(button.menu)
+        button.sendActions(for: .touchUpInside)
+
+        XCTAssertEqual(view.selectedRange, NSRange(location: 14, length: 0))
+    }
+}

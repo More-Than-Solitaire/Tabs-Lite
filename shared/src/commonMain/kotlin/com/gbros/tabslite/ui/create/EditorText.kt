@@ -45,10 +45,7 @@ interface IDocumentEditorActions {
     fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?)
     /** The text last selected was copied or cut (called just before or after); pasting it brings its chords back */
     fun textCopied()
-    /** Puts chord [name] above [column] of [line] */
-    fun addChord(line: Int, column: Int, name: String)
-
-    /** Puts it above the character after the cursor */
+    /** Puts chord [name] above the character after the cursor */
     fun addChordAtCursor(name: String)
     /** Renames chord [chordIndex] of [line] to [name] */
     fun renameChord(line: Int, chordIndex: Int, name: String)

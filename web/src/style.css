@@ -2693,7 +2693,11 @@ fieldset.card legend {
   font-weight: 700;
   line-height: 1.2;
   cursor: grab;
-  touch-action: none;
+  /* a touch scrolls the page until the chord is held */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .doc-chord button:hover,

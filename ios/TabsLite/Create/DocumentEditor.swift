@@ -18,7 +18,7 @@ struct DocumentEditorView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(L.s("message_visual_editor_hint"))
+                    Text(L.s("message_visual_editor_hint_hold"))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.bottom, 8)
@@ -53,7 +53,6 @@ struct DocumentEditorView: View {
                 usedChords: content.usedChords
             ) { name in
                 switch request {
-                case .add(let position): actions.addChord(line: position.line, column: position.column, name: name)
                 case .addAtCursor: actions.addChordAtCursor(name: name)
                 case .rename(let line, let chordIndex, _): actions.renameChord(line: line, chordIndex: chordIndex, name: name)
                 }
@@ -89,12 +88,6 @@ struct DocumentEditorView: View {
                 focus: focus,
                 onChange: onChange,
                 onCopy: { actions.textCopied() },
-                tapAddsChord: { offset in content.tapAddsChord(EditorContent.positionIn(text, firstLine: section.start, offset: offset).line) },
-                onAddChord: { offset, extraColumns in
-                    var position = EditorContent.positionIn(text, firstLine: section.start, offset: offset)
-                    position.column += extraColumns
-                    chordPicker = .add(position)
-                },
                 onChangeChord: { mark in chordPicker = .rename(line: mark.line, chordIndex: mark.chordIndex, current: mark.name) },
                 onMoveChord: { mark, delta in actions.moveChord(line: mark.line, chordIndex: mark.chordIndex, delta: delta) },
                 onDeleteChord: { mark in actions.removeChord(line: mark.line, chordIndex: mark.chordIndex) },
@@ -119,13 +112,11 @@ struct DocumentEditorView: View {
 
 /// Why the chord picker is open
 private enum ChordPickerRequest: Identifiable {
-    case add(DocPosition)
     case addAtCursor
     case rename(line: Int, chordIndex: Int, current: String)
 
     var id: String {
         switch self {
-        case .add(let p): "add-\(p.line)-\(p.column)"
         case .addAtCursor: "cursor"
         case .rename(let line, let index, _): "rename-\(line)-\(index)"
         }
@@ -194,8 +185,8 @@ struct ChordMark: Hashable {
     }
 }
 
-/// A section of text with its chords drawn in the room above each line. Tapping in that room above a letter adds a
-/// chord there (see `EditorContent.tapAddsChord`); tapping a chord opens its menu.
+/// A section of text with its chords drawn in the room above each line. A tap only ever moves the cursor, on a chord
+/// to the letter it's above; holding a chord opens its menu.
 struct ChordTextEditor: UIViewRepresentable {
     let text: String
     let selection: Range<Int>?
@@ -207,9 +198,6 @@ struct ChordTextEditor: UIViewRepresentable {
     let onChange: (String, Range<Int>, Range<Int>?) -> Void
     /// The selected text is about to be copied or cut
     let onCopy: () -> Void
-    /// Whether a tap above the character at `offset` adds a chord rather than moving the cursor
-    let tapAddsChord: (_ offset: Int) -> Bool
-    let onAddChord: (_ offset: Int, _ extraColumns: Int) -> Void
     let onChangeChord: (ChordMark) -> Void
     let onMoveChord: (ChordMark, Int) -> Void
     let onDeleteChord: (ChordMark) -> Void
@@ -218,7 +206,7 @@ struct ChordTextEditor: UIViewRepresentable {
     func makeUIView(context: Context) -> ChordTextUIView {
         let view = ChordTextUIView()
         view.delegate = context.coordinator
-        view.accessibilityHint = L.s("message_visual_editor_hint")
+        view.accessibilityHint = L.s("message_visual_editor_hint_hold")
         context.coordinator.restyle = { ($0 as? ChordTextUIView)?.restyle() }
         return view
     }
@@ -228,8 +216,6 @@ struct ChordTextEditor: UIViewRepresentable {
         coordinator.onChange = onChange
         coordinator.onFocus = onFocused
         view.onCopy = onCopy
-        view.tapAddsChord = tapAddsChord
-        view.onAddChord = onAddChord
         view.placeholder = showPlaceholder ? L.s("hint_visual_editor_line") : nil
         coordinator.sync(view, text: text, selection: selection, revision: revision) { view.setStyledText($0) }
         view.setMarks(marks) { [weak view] mark in
@@ -259,9 +245,6 @@ struct ChordTextEditor: UIViewRepresentable {
 
 /// The text view behind `ChordTextEditor`, on TextKit 1 so chords can be placed from the glyph layout
 final class ChordTextUIView: UITextView, ContentTextInput {
-    /// Whether a tap above the character at an offset adds a chord rather than moving the cursor
-    var tapAddsChord: (Int) -> Bool = { _ in true }
-    var onAddChord: ((Int, Int) -> Void)?
     /// The selected text is about to be copied or cut: the pasteboard only gets the text, without its chords
     var onCopy: (() -> Void)?
     var placeholder: String? {
@@ -271,7 +254,6 @@ final class ChordTextUIView: UITextView, ContentTextInput {
         }
     }
     private let placeholderLabel = UILabel()
-    private let tapDelegate = ChordTapDelegate()
     private var marks: [ChordMark] = []
     private var buttons: [UIButton] = []
     private(set) var monoFont = EditorFont.mono()
@@ -300,10 +282,6 @@ final class ChordTextUIView: UITextView, ContentTextInput {
         placeholderLabel.isUserInteractionEnabled = false
         placeholderLabel.isAccessibilityElement = false
         addSubview(placeholderLabel)
-        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
-        tapDelegate.owner = self
-        tap.delegate = tapDelegate
-        addGestureRecognizer(tap)
     }
 
     @available(*, unavailable)
@@ -362,7 +340,8 @@ final class ChordTextUIView: UITextView, ContentTextInput {
             var configuration = UIButton.Configuration.plain()
             configuration.contentInsets = NSDirectionalEdgeInsets(top: 1, leading: 3, bottom: 1, trailing: 3)
             let button = UIButton(configuration: configuration)
-            button.showsMenuAsPrimaryAction = true
+            // a tap moves the cursor, so the menu opens when the chord is held
+            button.addTarget(self, action: #selector(chordTapped(_:)), for: .touchUpInside)
             addSubview(button)
             buttons.append(button)
         }
@@ -436,69 +415,20 @@ final class ChordTextUIView: UITextView, ContentTextInput {
         return Place(lineTop: line.minY, baseline: line.minY + layoutManager.location(forGlyphAt: glyph).y, x: glyphRect.maxX + extra)
     }
 
-    /// Where a tap would put a chord: the offset of the character under it, and how many characters past the end of
-    /// its line it is. Nil if the tap isn't in the room above a line of text.
-    fileprivate func chordTarget(at point: CGPoint) -> (Int, Int)? {
-        let p = CGPoint(x: point.x - textContainerInset.left, y: point.y - textContainerInset.top)
-        let length = textStorage.length
-        let fontSize = monoFont.pointSize
-        layoutManager.ensureLayout(for: textContainer)
-        let extraLine = layoutManager.extraLineFragmentRect
-        if length == 0 || (!extraLine.isEmpty && p.y >= extraLine.minY) {
-            let line = extraLine.isEmpty ? CGRect(x: 0, y: 0, width: bounds.width, height: lineHeight) : extraLine
-            guard p.y >= line.minY, p.y <= line.maxY + monoFont.descender - fontSize * 0.9 else { return nil }
-            return (length, max(Int((p.x - line.minX) / charWidth), 0))
+    /// Put the cursor before the letter the tapped chord is above
+    @objc private func chordTapped(_ button: UIButton) {
+        guard let index = buttons.firstIndex(of: button), marks.indices.contains(index) else { return }
+        becomeFirstResponder()
+        selectedRange = NSRange(location: min(marks[index].anchor, textStorage.length), length: 0)
+    }
+
+    /// The text's own taps and long presses would take a touch on a chord from its button and menu
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        if gestureRecognizer.view === self, !(gestureRecognizer is UIPanGestureRecognizer),
+           buttons.contains(where: { $0.frame.contains(gestureRecognizer.location(in: self)) }) {
+            return false
         }
-        var fraction: CGFloat = 0
-        let glyph = layoutManager.glyphIndex(for: p, in: textContainer, fractionOfDistanceThroughGlyph: &fraction)
-        var lineGlyphs = NSRange()
-        let line = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: &lineGlyphs)
-        let baseline = line.minY + layoutManager.location(forGlyphAt: glyph).y
-        guard p.y >= line.minY, p.y <= baseline - fontSize * 0.9 else { return nil }
-
-        let characters = layoutManager.characterRange(forGlyphRange: lineGlyphs, actualGlyphRange: nil)
-        let string = textStorage.string as NSString
-        var lineEnd = characters.location + characters.length
-        if lineEnd > characters.location && string.character(at: lineEnd - 1) == 10 { lineEnd -= 1 }
-        let textRight: CGFloat
-        if lineEnd > characters.location {
-            let glyphs = layoutManager.glyphRange(forCharacterRange: NSRange(location: characters.location, length: lineEnd - characters.location), actualCharacterRange: nil)
-            textRight = layoutManager.boundingRect(forGlyphRange: glyphs, in: textContainer).maxX
-        } else {
-            textRight = line.minX
-        }
-        if p.x > textRight {
-            // past the end of the text: keep the column the tap was in
-            let extra = Int((p.x - textRight) / charWidth)
-            let endsLogicalLine = lineEnd >= string.length || string.character(at: lineEnd) == 10
-            return (lineEnd, endsLogicalLine ? extra : 0)
-        }
-        return (layoutManager.characterIndexForGlyph(at: glyph), 0)
-    }
-
-    @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
-        guard let target = chordTarget(at: recognizer.location(in: self)) else { return }
-        onAddChord?(target.0, target.1)
-    }
-
-    /// Whether a tap at `point` adds a chord: it's above the letters, and not on a chord, which opens its menu instead
-    fileprivate func isChordRoom(_ point: CGPoint) -> Bool {
-        if buttons.contains(where: { $0.frame.insetBy(dx: -8, dy: -8).contains(point) }) { return false }
-        return chordTarget(at: point).map { tapAddsChord($0.0) } ?? false
-    }
-}
-
-/// Lets a tap above the letters add a chord, and makes the text view's own taps (which move the cursor) wait for it
-private final class ChordTapDelegate: NSObject, UIGestureRecognizerDelegate {
-    weak var owner: ChordTextUIView?
-
-    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard let owner else { return false }
-        return owner.isChordRoom(gestureRecognizer.location(in: owner))
-    }
-
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-        other is UITapGestureRecognizer && other.view === owner
+        return super.gestureRecognizerShouldBegin(gestureRecognizer)
     }
 }
 

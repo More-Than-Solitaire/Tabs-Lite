@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   addChordAt,
-  clickAddsChord,
   contentChords,
   contentFromMarkup,
   contentToMarkup,
@@ -54,12 +53,6 @@ const kinds = (c: EditorContent) => c.sections.map((s) => s.kind);
 const texts = (c: EditorContent) => c.lines.map(({ line }) => line.text);
 
 describe('editorContent', () => {
-  it('adds chords with clicks above words and chords only', () => {
-    const c = content('[Verse 2]', '', '  ', 'lyrics', '{ch:Am}', '[Riff] {ch:G}');
-    expect(c.lines.map((_, line) => clickAddsChord(c, line))).toEqual([false, false, false, true, true, true]);
-    expect(clickAddsChord(c, c.lines.length)).toBe(false);
-  });
-
   describe('converting', () => {
     it('gives the same markup converting to the editor and back', () => {
       for (const markup of [sample, '', 'no chords at all', '[tab]unclosed {ch:C chord[/tab]', '[tab]a[/tab]\n\n[tab]b[/tab]']) {

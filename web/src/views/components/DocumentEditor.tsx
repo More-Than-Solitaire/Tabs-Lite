@@ -15,8 +15,6 @@ import {
   type FretPadKey,
 } from '../../model/documentEditor';
 import {
-  addChordAt,
-  clickAddsChord,
   contentChords,
   moveChordBy,
   moveChordTo,
@@ -40,6 +38,15 @@ const SECTIONS = ['Intro', 'Verse', 'Pre-Chorus', 'Chorus', 'Bridge', 'Solo', 'O
 /** How tall each line of text is, as a multiple of the font size (`--doc-line` in style.css): the room above the letters holds the chords */
 const LINE_HEIGHT_EM = 2.8;
 
+/** How long a chord has to be touched before it's held, to drag it or open its menu, in milliseconds */
+const HOLD_MS = 500;
+
+/** How far a finger may wander while touching a chord before it's scrolling rather than holding it, in pixels */
+const HOLD_SLOP_PX = 10;
+
+/** How long the phone vibrates once a chord is held, in milliseconds */
+const HOLD_VIBRATION_MS = 20;
+
 /** Where a line's letters start below the top of the line, in ems: below the room for the chord */
 const LETTERS_TOP_EM = (LINE_HEIGHT_EM - 1.2) / 2;
 
@@ -49,7 +56,6 @@ const DRAG_SLOP_PX = 4;
 type Update = (update: (state: DocumentEditorState) => DocumentEditorState) => void;
 
 type ChordRequest =
-  | { kind: 'add'; position: DocPosition }
   | { kind: 'addAtCursor' }
   | { kind: 'menu'; line: number; index: number }
   | { kind: 'rename'; line: number; index: number; current: string };
@@ -100,8 +106,8 @@ export function DocumentEditor({
   return (
     <div class="document-editor">
       <p class="hint">
-        {click} above a word to add a chord. Drag a chord to move it, or {click.toLowerCase()} it to change or delete it. {click} tablature to
-        write frets with your keyboard or the fret pad.
+        To add a chord, place the cursor and use the bar below. {isTouchScreen() ? 'Hold a chord to move, change, or delete it.' : 'Drag a chord to move it, or click it to change or delete it.'}{' '}
+        {click} tablature to write frets with your keyboard or the fret pad.
       </p>
       <div class="doc-sections">
         {content.sections.map((section, index) => {
@@ -154,16 +160,13 @@ export function DocumentEditor({
         {footerEnd}
       </div>
 
-      {(chordRequest?.kind === 'add' || chordRequest?.kind === 'addAtCursor') && (
+      {chordRequest?.kind === 'addAtCursor' && (
         <ChordPicker
           title="Add chord"
           initial=""
           used={used}
           onConfirm={(name) => {
-            const request = chordRequest;
-            onChange((s) =>
-              request.kind === 'add' ? { ...s, content: addChordAt(s.content, request.position.line, request.position.column, name) } : addChordAtCursor(s, name),
-            );
+            onChange((s) => addChordAtCursor(s, name));
             setChordRequest(null);
           }}
           onClose={() => setChordRequest(null)}
@@ -222,7 +225,6 @@ interface Metrics {
   top: number;
   charWidth: number;
   lineHeight: number;
-  fontSize: number;
 }
 
 function measure(textarea: HTMLTextAreaElement, probe: HTMLElement | null): Metrics {
@@ -236,7 +238,6 @@ function measure(textarea: HTMLTextAreaElement, probe: HTMLElement | null): Metr
     top: rect.top + textarea.clientTop + parseFloat(style.paddingTop),
     charWidth: charWidth || fontSize * 0.6,
     lineHeight,
-    fontSize,
   };
 }
 
@@ -244,9 +245,9 @@ function measure(textarea: HTMLTextAreaElement, probe: HTMLElement | null): Metr
 const PROBE = '0000000000';
 
 /**
- * A section of text in a textarea, with its chords drawn in the room above each line. Clicking in that
- * room above a letter adds a chord there (see `clickAddsChord`); clicking a chord opens its menu, and
- * dragging it moves it above another letter of the section.
+ * A section of text in a textarea, with its chords drawn in the room above each line. Touching the text
+ * or a chord only moves the cursor; holding a chord opens its menu, or drags it above another letter of
+ * the section. A mouse drags chords, and opens their menu with a click, without holding them.
  */
 function ChordTextSection({
   content,
@@ -273,14 +274,15 @@ function ChordTextSection({
   const marks = chordMarks(content, section);
   const widest = Math.max(0, ...texts.map((t) => t.length), ...marks.map((m) => m.column + m.name.length));
 
-  /** The row and column of the section under a pointer, and whether a click there adds a chord rather than moving the cursor */
+  /** The chord being pressed: whether it's held (or under a mouse, which needn't hold it), and whether it was dragged */
+  const press = useRef<{ touch: boolean; held: boolean; moved: boolean } | null>(null);
+
+  /** The row and column of the section under a pointer */
   const placeAt = (clientX: number, clientY: number, metrics: Metrics) => {
     const y = clientY - metrics.top;
     const row = Math.floor(y / metrics.lineHeight);
     const column = Math.max(0, Math.floor((clientX - metrics.left) / metrics.charWidth));
-    const aboveLetters = y - row * metrics.lineHeight < LETTERS_TOP_EM * metrics.fontSize;
-    const addsChord = aboveLetters && row >= 0 && row < texts.length && clickAddsChord(content, section.start + row);
-    return { row, column, addsChord };
+    return { row, column };
   };
 
   const report = (el: HTMLTextAreaElement) => onChange((s) => sectionTextChanged(s, sectionIndex, el.value, el.selectionStart, el.selectionEnd));
@@ -301,6 +303,23 @@ function ChordTextSection({
       return same && !s.fretPadOpen ? s : sectionTextChanged(s, sectionIndex, el.value, el.selectionStart, el.selectionEnd);
     });
 
+  const openMenu = (mark: ChordMark) => onChordRequest({ kind: 'menu', line: mark.line, index: mark.index });
+
+  /** A click on a chord: a tap puts the cursor at the letter it's above, and a mouse or a held touch was dealt with when it was let go */
+  const chordClicked = (mark: ChordMark) => {
+    const pressed = press.current;
+    press.current = null;
+    // a screen reader's click comes without a press
+    if (!pressed) return openMenu(mark);
+    const field = textarea.current;
+    const line = content.lines[mark.line].line;
+    if (!pressed.touch || pressed.held || !field || line.kind !== 'chord') return;
+    const cursor = offsetIn(content, section, { line: mark.line, column: line.chords[mark.index].offset });
+    field.focus();
+    field.setSelectionRange(cursor, cursor);
+    reportCursor(field);
+  };
+
   const startDrag = (e: PointerEvent, markIndex: number) => {
     if (e.button !== 0 || !textarea.current) return;
     const button = e.currentTarget as HTMLElement;
@@ -312,14 +331,27 @@ function ChordTextSection({
     const grabX = e.clientX - rect.left - metrics.charWidth / 2;
     const startX = e.clientX;
     const startY = e.clientY;
-    let moved = false;
+    const touch = e.pointerType !== 'mouse';
+    const pressed = { touch, held: !touch, moved: false };
+    press.current = pressed;
     let target: DocPosition | null = null;
+    const hold = touch
+      ? window.setTimeout(() => {
+          pressed.held = true;
+          navigator.vibrate?.(HOLD_VIBRATION_MS);
+          setDrag({ mark: markIndex, dx: 0, dy: 0, target: null });
+        }, HOLD_MS)
+      : undefined;
 
     const move = (ev: PointerEvent) => {
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
-      if (!moved && Math.hypot(dx, dy) < DRAG_SLOP_PX) return;
-      moved = true;
+      if (!pressed.held) {
+        if (Math.hypot(dx, dy) > HOLD_SLOP_PX) window.clearTimeout(hold);
+        return;
+      }
+      if (!pressed.moved && Math.hypot(dx, dy) < (touch ? HOLD_SLOP_PX : DRAG_SLOP_PX)) return;
+      pressed.moved = true;
       // the chord sits above the letters, so it's dropped above the line under its bottom edge
       const place = placeAt(ev.clientX - grabX, ev.clientY + metrics.lineHeight * 0.4, metrics);
       const row = Math.min(Math.max(place.row, 0), texts.length - 1);
@@ -327,12 +359,13 @@ function ChordTextSection({
       setDrag({ mark: markIndex, dx, dy, target });
     };
     const end = (ev: PointerEvent) => {
+      window.clearTimeout(hold);
       button.removeEventListener('pointermove', move);
       button.removeEventListener('pointerup', end);
       button.removeEventListener('pointercancel', end);
       setDrag(null);
       if (ev.type === 'pointercancel') return;
-      if (!moved) onChordRequest({ kind: 'menu', line: mark.line, index: mark.index });
+      if (pressed.held && !pressed.moved) openMenu(mark);
       else if (target) {
         const to = target;
         onChange((s) => ({ ...s, content: moveChordTo(s.content, mark.line, mark.index, to) }));
@@ -346,7 +379,14 @@ function ChordTextSection({
   const dropTarget = drag?.target;
   return (
     <div class="doc-section">
-      <div class="doc-text" style={{ width: `calc(${widest + 2}ch + 0.5rem)` }}>
+      <div
+        class="doc-text"
+        style={{ width: `calc(${widest + 2}ch + 0.5rem)` }}
+        // a held chord is dragged, rather than scrolling the page
+        onTouchMove={(e) => {
+          if (drag && e.cancelable) e.preventDefault();
+        }}
+      >
         <span ref={probe} class="ch-probe" aria-hidden="true">
           {PROBE}
         </span>
@@ -369,17 +409,6 @@ function ChordTextSection({
           onFocus={(e) => reportCursor(e.currentTarget)}
           onCopy={(e) => reportCopy(e.currentTarget)}
           onCut={(e) => reportCopy(e.currentTarget)}
-          onMouseDown={(e) => {
-            if (e.button !== 0) return;
-            const place = placeAt(e.clientX, e.clientY, measure(e.currentTarget, probe.current));
-            if (!place.addsChord) return;
-            e.preventDefault();
-            onChordRequest({ kind: 'add', position: { line: section.start + place.row, column: place.column } });
-          }}
-          onMouseMove={(e) => {
-            const place = placeAt(e.clientX, e.clientY, measure(e.currentTarget, probe.current));
-            e.currentTarget.style.cursor = place.addsChord ? 'copy' : '';
-          }}
         />
         {dropTarget && <span class="doc-drop" style={{ left: `${dropTarget.column}ch`, top: `${(dropTarget.line - section.start) * LINE_HEIGHT_EM}em` }} />}
         {marks.map((mark, i) => (
@@ -392,12 +421,21 @@ function ChordTextSection({
               transform: drag?.mark === i ? `translate(${drag.dx}px, calc(${drag.dy}px - 100%))` : undefined,
             }}
           >
-            <button type="button" class="chord" aria-label={`Chord ${mark.name}`} onPointerDown={(e) => startDrag(e, i)} onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onChordRequest({ kind: 'menu', line: mark.line, index: mark.index });
-              }
-            }}>
+            <button
+              type="button"
+              class="chord"
+              aria-label={`Chord ${mark.name}`}
+              onPointerDown={(e) => startDrag(e, i)}
+              onClick={() => chordClicked(mark)}
+              // holding a chord would open the browser's own menu
+              onContextMenu={(e) => e.preventDefault()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  openMenu(mark);
+                }
+              }}
+            >
               {mark.name}
             </button>
           </span>

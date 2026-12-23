@@ -51,9 +51,6 @@ data class EditorContent(val lines: List<DocLine>) {
     val usedChords: List<String>
         get() = lines.flatMap { (it.line as? ChordLine)?.chords.orEmpty().map { chord -> chord.name } }.distinct()
 
-    /** Whether a tap above [line]'s letters adds a chord; above a heading or an empty line it's meant to place the cursor */
-    fun tapAddsChord(line: Int): Boolean = (lines.getOrNull(line)?.line as? ChordLine)?.let { !it.isBlank && !it.isSectionHeader } ?: false
-
     /** The text of a section, its lines joined with line breaks */
     fun textOf(section: EditorSection): String = lines.subList(section.start, section.end).joinToString("\n") { it.line.text }
 
