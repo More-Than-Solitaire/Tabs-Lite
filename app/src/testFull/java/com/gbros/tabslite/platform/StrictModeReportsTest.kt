@@ -80,4 +80,21 @@ class StrictModeReportsTest {
 
         assertEquals(emptyList<Pair<String, String>>(), reported)
     }
+
+    @Test
+    fun phoneMakersFrameworksAreIgnoredButNotTheAppCodeTheyCall() {
+        val reports = reports()
+
+        for (caller in listOf(
+            "com.mediatek.boostfwk.utils.Util.isGameApp",
+            "miui.util.font.FontSettings.checkUsingThemeFont",
+            "com.vivo.services.freezer.FreezeRecord.checkUidForPid",
+        )) {
+            assertFalse(reports.onViolation(StrictModeReports.THREAD, DiskReadViolation().at(caller, "com.gbros.tabslite.HomeActivity.onCreate")))
+        }
+        assertEquals(emptyList<Pair<String, String>>(), reported)
+
+        assertTrue(reports.onViolation(StrictModeReports.THREAD, DiskReadViolation().at("com.gbros.tabslite.data.Foo.load", "miui.contentcatcher.InterceptorProxy.create")))
+        assertEquals(listOf("com.gbros.tabslite.data.Foo.load"), reported.map { it.second })
+    }
 }

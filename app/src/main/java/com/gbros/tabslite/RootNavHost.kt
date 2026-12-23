@@ -14,7 +14,12 @@ import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.isSiteHomeLink
 import com.gbros.tabslite.ui.cast.CastBar
 import com.gbros.tabslite.ui.cast.CastBarViewModel
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Column
+import com.gbros.tabslite.ui.common.SCREEN_FADE_MS
+import com.gbros.tabslite.ui.common.ignoreTouchesBetweenScreens
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -176,10 +181,12 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     NavHost(
         navController = navController,
         startDestination = HomeRoute,
+        enterTransition = { fadeIn(tween(SCREEN_FADE_MS)) },
+        exitTransition = { fadeOut(tween(SCREEN_FADE_MS)) },
         // the bar is above the system's navigation bar then, so the screens needn't be
         modifier = Modifier.weight(1f).then(
             if (showCastBar) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier
-        ),
+        ).ignoreTouchesBetweenScreens(navController),
     ) {
         homeScreen(
             onNavigateToSearch = navController::navigateToSearch,

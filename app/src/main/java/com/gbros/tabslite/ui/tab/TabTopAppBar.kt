@@ -91,8 +91,6 @@ fun TabTopAppBar(isFavorite: Boolean,
                  /** Whether the tab has content to export yet */
                  canExport: Boolean = true,
                  allPlaylists: List<Playlist>,
-                 selectedPlaylistTitle: String?,
-                 selectPlaylistConfirmButtonEnabled: Boolean,
                  chordsPinned: Boolean,
                  onNavigateBack: () -> Unit,
                  /** The Cast button, when the tab can be shown on a TV */
@@ -316,11 +314,9 @@ fun TabTopAppBar(isFavorite: Boolean,
     if (showAddToPlaylistDialog) {
         AddToPlaylistDialog(
             playlists = allPlaylists,
-            selectedPlaylistDropdownText = selectedPlaylistTitle,
-            onSelectionChange = onPlaylistSelectionChange,
-            confirmButtonEnabled = selectPlaylistConfirmButtonEnabled,
-            onConfirm = {
+            onPlaylistPicked = {
                 showAddToPlaylistDialog = false
+                onPlaylistSelectionChange(it)
                 onAddToPlaylist()
             },
             onCreatePlaylist = onCreatePlaylist,
@@ -362,8 +358,6 @@ private fun TabTopAppBarPreview() {
             isFavorite = true,
             shareUrl = "https://tabslite.com/tab/1234",
             allPlaylists = list,
-            selectedPlaylistTitle = "Test",
-            selectPlaylistConfirmButtonEnabled = false,
             chordsPinned = false,
             onAddToPlaylist = {},
             onCreatePlaylist = {_, _->},

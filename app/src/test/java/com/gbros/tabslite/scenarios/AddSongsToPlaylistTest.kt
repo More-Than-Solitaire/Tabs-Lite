@@ -67,6 +67,21 @@ class AddSongsToPlaylistTest {
     }
 
     @Test
+    fun thePlaylistLastAddedToIsOfferedFirst() = app.scenario {
+        playlistOf("Christmas", "Silent Night")
+        playlistOf("Sunday set", "Creep")
+        val christmas = newHome().state.shown().playlists.single { it.title == "Christmas" }
+        val tab = backend.addTab(songName = "Jingle Bells", artistName = "Artist")
+        assertEquals("Sunday set", newTabScreen(tab.tabId).state.shown().addToPlaylist.playlists.first().title)
+
+        newTabScreen(tab.tabId).also { it.state.shown() }.addToPlaylist(christmas)
+        settle()
+
+        assertEquals("Christmas", newTabScreen(tab.tabId).state.shown().addToPlaylist.playlists.first().title)
+        assertEquals("Christmas", newHome().state.shown().selection.playlists.first().title)
+    }
+
+    @Test
     fun aPickedSongThatLeavesPopularIsUnpicked() = app.scenario {
         backend.addTab(songName = "Creep", artistName = "Radiohead", votes = 20)
         val hallelujah = backend.addTab(songName = "Hallelujah", artistName = "Jeff Buckley", votes = 10)

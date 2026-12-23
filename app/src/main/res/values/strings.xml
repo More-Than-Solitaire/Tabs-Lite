@@ -8,6 +8,7 @@
     <string name="app_action_import_playlists" translation_description="The button text to export playlists">Import favorites and playlists</string>
     <string name="menu_description_import_playlists" translation_description="Small text under Import favorites and playlists in the main menu, saying which file to pick">From a Tabs Lite backup file</string>
     <string name="menu_action_create_tab" translation_description="Button at the top of the main menu that starts writing a new tab">Create tab</string>
+    <string name="menu_action_account" translation_description="Row in the main menu that opens the account screen, to sign in and get Tabs Lite Pro. Pro is short for Tabs Lite Pro, the paid subscription.">Account &amp; Pro</string>
     <string name="menu_action_import_tab" translation_description="Button at the top of the main menu that picks a tab file to start a new tab from">Import tab</string>
     <string name="menu_description_import_tab" translation_description="Small text under the Create tab and Import tab buttons in the main menu, saying what files Import tab reads. ChordPro and Ultimate Guitar are names; don't translate them.">Import reads ChordPro and Ultimate Guitar files</string>
     <string name="title_import_tab_formats" translation_description="Title of the popup shown when the user taps Import tab in the main menu, before the file picker opens, listing the kinds of files that can be imported">Files you can import</string>
@@ -256,7 +257,6 @@
     <string name="message_tab_creation_success_title" translation_description="The title of the success dialog shown when a tab was successfully created">Tab created!</string>
     <string name="message_tab_creation_success_description" translation_description="The body of the success dialog shown when a tab was successfully created">Your tab has been created and added to your favorites. It won\'t be visible in search until moderators approve it, so don\'t remove it from your favorites or you won\'t be able to find it again.</string>
     <string name="action_navigate_to_new_tab" translation_description="The text of the action button of the success dialog when a new tab is successfully created, that navigates the user to the new tab">Check it out</string>
-    <string name="action_create_tab" translation_description="The text of the action button of create-tab page to submit the created tab">Save tab</string>
     <string name="action_insert_chord" translation_description="The text of the button used to insert a chord into a tab while creating a new tab">Insert</string>
     <string name="label_create_tab_content" translation_description="The label for the Content field when creating a new tab">Tab Content</string>
     <string name="label_create_tab_chord" translation_description="The label for the Chord field to specify a chord to insert when creating a new tab">Chord</string>
@@ -309,6 +309,7 @@
     <string name="action_review_and_submit" translation_description="Button at the bottom of the create-tab editor that opens a summary of the tab, with what's still missing, before submitting it">Review and submit</string>
     <string name="action_edit_tab_content" translation_description="Accessibility label for the button in the create-tab editor that goes back from the preview to editing">Edit</string>
     <string name="title_review_tab" translation_description="Title of the sheet shown before submitting a new tab or a fix, listing the tab's details and anything still missing">Ready to submit?</string>
+    <string name="title_review_tab_to_save" translation_description="Title of the sheet shown before saving a private tab, or changes to the user's own tab, which nobody reviews; it lists the tab's details and anything still missing">Ready to save?</string>
     <string name="message_review_ready" translation_description="Shown on the review sheet before submitting a tab when nothing is missing">Everything\'s filled in.</string>
     <string name="create_tab_rights_notice" translation_description="Small text on the review sheet before submitting a new tab or a fix">Only submit tabs you wrote or have the right to share.</string>
     <string name="create_tab_copyright_policy" translation_description="Button on the review sheet before submitting a tab that opens the website's copyright policy">Copyright policy</string>
@@ -333,7 +334,7 @@
     <string name="action_add_new_song" translation_description="Row in the song picker that opens the fields for adding a song that isn't on Tabs Lite yet">Add a new song</string>
     <string name="action_add_named_new_song" translation_description="Row in the song picker that opens the fields for adding a song that isn't on Tabs Lite yet, named after what the user searched for. %1$s is the search.">Add “%1$s” as a new song</string>
     <string name="title_new_song" translation_description="Heading of the fields for adding a new song in the song picker">New song</string>
-    <string name="label_song_genre_optional" translation_description="Label of the optional genre field when adding a new song">Genre (optional)</string>
+    <string name="label_song_genre" translation_description="Label of the genre field when adding a new song">Genre</string>
     <string name="label_song_genre_not_set" translation_description="The genre field when adding a new song, while no genre is chosen">Not set</string>
     <string name="message_artist_checking" translation_description="Under the artist field when adding a new song, while checking whether the artist is on Tabs Lite">Looking up the artist…</string>
     <string name="message_artist_existing" translation_description="Under the artist field when adding a new song, when the artist is already on Tabs Lite">Artist found on Tabs Lite</string>
@@ -469,6 +470,7 @@
     <string name="tab_remote_transpose_label" translation_description="Label on the phone's remote above how many half steps the tab on the TV is transposed, between the buttons that transpose it. Keep it short.">Transpose</string>
     <string name="tab_remote_text_size" translation_description="Label on the phone's remote between the buttons that make the tab's text on the TV smaller and bigger. Keep it short.">Text size</string>
     <string name="tab_simplify" translation_description="Button under a tab's version picker that opens the simplify chords options, shown while chords aren't simplified">Simplify</string>
+    <string name="tab_simplified" translation_description="The Simplify button on the tab screen while chords are being simplified. Keep it short.">Simplified</string>
     <string name="simplify_short_0" translation_description="Very short label on the simplify button while chords are simplified to major chords only">Majors only</string>
     <string name="simplify_short_1" translation_description="Very short label on the simplify button while chords are simplified to major and minor chords">Majors &amp; minors</string>
     <string name="simplify_short_2" translation_description="Very short label on the simplify button while chords are simplified to major, minor, seventh and sus chords">7ths &amp; sus</string>
@@ -533,6 +535,9 @@
     <string name="chord_commonness_uncommon" translation_description="How often a kind of chord shows up in songs, shown under its explanation in the simplify chords sheet">Uncommon: in some songs.</string>
     <string name="chord_commonness_rare" translation_description="How often a kind of chord shows up in songs, shown under its explanation in the simplify chords sheet">Rare: in few songs.</string>
     <string name="tab_version_number">Version %d</string>
+    <string name="label_version_own" translation_description="Accessibility description of the pencil icon beside a version of a song that the user wrote">You wrote this</string>
+    <string name="label_version_favorite" translation_description="Accessibility description of the heart icon beside a version of a song that's in the user's Favorites">In Favorites</string>
+    <string name="label_version_in_playlist" translation_description="Accessibility description of the playlist icon beside a version of a song that's in one of the user's playlists">In a playlist</string>
     <string name="tab_version_abbreviation" translation_description="Shortened version number for display in places where space is limited (like in search results)">ver. %s</string>
     <string name="tab_favorite_button_accessibility_text" translation_description="Accessibility text used for the favorite button">Favorite</string>
     <string name="action_add_to_favorites" translation_description="Menu item that adds the tab to the Favorites playlist">Add to favorites</string>
@@ -607,7 +612,8 @@
     <string name="plus_benefit_simplify" translation_description="Tabs Lite Pro benefit: the user picks exactly which kinds of chord simplified tabs keep">Pick exactly which chords simplified tabs keep</string>
     <string name="plus_action_subscribe" translation_description="Button to buy the yearly Tabs Lite Pro subscription. %1$s is the localized yearly price, e.g. $7.00">Subscribe for %1$s / year</string>
     <string name="plus_action_get" translation_description="Short button that opens the Tabs Lite Pro screen, shown next to features that need Pro">Get Pro</string>
-    <string name="account_sign_in_prompt" translation_description="Shown above the sign-in options to signed out users. Accounts are free; Tabs Lite Pro is bought after signing in">Sign in with a free Tabs Lite account to subscribe, or to use a Pro subscription you already have.</string>
+    <string name="account_title" translation_description="Title of the screen to sign in or out, and to get Tabs Lite Pro">Account</string>
+    <string name="account_sign_in_prompt" translation_description="Shown above the sign-in options to signed out users. Accounts are free; Tabs Lite Pro is bought after signing in">Sign in with a free account to rate tabs, keep notes on them, and submit your own. You can subscribe to Tabs Lite Pro after signing in.</string>
     <string name="plus_purchase_unavailable" translation_description="Shown on the Tabs Lite Pro screen when the subscription can't be bought on this device, e.g. an install that didn't come from Google Play">Tabs Lite Pro can\'t be bought through Google Play on this device, but you can buy it on tabslite.com. Sign in there with this account and Pro works here too.</string>
     <string name="plus_purchase_failed_web" translation_description="Shown on the Tabs Lite Pro screen after buying the subscription through Google Play failed">Couldn\'t buy Pro through Google Play? You can buy it on tabslite.com instead. Sign in there with this account and Pro works here too.</string>
     <string name="plus_action_buy_on_web" translation_description="Button that opens the Tabs Lite website to buy Tabs Lite Pro there">Buy Pro on tabslite.com</string>

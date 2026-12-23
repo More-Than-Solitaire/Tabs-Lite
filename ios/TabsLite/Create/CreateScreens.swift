@@ -493,7 +493,7 @@ private struct ReviewSheet: View {
                     }
                 }
             }
-            .navigationTitle(L.s("title_review_tab"))
+            .navigationTitle(L.s(submits ? "title_review_tab" : "title_review_tab_to_save"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_close")) { dismiss() } }
@@ -502,11 +502,20 @@ private struct ReviewSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    /// Whether moderators review what's sent, rather than it being saved for the user
+    private var submits: Bool {
+        switch state.mode {
+        case .suggestFix: true
+        case .editOwn: false
+        case .newTab, .newVersion: !state.keepPrivate
+        }
+    }
+
     private var submitLabel: String {
         switch state.mode {
         case .suggestFix: L.s("action_submit_fix")
         case .editOwn: L.s("action_save_changes")
-        case .newTab, .newVersion: state.keepPrivate ? L.s("action_save_private_tab") : L.s("action_create_tab")
+        case .newTab, .newVersion: state.keepPrivate ? L.s("action_save_private_tab") : L.s("action_submit_for_review")
         }
     }
 
@@ -626,7 +635,7 @@ struct SongPickerSheet: View {
         .onChange(of: picker.revision) { takeFieldsFromState() }
     }
 
-    /// Describing a song that isn't on Tabs Lite yet: its name, artist and (optionally) genre
+    /// Describing a song that isn't on Tabs Lite yet: its name, artist and genre
     private var newSongForm: some View {
         Section {
             TextField(L.s("label_create_tab_song_name"), text: $newSongName)
@@ -645,9 +654,9 @@ struct SongPickerSheet: View {
                 case .unknown: EmptyView()
                 }
             }
-            Picker(L.s("label_song_genre_optional"), selection: Binding(get: { picker.newSongGenre }, set: { reportNewSong(genre: $0) })) {
-                // "not set" first, then the genres in order
-                Text(L.s("label_song_genre_not_set")).tag(SongGenre.other)
+            Picker(L.s("label_song_genre"), selection: Binding(get: { picker.newSongGenre }, set: { reportNewSong(genre: $0) })) {
+                // a picker needs a tag for what it shows, but not having a genre can't be picked
+                if picker.newSongGenre == .other { Text(L.s("label_song_genre_not_set")).tag(SongGenre.other) }
                 ForEach(SongGenre.allCases.filter { $0 != .other }, id: \.self) { Text($0.label).tag($0) }
             }
             Button(L.s("action_use_new_song")) {
