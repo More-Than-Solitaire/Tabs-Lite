@@ -1,6 +1,7 @@
 package com.gbros.tabslite.testing
 
 import com.gbros.tabslite.data.ReviewResponseRepository
+import com.gbros.tabslite.data.tab.editor.EditorClipboard
 import com.gbros.tabslite.ui.review.ReviewResponsesUiState
 import com.gbros.tabslite.ui.review.ReviewResponsesViewModel
 import android.content.Context
@@ -551,9 +552,12 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Start writing a version of the song with [songId] (if null, one picked in the editor from a search for
      * [songQuery]), from the content of [startingTabId] if given, or from a file [importFile] reads
      */
+    /** The chords copied last, shared by every create tab screen */
+    private val editorClipboard = EditorClipboard()
+
     fun newCreateTab(songId: String? = null, startingTabId: String? = null, importFile: (suspend () -> String)? = null, songQuery: String? = null, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, feedback, reviews, importFile = importFile, initialSongQuery = songQuery, savedState = savedState, ioDispatcher = dispatcher))
-        return TestCreateTabScreen(viewModel).also(::open)
+        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, feedback, reviews, editorClipboard, importFile = importFile, initialSongQuery = songQuery, savedState = savedState, ioDispatcher = dispatcher))
+        return TestCreateTabScreen(viewModel, editorClipboard).also(::open)
     }
 
     /** Open the list of what moderators answered, as from the main menu */
@@ -564,8 +568,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Edit tab, Suggest a fix (or from a file the user picked to import, which [importFile] reads)
      */
     fun newSuggestFix(songId: String, tabId: String, importFile: (suspend () -> String)? = null, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, feedback, reviews, importFile = importFile, savedState = savedState, ioDispatcher = dispatcher))
-        return TestCreateTabScreen(viewModel).also(::open)
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, feedback, reviews, editorClipboard, importFile = importFile, savedState = savedState, ioDispatcher = dispatcher))
+        return TestCreateTabScreen(viewModel, editorClipboard).also(::open)
     }
 
     /**
@@ -573,8 +577,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * from the tab screen's Edit tab, Edit your tab
      */
     fun newEditOwnTab(songId: String, tabId: String): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, feedback, reviews, editOwn = true, ioDispatcher = dispatcher))
-        return TestCreateTabScreen(viewModel).also(::open)
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, feedback, reviews, editorClipboard, editOwn = true, ioDispatcher = dispatcher))
+        return TestCreateTabScreen(viewModel, editorClipboard).also(::open)
     }
 
     /**

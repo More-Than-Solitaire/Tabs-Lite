@@ -16,7 +16,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Remove
@@ -25,7 +24,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -49,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
-import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.ui.tab.capoText
 import com.gbros.tabslite.ui.theme.AppTheme
 
@@ -114,8 +111,7 @@ fun TabTuning.label(): String = when (this) {
 }
 
 /**
- * The tab's details as a row of chips above the editor. Each opens its [TabDetail] sheet, and the
- * last switches between the visual and markup editors.
+ * The tab's details as a row of chips above the editor. Each opens its [TabDetail] sheet.
  */
 @Composable
 fun TabDetailChips(
@@ -125,9 +121,7 @@ fun TabDetailChips(
     capo: Int,
     hasDescription: Boolean,
     hasSummary: Boolean,
-    editorMode: EditorMode,
     onOpen: (TabDetail) -> Unit,
-    onEditorModeChange: (EditorMode) -> Unit,
     modifier: Modifier = Modifier,
     /** The song the tab is for, if it can be picked here (empty while none is); null hides the song chip */
     songName: String? = null,
@@ -172,12 +166,6 @@ fun TabDetailChips(
             onClick = { onOpen(TabDetail.Description) },
             label = { Text(stringResource(id = if (hasDescription) R.string.label_create_tab_version_description else R.string.action_add_description)) },
             leadingIcon = { Icon(Icons.AutoMirrored.Filled.Notes, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
-        )
-        FilterChip(
-            selected = editorMode == EditorMode.Markup,
-            onClick = { onEditorModeChange(if (editorMode == EditorMode.Markup) EditorMode.Visual else EditorMode.Markup) },
-            label = { Text(stringResource(id = R.string.label_editor_mode_markup)) },
-            leadingIcon = { Icon(Icons.Default.Code, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
         )
     }
 }
@@ -398,9 +386,7 @@ private fun TabDetailChipsPreview() {
             capo = 2,
             hasDescription = false,
             hasSummary = false,
-            editorMode = EditorMode.Visual,
             onOpen = {},
-            onEditorModeChange = {},
             kind = NewTabKind.BassTabs,
         )
     }

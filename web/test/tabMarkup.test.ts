@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import evenIfFullTab from '../../app/src/main/assets/EvenIfFullTab.json?raw';
 import { chordLine, emptyDocument, isSectionHeader, rawLine, type TabDocument } from '../src/model/tabDocument';
-import { insertChordTag, isTablatureLine, parseMarkup, serializeMarkup } from '../src/model/tabMarkup';
+import { isTablatureLine, parseMarkup, serializeMarkup } from '../src/model/tabMarkup';
 import { parseTabContent, type ContentBlock } from '../src/model/tabContent';
 
 // Ported from the app's TabMarkupTest.
@@ -237,16 +237,5 @@ describe('tabMarkup', () => {
     expect(isSectionHeader(chordLine('[Chorus]'))).toBe(true);
     expect(isSectionHeader(chordLine('Chorus'))).toBe(false);
     expect(isSectionHeader(chordLine('[Chorus]', [{ offset: 0, name: 'C' }]))).toBe(false);
-  });
-});
-
-describe('insertChordTag', () => {
-  it('replaces the selection and puts the cursor after the tag', () => {
-    expect(insertChordTag('hello world', 6, 6, 'G')).toEqual({ text: 'hello {ch:G}world', cursor: 12 });
-    expect(insertChordTag('hello world', 0, 5, 'Am')).toEqual({ text: '{ch:Am} world', cursor: 7 });
-  });
-
-  it('does nothing for an empty chord', () => {
-    expect(insertChordTag('abc', 1, 2, '')).toEqual({ text: 'abc', cursor: 2 });
   });
 });

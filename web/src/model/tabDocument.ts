@@ -47,9 +47,6 @@ export interface LineRef {
   inTab: boolean;
 }
 
-/** Which editor the create-tab page shows: visual (chords above lyrics) or raw markup. */
-export type EditorMode = 'visual' | 'markup';
-
 export function chordLine(text: string, chords: PlacedChord[] = []): EditorLine {
   return { kind: 'chord', text, chords };
 }

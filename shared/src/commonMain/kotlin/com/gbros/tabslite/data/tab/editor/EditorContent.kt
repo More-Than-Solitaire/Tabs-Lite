@@ -80,7 +80,8 @@ data class EditorContent(val lines: List<DocLine>) {
     fun editSection(sectionIndex: Int, newText: String, clip: ClipState? = null): EditorContent {
         val section = sections.getOrNull(sectionIndex) ?: return this
         val known = clip?.let { clipEdit(section, newText, it) }
-        val source = if (known?.cut == true) withoutChords(clip.copied.selection) else this
+        // the chords of the text that was cut or pasted over go with it
+        val source = if (known == null || known.start == known.end) this else withoutChords(DocSelection(positionIn(section, known.start), positionIn(section, known.end)))
         val old = source.lines.subList(section.start, section.end)
         val newOrigin = if (old.isEmpty()) neighbourOrigin(section.start) else newTabBlock()
         val edited = editLines(old, newText, newOrigin, known).map { reclassify(it) }
@@ -115,7 +116,7 @@ data class EditorContent(val lines: List<DocLine>) {
         return editSection(index, textOf(section).removeRange(start, end), copied?.let { ClipState(it, selection, start) })
     }
 
-    /** This content without the chords of [selection], which a cut takes with it */
+    /** This content without the chords of [selection] */
     private fun withoutChords(selection: DocSelection): EditorContent = EditorContent(
         lines.mapIndexed { i, docLine ->
             val line = docLine.line
@@ -135,7 +136,7 @@ data class EditorContent(val lines: List<DocLine>) {
 
         if (clip.copied.from === this) {
             offsetsOf(clip.copied.selection)?.let { (start, end) ->
-                if (newText == oldText.removeRange(start, end)) return KnownEdit(start, end, emptyList(), cut = true)
+                if (newText == oldText.removeRange(start, end)) return KnownEdit(start, end, emptyList())
             }
         }
 
@@ -147,7 +148,7 @@ data class EditorContent(val lines: List<DocLine>) {
         if (newText != oldText.replaceRange(start, end, text)) return null
         // finishing a word that was copied also ends with its text; only a paste replaces what was selected, or nothing
         if (start != end && clip.selection?.let(::offsetsOf) != start to end) return null
-        return KnownEdit(start, end, clip.copied.lines, cut = false)
+        return KnownEdit(start, end, clip.copied.lines)
     }
 
     /** Adds chord [name] at [column] of [line]; nothing changes if [line] isn't text or the name is empty once cleaned */
@@ -341,8 +342,8 @@ data class EditorContent(val lines: List<DocLine>) {
         }
     }
 
-    /** An edit whose place is known, rather than worked out from the text: `[start, end)` of the old text became [pasted], or was cut */
-    internal data class KnownEdit(val start: Int, val end: Int, val pasted: List<DocLine>, val cut: Boolean)
+    /** An edit whose place is known, rather than worked out from the text: `[start, end)` of the old text became [pasted] */
+    internal data class KnownEdit(val start: Int, val end: Int, val pasted: List<DocLine>)
 
     companion object {
         /** The chords of [docLine]; none if it's tablature or null */
@@ -484,7 +485,7 @@ data class EditorContent(val lines: List<DocLine>) {
                 // an empty line is only a gap, wherever it is
                 if (line.isBlank) return firstOrigin
                 val pasted = known?.pasted?.getOrNull(i - first)
-                if (pasted != null && !pasted.origin.inTab && chordsIn(pasted).isNotEmpty()) {
+                if (pasted != null && !pasted.origin.inTab) {
                     return if (firstOrigin.inTab) LineOrigin(newOrigin.block + 1, inTab = false) else firstOrigin
                 }
                 return listOf(firstOrigin, lastOrigin).find { it.inTab } ?: newOrigin

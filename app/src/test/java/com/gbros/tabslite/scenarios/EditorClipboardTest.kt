@@ -88,4 +88,17 @@ class EditorClipboardTest {
         compose.waitForIdle()
         assertEquals("[tab]{ch:C}one {ch:F}two[/tab]\n[tab]{ch:C}one {ch:F}two[/tab]", screen.state.shown().content)
     }
+
+    @Test
+    fun chordsCopiedFromOneTabArePastedInAnother() = app.scenario {
+        val song = "[Verse]\n[tab]{ch:C}one {ch:F}two[/tab]"
+        val copiedFrom = editorOf(song)
+        select(copiedFrom, "[Verse]\none two")
+        field.performSemanticsAction(SemanticsActions.CopyText)
+        compose.waitForIdle()
+
+        val pastedIn = newCreateTab()
+        pastedIn.writeInEditor("[Verse]\none two")
+        assertEquals(song, pastedIn.state.shown().content)
+    }
 }

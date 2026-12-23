@@ -16,7 +16,6 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         assertSameCases(Shared.ChordFollowStatus.self, SharedStubs.ChordFollowStatus.self)
         assertSameCases(Shared.ChordNotation.self, SharedStubs.ChordNotation.self)
         assertSameCases(Shared.ChordQuality.self, SharedStubs.ChordQuality.self)
-        assertSameCases(Shared.EditorMode.self, SharedStubs.EditorMode.self)
         assertSameCases(Shared.Finger.self, SharedStubs.Finger.self)
         assertSameCases(Shared.FontStyle.self, SharedStubs.FontStyle.self)
         assertSameCases(Shared.NoteState.self, SharedStubs.NoteState.self)

@@ -4720,30 +4720,6 @@
         }
       }
     },
-    "label_editor_mode_markup": {
-      "comment": "Option on the create-tab Content page to edit the tab's raw text, including chord markup like {ch:Am}",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Markup"
-          }
-        }
-      }
-    },
-    "label_editor_mode_visual": {
-      "comment": "Option on the create-tab Content page to edit the tab visually, with chords shown above the lyrics",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visual"
-          }
-        }
-      }
-    },
     "label_export": {
       "comment": "Heading above the export options in the Import or export this tab dialog",
       "extractionState": "manual",

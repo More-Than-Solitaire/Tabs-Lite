@@ -133,7 +133,10 @@ export function editSection(content: EditorContent, sectionIndex: number, newTex
   const section = content.sections[sectionIndex];
   if (!section) return content;
   const known = clip ? clipEdit(content, section, newText, clip) : null;
-  const old = (known?.cut ? withoutChords(content, clip!.copied) : content).lines.slice(section.start, section.end);
+  // the chords of the text that was cut or pasted over go with it
+  const positionOf = (offset: number) => positionIn(textOf(content, section), section.start, offset);
+  const source = known && known.start < known.end ? withoutChords(content, positionOf(known.start), positionOf(known.end)) : content;
+  const old = source.lines.slice(section.start, section.end);
   const newOrigin = old.length > 0 ? newTabBlock(content) : neighbourOrigin(content, section.start);
   const edited = editLines(old, newText, newOrigin, known ?? undefined).map((line) => reclassify(content, line));
   return editorContent([...content.lines.slice(0, section.start), ...edited, ...content.lines.slice(section.end)]);
@@ -141,12 +144,36 @@ export function editSection(content: EditorContent, sectionIndex: number, newTex
 
 /** Text copied or cut in the editor, with the chords above it, which the system's clipboard doesn't keep */
 export interface CopiedText {
-  /** The content it was copied from, to tell a cut from a later edit */
-  from: EditorContent;
+  /** The content it was copied from, to tell a cut from a later edit; null if it was copied in another editor */
+  from: EditorContent | null;
   start: DocPosition;
   end: DocPosition;
   /** The lines copied, the first and last only as far as they were selected */
   lines: DocLine[];
+}
+
+/** Copied text read back from storage, for another editor to paste, or null if it isn't one */
+export function parseCopied(value: unknown): CopiedText | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const lines: DocLine[] = [];
+  for (const item of value as { text?: unknown; chords?: unknown; inTab?: unknown }[]) {
+    if (typeof item?.text !== 'string') return null;
+    const origin = { block: 0, inTab: item.inTab !== false };
+    if (item.chords === undefined) {
+      lines.push({ line: rawLine(item.text), origin });
+      continue;
+    }
+    if (!Array.isArray(item.chords)) return null;
+    const chords = (item.chords as Partial<PlacedChord>[]).filter((c) => typeof c?.name === 'string' && Number.isInteger(c.offset) && c.offset! >= 0);
+    lines.push({ line: chordLine(item.text, chords.map((c) => ({ offset: c.offset!, name: sanitizeChordName(c.name!) }))), origin });
+  }
+  const last = lines[lines.length - 1].line.text.length;
+  return { from: null, start: { line: 0, column: 0 }, end: { line: lines.length - 1, column: last }, lines };
+}
+
+/** `copied` as `parseCopied` reads it */
+export function storableCopied(copied: CopiedText): unknown {
+  return copied.lines.map(({ line, origin }) => ({ text: line.text, inTab: origin.inTab, ...(line.kind === 'chord' ? { chords: line.chords } : {}) }));
 }
 
 /** What `editSection` needs to tell whether an edit cut or pasted `copied` */
@@ -182,9 +209,8 @@ function isCopied(chord: PlacedChord, text: string, from: number, to: number): b
   return chord.offset >= from && (chord.offset < to || to === text.length);
 }
 
-/** `content` without the chords of `copied`, which a cut takes with it */
-function withoutChords(content: EditorContent, copied: CopiedText): EditorContent {
-  const { start, end } = copied;
+/** `content` without the chords of the text from `start` to `end` */
+function withoutChords(content: EditorContent, start: DocPosition, end: DocPosition): EditorContent {
   return editorContent(
     content.lines.map((docLine, i) => {
       const { line } = docLine;
@@ -202,7 +228,6 @@ interface KnownEdit {
   end: number;
   /** The lines pasted there, with their chords */
   pasted: DocLine[];
-  cut: boolean;
 }
 
 /** The edit that made the section's text `newText`, if it cut or pasted what was copied; otherwise null */
@@ -213,7 +238,7 @@ function clipEdit(content: EditorContent, section: EditorSection, newText: strin
   if (copied.from === content && inSection(copied)) {
     const start = offsetIn(content, section, copied.start);
     const end = offsetIn(content, section, copied.end);
-    if (newText === oldText.substring(0, start) + oldText.substring(end)) return { start, end, pasted: [], cut: true };
+    if (newText === oldText.substring(0, start) + oldText.substring(end)) return { start, end, pasted: [] };
   }
 
   const text = copied.lines.map(({ line }) => line.text).join('\n');
@@ -225,7 +250,7 @@ function clipEdit(content: EditorContent, section: EditorSection, newText: strin
   // finishing a word that was copied also ends with its text; only a paste replaces what was selected, or nothing
   const replacesSelection =
     !!selection && inSection(selection) && offsetIn(content, section, selection.start) === start && offsetIn(content, section, selection.end) === end;
-  return start === end || replacesSelection ? { start, end, pasted: copied.lines, cut: false } : null;
+  return start === end || replacesSelection ? { start, end, pasted: copied.lines } : null;
 }
 
 export function addChordAt(content: EditorContent, line: number, column: number, name: string): EditorContent {
@@ -459,7 +484,7 @@ export function editLines(old: DocLine[], newText: string, newOrigin: LineOrigin
     // an empty line is only a gap, wherever it is
     if (isBlankLine(line)) return firstOrigin;
     const pasted = known?.pasted[i - first];
-    if (pasted && !pasted.origin.inTab && chordsIn(pasted).length > 0) return firstOrigin.inTab ? { block: newOrigin.block + 1, inTab: false } : firstOrigin;
+    if (pasted && !pasted.origin.inTab) return firstOrigin.inTab ? { block: newOrigin.block + 1, inTab: false } : firstOrigin;
     return [firstOrigin, lastOrigin].find((o) => o.inTab) ?? newOrigin;
   };
   const middle: DocLine[] = [];

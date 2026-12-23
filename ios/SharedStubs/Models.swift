@@ -224,11 +224,6 @@ public enum SongGenre: String, CaseIterable, Hashable, Sendable {
     case other, blues, classical, comedy, country, darkwave, disco, electronic, experimental, folk, hipHop, jazz, metal, newAge, pop, rAndBFunkAndSoul, reggaeAndSka, religiousMusic, rock, soundtrack, worldMusic
 }
 
-/// `com.gbros.tabslite.data.tab.editor.EditorMode`
-public enum EditorMode: String, CaseIterable, Hashable, Sendable {
-    case visual, markup
-}
-
 // MARK: - Tab content
 
 /// One block of tab content, as plain text with typed spans (the Kotlin `TabContentBlock`)

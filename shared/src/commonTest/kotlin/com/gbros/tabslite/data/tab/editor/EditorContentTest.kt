@@ -373,7 +373,7 @@ class EditorContentTest {
         val without = content.cut(verse)
         assertEquals("[tab]a{ch:Eb}b[/tab]\n\n[tab]{ch:Ab}Our newborn King[/tab]", markupOf(without))
         val pasted = without.paste(content.copyOf(verse), content.text.indexOf(verse))
-        assertEquals(markupOf(content).replace("[Outro]", "[tab][Outro][/tab]"), markupOf(pasted))
+        assertEquals(markupOf(content), markupOf(pasted))
     }
 
     @Test
@@ -399,6 +399,13 @@ class EditorContentTest {
         val content = EditorContent.fromMarkup("Intro: {ch:C} {ch:G}\n[tab]{ch:D}lyrics[/tab]\n[tab]end[/tab]")
         val pasted = content.paste(content.copyOf("Intro:  \n"), content.text.indexOf("end"))
         assertEquals("Intro: {ch:C} {ch:G}\n[tab]{ch:D}lyrics[/tab]\nIntro: {ch:C} {ch:G}\n[tab]end[/tab]", markupOf(pasted))
+    }
+
+    @Test
+    fun pastingOverTextReplacesItsChordsEvenAtTheEndOfTheLine() {
+        val content = content("{ch:C}one {ch:G}two{ch:D}", "{ch:Am}three")
+        val pasted = content.editSection(0, "three\nthree", ClipState(content.copyOf("three"), content.find("one two"), 5))
+        assertEquals("[tab]{ch:Am}three[/tab]\n[tab]{ch:Am}three[/tab]", markupOf(pasted))
     }
 
     @Test

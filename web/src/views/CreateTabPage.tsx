@@ -40,7 +40,6 @@ import { addedStaff, documentEditorState, insertTablature, startEditing, type Do
 import { importedSongMatch, NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
 import { isFavorite, toggleFavorite } from '../model/playlists';
 import { parseTabContent } from '../model/tabContent';
-import { type EditorMode } from '../model/tabDocument';
 import { draftKey, sameDraft, type TabDraft } from '../model/tabDraft';
 import {
   MAX_TAB_FILE_BYTES,
@@ -51,14 +50,12 @@ import {
   type ImportedTab,
   type TabFileSong,
 } from '../model/tabFile';
-import { insertChordTag, parseMarkup } from '../model/tabMarkup';
-import { usedChords } from '../model/tabDocument';
 import { goBack, guardNavigation, navigate } from '../router';
 import { updateLibrary } from '../store/library';
 import { usePreferences } from '../store/settings';
 import { deleteSavedDraft, keepWorkingDraft, savedDraft, saveDraft, workingDraft } from '../store/tabDrafts';
 import { ChordDialog } from './components/ChordDialog';
-import { ChordPicker, DocumentEditor } from './components/DocumentEditor';
+import { DocumentEditor } from './components/DocumentEditor';
 import { FeedbackButton } from './components/Feedback';
 import { Modal } from './components/Modal';
 import { SignInToSubmit } from './components/SignInToSubmit';
@@ -189,8 +186,7 @@ export function CreateTabPage({
     pickedRef.current = song;
     setPickedState(song);
   };
-  const [editorMode, setEditorModeState] = useState<EditorMode>(start?.editorMode ?? 'visual');
-  /** The content's markup, which the visual editor's document writes back to on every edit */
+  /** The content's markup, which the editor's document writes back to on every edit */
   const [markup, setMarkupState] = useState(start?.fields.content ?? '');
   const [doc, setDocState] = useState<DocumentEditorState>(() => documentEditorState(start?.fields.content ?? ''));
   const docRef = useRef(doc);
@@ -251,7 +247,7 @@ export function CreateTabPage({
 
   useTitle(text.title);
 
-  const fieldsNow = (): TabDraft => ({ fields: { content: markup, ...details }, kind: tabKind, summary, picked, keepPrivate, editorMode });
+  const fieldsNow = (): TabDraft => ({ fields: { content: markup, ...details }, kind: tabKind, summary, picked, keepPrivate });
   const snapshot = fieldsNow();
 
   const setDoc = (next: DocumentEditorState) => {
@@ -259,13 +255,13 @@ export function CreateTabPage({
     setDocState(next);
   };
 
-  /** Replace the content, showing it in both editors */
+  /** Replace the content, showing it in the editor */
   const setContent = (content: string) => {
     setMarkupState(content);
     setDoc(startEditing(docRef.current, content));
   };
 
-  /** A change made in the visual editor, with the tuning as it is now (just chosen, if `tuning` is given) */
+  /** A change made in the editor, with the tuning as it is now (just chosen, if `tuning` is given) */
   const changeDoc = (update: (state: DocumentEditorState) => DocumentEditorState, tuning = details.tuning) => {
     const before = docRef.current;
     const next = update(before);
@@ -279,12 +275,6 @@ export function CreateTabPage({
     }
   };
 
-  const setEditorMode = (next: EditorMode) => {
-    // switching to the visual editor reads the markup again, which may have been edited by hand
-    if (next === 'visual' && editorMode !== 'visual') setDoc(startEditing(docRef.current, markup));
-    setEditorModeState(next);
-  };
-
   /** Fill in the page from a tab (or the fields of a fix waiting for review), which counts as no change */
   const fillIn = (fields: NewTabFields, fixSummary = '', kind: NewTabKind = DEFAULT_TAB_KIND) => {
     setContent(fields.content);
@@ -293,7 +283,7 @@ export function CreateTabPage({
     setDetails(rest);
     setTabKind(kind);
     setSummary(fixSummary);
-    setBaseline({ fields, kind, summary: fixSummary, picked: pickedRef.current, keepPrivate, editorMode });
+    setBaseline({ fields, kind, summary: fixSummary, picked: pickedRef.current, keepPrivate });
   };
 
   useEffect(() => {
@@ -345,7 +335,7 @@ export function CreateTabPage({
   // started with, which only a fix or an edit loads.
   useEffect(() => {
     if (mode === 'new' || (mode === 'version' && restored)) {
-      setBaseline({ fields: { content: '', versionDescription: '', difficulty: '', tuning: '', capo: 0 }, kind: DEFAULT_TAB_KIND, summary: '', picked: NO_SONG, keepPrivate, editorMode });
+      setBaseline({ fields: { content: '', versionDescription: '', difficulty: '', tuning: '', capo: 0 }, kind: DEFAULT_TAB_KIND, summary: '', picked: NO_SONG, keepPrivate });
     }
   }, []);
 
@@ -398,7 +388,7 @@ export function CreateTabPage({
         const startFrom = earlierFix ?? tabFields;
         if (restored) {
           // carry on from the draft, compared with the tab as it would have been filled in
-          setBaseline({ fields: startFrom, kind: DEFAULT_TAB_KIND, summary: earlierFix?.summary ?? '', picked: NO_SONG, keepPrivate, editorMode });
+          setBaseline({ fields: startFrom, kind: DEFAULT_TAB_KIND, summary: earlierFix?.summary ?? '', picked: NO_SONG, keepPrivate });
         } else {
           fillIn({ ...startFrom, tuning: startFrom.tuning || '' }, earlierFix?.summary ?? '');
         }
@@ -443,7 +433,7 @@ export function CreateTabPage({
   useEffect(() => {
     if (mayLeave.current) return;
     keepWorkingDraft(key, changed && submission.kind !== 'done' ? { draft: snapshot, isSavedDraft } : null);
-  }, [key, markup, details, tabKind, summary, picked, keepPrivate, editorMode, changed, isSavedDraft, submission.kind]);
+  }, [key, markup, details, tabKind, summary, picked, keepPrivate, changed, isSavedDraft, submission.kind]);
 
   // Ask before leaving the page (a link, Back) with changes, offering to save them as a draft; the
   // browser asks before reloading or closing it.
@@ -726,9 +716,6 @@ export function CreateTabPage({
         )}
         <DetailChip onClick={() => setOpenDetail('capo')}>Capo: {capoText(details.capo)}</DetailChip>
         <DetailChip onClick={() => setOpenDetail('description')}>{details.versionDescription.trim() ? 'Description' : 'Add description'}</DetailChip>
-        <button type="button" class="detail-chip" aria-pressed={editorMode === 'markup'} onClick={() => setEditorMode(editorMode === 'markup' ? 'visual' : 'markup')}>
-          {'</>'} Markup
-        </button>
         <button
           type="button"
           class="detail-chip"
@@ -761,10 +748,8 @@ export function CreateTabPage({
               {reviewButton}
             </div>
           </>
-        ) : editorMode === 'visual' ? (
-          <DocumentEditor state={doc} onChange={changeDoc} onInsertTablature={addTablature} footerEnd={reviewButton} />
         ) : (
-          <MarkupEditor content={markup} onChange={setMarkupState} footerEnd={reviewButton} />
+          <DocumentEditor state={doc} onChange={changeDoc} onInsertTablature={addTablature} footerEnd={reviewButton} />
         )}
       </div>
 
@@ -1321,74 +1306,6 @@ function TabCreatedDialog({ tabId, isPrivate }: { tabId: string; isPrivate: bool
         </button>
       </div>
     </Modal>
-  );
-}
-
-/** Raw markup editing with a chord inserter (the app's Markup mode). */
-function MarkupEditor({ content, onChange, footerEnd }: { content: string; onChange: (content: string) => void; footerEnd: ComponentChildren }) {
-  const textarea = useRef<HTMLTextAreaElement>(null);
-  const [picking, setPicking] = useState(false);
-  const selection = useRef({ start: content.length, end: content.length });
-  const used = useMemo(() => usedChords(parseMarkup(content)), [content]);
-
-  const remember = () => {
-    const el = textarea.current;
-    if (el) selection.current = { start: el.selectionStart, end: el.selectionEnd };
-  };
-
-  const insert = (chord: string) => {
-    const { start, end } = selection.current;
-    const result = insertChordTag(content, Math.min(start, content.length), Math.min(end, content.length), chord);
-    onChange(result.text);
-    selection.current = { start: result.cursor, end: result.cursor };
-    requestAnimationFrame(() => {
-      textarea.current?.focus();
-      textarea.current?.setSelectionRange(result.cursor, result.cursor);
-    });
-  };
-
-  return (
-    <div class="stack markup-editor">
-      <p class="hint">
-        Put a chord before the character it belongs to with <code>{'{ch:Am}'}</code>. Inside <code>[tab]…[/tab]</code>, chords
-        are drawn above the lyrics; outside, they're shown inline.
-      </p>
-      <textarea
-        ref={textarea}
-        class="markup-input"
-        rows={18}
-        value={content}
-        aria-label="Tab content"
-        spellcheck={false}
-        onInput={(e) => {
-          onChange(e.currentTarget.value);
-          remember();
-        }}
-        onSelect={remember}
-        onKeyUp={remember}
-        onClick={remember}
-      />
-      <div class="editor-footer">
-        <div class="chord-bar">
-          <button type="button" onClick={() => setPicking(true)}>
-            + Chord
-          </button>
-        </div>
-        {footerEnd}
-      </div>
-      {picking && (
-        <ChordPicker
-          title="Insert chord"
-          initial=""
-          used={used}
-          onConfirm={(chord) => {
-            setPicking(false);
-            insert(chord);
-          }}
-          onClose={() => setPicking(false)}
-        />
-      )}
-    </div>
   );
 }
 

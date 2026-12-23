@@ -120,10 +120,10 @@ final class FakeCreateTabTests: XCTestCase {
         XCTAssertEqual(edit.state.mode, .editOwn)
         XCTAssertTrue(edit.state.problems.contains(.nothingChanged))
         let tabCount = store.tabs.count
-        edit.contentUpdated(content: "{ch:G}Changed", selectionStart: 0, selectionEnd: 0)
+        edit.insertSectionHeader(name: "Changed")
         edit.submitTab()
         XCTAssertEqual(edit.state.submissionStatus, .success)
-        XCTAssertEqual(store.tabs["sample-amazing-grace"]?.content, "{ch:G}Changed")
+        XCTAssertEqual(store.tabs["sample-amazing-grace"]?.content.contains("[Changed]"), true)
         XCTAssertEqual(store.tabs.count, tabCount)
     }
 }

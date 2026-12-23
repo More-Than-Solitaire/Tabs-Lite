@@ -2,7 +2,6 @@ package com.gbros.tabslite.scenarios
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -10,20 +9,14 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.toFontFamily
 import androidx.lifecycle.SavedStateHandle
 import com.gbros.tabslite.LoadingState
-import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
-import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.create.CreateTabActions
@@ -175,14 +168,6 @@ class CreateDraftTest {
         showScreen({ state.value }, onClosePad = { state.value = state.value.copy(editor = state.value.editor.copy(fretPadOpen = false)) })
         compose.onNodeWithContentDescription("Preview").performClick()
         compose.onNodeWithText("Review and submit").assertIsDisplayed()
-    }
-
-    @Test
-    fun markupIsMonospacedSoTablatureLinesUp() {
-        showScreen({ CreateTabUiState(editorMode = EditorMode.Markup, content = "e|--0--|") }, onClosePad = {})
-        val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText("e|--0--|").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        assertEquals(Font(R.font.roboto_mono_regular).toFontFamily(), layouts.single().layoutInput.style.fontFamily)
     }
 
     @Test
@@ -616,6 +601,7 @@ class CreateDraftTest {
         screen.state.shown()
         // typed and changed back: nothing to keep
         screen.typeContent("Something else")
+        screen.state.shown()
         screen.typeContent("[Intro]\n{ch:Em7} {ch:G}")
         screen.state.shown()
 

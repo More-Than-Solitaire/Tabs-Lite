@@ -223,7 +223,7 @@ describe('editorContent', () => {
       const at = textOf(c, c.sections[0]).indexOf(text);
       const without = cut(c, text);
       expect(contentToMarkup(without)).toBe('[tab]a{ch:Eb}b[/tab]\n\n[tab]{ch:Ab}Our newborn King[/tab]');
-      expect(contentToMarkup(paste(without, copy(c, text), at))).toBe(contentToMarkup(c).replace('[Outro]', '[tab][Outro][/tab]'));
+      expect(contentToMarkup(paste(without, copy(c, text), at))).toBe(contentToMarkup(c));
     });
 
     it('takes the chords of words cut from a line along, and leaves the others', () => {
@@ -245,6 +245,16 @@ describe('editorContent', () => {
       const c = contentFromMarkup('Intro: {ch:C} {ch:G}\n[tab]{ch:D}lyrics[/tab]\n[tab]end[/tab]');
       const pasted = paste(c, copy(c, 'Intro:  \n'), textOf(c, c.sections[0]).indexOf('end'));
       expect(contentToMarkup(pasted)).toBe('Intro: {ch:C} {ch:G}\n[tab]{ch:D}lyrics[/tab]\nIntro: {ch:C} {ch:G}\n[tab]end[/tab]');
+    });
+
+    it('replaces the chords of the text it’s pasted over, one at the end of the line too', () => {
+      const c = content('{ch:C}one {ch:G}two{ch:D}', '{ch:Am}three');
+      const over = { start: { line: 1, column: 0 }, end: { line: 1, column: 5 } };
+      const first = { start: { line: 0, column: 0 }, end: { line: 0, column: 7 } };
+      const pasteOver = (copied: ReturnType<typeof copy>, selection: typeof over, text: string, cursor: number) =>
+        contentToMarkup(editSection(c, 0, text, { copied, selection, cursor }));
+      expect(pasteOver(copy(c, 'one two'), over, 'one two\none two', 15)).toBe('[tab]{ch:C}one {ch:G}two{ch:D}[/tab]\n[tab]{ch:C}one {ch:G}two{ch:D}[/tab]');
+      expect(pasteOver(copy(c, 'three'), first, 'three\nthree', 5)).toBe('[tab]{ch:Am}three[/tab]\n[tab]{ch:Am}three[/tab]');
     });
 
     it('adds no chords when the same word is typed, or other text is pasted', () => {

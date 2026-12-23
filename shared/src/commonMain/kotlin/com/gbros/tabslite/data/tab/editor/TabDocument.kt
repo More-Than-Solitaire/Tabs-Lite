@@ -36,6 +36,3 @@ data class RawLine(override val text: String) : EditorLine
 
 /** An [offset] at or beyond the end of the text places the chord after the last character. */
 data class PlacedChord(val offset: Int, val name: String)
-
-/** Which editor the create tab screen shows: the visual one or the markup itself */
-enum class EditorMode { Visual, Markup }
