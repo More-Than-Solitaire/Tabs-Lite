@@ -88,6 +88,7 @@ struct DocumentEditorView: View {
                 showPlaceholder: content.sections.count == 1,
                 focus: focus,
                 onChange: onChange,
+                tapAddsChord: { offset in content.tapAddsChord(EditorContent.positionIn(text, firstLine: section.start, offset: offset).line) },
                 onAddChord: { offset, extraColumns in
                     var position = EditorContent.positionIn(text, firstLine: section.start, offset: offset)
                     position.column += extraColumns
@@ -193,7 +194,7 @@ struct ChordMark: Hashable {
 }
 
 /// A section of text with its chords drawn in the room above each line. Tapping in that room above a letter adds a
-/// chord there; tapping a chord opens its menu.
+/// chord there (see `EditorContent.tapAddsChord`); tapping a chord opens its menu.
 struct ChordTextEditor: UIViewRepresentable {
     let text: String
     let selection: Range<Int>?
@@ -203,6 +204,8 @@ struct ChordTextEditor: UIViewRepresentable {
     let showPlaceholder: Bool
     let focus: FocusRequest
     let onChange: (String, Range<Int>, Range<Int>?) -> Void
+    /// Whether a tap above the character at `offset` adds a chord rather than moving the cursor
+    let tapAddsChord: (_ offset: Int) -> Bool
     let onAddChord: (_ offset: Int, _ extraColumns: Int) -> Void
     let onChangeChord: (ChordMark) -> Void
     let onMoveChord: (ChordMark, Int) -> Void
@@ -221,6 +224,7 @@ struct ChordTextEditor: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.onChange = onChange
         coordinator.onFocus = onFocused
+        view.tapAddsChord = tapAddsChord
         view.onAddChord = onAddChord
         view.placeholder = showPlaceholder ? L.s("hint_visual_editor_line") : nil
         coordinator.sync(view, text: text, selection: selection, revision: revision) { view.setStyledText($0) }
@@ -251,6 +255,8 @@ struct ChordTextEditor: UIViewRepresentable {
 
 /// The text view behind `ChordTextEditor`, on TextKit 1 so chords can be placed from the glyph layout
 final class ChordTextUIView: UITextView, ContentTextInput {
+    /// Whether a tap above the character at an offset adds a chord rather than moving the cursor
+    var tapAddsChord: (Int) -> Bool = { _ in true }
     var onAddChord: ((Int, Int) -> Void)?
     var placeholder: String? {
         didSet {
@@ -457,10 +463,10 @@ final class ChordTextUIView: UITextView, ContentTextInput {
         onAddChord?(target.0, target.1)
     }
 
-    /// Whether a tap at `point` is above the letters (and not on a chord, which opens its menu instead)
+    /// Whether a tap at `point` adds a chord: it's above the letters, and not on a chord, which opens its menu instead
     fileprivate func isChordRoom(_ point: CGPoint) -> Bool {
         if buttons.contains(where: { $0.frame.insetBy(dx: -8, dy: -8).contains(point) }) { return false }
-        return chordTarget(at: point) != nil
+        return chordTarget(at: point).map { tapAddsChord($0.0) } ?? false
     }
 }
 
