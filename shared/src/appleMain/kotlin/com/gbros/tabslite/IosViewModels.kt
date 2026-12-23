@@ -108,6 +108,7 @@ class IosViewModels(
         account = app.account,
         feedback = app.feedback,
         reviews = app.reviews,
+        clipboard = app.editorClipboard,
         importFile = importFile?.let { document -> { app.documents.readText(document) ?: throw IllegalStateException("Couldn't read the file to import") } },
         editOwn = editOwn,
         initialSongQuery = songQuery,

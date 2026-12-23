@@ -183,13 +183,3 @@ export function serializeLine(line: EditorLine): string {
   }
   return result;
 }
-
-/**
- * Replaces the selection in raw markup with a `{ch:NAME}` tag and returns the new text and the
- * cursor position after the tag (`CreateTabViewModel.insertChord`). An empty chord is a no-op.
- */
-export function insertChordTag(text: string, selectionStart: number, selectionEnd: number, chord: string): { text: string; cursor: number } {
-  if (!chord) return { text, cursor: selectionEnd };
-  const tag = chordTag(chord);
-  return { text: text.substring(0, selectionStart) + tag + text.substring(selectionEnd), cursor: selectionStart + tag.length };
-}

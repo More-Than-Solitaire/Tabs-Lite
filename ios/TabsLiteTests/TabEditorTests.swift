@@ -389,12 +389,16 @@ final class VisualEditorViewModelTests: XCTestCase {
         XCTAssertNil(vm.state.editor.composition)
     }
 
-    func testSwitchingToMarkupAndBackKeepsTheContent() {
-        let vm = FakeCreateTabViewModel(store: FakeStore(), songId: "song-amazing-grace", tabId: "sample-amazing-grace")
-        XCTAssertEqual(vm.state.editorMode, .visual)
-        vm.editorModeUpdated(mode: .markup)
-        vm.contentUpdated(content: "[tab]{ch:C}Changed[/tab]", selectionStart: 0, selectionEnd: 0)
-        vm.editorModeUpdated(mode: .visual)
-        XCTAssertEqual(vm.state.editor.content.usedChords, ["C"])
+    func testChordsCopiedInOneEditorArePastedInAnother() {
+        let store = FakeStore()
+        let from = FakeCreateTabViewModel(store: store, songId: "song-new")
+        from.sectionTextChanged(sectionIndex: 0, text: "Hello world", selection: TextSelection(6, 6), composition: nil)
+        from.addChordAtCursor(name: "G")
+        from.sectionTextChanged(sectionIndex: 0, text: "Hello world", selection: TextSelection(0, 11), composition: nil)
+        from.textCopied()
+
+        let to = FakeCreateTabViewModel(store: store, songId: "song-new")
+        to.sectionTextChanged(sectionIndex: 0, text: "Hello world", selection: TextSelection(11), composition: nil)
+        XCTAssertEqual(to.state.content, "[tab]Hello {ch:G}world[/tab]")
     }
 }

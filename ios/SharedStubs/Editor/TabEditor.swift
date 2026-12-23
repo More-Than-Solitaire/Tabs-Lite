@@ -171,7 +171,10 @@ public struct EditorContent: Hashable, Sendable {
         let section = sections[sectionIndex]
         let known = clip.flatMap { clipEdit(section, newText, $0) }
         var source = self
-        if let known, known.cut, let clip { source = withoutChords(clip.copied.selection) }
+        // the chords of the text that was cut or pasted over go with it
+        if let known, known.start < known.end {
+            source = withoutChords(DocSelection(start: positionIn(section, known.start), end: positionIn(section, known.end)))
+        }
         let old = Array(source.lines[section.start..<section.end])
         let newOrigin = old.isEmpty ? neighbourOrigin(section.start) : newTabBlock()
         let edited = Self.editLines(old, newText, newOrigin, known).map(reclassify)
@@ -209,7 +212,7 @@ public struct EditorContent: Hashable, Sendable {
         chord.offset >= from && (chord.offset < to || to == length)
     }
 
-    /// This content without the chords of `selection`, which a cut takes with it
+    /// This content without the chords of `selection`
     private func withoutChords(_ selection: DocSelection) -> EditorContent {
         var newLines = lines
         for i in selection.start.line...selection.end.line {
@@ -229,7 +232,6 @@ public struct EditorContent: Hashable, Sendable {
         var start: Int
         var end: Int
         var pasted: [DocLine]
-        var cut: Bool
     }
 
     /// The edit that made `section`'s text `newText`, if it cut or pasted what was copied; otherwise nil
@@ -243,7 +245,7 @@ public struct EditorContent: Hashable, Sendable {
 
         if clip.copied.from == self, let range = offsets(clip.copied.selection),
            newText == oldText.u16Replacing(range.lowerBound, range.upperBound, with: "") {
-            return KnownEdit(start: range.lowerBound, end: range.upperBound, pasted: [], cut: true)
+            return KnownEdit(start: range.lowerBound, end: range.upperBound, pasted: [])
         }
 
         let text = clip.copied.text
@@ -255,7 +257,7 @@ public struct EditorContent: Hashable, Sendable {
               newText == oldText.u16Replacing(start, end, with: text) else { return nil }
         // finishing a word that was copied also ends with its text; only a paste replaces what was selected, or nothing
         guard start == end || clip.selection.flatMap(offsets) == start..<end else { return nil }
-        return KnownEdit(start: start, end: end, pasted: clip.copied.lines, cut: false)
+        return KnownEdit(start: start, end: end, pasted: clip.copied.lines)
     }
 
     public func addChord(line: Int, column: Int, name: String) -> EditorContent {
@@ -552,7 +554,7 @@ public struct EditorContent: Hashable, Sendable {
             if let origin = kept.first(where: \.inTab) ?? kept.first { return origin }
             // an empty line is only a gap, wherever it is
             if line.isBlankLine { return firstOrigin }
-            if pasted.indices.contains(i - first), !pasted[i - first].origin.inTab, !chordsIn(pasted[i - first]).isEmpty {
+            if pasted.indices.contains(i - first), !pasted[i - first].origin.inTab {
                 return firstOrigin.inTab ? LineOrigin(block: newOrigin.block + 1, inTab: false) : firstOrigin
             }
             return [firstOrigin, lastOrigin].first(where: \.inTab) ?? newOrigin

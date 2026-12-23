@@ -256,7 +256,7 @@ public protocol DocumentEditorActions: AnyObject {
     func deleteStaff(sectionIndex: Int)
 }
 
-/// `ui.create.CreateTabViewModel`: its `CreateTabActions` (the details, the markup editor and submitting) and
+/// `ui.create.CreateTabViewModel`: its `CreateTabActions` (the details and submitting) and
 /// `IDocumentEditorActions` (the visual editor)
 public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     var state: CreateTabUiState { get }
@@ -268,17 +268,12 @@ public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     /// What a new tab or version is; ignored for a fix or a change to the user's own tab
     func kindUpdated(kind: NewTabKind)
     func capoUpdated(capo: Int)
-    /// `contentUpdated(TextFieldValue)`, with the text and selection as plain values
-    func contentUpdated(content: String, selectionStart: Int, selectionEnd: Int)
     func versionDescriptionUpdated(versionDescription: String)
     func summaryUpdated(summary: String)
     /// Keep a new tab to the user (private), or submit it for review so everyone can find it
     func keepPrivateUpdated(keepPrivate: Bool)
     func tuningUpdated(tuning: TabTuning)
     func tuningSheetClosed()
-    /// Insert `{ch:chord}` at the markup editor's cursor
-    func insertChord(chord: String)
-    func editorModeUpdated(mode: EditorMode)
     /// What's typed in the song picker's search field changed; songs are searched for once the typing pauses
     func songQueryUpdated(query: String)
     /// Write the tab for `song`, one the song picker found

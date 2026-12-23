@@ -2541,13 +2541,6 @@ fieldset.card legend {
   gap: 0.4rem;
 }
 
-.markup-input {
-  width: 100%;
-  font-family: var(--mono);
-  line-height: 1.4;
-  resize: vertical;
-}
-
 /* The create tab page (CreateTabPage.tsx): details as chips, the editor, and a bar under it */
 
 .create-header {
@@ -2614,8 +2607,7 @@ fieldset.card legend {
   padding-top: 0.5rem;
 }
 
-.document-editor > .hint,
-.markup-editor > .hint {
+.document-editor > .hint {
   margin: 0 0 0.5rem;
   font-size: 0.9rem;
 }
@@ -2860,10 +2852,6 @@ fieldset.card legend {
   padding: 0.4rem 0;
   border-radius: 0.5rem;
   font-family: var(--mono);
-}
-
-.markup-editor .chord-bar {
-  flex: 0 1 auto;
 }
 
 /* The detail dialogs */

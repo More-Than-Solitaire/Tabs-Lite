@@ -12,6 +12,12 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.editor.CopiedText
+import com.gbros.tabslite.data.tab.editor.DocPosition
+import com.gbros.tabslite.data.tab.editor.DocSelection
+import com.gbros.tabslite.data.tab.editor.EditorClipboard
+import com.gbros.tabslite.data.tab.editor.EditorContent
+import com.gbros.tabslite.data.tab.editor.EditorSection
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.ui.common.UserMessage
@@ -541,6 +547,8 @@ class TestAdvancedSettingsScreen internal constructor(
 class TestCreateTabScreen internal constructor(
     /** The screen's ViewModel */
     private val viewModel: CreateTabViewModel,
+    /** The chords copied last, in any create tab screen */
+    private val clipboard: EditorClipboard,
 ) : OpenScreen(), CreateTabActions by viewModel {
 
     /** What the screen shows */
@@ -564,9 +572,19 @@ class TestCreateTabScreen internal constructor(
     val summary: String get() = viewModel.state.value.summary
 
     /**
-     * Type [text] into the text editor, replacing what's there
+     * Paste [markup] over everything in the editor, as when it was copied, with its chords, from another tab
      */
-    fun typeContent(text: String) = viewModel.contentUpdated(text, 0, 0)
+    fun typeContent(markup: String) {
+        val staves = { viewModel.state.value.editor.content.sections.indexOfFirst { it.kind == EditorSection.Kind.Staff } }
+        while (staves() != -1) viewModel.deleteStaff(staves())
+        val editor = viewModel.state.value.editor.content
+        val old = editor.textOf(editor.sections.first())
+        val source = EditorContent.fromMarkup(markup)
+        clipboard.copied = CopiedText(source, DocSelection(DocPosition(0, 0)), source.lines)
+        viewModel.sectionTextChanged(0, old, TextSelection(0, old.length), composition = null)
+        val text = clipboard.copied!!.text
+        viewModel.sectionTextChanged(0, text, TextSelection(text.length), composition = null)
+    }
 
     /**
      * Write [text] in the visual editor, replacing what's there, and leave the cursor at [cursor]

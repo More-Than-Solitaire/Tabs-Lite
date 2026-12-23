@@ -3,7 +3,6 @@ package com.gbros.tabslite.scenarios
 import androidx.lifecycle.SavedStateHandle
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.tab.TabContent
-import com.gbros.tabslite.data.tab.editor.EditorMode
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.create.ArtistMatch
@@ -316,16 +315,16 @@ class CreateTest {
     }
 
     @Test
-    fun chordsInsertedInTheTextEditorCantBreakTheMarkup() = app.scenario {
+    fun chordsAddedInTheEditorCantBreakTheMarkup() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val screen = newCreateTab(wonderwall.songId)
-        screen.typeContent("Today")
+        screen.writeInEditor("Today", cursor = 0)
 
-        screen.insertChord("A}")
-        assertEquals("{ch:A}Today", screen.state.shown().content)
-        // nothing left of the name inserts nothing
-        screen.insertChord("{}")
-        assertEquals("{ch:A}Today", screen.state.shown().content)
+        screen.addChordAtCursor("A}")
+        assertEquals("[tab]{ch:A}Today[/tab]", screen.state.shown().content)
+        // nothing left of the name adds nothing
+        screen.addChordAtCursor("{}")
+        assertEquals("[tab]{ch:A}Today[/tab]", screen.state.shown().content)
     }
 
     @Test
@@ -372,22 +371,9 @@ class CreateTest {
     }
 
     @Test
-    fun switchingToMarkupClosesTheFretPad() = app.scenario {
-        val screen = newCreateTab()
-        screen.tuningUpdated(TabTuning.Standard)
-        screen.insertTablature()
-        assertTrue(screen.state.shown().editor.fretPadOpen)
-
-        screen.editorModeUpdated(EditorMode.Markup)
-        assertFalse(screen.state.shown().editor.fretPadOpen)
-    }
-
-    @Test
     fun aDeletedStaffCanBePutBack() = app.scenario {
         val screen = newCreateTab()
         screen.typeContent("Intro\n[tab]e|--0--|\nB|--1--|[/tab]\nOutro")
-        screen.editorModeUpdated(EditorMode.Markup)
-        screen.editorModeUpdated(EditorMode.Visual)
         val before = screen.state.shown().content
 
         screen.deleteStaff(1)
@@ -397,14 +383,14 @@ class CreateTest {
         screen.onUserMessageAction(deleted.userMessage?.action!!)
         assertEquals(before, screen.state.shown().content)
 
-        // what was written since is kept, as markup too
+        // what was written since is kept
         screen.deleteStaff(1)
-        screen.editorModeUpdated(EditorMode.Markup)
-        screen.typeContent(screen.state.shown().content + "\nThe end")
+        val editor = screen.state.shown().editor.content
+        screen.writeInEditor(editor.textOf(editor.sections.first()) + "\nThe end")
         screen.onUserMessageAction(UserMessage.Action.UndoDelete)
         val restored = screen.state.shown().content
         assertTrue(restored, restored.contains("[tab]e|--0--|\nB|--1--|[/tab]"))
-        assertTrue(restored, restored.endsWith("The end"))
+        assertTrue(restored, restored.contains("The end"))
     }
 
     @Test

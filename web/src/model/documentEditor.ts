@@ -72,7 +72,7 @@ export function documentEditorState(markup: string): DocumentEditorState {
   return { content: contentFromMarkup(markup), selection: null, fretPadOpen: false, staffAsText: false, focusRequest: 0, lastDigit: null, copied: null };
 }
 
-/** The editor showing `markup` again, as when switching back from the markup editor */
+/** The editor showing `markup` instead, as when a file is imported */
 export function startEditing(state: DocumentEditorState, markup: string): DocumentEditorState {
   return { ...state, content: contentFromMarkup(markup), selection: null, fretPadOpen: false, staffAsText: false, lastDigit: null };
 }

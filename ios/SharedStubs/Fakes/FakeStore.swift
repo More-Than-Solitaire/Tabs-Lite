@@ -50,6 +50,8 @@ public final class FakeStore {
     /// Every playlist entry, in playlist order
     public var entries: [PlaylistEntry]
     public var settings = FakeSettings()
+    /// `EditorClipboard`: the text copied last in any tab editor, or nil if it had no chords
+    public var copiedText: CopiedText? = nil
     /// Whether the signed in account has Tabs Lite Pro. Off by default; the app's `-pro` launch argument turns it on.
     public var isPlus = false
     /// The TV the fakes pretend to be connected to, for screenshots of the remote (`-casting`)
