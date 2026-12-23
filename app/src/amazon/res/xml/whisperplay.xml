@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fire TV's DIAL service launches the app when a phone asks for this name (DialTvs.APP_NAME in :shared).
-     The payload arrives in the com.amazon.extra.DIAL_PARAM extra. -->
+<!-- Fire TV's DIAL service launches the app when a phone asks for this name (DialTvs.APP_NAME in :shared),
+     which then connects to SocketLineServer. -->
 <whisperplay>
     <dial>
         <application>

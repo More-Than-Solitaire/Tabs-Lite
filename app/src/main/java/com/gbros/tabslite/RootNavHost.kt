@@ -69,6 +69,7 @@ import com.gbros.tabslite.utilities.isSearchShortcut
 import com.gbros.tabslite.utilities.modifiers
 import androidx.compose.ui.input.key.key
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import com.gbros.tabslite.ui.tuner.navigateToTuner
@@ -103,7 +104,8 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
     val castReceiver = LocalContext.current.appContainer.castReceiver
     LaunchedEffect(isTv, castReceiver) {
         if (!isTv) return@LaunchedEffect
-        castReceiver.commands.collect { command ->
+        // a phone that opened the app may have asked for its tab before this collects
+        castReceiver.commands.onSubscription { castReceiver.pendingOpen.value?.let { emit(it) } }.collect { command ->
             when (command) {
                 is CastCommand.OpenTab -> {
                     // a tab already open for it only needs the settings, which its screen applies

@@ -61,11 +61,6 @@ packages:
   GoogleCast:
     url: https://github.com/googlecast/google-cast-ios-sdk
     from: "4.8.6"
-  # WebRTC, to show tabs in a TV's web browser (ios/TabsLite/Platform/WebRtcPeerConnection.swift): prebuilt libwebrtc,
-  # from the vendor of Android's. Not its smaller StreamWebRTCAudioOnly, which has no data channels.
-  StreamWebRTC:
-    url: https://github.com/GetStream/stream-video-swift-webrtc
-    from: "156.0.10"
 
 targets:
   # What the screens are written against: Swift mirrors of the Kotlin UI state types, the ViewModel protocols,
@@ -109,8 +104,6 @@ targets:
       # the dynamic framework, which needs no linker flags
       - package: GoogleCast
         product: GoogleCastDynamic
-      - package: StreamWebRTC
-        product: StreamWebRTC
     # The shared Kotlin code (:shared) as the static Shared.framework, built by Gradle for this build's
     # configuration and SDK (Kotlin Multiplatform's embedAndSignAppleFrameworkForXcode). Needs a JDK 21.
     preBuildScripts:
@@ -183,7 +176,7 @@ targets:
       groups: [app]
 
   # The free edition (Edition.FREE): the same app with accounts and what they give for free, but no Tabs Lite Pro,
-  # so no StoreKit, Google Cast or WebRTC, for a developer account that only publishes free apps. Its code differs from
+  # so no StoreKit or casting, for a developer account that only publishes free apps. Its code differs from
   # TabsLite's only behind `#if FREE`. It has TabsLite's bundle ID, so only one of them can be on the App Store
   # (or a device) at a time, and one can replace the other as an update.
   TabsLiteFree:
@@ -192,10 +185,10 @@ targets:
     sources:
       - path: TabsLite
         excludes:
-          # the StoreKit, Google Cast and WebRTC code, and the full edition's Info.plist
+          # the StoreKit and casting code, and the full edition's Info.plist
           - Platform/StoreKitService.swift
           - Platform/GoogleCast.swift
-          - Platform/WebRtcPeerConnection.swift
+          - Platform/WebViewScriptPage.swift
           - Info.plist
           - Info-Free.plist
       # the App Store privacy manifest: required-reason APIs and the data this edition collects (RELEASING.md)

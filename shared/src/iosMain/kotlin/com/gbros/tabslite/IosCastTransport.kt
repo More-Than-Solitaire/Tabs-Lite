@@ -1,11 +1,11 @@
 package com.gbros.tabslite
 
 import com.gbros.tabslite.data.cast.BridgedCastTransport
-import com.gbros.tabslite.data.cast.BridgedPeerChannelFactory
 import com.gbros.tabslite.data.cast.CastBridge
 import com.gbros.tabslite.data.cast.CastTransport
 import com.gbros.tabslite.data.cast.CompositeCastTransport
-import com.gbros.tabslite.data.cast.PeerConnectionBridgeFactory
+import com.gbros.tabslite.data.cast.PagePeerChannelFactory
+import com.gbros.tabslite.data.cast.ScriptPageFactory
 import com.gbros.tabslite.data.cast.WebRtcCastTransport
 import com.gbros.tabslite.data.firebase.FirestoreBridge
 import com.gbros.tabslite.data.firebase.FirestoreCastSignaling
@@ -19,7 +19,7 @@ import kotlinx.coroutines.SupervisorJob
  */
 fun createIosCastTransport(
     googleCast: CastBridge,
-    peers: PeerConnectionBridgeFactory,
+    pages: ScriptPageFactory,
     firestore: FirestoreBridge,
     signedInUid: () -> String?,
 ): CastTransport {
@@ -27,7 +27,7 @@ fun createIosCastTransport(
     return CompositeCastTransport(
         listOf(
             BridgedCastTransport(googleCast),
-            WebRtcCastTransport(FirestoreCastSignaling(firestore, signedInUid), BridgedPeerChannelFactory(peers), scope),
+            WebRtcCastTransport(FirestoreCastSignaling(firestore, signedInUid), PagePeerChannelFactory(pages), scope),
         ),
         scope,
     )
