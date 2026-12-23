@@ -112,4 +112,17 @@ class LowStorageTest {
         assertEquals(content, newTabScreen(declined.tabId).state.shown().tab?.content)
         assertEquals(content, newTabScreen(privateTab.tabId).state.shown().tab?.content)
     }
+
+    @Test
+    fun aTabSubmittedWithoutAnAccountIsKeptOnceItsDeclined() = app.scenario {
+        val content = "[ch]Em7[/ch] Today is gonna be the day"
+        // as version 4.2.0 submitted tabs
+        val submitted = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = content, status = "pending", author = "0")
+        close(newTabScreen(submitted.tabId))
+
+        backend.review(submitted.tabId, "rejected")
+        foregroundWithLowStorage()
+
+        assertEquals(content, newTabScreen(submitted.tabId).state.shown().tab?.content)
+    }
 }

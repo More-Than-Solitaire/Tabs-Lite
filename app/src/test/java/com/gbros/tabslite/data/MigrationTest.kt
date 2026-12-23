@@ -258,4 +258,40 @@ class MigrationTest {
             (1..6).map { dataAccess.getTabInstance("7567-$it").let { tab -> tab.type to tab.instrument } },
         )
     }
+
+    /** Saves a version 17 database with tabs with and without an author, and the [settings] stored in it */
+    private fun savedWithOldTabs(settings: List<String>) = saved(17) {
+        createVersion17Tables()
+        fun tab(id: String, status: String, content: String = "[ch]Am[/ch]", author: String = "0") = execSQL(
+            "INSERT INTO tabs (id, recommended, status, content, contributor_user_id) VALUES ('$id', '[]', '$status', '$content', '$author')"
+        )
+        tab("submitted", "pending")
+        tab("favorite", "approved")
+        tab("cached", "approved")
+        tab("popular", "approved")
+        tab("searchResult", "pending", content = "")
+        tab("7567-1", "approved")
+        tab("bobs", "pending", author = "bob")
+        for ((index, id) in listOf("favorite", "7567-1", "bobs").withIndex()) {
+            execSQL("INSERT INTO playlist_entry VALUES (${index + 1}, ${Playlist.FAVORITES_PLAYLIST_ID}, '$id', NULL, NULL, 5, 0)")
+        }
+        execSQL("INSERT INTO playlist_entry VALUES (9, ${Playlist.TOP_TABS_PLAYLIST_ID}, 'popular', NULL, NULL, 5, 0)")
+        for (name in settings) execSQL("INSERT INTO preferences VALUES ('$name', 'x')")
+    }
+
+    @Test
+    fun savedTabsWithNoAuthorFromOldVersionsAreNotedToBeClaimed() = runBlocking {
+        savedWithOldTabs(listOf("FAVORITES_SORT", "POPULAR_SORT", "PLAYLIST_SORT", "AUTOSCROLL_DELAY", "INSTRUMENT", "USE_FLATS", "APP_THEME", "PIN_CHORDS", "FONT_STYLE"))
+
+        val noted = open().dataAccess().getPreferenceValue(Preference.OLD_TABS_TO_CLAIM)
+
+        assertEquals(setOf("submitted", "favorite"), noted?.split(',')?.toSet())
+    }
+
+    @Test
+    fun noTabsAreNotedOnADeviceThatNeverHadAnOldVersion() = runBlocking {
+        savedWithOldTabs(listOf("APP_THEME", "INSTRUMENT"))
+
+        assertNull(open().dataAccess().getPreferenceValue(Preference.OLD_TABS_TO_CLAIM))
+    }
 }
