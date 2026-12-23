@@ -58,19 +58,31 @@ interface LanTvs {
     suspend fun forget(deviceId: String) = Unit
 }
 
-/** The Rokus [tvs] finds and launches the app on; [WebRtcCastTransport], which shares it, does the searching */
-class RokuTvs(private val tvs: DialTvs, scope: CoroutineScope) : LanTvs {
-    override val kind = CastDeviceKind.ROKU
+/** The TVs of one [kind] (Roku, Fire TV) that [tvs] finds and launches the app on */
+class LaunchedTvs(
+    /** Finds and launches the app on TVs of every kind */
+    private val tvs: DialTvs,
+    override val kind: CastDeviceKind,
+    /** Where [devices] is kept current */
+    scope: CoroutineScope,
+    /** Whether [discover] searches; only one of those sharing [tvs] should, as each search replaces the last */
+    private val searches: Boolean,
+) : LanTvs {
     override val devices: StateFlow<List<CastDevice>> = tvs.devices
-        .map { found -> found.filter { it.kind == CastDeviceKind.ROKU } }
+        .map { found -> found.filter { it.kind == kind } }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
     override val findTimeoutMs = 0L
-    override val openTimeoutMs = 45_000L
 
-    override fun discover(on: Boolean) = Unit
+    // a cold start on a Fire TV Stick takes a while
+    override val openTimeoutMs = 60_000L
+
+    override fun discover(on: Boolean) {
+        if (searches) tvs.discover(on)
+    }
+
     override suspend fun <T> whileSearching(block: suspend () -> T): T = block()
 
-    /** A Roku's ID is the address of its description */
+    /** A TV's ID is the address of its description */
     override fun address(deviceId: String) = LanAddress(Url(deviceId).host, PORT)
 
     override suspend fun open(deviceId: String): Boolean {
@@ -81,7 +93,7 @@ class RokuTvs(private val tvs: DialTvs, scope: CoroutineScope) : LanTvs {
     override suspend fun close(deviceId: String) = tvs.stop(deviceId)
 
     companion object {
-        /** The port the Roku app takes connections on (`CastPort` in `roku/src/source/lib/Cast.brs`) */
+        /** The port the TV apps take connections on (`CastPort` in `roku/src/source/lib/Cast.brs`, `SocketLineServer` on Fire TV) */
         const val PORT = 8791
 
         /** What the app is launched with; it takes phones however it was started, so this only says why */
