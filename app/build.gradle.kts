@@ -174,6 +174,7 @@ dependencies {
     "fullImplementation"(libs.google.play.services.cast.framework)
     "fullImplementation"(libs.google.play.services.cast.tv)
     "fullImplementation"(libs.androidx.mediarouter)
+    "fullImplementation"(libs.tiny.webrtc) // casting to TV browsers
     // DIAL is plain HTTP on the Wi-Fi, which Android refuses OkHttp but not CIO's own sockets, so the app needn't allow it everywhere
     "fullImplementation"(libs.ktor.client.cio)
 

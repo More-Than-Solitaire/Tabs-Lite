@@ -4,14 +4,13 @@ import com.gbros.tabslite.data.cast.BridgedCastTransport
 import com.gbros.tabslite.data.cast.CastBridge
 import com.gbros.tabslite.data.cast.CastTransport
 import com.gbros.tabslite.data.cast.CompositeCastTransport
-import com.gbros.tabslite.data.cast.PagePeerChannelFactory
-import com.gbros.tabslite.data.cast.ScriptPageFactory
 import com.gbros.tabslite.data.cast.WebRtcCastTransport
 import com.gbros.tabslite.data.firebase.FirestoreBridge
 import com.gbros.tabslite.data.firebase.FirestoreCastSignaling
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import org.morethansolitaire.tinywebrtc.TinyWebRtc
 
 /**
  * The phone's link to a TV: Google Cast to the Tabs Lite TV app, or WebRTC to a TV browser showing tabslite.com/cast.
@@ -19,7 +18,6 @@ import kotlinx.coroutines.SupervisorJob
  */
 fun createIosCastTransport(
     googleCast: CastBridge,
-    pages: ScriptPageFactory,
     firestore: FirestoreBridge,
     signedInUid: () -> String?,
 ): CastTransport {
@@ -27,7 +25,7 @@ fun createIosCastTransport(
     return CompositeCastTransport(
         listOf(
             BridgedCastTransport(googleCast),
-            WebRtcCastTransport(FirestoreCastSignaling(firestore, signedInUid), PagePeerChannelFactory(pages), scope),
+            WebRtcCastTransport(FirestoreCastSignaling(firestore, signedInUid), TinyWebRtcPeerChannelFactory(TinyWebRtc()), scope),
         ),
         scope,
     )
