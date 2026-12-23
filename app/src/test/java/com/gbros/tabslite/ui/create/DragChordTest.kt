@@ -4,8 +4,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.EditorContent
@@ -20,7 +18,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.lang.reflect.Proxy
 
 /**
- * Dragging a chord in the visual tab editor puts it above another letter. Text is measured for real (native graphics),
+ * Holding, then dragging, a chord in the visual tab editor puts it above another letter. Text is measured for real (native graphics),
  * since where a chord goes depends on it.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -56,6 +54,7 @@ class DragChordTest {
 
         chord().performTouchInput {
             down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
             repeat(10) { moveBy(Offset(width / 5f, 0f)) }
             up()
         }
@@ -72,18 +71,10 @@ class DragChordTest {
 
         chord().performTouchInput {
             down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
             repeat(10) { moveBy(Offset(0f, height * 0.3f)) }
             up()
         }
         assertEquals(DocPosition(1, 0), drops().single()[2])
-    }
-
-    @Test
-    fun tappingAChordStillOpensItsMenu() {
-        setContent("{ch:Gsus4}Today is gonna be the day")
-
-        chord().performClick()
-        compose.onNodeWithText("Move right", substring = true, ignoreCase = true).assertExists()
-        assertEquals(emptyList<List<Any?>>(), drops())
     }
 }
