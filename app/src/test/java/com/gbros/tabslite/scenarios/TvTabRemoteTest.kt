@@ -23,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 class TvTabRemoteTest {
     /** The app on the TV */
     @get:Rule
-    val app = TestApp(Edition.FOSS)
+    val app = TestApp(Edition.FREE)
 
     /** The phone casting to it */
     private val phone = FakeCastReceiverTransport()

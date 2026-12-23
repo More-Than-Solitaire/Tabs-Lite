@@ -72,7 +72,9 @@ For the free edition, skip the items below about In-App Purchase, the subscripti
   Tabs Lite on this TV first") connects when it's opened, also after the Apple TV has slept.
 - [ ] **Add tvOS** to the app in App Store Connect, with a description, screenshots (1920×1080) and privacy details that
   match `TabsLiteTV/PrivacyInfo.xcprivacy`, and upload an archive of the `TabsLiteTV` scheme.
-- [ ] **Review notes.** Say that everything works with the remote alone. Only the Android app can cast to it so far, and that
-  needs Tabs Lite Pro, which the TV app neither sells nor mentions. The app must not name Android either (guideline 2.3.10).
+- [ ] **Signing in.** Sign in on a real Apple TV with a code approved at tabslite.com/tv, with production Firebase: CI only
+  tests it with fakes, as the emulators there have no functions.
+- [ ] **Review notes.** Say that everything works with the remote alone. Give the reviewer an account and how to approve
+  the TV's code. Only the Android app can cast to it so far, and that needs Tabs Lite Pro, which the TV app doesn't sell. The app must not name Android either (guideline 2.3.10).
 - [ ] **Once it's in the App Store**, set `APPLE_TV_APP_RELEASED` in the Android app's `ui/cast/CastPicker.kt`, so its Cast
   menu tells people to open the app on their Apple TV.

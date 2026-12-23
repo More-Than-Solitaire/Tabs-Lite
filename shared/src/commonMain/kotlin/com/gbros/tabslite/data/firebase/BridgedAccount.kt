@@ -5,6 +5,8 @@ import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.GoogleSignIn
+import com.gbros.tabslite.data.TvSignInCode
+import com.gbros.tabslite.data.TvSignInPoll
 import com.gbros.tabslite.data.UiHost
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.TAG
@@ -56,6 +58,9 @@ interface AuthBridge {
     /** Signs in as [email] with the sign-in [link] it was sent */
     fun signInWithEmailLink(email: String, link: String, callback: AuthCallback)
 
+    /** Signs in with a token the backend made for the account, once a TV's code was approved */
+    fun signInWithCustomToken(token: String, callback: AuthCallback)
+
     /** Signs the user out */
     fun signOut()
 }
@@ -85,6 +90,8 @@ class BridgedAccountAuth(private val bridge: AuthBridge) : AccountAuth {
     override suspend fun signInWithAppleIdToken(idToken: String, rawNonce: String) = await { bridge.signInWithApple(idToken, rawNonce, it) }
 
     override suspend fun sendSignInLinkToEmail(email: String, continueUrl: String) = await { bridge.sendSignInLinkToEmail(email, continueUrl, it) }
+
+    override suspend fun signInWithCustomToken(token: String) = await { bridge.signInWithCustomToken(token, it) }
 
     override fun isSignInWithEmailLink(link: String): Boolean = bridge.isSignInWithEmailLink(link)
 
@@ -186,6 +193,25 @@ class BridgedAccountFunctions(private val functions: FunctionsBridge) : AccountF
 
     override suspend fun deleteAccount() {
         call("deleteAccount", null)
+    }
+
+    override suspend fun startTvSignIn(): TvSignInCode {
+        val data = call("startTvSignIn", null) as Map<*, *>
+        return TvSignInCode(
+            secret = data["secret"] as String,
+            userCode = data["userCode"] as String,
+            expiresInSeconds = (data["expiresInSeconds"] as Number).toLong(),
+            pollIntervalSeconds = (data["pollIntervalSeconds"] as Number).toLong(),
+        )
+    }
+
+    override suspend fun pollTvSignIn(secret: String): TvSignInPoll {
+        val data = call("pollTvSignIn", mapOf("secret" to secret)) as Map<*, *>
+        return when (data["status"]) {
+            "approved" -> TvSignInPoll.Approved(data["token"] as String)
+            "expired" -> TvSignInPoll.Expired
+            else -> TvSignInPoll.Pending
+        }
     }
 
     /** What the callable function [name] returned; throws [AccountFunctions.FunctionException] if it fails */

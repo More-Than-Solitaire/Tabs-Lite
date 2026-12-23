@@ -19,17 +19,8 @@ settings:
     SWIFT_EMIT_LOC_STRINGS: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
 settingGroups:
-  # Both editions of the app
-  app:
-    PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite
-    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-    TARGETED_DEVICE_FAMILY: "1,2"
-    CODE_SIGN_STYLE: Automatic
-    FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
-    OTHER_LDFLAGS: $(inherited) -framework Shared
-    # the Gradle build writes outside the sandbox
-    ENABLE_USER_SCRIPT_SANDBOXING: NO
+  # Firebase and Sentry, for every app
+  services:
     # Firebase: the app's GoogleService-Info.plist (production). CI builds with
     # TABSLITE_FIREBASE_USE_PLIST=NO, which uses the local emulators of the demo-tabslite project below
     # instead, so CI never touches production (ios.yml starts them).
@@ -43,6 +34,17 @@ settingGroups:
     TABSLITE_GOOGLE_REVERSED_CLIENT_ID: com.googleusercontent.apps.442430777802-2vkbp8g27irf36u8bbhjob182aue3ivs
     # the ios project in Sentry (a DSN isn't a secret); CI builds with it empty, which turns Sentry off
     SENTRY_DSN: https://d8f348e63f6e19f653200736de440123@o4510925368393728.ingest.us.sentry.io/4512579095822336
+  # Both editions of the iPhone app
+  app:
+    PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+    OTHER_LDFLAGS: $(inherited) -framework Shared
+    # the Gradle build writes outside the sandbox
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
 
 packages:
   # Firestore and Functions for the shared Kotlin code's bridges (ios/TabsLite/Platform/FirebaseBridges.swift)
@@ -173,7 +175,7 @@ targets:
         com.apple.developer.applesignin:
           - Default
     settings:
-      groups: [app]
+      groups: [app, services]
 
   # The free edition (Edition.FREE): the same app with accounts and what they give for free, but no Tabs Lite Pro,
   # so no StoreKit or casting, for a developer account that only publishes free apps. Its code differs from
@@ -269,7 +271,7 @@ targets:
         com.apple.developer.applesignin:
           - Default
     settings:
-      groups: [app]
+      groups: [app, services]
       base:
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) FREE
 
@@ -320,8 +322,8 @@ targets:
         SKIP_INSTALL: YES
         DEFINES_MODULE: YES
 
-  # The Apple TV app: search, Popular, the tab screen and casting to it from a phone, without accounts, Firebase or
-  # Sentry (createTvAppContainer). It has the iPhone app's bundle ID, so the two are one app on the App Store.
+  # The Apple TV app (Edition.FREE): what the iPhone app has that suits a TV, with accounts, Firebase and Sentry, and
+  # casting to it from a phone. It has the iPhone app's bundle ID, so the two are one app on the App Store.
   TabsLiteTV:
     type: application
     platform: tvOS
@@ -334,13 +336,18 @@ targets:
         buildPhase: resources
       # what it shares with the iPhone app: the strings, the adapters over the Kotlin ViewModels, and drawing tabs
       - path: TabsLite/Resources/Localizable.xcstrings
+      - path: TabsLite/GoogleService-Info.plist
       - path: TabsLite/App/Strings.swift
+      - path: TabsLite/Bindings/AccountAdapters.swift
       - path: TabsLite/Bindings/Adapters.swift
       - path: TabsLite/Bindings/Conversions.swift
       - path: TabsLite/Bindings/SharingAdapters.swift
       - path: TabsLite/Bindings/ToolAdapters.swift
       - path: TabsLite/Common/FlowLayout.swift
+      - path: TabsLite/Platform/AuthBridges.swift
+      - path: TabsLite/Platform/FirebaseBridges.swift
       - path: TabsLite/Platform/KeepScreenOn.swift
+      - path: TabsLite/Platform/SentryServices.swift
       - path: TabsLite/Tab/AutoscrollDriver.swift
       - path: TabsLite/Tab/ChordDiagrams.swift
       - path: TabsLite/Tab/ContentPosition.swift
@@ -348,6 +355,14 @@ targets:
       - path: TabsLite/Tab/TabLineLayout.swift
     dependencies:
       - target: SharedStubsTV
+      - package: Firebase
+        product: FirebaseFirestore
+      - package: Firebase
+        product: FirebaseFunctions
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Sentry
+        product: Sentry
     preBuildScripts:
       - name: Build the shared Kotlin framework
         basedOnDependencyAnalysis: false
@@ -371,7 +386,18 @@ targets:
         NSLocalNetworkUsageDescription: Tabs Lite lets phones on your Wi-Fi show tabs on this TV.
         NSBonjourServices:
           - _tabslite._tcp
+        # Firebase: GoogleService-Info.plist, unless TABSLITE_FIREBASE_USE_PLIST is NO (CI), which uses the
+        # TABSLITE_FIREBASE_* settings instead (see FirebaseSetup)
+        TabsLiteFirebaseUsePlist: $(TABSLITE_FIREBASE_USE_PLIST)
+        TabsLiteFirebaseProjectID: $(TABSLITE_FIREBASE_PROJECT_ID)
+        TabsLiteFirebaseAppID: $(TABSLITE_FIREBASE_APP_ID)
+        TabsLiteFirebaseAPIKey: $(TABSLITE_FIREBASE_API_KEY)
+        TabsLiteFirebaseSenderID: $(TABSLITE_FIREBASE_SENDER_ID)
+        TabsLiteFirebaseEmulatorHost: $(TABSLITE_FIREBASE_EMULATOR_HOST)
+        # Sentry is off when this is empty (ios/RELEASING.md)
+        SentryDSN: $(SENTRY_DSN)
     settings:
+      groups: [services]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gbros.tabslite
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

@@ -21,9 +21,7 @@ struct TVRootView: View {
             }
             .tabItem { Label(L.s("ios_tv_search"), systemImage: "magnifyingglass") }
             .tag(TVPage.search)
-            TVSettingsPage()
-                .tabItem { Label(L.s("tab_tv_settings"), systemImage: "gearshape") }
-                .tag(TVPage.settings)
+            page(.settings, title: L.s("tab_tv_settings")) { TVSettingsPage(home: $0) }
         }
         .preferredColorScheme(home?.state.appTheme.colorScheme)
         .onAppear { if home == nil { home = TVScreens.home() } }
@@ -52,6 +50,7 @@ struct TVRootView: View {
         case .song(let songId, let name): TVSongVersionsScreen(songId: songId, name: name).id(songId)
         case .artist(let artistId, let name): TVArtistScreen(artistId: artistId, name: name).id(artistId)
         case .tab, .playlistEntry: TVTabScreen(route: route).id(route)
+        case .account: TVAccountScreen()
         case .playlist(let playlistId): TVPlaylistScreen(playlistId: playlistId).id(playlistId)
         }
     }

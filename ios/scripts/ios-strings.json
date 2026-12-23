@@ -161,5 +161,13 @@
   "ios_tv_search_yours": {
     "value": "On this Apple TV",
     "comment": "Apple TV: heading of the songs already downloaded that match what's typed in the search field"
+  },
+  "ios_tv_account_prompt": {
+    "value": "Sign in with a free Tabs Lite account to rate tabs and open your private ones here.",
+    "comment": "Apple TV: on the account page, above the code to sign in with, in the version of the app without Tabs Lite Pro"
+  },
+  "ios_tv_delete_on_iphone": {
+    "value": "You signed in with Apple, so to delete your account, open Tabs Lite on your iPhone or iPad.",
+    "comment": "Apple TV: on the account page in place of the button to delete the account, which has to be confirmed with Apple on another device"
   }
 }

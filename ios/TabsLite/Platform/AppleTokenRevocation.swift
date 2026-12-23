@@ -13,11 +13,6 @@ final class AppleTokenRevocation: NSObject, ASAuthorizationControllerDelegate, A
     /// Kept while its sheet is showing
     private var controller: ASAuthorizationController?
 
-    /// Whether the signed-in account uses Sign in with Apple
-    nonisolated static var isNeeded: Bool {
-        FirebaseSetup.isConfigured && Auth.auth().currentUser?.providerData.contains { $0.providerID == "apple.com" } == true
-    }
-
     /// Asks the user to confirm with Apple, then revokes the account's tokens, while it's still signed in.
     ///
     /// A failure (no Apple key in Firebase yet, or no Apple Account on this device) is reported but doesn't stop the

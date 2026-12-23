@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Cast to the Apple TV app on a booted simulator from a scripted phone (scripts/fake-phone.mjs), after checking that the app
-# advertises itself with Bonjour, and screenshot what it shows. The app runs on tabslite.com's public API.
+# advertises itself with Bonjour, and screenshot what it shows. The app gets tabs from the
+# local Firebase emulators, and search and Popular from tabslite.com's public API.
 #   ios/scripts/tv-cast-test.sh <simulator udid> <path to TabsLiteTV.app> <output folder>
 set -euo pipefail
 DEVICE="$1"
@@ -43,8 +44,8 @@ sleep 3
 nc -z -w 2 127.0.0.1 "$PORT" || { echo "::error::The app doesn't take connections after coming back"; exit 1; }
 echo "Casting works"
 
-# a public tab the TV downloads itself, with its chord shapes
+# a public tab the TV downloads itself, from the Firestore emulator (seed-emulator.mjs)
 xcrun simctl terminate "$DEVICE" "$BUNDLE"
-xcrun simctl launch "$DEVICE" "$BUNDLE" -tab 7567-4169
+xcrun simctl launch "$DEVICE" "$BUNDLE" -tab emulator-amazing-grace
 sleep 12
 xcrun simctl io "$DEVICE" screenshot "$OUT/live-tab.png"

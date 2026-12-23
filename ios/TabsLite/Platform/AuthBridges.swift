@@ -1,11 +1,14 @@
 // Signing in, for the shared Kotlin code: the Swift side of `AuthBridge` (Firebase Auth) and
 // `GoogleSignInBridge` (GoogleSignIn-iOS), shared/src/commonMain/.../data/firebase/BridgedAccount.kt.
 // Sign in with Apple's sheet is SwiftUI's `SignInWithAppleButton` in AccountScreen; its ID token and nonce
-// reach Firebase through `signInWithApple`.
+// reach Firebase through `signInWithApple`. The Apple TV app only signs in with a custom token, once the code it shows is
+// approved on another device: the other ways need a browser, a keyboard or a sheet.
 import FirebaseAuth
 import FirebaseCore
 import Foundation
+#if !os(tvOS)
 import GoogleSignIn
+#endif
 import Shared
 import UIKit
 
@@ -23,6 +26,27 @@ final class FirebaseAuthBridge: NSObject, Shared.AuthBridge {
         })
     }
 
+    func signInWithCustomToken(token: String, callback: any Shared.AuthCallback) {
+        guard let auth else { return callback.onError(error: FirebaseValues.notConfigured) }
+        auth.signIn(withCustomToken: token) { _, error in
+            Self.finish(error, callback)
+        }
+    }
+
+    /// Whether the signed-in account uses Sign in with Apple
+    static var usesApple: Bool {
+        FirebaseSetup.isConfigured && Auth.auth().currentUser?.providerData.contains { $0.providerID == "apple.com" } == true
+    }
+
+    #if os(tvOS)
+    private static let notOnTV = Shared.FirebaseBridgeError(code: "UNIMPLEMENTED", message: "An Apple TV signs in with a code")
+
+    func signInWithGoogle(idToken: String, callback: any Shared.AuthCallback) { callback.onError(error: Self.notOnTV) }
+    func signInWithApple(idToken: String, rawNonce: String, callback: any Shared.AuthCallback) { callback.onError(error: Self.notOnTV) }
+    func sendSignInLinkToEmail(email: String, continueUrl: String, callback: any Shared.AuthCallback) { callback.onError(error: Self.notOnTV) }
+    func isSignInWithEmailLink(link: String) -> Bool { false }
+    func signInWithEmailLink(email: String, link: String, callback: any Shared.AuthCallback) { callback.onError(error: Self.notOnTV) }
+    #else
     func signInWithGoogle(idToken: String, callback: any Shared.AuthCallback) {
         // Firebase's iOS SDK takes the access token from the same sign-in too
         let accessToken = GoogleSignInService.shared.takeAccessToken(forIdToken: idToken) ?? ""
@@ -55,15 +79,16 @@ final class FirebaseAuthBridge: NSObject, Shared.AuthBridge {
         }
     }
 
-    func signOut() {
-        try? auth?.signOut()
-    }
-
     private func signIn(_ credential: AuthCredential, _ callback: any Shared.AuthCallback) {
         guard let auth else { return callback.onError(error: FirebaseValues.notConfigured) }
         auth.signIn(with: credential) { _, error in
             Self.finish(error, callback)
         }
+    }
+    #endif
+
+    func signOut() {
+        try? auth?.signOut()
     }
 
     private static func accountUser(_ user: User) -> Shared.AccountUser {
@@ -89,6 +114,7 @@ final class FirebaseAuthBridge: NSObject, Shared.AuthBridge {
     }
 }
 
+#if !os(tvOS)
 /// `GoogleSignInBridge` over GoogleSignIn-iOS, with the OAuth client ID from `GoogleService-Info.plist`
 /// (`CLIENT_ID`, there once the iOS app is registered in Firebase with Google sign-in on)
 final class GoogleSignInService: NSObject, Shared.GoogleSignInBridge {
@@ -141,3 +167,4 @@ final class GoogleSignInService: NSObject, Shared.GoogleSignInBridge {
     @discardableResult
     func handle(_ url: URL) -> Bool { GIDSignIn.sharedInstance.handle(url) }
 }
+#endif
