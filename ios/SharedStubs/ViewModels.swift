@@ -226,6 +226,8 @@ public protocol DocumentEditorActions: AnyObject {
     /// The text field showing the section at `sectionIndex` changed: its text, or just where the cursor is, and the
     /// text the keyboard is composing
     func sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?)
+    /// The text last selected was copied or cut (called just before or after); pasting it brings its chords back
+    func textCopied()
     /// Put a chord above the character after the cursor
     func addChordAtCursor(name: String)
     func renameChord(line: Int, chordIndex: Int, name: String)

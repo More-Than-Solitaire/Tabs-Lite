@@ -296,7 +296,9 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         // what the field reported is what it already shows, so it needs no new revision unless the edit changes more
         takingInTyping = true
         defer { takingInTyping = false }
-        if textChanged { editor = editor.editSection(sectionIndex, text) }
+        // a word the keyboard is still composing was typed, even if it's the one that was copied
+        let clip = composition == nil ? copied.map { ClipState(copied: $0, selection: editorSelection, cursor: selection.max) } : nil
+        if textChanged { editor = editor.editSection(sectionIndex, text, clip: clip) }
         // the edited section's lines start where they did, so the field's selection maps onto them directly
         let start = EditorContent.positionIn(text, firstLine: section.start, offset: selection.min)
         editorSelection = DocSelection(start: start, end: EditorContent.positionIn(text, firstLine: section.start, offset: selection.max))
@@ -320,6 +322,14 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         if editor.sections.map({ editor.textOf($0) }) != expected || editor.sectionIndexOf(start) != sectionIndex {
             form.editor.revision += 1
         }
+    }
+
+    /// The text copied or cut last, or nil if it had no chords
+    @ObservationIgnored private var copied: CopiedText?
+
+    /// iOS reports a copy or cut before it happens, while the text is still selected
+    public func textCopied() {
+        copied = editorSelection.flatMap { editor.copyText($0) }
     }
 
     public func staffCellTapped(sectionIndex: Int, line: Int, column: Int) {

@@ -246,6 +246,31 @@ final class EditorContentTests: XCTestCase {
         XCTAssertEqual(markupOf(edited), "Intro: {ch:C}\n[tab]notes[/tab]\n[tab]{ch:G}lyrics[/tab]")
     }
 
+    func testDeletingAHeadingKeepsTheChordsAboveTheLyricUnderIt() {
+        let song = EditorContent.fromMarkup("[tab]{ch:C}one[/tab]\n\n[Verse 2]\n[tab]{ch:G}two[/tab]")
+        XCTAssertEqual(markupOf(song.editSection(0, "one\n\ntwo")), "[tab]{ch:C}one[/tab]\n\n[tab]{ch:G}two[/tab]")
+    }
+
+    func testALineTypedAtTheEndOfAVerseGetsItsChordsAbove() {
+        let song = EditorContent.fromMarkup("[tab]{ch:C}one[/tab]\n\n[Verse 2]\n[tab]{ch:G}two[/tab]")
+        let typed = song.editSection(0, "one\n\n\n[Verse 2]\ntwo").editSection(0, "one\nnew words\n\n[Verse 2]\ntwo")
+        XCTAssertEqual(
+            markupOf(typed.addChord(line: 1, column: 4, name: "Am")),
+            "[tab]{ch:C}one[/tab]\n[tab]new {ch:Am}words[/tab]\n\n[Verse 2]\n[tab]{ch:G}two[/tab]"
+        )
+    }
+
+    func testCuttingAndPastingBringsTheChordsBack() {
+        let c = content("{ch:C}one {ch:G}two {ch:D}three")
+        let selection = DocSelection(start: DocPosition(line: 0, column: 4), end: DocPosition(line: 0, column: 8))
+        guard let copied = c.copyText(selection) else { return XCTFail("nothing copied") }
+        let cut = c.editSection(0, "one three", clip: ClipState(copied: copied, selection: selection, cursor: 4))
+        XCTAssertEqual(markupOf(cut), "[tab]{ch:C}one {ch:D}three[/tab]")
+        let cursor = DocSelection(start: DocPosition(line: 0, column: 4))
+        let pasted = cut.editSection(0, "one two three", clip: ClipState(copied: copied, selection: cursor, cursor: 8))
+        XCTAssertEqual(markupOf(pasted), markupOf(c))
+    }
+
     func testTablatureTypedOutsideATabBlockMovesIntoOne() {
         XCTAssertEqual(markupOf(EditorContent.fromMarkup("Intro notes").editSection(0, "Intro notes\ne|--0--|")), "Intro notes\n[tab]e|--0--|[/tab]")
     }

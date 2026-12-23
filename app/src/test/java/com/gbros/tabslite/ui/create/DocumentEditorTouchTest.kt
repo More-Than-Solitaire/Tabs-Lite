@@ -138,6 +138,7 @@ class DocumentEditorTouchTest {
         override fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) {
             cursor = selection.start
         }
+        override fun textCopied() {}
         override fun addChordAtCursor(name: String) {}
         override fun renameChord(line: Int, chordIndex: Int, name: String) {}
         override fun moveChord(line: Int, chordIndex: Int, delta: Int) {}

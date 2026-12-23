@@ -10,6 +10,7 @@ import {
   sectionTextChanged,
   staffCellTapped,
   staffCursorIn,
+  textCopied,
   type DocumentEditorState,
   type FretPadKey,
 } from '../../model/documentEditor';
@@ -286,6 +287,12 @@ function ChordTextSection({
 
   const report = (el: HTMLTextAreaElement) => onChange((s) => sectionTextChanged(s, sectionIndex, el.value, el.selectionStart, el.selectionEnd));
 
+  // the system's clipboard only gets the text, so the editor remembers the chords above it
+  const reportCopy = (el: HTMLTextAreaElement) => {
+    const { selectionStart, selectionEnd } = el;
+    if (selectionStart !== selectionEnd) onChange((s) => textCopied(s, sectionIndex, selectionStart, selectionEnd));
+  };
+
   // Only report the cursor when it moved, so clicks and arrow keys don't re-render for nothing.
   const reportCursor = (el: HTMLTextAreaElement) =>
     onChange((s) => {
@@ -400,6 +407,8 @@ function ChordTextSection({
           onSelect={(e) => reportCursor(e.currentTarget)}
           onKeyUp={(e) => reportCursor(e.currentTarget)}
           onFocus={(e) => reportCursor(e.currentTarget)}
+          onCopy={(e) => reportCopy(e.currentTarget)}
+          onCut={(e) => reportCopy(e.currentTarget)}
         />
         {dropTarget && <span class="doc-drop" style={{ left: `${dropTarget.column}ch`, top: `${(dropTarget.line - section.start) * LINE_HEIGHT_EM}em` }} />}
         {marks.map((mark, i) => (

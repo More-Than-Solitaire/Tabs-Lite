@@ -33,7 +33,9 @@ class DragChordTest {
 
     /** Shows the visual editor on [markup], recording its actions in [calls] */
     private fun setContent(markup: String) {
-        val actions = Proxy.newProxyInstance(IDocumentEditorActions::class.java.classLoader, arrayOf(IDocumentEditorActions::class.java)) { _, method, args ->
+        val actions = Proxy.newProxyInstance(IDocumentEditorActions::class.java.classLoader, arrayOf(IDocumentEditorActions::class.java)) { proxy, method, args ->
+            // Compose compares the actions with the ones it had
+            if (method.name == "equals") return@newProxyInstance proxy === args[0]
             calls += method.name to args.orEmpty().toList()
             null
         } as IDocumentEditorActions

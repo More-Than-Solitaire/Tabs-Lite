@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.create
 
+import android.content.ClipboardManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -34,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -59,6 +61,7 @@ import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -128,6 +131,14 @@ fun DocumentEditor(
     var chordPicker by remember { mutableStateOf<ChordPickerRequest?>(null) }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    // a text field doesn't say when its text is copied or cut, and crashes if its LocalClipboard is wrapped to find out
+    val currentActions by rememberUpdatedState(actions)
+    val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
+    DisposableEffect(clipboard) {
+        val listener = ClipboardManager.OnPrimaryClipChangedListener { currentActions.textCopied() }
+        clipboard?.addPrimaryClipChangedListener(listener)
+        onDispose { clipboard?.removePrimaryClipChangedListener(listener) }
+    }
     // the fret pad takes the keyboard's place
     LaunchedEffect(state.fretPadOpen) {
         if (state.fretPadOpen) {
@@ -668,6 +679,7 @@ private fun DocumentEditorPreview() {
             state = DocumentEditorState(EditorContent.fromMarkup("[Chorus]\n[tab]{ch:Bb}Even if the {ch:F}sun refused to shine\nEven if we {ch:Gm}lived[/tab]\n[tab]e|--0--|\nB|--1--|[/tab]"), selection = null, composition = null, focusRequest = 0),
             actions = object : IDocumentEditorActions {
                 override fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) {}
+                override fun textCopied() {}
                 override fun addChordAtCursor(name: String) {}
                 override fun renameChord(line: Int, chordIndex: Int, name: String) {}
                 override fun moveChord(line: Int, chordIndex: Int, delta: Int) {}

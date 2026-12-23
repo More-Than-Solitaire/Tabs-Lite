@@ -12,6 +12,29 @@ data class DocPosition(val line: Int, val column: Int)
 /** [start] is never after [end]. */
 data class DocSelection(val start: DocPosition, val end: DocPosition = start)
 
+/** Text copied or cut in the editor with the chords above it, which the system's clipboard doesn't keep */
+data class CopiedText(
+    /** The content it was copied from, to tell a cut from a later edit */
+    val from: EditorContent,
+    /** Where it was in [from] */
+    val selection: DocSelection,
+    /** The lines copied, the first and last only as far as they were selected */
+    val lines: List<DocLine>,
+) {
+    /** What the system's clipboard has */
+    val text: String get() = lines.joinToString("\n") { it.line.text }
+}
+
+/** What [EditorContent.editSection] needs to tell whether an edit cut or pasted [copied] */
+data class ClipState(
+    /** The text copied or cut last */
+    val copied: CopiedText,
+    /** What was selected before the edit, or null if nothing had the cursor */
+    val selection: DocSelection?,
+    /** Where the cursor is after the edit, as an offset in the section's new text */
+    val cursor: Int,
+)
+
 /** Lines are `[start, end)`; a text section after the last staff can be empty, to give somewhere to type below it. */
 data class EditorSection(val kind: Kind, val start: Int, val end: Int) {
     /** Whether a section is text or tablature (a staff) */
@@ -52,21 +75,86 @@ data class EditorContent(val lines: List<DocLine>) {
 
     /**
      * Keeps each chord above the character it was placed on. Lines that turn into tablature (or stop being tablature)
-     * move to the matching kind of section.
+     * move to the matching kind of section. With [clip], text that was cut and pasted takes its chords along.
      */
-    fun editSection(sectionIndex: Int, newText: String): EditorContent {
+    fun editSection(sectionIndex: Int, newText: String, clip: ClipState? = null): EditorContent {
         val section = sections.getOrNull(sectionIndex) ?: return this
-        val old = lines.subList(section.start, section.end)
-        val newOrigin = old.firstOrNull()?.origin ?: neighbourOrigin(section.start)
-        val edited = editLines(old, newText, newOrigin).map { reclassify(it) }
+        val known = clip?.let { clipEdit(section, newText, it) }
+        val source = if (known?.cut == true) withoutChords(clip.copied.selection) else this
+        val old = source.lines.subList(section.start, section.end)
+        val newOrigin = if (old.isEmpty()) neighbourOrigin(section.start) else newTabBlock()
+        val edited = editLines(old, newText, newOrigin, known).map { reclassify(it) }
         return EditorContent(lines.subList(0, section.start) + edited + lines.subList(section.end, lines.size))
+    }
+
+    /** The text of [selection] with its chords, or null if it has none (then the system's clipboard is enough) */
+    fun copyText(selection: DocSelection): CopiedText? {
+        val (start, end) = selection
+        if (start.line < 0 || end.line >= lines.size) return null
+        val copied = (start.line..end.line).map { i ->
+            val line = lines[i].line
+            val from = if (i == start.line) start.column.coerceIn(0, line.text.length) else 0
+            val to = if (i == end.line) end.column.coerceIn(from, line.text.length) else line.text.length
+            val text = line.text.substring(from, to)
+            lines[i].copy(
+                line = when (line) {
+                    is RawLine -> RawLine(text)
+                    is ChordLine -> ChordLine(text, line.chords.filter { isCopied(it, line.text, from, to) }.map { it.copy(offset = it.offset - from) })
+                }
+            )
+        }
+        return if (copied.any { chordsIn(it).isNotEmpty() }) CopiedText(this, selection, copied) else null
+    }
+
+    /** This content with [selection] deleted, or cut if it's what was [copied] (its chords then go too) */
+    fun withoutText(selection: DocSelection, copied: CopiedText? = null): EditorContent {
+        val index = sectionIndexOf(selection.start) ?: return this
+        val section = sections[index]
+        val start = offsetIn(section, selection.start)
+        val end = offsetIn(section, selection.end)
+        return editSection(index, textOf(section).removeRange(start, end), copied?.let { ClipState(it, selection, start) })
+    }
+
+    /** This content without the chords of [selection], which a cut takes with it */
+    private fun withoutChords(selection: DocSelection): EditorContent = EditorContent(
+        lines.mapIndexed { i, docLine ->
+            val line = docLine.line
+            if (i !in selection.start.line..selection.end.line || line !is ChordLine) return@mapIndexed docLine
+            val from = if (i == selection.start.line) selection.start.column else 0
+            val to = if (i == selection.end.line) selection.end.column else line.text.length
+            docLine.copy(line = line.copy(chords = line.chords.filterNot { isCopied(it, line.text, from, to) }))
+        }
+    )
+
+    /** The edit that made [section]'s text [newText], if it cut or pasted what was copied; otherwise null */
+    private fun clipEdit(section: EditorSection, newText: String, clip: ClipState): KnownEdit? {
+        val oldText = textOf(section)
+        fun offsetsOf(selection: DocSelection): Pair<Int, Int>? =
+            if (selection.start.line < section.start || selection.end.line >= section.end) null
+            else offsetIn(section, selection.start) to offsetIn(section, selection.end)
+
+        if (clip.copied.from === this) {
+            offsetsOf(clip.copied.selection)?.let { (start, end) ->
+                if (newText == oldText.removeRange(start, end)) return KnownEdit(start, end, emptyList(), cut = true)
+            }
+        }
+
+        val text = clip.copied.text
+        val start = clip.cursor - text.length
+        val end = oldText.length - (newText.length - clip.cursor)
+        // a single letter is more likely typed than pasted
+        if (text.length < 2 || start < 0 || end !in start..oldText.length) return null
+        if (newText != oldText.replaceRange(start, end, text)) return null
+        // finishing a word that was copied also ends with its text; only a paste replaces what was selected, or nothing
+        if (start != end && clip.selection?.let(::offsetsOf) != start to end) return null
+        return KnownEdit(start, end, clip.copied.lines, cut = false)
     }
 
     /** Adds chord [name] at [column] of [line]; nothing changes if [line] isn't text or the name is empty once cleaned */
     fun addChord(line: Int, column: Int, name: String): EditorContent {
         val cleanName = sanitizeChordName(name)
         if (cleanName.isEmpty()) return this
-        return updateChordLine(line) { it.copy(chords = (it.chords + PlacedChord(characterStart(it.text, column.coerceAtLeast(0)), cleanName)).sortedBy { c -> c.offset }) }
+        return chordsAbove(line).updateChordLine(line) { it.copy(chords = (it.chords + PlacedChord(characterStart(it.text, column.coerceAtLeast(0)), cleanName)).sortedBy { c -> c.offset }) }
     }
 
     /** Renames the chord at [chordIndex] on [line]; nothing changes if the name is empty once cleaned */
@@ -109,7 +197,7 @@ data class EditorContent(val lines: List<DocLine>) {
         if (lines.getOrNull(to.line)?.line !is ChordLine) return this
         val column = to.column.coerceAtLeast(0)
         if (to.line == line && column == chord.offset) return this
-        return removeChord(line, chordIndex).updateChordLine(to.line) {
+        return removeChord(line, chordIndex).chordsAbove(to.line).updateChordLine(to.line) {
             val (before, after) = it.chords.partition { c -> c.offset < column }
             var free = column + 1
             it.copy(chords = before + chord.copy(offset = column) + after.map { c ->
@@ -146,7 +234,7 @@ data class EditorContent(val lines: List<DocLine>) {
     /** Below [line], or below its whole staff if it's in one. Returns the position at the start of the new staff's first line. */
     fun insertStaff(line: Int, staff: List<String>): Pair<EditorContent, DocPosition> {
         val at = indexBelow(line)
-        val origin = lines.getOrNull(line)?.origin?.takeIf { it.inTab } ?: LineOrigin(nextBlockId(), inTab = true)
+        val origin = lines.getOrNull(line)?.origin?.takeIf { it.inTab } ?: newTabBlock()
         // staves without an empty line between them count as one, so writing in either would change both
         val gap = DocLine(ChordLine(""), origin)
         val gapBefore = if (isStaffLine(lines, at - 1)) listOf(gap) else emptyList()
@@ -219,7 +307,20 @@ data class EditorContent(val lines: List<DocLine>) {
 
     /** For lines added at [index]: the block of the line before if it's a `[tab]` block, or else a new `[tab]` block */
     private fun neighbourOrigin(index: Int): LineOrigin =
-        lines.getOrNull(index - 1)?.origin?.takeIf { it.inTab } ?: LineOrigin(nextBlockId(), inTab = true)
+        lines.getOrNull(index - 1)?.origin?.takeIf { it.inTab } ?: newTabBlock()
+
+    /** A `[tab]` block no line is in yet */
+    private fun newTabBlock(): LineOrigin = LineOrigin(nextBlockId(), inTab = true)
+
+    /**
+     * Puts [line] in a `[tab]` block for its first chord: outside one the tab screen would put the chord between the
+     * words, not above them. A line that already has chords between its words stays as it is.
+     */
+    private fun chordsAbove(line: Int): EditorContent {
+        val docLine = lines.getOrNull(line) ?: return this
+        if (docLine.origin.inTab || (docLine.line as? ChordLine)?.chords?.isEmpty() != true) return this
+        return EditorContent(lines.toMutableList().apply { set(line, docLine.copy(origin = newTabBlock())) })
+    }
 
     /** A block number no line has yet */
     private fun nextBlockId(): Int = (lines.maxOfOrNull { it.origin.block } ?: -1) + 1
@@ -232,7 +333,7 @@ data class EditorContent(val lines: List<DocLine>) {
         val line = docLine.line
         return when {
             line is ChordLine && TabMarkup.isTablatureLine(line.text) -> {
-                val origin = if (docLine.origin.inTab) docLine.origin else LineOrigin(nextBlockId(), inTab = true)
+                val origin = if (docLine.origin.inTab) docLine.origin else newTabBlock()
                 DocLine(RawLine(TabMarkup.serializeLine(line)), origin)
             }
             line is RawLine && !TabMarkup.isTablatureLine(line.text) -> docLine.copy(line = TabMarkup.parseLine(line.text))
@@ -240,7 +341,17 @@ data class EditorContent(val lines: List<DocLine>) {
         }
     }
 
+    /** An edit whose place is known, rather than worked out from the text: `[start, end)` of the old text became [pasted], or was cut */
+    internal data class KnownEdit(val start: Int, val end: Int, val pasted: List<DocLine>, val cut: Boolean)
+
     companion object {
+        /** The chords of [docLine]; none if it's tablature or null */
+        private fun chordsIn(docLine: DocLine?): List<PlacedChord> = (docLine?.line as? ChordLine)?.chords.orEmpty()
+
+        /** Whether [chord], on a line with [text], is above its characters `[from, to)`; one past the last character goes with that character */
+        private fun isCopied(chord: PlacedChord, text: String, from: Int, to: Int): Boolean =
+            chord.offset >= from && (chord.offset < to || to == text.length)
+
         /** Whether [column] of [text] is between the two halves of a character outside the BMP, as an emoji; a chord written there would break it */
         private fun splitsCharacter(text: String, column: Int): Boolean = column in 1 until text.length && text[column].isLowSurrogate() && text[column - 1].isHighSurrogate()
 
@@ -307,16 +418,19 @@ data class EditorContent(val lines: List<DocLine>) {
         }
 
         /**
-         * Chords inside the replaced text are dropped if it spanned a line break, or otherwise move to its start. New
-         * lines join the block of the line the edit started on, or [newOrigin] if there were no lines.
+         * Chords inside the replaced text are dropped if it spanned a line break, or otherwise move to its start.
+         *
+         * A line stays in the block of the text it keeps: a `[tab]` block if it joins lines of both kinds, as outside
+         * one the tab screen would put its chords between the words. New text goes in the `[tab]` block it's next to,
+         * or else in [newOrigin]. [known] says where the edit is, if that needn't be worked out.
          */
-        internal fun editLines(old: List<DocLine>, newText: String, newOrigin: LineOrigin): List<DocLine> {
+        internal fun editLines(old: List<DocLine>, newText: String, newOrigin: LineOrigin, known: KnownEdit? = null): List<DocLine> {
             val oldText = old.joinToString("\n") { it.line.text }
             if (oldText == newText && old.isNotEmpty()) return old
             val newTexts = newText.split('\n')
-            if (old.isEmpty()) return newTexts.map { DocLine(ChordLine(it), newOrigin) }
+            if (old.isEmpty()) return newTexts.mapIndexed { i, text -> DocLine(ChordLine(text, chordsIn(known?.pasted?.getOrNull(i))), newOrigin) }
 
-            val (prefix, suffix) = commonAffix(oldText, newText)
+            val (prefix, suffix) = if (known != null) known.start to oldText.length - known.end else commonAffix(oldText, newText)
             val oldEnd = oldText.length - suffix
             val newEnd = newText.length - suffix
 
@@ -328,9 +442,21 @@ data class EditorContent(val lines: List<DocLine>) {
             val startsAtLineEnd = start.column == old[first].line.text.length
 
             val chordsByLine = List(newStop.line - first + 1) { mutableListOf<PlacedChord>() }
-            fun chordsOf(i: Int) = (old[i].line as? ChordLine)?.chords.orEmpty()
+            fun chordsOf(i: Int) = chordsIn(old[i])
+            // typing at the end of a line puts the text under a chord there
+            val endChordsStay = startsAtLineEnd && first == oldStop.line
 
-            if (first == oldStop.line && first == newStop.line) {
+            if (known != null) {
+                // its place is certain, so the chords around it can't be mistaken for ones in it
+                chordsByLine[0] += chordsOf(first).filter { it.offset < start.column || endChordsStay }
+                if (!endChordsStay) {
+                    chordsByLine.last() += chordsOf(oldStop.line).filter { it.offset >= oldStop.column }
+                        .map { it.copy(offset = it.offset - oldStop.column + newStop.column) }
+                }
+                known.pasted.forEachIndexed { i, line ->
+                    chordsByLine[i] += chordsIn(line).map { if (i == 0) it.copy(offset = it.offset + start.column) else it }
+                }
+            } else if (first == oldStop.line && first == newStop.line) {
                 chordsByLine[0] += shiftChords(old[first].line.text, newTexts[first], chordsOf(first))
             } else {
                 for (i in first..oldStop.line) {
@@ -346,13 +472,29 @@ data class EditorContent(val lines: List<DocLine>) {
                 }
             }
 
-            val origin = old[first].origin
+            val firstOrigin = old[first].origin
+            val lastOrigin = old[oldStop.line].origin
+            val keepsStart = old[first].line.text.take(start.column).isNotBlank() ||
+                chordsOf(first).any { it.offset < start.column || startsAtLineEnd }
+            val keepsEnd = old[oldStop.line].line.text.drop(oldStop.column).isNotBlank() ||
+                (!endChordsStay && chordsOf(oldStop.line).any { it.offset >= oldStop.column })
+            fun originOf(i: Int, line: EditorLine): LineOrigin {
+                val kept = listOfNotNull(firstOrigin.takeIf { i == first && keepsStart }, lastOrigin.takeIf { i == newStop.line && keepsEnd })
+                if (kept.isNotEmpty()) return kept.find { it.inTab } ?: kept.first()
+                // an empty line is only a gap, wherever it is
+                if (line.isBlank) return firstOrigin
+                val pasted = known?.pasted?.getOrNull(i - first)
+                if (pasted != null && !pasted.origin.inTab && chordsIn(pasted).isNotEmpty()) {
+                    return if (firstOrigin.inTab) LineOrigin(newOrigin.block + 1, inTab = false) else firstOrigin
+                }
+                return listOf(firstOrigin, lastOrigin).find { it.inTab } ?: newOrigin
+            }
             val middle = (first..newStop.line).map { i ->
                 val previous = old.getOrNull(i)?.line?.takeIf { i <= oldStop.line }
                 val chords = chordsByLine[i - first].sortedBy { it.offset }
                 // raw lines (tablature) stay raw; whether they still are tablature is decided afterwards
                 val line = if (previous is RawLine && chords.isEmpty()) RawLine(newTexts[i]) else ChordLine(newTexts[i], chords)
-                DocLine(line, origin)
+                DocLine(line, originOf(i, line))
             }
             return old.subList(0, first) + middle + old.subList(oldStop.line + 1, old.size)
         }

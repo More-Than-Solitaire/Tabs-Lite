@@ -4,6 +4,7 @@ import {
   contentChords,
   contentFromMarkup,
   contentToMarkup,
+  copyText,
   editSection,
   insertSectionHeader,
   insertStaff,
@@ -156,6 +157,107 @@ describe('editorContent', () => {
       const c = contentFromMarkup('Intro: {ch:C}\n[tab]{ch:G}lyrics[/tab]');
       const edited = editSection(c, 0, 'Intro: \nnotes\nlyrics');
       expect(contentToMarkup(edited)).toBe('Intro: {ch:C}\n[tab]notes[/tab]\n[tab]{ch:G}lyrics[/tab]');
+    });
+  });
+
+  describe('the block of an edited line', () => {
+    const song = '[tab]{ch:C}one[/tab]\n\n[Verse 2]\n[tab]{ch:G}two[/tab]';
+    const edit = (c: EditorContent, from: string, to: string) => editSection(c, 0, textOf(c, c.sections[0]).replace(from, to));
+    const withChord = (c: EditorContent, text: string) => contentToMarkup(addChordAt(c, texts(c).indexOf(text), 4, 'Am'));
+
+    it('keeps chords above a lyric whose heading is deleted', () => {
+      const saved = '[tab]{ch:C}one[/tab]\n\n[tab]{ch:G}two[/tab]';
+      expect(contentToMarkup(edit(contentFromMarkup(song), '[Verse 2]\n', ''))).toBe(saved);
+      const cleared = edit(contentFromMarkup(song), '[Verse 2]', '');
+      expect(contentToMarkup(edit(cleared, '\n\ntwo', '\ntwo'))).toBe(saved);
+    });
+
+    it('keeps chords above a lyric joined to a heading and split again', () => {
+      const joined = edit(contentFromMarkup(song), '[Verse 2]\ntwo', '[Verse 2]two');
+      expect(contentToMarkup(edit(joined, ']two', ']\ntwo'))).toBe('[tab]{ch:C}one[/tab]\n\n[tab][Verse 2][/tab]\n[tab]{ch:G}two[/tab]');
+    });
+
+    it('puts a line typed at the end of a verse in a tab block', () => {
+      const typed = edit(edit(contentFromMarkup(song), 'one\n', 'one\n\n'), 'one\n', 'one\nnew words');
+      expect(withChord(typed, 'new words')).toBe('[tab]{ch:C}one[/tab]\n[tab]new {ch:Am}words[/tab]\n\n[Verse 2]\n[tab]{ch:G}two[/tab]');
+    });
+
+    it('puts a line typed under an inserted heading in a tab block', () => {
+      const [inserted, cursor] = insertSectionHeader(contentFromMarkup(song), 1, 'Chorus');
+      const lines = texts(inserted);
+      lines[cursor.line] = 'new words';
+      expect(withChord(editSection(inserted, 0, lines.join('\n')), 'new words')).toContain('[Chorus]\n[tab]new {ch:Am}words[/tab]\n');
+    });
+
+    it('draws the first chord added to a line above it, and leaves chords between words there', () => {
+      expect(contentToMarkup(addChordAt(contentFromMarkup('plain words'), 0, 6, 'G'))).toBe('[tab]plain {ch:G}words[/tab]');
+      expect(contentToMarkup(addChordAt(contentFromMarkup('Intro: {ch:C} '), 0, 8, 'G'))).toBe('Intro: {ch:C} {ch:G}');
+      expect(contentToMarkup(edit(contentFromMarkup('Intro: {ch:C}'), 'Intro', 'Outro'))).toBe('Outro: {ch:C}');
+    });
+  });
+
+  describe('cutting, copying and pasting', () => {
+    /** Selects `text` in the first section and copies it; `cut` removes it too. Pastes with `paste`. */
+    const select = (c: EditorContent, text: string) => {
+      const start = textOf(c, c.sections[0]).indexOf(text);
+      return { start: positionIn(textOf(c, c.sections[0]), 0, start), end: positionIn(textOf(c, c.sections[0]), 0, start + text.length) };
+    };
+    const copy = (c: EditorContent, text: string) => {
+      const { start, end } = select(c, text);
+      return copyText(c, start, end)!;
+    };
+    const cut = (c: EditorContent, text: string) => {
+      const old = textOf(c, c.sections[0]);
+      return editSection(c, 0, old.replace(text, ''), { copied: copy(c, text), selection: select(c, text), cursor: old.indexOf(text) });
+    };
+    const paste = (c: EditorContent, copied: ReturnType<typeof copy>, at: number) => {
+      const old = textOf(c, c.sections[0]);
+      const text = copied.lines.map(({ line }) => line.text).join('\n');
+      const cursor = positionIn(old, 0, at);
+      return editSection(c, 0, old.slice(0, at) + text + old.slice(at), { copied, selection: { start: cursor, end: cursor }, cursor: at + text.length });
+    };
+
+    it('puts back what was cut, chords and all', () => {
+      const c = contentFromMarkup('[tab]a{ch:Eb}b[/tab]\n\n[Outro]\n[tab]{ch:Ab}Come, they {ch:Bbm}told me{ch:Fm}[/tab]\n[tab]{ch:Ab}Our newborn King[/tab]');
+      const text = '[Outro]\nCome, they told me';
+      const at = textOf(c, c.sections[0]).indexOf(text);
+      const without = cut(c, text);
+      expect(contentToMarkup(without)).toBe('[tab]a{ch:Eb}b[/tab]\n\n[tab]{ch:Ab}Our newborn King[/tab]');
+      expect(contentToMarkup(paste(without, copy(c, text), at))).toBe(contentToMarkup(c).replace('[Outro]', '[tab][Outro][/tab]'));
+    });
+
+    it('takes the chords of words cut from a line along, and leaves the others', () => {
+      const c = content('{ch:C}one {ch:G}two {ch:D}three');
+      const without = cut(c, 'two ');
+      expect(contentToMarkup(without)).toBe('[tab]{ch:C}one {ch:D}three[/tab]');
+      expect(contentToMarkup(paste(without, copy(c, 'two '), 9))).toBe('[tab]{ch:C}one {ch:D}three{ch:G}two [/tab]');
+      expect(contentToMarkup(paste(without, copy(c, 'two '), 4))).toBe(contentToMarkup(c));
+    });
+
+    it('pastes a verse again with its chords, next to one with the same words', () => {
+      const c = content('{ch:C}la la', '{ch:G}la {ch:D}la', 'end');
+      expect(contentToMarkup(paste(c, copy(c, 'la la\nla la\n'), 0))).toBe(
+        ['{ch:C}la la', '{ch:G}la {ch:D}la', '{ch:C}la la', '{ch:G}la {ch:D}la', 'end'].map((l) => `[tab]${l}[/tab]`).join('\n'),
+      );
+    });
+
+    it('keeps chords between words there', () => {
+      const c = contentFromMarkup('Intro: {ch:C} {ch:G}\n[tab]{ch:D}lyrics[/tab]\n[tab]end[/tab]');
+      const pasted = paste(c, copy(c, 'Intro:  \n'), textOf(c, c.sections[0]).indexOf('end'));
+      expect(contentToMarkup(pasted)).toBe('Intro: {ch:C} {ch:G}\n[tab]{ch:D}lyrics[/tab]\nIntro: {ch:C} {ch:G}\n[tab]end[/tab]');
+    });
+
+    it('adds no chords when the same word is typed, or other text is pasted', () => {
+      const c = content('{ch:C}the th');
+      const copied = copy(c, 'the');
+      const end = { line: 0, column: 6 };
+      const type = (text: string) => contentToMarkup(editSection(c, 0, text, { copied, selection: { start: end, end }, cursor: text.length }));
+      expect(type('the the')).toBe('[tab]{ch:C}the the[/tab]');
+      expect(type('the thxyz')).toBe('[tab]{ch:C}the thxyz[/tab]');
+    });
+
+    it('has nothing to remember for text without chords', () => {
+      expect(copyText(content('{ch:C}one two'), { line: 0, column: 4 }, { line: 0, column: 7 })).toBeNull();
     });
   });
 

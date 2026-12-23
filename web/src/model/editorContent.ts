@@ -127,21 +127,111 @@ export function positionIn(text: string, firstLine: number, offset: number): Doc
 /**
  * Replace the text of the section at `sectionIndex` with `newText`, keeping each chord above the
  * character it was placed on. Lines that turn into tablature (or stop being tablature) move to the
- * matching kind of section.
+ * matching kind of section. With `clip`, text that was cut and pasted takes its chords along.
  */
-export function editSection(content: EditorContent, sectionIndex: number, newText: string): EditorContent {
+export function editSection(content: EditorContent, sectionIndex: number, newText: string, clip?: ClipState): EditorContent {
   const section = content.sections[sectionIndex];
   if (!section) return content;
-  const old = content.lines.slice(section.start, section.end);
-  const newOrigin = old[0]?.origin ?? neighbourOrigin(content, section.start);
-  const edited = editLines(old, newText, newOrigin).map((line) => reclassify(content, line));
+  const known = clip ? clipEdit(content, section, newText, clip) : null;
+  const old = (known?.cut ? withoutChords(content, clip!.copied) : content).lines.slice(section.start, section.end);
+  const newOrigin = old.length > 0 ? newTabBlock(content) : neighbourOrigin(content, section.start);
+  const edited = editLines(old, newText, newOrigin, known ?? undefined).map((line) => reclassify(content, line));
   return editorContent([...content.lines.slice(0, section.start), ...edited, ...content.lines.slice(section.end)]);
+}
+
+/** Text copied or cut in the editor, with the chords above it, which the system's clipboard doesn't keep */
+export interface CopiedText {
+  /** The content it was copied from, to tell a cut from a later edit */
+  from: EditorContent;
+  start: DocPosition;
+  end: DocPosition;
+  /** The lines copied, the first and last only as far as they were selected */
+  lines: DocLine[];
+}
+
+/** What `editSection` needs to tell whether an edit cut or pasted `copied` */
+export interface ClipState {
+  copied: CopiedText;
+  /** What was selected before the edit, or null if nothing had the cursor */
+  selection: { start: DocPosition; end: DocPosition } | null;
+  /** Where the cursor is after the edit, as an offset in the section's new text */
+  cursor: number;
+}
+
+/** The text from `start` to `end` with its chords, or null if it has none (then the system's clipboard is enough) */
+export function copyText(content: EditorContent, start: DocPosition, end: DocPosition): CopiedText | null {
+  const lines: DocLine[] = [];
+  for (let i = start.line; i <= end.line; i++) {
+    const docLine = content.lines[i];
+    if (!docLine) return null;
+    const { text } = docLine.line;
+    const from = i === start.line ? start.column : 0;
+    const to = i === end.line ? end.column : text.length;
+    if (docLine.line.kind === 'raw') {
+      lines.push({ ...docLine, line: rawLine(text.substring(from, to)) });
+      continue;
+    }
+    const chords = docLine.line.chords.filter((c) => isCopied(c, text, from, to)).map((c) => ({ ...c, offset: c.offset - from }));
+    lines.push({ ...docLine, line: chordLine(text.substring(from, to), chords) });
+  }
+  return lines.some(({ line }) => line.kind === 'chord' && line.chords.length > 0) ? { from: content, start, end, lines } : null;
+}
+
+/** Whether a chord of a line with `text` is above its characters `[from, to)`; one past the last character goes with that character */
+function isCopied(chord: PlacedChord, text: string, from: number, to: number): boolean {
+  return chord.offset >= from && (chord.offset < to || to === text.length);
+}
+
+/** `content` without the chords of `copied`, which a cut takes with it */
+function withoutChords(content: EditorContent, copied: CopiedText): EditorContent {
+  const { start, end } = copied;
+  return editorContent(
+    content.lines.map((docLine, i) => {
+      const { line } = docLine;
+      if (i < start.line || i > end.line || line.kind !== 'chord') return docLine;
+      const from = i === start.line ? start.column : 0;
+      const to = i === end.line ? end.column : line.text.length;
+      return { ...docLine, line: { ...line, chords: line.chords.filter((c) => !isCopied(c, line.text, from, to)) } };
+    }),
+  );
+}
+
+/** An edit whose place is known, rather than worked out from the text: `[start, end)` of the old text was replaced */
+interface KnownEdit {
+  start: number;
+  end: number;
+  /** The lines pasted there, with their chords */
+  pasted: DocLine[];
+  cut: boolean;
+}
+
+/** The edit that made the section's text `newText`, if it cut or pasted what was copied; otherwise null */
+function clipEdit(content: EditorContent, section: EditorSection, newText: string, { copied, selection, cursor }: ClipState): KnownEdit | null {
+  const oldText = textOf(content, section);
+  const inSection = (range: { start: DocPosition; end: DocPosition }) => range.start.line >= section.start && range.end.line < section.end;
+
+  if (copied.from === content && inSection(copied)) {
+    const start = offsetIn(content, section, copied.start);
+    const end = offsetIn(content, section, copied.end);
+    if (newText === oldText.substring(0, start) + oldText.substring(end)) return { start, end, pasted: [], cut: true };
+  }
+
+  const text = copied.lines.map(({ line }) => line.text).join('\n');
+  const start = cursor - text.length;
+  const end = oldText.length - (newText.length - cursor);
+  // a single letter is more likely typed than pasted
+  if (text.length < 2 || start < 0 || end < start) return null;
+  if (newText !== oldText.substring(0, start) + text + oldText.substring(end)) return null;
+  // finishing a word that was copied also ends with its text; only a paste replaces what was selected, or nothing
+  const replacesSelection =
+    !!selection && inSection(selection) && offsetIn(content, section, selection.start) === start && offsetIn(content, section, selection.end) === end;
+  return start === end || replacesSelection ? { start, end, pasted: copied.lines, cut: false } : null;
 }
 
 export function addChordAt(content: EditorContent, line: number, column: number, name: string): EditorContent {
   const cleanName = sanitizeChordName(name);
   if (!cleanName) return content;
-  return updateChordLine(content, line, (l) => ({ ...l, chords: [...l.chords, { offset: Math.max(0, column), name: cleanName }].sort(byOffset) }));
+  return updateChordLine(chordsAbove(content, line), line, (l) => ({ ...l, chords: [...l.chords, { offset: Math.max(0, column), name: cleanName }].sort(byOffset) }));
 }
 
 export function renameChordAt(content: EditorContent, line: number, chordIndex: number, name: string): EditorContent {
@@ -183,7 +273,7 @@ export function moveChordTo(content: EditorContent, line: number, chordIndex: nu
   if (!chord || content.lines[to.line]?.line.kind !== 'chord') return content;
   const column = Math.max(0, to.column);
   if (to.line === line && column === chord.offset) return content;
-  return updateChordLine(removeChordAt(content, line, chordIndex), to.line, (l) => {
+  return updateChordLine(chordsAbove(removeChordAt(content, line, chordIndex), to.line), to.line, (l) => {
     const before = l.chords.filter((c) => c.offset < column);
     let free = column + 1;
     const after = l.chords
@@ -308,15 +398,19 @@ function buildSections(lines: DocLine[]): EditorSection[] {
  * - on the line where it ends, chords after it move with the text that follows
  * - chords inside the replaced text are dropped if it spanned a line break, or otherwise move to its start
  *
- * New lines join the block of the line the edit started on, or `newOrigin` if there were no lines.
+ * A line stays in the block of the text it keeps: a `[tab]` block if it joins lines of both kinds, as
+ * outside one the tab view would put its chords between the words. New text goes in the `[tab]` block it's
+ * next to, or else in `newOrigin`. `known` says where the edit is, if that needn't be worked out.
  */
-export function editLines(old: DocLine[], newText: string, newOrigin: LineOrigin): DocLine[] {
+export function editLines(old: DocLine[], newText: string, newOrigin: LineOrigin, known?: KnownEdit): DocLine[] {
   const oldText = old.map(({ line }) => line.text).join('\n');
   if (oldText === newText && old.length > 0) return old;
   const newTexts = newText.split('\n');
-  if (old.length === 0) return newTexts.map((text) => ({ line: chordLine(text), origin: newOrigin }));
+  if (old.length === 0) {
+    return newTexts.map((text, i) => ({ line: chordLine(text, chordsIn(known?.pasted[i])), origin: newOrigin }));
+  }
 
-  const [prefix, suffix] = commonAffix(oldText, newText);
+  const [prefix, suffix] = known ? [known.start, oldText.length - known.end] : commonAffix(oldText, newText);
   const oldEnd = oldText.length - suffix;
   const newEnd = newText.length - suffix;
 
@@ -328,12 +422,17 @@ export function editLines(old: DocLine[], newText: string, newOrigin: LineOrigin
   const startsAtLineEnd = start.column === old[first].line.text.length;
 
   const chordsByLine: PlacedChord[][] = Array.from({ length: newStop.line - first + 1 }, () => []);
-  const chordsOf = (i: number) => {
-    const line = old[i].line;
-    return line.kind === 'chord' ? line.chords : [];
-  };
+  const chordsOf = (i: number) => chordsIn(old[i]);
 
-  if (first === oldStop.line && first === newStop.line) {
+  if (known) {
+    // its place is certain, so the chords around it can't be mistaken for ones in it
+    chordsByLine[0].push(...chordsOf(first).filter((c) => c.offset < start.column || (startsAtLineEnd && first === oldStop.line)));
+    if (!(startsAtLineEnd && first === oldStop.line)) {
+      const after = chordsOf(oldStop.line).filter((c) => c.offset >= oldStop.column);
+      chordsByLine[chordsByLine.length - 1].push(...after.map((c) => ({ ...c, offset: c.offset - oldStop.column + newStop.column })));
+    }
+    known.pasted.forEach((line, i) => chordsByLine[i].push(...chordsIn(line).map((c) => ({ ...c, offset: c.offset + (i === 0 ? start.column : 0) }))));
+  } else if (first === oldStop.line && first === newStop.line) {
     // the edit is within one line
     chordsByLine[0].push(...shiftChords(old[first].line.text, newTexts[first], chordsOf(first)));
   } else {
@@ -348,14 +447,28 @@ export function editLines(old: DocLine[], newText: string, newOrigin: LineOrigin
     }
   }
 
-  const origin = old[first].origin;
+  const firstOrigin = old[first].origin;
+  const lastOrigin = old[oldStop.line].origin;
+  const keepsStart = /\S/.test(old[first].line.text.substring(0, start.column)) || chordsOf(first).some((c) => c.offset < start.column || startsAtLineEnd);
+  const keepsEnd =
+    /\S/.test(old[oldStop.line].line.text.substring(oldStop.column)) ||
+    (!(startsAtLineEnd && first === oldStop.line) && chordsOf(oldStop.line).some((c) => c.offset >= oldStop.column));
+  const originOf = (i: number, line: EditorLine): LineOrigin => {
+    const kept = [...(i === first && keepsStart ? [firstOrigin] : []), ...(i === newStop.line && keepsEnd ? [lastOrigin] : [])];
+    if (kept.length > 0) return kept.find((o) => o.inTab) ?? kept[0];
+    // an empty line is only a gap, wherever it is
+    if (isBlankLine(line)) return firstOrigin;
+    const pasted = known?.pasted[i - first];
+    if (pasted && !pasted.origin.inTab && chordsIn(pasted).length > 0) return firstOrigin.inTab ? { block: newOrigin.block + 1, inTab: false } : firstOrigin;
+    return [firstOrigin, lastOrigin].find((o) => o.inTab) ?? newOrigin;
+  };
   const middle: DocLine[] = [];
   for (let i = first; i <= newStop.line; i++) {
     const previous = i <= oldStop.line ? old[i]?.line : undefined;
     const chords = [...chordsByLine[i - first]].sort(byOffset);
     // raw lines (tablature) stay raw; whether they still are tablature is decided afterwards
     const line = previous?.kind === 'raw' && chords.length === 0 ? rawLine(newTexts[i]) : chordLine(newTexts[i], chords);
-    middle.push({ line, origin });
+    middle.push({ line, origin: originOf(i, line) });
   }
   return [...old.slice(0, first), ...middle, ...old.slice(oldStop.line + 1)];
 }
@@ -367,7 +480,7 @@ export function editLines(old: DocLine[], newText: string, newOrigin: LineOrigin
 function reclassify(content: EditorContent, docLine: DocLine): DocLine {
   const { line } = docLine;
   if (line.kind === 'chord' && isTablatureLine(line.text)) {
-    const origin = docLine.origin.inTab ? docLine.origin : { block: nextBlockId(content), inTab: true };
+    const origin = docLine.origin.inTab ? docLine.origin : newTabBlock(content);
     return { line: rawLine(serializeLine(line)), origin };
   }
   if (line.kind === 'raw' && !isTablatureLine(line.text)) return { ...docLine, line: parseLine(line.text) };
@@ -377,7 +490,29 @@ function reclassify(content: EditorContent, docLine: DocLine): DocLine {
 /** For lines added at `index` with nothing to replace: the block of the line before, or a new `[tab]` block */
 function neighbourOrigin(content: EditorContent, index: number): LineOrigin {
   const before = content.lines[index - 1]?.origin;
-  return before?.inTab ? before : { block: nextBlockId(content), inTab: true };
+  return before?.inTab ? before : newTabBlock(content);
+}
+
+/** A `[tab]` block no line is in yet */
+function newTabBlock(content: EditorContent): LineOrigin {
+  return { block: nextBlockId(content), inTab: true };
+}
+
+/**
+ * `content` with `line` in a `[tab]` block, for its first chord: outside one the tab view would put the chord
+ * between the words, not above them. A line that already has chords between its words stays as it is.
+ */
+function chordsAbove(content: EditorContent, line: number): EditorContent {
+  const docLine = content.lines[line];
+  if (docLine?.line.kind !== 'chord' || docLine.origin.inTab || docLine.line.chords.length > 0) return content;
+  const lines = [...content.lines];
+  lines[line] = { ...docLine, origin: newTabBlock(content) };
+  return editorContent(lines);
+}
+
+/** The chords of a line; none if it's tablature or there's no line */
+function chordsIn(docLine: DocLine | undefined): PlacedChord[] {
+  return docLine?.line.kind === 'chord' ? docLine.line.chords : [];
 }
 
 function nextBlockId(content: EditorContent): number {
