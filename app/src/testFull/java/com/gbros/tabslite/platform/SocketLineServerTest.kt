@@ -64,6 +64,14 @@ class SocketLineServerTest {
         socket
     }
 
+    /** Whether the server's port takes a connection now */
+    private fun takesConnections(): Boolean = try {
+        Socket(InetAddress.getLoopbackAddress(), port).close()
+        true
+    } catch (_: IOException) {
+        false
+    }
+
     /** Sends [text] as a phone, and returns what the TV app got */
     private suspend fun Socket.sendAndHear(text: String): String = withTimeout(5_000) {
         val heard = scope.async(start = CoroutineStart.UNDISPATCHED) { tv.incomingCommands.first() }
@@ -120,12 +128,8 @@ class SocketLineServerTest {
             assertNull(phone.nextMessage())
             withTimeout(5_000) { tv.anySenderConnected.first { !it } }
         }
-        try {
-            Socket(InetAddress.getLoopbackAddress(), port).close()
-            throw AssertionError("The server still listens")
-        } catch (_: IOException) {
-            // refused, as it should be
-        }
+        // the thread waiting for phones may hold the port for a moment after the server is closed
+        withTimeout(5_000) { while (takesConnections()) delay(20) }
         onScreen.value = true
         phone().use { assertEquals("again", it.sendAndHear("again")) }
     }

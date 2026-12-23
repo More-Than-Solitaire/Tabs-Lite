@@ -338,6 +338,7 @@ targets:
       - path: TabsLite/Bindings/Adapters.swift
       - path: TabsLite/Bindings/Conversions.swift
       - path: TabsLite/Bindings/SharingAdapters.swift
+      - path: TabsLite/Bindings/ToolAdapters.swift
       - path: TabsLite/Common/FlowLayout.swift
       - path: TabsLite/Platform/KeepScreenOn.swift
       - path: TabsLite/Tab/AutoscrollDriver.swift

@@ -212,4 +212,44 @@ final class TVUITests: XCTestCase {
         XCTAssertLessThanOrEqual(line.frame.maxX, app.frame.maxX)
         keepScreenshot("tv-tablature")
     }
+
+    func testAnArtistsOtherSongs() {
+        launch("-tab", "sample-scarborough")
+        moveFocus(to: app.buttons["Settings"])
+        remote.press(.select)
+        let artist = button("Other tabs by Traditional")
+        moveFocus(to: artist)
+        remote.press(.select)
+        XCTAssertTrue(button("Shenandoah").waitForExistence(timeout: Self.wait))
+        keepScreenshot("tv-artist")
+    }
+
+    func testTheThemeCanBeChosen() {
+        launch("-page", "settings")
+        moveFocus(to: anything("Appearance"))
+        keepScreenshot("tv-app-settings")
+        remote.press(.select)
+        let dark = anything("Dark")
+        moveFocus(to: dark)
+        remote.press(.select)
+        XCTAssertTrue(anything("Appearance, Dark").waitForExistence(timeout: Self.wait))
+        keepScreenshot("tv-app-settings-dark")
+    }
+
+    func testSearchFindsSongsAndSuggests() {
+        launch("-page", "search", "-query", "grace")
+        XCTAssertTrue(anything("On this Apple TV").waitForExistence(timeout: Self.wait), "songs already here come first")
+        // choosing a suggested search looks for it: another suggestion is this one with "chords"
+        let suggestion = app.buttons["amazing grace"]
+        moveFocus(to: suggestion)
+        keepScreenshot("tv-search-suggestions")
+        remote.press(.select)
+        XCTAssertTrue(suggestion.waitForNonExistence(timeout: Self.wait))
+        // its card in the results says how many versions there are
+        let result = button("Amazing Grace, John Newton, Chords 2")
+        moveFocus(to: result)
+        keepScreenshot("tv-search-results")
+        remote.press(.select)
+        XCTAssertTrue(button("Version 1").waitForExistence(timeout: Self.wait))
+    }
 }

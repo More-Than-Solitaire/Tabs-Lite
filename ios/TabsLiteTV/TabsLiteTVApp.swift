@@ -109,6 +109,14 @@ enum TVScreens {
         useFakes ? fakes.search(query: query) : SearchAdapter(kotlin.search(query: query))
     }
 
+    static func artistSongs(_ artistId: String) -> any SearchViewModeling {
+        useFakes ? fakes.artistSongs(artistId: artistId) : SearchAdapter(kotlin.artistSongs(artistId: artistId))
+    }
+
+    static func settings() -> any AdvancedSettingsViewModeling {
+        useFakes ? fakes.advancedSettings() : AdvancedSettingsAdapter(kotlin.advancedSettings())
+    }
+
     static func songVersions(_ songId: String) -> any SongVersionViewModeling {
         useFakes ? fakes.songVersions(songId: songId, type: nil) : SongVersionAdapter(kotlin.songVersions(songId: songId, type: nil))
     }
@@ -124,7 +132,7 @@ enum TVScreens {
         switch route {
         case .tab(let id): (tabId, entryId) = (id, nil)
         case .playlistEntry(let id): (tabId, entryId) = (nil, id)
-        case .song, .playlist: preconditionFailure("\(route) isn't a tab")
+        case .song, .artist, .playlist: preconditionFailure("\(route) isn't a tab")
         }
         if useFakes {
             return TVTabModel(viewModel: entryId.map { fakes.playlistEntry(entryId: $0) } ?? fakes.tab(tabId: tabId ?? "", openedWithInvite: false))

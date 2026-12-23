@@ -4,6 +4,7 @@ import SwiftUI
 /// A screen opened from the home screen
 enum TVRoute: Hashable {
     case song(songId: String, name: String)
+    case artist(artistId: String, name: String)
     case tab(tabId: String)
     /// A song in a playlist or Favorites, with the transposition saved there
     case playlistEntry(entryId: Int)
@@ -16,6 +17,7 @@ enum TVPage: String, Hashable {
     case popular
     case playlists
     case search
+    case settings
 }
 
 /// What's open in the app: the home page chosen, and the screens on top of each page

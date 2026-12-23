@@ -5,7 +5,8 @@ import SwiftUI
 /// (`TvTabSettingsPanel` on Android TV): the key, text size, speed, chords, font and the song's other versions
 struct TVTabSettings: View {
     let viewModel: any TabViewModeling
-    let onOpenVersion: (_ tabId: String) -> Void
+    /// Opens another version of the song, or the artist's songs
+    let onOpen: (TVRoute) -> Void
     @Environment(\.dismiss) private var dismiss
 
     private var state: TabUiState { viewModel.state }
@@ -25,6 +26,14 @@ struct TVTabSettings: View {
                         get: { state.fontStyle == .mono },
                         set: { viewModel.onFontStyleChange(style: $0 ? .mono : .modern) }
                     ))
+                    if let tab = state.tab, !tab.artistId.isEmpty {
+                        Button {
+                            dismiss()
+                            onOpen(.artist(artistId: tab.artistId, name: tab.artistName))
+                        } label: {
+                            Label(L.s("tab_tv_artist_tabs", tab.artistName), systemImage: "person").lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
                     Button {
                         viewModel.onReload()
                         dismiss()
@@ -85,7 +94,7 @@ struct TVTabSettings: View {
             ForEach(others, id: \.tabId) { version in
                 Button {
                     dismiss()
-                    onOpenVersion(version.tabId)
+                    onOpen(.tab(tabId: version.tabId))
                 } label: {
                     HStack {
                         Text(L.s("tab_version_number", version.version))

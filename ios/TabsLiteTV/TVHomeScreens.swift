@@ -14,11 +14,18 @@ struct TVRootView: View {
             page(.popular, title: L.s("title_popular_playlist")) { TVSongsPage(viewModel: $0, list: .popular) }
             page(.playlists, title: L.s("title_playlists_page")) { TVPlaylistsPage(viewModel: $0) }
             NavigationStack(path: path(of: .search)) {
-                TVSearchScreen().navigationDestination(for: TVRoute.self) { destination($0) }
+                ZStack {
+                    if let home { TVSearchScreen(searchBar: home.tabSearchBarViewModel) }
+                }
+                .navigationDestination(for: TVRoute.self) { destination($0) }
             }
             .tabItem { Label(L.s("ios_tv_search"), systemImage: "magnifyingglass") }
             .tag(TVPage.search)
+            TVSettingsPage()
+                .tabItem { Label(L.s("tab_tv_settings"), systemImage: "gearshape") }
+                .tag(TVPage.settings)
         }
+        .preferredColorScheme(home?.state.appTheme.colorScheme)
         .onAppear { if home == nil { home = TVScreens.home() } }
         .tvMessage(home?.state.userMessage) { home?.onUserMessageShown() }
     }
@@ -43,6 +50,7 @@ struct TVRootView: View {
     @ViewBuilder private func destination(_ route: TVRoute) -> some View {
         switch route {
         case .song(let songId, let name): TVSongVersionsScreen(songId: songId, name: name).id(songId)
+        case .artist(let artistId, let name): TVArtistScreen(artistId: artistId, name: name).id(artistId)
         case .tab, .playlistEntry: TVTabScreen(route: route).id(route)
         case .playlist(let playlistId): TVPlaylistScreen(playlistId: playlistId).id(playlistId)
         }
@@ -188,61 +196,6 @@ struct TVPlaylistsPage: View {
         }
         .sheet(isPresented: $creating) {
             TVPlaylistForm(heading: L.s("title_create_playlist_dialog")) { viewModel.createPlaylist(title: $0, description: $1) }
-        }
-    }
-}
-
-/// Search as you type: the songs found, each opening its versions
-struct TVSearchScreen: View {
-    @Environment(TVRouter.self) private var router
-    @State private var text = ""
-    /// The search for what was typed last, or nil before there's enough to search for
-    @State private var viewModel: (any SearchViewModeling)?
-
-    /// How long typing has to pause before it searches: each letter with the remote takes a while
-    private static let typingPause = Duration.milliseconds(700)
-
-    var body: some View {
-        ScrollView {
-            if let state = viewModel?.state {
-                LazyVGrid(columns: tvCardColumns, spacing: 40) {
-                    ForEach(state.results) { result in
-                        TVCard(title: result.song.songName, subtitle: result.song.artistName, detail: counts(result)) {
-                            router.open(.song(songId: result.song.songId, name: result.song.songName))
-                        }
-                        .onAppear { if result.id == state.results.last?.id { viewModel?.onMoreSearchResultsNeeded() } }
-                    }
-                }
-                .padding(.vertical, 40)
-                status(state)
-            }
-        }
-        .searchable(text: $text, prompt: L.s("ios_tv_search"))
-        .task(id: text) {
-            let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard query.count >= 2 else { return viewModel = nil }
-            // coming back to the page runs this again, which mustn't lose the results
-            guard query != viewModel?.state.query else { return }
-            do { try await Task.sleep(for: Self.typingPause) } catch { return }
-            viewModel = TVScreens.search(query)
-        }
-    }
-
-    /// "Chords 5 · Tabs 2"
-    private func counts(_ result: SongSearchResult) -> String {
-        result.orderedTypeCounts.map { "\($0.0.label) \($0.1)" }.joined(separator: " · ")
-    }
-
-    @ViewBuilder private func status(_ state: SearchUiState) -> some View {
-        if let error = L.error(state.loadingState) {
-            VStack(spacing: 24) {
-                Text(error)
-                Button(L.s("generic_action_try_again")) { viewModel?.onRetry() }
-            }
-        } else if state.loadingState == .loading {
-            ProgressView()
-        } else if state.results.isEmpty && state.allResultsLoaded {
-            Text(L.s("message_no_search_results")).foregroundStyle(.secondary)
         }
     }
 }
