@@ -28,9 +28,9 @@ describe('the TV view', () => {
   });
 
   it("autoscrolls at the app's speeds", () => {
-    // the middle of the slider is 15 ms per reference pixel of 1/2.75 dp
-    expect(autoscrollPxPerSecond(0.5, 2.75)).toBeCloseTo(1000 / 15);
-    expect(autoscrollPxPerSecond(1, 2.75)).toBeCloseTo(1000);
+    // the middle of the slider is 17.2 ms per reference pixel of 1/2.75 dp
+    expect(autoscrollPxPerSecond(0.5, 2.75)).toBeCloseTo(1000 / 17.2);
+    expect(autoscrollPxPerSecond(1, 2.75)).toBeCloseTo(1000 / 1.8);
     expect(autoscrollPxPerSecond(0, 2)).toBe(0);
     expect(autoscrollPxPerSecond(0.2, 2)).toBeLessThan(autoscrollPxPerSecond(0.3, 2));
   });

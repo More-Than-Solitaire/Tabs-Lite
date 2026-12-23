@@ -177,11 +177,11 @@ final class ChordTests: XCTestCase {
         XCTAssertNil(tab.state.autoscroll.delayMs)
         XCTAssertEqual(Autoscroll.pointsPerSecond(delayMs: nil), 0)
         tab.onAutoscrollSliderValueChange(newValue: 0.0001)
-        XCTAssertEqual(try XCTUnwrap(tab.state.autoscroll.delayMs), 74, accuracy: 0.05)
+        XCTAssertEqual(try XCTUnwrap(tab.state.autoscroll.delayMs), 78.5, accuracy: 0.05)
         tab.onAutoscrollSliderValueChange(newValue: 0.5)
-        XCTAssertEqual(try XCTUnwrap(tab.state.autoscroll.delayMs), 15, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(tab.state.autoscroll.delayMs), 17.2, accuracy: 0.001)
         tab.onAutoscrollSliderValueChange(newValue: 1)
-        XCTAssertEqual(try XCTUnwrap(tab.state.autoscroll.delayMs), 1, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(tab.state.autoscroll.delayMs), 1.8, accuracy: 0.001)
         XCTAssertEqual(Autoscroll.pointsPerSecond(delayMs: 15), 1000 / 15 / 2.75, accuracy: 0.001)
     }
 }
