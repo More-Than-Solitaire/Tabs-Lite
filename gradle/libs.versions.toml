@@ -38,6 +38,7 @@ material = "1.14.0"
 navigation = "2.10.2"
 room = "2.8.5"
 spotless = "8.12.0"
+tinyWebrtc = "0.1.0"
 # Bump these two together (Dependabot's sentry group does): the plugin no longer adds the SDK by
 # itself, so sentrySdk is the version it used to pick
 sentry = "6.29.0"
@@ -84,6 +85,7 @@ android-billing-ktx = { group = "com.android.billingclient", name = "billing-ktx
 google-play-review = { group = "com.google.android.play", name = "review", version.ref = "playReview" }
 google-play-services-cast-framework = { group = "com.google.android.gms", name = "play-services-cast-framework", version.ref = "castFramework" }
 google-play-services-cast-tv = { group = "com.google.android.gms", name = "play-services-cast-tv", version.ref = "castTv" }
+tiny-webrtc = { group = "org.morethansolitaire", name = "tiny-webrtc", version.ref = "tinyWebrtc" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 androidx-mediarouter = { group = "androidx.mediarouter", name = "mediarouter", version.ref = "mediarouter" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }

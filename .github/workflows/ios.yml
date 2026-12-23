@@ -267,7 +267,7 @@ jobs:
           if grep -rla GCKCastContext "$APP"; then
             echo "::error::The free app contains Google Cast"; exit 1
           fi
-          # it would add megabytes for what the web view has (PagePeerChannel in :shared)
+          # it would add megabytes for what the web view has (tiny-webrtc)
           if grep -rla RTCPeerConnectionFactory "$APP" "$FULL"; then
             echo "::error::An app contains a WebRTC library"; exit 1
           fi
