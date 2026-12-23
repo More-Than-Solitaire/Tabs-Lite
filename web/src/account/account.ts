@@ -3,7 +3,7 @@ import type { Auth, User } from 'firebase/auth';
 import { doc, getDoc, Timestamp } from 'firebase/firestore/lite';
 import { app, db, EMULATOR, useEmulators } from '../firebase';
 import { errorCode, isCancelledSignIn } from '../model/errors';
-import type { ProOwner } from '../model/sponsorship';
+import { proEndsAt, type ProOwner } from '../model/sponsorship';
 import { countMetric, failureOutcome } from '../sentry';
 
 /**
@@ -192,7 +192,7 @@ let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 function watchExpiry(entitlement: Entitlement | null) {
   clearTimeout(expiryTimer);
   if (!isCurrent(entitlement) || !entitlement?.expiresAt) return;
-  const left = entitlement.expiresAt.getTime() - Date.now();
+  const left = proEndsAt(entitlement.expiresAt, entitlement.renews).getTime() - Date.now();
   expiryTimer = setTimeout(() => (left > MAX_TIMER_MS ? watchExpiry(entitlement) : void refreshEntitlement()), Math.min(left, MAX_TIMER_MS));
 }
 
@@ -224,7 +224,7 @@ function savedEntitlement(uid: string): Entitlement | null {
 }
 
 /** The stores an entitlement can come from: the keys of `sources`, as the backend's `entitlements.ts` writes them. */
-const SOURCE = { play: 'google_play', stripe: 'stripe', roku: 'roku', manual: 'manual', sponsor: 'sponsor' } as const;
+const SOURCE = { play: 'google_play', appStore: 'app_store', stripe: 'stripe', roku: 'roku', manual: 'manual', sponsor: 'sponsor' } as const;
 
 export function parseEntitlement(data: Record<string, unknown>): Entitlement {
   const sources = (data.sources ?? {}) as Record<string, Record<string, unknown> | undefined>;
@@ -242,12 +242,14 @@ export function parseEntitlement(data: Record<string, unknown>): Entitlement {
     hasRokuSubscription: SOURCE.roku in sources,
     sponsoredUntil: activeUntil(sources[SOURCE.sponsor]),
     isSponsor: sources[SOURCE.sponsor]?.isSponsor === true,
+    renews: [SOURCE.play, SOURCE.appStore, SOURCE.stripe, SOURCE.roku].some((key) => key in sources),
     ownProUntil: Math.max(0, ...own) ? new Date(Math.max(...own)) : null,
   };
 }
 
+/** Whether `e` gives Pro at `now` */
 export function isCurrent(e: Entitlement | null, now = new Date()): boolean {
-  return !!e && e.active && !!e.expiresAt && e.expiresAt > now;
+  return !!e && e.active && !!e.expiresAt && proEndsAt(e.expiresAt, e.renews) > now;
 }
 
 // ---- Signing in ----

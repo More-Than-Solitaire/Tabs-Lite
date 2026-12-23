@@ -35,9 +35,9 @@ const offline = () => getDoc.mockRejectedValue(new Error('offline'));
 let storage: Map<string, string>;
 let page: EventTarget;
 
-async function online(expiresIn: number) {
+async function online(expiresIn: number, sources = {}) {
   const { Timestamp } = (await import('firebase/firestore/lite')) as unknown as { Timestamp: new (millis: number) => unknown };
-  const data = { active: true, expiresAt: new Timestamp(Date.now() + expiresIn), sources: {} };
+  const data = { active: true, expiresAt: new Timestamp(Date.now() + expiresIn), sources };
   getDoc.mockResolvedValue({ exists: () => true, data: () => data });
 }
 
@@ -88,6 +88,30 @@ it('turns Pro off when it runs out while the page is open, unless it was renewed
   await account.refreshEntitlement();
   expect(account.getAccount().isPlus).toBe(true);
   await vi.waitFor(() => expect(account.getAccount().isPlus).toBe(false));
+});
+
+it('keeps a subscription on for 10 minutes past its end, while its renewal arrives', async () => {
+  const MINUTE = 60 * 1000;
+  const stripe = { stripe: { active: true } };
+  await online(-5 * MINUTE, stripe);
+  const account = await open('a');
+  expect(account.getAccount().isPlus).toBe(true);
+  await online(-11 * MINUTE, stripe);
+  await account.refreshEntitlement();
+  expect(account.getAccount().isPlus).toBe(false);
+  // Pro that nothing renews ends when it says
+  await online(-5 * MINUTE, { manual: { active: true } });
+  await account.refreshEntitlement();
+  expect(account.getAccount().isPlus).toBe(false);
+
+  // the renewal is read at the end of the grace, if not before
+  await online(300 - 10 * MINUTE, stripe);
+  await account.refreshEntitlement();
+  expect(account.getAccount().isPlus).toBe(true);
+  await online(HOUR, stripe);
+  const reads = getDoc.mock.calls.length;
+  await vi.waitFor(() => expect(getDoc.mock.calls.length).toBeGreaterThan(reads));
+  expect(account.getAccount().isPlus).toBe(true);
 });
 
 it("doesn't give one account's Pro to another, or keep it after signing out", async () => {
