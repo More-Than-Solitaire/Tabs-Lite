@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -122,6 +123,14 @@ fun MainMenuDialog(
                                         icon = Icons.Default.GraphicEq,
                                         title = stringResource(id = R.string.tuner_title),
                                         onClick = onNavigateToTuner,
+                                        showChevron = true
+                                    )
+                                }
+                                if (onNavigateToAccount != null) {
+                                    MenuRow(
+                                        icon = Icons.Default.Person,
+                                        title = stringResource(id = R.string.menu_action_account),
+                                        onClick = onNavigateToAccount,
                                         showChevron = true
                                     )
                                 }
@@ -276,11 +285,6 @@ private fun MenuHeader(isWide: Boolean, onDismissRequest: () -> Unit, onNavigate
 private fun ProReviewDonateButtons(onNavigateToAccount: (() -> Unit)?, showLeaveReview: Boolean) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
-    if (onNavigateToAccount != null) {
-        TextButton(onClick = onNavigateToAccount) {
-            Text(text = stringResource(id = R.string.plus_title))
-        }
-    }
     if (LocalIsTv.current) return
     if (showLeaveReview) {
         TextButton(onClick = { uriHandler.tryOpenUri(AppLinks.playStoreListing(context.packageName)) }) {

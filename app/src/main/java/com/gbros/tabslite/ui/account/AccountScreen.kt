@@ -159,7 +159,7 @@ fun AccountScreen(
     Column(modifier = Modifier.fillMaxSize().imePadding()) {
         if (showTopBar) {
             TopAppBar(
-                title = { Text(text = stringResource(id = R.string.plus_title)) },
+                title = { Text(text = stringResource(id = R.string.account_title)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(id = R.string.generic_action_back))
@@ -311,13 +311,15 @@ private fun SignedOutContent(
         return
     }
 
-    PlusBenefits()
-
-    // accounts are free; subscribing happens after signing in so the purchase belongs to the account
+    // first, as most come here for something a free account does (rating a tab, say)
     InfoCard(
         text = stringResource(id = if (state.hasUnlinkedPurchase) R.string.plus_finish_setup else R.string.account_sign_in_prompt)
     )
     SignInOptions(state, isGoogleSignInAvailable, onSignInWithGoogle, onSendEmailLink)
+
+    // subscribing happens after signing in, so the purchase belongs to the account
+    Text(text = stringResource(id = R.string.plus_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
+    PlusBenefits()
 }
 
 /** Sign in with Google (if [isGoogleSignInAvailable]) or by an emailed link */

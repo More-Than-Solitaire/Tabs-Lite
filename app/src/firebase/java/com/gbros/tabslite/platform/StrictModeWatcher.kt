@@ -189,6 +189,12 @@ class StrictModeReports(
             "com.google.android.gms.",
             // Samsung's framework loads its own settings on the first touch (InputRune.<clinit>)
             "com.samsung.android.",
+            // MediaTek's framework checks what kind of app this is as the user scrolls (ScrollIdentify)
+            "com.mediatek.",
+            // Xiaomi's framework looks for theme fonts as an activity opens and text is first drawn (FontSettings)
+            "miui.",
+            // Vivo's framework checks the process as it freezes background apps (FreezeRecord)
+            "com.vivo.",
         )
     }
 }

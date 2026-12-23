@@ -52,13 +52,14 @@ export async function createArtist(artistName: string): Promise<string> {
 
 /**
  * Creates a pending song and returns its ID. If a song with the same name, artist and genre
- * already exists, returns that one instead. `songGenre` may be `''` (no genre).
+ * already exists, returns that one instead. Throws if any of them is blank.
  */
 export async function createSong(songName: string, artistId: string, artistName: string, songGenre: string): Promise<string> {
   const uid = await submitterUid();
   if (!songName.trim()) throw new Error('Song name cannot be blank');
   if (!artistName.trim()) throw new Error('Artist name cannot be blank');
   if (!artistId) throw new Error('Artist ID cannot be blank - ensure the artist has been created first.');
+  if (!songGenre) throw new Error('Song genre cannot be blank');
 
   const existing = await getDocs(
     query(

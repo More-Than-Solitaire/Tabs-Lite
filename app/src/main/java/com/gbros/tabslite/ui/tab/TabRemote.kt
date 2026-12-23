@@ -432,11 +432,9 @@ private fun RemoteMenu(state: TabUiState, menu: TabRemoteMenuActions, title: Str
     if (showAddToPlaylist) {
         AddToPlaylistDialog(
             playlists = state.addToPlaylist.playlists,
-            selectedPlaylistDropdownText = state.addToPlaylist.selected?.title,
-            onSelectionChange = menu.onPlaylistSelected,
-            confirmButtonEnabled = state.addToPlaylist.selected != null,
-            onConfirm = {
+            onPlaylistPicked = {
                 showAddToPlaylist = false
+                menu.onPlaylistSelected(it)
                 menu.onAddToPlaylist()
             },
             onCreatePlaylist = menu.onCreatePlaylist,

@@ -116,7 +116,7 @@ fun TvApprovalScreen(
         ) {
             if (!state.isSignedIn) {
                 InfoCard(text = stringResource(R.string.tv_approve_sign_in_first))
-                Button(modifier = Modifier.fillMaxWidth(), onClick = onSignIn) { Text(text = stringResource(R.string.plus_title)) }
+                Button(modifier = Modifier.fillMaxWidth(), onClick = onSignIn) { Text(text = stringResource(R.string.action_sign_in)) }
                 return@Column
             }
             if (state.result == TvApproval.Approved) {

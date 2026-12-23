@@ -16,6 +16,7 @@ import com.gbros.tabslite.data.playlist.PlaylistEntryWithTab
 import com.gbros.tabslite.data.playlist.PlaylistSize
 import com.gbros.tabslite.data.playlist.TabMembership
 import com.gbros.tabslite.data.playlist.PlaylistTab
+import com.gbros.tabslite.data.playlist.SavedTab
 
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.playlist.Playlist
@@ -329,6 +330,13 @@ interface DataAccess {
     /** Whether the tab is in Favorites, emitted again whenever that may have changed */
     @Query("SELECT EXISTS(SELECT * FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID AND tab_id = :tabId)")
     fun observeTabIsFavorite(tabId: String): Flow<Boolean>
+
+    /** Which of the song's stored tabs are in Favorites or a user playlist, once for each they're in */
+    @Query(
+        "SELECT DISTINCT playlist_entry.tab_id, playlist_entry.playlist_id FROM playlist_entry INNER JOIN tabs ON tabs.id = playlist_entry.tab_id " +
+            "WHERE tabs.song_id = :songId AND (playlist_entry.playlist_id = $FAVORITES_PLAYLIST_ID OR playlist_entry.playlist_id >= $FIRST_USER_PLAYLIST_ID)"
+    )
+    fun observeSavedTabsOfSong(songId: String): Flow<List<SavedTab>>
 
     /** Whether the tab is in Favorites */
     @Query("SELECT EXISTS(SELECT * FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID AND tab_id = :tabId)")
