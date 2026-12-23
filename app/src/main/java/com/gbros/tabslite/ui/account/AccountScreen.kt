@@ -69,6 +69,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
@@ -94,21 +95,31 @@ import kotlinx.serialization.Serializable
 
 /** The Tabs Lite Pro account screen */
 @Serializable
-data object AccountRoute
+data class AccountRoute(
+    /** Whether the screen closes once the user has signed in, going back to what they needed an account for */
+    val closeOnSignIn: Boolean = false,
+)
 
 /** Opens the account screen */
 fun NavController.navigateToAccount() {
-    navigate(AccountRoute)
+    navigate(AccountRoute())
 }
 
-/** Registers the account screen */
-fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onNavigateToSponsor: () -> Unit) {
-    composable<AccountRoute> {
+/** Opens the account screen to sign in, which then closes by itself */
+fun NavController.navigateToSignIn() {
+    navigate(AccountRoute(closeOnSignIn = true))
+}
+
+/** Registers the account screen; [onSignedIn] closes one opened with [navigateToSignIn] */
+fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onSignedIn: () -> Unit, onNavigateToSponsor: () -> Unit) {
+    composable<AccountRoute> { navBackStackEntry ->
+        val closeOnSignIn = navBackStackEntry.toRoute<AccountRoute>().closeOnSignIn
         val context = LocalContext.current
         val app = context.appContainer
         val account = app.account
         val viewModel = viewModel { AccountViewModel(account, app.sponsorships) }
         val state by viewModel.state.collectAsStateWithLifecycle()
+        LaunchedEffect(state.isSignedIn) { if (closeOnSignIn && state.isSignedIn) onSignedIn() }
         AccountScreen(
             state = state,
             // typing on a TV is slow, so it shows a code to approve on a phone instead

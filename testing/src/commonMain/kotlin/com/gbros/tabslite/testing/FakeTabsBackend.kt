@@ -222,6 +222,12 @@ class FakeTabsBackend : TabsBackend {
         tabs[tabId] = tabs.getValue(tabId).copy(status = status)
     }
 
+    /** [uid] suggests a fix to the tab with [tabId], changing its content to [content], on the website or another device */
+    @Synchronized
+    fun suggestElsewhere(tabId: String, uid: String, content: String) {
+        edits[uid to tabId] = TabEditRequestType(tab_id = tabId, content = content)
+    }
+
     /** Moderators approve the tab with [tabId], or decline it for [declinedFor], and tell its author */
     @Synchronized
     fun answerTab(tabId: String, declinedFor: String? = null) {

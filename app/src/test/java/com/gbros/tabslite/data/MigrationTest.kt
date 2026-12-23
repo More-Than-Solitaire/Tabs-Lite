@@ -2,6 +2,7 @@ package com.gbros.tabslite.data
 
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.tab.ReviewResponse
+import com.gbros.tabslite.data.tab.SuggestedFix
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
@@ -309,5 +310,17 @@ class MigrationTest {
 
         assertEquals(setOf(declined, approved), dataAccess.getReviewResponses("alice").toSet())
         assertEquals("[ch]Am[/ch]", dataAccess.getTabInstance("submitted").content)
+    }
+
+    @Test
+    fun suggestedFixesCanBeStoredAfterUpgrading() = runBlocking {
+        savedWithOldTabs(emptyList())
+        val fix = SuggestedFix("favorite", uid = "alice", content = "[ch]G[/ch]", versionDescription = "", difficulty = "novice", tuning = "E A D G B E", capo = 2)
+
+        val dataAccess = open().dataAccess()
+        dataAccess.saveSuggestedFix(fix)
+
+        assertEquals(fix, dataAccess.getSuggestedFix("favorite", "alice"))
+        assertNull(dataAccess.getSuggestedFix("favorite", "bob"))
     }
 }

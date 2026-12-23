@@ -53,6 +53,8 @@ struct ReviewResponseCard: View {
     let viewModel: any TabViewModeling
     /// Opens the declined tab or fix in the editor
     let onResubmit: () -> Void
+    /// The tab is shown with the declined fix, which the card then says
+    var showsOwnFix = false
     @State private var confirmingDiscard = false
 
     var body: some View {
@@ -62,6 +64,11 @@ struct ReviewResponseCard: View {
             Text(card.outcome.message(reason: card.reason))
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
+            if showsOwnFix {
+                Text(L.s("message_own_fix_declined"))
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             // one above the other at text sizes where they don't fit side by side
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { actions }

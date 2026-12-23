@@ -45,12 +45,15 @@ export function ReviewResponseCard({
   uid,
   busy,
   onKeepPrivate,
+  showsOwnFix,
 }: {
   tab: Tab;
   uid: string | null;
   /** Whether the tab is being made private */
   busy: boolean;
   onKeepPrivate: () => void;
+  /** Whether the tab is shown with the declined fix, which the card then says */
+  showsOwnFix: boolean;
 }) {
   const stored = useReviewResponses().find((r) => r.tabId === tab.id);
   /** An approval the user has seen, which is no longer stored but shows until they close it or leave */
@@ -80,6 +83,7 @@ export function ReviewResponseCard({
       <div>
         <h2>{outcomeTitle(shown)}</h2>
         <p>{outcomeMessage(shown)}</p>
+        {showsOwnFix && <p>This is still your version of the tab. Only you can see it.</p>}
         <div class="actions">
           {shown.isApproved ? (
             <button type="button" onClick={() => setSeen(null)}>

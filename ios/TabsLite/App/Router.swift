@@ -169,6 +169,11 @@ final class Router {
         if !current.isEmpty { current.removeLast() }
     }
 
+    /// Close the account screen, if it's the one showing, once the user has signed in from the screen under it
+    func closeAccount() {
+        if case .account = showingSettings ? settingsPath.last : current.last { pop() }
+    }
+
     func popToRoot() { current = [] }
 
     /// `swapToTab`: open another version of the tab in place of this one, so Back skips it

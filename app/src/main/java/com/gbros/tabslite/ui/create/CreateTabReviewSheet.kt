@@ -36,6 +36,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.ui.common.label
 import com.gbros.tabslite.ui.tab.capoText
@@ -174,6 +175,7 @@ internal fun ReviewTabContent(
 
         RightsNotice()
 
+        if (state.replacesEarlierFix) InfoCard(stringResource(id = R.string.message_replaces_earlier_fix))
         if (!state.isSignedIn) {
             SignInToSubmitCard(onSignIn = onSignIn)
         } else {

@@ -2,11 +2,12 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
-import { createTab, fetchMyTabFix, fetchSongInfo, songWriter, submitTabFix, updateOwnTab } from '../data/create';
+import { createTab, fetchSongInfo, songWriter, submitTabFix, updateOwnTab } from '../data/create';
 import { fetchTab, refreshTab, type Tab } from '../data/tabs';
 import { OfflineError } from '../model/errors';
 import { canEditDirectly } from '../model/sharing';
 import { PENDING, REJECTED } from '../model/tab';
+import { fetchMyTabFix } from '../data/ownFixes';
 import { getReviewResponses } from '../data/reviewResponses';
 import {
   DEFAULT_TAB_KIND,
@@ -79,6 +80,9 @@ const MODE_TEXT: Record<Mode, { title: string; failed: string }> = {
   fix: { title: 'Suggest a fix', failed: 'Couldn’t submit your fix.' },
   edit: { title: 'Edit tab', failed: 'Couldn’t save your changes.' },
 };
+
+/** Shown when submitting a fix replaces another the user suggested */
+const REPLACES_EARLIER_FIX = 'You already suggested another fix to this tab. Submitting this one replaces it.';
 
 /** A detail of the tab that opens in a dialog of its own, from its chip above the editor (the app's `TabDetail`) */
 type Detail = 'song' | 'summary' | 'type' | 'difficulty' | 'tuning' | 'capo' | 'description';
@@ -200,6 +204,10 @@ export function CreateTabPage({
   const [original, setOriginal] = useState<NewTabFields | null>(null);
   /** When fixing a tab: the user's earlier fix is still waiting for review, and was filled in instead */
   const [hasPendingFix, setHasPendingFix] = useState(false);
+  /** When fixing a tab: the user has an earlier fix, waiting for review or declined, that isn't filled in here, so submitting replaces it */
+  const [replacesEarlierFix, setReplacesEarlierFix] = useState(false);
+  /** The account whose earlier fix is known to be filled in, shown to be replaced, or not to exist */
+  const earlierFixCheckedFor = useRef('');
   /** Why moderators declined the user's tab or fix being changed here (empty if they gave no reason), or null if it wasn't declined */
   const [declinedReason, setDeclinedReason] = useState<string | null>(null);
   /** When editing your own tab: the tab as it is */
@@ -344,7 +352,7 @@ export function CreateTabPage({
       if (e instanceof OfflineError) return fetchTab(baseTabId);
       throw e;
     });
-    Promise.all([current, mode === 'fix' ? fetchMyTabFix(baseTabId).catch(() => null) : null]).then(
+    Promise.all([current, mode === 'fix' ? fetchMyTabFix(baseTabId).catch(() => undefined) : null]).then(
       ([tab, pending]) => {
         if (cancelled) return;
         if (!tab) {
@@ -368,6 +376,8 @@ export function CreateTabPage({
         setBaseTabType(tab.type);
         setOriginal(tabFields);
         setHasPendingFix(!!pending);
+        // undefined if it couldn't be checked, which submitting then does
+        if (uid && pending !== undefined) earlierFixCheckedFor.current = uid;
         // a declined fix is started from again, unless a newer one is waiting
         const answer = getReviewResponses().find((r) => r.tabId === tab.id && !r.isApproved);
         const declinedFix = mode === 'fix' && !pending && answer?.isFix ? answer.fix : null;
@@ -393,6 +403,24 @@ export function CreateTabPage({
       cancelled = true;
     };
   }, [baseTabId, mode, account.ready, uid]);
+
+  /** Finds out whether submitting would replace a fix this account suggested before, which isn't what's filled in here. */
+  const checkEarlierFix = async (tabId: string, forUid: string): Promise<boolean> => {
+    try {
+      const exists = (await fetchMyTabFix(tabId)) !== null || getReviewResponses().some((r) => r.tabId === tabId && r.fix);
+      earlierFixCheckedFor.current = forUid;
+      const replaces = exists && !hasPendingFix && declinedReason === null;
+      setReplacesEarlierFix(replaces);
+      return replaces;
+    } catch (e) {
+      console.warn("Couldn't check for your earlier fix to this tab", e);
+      return false;
+    }
+  };
+  // The user signed in after writing the fix, or carries on from a draft.
+  useEffect(() => {
+    if (mode === 'fix' && baseTabId && uid && prefilled.current && earlierFixCheckedFor.current !== uid) void checkEarlierFix(baseTabId, uid);
+  }, [mode, baseTabId, uid]);
 
   /** Set as soon as the page may be left without asking (submitted, or the draft saved or discarded), before it re-renders */
   const mayLeave = useRef(false);
@@ -447,6 +475,19 @@ export function CreateTabPage({
       return;
     }
     leaveWith(leave);
+  };
+
+  /** Saves what's written as a draft before the user goes to sign in, in case this page is closed meanwhile */
+  const keepDraftForSignIn = () => {
+    if (!changed) return;
+    try {
+      saveDraft(key, snapshot);
+      setSaved(snapshot);
+      setIsSavedDraft(true);
+    } catch (e) {
+      // the page still has it, and warns before it's closed
+      reportError(e, 'create_tab.save_draft');
+    }
   };
 
   const discardAndLeave = (leave: () => void) => {
@@ -530,6 +571,11 @@ export function CreateTabPage({
         return;
       }
       if (baseTabId) {
+        // submitted right after signing in, before the page could say it replaces a fix of theirs: they submit again if it should
+        if (earlierFixCheckedFor.current !== uid && (await checkEarlierFix(baseTabId, uid))) {
+          setSubmission({ kind: 'idle' });
+          return;
+        }
         await submitTabFix(baseTabId, { ...fields, summary });
         deleteSavedDraft(key);
         mayLeave.current = true;
@@ -609,6 +655,7 @@ export function CreateTabPage({
 
       {prefillError && <p class="status error">Couldn’t prefill the tab. {prefillError}</p>}
       {hasPendingFix && <p class="notice">You already suggested a fix to this tab, and it’s waiting for review. It’s filled in below; submitting again replaces it.</p>}
+      {replacesEarlierFix && <p class="notice">{REPLACES_EARLIER_FIX}</p>}
       {declinedReason !== null && <p class="notice">{declinedReason ? `Not approved: ${declinedReason}` : 'Not approved'}</p>}
       {isSavedDraft && (
         <div class="notice notice-action">
@@ -732,6 +779,8 @@ export function CreateTabPage({
           onKeepPrivateChange={creating ? setKeepPrivate : undefined}
           hint={reviewHint(mode, ownTab)}
           resubmits={ownTab?.status === REJECTED}
+          replacesEarlierFix={replacesEarlierFix}
+          onSignIn={keepDraftForSignIn}
           signedIn={!!uid}
           signInReady={account.ready}
           submission={submission}
@@ -997,6 +1046,8 @@ function ReviewDialog({
   onKeepPrivateChange,
   hint,
   resubmits,
+  replacesEarlierFix,
+  onSignIn,
   signedIn,
   signInReady,
   submission,
@@ -1018,6 +1069,10 @@ function ReviewDialog({
   hint: string;
   /** Whether an edit sends the user's declined tab for review again, rather than just being saved */
   resubmits: boolean;
+  /** Whether a fix replaces an earlier one of the user's, which isn't filled in */
+  replacesEarlierFix: boolean;
+  /** The user is leaving to sign in */
+  onSignIn: () => void;
   signedIn: boolean;
   signInReady: boolean;
   submission: Submission;
@@ -1094,8 +1149,9 @@ function ReviewDialog({
           {failed} {submission.message}
         </p>
       )}
+      {replacesEarlierFix && submission.kind !== 'done' && <p class="notice">{REPLACES_EARLIER_FIX}</p>}
       {signInReady && !signedIn ? (
-        <SignInToSubmit />
+        <SignInToSubmit onSignIn={onSignIn} />
       ) : (
         <div class="actions">
           <button type="button" class="primary" disabled={problems.length > 0 || !signedIn || submitting || submission.kind === 'done'} onClick={onSubmit}>

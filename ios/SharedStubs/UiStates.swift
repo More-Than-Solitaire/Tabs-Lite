@@ -396,6 +396,9 @@ public struct CastPickerUiState: Hashable, Sendable {
     public init() {}
 }
 
+/// `ui.tab.OwnFixStatus`: where the user's own fix to the tab is, while the tab is shown with it
+public enum OwnFixStatus: CaseIterable, Hashable, Sendable { case pending, declined }
+
 /// `ui.tab.TabUiState`
 public struct TabUiState: Hashable, Sendable {
     public var loadingState: LoadingState = .loading
@@ -422,6 +425,8 @@ public struct TabUiState: Hashable, Sendable {
     public var isChangingStatus = false
     /// What moderators answered about this tab or the user's fix to it; call `onReviewCardShown` once it's on the screen
     public var reviewCard: ReviewCardUiState? = nil
+    /// `tab` is shown with the fix the signed-in user suggested, which only they see; nil if it's as everyone sees it
+    public var ownFix: OwnFixStatus? = nil
     public var fontSizeSp: Double = 14
     public var fontStyle: FontStyle = .modern
     public var pageTurnerMode: PageTurnerMode = .off
@@ -610,6 +615,10 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var hasPendingFix = false
     /// Why moderators declined the user's tab or fix being changed here; empty if they gave no reason, nil if it wasn't declined
     public var declinedReason: String? = nil
+    /// Submitting replaces an earlier fix of the user's to this tab, which isn't filled in here
+    public var replacesEarlierFix = false
+    /// What's written is in a saved draft, which opens again the next time
+    public var isSavedDraft = false
     /// Submitting sends the user's own declined tab for review again, rather than just saving the change
     public var isResubmission: Bool { mode == .editOwn && declinedReason != nil }
     public var hasUnsavedChanges = false

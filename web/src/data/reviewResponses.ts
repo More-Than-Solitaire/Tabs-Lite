@@ -77,13 +77,16 @@ const responseDoc = (uid: string, tabId: string) => doc(db, 'reviewResponses', u
 /** Where the moderators' answer to `uid` about the tab is, for deleting it in the batch that submits again. */
 export const reviewResponseDoc = responseDoc;
 
-/** Fetches the answers if they weren't in the last hour, and the tabs of new ones, whose status has changed. */
-async function refreshIfDue(): Promise<void> {
+/** Fetches the answers now, for a tab or fix that turns out to have been reviewed since the last time. */
+export const refreshReviewResponses = (): Promise<void> => refresh(true);
+
+/** Fetches the answers if they weren't in the last hour (or always, if `force`), and the tabs of new ones, whose status has changed. */
+async function refresh(force = false): Promise<void> {
   const uid = getAccount().user?.uid;
   if (!uid || fetching || !navigator.onLine) return;
   const before = load();
   const known = before.uid === uid ? before.responses : [];
-  if (before.uid === uid && Date.now() - before.fetchedAt < REFRESH_AFTER_MS) return;
+  if (!force && before.uid === uid && Date.now() - before.fetchedAt < REFRESH_AFTER_MS) return;
   fetching = true;
   try {
     await loadAuth();
@@ -116,7 +119,7 @@ export function startReviewResponses() {
       if (load().uid) save(NOBODY);
       return;
     }
-    void refreshIfDue();
+    void refresh();
   };
   subscribeAccount(check);
   check();

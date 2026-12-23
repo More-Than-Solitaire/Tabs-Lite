@@ -13,11 +13,11 @@ import {
   type TabFixFields,
 } from '../model/newTab';
 import { str } from '../model/parse';
-import { parseFix } from '../model/reviewResponse';
 import { nextStatuses } from '../model/sharing';
 import type { SongWriter } from '../model/songPicker';
 import { PENDING, PRIVATE, REJECTED, toTab, type Tab } from '../model/tab';
 import { forgetReviewResponse, reviewResponseDoc } from './reviewResponses';
+import { rememberPendingFix } from './ownFixes';
 import { cacheTab } from './tabs';
 
 /*
@@ -122,15 +122,8 @@ export async function submitTabFix(tabId: string, fields: TabFixFields): Promise
   batch.set(doc(db, 'tabs', tabId, 'edits', uid), { ...newTabEditDocument(tabId, fields), updated_at: serverTimestamp() });
   batch.delete(reviewResponseDoc(uid, tabId));
   await batch.commit();
+  rememberPendingFix(tabId, fields);
   forgetReviewResponse(tabId);
-}
-
-/** The signed-in user's fix to the tab with `tabId` that's waiting for review, or null if there isn't one. */
-export async function fetchMyTabFix(tabId: string): Promise<TabFixFields | null> {
-  const uid = getAccount().user?.uid;
-  if (!uid) return null;
-  const snapshot = await getDoc(doc(db, 'tabs', tabId, 'edits', uid));
-  return snapshot.exists() ? parseFix(snapshot.data()) : null;
 }
 
 /**

@@ -236,7 +236,8 @@ public protocol DocumentEditorActions: AnyObject {
     /// The text field showing the section at `sectionIndex` changed: its text, or just where the cursor is, and the
     /// text the keyboard is composing
     func sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?)
-    func addChord(line: Int, column: Int, name: String)
+    /// The text last selected was copied or cut (called just before or after); pasting it brings its chords back
+    func textCopied()
     /// Put a chord above the character after the cursor
     func addChordAtCursor(name: String)
     func renameChord(line: Int, chordIndex: Int, name: String)
@@ -283,6 +284,10 @@ public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     /// Write the tab for the new song described in the song picker. Nothing is added until the tab is submitted.
     func newSongPicked()
     func submitTab()
+    /// Save what's written, if anything is, without closing the screen: called before leaving to sign in
+    func keepDraftForSignIn()
+    /// Forget what's written as the screen closes, and the draft it was saved in, if any
+    func discardDraft()
     func onUserMessageShown()
     func onUserMessageAction(action: UserMessage.Action)
 }

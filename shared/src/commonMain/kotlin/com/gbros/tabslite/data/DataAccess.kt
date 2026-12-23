@@ -28,6 +28,7 @@ import com.gbros.tabslite.data.sync.RemotePlaylists
 import com.gbros.tabslite.data.sync.SavedSyncState
 import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.tab.ReviewResponse
+import com.gbros.tabslite.data.tab.SuggestedFix
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabName
@@ -382,6 +383,22 @@ interface DataAccess {
     /** Deletes the draft saved for [editor] */
     @Query("DELETE FROM tab_draft WHERE editor = :editor")
     suspend fun deleteTabDraft(editor: String)
+
+    /** The fix the account [uid] suggested to the tab that's waiting for review, or null */
+    @Query("SELECT * FROM suggested_fix WHERE tab_id = :tabId AND uid = :uid")
+    fun observeSuggestedFix(tabId: String, uid: String): Flow<SuggestedFix?>
+
+    /** As [observeSuggestedFix], as it is now */
+    @Query("SELECT * FROM suggested_fix WHERE tab_id = :tabId AND uid = :uid")
+    suspend fun getSuggestedFix(tabId: String, uid: String): SuggestedFix?
+
+    /** Saves [fix], replacing the account's earlier one to the same tab */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveSuggestedFix(fix: SuggestedFix)
+
+    /** Deletes the account's fix to the tab if it still has this [content]: one suggested since then is kept */
+    @Query("DELETE FROM suggested_fix WHERE tab_id = :tabId AND uid = :uid AND content = :content")
+    suspend fun deleteSuggestedFix(tabId: String, uid: String, content: String)
 
     /** The tab's saved font size and autoscroll position, or null if it has no settings row */
     @Query("SELECT * FROM tab_settings WHERE tab_id = :tabId")

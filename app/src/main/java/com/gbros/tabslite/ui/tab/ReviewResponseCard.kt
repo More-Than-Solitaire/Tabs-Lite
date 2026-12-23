@@ -52,6 +52,8 @@ fun ReviewResponseCard(
     /** Closes the card about an approval */
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Whether the tab is shown with the declined fix, which the card then says */
+    showsOwnFix: Boolean = false,
 ) {
     LaunchedEffect(card) { onShown() }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
@@ -65,6 +67,9 @@ fun ReviewResponseCard(
             Column(modifier = Modifier.padding(start = 12.dp)) {
                 Text(card.outcome.title(), style = MaterialTheme.typography.titleMedium)
                 Text(card.outcome.message(card.reason), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                if (showsOwnFix) {
+                    Text(stringResource(R.string.message_own_fix_declined), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                }
             }
         }
         FlowRow(
@@ -112,6 +117,7 @@ private fun ReviewResponseCardPreview() {
                 ReviewResponseCard(
                     card = ReviewCardUiState(outcome, reason = "Please move the notes at the top into the description and submit again."),
                     isBusy = false, onShown = {}, onResubmit = {}, onKeepPrivate = {}, onDiscardFix = {}, onDismiss = {},
+                    showsOwnFix = outcome == ReviewOutcome.FixDeclined,
                 )
             }
         }

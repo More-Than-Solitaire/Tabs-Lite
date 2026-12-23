@@ -98,6 +98,27 @@ public struct DocSelection: Hashable, Sendable {
     public init(start: DocPosition, end: DocPosition? = nil) { self.start = start; self.end = end ?? start }
 }
 
+/// `CopiedText`: text copied or cut in the editor with the chords above it, which the pasteboard doesn't keep
+public struct CopiedText: Hashable, Sendable {
+    /// The content it was copied from, to tell a cut from a later edit
+    public var from: EditorContent
+    public var selection: DocSelection
+    /// The first and last only as far as they were selected
+    public var lines: [DocLine]
+    /// What the pasteboard has
+    public var text: String { lines.map(\.line.text).joined(separator: "\n") }
+}
+
+/// `ClipState`: what `editSection` needs to tell whether an edit cut or pasted `copied`
+public struct ClipState: Sendable {
+    public var copied: CopiedText
+    /// What was selected before the edit, or nil if nothing had the cursor
+    public var selection: DocSelection?
+    /// Where the cursor is after the edit, as an offset in the section's new text
+    public var cursor: Int
+    public init(copied: CopiedText, selection: DocSelection?, cursor: Int) { self.copied = copied; self.selection = selection; self.cursor = cursor }
+}
+
 /// `EditorSection`: lines `[start, end)` shown as one piece, text to write in or a staff of tablature
 public struct EditorSection: Hashable, Sendable {
     public enum Kind: Hashable, Sendable { case text, staff }
@@ -123,12 +144,6 @@ public struct EditorContent: Hashable, Sendable {
         return lines.flatMap { $0.line.chordLine?.chords.map(\.name) ?? [] }.filter { seen.insert($0).inserted }
     }
 
-    /// Whether a tap above `line`'s letters adds a chord; above a heading or an empty line it's meant to place the cursor
-    public func tapAddsChord(_ line: Int) -> Bool {
-        guard lines.indices.contains(line), let chordLine = lines[line].line.chordLine else { return false }
-        return !lines[line].line.isBlankLine && !chordLine.isSectionHeader
-    }
-
     public func textOf(_ section: EditorSection) -> String {
         lines[section.start..<section.end].map(\.line.text).joined(separator: "\n")
     }
@@ -150,19 +165,103 @@ public struct EditorContent: Hashable, Sendable {
         Self.positionIn(textOf(section), firstLine: section.start, offset: offset)
     }
 
-    public func editSection(_ sectionIndex: Int, _ newText: String) -> EditorContent {
+    /// Text that was cut and pasted takes its chords along, if `clip` says what was copied
+    public func editSection(_ sectionIndex: Int, _ newText: String, clip: ClipState? = nil) -> EditorContent {
         guard sections.indices.contains(sectionIndex) else { return self }
         let section = sections[sectionIndex]
-        let old = Array(lines[section.start..<section.end])
-        let newOrigin = old.first?.origin ?? neighbourOrigin(section.start)
-        let edited = Self.editLines(old, newText, newOrigin).map(reclassify)
+        let known = clip.flatMap { clipEdit(section, newText, $0) }
+        var source = self
+        if let known, known.cut, let clip { source = withoutChords(clip.copied.selection) }
+        let old = Array(source.lines[section.start..<section.end])
+        let newOrigin = old.isEmpty ? neighbourOrigin(section.start) : newTabBlock()
+        let edited = Self.editLines(old, newText, newOrigin, known).map(reclassify)
         return EditorContent(lines: Array(lines[0..<section.start]) + edited + Array(lines[section.end...]))
+    }
+
+    /// The text of `selection` with its chords, or nil if it has none (then the pasteboard is enough)
+    public func copyText(_ selection: DocSelection) -> CopiedText? {
+        let start = selection.start, end = selection.end
+        guard start.line >= 0, start.line <= end.line, end.line < lines.count else { return nil }
+        let copied = (start.line...end.line).map { i -> DocLine in
+            let text = lines[i].line.text
+            let length = text.u16Count
+            let from = i == start.line ? start.column.clamped(0, length) : 0
+            let to = i == end.line ? end.column.clamped(from, length) : length
+            let part = (text as NSString).substring(with: NSRange(location: from, length: to - from))
+            var docLine = lines[i]
+            switch docLine.line {
+            case .raw:
+                docLine.line = .raw(RawLine(part))
+            case .chord(let line):
+                let chords = line.chords.filter { Self.isCopied($0, length, from, to) }.map { PlacedChord(offset: $0.offset - from, name: $0.name) }
+                docLine.line = .chord(ChordLine(part, chords: chords))
+            }
+            return docLine
+        }
+        return copied.contains { !Self.chordsIn($0).isEmpty } ? CopiedText(from: self, selection: selection, lines: copied) : nil
+    }
+
+    /// The chords of a line; none if it's tablature or nil
+    private static func chordsIn(_ docLine: DocLine?) -> [PlacedChord] { docLine?.line.chordLine?.chords ?? [] }
+
+    /// Whether `chord`, on a line of `length`, is above its characters `[from, to)`; one past the last character goes with it
+    private static func isCopied(_ chord: PlacedChord, _ length: Int, _ from: Int, _ to: Int) -> Bool {
+        chord.offset >= from && (chord.offset < to || to == length)
+    }
+
+    /// This content without the chords of `selection`, which a cut takes with it
+    private func withoutChords(_ selection: DocSelection) -> EditorContent {
+        var newLines = lines
+        for i in selection.start.line...selection.end.line {
+            guard newLines.indices.contains(i), var line = newLines[i].line.chordLine else { continue }
+            let length = line.text.u16Count
+            let from = i == selection.start.line ? selection.start.column : 0
+            let to = i == selection.end.line ? selection.end.column : length
+            line.chords.removeAll { Self.isCopied($0, length, from, to) }
+            newLines[i].line = .chord(line)
+        }
+        return EditorContent(lines: newLines)
+    }
+
+    /// `KnownEdit`: an edit whose place is known, rather than worked out from the text
+    struct KnownEdit {
+        /// `[start, end)` of the old text was replaced
+        var start: Int
+        var end: Int
+        var pasted: [DocLine]
+        var cut: Bool
+    }
+
+    /// The edit that made `section`'s text `newText`, if it cut or pasted what was copied; otherwise nil
+    private func clipEdit(_ section: EditorSection, _ newText: String, _ clip: ClipState) -> KnownEdit? {
+        let oldText = textOf(section)
+        func offsets(_ selection: DocSelection) -> Range<Int>? {
+            guard selection.start.line >= section.start, selection.end.line < section.end else { return nil }
+            let start = offsetIn(section, selection.start)
+            return start..<max(start, offsetIn(section, selection.end))
+        }
+
+        if clip.copied.from == self, let range = offsets(clip.copied.selection),
+           newText == oldText.u16Replacing(range.lowerBound, range.upperBound, with: "") {
+            return KnownEdit(start: range.lowerBound, end: range.upperBound, pasted: [], cut: true)
+        }
+
+        let text = clip.copied.text
+        let oldLength = oldText.u16Count
+        let start = clip.cursor - text.u16Count
+        let end = oldLength - (newText.u16Count - clip.cursor)
+        // a single letter is more likely typed than pasted
+        guard text.u16Count >= 2, start >= 0, end >= start, end <= oldLength,
+              newText == oldText.u16Replacing(start, end, with: text) else { return nil }
+        // finishing a word that was copied also ends with its text; only a paste replaces what was selected, or nothing
+        guard start == end || clip.selection.flatMap(offsets) == start..<end else { return nil }
+        return KnownEdit(start: start, end: end, pasted: clip.copied.lines, cut: false)
     }
 
     public func addChord(line: Int, column: Int, name: String) -> EditorContent {
         let clean = sanitizeChordName(name)
         guard !clean.isEmpty else { return self }
-        return updateChordLine(line) { l in
+        return chordsAbove(line).updateChordLine(line) { l in
             var l = l
             l.chords = (l.chords + [PlacedChord(offset: max(column, 0), name: clean)]).stableSorted(by: \.offset)
             return l
@@ -222,7 +321,7 @@ public struct EditorContent: Hashable, Sendable {
     /// and the start of the staff.
     public func insertStaff(line: Int, staff: [String]) -> (EditorContent, DocPosition) {
         let at = indexBelow(line)
-        let origin = lines.indices.contains(line) && lines[line].origin.inTab ? lines[line].origin : LineOrigin(block: nextBlockId(), inTab: true)
+        let origin = lines.indices.contains(line) && lines[line].origin.inTab ? lines[line].origin : newTabBlock()
         var newLines = lines
         // staves without an empty line between them count as one, so writing in either would change both
         let gap = DocLine(line: .chord(ChordLine("")), origin: origin)
@@ -303,7 +402,19 @@ public struct EditorContent: Hashable, Sendable {
 
     private func neighbourOrigin(_ index: Int) -> LineOrigin {
         if lines.indices.contains(index - 1), lines[index - 1].origin.inTab { return lines[index - 1].origin }
-        return LineOrigin(block: nextBlockId(), inTab: true)
+        return newTabBlock()
+    }
+
+    /// A `[tab]` block no line is in yet
+    private func newTabBlock() -> LineOrigin { LineOrigin(block: nextBlockId(), inTab: true) }
+
+    /// Puts `line` in a `[tab]` block for its first chord: outside one the tab screen would put the chord between the
+    /// words, not above them. A line that already has chords between its words stays as it is.
+    private func chordsAbove(_ line: Int) -> EditorContent {
+        guard lines.indices.contains(line), !lines[line].origin.inTab, lines[line].line.chordLine?.chords.isEmpty == true else { return self }
+        var newLines = lines
+        newLines[line].origin = newTabBlock()
+        return EditorContent(lines: newLines)
     }
 
     private func nextBlockId() -> Int { (lines.map(\.origin.block).max() ?? -1) + 1 }
@@ -313,7 +424,7 @@ public struct EditorContent: Hashable, Sendable {
     private func reclassify(_ docLine: DocLine) -> DocLine {
         switch docLine.line {
         case .chord(let line) where TabMarkup.isTablatureLine(line.text):
-            let origin = docLine.origin.inTab ? docLine.origin : LineOrigin(block: nextBlockId(), inTab: true)
+            let origin = docLine.origin.inTab ? docLine.origin : newTabBlock()
             return DocLine(line: .raw(RawLine(TabMarkup.serializeLine(docLine.line))), origin: origin)
         case .raw(let line) where !TabMarkup.isTablatureLine(line.text):
             return DocLine(line: TabMarkup.parseLine(line.text), origin: docLine.origin)
@@ -364,11 +475,16 @@ public struct EditorContent: Hashable, Sendable {
 
     /// Replace `old` lines with the lines of `newText`, moving each chord with the character it's above (see the
     /// Kotlin `EditorContent.editLines` for the rules)
-    static func editLines(_ old: [DocLine], _ newText: String, _ newOrigin: LineOrigin) -> [DocLine] {
+    static func editLines(_ old: [DocLine], _ newText: String, _ newOrigin: LineOrigin, _ known: KnownEdit? = nil) -> [DocLine] {
         let oldText = old.map(\.line.text).joined(separator: "\n")
         if oldText == newText && !old.isEmpty { return old }
         let newTexts = newText.components(separatedBy: "\n")
-        if old.isEmpty { return newTexts.map { DocLine(line: .chord(ChordLine($0)), origin: newOrigin) } }
+        let pasted = known?.pasted ?? []
+        if old.isEmpty {
+            return newTexts.enumerated().map { i, text in
+                DocLine(line: .chord(ChordLine(text, chords: chordsIn(pasted.indices.contains(i) ? pasted[i] : nil))), origin: newOrigin)
+            }
+        }
 
         let o = Array(oldText.utf16), n = Array(newText.utf16)
         let maxCommon = min(o.count, n.count)
@@ -376,6 +492,10 @@ public struct EditorContent: Hashable, Sendable {
         while prefix < maxCommon && o[prefix] == n[prefix] { prefix += 1 }
         var suffix = 0
         while suffix < maxCommon - prefix && o[o.count - 1 - suffix] == n[n.count - 1 - suffix] { suffix += 1 }
+        if let known {
+            prefix = known.start
+            suffix = o.count - known.end
+        }
         let oldEnd = o.count - suffix
         let newEnd = n.count - suffix
 
@@ -387,9 +507,21 @@ public struct EditorContent: Hashable, Sendable {
         let startsAtLineEnd = start.column == old[first].line.text.u16Count
 
         var chordsByLine = Array(repeating: [PlacedChord](), count: newStop.line - first + 1)
-        func chordsOf(_ i: Int) -> [PlacedChord] { old[i].line.chordLine?.chords ?? [] }
+        func chordsOf(_ i: Int) -> [PlacedChord] { chordsIn(old[i]) }
+        // typing at the end of a line puts the text under a chord there
+        let endChordsStay = startsAtLineEnd && first == oldStop.line
 
-        if first == oldStop.line && first == newStop.line {
+        if known != nil {
+            // its place is certain, so the chords around it can't be mistaken for ones in it
+            chordsByLine[0] += chordsOf(first).filter { $0.offset < start.column || endChordsStay }
+            if !endChordsStay {
+                chordsByLine[chordsByLine.count - 1] += chordsOf(oldStop.line).filter { $0.offset >= oldStop.column }
+                    .map { PlacedChord(offset: $0.offset - oldStop.column + newStop.column, name: $0.name) }
+            }
+            for (i, line) in pasted.enumerated() {
+                chordsByLine[i] += chordsIn(line).map { PlacedChord(offset: $0.offset + (i == 0 ? start.column : 0), name: $0.name) }
+            }
+        } else if first == oldStop.line && first == newStop.line {
             chordsByLine[0] += shiftChords(oldText: old[first].line.text, newText: newTexts[first], chords: chordsOf(first))
         } else {
             for i in first...oldStop.line {
@@ -407,12 +539,29 @@ public struct EditorContent: Hashable, Sendable {
             }
         }
 
-        let origin = old[first].origin
+        let firstOrigin = old[first].origin
+        let lastOrigin = old[oldStop.line].origin
+        let keepsStart = !(old[first].line.text as NSString).substring(to: start.column).isBlankText
+            || chordsOf(first).contains { $0.offset < start.column || startsAtLineEnd }
+        let keepsEnd = !(old[oldStop.line].line.text as NSString).substring(from: oldStop.column).isBlankText
+            || (!endChordsStay && chordsOf(oldStop.line).contains { $0.offset >= oldStop.column })
+        func originOf(_ i: Int, _ line: EditorLine) -> LineOrigin {
+            var kept: [LineOrigin] = []
+            if i == first && keepsStart { kept.append(firstOrigin) }
+            if i == newStop.line && keepsEnd { kept.append(lastOrigin) }
+            if let origin = kept.first(where: \.inTab) ?? kept.first { return origin }
+            // an empty line is only a gap, wherever it is
+            if line.isBlankLine { return firstOrigin }
+            if pasted.indices.contains(i - first), !pasted[i - first].origin.inTab, !chordsIn(pasted[i - first]).isEmpty {
+                return firstOrigin.inTab ? LineOrigin(block: newOrigin.block + 1, inTab: false) : firstOrigin
+            }
+            return [firstOrigin, lastOrigin].first(where: \.inTab) ?? newOrigin
+        }
         let middle = (first...newStop.line).map { i -> DocLine in
             let previous: EditorLine? = i <= oldStop.line && old.indices.contains(i) ? old[i].line : nil
             let chords = chordsByLine[i - first].stableSorted(by: \.offset)
             let line: EditorLine = previous?.isRaw == true && chords.isEmpty ? .raw(RawLine(newTexts[i])) : .chord(ChordLine(newTexts[i], chords: chords))
-            return DocLine(line: line, origin: origin)
+            return DocLine(line: line, origin: originOf(i, line))
         }
         return Array(old[0..<first]) + middle + Array(old[(oldStop.line + 1)...])
     }

@@ -46,6 +46,8 @@ final class CreateTabAdapter: CreateTabViewModeling {
     }
     func newSongPicked() { kotlin.doNewSongPicked() }
     func submitTab() { kotlin.submitTab() }
+    func keepDraftForSignIn() { kotlin.keepDraftForSignIn() }
+    func discardDraft() { kotlin.discardDraft() }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
     func onUserMessageAction(action: SharedStubs.UserMessage.Action) {
         kotlin.onUserMessageAction(action: action.sameCase(in: Shared.UserMessage.Action.self))
@@ -54,7 +56,7 @@ final class CreateTabAdapter: CreateTabViewModeling {
     func sectionTextChanged(sectionIndex: Int, text: String, selection: SharedStubs.TextSelection, composition: SharedStubs.TextSelection?) {
         kotlin.sectionTextChanged(sectionIndex: Int32(sectionIndex), text: text, selection: selection.kotlin, composition: composition?.kotlin)
     }
-    func addChord(line: Int, column: Int, name: String) { kotlin.addChord(line: Int32(line), column: Int32(column), name: name) }
+    func textCopied() { kotlin.textCopied() }
     func addChordAtCursor(name: String) { kotlin.addChordAtCursor(name: name) }
     func renameChord(line: Int, chordIndex: Int, name: String) { kotlin.renameChord(line: Int32(line), chordIndex: Int32(chordIndex), name: name) }
     func moveChord(line: Int, chordIndex: Int, delta: Int) { kotlin.moveChord(line: Int32(line), chordIndex: Int32(chordIndex), delta: Int32(delta)) }
@@ -168,6 +170,8 @@ extension SharedStubs.CreateTabUiState {
         isSignedIn = state.isSignedIn
         hasPendingFix = state.hasPendingFix
         declinedReason = state.declinedReason
+        replacesEarlierFix = state.replacesEarlierFix
+        isSavedDraft = state.isSavedDraft
         hasUnsavedChanges = state.hasUnsavedChanges
         keepPrivate = state.keepPrivate
         canChangePrivacy = state.canChangePrivacy

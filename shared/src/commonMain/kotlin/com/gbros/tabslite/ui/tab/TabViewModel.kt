@@ -56,6 +56,7 @@ import com.gbros.tabslite.data.playlist.lastChangedFirst
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.tab.ReviewOutcome
 import com.gbros.tabslite.data.tab.ReviewResponse
+import com.gbros.tabslite.data.tab.SuggestedFix
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.kindKey
@@ -299,6 +300,15 @@ data class ChordDetailsUiState(
     val loadingState: LoadingState = LoadingState.Loading,
 )
 
+/** Where the user's own fix to the tab is, while the tab is shown with it */
+enum class OwnFixStatus {
+    /** It's waiting for review */
+    Pending,
+
+    /** Moderators declined it, as [TabUiState.reviewCard] says */
+    Declined,
+}
+
 /** What moderators answered about the tab shown */
 data class ReviewCardUiState(
     /** What they decided */
@@ -412,6 +422,8 @@ data class TabUiState(
     val canEditNote: Boolean = false,
     /** Whether the signed-in user wrote this tab */
     val isOwnTab: Boolean = false,
+    /** Whether [tab] is shown with the fix the signed-in user suggested, which only they see, or null if it's as everyone sees it */
+    val ownFix: OwnFixStatus? = null,
 
     /** Their own private, pending or declined tab, which they change in place rather than suggesting a fix */
     val canEditOwn: Boolean = false,
@@ -644,7 +656,16 @@ class TabViewModel(
     private val screenShown = MutableStateFlow(false)
 
     /** A tab to show, with the transposition saved for it and the playlist entry it was opened from, if any */
-    private data class Source(val tab: Tab?, val savedTranspose: Int?, val entry: PlaylistEntry?)
+    private data class Source(
+        /** The tab, or null while it isn't stored; with [ownFix], not as it's stored, so it mustn't be saved */
+        val tab: Tab?,
+        /** Half steps saved for it, or null */
+        val savedTranspose: Int?,
+        /** The playlist entry, or null */
+        val entry: PlaylistEntry?,
+        /** As [TabUiState.ownFix] */
+        val ownFix: OwnFixStatus? = null,
+    )
 
     /** On a TV, the tab as the phone sent it when the TV can't load it; only kept here, never stored */
     private val copyFromPhone = MutableStateFlow<Tab?>(null)
@@ -684,9 +705,38 @@ class TabViewModel(
         }
     }
 
-    /** The tab shown: the stored one, or the phone's copy while the stored one has no content */
-    private val source: StateFlow<Source?> = combine(storedSource, copyFromPhone) { stored, copy ->
-        if (copy != null && stored.tab?.content.isNullOrEmpty()) Source(copy, null, null) else stored
+    /** The moderators' stored answer about the tab, or null */
+    private val storedResponse: StateFlow<ReviewResponse?> = shownTabId
+        .flatMapLatest { id -> if (id == null) flowOf(null) else reviews.observe(id) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** A fix to show the tab with */
+    private data class OwnFix(val fix: SuggestedFix, val status: OwnFixStatus)
+
+    /** The signed-in user's fix to the tab that's waiting for review, or else the one that was declined, or null */
+    private val ownFix: Flow<OwnFix?> = combine(
+        combine(shownTabId, account.signedInUid, ::Pair).flatMapLatest { (id, uid) ->
+            if (id == null || uid == null) flowOf(null) else tabs.observeSuggestedFix(id, uid)
+        },
+        storedResponse,
+    ) { pending, response ->
+        val declined = response?.takeUnless { it.isApproved }?.fix
+        when {
+            pending != null -> OwnFix(pending, OwnFixStatus.Pending)
+            declined != null -> OwnFix(SuggestedFix(declined.copy(tab_id = response.tabId), response.accountUid), OwnFixStatus.Declined)
+            else -> null
+        }
+    }
+
+    /** The tab shown: the stored one, with the user's own fix to it if there is one, or the phone's copy while the stored one has no content */
+    private val source: StateFlow<Source?> = combine(storedSource, copyFromPhone, ownFix) { stored, copy, own ->
+        val tab = stored.tab
+        when {
+            copy != null && tab?.content.isNullOrEmpty() -> Source(copy, null, null)
+            // a playlist entry's tab can change just before the fix does
+            tab != null && tab.content.isNotEmpty() && own?.fix?.tabId == tab.tabId -> stored.copy(tab = own.fix.applyTo(tab), ownFix = own.status)
+            else -> stored
+        }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /**
@@ -962,6 +1012,7 @@ class TabViewModel(
                 songVersions = versions.tabs,
                 versionMarks = versions.marks,
                 playlist = playlist,
+                ownFix = source?.ownFix,
             ),
             source?.savedTranspose,
         )
@@ -1116,11 +1167,6 @@ class TabViewModel(
             }
         }
     }
-
-    /** The moderators' stored answer about the tab, or null */
-    private val storedResponse: StateFlow<ReviewResponse?> = shownTabId
-        .flatMapLatest { id -> if (id == null) flowOf(null) else reviews.observe(id) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** The moderators' answer to show: the stored one, or the approval just seen */
     private val shownResponse: Flow<ReviewResponse?> =
@@ -1559,6 +1605,7 @@ class TabViewModel(
     /** Downloads the tab again; ignored while a reload shown over its content is running */
     fun onReload() {
         if (screen.value.reloading) return
+        suggestedFix.retry()
         load(forceReload = true, showResult = state.value.content.isNotEmpty())
     }
 
@@ -2117,6 +2164,9 @@ class TabViewModel(
         }
     }
 
+    /** Whether the user's suggested fix still waits for review; the tab shows it from the database ([ownFix]), so also when this fails */
+    private val suggestedFix = OwnValue("suggested fix", reviews::refreshSuggestedFix) { _, _ -> }
+
     /** The signed-in user's note on the tab */
     private val myNote = OwnValue("note", tabs::myNote) { note, state -> screen.update { it.copy(myNote = note, noteState = state) } }
 
@@ -2477,6 +2527,7 @@ class TabViewModel(
 
         myRating.keepLoaded()
         myNote.keepLoaded()
+        suggestedFix.keepLoaded()
     }
 
     /** How many times the user asked to try again to show the tab on the TV */

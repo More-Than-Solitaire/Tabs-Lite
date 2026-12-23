@@ -158,7 +158,7 @@ internal suspend fun readImportedFile(contentResolver: ContentResolver, uri: Str
 }
 
 /** Registers the tab editor's destination */
-fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigateToTabByTabId: (String) -> Unit, onNavigateToAccount: () -> Unit) {
+fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigateToTabByTabId: (String) -> Unit, onNavigateToSignIn: () -> Unit) {
     composable<CreateTabContentRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<CreateTabContentRoute>()
         val context = LocalContext.current
@@ -181,7 +181,7 @@ fun NavGraphBuilder.createTabContentScreen(onNavigateBack: () -> Unit, onNavigat
             actions = viewModel,
             navigateBack = onNavigateBack,
             navigateToTabByTabId = onNavigateToTabByTabId,
-            onSignIn = onNavigateToAccount,
+            onSignIn = onNavigateToSignIn,
         )
     }
 }
@@ -206,6 +206,15 @@ fun CreateTabContentScreen(
     var showReview by rememberSaveable { mutableStateOf(false) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     KeepScreenOn()
+
+    // back from signing in to submit: carry on where the user was
+    var reviewAfterSignIn by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.isSignedIn) {
+        if (state.isSignedIn && reviewAfterSignIn) {
+            reviewAfterSignIn = false
+            showReview = true
+        }
+    }
 
     // leaving would lose what the user changed, so ask first
     var askToSaveDraft by rememberSaveable { mutableStateOf(false) }
@@ -381,6 +390,12 @@ fun CreateTabContentScreen(
             }
         }
 
+        if (state.replacesEarlierFix) {
+            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                InfoCard(stringResource(id = R.string.message_replaces_earlier_fix))
+            }
+        }
+
         state.declinedReason?.let { reason ->
             Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                 InfoCard(if (reason.isBlank()) stringResource(R.string.label_tab_not_approved) else stringResource(R.string.message_declined_reason, reason))
@@ -508,7 +523,13 @@ fun CreateTabContentScreen(
             },
             onSubmit = actions::submitTab,
             onRetrySong = actions::retrySongDetails,
-            onSignIn = { showReview = false; onSignIn() },
+            onSignIn = {
+                // the app may be closed while the user signs in, e.g. in their email app
+                actions.keepDraftForSignIn()
+                reviewAfterSignIn = true
+                showReview = false
+                onSignIn()
+            },
             onDismiss = { showReview = false },
             onKeepPrivateChange = actions::keepPrivateUpdated,
         )

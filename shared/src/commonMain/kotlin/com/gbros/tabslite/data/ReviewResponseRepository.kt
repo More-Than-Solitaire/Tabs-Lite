@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data
 
 import com.gbros.tabslite.data.tab.ReviewResponse
+import com.gbros.tabslite.data.tab.SuggestedFix
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
@@ -106,11 +107,40 @@ class ReviewResponseRepository(
             val before = changes.load()
             val fetched = backend.fetchReviewResponses()
             val known = dataAccess.getReviewResponses(uid).associate { it.tabId to it.reviewedAt }
-            tabs.refresh(fetched.filter { known[it.tabId] != it.reviewedAt }.map { it.tabId })
+            val new = fetched.filter { known[it.tabId] != it.reviewedAt }
+            val reviewedFixes = new.filter { it.isFix }.mapNotNull { dataAccess.getSuggestedFix(it.tabId, uid) }
+            tabs.refresh(new.map { it.tabId })
             if (signedInUid.value != uid) return
             val upToDate = changes.load() == before
-            if (upToDate) dataAccess.replaceReviewResponses(fetched.map { it.copy(accountUid = uid) })
+            if (upToDate) {
+                dataAccess.replaceReviewResponses(fetched.map { it.copy(accountUid = uid) })
+                // after the answers, which have the declined ones: the tab goes on showing the user's version
+                reviewedFixes.forEach { dataAccess.deleteSuggestedFix(it.tabId, it.uid, it.content) }
+            }
         } while (!upToDate)
+    }
+
+    /**
+     * Stores the fix the signed in user suggested to the tab with [tabId] as the server has it, for the tab to show. If it
+     * was reviewed since, its answer and the tab are fetched before it goes, so an approved fix doesn't vanish from the tab.
+     */
+    suspend fun refreshSuggestedFix(tabId: String) {
+        val uid = signedInUid.value ?: return
+        val stored = dataAccess.getSuggestedFix(tabId, uid)
+        val fetched = tabs.fetchMyEdit(tabId)
+        // signed out or in as someone else meanwhile: it could be theirs
+        if (signedInUid.value != uid) return
+        if (fetched != null) return dataAccess.saveSuggestedFix(SuggestedFix(fetched, uid))
+        if (stored == null) return
+        refreshing.withLock {
+            refresh()
+            lastRefresh = clock.now()
+        }
+        // withdrawn, or its answer was already dismissed on another device
+        if (dataAccess.getSuggestedFix(tabId, uid) == stored) {
+            tabs.load(tabId, forceDownload = true, viewerUid = uid)
+            dataAccess.deleteSuggestedFix(tabId, uid, stored.content)
+        }
     }
 
     /** The user has seen [response]: an approval is done with, and a declined tab or fix stays until they submit it again or [discard] it */

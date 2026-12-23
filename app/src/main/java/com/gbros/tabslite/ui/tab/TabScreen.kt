@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.merge
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.background
+import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.ui.common.TabPlace
 import android.annotation.SuppressLint
 import android.net.Uri
@@ -1096,8 +1097,10 @@ fun TabScreen(
                         onDiscardFix = onDiscardDeclinedFix,
                         onDismiss = onDismissReviewCard,
                         modifier = Modifier.padding(vertical = 8.dp),
+                        showsOwnFix = state.ownFix == OwnFixStatus.Declined,
                     )
                 }
+                if (state.ownFix == OwnFixStatus.Pending) InfoCard(stringResource(R.string.message_own_fix_pending))
                 TabStatusRow(
                     status = tab.status,
                     isOwnTab = state.isOwnTab,

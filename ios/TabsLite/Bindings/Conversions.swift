@@ -437,6 +437,7 @@ extension SharedStubs.TabUiState {
         canEditOwn = state.canEditOwn
         isOwnTab = state.isOwnTab
         isChangingStatus = state.isChangingStatus
+        ownFix = state.ownFix.map { $0.sameCase(in: SharedStubs.OwnFixStatus.self) }
         reviewCard = state.reviewCard.map {
             SharedStubs.ReviewCardUiState(outcome: $0.outcome.sameCase(in: SharedStubs.ReviewOutcome.self), reason: $0.reason)
         }
