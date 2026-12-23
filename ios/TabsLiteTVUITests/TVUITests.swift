@@ -159,8 +159,6 @@ final class TVUITests: XCTestCase {
     func testATabIsAddedToAPlaylist() {
         launch("-tab", "sample-home-range")
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: Self.wait))
-        sleep(1)
-        remote.press(.up)
         moveFocus(to: app.buttons["Add to playlist"])
         remote.press(.select)
         XCTAssertTrue(app.buttons["Campfire"].waitForExistence(timeout: Self.wait))
@@ -169,5 +167,49 @@ final class TVUITests: XCTestCase {
         remote.press(.select)
         XCTAssertTrue(app.buttons["Campfire"].waitForNonExistence(timeout: Self.wait))
         XCTAssertTrue(app.buttons["Add to playlist"].waitForExistence(timeout: Self.wait))
+    }
+
+    func testTheSettingsPanelChangesTheTab() {
+        launch("-tab", "sample-amazing-grace")
+        moveFocus(to: app.buttons["Settings"])
+        remote.press(.select)
+        let transposeUp = app.buttons["Transpose up"]
+        XCTAssertTrue(transposeUp.waitForExistence(timeout: Self.wait))
+        moveFocus(to: transposeUp)
+        remote.press(.select)
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["+2"].waitForExistence(timeout: Self.wait))
+        keepScreenshot("tv-settings")
+        remote.press(.menu)
+        XCTAssertTrue(transposeUp.waitForNonExistence(timeout: Self.wait))
+        XCTAssertTrue(app.buttons["Play"].exists, "Back closes the panel, not the tab")
+    }
+
+    func testAPinnedChordOpensItsShapes() {
+        launch("-tab", "sample-amazing-grace")
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: Self.wait))
+        let surface = app.descendants(matching: .any)["tab-surface"].firstMatch
+        moveFocus(to: surface)
+        let chord = app.buttons["G"]
+        XCTAssertTrue(chord.waitForExistence(timeout: Self.wait))
+        remote.press(.right)
+        sleep(1)
+        XCTAssertFalse(surface.hasFocus, "Right goes from the tab to its chords")
+        moveFocus(to: chord)
+        remote.press(.select)
+        let instrument = anything("Instrument")
+        XCTAssertTrue(instrument.waitForExistence(timeout: Self.wait))
+        keepScreenshot("tv-chord")
+        remote.press(.menu)
+        XCTAssertTrue(instrument.waitForNonExistence(timeout: Self.wait))
+    }
+
+    func testWideTablatureFits() {
+        launch("-tab", "tv-wide-staff")
+        let line = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "e|--3")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: Self.wait))
+        XCTAssertGreaterThan(line.frame.width, app.frame.width / 2)
+        XCTAssertLessThanOrEqual(line.frame.maxX, app.frame.maxX)
+        keepScreenshot("tv-tablature")
     }
 }

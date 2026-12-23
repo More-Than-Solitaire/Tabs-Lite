@@ -61,7 +61,8 @@ It uses the iPhone app's adapters, strings and tab drawing (`TabContentView`, `C
 pasteboard). `SharedStubsTV` builds `SharedStubs` for it under the same module name.
 
 - **Scrolling.** `TVTabSurface` lies over the tab and holds the remote's focus, so up and down scroll the tab; up at the top
-  goes to the controls. Nothing inside the tab may take focus, or tvOS scrolls to it.
+  goes to the buttons, right to the chords beside it, and select runs autoscroll. Nothing inside the tab may take focus,
+  or tvOS scrolls to it, so tablature that's too wide shrinks to fit (`fitsTablature`) rather than scrolling sideways.
 - **Casting.** `BonjourLineServer` advertises `_tabslite._tcp` while the app is on screen and gives Kotlin each phone's
   connection (`LineServerBridge`). `TvTabRemote` applies the phone's commands to the tab screen and tells it what's shown.
 - **Launch arguments.** `-fakes` for sample data, `-tab <id>` to open a tab, `-page <name>` to start on `popular`, `playlists` or `search`, and

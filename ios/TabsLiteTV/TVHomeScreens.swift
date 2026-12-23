@@ -277,7 +277,7 @@ struct TVSongVersionsScreen: View {
                     }
                     LazyVGrid(columns: tvCardColumns, spacing: 40) {
                         ForEach(state.versions) { tab in
-                            TVCard(title: L.s("tab_version_number", tab.version), subtitle: tab.artistName, detail: rating(tab)) {
+                            TVCard(title: L.s("tab_version_number", tab.version), subtitle: tab.artistName, detail: tab.ratingSummary) {
                                 router.open(.tab(tabId: tab.tabId))
                             }
                         }
@@ -289,9 +289,11 @@ struct TVSongVersionsScreen: View {
         .toolbar(.hidden, for: .tabBar)
         .onAppear { if viewModel == nil { viewModel = TVScreens.songVersions(songId) } }
     }
+}
 
+extension SharedStubs.Tab {
     /// "★ 4.8 (120)", or nothing without votes
-    private func rating(_ tab: SharedStubs.Tab) -> String {
-        tab.votes > 0 ? "★ " + tab.rating.formatted(.number.precision(.fractionLength(1))) + " (\(tab.votes))" : ""
+    var ratingSummary: String {
+        votes > 0 ? "★ " + rating.formatted(.number.precision(.fractionLength(1))) + " (\(votes))" : ""
     }
 }

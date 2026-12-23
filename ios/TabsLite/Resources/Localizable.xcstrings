@@ -4312,30 +4312,6 @@
         }
       }
     },
-    "ios_tv_faster": {
-      "comment": "Apple TV: button that speeds autoscroll up",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scroll faster"
-          }
-        }
-      }
-    },
-    "ios_tv_larger_text": {
-      "comment": "Apple TV: button that makes the tab's text larger",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Larger text"
-          }
-        }
-      }
-    },
     "ios_tv_playlist_empty": {
       "comment": "Apple TV: on the page of a playlist with no songs",
       "extractionState": "manual",
@@ -4396,26 +4372,14 @@
         }
       }
     },
-    "ios_tv_slower": {
-      "comment": "Apple TV: button that slows autoscroll down",
+    "ios_tv_tuning": {
+      "comment": "Apple TV: label of the setting that picks the tuning chord diagrams are for",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scroll slower"
-          }
-        }
-      }
-    },
-    "ios_tv_smaller_text": {
-      "comment": "Apple TV: button that makes the tab's text smaller",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Smaller text"
+            "value": "Tuning"
           }
         }
       }

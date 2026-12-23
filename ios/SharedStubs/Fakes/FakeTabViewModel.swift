@@ -414,6 +414,8 @@ public final class FakeTabViewModel: TabViewModeling {
         return ChordTuning.standard(instrument)
     }
 
+    public func onFontStyleChange(style: FontStyle) { store.settings.fontStyle = style }
+
     public func onInstrumentSelected(instrument: Instrument) {
         guard !instrument.isPlus || store.hasPro else { return }
         store.settings.instrument = instrument
