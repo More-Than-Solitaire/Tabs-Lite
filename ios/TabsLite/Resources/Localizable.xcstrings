@@ -7375,14 +7375,14 @@
         }
       }
     },
-    "plus_benefit_chord_tunings": {
-      "comment": "Tabs Lite Pro benefit: chord diagrams can be shown for 7-string guitar and tenor banjo, and in alternate tunings",
+    "plus_benefit_instruments": {
+      "comment": "Tabs Lite Pro benefit: chord diagrams and the tuner have more instruments (such as 7-string guitar and tenor banjo) and alternate tunings",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chord diagrams for 7-string guitar and tenor banjo, and in alternate tunings"
+            "value": "More instruments and alternate tunings"
           }
         }
       }
@@ -7411,18 +7411,6 @@
         }
       }
     },
-    "plus_benefit_simplify": {
-      "comment": "Tabs Lite Pro benefit: the user picks exactly which kinds of chord simplified tabs keep",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pick exactly which chords simplified tabs keep"
-          }
-        }
-      }
-    },
     "plus_benefit_support": {
       "comment": "Tabs Lite Pro benefit: support requests are answered first",
       "extractionState": "manual",
@@ -7443,18 +7431,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Favorites and playlists synced across your devices"
-          }
-        }
-      }
-    },
-    "plus_benefit_tuner": {
-      "comment": "Tabs Lite Pro benefit: extra features in the instrument tuner",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alternate and custom tunings, more instruments, and pitch calibration in the tuner"
           }
         }
       }
