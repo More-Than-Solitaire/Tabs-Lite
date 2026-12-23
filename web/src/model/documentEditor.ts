@@ -6,6 +6,7 @@
 import {
   addChordAt,
   contentFromMarkup,
+  copyText,
   editSection,
   insertSectionHeader,
   insertStaff,
@@ -14,6 +15,7 @@ import {
   replaceLines,
   sectionIndexOf,
   textOf,
+  type CopiedText,
   type DocPosition,
   type EditorContent,
   type EditorSection,
@@ -53,6 +55,8 @@ export interface DocumentEditorState {
   focusRequest: number;
   /** The last digit written with the fret pad, which a second one written soon after makes a two-digit fret */
   lastDigit: { cursor: StaffCursor; digit: number; time: number } | null;
+  /** The text copied or cut last, if it had chords; pasting it brings them back */
+  copied: CopiedText | null;
 }
 
 /** A key on the fret pad, which writes in a staff of tablature */
@@ -65,7 +69,7 @@ export type FretPadKey =
 export const TWO_DIGIT_WINDOW_MS = 1000;
 
 export function documentEditorState(markup: string): DocumentEditorState {
-  return { content: contentFromMarkup(markup), selection: null, fretPadOpen: false, staffAsText: false, focusRequest: 0, lastDigit: null };
+  return { content: contentFromMarkup(markup), selection: null, fretPadOpen: false, staffAsText: false, focusRequest: 0, lastDigit: null, copied: null };
 }
 
 /** The editor showing `markup` again, as when switching back from the markup editor */
@@ -73,12 +77,21 @@ export function startEditing(state: DocumentEditorState, markup: string): Docume
   return { ...state, content: contentFromMarkup(markup), selection: null, fretPadOpen: false, staffAsText: false, lastDigit: null };
 }
 
+/** The text from `start` to `end` of the section at `sectionIndex` was copied, or is about to be cut */
+export function textCopied(state: DocumentEditorState, sectionIndex: number, start: number, end: number): DocumentEditorState {
+  const section = state.content.sections[sectionIndex];
+  if (!section) return state;
+  const text = textOf(state.content, section);
+  return { ...state, copied: copyText(state.content, positionIn(text, section.start, start), positionIn(text, section.start, end)) };
+}
+
 /** The text field showing the section at `sectionIndex` changed: its text, or just where the cursor is */
 export function sectionTextChanged(state: DocumentEditorState, sectionIndex: number, text: string, selectionStart: number, selectionEnd: number): DocumentEditorState {
   const section = state.content.sections[sectionIndex];
   if (!section) return state;
   const textChanged = text !== textOf(state.content, section);
-  const content = textChanged ? editSection(state.content, sectionIndex, text) : state.content;
+  const clip = state.copied ? { copied: state.copied, selection: state.selection, cursor: Math.max(selectionStart, selectionEnd) } : undefined;
+  const content = textChanged ? editSection(state.content, sectionIndex, text, clip) : state.content;
   // the edited section's lines start where they did, so the field's selection maps onto them directly
   const start = positionIn(text, section.start, Math.min(selectionStart, selectionEnd));
   const end = positionIn(text, section.start, Math.max(selectionStart, selectionEnd));

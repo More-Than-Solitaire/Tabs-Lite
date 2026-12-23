@@ -73,6 +73,7 @@ class DocumentEditorTouchTest {
     /** Ignores everything the editor reports */
     private object NoActions : IDocumentEditorActions {
         override fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) {}
+        override fun textCopied() {}
         override fun addChord(line: Int, column: Int, name: String) {}
         override fun addChordAtCursor(name: String) {}
         override fun renameChord(line: Int, chordIndex: Int, name: String) {}

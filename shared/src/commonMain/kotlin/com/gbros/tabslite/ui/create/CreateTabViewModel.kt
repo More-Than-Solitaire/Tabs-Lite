@@ -25,6 +25,8 @@ import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabFile
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tab.editor.ClipState
+import com.gbros.tabslite.data.tab.editor.CopiedText
 import com.gbros.tabslite.data.tab.editor.DocLine
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
@@ -906,7 +908,9 @@ class CreateTabViewModel(
         val section = before.content.sections.getOrNull(sectionIndex) ?: return
         val textsBefore = before.content.sections.map(before.content::textOf)
         val textChanged = text != textsBefore[sectionIndex]
-        val content = if (textChanged) before.content.editSection(sectionIndex, text) else before.content
+        // a word the keyboard is still composing was typed, even if it's the one that was copied
+        val clip = copied?.takeIf { composition == null }?.let { ClipState(it, before.selection, selection.max) }
+        val content = if (textChanged) before.content.editSection(sectionIndex, text, clip) else before.content
         // the edited section's lines start where they did, so the field's selection maps onto them directly
         val start = EditorContent.positionIn(text, section.start, selection.min)
         val cursorLeftSection = content.sectionIndexOf(start) != sectionIndex
@@ -929,6 +933,7 @@ class CreateTabViewModel(
             // what the field reported is what it already shows, so it needs no new revision unless the edit changed more
             revision = if (reshaped) before.revision + 1 else before.revision,
         )
+        editorState.value.selection?.takeIf { it.start != it.end }?.let { lastSelected = content to it }
         if (textChanged) {
             writeEditorContent()
             val stavesBefore = before.content.sections.count { it.kind == EditorSection.Kind.Staff }
@@ -936,6 +941,23 @@ class CreateTabViewModel(
             if (stavesAfter > stavesBefore && form.value.tuning == null && TabTuning.forType(form.value.type).isNotEmpty()) {
                 form.update { if (it.tuningRequest == null) it.copy(tuningRequest = TuningRequest.Tablature) else it }
             }
+        }
+    }
+
+    /** The text copied or cut last, or null if it had no chords */
+    private var copied: CopiedText? = null
+
+    /** The last text that was selected, and the content it was in: a copy or cut may be reported once nothing is selected any more */
+    private var lastSelected: Pair<EditorContent, DocSelection>? = null
+
+    override fun textCopied() {
+        val (content, selection) = lastSelected ?: return
+        val text = content.copyText(selection)
+        copied = text
+        // a cut reported afterwards was taken for deleting the text, which leaves its chords
+        if (text != null && editor == content.withoutText(selection)) {
+            editorState.update { it.copy(content = content.withoutText(selection, text)) }
+            writeEditorContent()
         }
     }
 
