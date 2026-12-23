@@ -1177,7 +1177,8 @@ class CreateTabViewModel(
                 composition = null,
                 fretPadOpen = it.fretPadOpen && isInStaff,
                 staffAsText = snapshot.staffAsText && isInStaff && !it.fretPadOpen,
-                focusRequest = if (section != sectionBefore) it.focusRequest + 1 else it.focusRequest,
+                // closing the fret pad leaves the keyboard closed, which would open under a finger still tapping Undo
+                focusRequest = if (section != sectionBefore && !it.fretPadOpen) it.focusRequest + 1 else it.focusRequest,
             )
         }
         markup.value = snapshot.markup

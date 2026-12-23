@@ -208,9 +208,12 @@ describe('undo and redo', () => {
 
   it('puts the cursor back, and closes the fret pad when it leaves the staff', () => {
     const before = sectionTextChanged(documentEditorState(''), 0, 'Today', 2, 2);
-    const state = undo(insertTablature(before, STANDARD_TUNING));
+    const withStaff = insertTablature(before, STANDARD_TUNING);
+    const state = undo(withStaff);
     expect(state.selection).toEqual(before.selection);
     expect(state.fretPadOpen).toBe(false);
+    // without focusing the text, which would open a phone's keyboard under the finger that tapped Undo
+    expect(state.focusRequest).toBe(withStaff.focusRequest);
   });
 
   it('undoes a two-digit fret at once, with the fret pad still open', () => {

@@ -440,8 +440,9 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
             $0.selection = step.selection
             $0.composition = nil
             $0.staffAsText = step.staffAsText && isInStaff && !$0.fretPadOpen
+            // closing the fret pad leaves the keyboard closed, which would open under a finger still tapping Undo
+            if section != sectionBefore && !$0.fretPadOpen { $0.focusRequest += 1 }
             $0.fretPadOpen = $0.fretPadOpen && isInStaff
-            if section != sectionBefore { $0.focusRequest += 1 }
         }
         form.content = step.markup
         showHistory()

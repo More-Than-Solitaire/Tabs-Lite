@@ -450,8 +450,8 @@ class CreateTest {
         val undone = screen.state.shown().editor
         assertEquals(DocSelection(DocPosition(0, 2)), undone.selection)
         assertFalse(undone.fretPadOpen)
-        // the text takes the focus from the fret pad
-        assertTrue(undone.focusRequest > withStaff.focusRequest)
+        // the keyboard would open under the finger that tapped Undo
+        assertEquals(withStaff.focusRequest, undone.focusRequest)
         assertTrue(undone.revision > withStaff.revision)
     }
 

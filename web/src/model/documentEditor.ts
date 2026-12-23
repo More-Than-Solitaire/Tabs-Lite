@@ -136,8 +136,9 @@ function goTo(state: DocumentEditorState, step: [EditorSnapshot, EditorHistory] 
     history,
     fretPadOpen: state.fretPadOpen && isInStaff,
     staffAsText: snapshot.staffAsText && isInStaff && !state.fretPadOpen,
-    // always, since a textarea whose text is replaced puts its cursor at the end
-    focusRequest: state.focusRequest + 1,
+    // a textarea whose text is replaced puts its cursor at the end, so it's put back; but closing the fret pad leaves
+    // a phone's keyboard closed, which would open under a finger still tapping Undo
+    focusRequest: state.fretPadOpen && !isInStaff ? state.focusRequest : state.focusRequest + 1,
     lastDigit: null,
   };
 }
