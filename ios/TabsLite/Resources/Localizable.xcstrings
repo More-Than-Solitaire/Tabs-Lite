@@ -7399,6 +7399,18 @@
         }
       }
     },
+    "plus_benefit_simplify": {
+      "comment": "Tabs Lite Pro benefit: the user picks exactly which kinds of chord simplified tabs keep",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom tab simplification"
+          }
+        }
+      }
+    },
     "plus_benefit_support": {
       "comment": "Tabs Lite Pro benefit: support requests are answered first",
       "extractionState": "manual",

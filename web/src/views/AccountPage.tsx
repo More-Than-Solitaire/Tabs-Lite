@@ -56,6 +56,7 @@ function PlusBenefits() {
         <li>Share playlists and private tabs</li>
         <li>Bluetooth page turner and foot pedal support</li>
         <li>More instruments and alternate tunings</li>
+        <li>Custom tab simplification</li>
         <li>Priority support</li>
       </ul>
     </div>

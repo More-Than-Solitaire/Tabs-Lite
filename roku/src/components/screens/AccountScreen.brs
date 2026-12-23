@@ -26,6 +26,7 @@ function Benefits() as string
     text = text + bullet + "Share playlists and private tabs"
     text = text + bullet + "Page turners and foot pedals in the phone app"
     text = text + bullet + "More instruments and alternate tunings"
+    text = text + bullet + "Custom tab simplification"
     return text + bullet + "Priority support"
 end function
 
