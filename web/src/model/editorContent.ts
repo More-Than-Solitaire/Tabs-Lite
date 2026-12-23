@@ -6,7 +6,7 @@
  * above the character they were placed on. Convert from and to markup with `contentFromMarkup` and
  * `contentToMarkup`. Every operation returns new content; one that can't apply returns it unchanged.
  */
-import { chordLine, emptyDocument, isBlankLine, rawLine, sanitizeChordName, shiftChords, type EditorBlock, type EditorLine, type PlacedChord, type TabDocument } from './tabDocument';
+import { chordLine, emptyDocument, isBlankLine, isSectionHeader, rawLine, sanitizeChordName, shiftChords, type EditorBlock, type EditorLine, type PlacedChord, type TabDocument } from './tabDocument';
 import { isTablatureLine, parseLine, parseMarkup, serializeLine, serializeMarkup } from './tabMarkup';
 
 /**
@@ -83,6 +83,12 @@ export function contentToMarkup(content: EditorContent): string {
 /** The distinct chord names used anywhere, in order of first appearance */
 export function contentChords(content: EditorContent): string[] {
   return [...new Set(content.lines.flatMap(({ line }) => (line.kind === 'chord' ? line.chords.map((c) => c.name) : [])))];
+}
+
+/** Whether a click above the letters of `line` adds a chord; above a heading or an empty line it's meant to place the cursor */
+export function clickAddsChord(content: EditorContent, line: number): boolean {
+  const editorLine = content.lines[line]?.line;
+  return editorLine?.kind === 'chord' && !isBlankLine(editorLine) && !isSectionHeader(editorLine);
 }
 
 /** The text of a section, its lines joined with line breaks */

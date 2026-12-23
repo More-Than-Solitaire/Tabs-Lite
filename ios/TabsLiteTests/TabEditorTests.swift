@@ -209,6 +209,12 @@ final class EditorContentTests: XCTestCase {
         XCTAssertEqual(c.offsetIn(section, DocPosition(line: 1, column: 2)), 6)
     }
 
+    func testTapsAddChordsAboveWordsAndChordsOnly() {
+        let c = content("[Verse 2]", "", "  ", "lyrics", "{ch:Am}", "[Riff] {ch:G}")
+        XCTAssertEqual(c.lines.indices.map { c.tapAddsChord($0) }, [false, false, false, true, true, true])
+        XCTAssertFalse(c.tapAddsChord(c.lines.count))
+    }
+
     func testTypingBeforeAChordMovesIt() {
         XCTAssertEqual(chords(content("hello {ch:G}world").editSection(0, "hello big world"), 0), [p(10, "G")])
     }

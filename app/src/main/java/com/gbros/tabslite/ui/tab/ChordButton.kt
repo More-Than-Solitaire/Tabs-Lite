@@ -6,6 +6,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -50,16 +51,17 @@ fun ChordButton(
     highlighted: Boolean = false,
     onClick: () -> Unit
 ){
+    val colors = MaterialTheme.colorScheme
     BasicText(
         text = text,
         modifier = modifier
             .then(
-                if (highlighted) Modifier.background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.extraSmall)
+                if (highlighted) Modifier.background(colors.primaryContainer, MaterialTheme.shapes.extraSmall)
                 else Modifier
             )
             .clickable(onClick = onClick)
             .padding(horizontal = CHORD_BUTTON_PADDING, vertical = 0.dp),
-        style = chordNameStyle(fontSizeSp, fontFamily)
+        style = chordNameStyle(fontSizeSp, fontFamily).copy(color = chordNameColor(colors, highlighted))
     )
 }
 
@@ -92,9 +94,12 @@ internal fun ChordButton(
                 )
             )
             .padding(horizontal = CHORD_BUTTON_PADDING, vertical = 0.dp)
-            .then(ChordNameElement(name, if (highlighted) colors.onPrimaryContainer else colors.primary))
+            .then(ChordNameElement(name, chordNameColor(colors, highlighted)))
     )
 }
+
+/** The color of a chord button's name in [colors] */
+private fun chordNameColor(colors: ColorScheme, highlighted: Boolean): Color = if (highlighted) colors.onPrimaryContainer else colors.primary
 
 /** The style of a chord button's name, without its color, which depends on whether it's highlighted */
 internal fun chordNameStyle(fontSizeSp: Float, fontFamily: FontFamily?) =
