@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TUNINGS as CHORD_TUNINGS } from '../src/model/chordInstruments';
 import {
-  ALLOWED_TUNINGS,
   BASS_TUNINGS,
   kindOfType,
   kindType,
@@ -157,13 +156,9 @@ describe('suggested fixes', () => {
 });
 
 describe('tunings', () => {
-  it('offers only tunings the rules allow', () => {
-    for (const t of TUNINGS) expect(ALLOWED_TUNINGS).toContain(t.value);
-  });
-
   // The list in `guitarTunings()` of the backend's firestore.rules, which refuses any other tuning: change both together.
-  it('allows the tunings the Firestore rules do', () => {
-    expect(ALLOWED_TUNINGS).toEqual([
+  it('offers the tunings the Firestore rules allow', () => {
+    expect(TUNINGS.map((t) => t.value).sort()).toEqual([
       'B E A D F# B',
       'B F# B E G# C#',
       'Bb F Bb Eb G C',
@@ -185,7 +180,7 @@ describe('tunings', () => {
   // Two lists typed out separately (here and in chordInstruments.ts, which must match the collections
   // under `chordVariations`): today they're the same tunings, so a typo in either shows up here.
   it('has chord shapes for every tuning a tab can have', () => {
-    expect(CHORD_TUNINGS.guitar.map((t) => t.notes).sort()).toEqual([...ALLOWED_TUNINGS].sort());
+    expect(CHORD_TUNINGS.guitar.map((t) => t.notes).sort()).toEqual(TUNINGS.map((t) => t.value).sort());
   });
 
   it('names each tuning’s strings, lowest first', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EmptyTabFileError, MAX_TAB_FILE_BYTES, readTabFile, songOfTabFile, songSearchOfTabFile, tabFileProblem } from '../src/model/tabFile';
+import { EmptyTabFileError, MAX_TAB_FILE_BYTES, readTabFile, songOfTabFile, tabFileProblem } from '../src/model/tabFile';
 import { parseTabContent } from '../src/model/tabContent';
 import { parseMarkup, serializeMarkup } from '../src/model/tabMarkup';
 
@@ -164,16 +164,15 @@ describe('readTabFile', () => {
 });
 
 describe('songOfTabFile', () => {
-  it('makes the song search from a ChordPro title and artist', () => {
-    expect(songSearchOfTabFile(sampleChordPro)).toBe('Even If Someone');
-    expect(songSearchOfTabFile('﻿{t: Wonderwall}\r\n{artist:Oasis}\r\n[Em]Today')).toBe('Wonderwall Oasis');
-    expect(songSearchOfTabFile('{title: Wonderwall}\n[Em]Today')).toBe('Wonderwall');
+  it('reads a ChordPro title and artist', () => {
+    expect(songOfTabFile(sampleChordPro)).toEqual({ title: 'Even If', artist: 'Someone' });
+    expect(songOfTabFile('﻿{t: Wonderwall}\r\n{artist:Oasis}\r\n[Em]Today')).toEqual({ title: 'Wonderwall', artist: 'Oasis' });
     expect(songOfTabFile('{title: Wonderwall}\n[Em]Today')).toEqual({ title: 'Wonderwall', artist: null });
   });
 
   it('has no song for a file without a title', () => {
-    expect(songSearchOfTabFile('{artist: Oasis}\n[Em]Today')).toBeNull();
-    expect(songSearchOfTabFile(sampleUg)).toBeNull();
+    expect(songOfTabFile('{artist: Oasis}\n[Em]Today')).toBeNull();
+    expect(songOfTabFile(sampleUg)).toBeNull();
   });
 });
 

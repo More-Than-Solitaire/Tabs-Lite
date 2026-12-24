@@ -72,10 +72,8 @@ export function useReviewResponses(): ReviewResponse[] {
 /** Those of [useReviewResponses] the user hasn't seen. */
 export const useNewResponses = (): ReviewResponse[] => useReviewResponses().filter((r) => !r.isRead);
 
-const responseDoc = (uid: string, tabId: string) => doc(db, 'reviewResponses', uid, 'tabs', tabId);
-
 /** Where the moderators' answer to `uid` about the tab is, for deleting it in the batch that submits again. */
-export const reviewResponseDoc = responseDoc;
+export const reviewResponseDoc = (uid: string, tabId: string) => doc(db, 'reviewResponses', uid, 'tabs', tabId);
 
 /** Fetches the answers now, for a tab or fix that turns out to have been reviewed since the last time. */
 export const refreshReviewResponses = (): Promise<void> => refresh(true);
@@ -148,7 +146,7 @@ async function send(write: (uid: string) => Promise<void>) {
 /** Forgets the answer about the tab, and with it a declined fix. */
 export function discardReviewResponse(tabId: string) {
   forgetReviewResponse(tabId);
-  void send((uid) => deleteDoc(responseDoc(uid, tabId)));
+  void send((uid) => deleteDoc(reviewResponseDoc(uid, tabId)));
 }
 
 /** The user has seen `response`: an approval is done with, and a declined tab or fix stays until they submit it again or discard it. */
@@ -161,5 +159,5 @@ export function markResponseSeen(response: ReviewResponse) {
   changes++;
   const current = load();
   save({ ...current, responses: current.responses.map((r) => (r.tabId === response.tabId ? { ...r, isRead: true } : r)) });
-  void send((uid) => updateDoc(responseDoc(uid, response.tabId), { read: true }));
+  void send((uid) => updateDoc(reviewResponseDoc(uid, response.tabId), { read: true }));
 }

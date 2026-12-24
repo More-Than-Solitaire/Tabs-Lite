@@ -8,7 +8,6 @@ import {
   parseTopSongs,
   searchRequestUrl,
   suggestRequestUrl,
-  topRequestUrl,
   viewsRequestBody,
   ViewQueue,
   API_BASE,
@@ -31,9 +30,9 @@ export class ApiError extends Error {
 }
 
 /** GETs `url` as JSON. Throws `OfflineError` without a connection and `ApiError` for an error status. */
-async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
+async function getJson(url: string): Promise<unknown> {
   if (!navigator.onLine) throw new OfflineError();
-  const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+  const response = await fetch(url, { headers: { Accept: 'application/json' } });
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) throw new ApiError(response.status, apiErrorMessage(body) ?? `${url} returned ${response.status}`);
   return body;
@@ -44,9 +43,9 @@ export async function fetchSearchPage(
   query: string,
   page: number,
   kinds: readonly SearchKind[],
-  options: { artistId?: string; signal?: AbortSignal } = {},
+  options: { artistId?: string } = {},
 ): Promise<SearchPage> {
-  const result = parseSearchPage(await getJson(searchRequestUrl(query, page, kinds, options.artistId), options.signal));
+  const result = parseSearchPage(await getJson(searchRequestUrl(query, page, kinds, options.artistId)));
   rememberNames(result.songs);
   return result;
 }
@@ -74,9 +73,9 @@ export async function fetchSuggestions(text: string): Promise<string[]> {
   return request;
 }
 
-/** The most viewed songs on Tabs Lite (up to 50), with their versions of `kinds`. */
-export async function fetchTopSongs(kinds?: readonly SearchKind[]): Promise<SearchSong[]> {
-  const songs = parseTopSongs(await getJson(topRequestUrl(kinds)));
+/** The most viewed songs on Tabs Lite (up to 50), with their Chords versions. */
+export async function fetchTopSongs(): Promise<SearchSong[]> {
+  const songs = parseTopSongs(await getJson(`${API_BASE}/top`));
   rememberNames(songs);
   return songs;
 }
