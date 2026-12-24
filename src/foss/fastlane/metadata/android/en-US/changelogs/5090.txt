@@ -1,0 +1,10 @@
+Tabs Lite 5: a free software edition, without Google services, accounts or tracking.
+- Search by lyrics, forgiving typos, for chords or guitar, bass and drum tabs
+- Instrument tuner
+- Simplify chords, and chord diagrams for piano, bass and banjo
+- Transposing moves tablature frets too
+- Zoom and autoscroll speed remembered per tab
+- Search playlists, and add several songs at once
+- Export tabs as PDF, ChordPro or text
+- Tablet layouts and Android TV support
+- Many fixes
