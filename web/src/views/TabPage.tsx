@@ -7,10 +7,10 @@ import { fetchMyNote, saveMyNote } from '../data/notes';
 import { MAX_NOTE_LENGTH, normalizeNote, noteOffer, type NoteLoad } from '../model/note';
 import { cacheTab, fetchTab, fetchTabs, knownTabNames, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
 import { InviteError, joinTab } from '../account/sharing';
-import { setOwnTabStatus } from '../data/create';
+import { publishOwnTab, setOwnTabStatus } from '../data/create';
 import { OfflineError } from '../model/errors';
 import { canEditDirectly, isAuthor, isPrivate, isSecret } from '../model/sharing';
-import { PENDING, PRIVATE, REJECTED } from '../model/tab';
+import { APPROVED, PENDING, PRIVATE, REJECTED } from '../model/tab';
 import { applyFix } from '../model/ownFix';
 import { useOwnFix } from '../data/ownFixes';
 import { ReviewResponseCard } from './components/ReviewResponses';
@@ -701,6 +701,30 @@ function useTabActions({
   const toggleFavoriteTab = () => updateLibrary((lib) => toggleFavorite(lib, tab.id, transpose));
   const privateTab = isPrivate(tab);
   const editable = canEditDirectly(tab, uid);
+  const publishes = useAccount().isModerator;
+
+  /** Runs a change of the author's tab, showing the tab as it is after it. */
+  const change = async (run: () => Promise<Tab>, publishing: boolean) => {
+    setStatusBusy(true);
+    setStatusError('');
+    const fail = (text: string) => (snackbar ? showSnackbar(text) : setStatusError(text));
+    try {
+      const changed = await run();
+      onTabChange(changed);
+      if (publishing && changed.status !== APPROVED) fail(NOT_PUBLISHED);
+    } catch (e) {
+      reportError(e, 'tab.set_status', { tab_id: tab.id });
+      fail(CHANGE_FAILED);
+    } finally {
+      setStatusBusy(false);
+    }
+  };
+
+  /** Publish the moderator's own tab, private or waiting for review. */
+  const publish = () => {
+    if (!confirm('Publish this tab? Anyone can find it in search, and it stops being private.')) return;
+    void change(() => (tab.status === PENDING ? publishOwnTab(tab) : setOwnTabStatus(tab, PENDING)), true);
+  };
 
   /** Submit the author's private tab for review, or take a pending one back. */
   const changeStatus = async (status: typeof PRIVATE | typeof PENDING) => {
@@ -712,17 +736,7 @@ function useTabActions({
         ? 'Submit this tab for review? Once moderators approve it, anyone can find it in search, and it stops being private.'
         : 'Take this tab back from review? It becomes private again, so only you and the people you share it with can see it.';
     if (question && !confirm(question)) return;
-    setStatusBusy(true);
-    setStatusError('');
-    try {
-      onTabChange(await setOwnTabStatus(tab, status));
-    } catch (e) {
-      reportError(e, 'tab.set_status', { tab_id: tab.id });
-      if (snackbar) showSnackbar(CHANGE_FAILED);
-      else setStatusError(CHANGE_FAILED);
-    } finally {
-      setStatusBusy(false);
-    }
+    await change(() => setOwnTabStatus(tab, status), false);
   };
 
   const say = (text: string) => {
@@ -771,6 +785,10 @@ function useTabActions({
     editUrl: tab.songId && editable ? editTabUrl(tab.songId, tab.id) : null,
     /** Submits the author's private tab for review, or makes a pending or declined one private */
     changeStatus: () => void changeStatus(tab.status === PRIVATE ? PENDING : PRIVATE),
+    /** Publishes the tab without review, or null for anyone but a moderator with a tab of their own to publish */
+    publish: publishes && editable && (tab.status === PRIVATE || tab.status === PENDING) ? publish : null,
+    /** Whether a moderator's fixes and versions are published without review */
+    publishes,
     statusBusy,
     /** Where other readers fix the tab or write their own version, or null where they can't */
     contribute: tab.songId && !editable && !privateTab ? { fix: suggestFixUrl(tab.songId, tab.id), version: createTabUrl(tab.songId, tab.id) } : null,
@@ -793,6 +811,9 @@ export type TabActionsState = ReturnType<typeof useTabActions>;
 /** Shown when submitting a tab for review, or taking it back, failed */
 const CHANGE_FAILED = "Couldn't change the tab. Check your connection and try again.";
 
+/** Shown when a moderator's tab couldn't be published, so it waits for review like anyone's */
+const NOT_PUBLISHED = "Couldn't publish the tab, so it's waiting for review. Try again later.";
+
 /** The buttons under the header, on tablets and computers. */
 function TabActions({ tab, actions }: { tab: Tab; actions: TabActionsState }) {
   return (
@@ -811,10 +832,17 @@ function TabActions({ tab, actions }: { tab: Tab; actions: TabActionsState }) {
           <a class="button" href={actions.editUrl}>
             Edit
           </a>
-          {tab.status === PRIVATE ? (
-            <button type="button" disabled={actions.statusBusy} onClick={actions.changeStatus}>
-              Submit for review
+          {actions.publish && (
+            <button type="button" disabled={actions.statusBusy} onClick={actions.publish}>
+              Publish
             </button>
+          )}
+          {tab.status === PRIVATE ? (
+            !actions.publish && (
+              <button type="button" disabled={actions.statusBusy} onClick={actions.changeStatus}>
+                Submit for review
+              </button>
+            )
           ) : tab.status === REJECTED ? null : (
             <button type="button" disabled={actions.statusBusy} onClick={actions.changeStatus} title="Make it private again">
               Under review (cancel)
@@ -827,7 +855,7 @@ function TabActions({ tab, actions }: { tab: Tab; actions: TabActionsState }) {
           <a
             class="button"
             href={actions.contribute.fix}
-            title="Typos, chord placement, or moving notes into the description. Replaces this tab once moderators approve it."
+            title={`Typos, chord placement, or moving notes into the description. Replaces this tab ${actions.publishes ? 'for everyone right away' : 'once moderators approve it'}.`}
           >
             Suggest a fix
           </a>

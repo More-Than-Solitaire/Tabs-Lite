@@ -59,6 +59,12 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions, Spon
         setEntitlement(uid, active = true, expiresAtMs = expiresAtMs, source = source)
     }
 
+    /** The maintainer makes [uid] a moderator, or no longer one: its entitlement says so, whether or not it has Pro */
+    fun makeModerator(uid: String, isModerator: Boolean = true) {
+        val current = entitlements.value[uid] ?: mapOf("active" to false, "tier" to "plus", "sources" to emptyMap<String, Any>())
+        entitlements.value += uid to if (isModerator) current + ("moderator" to true) else current - "moderator"
+    }
+
     /**
      * [uid]'s subscription ends: it lapses, keeping its last end date
      */
@@ -92,7 +98,8 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions, Spon
 
     private fun setEntitlement(uid: String, active: Boolean, expiresAtMs: Long, source: String, extra: Map<String, Any> = emptyMap()) {
         val others = (entitlements.value[uid]?.get("sources") as? Map<*, *>).orEmpty()
-        entitlements.value += uid to summarize(others + (source to mapOf("active" to active, "expiresAt" to expiresAtMs) + extra))
+        val moderator = entitlements.value[uid]?.filterKeys { it == "moderator" }.orEmpty()
+        entitlements.value += uid to summarize(others + (source to mapOf("active" to active, "expiresAt" to expiresAtMs) + extra)) + moderator
     }
 
     /** The entitlement that [sources] add up to, as the backend's `summarizeSources` */

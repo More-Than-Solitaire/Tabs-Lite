@@ -131,7 +131,7 @@ struct CreateTabContentScreen: View {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button(state.mode == .editOwn && !state.isResubmission ? L.s("action_review_and_save") : L.s("action_review_and_submit")) { reviewing = true }
+                Button(state.mode == .editOwn && !state.isResubmission && !state.publishes ? L.s("action_review_and_save") : L.s("action_review_and_submit")) { reviewing = true }
             }
         }
         // the keyboard and the fret pad need the room while writing the content, but not while typing in the details
@@ -444,10 +444,10 @@ private struct ReviewSheet: View {
             Form {
                 if state.submissionStatus == .success && state.mode != .editOwn {
                     Section {
-                        Label(isFix ? L.s("message_fix_submitted_title") : L.s("message_tab_creation_success_title"), systemImage: "checkmark.seal.fill")
+                        Label(L.s(successTitleKey), systemImage: "checkmark.seal.fill")
                             .font(.headline)
                             .foregroundStyle(.green)
-                        Text(isFix ? L.s("message_fix_submitted_description") : state.keepPrivate ? L.s("message_private_tab_creation_success_description") : L.s("message_tab_creation_success_description"))
+                        Text(L.s(successMessageKey))
                         if let tabId = state.createdTabId {
                             Button(L.s("action_navigate_to_new_tab")) { onOpenTab(tabId) }
                         }
@@ -460,7 +460,7 @@ private struct ReviewSheet: View {
                                 Text(state.artistName).font(.subheadline).foregroundStyle(.secondary)
                             }
                             if state.songIsNew {
-                                Text(L.s("message_new_song_added_with_tab")).font(.footnote).foregroundStyle(.secondary)
+                                Text(L.s(state.publishes ? "message_new_song_published_with_tab" : "message_new_song_added_with_tab")).font(.footnote).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -486,7 +486,7 @@ private struct ReviewSheet: View {
                                 Label {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(L.s("label_keep_private"))
-                                        Text(state.keepPrivate ? L.s("description_keep_private_on") : L.s("description_keep_private_off"))
+                                        Text(L.s(keepPrivateKey))
                                             .font(.footnote)
                                             .foregroundStyle(.secondary)
                                     }
@@ -501,7 +501,7 @@ private struct ReviewSheet: View {
                         Section {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(L.s("title_big_fix")).font(.headline)
-                                Text(L.s("message_big_fix")).font(.subheadline).foregroundStyle(.secondary)
+                                Text(L.s(state.publishes ? "message_big_fix_publish" : "message_big_fix")).font(.subheadline).foregroundStyle(.secondary)
                             }
                             Button(L.s("action_make_new_version")) { viewModel.makeNewVersion() }.disabled(submitting)
                         }
@@ -531,13 +531,31 @@ private struct ReviewSheet: View {
                     }
                 }
             }
-            .navigationTitle(L.s(submits ? "title_review_tab" : "title_review_tab_to_save"))
+            .navigationTitle(L.s(state.publishes ? "title_review_tab_to_publish" : submits ? "title_review_tab" : "title_review_tab_to_save"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_close")) { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private var successTitleKey: String {
+        if state.wasPublished { return isFix ? "message_fix_published_title" : "message_tab_published_title" }
+        return isFix ? "message_fix_submitted_title" : "message_tab_creation_success_title"
+    }
+
+    private var successMessageKey: String {
+        if state.wasPublished { return isFix ? "message_fix_published_description" : "message_publish_tab" }
+        // a moderator's fix that couldn't be published at once
+        if isFix { return state.publishes ? "message_fix_not_published" : "message_fix_submitted_description" }
+        return state.keepPrivate ? "message_private_tab_creation_success_description" : "message_tab_creation_success_description"
+    }
+
+    /// What the Keep private switch does, which for a moderator is publishing the tab when it's off
+    private var keepPrivateKey: String {
+        if state.isModerator { return state.keepPrivate ? "description_keep_private_on_publish" : "message_publish_tab" }
+        return state.keepPrivate ? "description_keep_private_on" : "description_keep_private_off"
     }
 
     /// Whether moderators review what's sent, rather than it being saved for the user
@@ -550,7 +568,8 @@ private struct ReviewSheet: View {
     }
 
     private var submitLabel: String {
-        switch state.mode {
+        if state.publishes { return L.s(isFix ? "action_publish_fix" : "action_publish") }
+        return switch state.mode {
         case .suggestFix: L.s("action_submit_fix")
         case .editOwn: state.isResubmission ? L.s("action_submit_for_review") : L.s("action_save_changes")
         case .newTab, .newVersion: state.keepPrivate ? L.s("action_save_private_tab") : L.s("action_submit_for_review")

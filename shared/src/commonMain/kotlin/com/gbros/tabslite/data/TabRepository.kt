@@ -508,26 +508,50 @@ class TabRepository(
         }
     }
 
+    /** Publishes what a moderator submitted, and returns whether it's public now. If that fails, it waits for review like anyone's. */
+    private suspend fun tryToPublish(tabId: String, isFix: Boolean): Boolean = try {
+        backend.publishSubmission(tabId, isFix).also {
+            UsageMetrics.submissionPublished(isFix, if (it) UsageMetrics.Outcome.SUCCESS else UsageMetrics.Outcome.PENDING)
+        }
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: Exception) {
+        ErrorReports.unexpected(TAG, "Couldn't publish ${if (isFix) "a fix to " else ""}tab $tabId", ex, "tab.publish", ErrorReports.tags("tab_id" to tabId))
+        UsageMetrics.submissionPublished(isFix, if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
+        false
+    }
+
+    /** Publishes a moderator's own tab that's waiting for review, stores it as approved, and returns whether it is */
+    private suspend fun publishTab(tabId: String): Boolean {
+        if (!tryToPublish(tabId, isFix = false)) return false
+        // everyone can read it now, so it isn't shared with anyone in particular
+        changeStored(tabId) { it.copy(status = Tab.STATUS_APPROVED, readers = emptyList()) }
+        return true
+    }
+
     /**
-     * [onSent] runs once the server has the tab, even if that's after this gave up waiting or the screen closed.
+     * [onSent] runs once the server has the tab, even if that's after this gave up waiting or the screen closed. A
+     * moderator's isn't reviewed: [publish] makes it public first, and it's approved in what's returned if that worked.
      * @throws WriteQueuedException if the server didn't answer in time. To send it again, use the ID [tab] was given,
      * which doesn't add it twice.
      */
-    suspend fun createTab(tab: TabRequestType, isPrivate: Boolean, onSent: suspend (Tab) -> Unit = {}): Tab =
+    suspend fun createTab(tab: TabRequestType, isPrivate: Boolean, publish: Boolean = false, onSent: suspend (Tab) -> Unit = {}): Tab =
         sendOwn("tab.create_late", "Couldn't create a tab after waiting for the server") {
-            backend.createTab(tab, isPrivate).also {
-                dataAccess.upsert(it)
-                onSent(it)
-            }
+            val created = backend.createTab(tab, isPrivate)
+            dataAccess.upsert(created)
+            val published = publish && created.status == Tab.STATUS_PENDING && publishTab(created.tabId)
+            (if (published) created.copy(status = Tab.STATUS_APPROVED) else created).also { onSent(it) }
         }
 
     /**
-     * Changes the signed in user's own tab on the server and stores the change; [onSent] as for [createTab].
+     * Changes the signed in user's own tab on the server and stores the change; [onSent] as for [createTab]. Returns, and
+     * gives [onSent], whether it was published: with [publish], for a moderator, unless it's private.
      * @throws WriteQueuedException if the server didn't answer in time
      */
-    suspend fun updateOwnTab(update: TabEditRequestType, onSent: suspend () -> Unit = {}) =
+    suspend fun updateOwnTab(update: TabEditRequestType, publish: Boolean = false, onSent: suspend (Boolean) -> Unit = {}): Boolean =
         sendOwn("tab.save_late", "Couldn't save changes to own tab ${update.tab_id} after waiting for the server") {
-            val resubmit = dataAccess.getTabs(listOf(update.tab_id)).firstOrNull()?.status == Tab.STATUS_REJECTED
+            val status = dataAccess.getTabs(listOf(update.tab_id)).firstOrNull()?.status
+            val resubmit = status == Tab.STATUS_REJECTED
             backend.updateOwnTab(update, resubmit)
             if (resubmit) dataAccess.deleteReviewResponse(update.tab_id)
             changeStored(update.tab_id) {
@@ -541,8 +565,18 @@ class TabRepository(
                     capo = update.capo,
                 )
             }
-            onSent()
+            val waits = resubmit || status == Tab.STATUS_PENDING
+            (publish && waits && publishTab(update.tab_id)).also { onSent(it) }
         }
+
+    /**
+     * Publishes a moderator's own [tab], private or waiting for review, and stores it. False if that failed, so it waits for review.
+     * @throws WriteQueuedException if the server didn't answer in time
+     */
+    suspend fun publishOwnTab(tab: Tab): Boolean {
+        if (tab.status != Tab.STATUS_PENDING) setOwnTabStatus(tab, OwnTabStatus.Pending)
+        return publishTab(tab.tabId)
+    }
 
     /**
      * Changes the status of the user's own [tab] on the server and stores it; making it private adds its author to its readers.
@@ -652,15 +686,31 @@ class TabRepository(
 
     /**
      * Submits [edit] as the suggested fix of the signed in user [uid] to its tab, and stores it so the tab shows it to
-     * them; [onSent] as for [createTab].
+     * them; [onSent] as for [createTab]. Returns, and gives [onSent], whether it was published: with [publish], for a
+     * moderator, when it's in the stored tab instead.
      * @throws WriteQueuedException if the server didn't answer in time; it's stored then too, as it's still on its way
      */
-    suspend fun submitEdit(edit: TabEditRequestType, uid: String, onSent: suspend () -> Unit = {}) = try {
+    suspend fun submitEdit(edit: TabEditRequestType, uid: String, publish: Boolean = false, onSent: suspend (Boolean) -> Unit = {}): Boolean = try {
         sendOwn("tab.submit_fix_late", "Couldn't submit a fix to tab ${edit.tab_id} after waiting for the server") {
             backend.submitTabEdit(edit)
             dataAccess.saveSuggestedFix(SuggestedFix(edit, uid))
             dataAccess.deleteReviewResponse(edit.tab_id)
-            onSent()
+            val published = publish && tryToPublish(edit.tab_id, isFix = true)
+            if (published) {
+                changeStored(edit.tab_id) {
+                    it.copy(
+                        content = edit.content,
+                        versionDescription = edit.version_description,
+                        difficulty = edit.difficulty,
+                        tuning = edit.tuning.ifBlank { TabTuning.Standard.notes },
+                        capo = edit.capo,
+                    )
+                }
+                // only now, so the tab never shows as it was before the fix
+                dataAccess.deleteSuggestedFix(edit.tab_id, uid, edit.content)
+            }
+            onSent(published)
+            published
         }
     } catch (ex: WriteQueuedException) {
         dataAccess.saveSuggestedFix(SuggestedFix(edit, uid))

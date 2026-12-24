@@ -51,7 +51,8 @@ export function rememberPendingFix(tabId: string, fix: TabFixFields) {
   if (uid) save({ uid, fixes: { ...fixes, [tabId]: fix } });
 }
 
-function forgetPendingFix(tabId: string) {
+/** Shows the tab without the user's fix, which was reviewed or published. */
+export function forgetPendingFix(tabId: string) {
   const { uid, fixes } = load();
   const { [tabId]: _, ...others } = fixes;
   if (uid) save({ uid, fixes: others });

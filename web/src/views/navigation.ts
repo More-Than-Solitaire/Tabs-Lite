@@ -1,4 +1,5 @@
 import type { IconName } from './components/Icon';
+import { REVIEW_PATH } from './routes';
 
 /** A link to one of the site's main pages */
 export interface NavLink {
@@ -20,8 +21,15 @@ const PERSONAL: NavLink[] = [
   { href: '/account', label: 'Account', icon: 'person' },
 ];
 
+/** What the automatic review left to moderators, for them only. On phones it's behind the avatar too. */
+export const REVIEW: NavLink = { href: REVIEW_PATH, label: 'Review', icon: 'check' };
+
 /** The header's links. Search is only in them with Pro, and isn't advertised to anyone else. */
-export const headerLinks = (isPlus: boolean): NavLink[] => [...phoneLinks(isPlus), ...PERSONAL];
+export const headerLinks = (isPlus: boolean, isModerator: boolean): NavLink[] => [
+  ...phoneLinks(isPlus),
+  ...(isModerator ? [REVIEW] : []),
+  ...PERSONAL,
+];
 
 /** The links in a phone's navigation bar. */
 export const phoneLinks = (isPlus: boolean): NavLink[] => (isPlus ? [SEARCH, ...LIBRARY] : LIBRARY);

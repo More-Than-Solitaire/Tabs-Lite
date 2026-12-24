@@ -140,6 +140,8 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
 
     override suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean): Unit = throw AccountsUnavailableException()
 
+    override suspend fun publishSubmission(tabId: String, isFix: Boolean): Boolean = throw AccountsUnavailableException()
+
     override suspend fun setOwnTabStatus(tabId: String, status: OwnTabStatus): Unit = throw AccountsUnavailableException()
 
     override suspend fun deleteOwnTab(tabId: String): Unit = throw AccountsUnavailableException()

@@ -544,6 +544,11 @@ object UsageMetrics {
         count("account.sign_in", null, outcomeAttributes(outcome) + ("method" to method))
     }
 
+    /** A moderator's submission was published without review ([Outcome.PENDING] if it waits for one after all, as a fix to a tab that does) */
+    fun submissionPublished(isFix: Boolean, outcome: Outcome) {
+        count("tab.publish", null, outcomeAttributes(outcome) + ("kind" to if (isFix) "fix" else "tab"))
+    }
+
     /** A Pro purchase flow finished */
     fun proPurchaseFinished(outcome: Outcome) {
         count("pro.purchase", null, outcomeAttributes(outcome))

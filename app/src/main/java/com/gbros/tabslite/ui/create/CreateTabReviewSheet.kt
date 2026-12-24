@@ -118,7 +118,12 @@ internal fun ReviewTabContent(
     val isFix = state.mode == CreateTabMode.SuggestFix
     Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
         val submits = isFix || state.isResubmission || (state.mode != CreateTabMode.EditOwn && !state.keepPrivate)
-        Text(stringResource(id = if (submits) R.string.title_review_tab else R.string.title_review_tab_to_save), style = MaterialTheme.typography.titleLarge)
+        val title = when {
+            state.publishes -> R.string.title_review_tab_to_publish
+            submits -> R.string.title_review_tab
+            else -> R.string.title_review_tab_to_save
+        }
+        Text(stringResource(id = title), style = MaterialTheme.typography.titleLarge)
         if (state.songName.isNotEmpty()) {
             Text(
                 text = "${state.songName} · ${state.artistName}",
@@ -128,7 +133,7 @@ internal fun ReviewTabContent(
             )
             if (state.songIsNew) {
                 Text(
-                    text = stringResource(id = R.string.message_new_song_added_with_tab),
+                    text = stringResource(id = if (state.publishes) R.string.message_new_song_published_with_tab else R.string.message_new_song_added_with_tab),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -175,10 +180,10 @@ internal fun ReviewTabContent(
         }
 
         if (state.mode == CreateTabMode.NewTab || state.mode == CreateTabMode.NewVersion) {
-            KeepPrivateSwitch(keepPrivate = state.keepPrivate, enabled = state.canChangePrivacy, onChange = onKeepPrivateChange)
+            KeepPrivateSwitch(keepPrivate = state.keepPrivate, isModerator = state.isModerator, enabled = state.canChangePrivacy, onChange = onKeepPrivateChange)
         }
 
-        if (state.isBigFix) BigFixCard(onMakeNewVersion = onMakeNewVersion)
+        if (state.isBigFix) BigFixCard(publishes = state.publishes, onMakeNewVersion = onMakeNewVersion)
 
         RightsNotice()
 
@@ -198,6 +203,7 @@ internal fun ReviewTabContent(
                     Text(
                         stringResource(
                             id = when {
+                                state.publishes -> if (isFix) R.string.action_publish_fix else R.string.action_publish
                                 isFix -> R.string.action_submit_fix
                                 state.isResubmission -> R.string.action_submit_for_review
                                 state.mode == CreateTabMode.EditOwn -> R.string.action_save_changes
@@ -222,9 +228,9 @@ private fun ReviewRow(icon: ImageVector, tint: Color, text: String, action: @Com
     }
 }
 
-/** Says that the fix may be too big to be approved, and offers to make it a new version instead */
+/** Says that the fix may be too big to be approved (or, if it [publishes] without review, that it replaces the tab), and offers to make it a new version instead */
 @Composable
-private fun BigFixCard(onMakeNewVersion: () -> Unit) {
+private fun BigFixCard(publishes: Boolean, onMakeNewVersion: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer),
         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
@@ -232,7 +238,7 @@ private fun BigFixCard(onMakeNewVersion: () -> Unit) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(stringResource(id = R.string.title_big_fix), style = MaterialTheme.typography.titleMedium)
             Text(
-                text = stringResource(id = R.string.message_big_fix),
+                text = stringResource(id = if (publishes) R.string.message_big_fix_publish else R.string.message_big_fix),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
             )
@@ -286,6 +292,30 @@ private fun ReviewTabContentPreview() {
     }
 }
 
+/** Preview of the review of a moderator's tab, which is published without review */
+@Preview(showBackground = true)
+@Composable
+private fun ReviewPublishPreview() {
+    AppTheme {
+        ReviewTabContent(
+            state = CreateTabUiState(
+                songName = "Wonderwall",
+                artistName = "Oasis",
+                capo = 2,
+                isSignedIn = true,
+                keepPrivate = false,
+                isModerator = true,
+                problems = emptyList(),
+            ),
+            versionDescription = "Played with a capo on 2",
+            onFixProblem = {},
+            onSubmit = {},
+            onSignIn = {},
+            onKeepPrivateChange = {},
+        )
+    }
+}
+
 /** Preview of the review of a fix that's better as a new version */
 @Preview(showBackground = true)
 @Composable
@@ -309,9 +339,9 @@ private fun ReviewBigFixPreview() {
     }
 }
 
-/** Whether a new tab is kept to the user, or submitted for review so everyone can find it */
+/** Whether a new tab is kept to the user, or submitted for review (published at once for a [isModerator]) so everyone can find it */
 @Composable
-private fun KeepPrivateSwitch(keepPrivate: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+private fun KeepPrivateSwitch(keepPrivate: Boolean, isModerator: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -323,7 +353,13 @@ private fun KeepPrivateSwitch(keepPrivate: Boolean, enabled: Boolean, onChange: 
         Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(stringResource(id = R.string.label_keep_private), style = MaterialTheme.typography.bodyLarge)
             Text(
-                text = stringResource(id = if (keepPrivate) R.string.description_keep_private_on else R.string.description_keep_private_off),
+                text = stringResource(
+                    id = when {
+                        isModerator -> if (keepPrivate) R.string.description_keep_private_on_publish else R.string.message_publish_tab
+                        keepPrivate -> R.string.description_keep_private_on
+                        else -> R.string.description_keep_private_off
+                    }
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

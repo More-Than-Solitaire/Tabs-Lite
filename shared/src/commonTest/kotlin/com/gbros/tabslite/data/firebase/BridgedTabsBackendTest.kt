@@ -351,6 +351,18 @@ class BridgedTabsBackendTest {
     }
 
     @Test
+    fun publishingGoesThroughThePublishSubmissionFunction() = runTest {
+        uid = "u1"
+        functionsResult = mapOf("published" to true)
+        assertTrue(backend.publishSubmission("t1", isFix = true))
+        assertEquals("publishSubmission" to mapOf<String, Any?>("kind" to "fix", "tabId" to "t1"), functions.calls.single())
+
+        // a fix to a tab that's waiting for review itself
+        functionsResult = mapOf("published" to false)
+        assertFalse(backend.publishSubmission("t1", isFix = true))
+    }
+
+    @Test
     fun ratingSaysWhenTheAppCanAskForAReviewAndPassesOnTheAnswer() = runTest {
         functionsResult = functionsResult + ("askForReview" to true)
 
