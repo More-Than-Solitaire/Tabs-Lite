@@ -104,7 +104,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This permanently deletes your account and the playlists synced to it. Favorites and playlists on this device are kept. Your Google Play subscription isn't cancelled automatically; cancel it in Google Play."
+            "value": "This permanently deletes your account, the playlists synced to it, and your private tabs. Favorites, playlists and tabs saved on this device are kept. Your Google Play subscription isn't cancelled automatically; cancel it in Google Play."
           }
         }
       }
@@ -4145,7 +4145,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This permanently deletes your account and the playlists synced to it. Favorites and playlists on this device are kept. If you have a Tabs Lite Pro subscription, it isn't cancelled automatically; cancel it where you bought it."
+            "value": "This permanently deletes your account, the playlists synced to it, and your private tabs. Favorites, playlists and tabs saved on this device are kept. If you have a Tabs Lite Pro subscription, it isn't cancelled automatically; cancel it where you bought it."
           }
         }
       }
@@ -6999,6 +6999,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't change your tab. Check your internet connection and try again."
+          }
+        }
+      }
+    },
+    "message_tab_to_change_not_loaded": {
+      "comment": "Shown in the tab editor in place of the text when the tab the user wants to change couldn't be loaded. Beside it is a Try again button.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This tab couldn't be loaded, so it can't be changed yet."
           }
         }
       }

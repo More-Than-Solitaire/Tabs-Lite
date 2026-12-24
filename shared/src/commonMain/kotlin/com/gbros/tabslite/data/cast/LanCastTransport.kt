@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -125,24 +126,32 @@ class LanCastTransport(
         return session === job
     }
 
-    /** Passes on what the TV sends until the session ends, getting the connection back when it drops */
+    /** Passes on what the TV sends until the session ends or another phone takes over, getting the connection back when it drops */
     private suspend fun follow(device: CastDevice, first: LineConnection) {
         var current: LineConnection? = first
         while (current != null) {
+            var replaced = false
             try {
                 line = current
                 if (!publish(CastConnection.Connected(device.name, device.kind))) return
                 // the TV sends empty lines to say it's still there
-                current.lines.collect { if (it.isNotBlank()) _incoming.emit(it) }
+                current.lines.takeWhile { !isReplaced(it).also { ends -> replaced = ends } }.collect { if (it.isNotBlank()) _incoming.emit(it) }
             } finally {
                 if (line === current) line = null
                 current.close()
             }
+            // connecting again would take the TV back from the other phone, which would do the same
+            if (replaced) break
             if (!publish(CastConnection.Reconnecting(device.name))) return
             current = connectWithin(device.id, reconnectTimeoutMs)
         }
         if (publish(CastConnection.Disconnected)) launchedOn = null
     }
+
+    /** Whether [line] says that another phone took over */
+    private fun isReplaced(line: String): Boolean =
+        // most lines are the TV's state, which needn't be read twice
+        "Replaced" in line && CastProtocol.decodeTvMessage(line) == CastTvMessage.Replaced
 
     /** A connection to the app on [deviceId], or null if it isn't open or found */
     private suspend fun connectOnce(deviceId: String): LineConnection? = tvs.address(deviceId)?.let { connector.connect(it.host, it.port) }

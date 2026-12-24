@@ -161,6 +161,29 @@ class PrivateTabTest {
     }
 
     @Test
+    fun deletingTheAccountKeepsThePrivateTabsOnThisDevice() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val writing = writeTab(wonderwall.songId)
+        writing.submitTab()
+        val tabId = writing.state.shown().createdTabId!!
+        val sharedByBob = backend.addPrivateTab(songName = "Bob's Song", author = "bob", readers = listOf("alice"))
+        assertTrue(newTabScreen(sharedByBob.tabId).state.shown().content.isNotEmpty())
+
+        newAccountScreen().deleteAccount()
+        settle()
+        assertFalse(newAccountScreen().state.shown().isSignedIn)
+
+        // the server has deleted it, or at least won't say what's in it any more
+        val kept = newTabScreen(tabId).state.shown()
+        assertTrue(kept.content.isNotEmpty())
+        assertEquals(Tab.STATUS_GONE, kept.tab?.status)
+        assertEquals(emptyList<String>(), kept.tab?.readers)
+        // somebody else's tab isn't the user's to keep
+        assertTrue(newTabScreen(sharedByBob.tabId).state.shown().content.isEmpty())
+    }
+
+    @Test
     fun aFailedDeleteKeepsTheTabAndSaysSo() = app.scenario {
         signIn("alice")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")

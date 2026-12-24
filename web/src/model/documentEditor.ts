@@ -19,12 +19,14 @@ import {
   sectionIndexOf,
   spreadChordRow,
   textOf,
+  withTextLineAt,
   type CopiedText,
   type DocPosition,
   type EditorContent,
   type EditorSection,
 } from './editorContent';
 import { edited, EMPTY_HISTORY, joined, redoStep, typed, undoStep, type EditorHistory, type EditorSnapshot } from './editorHistory';
+import { sanitizeChordName } from './tabDocument';
 import { DRUM_LINES, NO_TUNING, tuningStrings } from './newTab';
 import {
   addBar,
@@ -312,11 +314,16 @@ export function deleteStaff(state: DocumentEditorState, sectionIndex: number): D
   return afterEdit(state, { ...state, content: removeLines(state.content, section.start, section.end), selection: null, fretPadOpen: false, staffAsText: false, lastDigit: null });
 }
 
-/** Put a chord above the character after the cursor, or in a row after the chord before it if no words are between */
+/**
+ * Put a chord above the character after the cursor, or in a row after the chord before it if no words are between. With
+ * the cursor in a staff of tablature, the chord goes on a line below it.
+ */
 export function addChordAtCursor(state: DocumentEditorState, name: string): DocumentEditorState {
+  if (!sanitizeChordName(name)) return state;
   const before = cursorOrEnd(state);
-  const [content, cursor] = addChordAtCursorOf(state.content, before, name);
-  return afterEdit(state, cursor === before ? { ...state, content } : movedTo(state, content, cursor));
+  const [withLine, at] = withTextLineAt(state.content, before);
+  const [content, cursor] = addChordAtCursorOf(withLine, at, name);
+  return afterEdit(state, cursor === before ? { ...state, content } : { ...movedTo(state, content, cursor), staffAsText: false });
 }
 
 /** Start a new section such as `[Chorus]` at the cursor */

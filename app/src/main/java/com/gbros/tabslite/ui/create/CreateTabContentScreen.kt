@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -56,12 +59,13 @@ import androidx.navigation.toRoute
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.ListMaxWidth
-import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.stringRes
+import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.InfoCard
+import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import androidx.compose.material.icons.filled.Feedback
@@ -356,135 +360,141 @@ fun CreateTabContentScreen(
         )
     }
 
+    // the keyboard leaves a phone held sideways no room for the text under everything else; Back closes it, and brings the rest back
+    val writingInShortWindow = WindowInsets.isImeVisible && currentWindowSize().isShortAndWide
     Column(
         modifier = Modifier
             .fillMaxSize()
+            // which the top app bar takes care of while it's there
+            .then(if (writingInShortWindow) Modifier.statusBarsPadding() else Modifier)
             // a side navigation bar or a cutout, when the phone is held sideways
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .imePadding()
     ) {
-        val modeTitle = stringResource(
-            id = when (state.mode) {
-                CreateTabMode.NewTab -> R.string.title_create_tab
-                CreateTabMode.NewVersion -> R.string.title_new_version
-                CreateTabMode.SuggestFix -> R.string.action_suggest_fix
-                CreateTabMode.EditOwn -> R.string.action_edit_own_tab
-            }
-        )
-        TopAppBar(
-            title = {
-                Column {
-                    Text(text = state.songName.ifEmpty { modeTitle }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (state.songName.isNotEmpty()) {
-                        Text(
-                            text = "${state.artistName} · $modeTitle",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+        if (!writingInShortWindow) {
+            val modeTitle = stringResource(
+                id = when (state.mode) {
+                    CreateTabMode.NewTab -> R.string.title_create_tab
+                    CreateTabMode.NewVersion -> R.string.title_new_version
+                    CreateTabMode.SuggestFix -> R.string.action_suggest_fix
+                    CreateTabMode.EditOwn -> R.string.action_edit_own_tab
                 }
-            },
-            navigationIcon = {
-                IconButton(onClick = leave) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(id = R.string.generic_action_back))
-                }
-            },
-            actions = {
-                IconButton(onClick = {
-                    keyboardController?.hide()
-                    showFeedbackSheet = true
-                }) {
-                    Icon(Icons.Default.Feedback, contentDescription = stringResource(id = R.string.menu_action_send_feedback))
-                }
-                IconButton(onClick = {
-                    keyboardController?.hide()
-                    if (!showPreview) actions.closeFretPad()
-                    showPreview = !showPreview
-                }) {
-                    if (showPreview) {
-                        Icon(Icons.Default.Edit, contentDescription = stringResource(id = R.string.action_edit_tab_content))
-                    } else {
-                        Icon(Icons.Default.Visibility, contentDescription = stringResource(id = R.string.generic_action_preview))
-                    }
-                }
-            }
-        )
-
-        if (state.hasPendingFix) {
-            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                InfoCard(stringResource(id = R.string.message_pending_fix))
-            }
-        }
-
-        if (state.replacesEarlierFix) {
-            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                InfoCard(stringResource(id = R.string.message_replaces_earlier_fix))
-            }
-        }
-
-        state.declinedReason?.let { reason ->
-            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                InfoCard(if (reason.isBlank()) stringResource(R.string.label_tab_not_approved) else stringResource(R.string.message_declined_reason, reason))
-            }
-        }
-
-        if (state.tabChangedSinceDraft) {
-            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                InfoCard(stringResource(id = R.string.message_tab_changed_since_draft)) {
-                    TextButton(onClick = { askToLoadLatest = true }) {
-                        Text(stringResource(id = R.string.action_load_latest_version))
-                    }
-                }
-            }
-        }
-
-        // a tab that changed says it's a draft too, and there's little room for both
-        if (state.isSavedDraft && !state.tabChangedSinceDraft) {
-            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                InfoCard(stringResource(id = R.string.message_saved_draft)) {
-                    TextButton(onClick = { askToDiscardDraft = true }) {
-                        Text(stringResource(id = R.string.action_discard_tab_changes))
-                    }
-                }
-            }
-        }
-
-        // one card at a time, and none while writing, which needs the room
-        val roomForCard = !state.hasPendingFix && !state.replacesEarlierFix && state.declinedReason == null &&
-            !state.tabChangedSinceDraft && !state.isSavedDraft &&
-            !showPreview && !state.editor.fretPadOpen && !WindowInsets.isImeVisible
-        val fixLimit = state.fixLimit
-        if (fixLimit != null && roomForCard) {
-            FixReminderCard(
-                limit = fixLimit,
-                onMakeNewVersion = { actions.makeNewVersion(openReview = false) },
-                // the rules, which the dialog before this showed, would leave no room to tap in the tab
-                compact = currentWindowSize().isShortAndWide,
-                modifier = Modifier.readableWidth(ListMaxWidth).padding(horizontal = 16.dp),
             )
-        } else if (state.showTabGuideCard && roomForCard) {
-            TabGuideCard(
-                onOpenGuide = onOpenGuide,
-                onDismiss = actions::dismissTabGuideCard,
-                modifier = Modifier.readableWidth(ListMaxWidth).padding(horizontal = 16.dp),
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(text = state.songName.ifEmpty { modeTitle }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (state.songName.isNotEmpty()) {
+                            Text(
+                                text = "${state.artistName} · $modeTitle",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = leave) {
+                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(id = R.string.generic_action_back))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = {
+                        keyboardController?.hide()
+                        showFeedbackSheet = true
+                    }) {
+                        Icon(Icons.Default.Feedback, contentDescription = stringResource(id = R.string.menu_action_send_feedback))
+                    }
+                    IconButton(onClick = {
+                        keyboardController?.hide()
+                        if (!showPreview) actions.closeFretPad()
+                        showPreview = !showPreview
+                    }) {
+                        if (showPreview) {
+                            Icon(Icons.Default.Edit, contentDescription = stringResource(id = R.string.action_edit_tab_content))
+                        } else {
+                            Icon(Icons.Default.Visibility, contentDescription = stringResource(id = R.string.generic_action_preview))
+                        }
+                    }
+                }
             )
-        }
 
-        TabDetailChips(
-            isFix = isFix,
-            difficulty = state.difficulty,
-            tuning = state.tuning,
-            capo = state.capo,
-            hasDescription = state.versionDescription.isNotBlank(),
-            hasSummary = state.summary.isNotBlank(),
-            onOpen = { keyboardController?.hide(); openDetail = it },
-            songName = if (state.canChangeSong) state.songName else null,
-            kind = if (state.canChangeType) state.kind else null,
-            hasTuning = state.tunings.isNotEmpty(),
-        )
-        HorizontalDivider()
+            if (state.hasPendingFix) {
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    InfoCard(stringResource(id = R.string.message_pending_fix))
+                }
+            }
+
+            if (state.replacesEarlierFix) {
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    InfoCard(stringResource(id = R.string.message_replaces_earlier_fix))
+                }
+            }
+
+            state.declinedReason?.let { reason ->
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    InfoCard(if (reason.isBlank()) stringResource(R.string.label_tab_not_approved) else stringResource(R.string.message_declined_reason, reason))
+                }
+            }
+
+            if (state.tabChangedSinceDraft) {
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    InfoCard(stringResource(id = R.string.message_tab_changed_since_draft)) {
+                        TextButton(onClick = { askToLoadLatest = true }) {
+                            Text(stringResource(id = R.string.action_load_latest_version))
+                        }
+                    }
+                }
+            }
+
+            // a tab that changed says it's a draft too, and there's little room for both
+            if (state.isSavedDraft && !state.tabChangedSinceDraft) {
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    InfoCard(stringResource(id = R.string.message_saved_draft)) {
+                        TextButton(onClick = { askToDiscardDraft = true }) {
+                            Text(stringResource(id = R.string.action_discard_tab_changes))
+                        }
+                    }
+                }
+            }
+
+            // one card at a time, and none while writing, which needs the room
+            val roomForCard = !state.hasPendingFix && !state.replacesEarlierFix && state.declinedReason == null &&
+                !state.tabChangedSinceDraft && !state.isSavedDraft &&
+                !showPreview && !state.editor.fretPadOpen && !WindowInsets.isImeVisible
+            val fixLimit = state.fixLimit
+            if (fixLimit != null && roomForCard) {
+                FixReminderCard(
+                    limit = fixLimit,
+                    onMakeNewVersion = { actions.makeNewVersion(openReview = false) },
+                    // the rules, which the dialog before this showed, would leave no room to tap in the tab
+                    compact = currentWindowSize().isShortAndWide,
+                    modifier = Modifier.readableWidth(ListMaxWidth).padding(horizontal = 16.dp),
+                )
+            } else if (state.showTabGuideCard && roomForCard) {
+                TabGuideCard(
+                    onOpenGuide = onOpenGuide,
+                    onDismiss = actions::dismissTabGuideCard,
+                    modifier = Modifier.readableWidth(ListMaxWidth).padding(horizontal = 16.dp),
+                )
+            }
+
+            TabDetailChips(
+                isFix = isFix,
+                difficulty = state.difficulty,
+                tuning = state.tuning,
+                capo = state.capo,
+                hasDescription = state.versionDescription.isNotBlank(),
+                hasSummary = state.summary.isNotBlank(),
+                onOpen = { keyboardController?.hide(); openDetail = it },
+                songName = if (state.canChangeSong) state.songName else null,
+                kind = if (state.canChangeType) state.kind else null,
+                hasTuning = state.tunings.isNotEmpty(),
+            )
+            HorizontalDivider()
+        }
 
         Box(modifier = Modifier.weight(1f)) {
             if (showPreview) {
@@ -503,6 +513,16 @@ fun CreateTabContentScreen(
                             textMeasurer = textMeasurer,
                             onChordClick = {}
                         )
+                    }
+                }
+            } else if (state.tabLoad == TabLoad.Loading) {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            } else if (state.tabLoad == TabLoad.Failed) {
+                Box(modifier = Modifier.align(Alignment.Center).readableWidth().padding(horizontal = 16.dp)) {
+                    ErrorCard(stringResource(id = R.string.message_tab_to_change_not_loaded)) {
+                        TextButton(onClick = actions::retryTabLoad) {
+                            Text(stringResource(id = R.string.generic_action_try_again))
+                        }
                     }
                 }
             } else {

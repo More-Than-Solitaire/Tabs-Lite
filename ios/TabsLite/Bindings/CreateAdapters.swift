@@ -25,6 +25,7 @@ final class CreateTabAdapter: CreateTabViewModeling {
 
     func dismissTabGuideCard() { kotlin.dismissTabGuideCard() }
     func makeNewVersion(openReview: Bool) { kotlin.makeNewVersion(openReview: openReview) }
+    func retryTabLoad() { kotlin.retryTabLoad() }
     func difficultyUpdated(difficulty: SharedStubs.TabDifficulty) { kotlin.difficultyUpdated(difficulty: difficulty.sameCase(in: Shared.TabDifficulty.self)) }
     func kindUpdated(kind: SharedStubs.NewTabKind) { kotlin.kindUpdated(kind: kind.sameCase(in: Shared.NewTabKind.self)) }
     func capoUpdated(capo: Int) { kotlin.capoUpdated(capo: Int32(capo)) }
@@ -188,6 +189,7 @@ extension SharedStubs.CreateTabUiState {
         summary = state.summary
         detailsRevision = Int(state.detailsRevision)
         editor = SharedStubs.DocumentEditorState(state.editor)
+        tabLoad = state.tabLoad.sameCase(in: SharedStubs.TabLoad.self)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
     }
 }

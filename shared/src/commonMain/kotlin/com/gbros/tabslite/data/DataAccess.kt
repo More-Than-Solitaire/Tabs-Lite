@@ -57,6 +57,13 @@ interface DataAccess {
     @Query("SELECT * FROM tabs WHERE contributor_user_id = :uid AND status IN ('${Tab.STATUS_PRIVATE}', '${Tab.STATUS_PENDING}')")
     suspend fun getOwnEditableTabs(uid: String): List<Tab>
 
+    /** Marks the downloaded private tabs that [uid] wrote as only on this device, so they're never downloaded again, or forgotten when that fails */
+    @Query(
+        "UPDATE tabs SET status = '${Tab.STATUS_GONE}', readers = '[]', shared_via = '[]' " +
+            "WHERE contributor_user_id = :uid AND status = '${Tab.STATUS_PRIVATE}' AND content != ''"
+    )
+    suspend fun keepPrivateTabsOf(uid: String)
+
     /** At most 999 [tabIds], SQLite's variable limit */
     @Query("SELECT * FROM tabs WHERE id IN (:tabIds)")
     suspend fun getTabs(tabIds: List<String>): List<Tab>

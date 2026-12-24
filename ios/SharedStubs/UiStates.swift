@@ -526,6 +526,15 @@ public struct SongChoice: Hashable, Sendable, Identifiable {
     public var id: String { songId }
 }
 
+/// `ui.create.TabLoad`: whether the tab being changed or started from is filled in yet, before which nothing can be written
+public enum TabLoad: String, CaseIterable, Hashable, Sendable {
+    /// It's filled in, or there's none to fill in
+    case done
+    case loading
+    /// It couldn't be loaded; `retryTabLoad()` tries again
+    case failed
+}
+
 /// `ui.create.ArtistMatch`: what's known about the artist typed for a new song
 public enum ArtistMatch: String, CaseIterable, Hashable, Sendable {
     /// Nothing typed yet, or it couldn't be looked up (it's looked up again when the tab is submitted)
@@ -658,6 +667,8 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var detailsRevision = 0
     /// What the visual editor shows
     public var editor = DocumentEditorState()
+    /// The editor only shows once this is `.done`
+    public var tabLoad: TabLoad = .done
     /// The fix changes so much of the tab that moderators may decline it, so the review offers to make it a new version
     public var isBigFix = false
     /// What moderators approve in a fix to this tab, or nil until the tab has loaded, and when this isn't a fix

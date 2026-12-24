@@ -270,6 +270,18 @@ public struct EditorContent: Hashable, Sendable {
         }
     }
 
+    /// This content with a line of text to put a chord on, and where on it: `position` itself if it's on text, or else the
+    /// line below its staff (a new one, unless an empty one is there already) or a new line at the end
+    public func withTextLine(at position: DocPosition) -> (EditorContent, DocPosition) {
+        let current = lines.indices.contains(position.line) ? lines[position.line].line : nil
+        if current?.chordLine != nil { return (self, position) }
+        let at = current == nil ? lines.count : indexBelow(position.line)
+        if lines.indices.contains(at), lines[at].line.chordLine != nil, lines[at].line.isBlankLine { return (self, DocPosition(line: at, column: 0)) }
+        var newLines = lines
+        newLines.insert(DocLine(line: .chord(ChordLine("")), origin: neighbourOrigin(at)), at: at)
+        return (EditorContent(lines: newLines), DocPosition(line: at, column: 0))
+    }
+
     public func renameChord(line: Int, chordIndex: Int, name: String) -> EditorContent {
         let clean = sanitizeChordName(name)
         guard !clean.isEmpty else { return self }

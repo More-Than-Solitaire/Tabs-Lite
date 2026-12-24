@@ -501,6 +501,8 @@ scenario('cast', () => run('show what a phone casts', {}, async (app) => {
   // a phone that takes over is told what's on, and stopping goes back to Home
   const other = await app.phone();
   await app.until('the other phone to hear', () => other.state()?.tabId === 'private-1');
+  // the first is told why it was cut off, or it would connect again and take the TV back
+  await app.until('the first phone to be told', () => phone.heard.some((m) => m.type.endsWith('.Replaced')));
   other.send('Stop');
   await sleep(500);
   await app.screenshot('cast-stopped');
