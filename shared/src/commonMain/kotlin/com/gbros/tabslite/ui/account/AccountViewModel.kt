@@ -118,6 +118,9 @@ class AccountViewModel(
     /** Whether Pro has to be bought on the website, for want of a store on this device */
     private val offersWebPurchase = proAvailable && account.sellsPro && !account.isStoreInstalled
 
+    /** Whether this edition has Pro but this build can't sell it */
+    private val proNotSoldHere = proAvailable && !account.sellsPro
+
     /** This screen's own [Progress] */
     private val progress = MutableStateFlow(Progress())
 
@@ -210,7 +213,7 @@ class AccountViewModel(
         canSponsorPro = account.user != null && (account.sellsSponsorships || account.entitlement?.isSponsor == true),
         plusPrice = account.product?.formattedPrice,
         offersWebPurchase = offersWebPurchase,
-        proNotSoldHere = proAvailable && !account.sellsPro,
+        proNotSoldHere = proNotSoldHere,
         purchaseFailed = account.purchaseFailed || progress.purchaseLaunchFailed,
         hasUnlinkedPurchase = account.purchase != null && !account.isPlus,
         nothingToRestore = progress.nothingToRestore,
