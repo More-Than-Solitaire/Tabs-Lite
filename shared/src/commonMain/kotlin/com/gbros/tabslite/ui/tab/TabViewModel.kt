@@ -58,6 +58,7 @@ import com.gbros.tabslite.data.tab.ReviewOutcome
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.SuggestedFix
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.editor.FixLimit
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.kindKey
 import com.gbros.tabslite.data.tab.tabType
@@ -429,6 +430,8 @@ data class TabUiState(
     val canEditOwn: Boolean = false,
     /** Whether what the signed-in user submits is published without review, as a moderator's */
     val isModerator: Boolean = false,
+    /** What a fix the user suggests to [tab] may change, or null until it has loaded */
+    val fixLimit: FixLimit? = null,
     /** Whether this edition has accounts; the getters below say what to show without them */
     val accountsAvailable: Boolean = true,
     /** Whether the user's own tab is being submitted for review, taken back to private or deleted */
@@ -1138,6 +1141,7 @@ class TabViewModel(
             isOwnTab = tab?.isWrittenBy(user.signedInUid) == true,
             canEditOwn = tab?.isEditableBy(user.signedInUid) == true,
             isModerator = user.isModerator,
+            fixLimit = tab?.let { FixLimit.of(it, user.signedInUid, user.isModerator) },
             isChangingStatus = screen.changingStatus,
             isTabDeleted = screen.deleted,
             fontSizeSp = screen.fontSizeSp,

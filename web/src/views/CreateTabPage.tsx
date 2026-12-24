@@ -5,6 +5,7 @@ import { useAccount } from '../account/account';
 import { createTab, fetchSongInfo, songWriter, submitTabFix, updateOwnTab } from '../data/create';
 import { fetchTab, refreshTab, type Tab } from '../data/tabs';
 import { OfflineError } from '../model/errors';
+import { FIX_REMINDER_TEXT, fixLimitOf } from '../model/fixLimit';
 import { isBigChange } from '../model/fixSize';
 import { canEditDirectly } from '../model/sharing';
 import { APPROVED, PENDING, PRIVATE, REJECTED } from '../model/tab';
@@ -218,6 +219,8 @@ export function CreateTabPage({
   const earlierFixCheckedFor = useRef('');
   /** Why moderators declined the user's tab or fix being changed here (empty if they gave no reason), or null if it wasn't declined */
   const [declinedReason, setDeclinedReason] = useState<string | null>(null);
+  /** When fixing a tab: the tab as it is, for how much people rely on it */
+  const [fixedTab, setFixedTab] = useState<Tab | null>(null);
   /** When editing your own tab: the tab as it is */
   const [ownTab, setOwnTab] = useState<Tab | null>(null);
   /** Whether submitting publishes at once, without waiting for review: a moderator's does, unless the tab is private */
@@ -386,6 +389,7 @@ export function CreateTabPage({
           }
           setOwnTab(tab);
         }
+        if (mode === 'fix') setFixedTab(tab);
         const tabType = typeOf(tab);
         const tabFields: NewTabFields = {
           content: tab.content,
@@ -542,9 +546,17 @@ export function CreateTabPage({
     [showReview, mode, original, markup, details.versionDescription],
   );
 
-  /** Go on with the fix as a new version for everyone, on its own page, which opens with what's written here */
-  const makeNewVersion = () => {
+  /**
+   * Go on with the fix as a new version for everyone, on its own page, which opens with what's written here. Without
+   * `openReview` it goes on in the editor, as an ordinary new version if nothing was changed yet.
+   */
+  const makeNewVersion = (openReview: boolean) => {
     if (!songId || !fixTabId) return;
+    if (!openReview && problems.includes('nothingChanged')) {
+      // a draft of an unchanged tab would open as if something had been written
+      discardAndLeave(() => navigate(createTabUrl(songId, fixTabId), true));
+      return;
+    }
     const kind = kindOfType(baseTabType);
     const tuning = tuningFits(kindType(kind), details.tuning) ? details.tuning : '';
     const draft: TabDraft = { ...snapshot, fields: { ...snapshot.fields, tuning }, kind, summary: '', keepPrivate: false, original: undefined };
@@ -561,7 +573,7 @@ export function CreateTabPage({
     keepWorkingDraft(versionKey, { draft, isSavedDraft: isSaved });
     // the version takes the declined fix's place, which would otherwise stay on the tab to send again
     if (isSaved && declinedReason !== null) discardReviewResponse(fixTabId);
-    discardAndLeave(() => navigate(`${createTabUrl(songId, fixTabId)}&review=1`, true));
+    discardAndLeave(() => navigate(`${createTabUrl(songId, fixTabId)}${openReview ? '&review=1' : ''}`, true));
   };
 
   const song = canChangeSong ? pickedSongNames(picked) : songState.kind === 'loaded' ? songState.song : null;
@@ -768,7 +780,16 @@ export function CreateTabPage({
       {draftError && <p class="status error">{draftError}</p>}
 
       {/* one card at a time */}
-      {mode !== 'edit' && !hasPendingFix && !replacesEarlierFix && declinedReason === null && !isSavedDraft && !tabChanged && <TabGuideCard />}
+      {creating && !isSavedDraft && <TabGuideCard />}
+      {fixedTab && !hasPendingFix && !replacesEarlierFix && declinedReason === null && !isSavedDraft && !tabChanged && (
+        <aside class="notice fix-reminder" aria-label="What a fix can change">
+          <strong>This changes the tab for everyone</strong>
+          <p>{FIX_REMINDER_TEXT[fixLimitOf(fixedTab, uid, account.isModerator)]}</p>
+          <button type="button" class="link-button" disabled={submitting} onClick={() => makeNewVersion(false)}>
+            Is it a preference? Make it a new version
+          </button>
+        </aside>
+      )}
 
       {/* what's sent is what was there when it was submitted, so nothing can change until it's known how that went */}
       {submitting && !showReview && (
@@ -898,7 +919,7 @@ export function CreateTabPage({
           signedIn={!!uid}
           signInReady={account.ready}
           submission={submission}
-          onMakeNewVersion={isBigFix ? makeNewVersion : undefined}
+          onMakeNewVersion={isBigFix ? () => makeNewVersion(true) : undefined}
           failed={text.failed}
           onFix={(problem) => {
             setShowReview(false);

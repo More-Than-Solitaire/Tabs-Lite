@@ -6,6 +6,7 @@ import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorSection
+import com.gbros.tabslite.data.tab.editor.FixLimit
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.create.ArtistMatch
@@ -897,13 +898,14 @@ class CreateTest {
         val newTab = newCreateTab()
         assertTrue(newTab.state.shown().showTabGuideCard)
         assertTrue(newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).state.shown().showTabGuideCard)
-        assertTrue(newSuggestFix(wonderwall.songId, wonderwall.tabId).state.shown().showTabGuideCard)
+        // a fix shows what it may change there instead
+        assertFalse(newSuggestFix(wonderwall.songId, wonderwall.tabId).state.shown().showTabGuideCard)
         // they've written this one already
         assertFalse(newEditOwnTab(own.songId, own.tabId).state.shown().showTabGuideCard)
 
         newTab.dismissTabGuideCard()
         assertFalse(newTab.state.shown().showTabGuideCard)
-        assertFalse(newSuggestFix(wonderwall.songId, wonderwall.tabId).state.shown().showTabGuideCard)
+        assertFalse(newCreateTab(wonderwall.songId).state.shown().showTabGuideCard)
     }
 
     @Test
@@ -940,6 +942,39 @@ class CreateTest {
         assertEquals(listOf("approved", "pending"), backend.tabsOf("Wonderwall").map { it.status })
         // and its draft is gone
         assertFalse(newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).state.shown().isSavedDraft)
+    }
+
+    @Test
+    fun aFixSaysWhatItMayChange() = app.scenario {
+        val popular = backend.addTab(songName = "Wonderwall", artistName = "Oasis", votes = 50, rating = 4.5, author = "bob")
+        assertEquals(FixLimit.TextOnly, newTabScreen(popular.tabId).state.shown().fixLimit)
+        assertEquals(FixLimit.TextOnly, newSuggestFix(popular.songId, popular.tabId).state.shown().fixLimit)
+        assertNull("a new version can change anything", newCreateTab(popular.songId, startingTabId = popular.tabId).state.shown().fixLimit)
+
+        signIn("bob")
+        assertEquals("the author may change more", FixLimit.AnyMistake, newSuggestFix(popular.songId, popular.tabId).state.shown().fixLimit)
+    }
+
+    @Test
+    fun aFixThatsAPreferenceCanBecomeANewVersion() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+
+        // nothing changed yet: an ordinary new version, without a draft
+        newSuggestFix(wonderwall.songId, wonderwall.tabId).run {
+            makeNewVersion(openReview = false)
+            assertEquals(NewVersionOf(wonderwall.songId, wonderwall.tabId, openReview = false), state.shown().newVersionOf)
+        }
+        newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).state.shown().run {
+            assertFalse(isSavedDraft)
+            assertTrue(keepPrivate)
+        }
+
+        newSuggestFix(wonderwall.songId, wonderwall.tabId).run {
+            typeContent("[Verse]\nAnother layout")
+            makeNewVersion(openReview = false)
+            assertEquals(false, state.shown().newVersionOf?.openReview)
+        }
+        assertEquals("[Verse]\nAnother layout", newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).state.shown().content)
     }
 
     @Test

@@ -419,6 +419,8 @@ public struct TabUiState: Hashable, Sendable {
     public var canEditNote = false
     /// The signed-in user wrote this private, pending or declined tab, so can change it in place rather than suggest a fix
     public var canEditOwn = false
+    /// What a fix the user suggests to the tab may change, or nil until it has loaded
+    public var fixLimit: FixLimit? = nil
     /// The user wrote this tab
     public var isOwnTab = false
     /// The user's own tab is being submitted for review, taken back to private or deleted
@@ -586,13 +588,18 @@ public struct DocumentEditorState: Hashable, Sendable {
     public init() {}
 }
 
-/// `ui.create.NewVersionOf`: where a fix went on as a new version
+/// `data.tab.editor.FixLimit`: what moderators approve in a fix to a tab, less the more people rely on it
+public enum FixLimit: CaseIterable, Hashable, Sendable { case anyMistake, textOnly, obviousTypos, detailsOnly, noLimit }
+
+/// `ui.create.NewVersionOf`: where a fix went on as a new version, on its review sheet if `openReview`
 public struct NewVersionOf: Hashable, Sendable {
     public let songId: String
     public let tabId: String
-    public init(songId: String, tabId: String) {
+    public let openReview: Bool
+    public init(songId: String, tabId: String, openReview: Bool = true) {
         self.songId = songId
         self.tabId = tabId
+        self.openReview = openReview
     }
 }
 
@@ -621,7 +628,7 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var askForTuning = false
     public var preview: [TabContentBlock] = []
     public var fontStyle: FontStyle = .modern
-    /// Whether to offer the guide to writing tabs: until its card is closed, and never for a change to the user's own tab
+    /// Whether to offer the guide to writing tabs: until its card is closed, and only for a new tab or version
     public var showTabGuideCard = false
     public var submissionStatus: LoadingState = .notStarted
     public var createdTabId: String? = nil
@@ -651,6 +658,8 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var editor = DocumentEditorState()
     /// The fix changes so much of the tab that moderators may decline it, so the review offers to make it a new version
     public var isBigFix = false
+    /// What moderators approve in a fix to this tab, or nil until the tab has loaded, and when this isn't a fix
+    public var fixLimit: FixLimit? = nil
     /// What the signed in account submits is published without review, as a moderator's
     public var isModerator = false
     /// The user's own tab being changed is private (or hasn't loaded yet), so saving it publishes nothing
@@ -666,7 +675,7 @@ public struct CreateTabUiState: Hashable, Sendable {
         case .editOwn: !isOwnTabPrivate
         }
     }
-    /// Set once `makeNewVersion()` has kept the draft: the screen goes on in the new version's editor
+    /// Set once `makeNewVersion(openReview:)` has kept the draft: the screen goes on in the new version's editor
     public var newVersionOf: NewVersionOf? = nil
     /// A message to show, such as the Undo for a deleted staff
     public var userMessage: UserMessage? = nil

@@ -696,6 +696,18 @@
         }
       }
     },
+    "action_fix_for_everyone": {
+      "comment": "The smaller choice below the New version button in the Make it your own dialog: suggests a correction to the tab itself, which everyone sees once moderators approve it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fix this tab for everyone"
+          }
+        }
+      }
+    },
     "action_fix_problem": {
       "comment": "Button next to something missing on the review sheet before submitting a tab, that opens the place to fill it in",
       "extractionState": "manual",
@@ -908,6 +920,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pick song"
+          }
+        }
+      }
+    },
+    "action_preference_new_version": {
+      "comment": "Button under title_fix_reminder, which turns the fix into a new version of the song instead",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Is it a preference? Make it a new version"
           }
         }
       }
@@ -1189,7 +1213,7 @@
       }
     },
     "action_suggest_fix": {
-      "comment": "Option in the Edit this tab dialog, and the title of the editor it opens, for suggesting a correction to the tab the user is viewing",
+      "comment": "Title of the editor for suggesting a correction to a tab",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3060,6 +3084,66 @@
         }
       }
     },
+    "description_fix_any_mistake": {
+      "comment": "Under action_fix_for_everyone, for a tab with few ratings: the only changes moderators approve. The author is who wrote the tab, not the song.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only what anyone would call a mistake: typos, misplaced or clearly wrong chords, tuning or capo. The author's layout and style stay."
+          }
+        }
+      }
+    },
+    "description_fix_details_only": {
+      "comment": "Under action_fix_for_everyone, for a tab with 100 ratings or more and a very high average: the only changes moderators approve. The author is who wrote the tab, not the song.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only what anyone would call a mistake: a mismatched tuning or capo, or notes that belong in the description. The author's chords, layout and style stay."
+          }
+        }
+      }
+    },
+    "description_fix_no_limit": {
+      "comment": "Under action_fix_for_everyone, for moderators, whose fixes don't need review. The author is who wrote the tab, not the song.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only what anyone would call a mistake. The author's layout and style stay. Your fix is published right away."
+          }
+        }
+      }
+    },
+    "description_fix_obvious_typos": {
+      "comment": "Under action_fix_for_everyone, for a tab with 100 ratings or more: the only changes moderators approve. The author is who wrote the tab, not the song.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only what anyone would call a mistake: obvious lyric typos, a mismatched tuning or capo, or notes that belong in the description. The author's chords, layout and style stay."
+          }
+        }
+      }
+    },
+    "description_fix_text_only": {
+      "comment": "Under action_fix_for_everyone, for a tab with 10 ratings or more: the only changes moderators approve. The author is who wrote the tab, not the song.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only what anyone would call a mistake: typos, spacing, or notes that belong in the description. The author's chords, layout and style stay."
+          }
+        }
+      }
+    },
     "description_import_from_file": {
       "comment": "Explains the Import from a file option: the file's tab fills in the editor for a fix to this tab or a new version of the song, which the user checks before submitting. ChordPro and Ultimate Guitar are names; don't translate them.",
       "extractionState": "manual",
@@ -3120,26 +3204,14 @@
         }
       }
     },
-    "description_publish_fix": {
-      "comment": "Explains the Suggest a fix option in the Edit this tab dialog to moderators, whose fixes don't need review",
+    "description_make_your_own": {
+      "comment": "Under title_make_your_own: what a new version is for. It starts as a copy of the tab the user is viewing, and is listed beside it.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Typos, chord placement, or moving notes into the description. Replaces this tab for everyone right away."
-          }
-        }
-      }
-    },
-    "description_suggest_fix": {
-      "comment": "Explains the Suggest a fix option in the Edit this tab dialog: small corrections that replace the current tab once approved",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Typos, chord placement, or moving notes into the description. Replaces this tab once moderators approve it."
+            "value": "Not everyone plays it the same way. Make the chords simpler or richer, or rearrange the verses, and it's listed as its own version."
           }
         }
       }
@@ -5629,6 +5701,66 @@
         }
       }
     },
+    "message_fix_reminder_any_mistake": {
+      "comment": "Under title_fix_reminder, for a tab with few ratings: the only changes moderators approve. The author is who wrote the tab, not the song.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only fix typos, misplaced or clearly wrong chords, tuning or capo. The author's layout and style stay."
+          }
+        }
+      }
+    },
+    "message_fix_reminder_details_only": {
+      "comment": "Under title_fix_reminder, for a tab with 100 ratings or more and a very high average: the only changes moderators approve. The author is who wrote the tab, not the song.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only fix a mismatched tuning or capo, or notes that belong in the description. The author's chords, layout and style stay."
+          }
+        }
+      }
+    },
+    "message_fix_reminder_no_limit": {
+      "comment": "Under title_fix_reminder, for moderators, whose fixes don't need review. The author is who wrote the tab, not the song.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only fix what anyone would call a mistake. The author's layout and style stay."
+          }
+        }
+      }
+    },
+    "message_fix_reminder_obvious_typos": {
+      "comment": "Under title_fix_reminder, for a tab with 100 ratings or more: the only changes moderators approve. The author is who wrote the tab, not the song.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only fix obvious lyric typos, a mismatched tuning or capo, or notes that belong in the description. The author's chords, layout and style stay."
+          }
+        }
+      }
+    },
+    "message_fix_reminder_text_only": {
+      "comment": "Under title_fix_reminder, for a tab with 10 ratings or more: the only changes moderators approve. The author is who wrote the tab, not the song.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only fix typos, spacing, or notes that belong in the description. The author's chords, layout and style stay."
+          }
+        }
+      }
+    },
     "message_fix_submitted_description": {
       "comment": "Body of the dialog shown after the user submitted a suggested fix to a tab",
       "extractionState": "manual",
@@ -6596,13 +6728,13 @@
       }
     },
     "message_tab_gone_info": {
-      "comment": "Explains a tab of the user's that isn't on the server any more. Edit tab and Add a new version are the names of a menu item and an option it opens.",
+      "comment": "Explains a tab of the user's that isn't on the server any more. Edit tab and New version are the names of a menu item and a button in the dialog it opens.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This tab was deleted from Tabs Lite, so nobody else can open it, and this copy is only on this device.\n\nTo submit it again, choose Edit tab, then Add a new version."
+            "value": "This tab was deleted from Tabs Lite, so nobody else can open it, and this copy is only on this device.\n\nTo submit it again, choose Edit tab, then New version."
           }
         }
       }
@@ -10344,7 +10476,7 @@
       }
     },
     "title_edit_tab_choice": {
-      "comment": "Title of the dialog, opened from Edit tab on the tab screen, where the user picks between suggesting a fix to the tab and adding a new version of the song",
+      "comment": "Title of the dialog, opened from Edit tab on the user's own tab that isn't approved, where they pick between changing it and adding a new version of the song",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -10397,6 +10529,18 @@
         }
       }
     },
+    "title_fix_reminder": {
+      "comment": "Heading of the card above the editor while the user fixes a tab, rather than adding a version of their own",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This changes the tab for everyone"
+          }
+        }
+      }
+    },
     "title_import_as": {
       "comment": "Title of the dialog shown after the user picked a file to import, where they choose between suggesting it as a fix to this tab and adding it as a new version of the song",
       "extractionState": "manual",
@@ -10433,6 +10577,18 @@
         }
       }
     },
+    "title_make_your_own": {
+      "comment": "Title of the dialog opened from Edit tab on the tab screen. Its main button adds a new version of the song, and a smaller choice below it (action_fix_for_everyone) fixes the tab itself.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make it your own"
+          }
+        }
+      }
+    },
     "title_new_song": {
       "comment": "Heading of the fields for adding a new song in the song picker",
       "extractionState": "manual",
@@ -10446,7 +10602,7 @@
       }
     },
     "title_new_version": {
-      "comment": "The title of the create-tab page when it was opened with Add a new version from another tab of the song",
+      "comment": "The button in the Make it your own dialog that writes another version of the song, and the title of the page it opens",
       "extractionState": "manual",
       "localizations": {
         "en": {

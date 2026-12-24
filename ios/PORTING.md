@@ -48,7 +48,8 @@ navigate only through `Router`.
 | `AutoscrollFloatingActionButton` | `AutoscrollControls`, `AutoscrollDriver` (`Tab/Autoscroll.swift`) | `AutoscrollUiState` | autoscroll events | Done |
 | `TabPlaylistNavigation` | `PlaylistNavigationBar` | `TabPlaylistUiState.title`, `nextEntryId`, `previousEntryId` | navigates to `Route.playlistEntry` | Done |
 | `TabImportExportDialog`, `TabPdf` | Export menu with `fileExporter`; `UIKitTabPdfRenderer` | – | `onExport(format, exportFile)` | Export done. Importing a file into an existing tab isn't included (importing from Settings and the + menu is). |
-| `EditTabChoiceDialog` | Edit tab submenu | – | navigates to `Route.createTabContent` | Done |
+| `EditTabChoiceDialog` | `NewVersionOrFixSheet` (`Create/FixLimitViews.swift`); an Edit tab submenu for the user's own tab | `fixLimit`, `canEditOwn` | navigates to `Route.createTabContent` | Done |
+| `FixReminderCard` | `FixReminderCard` (`Create/FixLimitViews.swift`) | `CreateTabUiState.fixLimit` | `makeNewVersion(openReview)` | Done |
 | `PageTurnerKeys`, `HardwareKeyEvents` | `.onKeyPress` on the tab screen | `pageTurnerMode` | `onAutoscrollButtonClick`, scrolling | Done (arrow, space and page keys, which Bluetooth page turners send) |
 | `PlaylistScreen` (`PlaylistRoute`) | `PlaylistScreen` (`Playlist/PlaylistScreens.swift`) | `PlaylistUiState.title`, `description`, `songs`, `isPlus`, `shareLink`, `isUpdatingShare`, `shareError`, `selection`, `userMessage` | `titleChanged`, `descriptionChanged`, `moveEntry`, `entryRemoved`, `playlistDeleted`, `share`, `stopSharing`, `dismissShareError`, selection events, `onUserMessageShown` | Done |
 | `SharePlaylistDialog` | `SharePlaylistSheet` | as above | `share`, `stopSharing` | Done |

@@ -8,7 +8,7 @@ struct LaunchArguments {
     static let current = LaunchArguments(ProcessInfo.processInfo.arguments)
 
     enum Sheet: String {
-        case simplify, tunerSettings, sharePlaylist, shareTab, songPicker, tabGuide, remote, cast
+        case simplify, tunerSettings, sharePlaylist, shareTab, songPicker, tabGuide, remote, cast, editTab
     }
 
     private let arguments: [String]

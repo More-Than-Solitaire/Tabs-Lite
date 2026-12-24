@@ -435,6 +435,7 @@ extension SharedStubs.TabUiState {
         noteState = state.noteState.sameCase(in: SharedStubs.NoteState.self)
         canEditNote = state.canEditNote
         canEditOwn = state.canEditOwn
+        fixLimit = state.fixLimit.map { $0.sameCase(in: SharedStubs.FixLimit.self) }
         isOwnTab = state.isOwnTab
         isChangingStatus = state.isChangingStatus
         ownFix = state.ownFix.map { $0.sameCase(in: SharedStubs.OwnFixStatus.self) }
