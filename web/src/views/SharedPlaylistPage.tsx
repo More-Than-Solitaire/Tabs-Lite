@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, reportError } from '../sentry';
-import { useAccount, whenAccountReady } from '../account/account';
+import { getAccount, useAccount, whenAccountReady } from '../account/account';
 import { InviteError, joinPlaylist, joinTabsThroughPlaylist, nameInPlaylist } from '../account/sharing';
 import { fetchSharedPlaylist, type FetchedSharedPlaylist } from '../data/sharedPlaylists';
 import { fetchTabs, normalizeTabId } from '../data/tabs';
+import { OfflineError } from '../model/errors';
 import { isPlaylistId } from '../model/remotePlaylists';
 import { copySharedPlaylist, type SharedPlaylist } from '../model/sharedPlaylist';
 import { isSecret, tabsToJoin } from '../model/sharing';
@@ -26,7 +27,7 @@ type State =
   | { kind: 'invite'; secret: string }
   | ({ kind: 'loaded' } & FetchedSharedPlaylist);
 
-/** Tabs of member playlists this page already tried joining, so reopening it doesn't try again. */
+/** Tabs of member playlists that turned an account down (`uid/playlist/tab`), so reopening one doesn't try again. */
 const triedJoining = new Set<string>();
 
 /**
@@ -158,34 +159,40 @@ function Transpose({ transpose }: { transpose: number }) {
 function MemberEntries({ playlist }: { playlist: SharedPlaylist }) {
   /** Tab IDs this account can read, once known */
   const [readable, setReadable] = useState<Set<string> | null>(null);
+  /** Whether it couldn't be found out which tabs this account can read */
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setFailed(false);
     const ids = playlist.entries.map((e) => e.tabId);
+    const triedKey = (id: string) => `${getAccount().user?.uid}/${playlist.id}/${id}`;
     (async () => {
       const loaded = await fetchTabs(ids);
       const readableIds = new Set(ids.filter((id) => loaded.has(normalizeTabId(id))));
-      const tried = new Set(ids.filter((id) => triedJoining.has(`${playlist.id}/${id}`)));
-      const toJoin = navigator.onLine ? tabsToJoin(ids, readableIds, tried) : [];
-      if (!toJoin.length) {
-        if (!cancelled) setReadable(readableIds);
-        return;
+      const tried = new Set(ids.filter((id) => triedJoining.has(triedKey(id))));
+      const toJoin = tabsToJoin(ids, readableIds, tried);
+      if (toJoin.length) {
+        // these may only be missing because they aren't saved on this device
+        if (!navigator.onLine) throw new OfflineError();
+        const name = await nameInPlaylist(playlist.id).catch(() => '');
+        const joined = await joinTabsThroughPlaylist(playlist.id, toJoin, name);
+        // only once the server has answered for all of them, so a dropped connection doesn't lock them
+        toJoin.forEach((id) => triedJoining.add(triedKey(id)));
+        joined.forEach((_, id) => readableIds.add(id));
       }
-      toJoin.forEach((id) => triedJoining.add(`${playlist.id}/${id}`));
-      const name = await nameInPlaylist(playlist.id).catch(() => '');
-      const joined = await joinTabsThroughPlaylist(playlist.id, toJoin, name);
-      joined.forEach((_, id) => readableIds.add(id));
-      if (!cancelled) setReadable(new Set(readableIds));
+      if (!cancelled) setReadable(readableIds);
     })().catch((e) => {
       reportError(e, 'playlist.join_tabs');
-      if (!cancelled) setReadable((r) => r ?? new Set());
+      if (!cancelled) setFailed(true);
     });
     return () => {
       cancelled = true;
     };
-  }, [playlist]);
+  }, [playlist, attempt]);
 
-  return (
+  const list = (
     <ol class="song-list">
       {playlist.entries.map((entry, i) => {
         const locked = readable !== null && !readable.has(entry.tabId);
@@ -210,5 +217,13 @@ function MemberEntries({ playlist }: { playlist: SharedPlaylist }) {
         );
       })}
     </ol>
+  );
+  return (
+    <>
+      {failed && (
+        <LoadProblem onRetry={() => setAttempt((n) => n + 1)}>Couldn't open every tab in this playlist. Check your connection and try again.</LoadProblem>
+      )}
+      {list}
+    </>
   );
 }

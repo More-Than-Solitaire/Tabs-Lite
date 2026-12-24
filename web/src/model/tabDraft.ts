@@ -14,6 +14,8 @@ export interface TabDraft {
   /** A new tab's song, picked in the editor */
   picked: PickedSong;
   keepPrivate: boolean;
+  /** For a fix or an edit: the tab as it was when this was written from it, to tell if it changed since. Missing in older drafts. */
+  original?: NewTabFields;
 }
 
 /** What the page is open for (the app's `draftEditor`), which a draft is kept under */
@@ -26,27 +28,42 @@ export function draftKey(page: { songId?: string; fromTabId?: string; fixTabId?:
 
 /**
  * Whether two drafts have the same fields (the app's `Snapshot`), so leaving with one when the other
- * is kept loses nothing. Where the private switch is set doesn't count.
+ * is kept loses nothing. Where the private switch is set doesn't count, nor
+ * what the tab was like before.
  */
 export function sameDraft(a: TabDraft, b: TabDraft): boolean {
   return sameFields(a.fields, b.fields) && a.kind === b.kind && a.summary === b.summary && JSON.stringify(a.picked) === JSON.stringify(b.picked);
 }
 
+/** Whether the tab a draft changes isn't as it was when the draft was written; false if the draft doesn't say how it was */
+export function changedSinceDraft(draft: TabDraft | undefined, tab: NewTabFields): boolean {
+  return !!draft?.original && !sameFields(draft.original, tab);
+}
+
 /** A draft read back from storage, or null if it isn't one (another version wrote it, or it was changed by hand) */
 export function parseDraft(value: unknown): TabDraft | null {
-  if (!isObject(value) || !isObject(value.fields)) return null;
-  const { fields, kind, summary, picked, keepPrivate } = value;
-  const { content, versionDescription, difficulty, tuning, capo } = fields;
-  if (typeof content !== 'string' || typeof versionDescription !== 'string' || typeof tuning !== 'string' || typeof capo !== 'number') return null;
-  if (difficulty !== '' && !(DIFFICULTIES as readonly unknown[]).includes(difficulty)) return null;
+  if (!isObject(value)) return null;
+  const { kind, summary, picked, keepPrivate } = value;
+  const fields = parseFields(value.fields);
+  if (!fields) return null;
   return {
-    fields: { content, versionDescription, difficulty: difficulty as NewTabFields['difficulty'], tuning, capo },
+    fields,
+    original: parseFields(value.original) ?? undefined,
     // drafts from before tabs had a kind were all Chords
     kind: toNewTabKind(kind),
     summary: typeof summary === 'string' ? summary : '',
     picked: parsePicked(picked),
     keepPrivate: keepPrivate !== false,
   };
+}
+
+/** A tab's fields read back from storage, or null if they aren't */
+function parseFields(value: unknown): NewTabFields | null {
+  if (!isObject(value)) return null;
+  const { content, versionDescription, difficulty, tuning, capo } = value;
+  if (typeof content !== 'string' || typeof versionDescription !== 'string' || typeof tuning !== 'string' || typeof capo !== 'number') return null;
+  if (difficulty !== '' && !(DIFFICULTIES as readonly unknown[]).includes(difficulty)) return null;
+  return { content, versionDescription, difficulty: difficulty as NewTabFields['difficulty'], tuning, capo };
 }
 
 function parsePicked(value: unknown): PickedSong {
