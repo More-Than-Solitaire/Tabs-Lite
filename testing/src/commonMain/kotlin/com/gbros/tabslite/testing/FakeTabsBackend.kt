@@ -652,14 +652,15 @@ class FakeTabsBackend : TabsBackend {
         responses.filterKeys { (uid, _) -> uid == signedInUid }.values.toList()
     }
 
-    override suspend fun markReviewResponseRead(tabId: String): Unit = respond {
+    override suspend fun markReviewResponseRead(tabId: String, isFix: Boolean): Unit = respond {
         val key = submitter() to tabId
-        responses[key] = responses[key]?.copy(isRead = true) ?: throw IllegalStateException("Fake server: not-found")
+        responses[key] = responses[key]?.takeIf { it.isFix == isFix }?.copy(isRead = true) ?: throw IllegalStateException("Fake server: not-found")
         Unit
     }
 
-    override suspend fun deleteReviewResponse(tabId: String): Unit = respond {
-        responses.remove(submitter() to tabId)
+    override suspend fun deleteReviewResponse(tabId: String, isFix: Boolean): Unit = respond {
+        val key = submitter() to tabId
+        if (responses[key]?.isFix == isFix) responses.remove(key)
         Unit
     }
 

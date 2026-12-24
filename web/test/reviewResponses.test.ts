@@ -99,9 +99,20 @@ it('keeps a declined answer once it’s seen, and forgets an approval', async ()
 
   expect(getReviewResponses()).toMatchObject([{ tabId: 't1', isRead: true }]);
   await vi.waitFor(() => {
-    expect(firestore.updateDoc).toHaveBeenCalledWith('tabs/t1/responses/alice', { read: true });
-    expect(firestore.deleteDoc).toHaveBeenCalledWith('tabs/t2/responses/alice');
+    expect(firestore.updateDoc).toHaveBeenCalledWith('tabs/t1/responses/author', { read: true });
+    expect(firestore.deleteDoc).toHaveBeenCalledWith('tabs/t2/responses/author');
   });
+});
+
+it('deletes the answer about the user’s fix, not the one about the tab', async () => {
+  answers({ t1: { ...declined, kind: 'fix' } });
+  const { getReviewResponses, discardFixResponse } = await open('alice');
+  await vi.waitFor(() => expect(getReviewResponses()).toHaveLength(1));
+
+  discardFixResponse('t1');
+
+  expect(getReviewResponses()).toEqual([]);
+  await vi.waitFor(() => expect(firestore.deleteDoc).toHaveBeenCalledWith('tabs/t1/responses/alice'));
 });
 
 it('doesn’t count a review that takes longer as an answer', async () => {

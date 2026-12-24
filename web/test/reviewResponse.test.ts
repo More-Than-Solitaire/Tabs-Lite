@@ -28,6 +28,7 @@ describe('parseReviewResponse', () => {
 it('lists the latest answer first', () => {
   const at = (tabId: string, time: number) => parseReviewResponse({ ...declinedFix, tab_id: tabId }, time);
   expect(latestFirst([at('old', 1), at('new', 3), at('middle', 2)]).map((r) => r.tabId)).toEqual(['new', 'middle', 'old']);
+  expect(latestFirst([at('same', 1), at('same', 2)]).map((r) => r.reviewedAt)).toEqual([2]);
 });
 
 it('says what was decided, and why it was declined if moderators said', () => {

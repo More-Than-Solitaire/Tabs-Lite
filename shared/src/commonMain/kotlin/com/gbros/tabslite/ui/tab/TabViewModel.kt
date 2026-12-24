@@ -1222,7 +1222,7 @@ class TabViewModel(
 
     /** Throws away the user's declined fix to this tab */
     fun onDiscardDeclinedFix() {
-        storedResponse.value?.takeIf { it.isFix && !it.isApproved }?.let { reviews.discard(it.tabId) }
+        storedResponse.value?.takeIf { it.isFix && !it.isApproved }?.let { reviews.discardFix(it.tabId) }
     }
 
     /** What the tab screen shows */

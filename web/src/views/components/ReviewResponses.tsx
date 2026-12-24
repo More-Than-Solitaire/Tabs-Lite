@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { discardReviewResponse, markResponseSeen, useNewResponses, useReviewResponses } from '../../data/reviewResponses';
+import { discardFixResponse, markResponseSeen, useNewResponses, useReviewResponses } from '../../data/reviewResponses';
 import { outcomeMessage, outcomeTitle, type ReviewResponse } from '../../model/reviewResponse';
 import { isAuthor } from '../../model/sharing';
 import { REJECTED, type Tab } from '../../model/tab';
@@ -75,7 +75,7 @@ export function ReviewResponseCard({
   if (!shown) return null;
 
   const discard = () => {
-    if (confirm('Discard your fix? What you wrote will be deleted. The tab stays as it is.')) discardReviewResponse(tab.id);
+    if (confirm('Discard your fix? What you wrote will be deleted. The tab stays as it is.')) discardFixResponse(tab.id);
   };
   return (
     <section class={`review-response${shown.isApproved ? ' approved' : ''}`}>

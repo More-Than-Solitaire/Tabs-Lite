@@ -128,7 +128,7 @@ export async function submitTabFix(tabId: string, fields: TabFixFields): Promise
   const uid = await submitterUid();
   const batch = writeBatch(db);
   batch.set(doc(db, 'tabs', tabId, 'edits', uid), { ...newTabEditDocument(tabId, fields), updated_at: serverTimestamp() });
-  batch.delete(reviewResponseDoc(uid, tabId));
+  batch.delete(reviewResponseDoc(tabId, uid));
   await batch.commit();
   rememberPendingFix(tabId, fields);
   forgetReviewResponse(tabId);
@@ -158,7 +158,7 @@ export async function updateOwnTab(tab: Tab, fields: NewTabFields): Promise<Tab>
   if (resubmit || tab.status === PENDING) {
     const batch = writeBatch(db);
     batch.update(doc(db, 'tabs', tab.id), { ...change, status: PENDING });
-    batch.delete(reviewResponseDoc(uid, tab.id));
+    batch.delete(reviewResponseDoc(tab.id));
     await batch.commit();
     forgetReviewResponse(tab.id);
   } else {
@@ -195,7 +195,7 @@ export async function setOwnTabStatus(tab: Tab, status: typeof PRIVATE | typeof 
   }
   const batch = writeBatch(db);
   batch.update(doc(db, 'tabs', tab.id), change);
-  batch.delete(reviewResponseDoc(uid, tab.id));
+  batch.delete(reviewResponseDoc(tab.id));
   await batch.commit();
   forgetReviewResponse(tab.id);
   const updated = await publishIfModerator({ ...tab, status, readers });

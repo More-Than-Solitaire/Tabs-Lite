@@ -9,7 +9,7 @@ import { isBigChange } from '../model/fixSize';
 import { canEditDirectly } from '../model/sharing';
 import { APPROVED, PENDING, PRIVATE, REJECTED } from '../model/tab';
 import { fetchMyTabFix } from '../data/ownFixes';
-import { discardReviewResponse, getReviewResponses } from '../data/reviewResponses';
+import { discardFixResponse, getReviewResponses } from '../data/reviewResponses';
 import {
   DEFAULT_TAB_KIND,
   hasTunings,
@@ -560,7 +560,7 @@ export function CreateTabPage({
     }
     keepWorkingDraft(versionKey, { draft, isSavedDraft: isSaved });
     // the version takes the declined fix's place, which would otherwise stay on the tab to send again
-    if (isSaved && declinedReason !== null) discardReviewResponse(fixTabId);
+    if (isSaved && declinedReason !== null) discardFixResponse(fixTabId);
     discardAndLeave(() => navigate(`${createTabUrl(songId, fixTabId)}&review=1`, true));
   };
 

@@ -1921,7 +1921,7 @@ class CreateTabViewModel(
                     tabs.saveAnotherDraft(newVersionDrafts(editTabId), draftJson.encodeToString(Draft.serializer(), draft))
                     deleteSavedDraft()
                     // the version takes the declined fix's place, which would otherwise stay on the tab to send again
-                    if (form.value.declinedReason != null) reviews.discard(editTabId)
+                    if (form.value.declinedReason != null) reviews.discardFix(editTabId)
                     form.update { it.copy(newVersionOf = NewVersionOf(songId, editTabId)) }
                 }
             } catch (ex: CancellationException) {

@@ -84,8 +84,11 @@ export const useIsEscalated = (tabId: string, isFix: boolean): boolean =>
 /** Those of [useReviewResponses] the user hasn't seen. */
 export const useNewResponses = (): ReviewResponse[] => useReviewResponses().filter((r) => !r.isRead);
 
-/** Where the moderators' answer to `uid` about the tab is, for deleting it in the batch that submits again. */
-export const reviewResponseDoc = (uid: string, tabId: string) => doc(db, 'tabs', tabId, 'responses', uid);
+/**
+ * Where the moderators' answer about the user's own tab is, or about the fix `fixUid` suggested to it, for deleting it in
+ * the batch that submits again.
+ */
+export const reviewResponseDoc = (tabId: string, fixUid?: string) => doc(db, 'tabs', tabId, 'responses', fixUid ?? 'author');
 
 /** Fetches the answers now, for a tab or fix that turns out to have been reviewed since the last time. */
 export const refreshReviewResponses = (): Promise<void> => refresh(true);
@@ -156,21 +159,24 @@ async function send(write: (uid: string) => Promise<void>) {
   }
 }
 
-/** Forgets the answer about the tab, and with it a declined fix. */
-export function discardReviewResponse(tabId: string) {
+/** Forgets the answer about the user's fix to the tab, and with it a declined fix. */
+export const discardFixResponse = (tabId: string) => discard(tabId, true);
+
+/** Forgets the answer about the user's own tab, or their fix to it if `isFix`. */
+function discard(tabId: string, isFix: boolean) {
   forgetReviewResponse(tabId);
-  void send((uid) => deleteDoc(reviewResponseDoc(uid, tabId)));
+  void send((uid) => deleteDoc(reviewResponseDoc(tabId, isFix ? uid : undefined)));
 }
 
 /** The user has seen `response`: an approval is done with, and a declined tab or fix stays until they submit it again or discard it. */
 export function markResponseSeen(response: ReviewResponse) {
   if (response.isRead) return;
   if (response.isApproved) {
-    discardReviewResponse(response.tabId);
+    discard(response.tabId, response.isFix);
     return;
   }
   changes++;
   const current = load();
   save({ ...current, responses: current.responses.map((r) => (r.tabId === response.tabId ? { ...r, isRead: true } : r)) });
-  void send((uid) => updateDoc(reviewResponseDoc(uid, response.tabId), { read: true }));
+  void send((uid) => updateDoc(reviewResponseDoc(response.tabId, response.isFix ? uid : undefined), { read: true }));
 }

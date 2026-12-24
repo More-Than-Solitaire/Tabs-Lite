@@ -147,14 +147,14 @@ interface TabsBackend {
     /** Null if there isn't one or nobody is signed in */
     suspend fun fetchMyTabEdit(tabId: String): TabEditRequestType?
 
-    /** What moderators answered about the signed in user's tabs and fixes that the user isn't done with; empty if nobody is signed in */
+    /** What moderators answered about the signed in user's tabs and fixes that the user isn't done with, the latest for each tab; empty if nobody is signed in */
     suspend fun fetchReviewResponses(): List<ReviewResponse>
 
-    /** @throws IllegalStateException if nobody is signed in */
-    suspend fun markReviewResponseRead(tabId: String)
+    /** The answer about the user's own tab, or their fix to it if [isFix]. Throws [IllegalStateException] if nobody is signed in. */
+    suspend fun markReviewResponseRead(tabId: String, isFix: Boolean)
 
-    /** Does nothing if there's none. Throws [IllegalStateException] if nobody is signed in. */
-    suspend fun deleteReviewResponse(tabId: String)
+    /** As [markReviewResponseRead]. Does nothing if there's none. */
+    suspend fun deleteReviewResponse(tabId: String, isFix: Boolean)
 
     /** @throws AccessDeniedException if the server refuses */
     suspend fun createTabInvite(tabId: String, secret: String, invite: SharingRules.Invite)
