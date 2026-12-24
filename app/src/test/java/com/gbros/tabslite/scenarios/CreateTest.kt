@@ -319,6 +319,39 @@ class CreateTest {
     }
 
     @Test
+    fun aRowOfChordsCanBeWrittenAfterAndDeletedWithBackspace() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        fun editor() = screen.state.shown().editor
+        fun text() = editor().content.textOf(editor().content.sections.single())
+
+        screen.writeInEditor("when we come\n\n[Verse 2]", cursor = 13)
+        listOf("Ab", "Fm").forEach(screen::addChordAtCursor)
+        assertEquals(DocPosition(1, 8), editor().selection?.start)
+        screen.writeInEditor(text().replaceFirst(" ".repeat(8), " ".repeat(8) + "x2"), cursor = 13 + 10)
+        assertEquals("[tab]when we come[/tab]\n[tab]{ch:Ab}    {ch:Fm}    x2[/tab]\n[tab][Verse 2][/tab]", screen.state.shown().content)
+
+        screen.writeInEditor(text().replaceFirst("x2", ""), cursor = 13 + 8)
+        val revision = editor().revision
+        screen.writeInEditor("when we come\n" + " ".repeat(7) + "\n[Verse 2]", cursor = 13 + 7)
+        assertEquals("[tab]when we come[/tab]\n[tab]{ch:Ab}    \n[Verse 2][/tab]", screen.state.shown().content)
+        assertEquals(DocPosition(1, 4), editor().selection?.start)
+        // the field deleted a space, so it has to take the text again
+        assertTrue(editor().revision > revision)
+    }
+
+    @Test
+    fun movingTheCursorIntoARowOfChordsIsNotAnEdit() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "{ch:Ab} {ch:Fm} {ch:Eb}\nlyrics")
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        val before = screen.state.shown().content
+
+        screen.writeInEditor("  \nlyrics", cursor = 2)
+        assertEquals(DocPosition(0, 12), screen.state.shown().editor.selection?.start)
+        assertEquals(before, screen.state.shown().content)
+    }
+
+    @Test
     fun chordsAddedInTheEditorCantBreakTheMarkup() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val screen = newCreateTab(wonderwall.songId)
@@ -453,6 +486,25 @@ class CreateTest {
         // the keyboard would open under the finger that tapped Undo
         assertEquals(withStaff.focusRequest, undone.focusRequest)
         assertTrue(undone.revision > withStaff.revision)
+    }
+
+    @Test
+    fun aChordDeletedWithBackspaceIsUndoneButMovingTheCursorIsNoStep() = app.scenario {
+        val content = "{ch:Ab} {ch:Fm} {ch:Eb}\nlyrics"
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = content)
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        // makes room for the cursor in the row of chords
+        screen.writeInEditor("  \nlyrics", cursor = 2)
+        assertFalse(screen.state.shown().editor.canUndo)
+
+        screen.writeInEditor(" ".repeat(11) + "\nlyrics", cursor = 11)
+        assertFalse(screen.state.shown().content.contains("Eb"))
+        screen.undo()
+        val undone = screen.state.shown()
+        assertEquals(content, undone.content)
+        assertEquals(DocPosition(0, 12), undone.editor.selection?.start)
+        assertFalse(undone.editor.canUndo)
+        assertTrue(SubmitProblem.NothingChanged in undone.problems)
     }
 
     @Test

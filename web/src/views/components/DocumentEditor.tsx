@@ -6,10 +6,12 @@ import {
   canRedo,
   canUndo,
   closeFretPad,
+  cursorPlaced,
   deleteStaff,
   editContent,
   editStaffAsText,
   fretPadKey,
+  placeCursorAtEnd,
   sectionTextChanged,
   staffCellTapped,
   staffCursorIn,
@@ -59,6 +61,9 @@ const LETTERS_TOP_EM = (LINE_HEIGHT_EM - 1.2) / 2;
 /** How far a chord has to be dragged before it moves rather than opening its menu, in pixels */
 const DRAG_SLOP_PX = 4;
 
+/** Keys that only move the cursor */
+const CURSOR_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
+
 type Update = (update: (state: DocumentEditorState) => DocumentEditorState) => void;
 
 type ChordRequest =
@@ -74,6 +79,7 @@ type ChordRequest =
 export function DocumentEditor({
   state,
   onChange,
+  onMoveCursor,
   onInsertTablature,
   onUndo,
   onRedo,
@@ -81,6 +87,8 @@ export function DocumentEditor({
 }: {
   state: DocumentEditorState;
   onChange: Update;
+  /** The cursor was put somewhere, which isn't an edit */
+  onMoveCursor: Update;
   /** Add a staff of tablature at the cursor, once there's a tuning to name its strings */
   onInsertTablature: () => void;
   /** Go back to before the last edit */
@@ -151,7 +159,13 @@ export function DocumentEditor({
         To add a chord, place the cursor and use the bar below. {isTouchScreen() ? 'Hold a chord to move, change, or delete it.' : 'Drag a chord to move it, or click it to change or delete it.'}{' '}
         {click} tablature to write frets with your keyboard or the fret pad.
       </p>
-      <div class="doc-sections">
+      <div
+        class="doc-sections"
+        // only the empty space below the sections is the container's own
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onMoveCursor(placeCursorAtEnd);
+        }}
+      >
         {content.sections.map((section, index) => {
           const holdsCursor = cursorSection === index;
           if (section.kind === 'text') {
@@ -164,6 +178,7 @@ export function DocumentEditor({
                 showPlaceholder={content.sections.length === 1}
                 fieldRef={setField(index)}
                 onChange={onChange}
+                onMoveCursor={onMoveCursor}
                 onChordRequest={setChordRequest}
               />
             );
@@ -299,6 +314,7 @@ function ChordTextSection({
   showPlaceholder,
   fieldRef,
   onChange,
+  onMoveCursor,
   onChordRequest,
 }: {
   content: EditorContent;
@@ -307,6 +323,7 @@ function ChordTextSection({
   showPlaceholder: boolean;
   fieldRef: (el: HTMLElement | null) => void;
   onChange: Update;
+  onMoveCursor: Update;
   onChordRequest: (request: ChordRequest) => void;
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -453,7 +470,14 @@ function ChordTextSection({
           placeholder={showPlaceholder ? 'Type lyrics or text' : undefined}
           onInput={(e) => report(e.currentTarget, e.isComposing)}
           onSelect={(e) => reportCursor(e.currentTarget)}
-          onKeyUp={(e) => reportCursor(e.currentTarget)}
+          onKeyUp={(e) => {
+            reportCursor(e.currentTarget);
+            if (CURSOR_KEYS.has(e.key)) onMoveCursor(cursorPlaced);
+          }}
+          onClick={(e) => {
+            reportCursor(e.currentTarget);
+            onMoveCursor(cursorPlaced);
+          }}
           onFocus={(e) => {
             // something may have been copied in another editor since, even in another browser tab
             onChange((s) => ({ ...s, copied: copiedText() }));

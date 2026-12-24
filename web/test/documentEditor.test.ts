@@ -5,6 +5,7 @@ import {
   canRedo,
   canUndo,
   addSectionHeader,
+  cursorPlaced,
   deleteStaff,
   documentEditorState,
   type DocumentEditorState,
@@ -12,6 +13,7 @@ import {
   editStaffAsText,
   fretPadKey,
   insertTablature,
+  placeCursorAtEnd,
   redo,
   replaceContent,
   sectionTextChanged,
@@ -41,6 +43,33 @@ describe('document editor', () => {
     const typed = sectionTextChanged(documentEditorState(''), 0, 'Hello world', 6, 6);
     expect(contentToMarkup(addChordAtCursor(typed, 'G').content)).toBe('[tab]Hello {ch:G}world[/tab]');
     expect(contentToMarkup(addChordAtCursor(documentEditorState('[tab]Hi[/tab]'), 'C').content)).toBe('[tab]Hi{ch:C}[/tab]');
+  });
+
+  it('goes past a row of chords, which backspace deletes one by one', () => {
+    let state = sectionTextChanged(documentEditorState(''), 0, 'come\n\n[Verse 2]', 5, 5);
+    state = addChordAtCursor(addChordAtCursor(state, 'Ab'), 'Fm');
+    expect(state.selection?.start).toEqual({ line: 1, column: 8 });
+    const before = state.focusRequest;
+    state = sectionTextChanged(state, 0, `come\n${' '.repeat(7)}\n[Verse 2]`, 12, 12);
+    expect(contentToMarkup(state.content)).toBe('[tab]come[/tab]\n[tab]{ch:Ab}    \n[Verse 2][/tab]');
+    expect(state.selection?.start).toEqual({ line: 1, column: 4 });
+    // the text field deleted a space, so its cursor has to be put back
+    expect(state.focusRequest).toBe(before + 1);
+  });
+
+  it('makes room in a crowded row of chords for the cursor placed in it', () => {
+    const state = sectionTextChanged(documentEditorState('[tab]{ch:Ab} {ch:Fm}[/tab]'), 0, ' ', 1, 1);
+    expect(cursorPlaced(state).selection?.start).toEqual({ line: 0, column: 8 });
+    expect(cursorPlaced(cursorPlaced(state))).toEqual(cursorPlaced(state));
+    const selected = sectionTextChanged(state, 0, ' ', 0, 1);
+    expect(cursorPlaced(selected)).toBe(selected);
+  });
+
+  it('puts the cursor at the end when the space below is clicked, after a staff too', () => {
+    expect(placeCursorAtEnd(documentEditorState('[tab]Hi\nyou[/tab]')).selection?.start).toEqual({ line: 1, column: 3 });
+    const state = placeCursorAtEnd(insertTablature(documentEditorState('[tab]Words[/tab]'), STANDARD_TUNING));
+    expect(state.selection?.start).toEqual({ line: 7, column: 0 });
+    expect(state.fretPadOpen).toBe(false);
   });
 
   it('starts a section at the cursor, moving the cursor into it', () => {
@@ -214,6 +243,21 @@ describe('undo and redo', () => {
     expect(state.fretPadOpen).toBe(false);
     // without focusing the text, which would open a phone's keyboard under the finger that tapped Undo
     expect(state.focusRequest).toBe(withStaff.focusRequest);
+  });
+
+  it('undoes a chord deleted with backspace, and spacing out a row of chords is not a step', () => {
+    const markup = '[tab]{ch:Ab} {ch:Fm}[/tab]';
+    const placed = cursorPlaced(sectionTextChanged(documentEditorState(markup), 0, ' ', 1, 1));
+    expect(textOf(placed.content, placed.content.sections[0])).toHaveLength(8);
+    expect(canUndo(placed)).toBe(false);
+    expect(placed.markup).toBe(markup);
+
+    const deleted = sectionTextChanged(placed, 0, ' '.repeat(7), 7, 7);
+    expect(deleted.markup).not.toContain('Fm');
+    const undone = undo(deleted);
+    expect(undone.markup).toBe(markup);
+    expect(contentToMarkup(undone.content)).toContain('{ch:Fm}');
+    expect(canUndo(undone)).toBe(false);
   });
 
   it('undoes a two-digit fret at once, with the fret pad still open', () => {

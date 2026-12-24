@@ -54,6 +54,7 @@ final class CreateTabAdapter: CreateTabViewModeling {
         kotlin.sectionTextChanged(sectionIndex: Int32(sectionIndex), text: text, selection: selection.kotlin, composition: composition?.kotlin)
     }
     func textCopied() { kotlin.textCopied() }
+    func placeCursorAtEnd() { kotlin.placeCursorAtEnd() }
     func addChordAtCursor(name: String) { kotlin.addChordAtCursor(name: name) }
     func renameChord(line: Int, chordIndex: Int, name: String) { kotlin.renameChord(line: Int32(line), chordIndex: Int32(chordIndex), name: name) }
     func moveChord(line: Int, chordIndex: Int, delta: Int) { kotlin.moveChord(line: Int32(line), chordIndex: Int32(chordIndex), delta: Int32(delta)) }

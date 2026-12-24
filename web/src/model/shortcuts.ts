@@ -90,5 +90,6 @@ export function searchShortcut(press: KeyPress, apple: boolean): SearchShortcut 
   return null;
 }
 
-/** Elements that take typing, where a shortcut's key is left to them */
-export const TYPING_SELECTOR = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+/** Elements that take typing, where a shortcut's key is left to them. Sliders, checkboxes and radio buttons don't. */
+export const TYPING_SELECTOR =
+  'input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable]:not([contenteditable="false"])';

@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -43,6 +45,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -74,6 +77,7 @@ import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -183,6 +187,9 @@ fun DocumentEditor(
 
     // a phone held sideways is too short for the pad under the staff
     val padBeside = state.fretPadOpen && currentWindowSize().isShortAndWide
+    val scrollState = rememberScrollState()
+    // the height of the sections, below which the editor is empty
+    var contentHeight by remember { mutableIntStateOf(0) }
     val undoRedo = @Composable { UndoRedoButtons(canUndo = state.canUndo, canRedo = state.canRedo, onUndo = actions::undo, onRedo = actions::redo) }
     // before the text field, whose own undo only knows its text and not the chords above it
     Row(modifier = modifier.onPreviewKeyEvent(actions::onUndoShortcut)) {
@@ -190,7 +197,22 @@ fun DocumentEditor(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        // not detectTapGestures, which consumes every touch, so chords couldn't be tapped or held
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            if (down.position.y + scrollState.value < contentHeight) return@awaitEachGesture
+                            waitForUpOrCancellation()?.consume() ?: return@awaitEachGesture
+                            currentActions.placeCursorAtEnd()
+                            // a field that already has the focus doesn't bring back a hidden keyboard by itself
+                            keyboardController?.show()
+                        }
+                    }
+                    .verticalScroll(scrollState)
+                    // or it would be at least as tall as the editor
+                    .wrapContentHeight(Alignment.Top)
+                    .onSizeChanged { contentHeight = it.height }
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Text(
@@ -727,6 +749,7 @@ private fun DocumentEditorPreview() {
             actions = object : IDocumentEditorActions {
                 override fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) {}
                 override fun textCopied() {}
+                override fun placeCursorAtEnd() {}
                 override fun addChordAtCursor(name: String) {}
                 override fun renameChord(line: Int, chordIndex: Int, name: String) {}
                 override fun moveChord(line: Int, chordIndex: Int, delta: Int) {}

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -19,6 +20,7 @@ import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.EditorContent
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -127,10 +129,23 @@ class DocumentEditorTouchTest {
         compose.onNodeWithText("Change chord").assertDoesNotExist()
     }
 
+    @Test
+    fun tappingBelowTheTextPutsTheCursorAtTheEnd() {
+        field.performTouchInput { click(Offset(2f, height * 0.9f)) }
+        assertFalse(actions.placedAtEnd)
+
+        // the cursor's handle is a root of its own
+        compose.onAllNodes(isRoot()).onFirst().performTouchInput { click(Offset(width / 2f, height * 0.6f)) }
+        assertTrue(actions.placedAtEnd)
+    }
+
     /** Keeps where the cursor was put and a chord was dropped, and ignores everything else the editor reports */
     private class RecordedActions : IDocumentEditorActions {
         /** The offset in the text the cursor was last moved to, or null */
         var cursor: Int? = null
+
+        /** Whether the cursor was sent to the end of the content */
+        var placedAtEnd = false
 
         /** Where the chord was dropped, or null */
         var droppedAt: DocPosition? = null
@@ -139,6 +154,9 @@ class DocumentEditorTouchTest {
             cursor = selection.start
         }
         override fun textCopied() {}
+        override fun placeCursorAtEnd() {
+            placedAtEnd = true
+        }
         override fun addChordAtCursor(name: String) {}
         override fun renameChord(line: Int, chordIndex: Int, name: String) {}
         override fun moveChord(line: Int, chordIndex: Int, delta: Int) {}

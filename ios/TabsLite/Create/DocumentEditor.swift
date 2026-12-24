@@ -36,20 +36,28 @@ struct DocumentEditorView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(L.s("message_visual_editor_hint_hold"))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.bottom, 8)
-                    ForEach(Array(content.sections.enumerated()), id: \.offset) { index, section in
-                        sectionView(index: index, section: section)
+            GeometryReader { viewport in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(L.s("message_visual_editor_hint_hold"))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .padding(.bottom, 8)
+                        ForEach(Array(content.sections.enumerated()), id: \.offset) { index, section in
+                            sectionView(index: index, section: section)
+                        }
+                        // the text views are only as tall as their text, so the space below them needs its own tap
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture { actions.placeCursorAtEnd() }
+                            .accessibilityHidden(true)
                     }
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                    .frame(minHeight: viewport.size.height, alignment: .top)
                 }
-                .padding(.horizontal)
-                .padding(.vertical, 8)
+                .scrollDismissesKeyboard(.interactively)
             }
-            .scrollDismissesKeyboard(.interactively)
 
             Divider()
             if state.editor.fretPadOpen {
@@ -508,6 +516,15 @@ final class EditorTextCoordinator: NSObject, UITextViewDelegate {
     private var handledFocusRequest = 0
     /// The revision the view last took the text of, nil until it has
     private var shownRevision: Int?
+    /// What was reported last, nil once the view has taken a new revision
+    private var reported: Report?
+
+    /// What the view shows, as `onChange` is told
+    private struct Report: Equatable {
+        let text: String
+        let selection: Range<Int>
+        let composition: Range<Int>?
+    }
 
     /// Show `text` and `selection` if `revision` went up since the view last took them. Otherwise the view keeps
     /// what it shows: what it reported reaches the state a moment later, by which time more may have been typed.
@@ -515,6 +532,7 @@ final class EditorTextCoordinator: NSObject, UITextViewDelegate {
         // the keyboard is composing: the view has the newest text
         guard view.markedTextRange == nil, shownRevision != revision else { return }
         shownRevision = revision
+        reported = nil
         isUpdating = true
         defer { isUpdating = false }
         if view.text != text { setText(text) }
@@ -580,7 +598,12 @@ final class EditorTextCoordinator: NSObject, UITextViewDelegate {
             let start = textView.offset(from: textView.beginningOfDocument, to: marked.start)
             composition = start..<textView.offset(from: textView.beginningOfDocument, to: marked.end)
         }
-        onChange(textView.text, range.location..<(range.location + range.length), composition)
+        // an edit is reported for the selection and again for the text; the state may have changed it (Backspace after a
+        // chord deletes the chord), so the second would be taken for another edit
+        let report = Report(text: textView.text, selection: range.location..<(range.location + range.length), composition: composition)
+        guard report != reported else { return }
+        reported = report
+        onChange(report.text, report.selection, report.composition)
     }
 }
 
