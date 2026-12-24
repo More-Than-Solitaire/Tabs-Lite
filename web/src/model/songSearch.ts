@@ -4,7 +4,6 @@
  */
 import { isObject, str, strings } from './parse';
 import { cleanQuery } from './search';
-import { typeOf } from './versions';
 
 /** Where the search routes are; same origin as the site, so no CORS. */
 export const API_BASE = '/api/v1';
@@ -60,11 +59,6 @@ export interface SearchPage {
   fuzzy: boolean;
 }
 
-/** Whether `value` names a search kind. */
-export function isSearchKind(value: string): value is SearchKind {
-  return (SEARCH_KINDS as readonly string[]).includes(value);
-}
-
 /** The kinds in a `kinds=` parameter, in `SEARCH_KINDS` order; the default when none are valid. */
 export function parseKinds(param: string | null | undefined): SearchKind[] {
   const asked = new Set((param ?? '').split(',').map((k) => k.trim()));
@@ -97,12 +91,6 @@ export function searchRequestUrl(query: string, page: number, kinds: readonly Se
 /** The `/suggest` request for what's been typed. */
 export function suggestRequestUrl(query: string): string {
   return `${API_BASE}/suggest?${new URLSearchParams({ q: sentQuery(query) })}`;
-}
-
-/** The `/top` request for the most viewed songs with versions of `kinds`. */
-export function topRequestUrl(kinds: readonly SearchKind[] = DEFAULT_KINDS): string {
-  const k = kindsParam(kinds);
-  return k ? `${API_BASE}/top?${new URLSearchParams({ kinds: k })}` : `${API_BASE}/top`;
 }
 
 /** The `/views` request body for `songIds`. */
@@ -181,11 +169,6 @@ function num(value: unknown): number {
   return typeof n === 'number' && Number.isFinite(n) ? n : 0;
 }
 
-/** A version's kind, named as on the song page ("Chords", "Ukulele Chords", "Bass Tabs", …). */
-export function versionKind(version: Pick<SearchVersion, 'type' | 'instrument'>): string {
-  return typeOf(version);
-}
-
 /** `existing` with the songs of the next page added, leaving out songs already shown. */
 export function appendPage(existing: readonly SearchSong[], next: readonly SearchSong[]): SearchSong[] {
   const seen = new Set(existing.map((s) => s.id));
@@ -206,10 +189,5 @@ export class ViewQueue {
   /** Removes and returns up to `MAX_VIEW_BATCH` IDs to send; empty when nothing is waiting. */
   take(): string[] {
     return this.pending.splice(0, MAX_VIEW_BATCH);
-  }
-
-  /** How many IDs are waiting. */
-  get size(): number {
-    return this.pending.length;
   }
 }

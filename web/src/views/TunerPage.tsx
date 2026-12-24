@@ -363,8 +363,7 @@ export function TunerPage() {
           onClose={() => setEditing(null)}
           onPlay={(midi) => playTone(frequency(midi, a4Hz))}
           onSave={(t) => {
-            const [withTuning] = withCustomTuning(settings, t);
-            setSettings(withTuning);
+            setSettings(withCustomTuning(settings, t));
             setEditing(null);
             void onProFeatureUsed();
           }}

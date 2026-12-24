@@ -66,8 +66,8 @@ export function artistUrl(artistId: string | undefined, artistName: string): str
   return artistId ? `/artist/${encodeURIComponent(artistId)}` : `/search?q=${encodeURIComponent(artistName)}`;
 }
 
-/** Most-voted songs, for the home page. */
-export async function fetchPopularSongs(count = 20): Promise<Song[]> {
+/** The `count` most-voted songs. */
+export async function fetchPopularSongs(count: number): Promise<Song[]> {
   return run(query(songs(), orderBy('total_votes', 'desc'), limit(count)));
 }
 

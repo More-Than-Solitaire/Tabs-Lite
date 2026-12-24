@@ -12,8 +12,6 @@ import {
   searchRequestUrl,
   suggestRequestUrl,
   toggleKind,
-  topRequestUrl,
-  versionKind,
   ViewQueue,
   viewsRequestBody,
   type SearchSong,
@@ -166,22 +164,12 @@ describe('request URLs', () => {
     expect(sent(suggestRequestUrl(verse))).toHaveLength(MAX_QUERY_LENGTH);
   });
 
-  it('builds suggest and top requests', () => {
+  it('builds a suggest request', () => {
     expect(suggestRequestUrl('won&der')).toBe('/api/v1/suggest?q=won%26der');
-    expect(topRequestUrl()).toBe('/api/v1/top');
-    expect(topRequestUrl(['Ukulele'])).toBe('/api/v1/top?kinds=Ukulele');
   });
 
   it('builds the views body', () => {
     expect(JSON.parse(viewsRequestBody(['a', 'b']))).toEqual({ songIds: ['a', 'b'] });
-  });
-});
-
-describe('versionKind', () => {
-  it('names versions as the song page does', () => {
-    expect(versionKind({ type: 'Chords', instrument: '' })).toBe('Chords');
-    expect(versionKind({ type: 'Chords', instrument: 'ukulele' })).toBe('Ukulele Chords');
-    expect(versionKind({ type: 'Tabs', instrument: 'bass' })).toBe('Bass Tabs');
   });
 });
 
@@ -200,7 +188,6 @@ describe('ViewQueue', () => {
     queue.add('a');
     queue.add(' ');
     queue.add('b');
-    expect(queue.size).toBe(2);
     expect(queue.take()).toEqual(['a', 'b']);
     expect(queue.take()).toEqual([]);
   });
