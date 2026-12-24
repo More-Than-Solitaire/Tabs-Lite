@@ -1052,7 +1052,7 @@ const DETAIL_TEXT: Record<Exclude<Detail, 'song'>, { title: string; hint: string
   difficulty: { title: 'Difficulty', hint: 'How hard this version is to play, so players can find one at their level.' },
   tuning: { title: 'Tuning', hint: 'How the strings are tuned for this version, from the lowest string to the highest.' },
   capo: { title: 'Capo', hint: 'The fret the capo goes on. Write the chord shapes you play with the capo on.' },
-  description: { title: 'Description', hint: 'Optional. Background on the song and notes on this version. Keep these out of the tab content.' },
+  description: { title: 'Description', hint: 'What makes this version different than other versions of this song?' },
   summary: { title: 'What did you change?', hint: 'Optional. Helps moderators review your fix.' },
 };
 

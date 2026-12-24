@@ -3965,7 +3965,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Optional. Background on the song and notes on this version. Keep these out of the tab content."
+            "value": "What makes this version different than other versions of this song?"
           }
         }
       }
