@@ -201,8 +201,13 @@ function CodeScreen({ screen }: { screen: Exclude<Screen, { kind: 'connected' }>
 
 /** While a phone is connected: the tab it casts, or a note to pick one */
 function ConnectedScreen({ receiver }: { receiver: CastReceiver }) {
-  const [tabId, setTabId] = useState<string | null>(() => receiver.pendingOpen?.tabId ?? null);
-  useEffect(() => receiver.onCommand((command) => command.type === 'OpenTab' && setTabId(command.tabId)), [receiver]);
+  const [tabId, setTabId] = useState<string | null>(null);
+  useEffect(() => {
+    const show = () => receiver.pendingOpen && setTabId(receiver.pendingOpen.tabId);
+    // the phone may already have opened one, even between drawing this and listening
+    show();
+    return receiver.onChange(show);
+  }, [receiver]);
   useWakeLock();
   if (!tabId) {
     return (
@@ -369,6 +374,8 @@ function TvTab({ tabId, receiver }: { tabId: string; receiver: CastReceiver }) {
         transpose: view.transpose,
         simplify: view.simplify !== null,
         useFlats: view.useFlats,
+        simplifyLevel: view.simplify?.level ?? null,
+        chords: parsed?.chords ?? null,
         fontSizeSp: view.fontSizeSp,
         autoscroll: view.autoscroll,
         autoscrollSpeed: view.autoscrollSpeed,

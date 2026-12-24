@@ -153,6 +153,12 @@ describe('chordColumns', () => {
     expect(chordColumns(chords)).toEqual([0, 4, 6, 12]);
   });
 
+  it('follows characters wider than a column', () => {
+    // Japanese lyrics, each character about 1.8 columns wide
+    const chords = [{ offset: 0, name: 'C' }, { offset: 5, name: 'Am' }, { offset: 6, name: 'G' }];
+    expect(chordColumns(chords, (offset) => offset * 1.8)).toEqual([0, 9, 12]);
+  });
+
   it('answers by index even when chords are out of order', () => {
     expect(chordColumns([{ offset: 5, name: 'D' }, { offset: 0, name: 'Cadd9' }])).toEqual([6, 0]);
   });

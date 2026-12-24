@@ -257,8 +257,17 @@ function clipEdit(content: EditorContent, section: EditorSection, newText: strin
 export function addChordAt(content: EditorContent, line: number, column: number, name: string): EditorContent {
   const cleanName = sanitizeChordName(name);
   if (!cleanName) return content;
-  return updateChordLine(chordsAbove(content, line), line, (l) => ({ ...l, chords: [...l.chords, { offset: Math.max(0, column), name: cleanName }].sort(byOffset) }));
+  return updateChordLine(chordsAbove(content, line), line, (l) => ({ ...l, chords: [...l.chords, { offset: characterStart(l.text, Math.max(0, column)), name: cleanName }].sort(byOffset) }));
 }
+
+/** Whether `column` of `text` is between the two halves of a character such as an emoji, which a chord written there would break */
+const splitsCharacter = (text: string, column: number) => /^[\uD800-\uDBFF][\uDC00-\uDFFF]$/.test(text.slice(Math.max(0, column - 1), column + 1));
+
+/** `column`, or the start of the character of `text` it's in the middle of */
+export const characterStart = (text: string, column: number): number => (splitsCharacter(text, column) ? column - 1 : column);
+
+/** `column`, or the end of the character of `text` it's in the middle of */
+const characterEnd = (text: string, column: number): number => (splitsCharacter(text, column) ? column + 1 : column);
 
 /** Empty columns after each chord in a row, enough that none is drawn wider than its room */
 const ROW_GAP = 2;
@@ -385,9 +394,11 @@ export function moveChordBy(content: EditorContent, line: number, chordIndex: nu
     const offsets = l.chords.map((c) => c.offset);
     offsets[chordIndex] = Math.max(0, offsets[chordIndex] + delta);
     if (delta > 0) {
-      for (let i = chordIndex + 1; i < offsets.length; i++) offsets[i] = Math.max(offsets[i], offsets[i - 1] + 1);
+      offsets[chordIndex] = characterEnd(l.text, offsets[chordIndex]);
+      for (let i = chordIndex + 1; i < offsets.length; i++) offsets[i] = characterEnd(l.text, Math.max(offsets[i], offsets[i - 1] + 1));
     } else {
-      for (let i = chordIndex - 1; i >= 0; i--) offsets[i] = Math.min(offsets[i], offsets[i + 1] - 1);
+      offsets[chordIndex] = characterStart(l.text, offsets[chordIndex]);
+      for (let i = chordIndex - 1; i >= 0; i--) offsets[i] = characterStart(l.text, Math.min(offsets[i], offsets[i + 1] - 1));
     }
     if (offsets.some((o) => o < 0)) return l;
     return { ...l, chords: l.chords.map((c, i) => ({ ...c, offset: offsets[i] })).sort(byOffset) };
@@ -403,7 +414,7 @@ export function moveChordTo(content: EditorContent, line: number, chordIndex: nu
   const from = content.lines[line]?.line;
   const chord = from?.kind === 'chord' ? from.chords[chordIndex] : undefined;
   if (!chord || content.lines[to.line]?.line.kind !== 'chord') return content;
-  const column = Math.max(0, to.column);
+  const column = characterStart(content.lines[to.line].line.text, Math.max(0, to.column));
   if (to.line === line && column === chord.offset) return content;
   return updateChordLine(chordsAbove(removeChordAt(content, line, chordIndex), to.line), to.line, (l) => {
     const before = l.chords.filter((c) => c.offset < column);

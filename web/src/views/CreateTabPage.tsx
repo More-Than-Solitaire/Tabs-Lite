@@ -669,6 +669,8 @@ export function CreateTabPage({
     } catch (e) {
       reportError(e, addingSong ? 'create_tab.add_song' : 'create_tab.submit');
       const message = (e as Error)?.message ?? String(e);
+      // it says there what went wrong, if it was closed meanwhile
+      setShowReview(true);
       setSubmission({ kind: 'error', message: addingSong ? `Couldn’t add the new song. ${message}` : message });
     }
   };
@@ -708,6 +710,7 @@ export function CreateTabPage({
     setReviewed(true);
     setShowReview(true);
   };
+  const submitting = submission.kind === 'submitting';
   const reviewButton = (
     <button type="button" class="primary review-button" onClick={openReview}>
       {mode === 'edit' && ownTab?.status !== REJECTED ? 'Review and save' : 'Review and submit'}
@@ -759,7 +762,13 @@ export function CreateTabPage({
       {/* one card at a time */}
       {mode !== 'edit' && !hasPendingFix && !replacesEarlierFix && declinedReason === null && !isSavedDraft && !tabChanged && <TabGuideCard />}
 
-      <div class="detail-chips" role="toolbar" aria-label="Tab details">
+      {/* what's sent is what was there when it was submitted, so nothing can change until it's known how that went */}
+      {submitting && !showReview && (
+        <p class="status" role="status">
+          Submitting…
+        </p>
+      )}
+      <div class="detail-chips" role="toolbar" aria-label="Tab details" inert={submitting}>
         {canChangeSong && (
           <DetailChip needsAttention={reviewed && (picked.kind === 'none' || problems.includes('noGenre'))} onClick={() => setOpenDetail('song')}>
             {song ? `♪ ${song.songName}` : 'Pick song'}
@@ -800,7 +809,7 @@ export function CreateTabPage({
       </div>
       {importError && <p class="status error">{importError}</p>}
 
-      <div class="create-editor">
+      <div class="create-editor" inert={submitting}>
         {showPreview ? (
           <>
             <Preview content={markup} />

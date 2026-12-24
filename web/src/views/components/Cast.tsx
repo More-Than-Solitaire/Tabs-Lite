@@ -49,9 +49,12 @@ export function CastBar() {
           `Casting to ${tvName}`
         )}
       </span>
-      <button type="button" onClick={stopCasting}>
-        Stop
-      </button>
+      {/* there's no session to stop yet while it connects */}
+      {status.kind === 'connected' && (
+        <button type="button" onClick={stopCasting}>
+          Stop
+        </button>
+      )}
     </div>
   );
 }

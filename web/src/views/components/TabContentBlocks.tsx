@@ -77,6 +77,7 @@ function wrapStaves<Line>(
   columns: number | null,
   text: (line: Line) => string,
   isChordRow: (line: Line) => boolean,
+  chordsWidth: (line: Line) => number,
   slice: (line: Line, columns: Range) => Line,
   draw: (line: Line, key: string | number) => ComponentChildren,
 ): ComponentChildren[] {
@@ -85,7 +86,7 @@ function wrapStaves<Line>(
   let next = 0;
   for (const { start, end } of staves) {
     const staff = lines.slice(start, end);
-    const rows = staffRows(staff.map(text), columns!);
+    const rows = staffRows(staff.map(text), columns!, Math.max(...staff.map(chordsWidth)));
     if (rows.length === 1) continue; // it fits, so it's drawn with the lines around it
     for (; next < start; next++) drawn.push(draw(lines[next], next));
     rows.forEach((row, r) => {
@@ -115,6 +116,7 @@ function Block({ block, columns, onChord, notation }: { block: ContentBlock; col
             columns,
             (line) => line.text,
             (line) => line.chords.length > 0 && line.text.trim() === '',
+            (line) => Math.max(0, ...line.chords.map((c) => c.column + 1)),
             sliceTabLine,
             (line, key) => <LyricLine key={key} line={line} onChord={onChord} notation={notation} />,
           )
@@ -123,6 +125,7 @@ function Block({ block, columns, onChord, notation }: { block: ContentBlock; col
             columns,
             (parts) => plainText(parts) ?? '',
             () => false,
+            () => 0,
             (parts, { start, end }) => linkify((plainText(parts) ?? '').slice(start, end)),
             (parts, key) => (
               <div key={key} class={parts.some((p) => p.kind === 'text' && isTablatureLine(p.text)) ? 'line tablature' : 'line'}>

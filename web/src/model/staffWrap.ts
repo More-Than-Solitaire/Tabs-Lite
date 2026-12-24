@@ -64,11 +64,12 @@ function isAfterBar(strings: string[], column: number): boolean {
 
 /**
  * The columns each row of a staff shows when `columns` characters fit across: cut after the last bar line that fits,
- * or else where no fret is split. One row, the whole staff, if it fits.
+ * or else where no fret is split. One row, the whole staff, if it fits. `drawnWidth` is how far what's drawn over the staff
+ * reaches, which can be past the end of its strings.
  */
-export function staffRows(texts: string[], columns: number): Range[] {
+export function staffRows(texts: string[], columns: number, drawnWidth = 0): Range[] {
   const width = Math.max(1, Math.floor(columns));
-  const length = Math.max(0, ...texts.map((t) => t.trimEnd().length));
+  const length = Math.max(drawnWidth, ...texts.map((t) => t.trimEnd().length));
   const strings = texts.filter(isString);
   const lastCut = (from: number, to: number, allowed: (column: number) => boolean) => {
     for (let column = to; column > from; column--) if (allowed(column)) return column;

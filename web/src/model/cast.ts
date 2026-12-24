@@ -3,6 +3,7 @@
  * `CastProtocol.kt` and `CastMessages.kt` (keep them in step), and how the page scrolls along with the TV
  * (`TabRemoteState.kt`, `CastScrollFollower.kt`). Unknown fields and message types are ignored, as in the app.
  */
+import { strings } from './parse';
 
 /** The Cast application registered for Tabs Lite, whose Android TV app is the receiver (Cast Connect) */
 export const CAST_APPLICATION_ID = '57B97574';
@@ -81,6 +82,10 @@ export interface TvState {
   /** The TV's autoscroll slider, 0 to 1; null from a TV app that doesn't say */
   autoscrollSpeed: number | null;
   useFlats: boolean | null;
+  /** The tab's chords as the TV shows them; null until the tab has loaded, or from a TV app that doesn't say */
+  chords: string[] | null;
+  /** How far chords are simplified while `simplify`; null otherwise, or from a TV app that doesn't say */
+  simplifyLevel: number | null;
   /** Where the top of the TV's view is, as a content position; null from a TV app that doesn't say */
   position: number | null;
 }
@@ -133,6 +138,8 @@ function readState(m: Record<string, unknown>): TvState {
     fontSizeSp: num(m.fontSizeSp, 0),
     autoscrollSpeed: optionalNum(m.autoscrollSpeed),
     useFlats: typeof m.useFlats === 'boolean' ? m.useFlats : null,
+    chords: Array.isArray(m.chords) ? strings(m.chords) : null,
+    simplifyLevel: optionalNum(m.simplifyLevel),
     position: optionalNum(m.position),
   };
 }
@@ -225,6 +232,8 @@ export const EMPTY_TV_STATE: TvState = {
   fontSizeSp: 0,
   autoscrollSpeed: null,
   useFlats: null,
+  chords: null,
+  simplifyLevel: null,
   position: null,
 };
 

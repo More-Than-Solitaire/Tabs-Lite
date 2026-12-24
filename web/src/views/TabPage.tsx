@@ -97,11 +97,12 @@ export function TabPage({
   const [state, setState] = useState<State>({ kind: 'loading' });
   const { user } = useAccount();
   const uid = user?.uid ?? null;
-  const secret = invite && isSecret(invite) ? invite : null;
+  // kept from when the page opened: once it's used it leaves the URL, which mustn't load the tab again
+  const [secret] = useState(() => (invite && isSecret(invite) ? invite : null));
   // Signing in may make a missing tab readable, and signing out hides private ones: load it again then.
   const [reload, setReload] = useState(0);
   const retry = () => setReload((n) => n + 1);
-  useUidChange(uid, () => {
+  useUidChange(() => {
     if (state.kind !== 'loaded' || RESTRICTED_STATUSES.includes(state.tab.status)) setReload((n) => n + 1);
   });
 

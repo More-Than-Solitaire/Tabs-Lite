@@ -114,7 +114,9 @@ export function SearchBox({
     rememberSearch(query);
     close();
     input.current?.blur();
-    navigate(searchUrl(query, kinds));
+    const url = searchUrl(query, kinds);
+    // searching for the same thing again mustn't add a page for Back to go through
+    navigate(url, url === location.pathname + location.search);
   };
 
   const highlight = (index: number) => {
