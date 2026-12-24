@@ -3291,6 +3291,43 @@ fieldset.card legend {
   margin: 0.75rem 0;
 }
 
+.fix-reminder {
+  margin: 0.75rem 0;
+}
+
+.fix-reminder p {
+  margin: 0.15rem 0 0.35rem;
+}
+
+.edit-tab-dialog p {
+  margin: 0;
+}
+
+.edit-tab-dialog .button {
+  padding: 0.7rem 1rem;
+  text-align: center;
+  font-weight: 600;
+}
+
+/* The smaller choice: a link with what it's for under it, all of it tappable */
+.edit-tab-fix {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.edit-tab-fix strong {
+  color: var(--chord);
+}
+
+.edit-tab-fix:hover strong {
+  text-decoration: underline;
+}
+
 .tab-guide-offer {
   display: flex;
   flex-wrap: wrap;

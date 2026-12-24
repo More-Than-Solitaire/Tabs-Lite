@@ -130,7 +130,7 @@ fun NavController.navigateToEditOwnTab(songId: String, tabId: String, importUri:
 
 /** Go on with a fix as [version], replacing the fix's editor in the back stack; the new one opens with the draft of it */
 fun NavController.navigateToVersionOfFix(version: NewVersionOf) {
-    navigate(CreateTabContentRoute(version.songId, version.tabId, review = true)) {
+    navigate(CreateTabContentRoute(version.songId, version.tabId, review = version.openReview)) {
         popUpTo<CreateTabContentRoute> { inclusive = true }
     }
 }
@@ -461,10 +461,19 @@ fun CreateTabContentScreen(
             }
 
             // one card at a time, and none while writing, which needs the room
-            val roomForGuideCard = !state.hasPendingFix && !state.replacesEarlierFix && state.declinedReason == null &&
+            val roomForCard = !state.hasPendingFix && !state.replacesEarlierFix && state.declinedReason == null &&
                 !state.tabChangedSinceDraft && !state.isSavedDraft &&
                 !showPreview && !state.editor.fretPadOpen && !WindowInsets.isImeVisible
-            if (state.showTabGuideCard && roomForGuideCard) {
+            val fixLimit = state.fixLimit
+            if (fixLimit != null && roomForCard) {
+                FixReminderCard(
+                    limit = fixLimit,
+                    onMakeNewVersion = { actions.makeNewVersion(openReview = false) },
+                    // the rules, which the dialog before this showed, would leave no room to tap in the tab
+                    compact = currentWindowSize().isShortAndWide,
+                    modifier = Modifier.readableWidth(ListMaxWidth).padding(horizontal = 16.dp),
+                )
+            } else if (state.showTabGuideCard && roomForCard) {
                 TabGuideCard(
                     onOpenGuide = onOpenGuide,
                     onDismiss = actions::dismissTabGuideCard,
@@ -580,7 +589,7 @@ fun CreateTabContentScreen(
             },
             onDismiss = { showReview = false },
             onKeepPrivateChange = actions::keepPrivateUpdated,
-            onMakeNewVersion = actions::makeNewVersion,
+            onMakeNewVersion = { actions.makeNewVersion() },
         )
     }
 

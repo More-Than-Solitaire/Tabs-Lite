@@ -112,6 +112,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.editor.FixLimit
 import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabLink
@@ -1432,8 +1433,8 @@ fun TabScreen(
 
     if (showEditChoice && tab != null) {
         EditTabChoiceDialog(
-            publishes = state.isAdmin,
-            title = stringResource(if (importUri != null) R.string.title_import_as else R.string.title_edit_tab_choice),
+            isImport = importUri != null,
+            fixLimit = state.fixLimit ?: FixLimit.AnyMistake,
             // a tab that isn't on the server any more can't be fixed
             onSuggestFix = if (tab.status == Tab.STATUS_GONE) null else {
                 {

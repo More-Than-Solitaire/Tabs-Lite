@@ -123,6 +123,8 @@ public final class FakeTabViewModel: TabViewModeling {
         // the fake's user writes tabs as "you"
         state.isOwnTab = store.isSignedIn && tab.contributorUserName == "you"
         state.canEditOwn = state.isOwnTab && ["private", "pending", "rejected"].contains(tab.status)
+        // the limits are Kotlin's (`FixLimit.of`)
+        state.fixLimit = .anyMistake
         if let response = store.reviewResponses.first(where: { $0.tabId == tab.tabId }) {
             state.reviewCard = ReviewCardUiState(outcome: response.outcome, reason: response.reason)
         }

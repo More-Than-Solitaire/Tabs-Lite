@@ -24,7 +24,7 @@ final class CreateTabAdapter: CreateTabViewModeling {
     deinit { lifetime.clear() }
 
     func dismissTabGuideCard() { kotlin.dismissTabGuideCard() }
-    func makeNewVersion() { kotlin.makeNewVersion() }
+    func makeNewVersion(openReview: Bool) { kotlin.makeNewVersion(openReview: openReview) }
     func retryTabLoad() { kotlin.retryTabLoad() }
     func difficultyUpdated(difficulty: SharedStubs.TabDifficulty) { kotlin.difficultyUpdated(difficulty: difficulty.sameCase(in: Shared.TabDifficulty.self)) }
     func kindUpdated(kind: SharedStubs.NewTabKind) { kotlin.kindUpdated(kind: kind.sameCase(in: Shared.NewTabKind.self)) }
@@ -168,10 +168,11 @@ extension SharedStubs.CreateTabUiState {
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
         showTabGuideCard = state.showTabGuideCard
         isBigFix = state.isBigFix
+        fixLimit = state.fixLimit.map { $0.sameCase(in: SharedStubs.FixLimit.self) }
         isAdmin = state.isAdmin
         isOwnTabPrivate = state.isOwnTabPrivate
         wasPublished = state.wasPublished
-        newVersionOf = state.newVersionOf.map { SharedStubs.NewVersionOf(songId: $0.songId, tabId: $0.tabId) }
+        newVersionOf = state.newVersionOf.map { SharedStubs.NewVersionOf(songId: $0.songId, tabId: $0.tabId, openReview: $0.openReview) }
         submissionStatus = SharedStubs.LoadingState(state.submissionStatus)
         createdTabId = state.createdTabId
         problems = state.problems.map { $0.sameCase(in: SharedStubs.SubmitProblem.self) }

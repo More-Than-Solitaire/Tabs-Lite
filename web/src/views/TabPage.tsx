@@ -11,6 +11,7 @@ import { publishOwnTab, setOwnTabStatus } from '../data/create';
 import { OfflineError } from '../model/errors';
 import { canEditDirectly, isAuthor, isPrivate, isSecret } from '../model/sharing';
 import { APPROVED, PENDING, PRIVATE, REJECTED } from '../model/tab';
+import { fixLimitOf } from '../model/fixLimit';
 import { applyFix } from '../model/ownFix';
 import { useOwnFix } from '../data/ownFixes';
 import { useIsEscalated } from '../data/reviewResponses';
@@ -26,6 +27,7 @@ import {
   tabUrl,
   type PlaylistContext,
 } from './routes';
+import { EditTabDialog } from './components/EditTabDialog';
 import { JoinInvite } from './components/JoinInvite';
 import { LoadProblem } from './components/LoadProblem';
 import { NotFound } from './components/NotFound';
@@ -684,7 +686,7 @@ function TabHeader({
 
 /**
  * What the user can do with a tab: favorite, add to a playlist, share, and what its author (edit, submit for review) or
- * its other readers (suggest a fix, write a new version) can. Render `dialogs`.
+ * its other readers (write a new version, suggest a fix) can. Render `dialogs`.
  */
 function useTabActions({
   tab,
@@ -708,6 +710,7 @@ function useTabActions({
   const localOnly = useLocalOnlyGuard();
   const [addingToPlaylist, setAddingToPlaylist] = useState(false);
   const [sharingPrivately, setSharingPrivately] = useState(false);
+  const [choosingEdit, setChoosingEdit] = useState(false);
   const [shareMessage, setShareMessage] = useState('');
   const [statusBusy, setStatusBusy] = useState(false);
   const [statusError, setStatusError] = useState('');
@@ -719,6 +722,7 @@ function useTabActions({
   const publishes = isAdmin;
   /** An admin can open a private tab that isn't shared with them, but not share or leave it */
   const seenAsAdmin = privateTab && isAdmin && !!uid && !tab.readers.includes(uid);
+  const canContribute = !!tab.songId && !editable && !privateTab;
 
   /** Runs a change of the author's tab, showing the tab as it is after it. */
   const change = async (run: () => Promise<Tab>, publishing: boolean) => {
@@ -789,6 +793,14 @@ function useTabActions({
         <AddToPlaylistDialog tabId={tab.id} transpose={transpose} isPrivate={privateTab} onClose={() => setAddingToPlaylist(false)} />
       )}
       {sharingPrivately && <TabShareDialog tab={tab} onClose={() => setSharingPrivately(false)} onChange={onTabChange} />}
+      {choosingEdit && canContribute && (
+        <EditTabDialog
+          versionUrl={createTabUrl(tab.songId, tab.id)}
+          fixUrl={suggestFixUrl(tab.songId, tab.id)}
+          limit={fixLimitOf(tab, uid, publishes)}
+          onClose={() => setChoosingEdit(false)}
+        />
+      )}
       {localOnly.dialog}
     </>
   );
@@ -804,11 +816,9 @@ function useTabActions({
     changeStatus: () => void changeStatus(tab.status === PRIVATE ? PENDING : PRIVATE),
     /** Publishes the tab without review, or null for anyone but an admin with a tab of their own to publish */
     publish: publishes && editable && (tab.status === PRIVATE || tab.status === PENDING) ? publish : null,
-    /** Whether an admin's fixes and versions are published without review */
-    publishes,
     statusBusy,
-    /** Where other readers fix the tab or write their own version, or null where they can't */
-    contribute: tab.songId && !editable && !privateTab ? { fix: suggestFixUrl(tab.songId, tab.id), version: createTabUrl(tab.songId, tab.id) } : null,
+    /** Asks other readers whether to write their own version or fix the tab, or null where they can't */
+    contribute: canContribute ? () => setChoosingEdit(true) : null,
     sendFeedback: () => openFeedback({ tabId: tab.id, tags: feedbackTags }),
     message: shareMessage,
     error: statusError,
@@ -868,22 +878,9 @@ function TabActions({ tab, actions }: { tab: Tab; actions: TabActionsState }) {
         </>
       )}
       {actions.contribute && (
-        <>
-          <a
-            class="button"
-            href={actions.contribute.fix}
-            title={`Typos, chord placement, or moving notes into the description. Replaces this tab ${actions.publishes ? 'for everyone right away' : 'once moderators approve it'}.`}
-          >
-            Suggest a fix
-          </a>
-          <a
-            class="button"
-            href={actions.contribute.version}
-            title="Different wording, chords or verse arrangement. Appears next to this one as its own version."
-          >
-            New version
-          </a>
-        </>
+        <button type="button" aria-haspopup="dialog" onClick={actions.contribute}>
+          Edit tab
+        </button>
       )}
       <button type="button" onClick={actions.sendFeedback}>
         Send feedback

@@ -30,8 +30,10 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         self.clock = clock
         form.mode = editTabId != nil ? (editOwn ? .editOwn : .suggestFix) : tabId != nil ? .newVersion : .newTab
         form.canChangeSong = form.mode == .newTab
-        form.showTabGuideCard = form.mode != .editOwn
         form.canChangeType = form.mode == .newTab || form.mode == .newVersion
+        form.showTabGuideCard = form.canChangeType
+        // the limits are Kotlin's (`FixLimit.of`), so the fakes' tabs all have the usual one
+        if form.mode == .suggestFix { form.fixLimit = .anyMistake }
         if let songId {
             let song = store.tabs.values.first { $0.songId == songId }
             let created = store.newSongs[songId]
@@ -88,9 +90,9 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
 
     public func dismissTabGuideCard() { form.showTabGuideCard = false }
     /// The fakes keep no drafts, so the new version opens with the tab as it is
-    public func makeNewVersion() {
+    public func makeNewVersion(openReview: Bool) {
         guard form.mode == .suggestFix, let songId, let editTabId else { return }
-        form.newVersionOf = NewVersionOf(songId: songId, tabId: editTabId)
+        form.newVersionOf = NewVersionOf(songId: songId, tabId: editTabId, openReview: openReview)
     }
     public func retryTabLoad() {}
     public func difficultyUpdated(difficulty: TabDifficulty) { form.difficulty = difficulty }

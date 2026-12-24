@@ -119,6 +119,7 @@ shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
 shoot 24-new-tab -fakes -route "tabslite://create?q=amazing"
 shoot 25-song-picker -fakes -route "tabslite://create?q=amazing" -openSheet songPicker
 shoot 25b-tab-guide -fakes -route "tabslite://create?q=amazing" -openSheet tabGuide
+shoot 25c-edit-tab -fakes -route tabslite://tab/sample-amazing-grace -openSheet editTab
 shoot 29-search-tab -fakes -tab search
 shoot 30-account-signed-out -fakes -signedOut -route tabslite://account
 shoot 31-song-versions-offline -fakes -route tabslite://song/offline

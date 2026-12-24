@@ -43,7 +43,7 @@ struct CreateTabContentScreen: View {
 
     private var state: CreateTabUiState { viewModel.state }
 
-    /// Whether something about this tab or draft shows above the editor, which the guide's card leaves the room to
+    /// Whether something about this tab or draft shows above the editor, which the guide's and the fix's cards leave the room to
     private var hasNotice: Bool { state.hasPendingFix || state.replacesEarlierFix || state.isSavedDraft || state.declinedReason != nil }
 
     var body: some View {
@@ -80,6 +80,11 @@ struct CreateTabContentScreen: View {
                     .padding(.vertical, 6)
             }
             // hidden with the details while writing, which needs the room, and while another notice shows
+            if let limit = state.fixLimit, detailsExpanded && !showingPreview && !hasNotice {
+                FixReminderCard(limit: limit) { viewModel.makeNewVersion(openReview: false) }
+                    .padding(.horizontal)
+                    .padding(.vertical, 6)
+            }
             if state.showTabGuideCard && detailsExpanded && !showingPreview && !hasNotice {
                 TabGuideCard(onOpenGuide: { showingGuide = true }, onDismiss: { withAnimation { viewModel.dismissTabGuideCard() } })
                     .padding(.horizontal)
@@ -185,7 +190,7 @@ struct CreateTabContentScreen: View {
         .onChange(of: state.newVersionOf) { _, version in
             guard let version else { return }
             reviewing = false
-            router.replaceTop(with: .createTabContent(songId: version.songId, tabId: version.tabId, editTabId: nil, importUri: nil, review: true))
+            router.replaceTop(with: .createTabContent(songId: version.songId, tabId: version.tabId, editTabId: nil, importUri: nil, review: version.openReview))
         }
         .sheet(isPresented: $showingGuide) { TabGuideView() }
         .sheet(isPresented: Binding(get: { state.askForTuning }, set: { if !$0 { viewModel.tuningSheetClosed() } })) {
@@ -512,7 +517,7 @@ private struct ReviewSheet: View {
                                 Text(L.s("title_big_fix")).font(.headline)
                                 Text(L.s(state.publishes ? "message_big_fix_publish" : "message_big_fix")).font(.subheadline).foregroundStyle(.secondary)
                             }
-                            Button(L.s("action_make_new_version")) { viewModel.makeNewVersion() }.disabled(submitting)
+                            Button(L.s("action_make_new_version")) { viewModel.makeNewVersion(openReview: true) }.disabled(submitting)
                         }
                     }
                     Section {

@@ -28,6 +28,7 @@ import com.gbros.tabslite.data.tab.TabFile
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.ClipState
 import com.gbros.tabslite.data.tab.editor.DocLine
+import com.gbros.tabslite.data.tab.editor.FixLimit
 import com.gbros.tabslite.data.tab.editor.FixSize
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
@@ -125,8 +126,8 @@ enum class NewTabKind(val type: TabType) {
     }
 }
 
-/** Where a fix went on as a new version: the song with [songId], starting from the tab with [tabId] */
-data class NewVersionOf(val songId: String, val tabId: String)
+/** Where a fix went on as a new version: the song with [songId], starting from the tab with [tabId], on its review sheet if [openReview] */
+data class NewVersionOf(val songId: String, val tabId: String, val openReview: Boolean = true)
 
 /** Something that stops the tab from being submitted, which the review sheet lists */
 enum class SubmitProblem {
@@ -201,7 +202,7 @@ data class CreateTabUiState(
     val preview: List<TabContentBlock> = emptyList(),
     /** The font setting the preview is shown in */
     val fontStyle: FontStyle = FontStyle.Modern,
-    /** Whether to offer the guide to writing tabs: until the user closes the card, and never for a change to their own tab */
+    /** Whether to offer the guide to writing tabs: until the user closes the card, and only for a new tab or version (a fix shows [fixLimit] there) */
     val showTabGuideCard: Boolean = false,
 
     /**
@@ -267,6 +268,8 @@ data class CreateTabUiState(
 
     /** The fix changes so much of the tab that moderators may decline it, so the review offers [CreateTabActions.makeNewVersion] */
     val isBigFix: Boolean = false,
+    /** What moderators approve in a fix to this tab, or null until the tab has loaded, and when this isn't a fix */
+    val fixLimit: FixLimit? = null,
     /** Whether what the signed in account submits is published without review, as an admin's */
     val isAdmin: Boolean = false,
     /** Whether the user's own tab being changed is private (or hasn't loaded yet), so saving it publishes nothing */
@@ -336,8 +339,11 @@ interface CreateTabActions : IDocumentEditorActions {
     /** Creates the tab, or sends the changes to an existing one; [CreateTabUiState.submissionStatus] shows how it went */
     fun submitTab()
 
-    /** Turns a fix into a public new version with the same changes, by way of a draft; see [CreateTabUiState.newVersionOf] */
-    fun makeNewVersion()
+    /**
+     * Turns a fix into a public new version with the same changes, by way of a draft; see [CreateTabUiState.newVersionOf].
+     * Without [openReview] it goes on in the editor, as an ordinary new version if nothing was changed yet.
+     */
+    fun makeNewVersion(openReview: Boolean = true)
 
     /** Kept on this device, for the next time the screen is opened for the same thing */
     fun saveDraft()
@@ -562,6 +568,8 @@ class CreateTabViewModel(
 
         /** The tab as it is now, if it's not as it was in [original] when the draft was written; otherwise null */
         val changedTab: Tab? = null,
+        /** The tab being changed as it was last loaded, for how much people rely on it */
+        val baseTab: Tab? = null,
     ) {
         /** As [CreateTabUiState.isSavedDraft] */
         val isSavedDraft: Boolean get() = savedDraftEditor != null
@@ -728,7 +736,7 @@ class CreateTabViewModel(
             askForTuning = form.tuningRequest != null,
             preview = preview,
             fontStyle = fontStyle,
-            showTabGuideCard = !tabGuideCardDismissed && mode != CreateTabMode.EditOwn,
+            showTabGuideCard = !tabGuideCardDismissed && canChangeType,
             submissionStatus = form.submissionStatus,
             createdTabId = form.createdTabId,
             problems = problemsOf(form, markup, details),
@@ -751,6 +759,7 @@ class CreateTabViewModel(
             draftSaved = form.draftSaved,
             songLoadFailed = form.songLoadFailed,
             isBigFix = isBigFix,
+            fixLimit = form.baseTab?.takeIf { mode == CreateTabMode.SuggestFix }?.let { FixLimit.of(it, uid, accountPart.isAdmin) },
             isAdmin = accountPart.isAdmin,
             isOwnTabPrivate = form.isOwnTabPrivate,
             wasPublished = form.wasPublished,
@@ -1640,7 +1649,7 @@ class CreateTabViewModel(
                 capo = it.capo,
             )
         }
-        form.update { it.copy(original = asTheTabIs.toOriginal(), hasPendingFix = pendingFix != null, declinedReason = declinedReason, isOwnTabPrivate = tab.isPrivate) }
+        form.update { it.copy(original = asTheTabIs.toOriginal(), hasPendingFix = pendingFix != null, declinedReason = declinedReason, isOwnTabPrivate = tab.isPrivate, baseTab = tab) }
         fillIn(asTheFixIs ?: asTheTabIs)
     }
 
@@ -1758,7 +1767,7 @@ class CreateTabViewModel(
             return
         }
         // it may have been made private or submitted since
-        form.update { it.copy(isOwnTabPrivate = tab.isPrivate) }
+        form.update { it.copy(isOwnTabPrivate = tab.isPrivate, baseTab = tab) }
         if (snapshotOf(tab).toOriginal() != original) form.update { it.copy(changedTab = tab) }
     }
 
@@ -1880,13 +1889,18 @@ class CreateTabViewModel(
         }
     }
 
-    override fun makeNewVersion() {
+    override fun makeNewVersion(openReview: Boolean) {
         val current = form.value
         val original = current.original
         val songId = current.songId
         if (mode != CreateTabMode.SuggestFix || editTabId == null || original == null || songId == null) return
         // sent already, or being sent, as a fix
         if (current.submissionStatus is LoadingState.Loading || current.submissionStatus is LoadingState.Success) return
+        if (!openReview && snapshotOf(current, markup.value, details.value).toOriginal() == original) {
+            // a draft of an unchanged tab would open as if the user had written something
+            form.update { it.copy(newVersionOf = NewVersionOf(songId, editTabId, openReview = false)) }
+            return
+        }
 
         val kind = NewTabKind.of(current.type)
         fun Snapshot.asVersion() = copy(summary = "", type = kind.type, kind = kind, tuning = tuning?.takeIf { it in TabTuning.forType(kind.type) })
@@ -1922,7 +1936,7 @@ class CreateTabViewModel(
                     deleteSavedDraft()
                     // the version takes the declined fix's place, which would otherwise stay on the tab to send again
                     if (form.value.declinedReason != null) reviews.discardFix(editTabId)
-                    form.update { it.copy(newVersionOf = NewVersionOf(songId, editTabId)) }
+                    form.update { it.copy(newVersionOf = NewVersionOf(songId, editTabId, openReview)) }
                 }
             } catch (ex: CancellationException) {
                 throw ex

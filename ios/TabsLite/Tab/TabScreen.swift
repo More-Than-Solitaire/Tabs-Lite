@@ -26,6 +26,8 @@ struct TabScreen: View {
     @State private var showingSimplify = false
     @State private var showingAddToPlaylist = false
     @State private var showingNote = false
+    /// The choice between a new version and a fix
+    @State private var showingEditChoice = false
     @State private var showingFeedback = false
     @State private var exporting = false
     /// What the exporter is saving the tab as. Kept apart from `exporting`, which SwiftUI clears before it reports the file.
@@ -97,6 +99,7 @@ struct TabScreen: View {
             syncWithTv()
             if let chord = LaunchArguments.current.openChord { viewModel.onChordClick(chord: chord) }
             if LaunchArguments.current.sheet == .simplify { showingSimplify = true }
+            if LaunchArguments.current.sheet == .editTab { showingEditChoice = true }
             if LaunchArguments.current.sheet == .remote { remoteExpanded = true }
             if LaunchArguments.current.sheet == .shareTab && state.sharesPrivateTab { showingShare = true }
         }
@@ -168,6 +171,22 @@ struct TabScreen: View {
         }
         .sheet(isPresented: $showingNote) {
             NoteSheet(initial: state.myNote ?? "") { viewModel.onSaveNote(text: $0) }
+        }
+        .sheet(isPresented: $showingEditChoice) {
+            if let tab = state.tab {
+                NewVersionOrFixSheet(
+                    limit: state.fixLimit ?? .anyMistake,
+                    onNewVersion: {
+                        showingEditChoice = false
+                        router.push(.createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil))
+                    },
+                    // a tab that isn't on the server any more can't be fixed
+                    onFix: tab.status == "gone" ? nil : {
+                        showingEditChoice = false
+                        router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil))
+                    }
+                )
+            }
         }
         .sheet(isPresented: $showingFeedback) {
             FeedbackSheet(title: L.s(state.castRemote != nil ? "feedback_title_cast" : "feedback_title_tab")) { viewModel.sendFeedback(message: $0, email: $1) }
@@ -478,28 +497,24 @@ struct TabScreen: View {
             } label: {
                 Label(L.s("label_export"), systemImage: "square.and.arrow.up.on.square")
             }
-            Menu {
-                if state.canEditOwn {
+            if state.canEditOwn {
+                Menu {
                     // the user's own private, pending or declined tab is changed in place (`navigateToEditOwnTab`)
                     Button {
                         router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil, editOwn: true))
                     } label: {
                         Label(L.s("action_edit_own_tab"), systemImage: "square.and.pencil")
                     }
-                } else {
                     Button {
-                        router.push(.createTabContent(songId: tab.songId, tabId: nil, editTabId: tab.tabId, importUri: nil))
+                        router.push(.createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil))
                     } label: {
-                        Label(L.s("action_suggest_fix"), systemImage: "pencil")
+                        Label(L.s("action_add_new_version"), systemImage: "plus.square.on.square")
                     }
-                }
-                Button {
-                    router.push(.createTabContent(songId: tab.songId, tabId: tab.tabId, editTabId: nil, importUri: nil))
                 } label: {
-                    Label(L.s("action_add_new_version"), systemImage: "plus.square.on.square")
+                    Label(L.s("action_edit_tab"), systemImage: "square.and.pencil")
                 }
-            } label: {
-                Label(L.s("action_edit_tab"), systemImage: "square.and.pencil")
+            } else {
+                Button { showingEditChoice = true } label: { Label(L.s("action_edit_tab"), systemImage: "square.and.pencil") }
             }
             Divider()
             ChordSettingsMenu(chords: state.chords, landscape: landscape, viewModel: viewModel, from: .menu) { router.push(.account) }

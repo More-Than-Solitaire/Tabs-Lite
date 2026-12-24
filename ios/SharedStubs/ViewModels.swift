@@ -268,8 +268,9 @@ public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     var state: CreateTabUiState { get }
     /// Close the card that offers the guide to writing tabs, for good
     func dismissTabGuideCard()
-    /// Turn a fix into a public new version with the same changes; `newVersionOf` then says where
-    func makeNewVersion()
+    /// Turn a fix into a public new version with the same changes; `newVersionOf` then says where. Without `openReview`
+    /// it goes on in the editor, as an ordinary new version if nothing was changed yet.
+    func makeNewVersion(openReview: Bool)
     /// Try again to load the tab being changed, after `TabLoad.failed`
     func retryTabLoad()
     func difficultyUpdated(difficulty: TabDifficulty)
