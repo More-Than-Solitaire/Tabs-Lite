@@ -588,6 +588,10 @@ public struct DocumentEditorState: Hashable, Sendable {
     public var fretPadOpen = false
     public var staffAsText = false
     public var revision = 0
+    /// Whether there's an edit to undo
+    public var canUndo = false
+    /// Whether there's an undone edit to redo
+    public var canRedo = false
     public init() {}
 }
 

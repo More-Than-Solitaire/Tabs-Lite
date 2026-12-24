@@ -40,11 +40,11 @@ export function customTunings(settings: TunerSettings): Tuning[] {
   return settings.customTunings.map(fromStored).filter((t): t is Tuning => t !== null);
 }
 
-/** Add or replace a custom tuning; a blank id gets a new one. Returns the saved tuning. */
-export function withCustomTuning(settings: TunerSettings, tuning: Tuning): [TunerSettings, Tuning] {
+/** Add or replace a custom tuning; a blank id gets a new one. It becomes the selected one. */
+export function withCustomTuning(settings: TunerSettings, tuning: Tuning): TunerSettings {
   const saved = { ...tuning, id: tuning.id || `custom_${crypto.randomUUID()}`, isCustom: true, isPlus: true };
   const others = settings.customTunings.filter((t) => t.id !== saved.id);
-  return [{ ...settings, customTunings: [...others, toStored(saved)], tuningId: saved.id }, saved];
+  return { ...settings, customTunings: [...others, toStored(saved)], tuningId: saved.id };
 }
 
 /** Remove a custom tuning. If it was the selected one, its instrument's first preset is selected instead. */

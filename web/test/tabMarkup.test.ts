@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import evenIfFullTab from '../../app/src/main/assets/EvenIfFullTab.json?raw';
-import { chordLine, emptyDocument, isSectionHeader, rawLine, type TabDocument } from '../src/model/tabDocument';
+import { chordLine, emptyDocument, rawLine, type TabDocument } from '../src/model/tabDocument';
 import { isTablatureLine, parseMarkup, serializeMarkup } from '../src/model/tabMarkup';
 import { parseTabContent, type ContentBlock } from '../src/model/tabContent';
 
@@ -231,11 +231,5 @@ describe('tabMarkup', () => {
   it('serializes an empty document to an empty string', () => {
     expect(serializeMarkup(emptyDocument())).toBe('');
     expect(parseMarkup('   ')).toEqual(emptyDocument());
-  });
-
-  it('detects section headers', () => {
-    expect(isSectionHeader(chordLine('[Chorus]'))).toBe(true);
-    expect(isSectionHeader(chordLine('Chorus'))).toBe(false);
-    expect(isSectionHeader(chordLine('[Chorus]', [{ offset: 0, name: 'C' }]))).toBe(false);
   });
 });

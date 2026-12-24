@@ -650,6 +650,7 @@ class CreateDraftTest {
             val loaded = screen.state.shown()
             assertEquals(TabLoad.Done, loaded.tabLoad)
             assertEquals("Today is gona be the day", loaded.content)
+            assertFalse(loaded.editor.canUndo)
             screen.typeContent("Today is gonna be the day")
             assertEquals("Today is gonna be the day", screen.state.shown().content)
             close(screen)
@@ -712,6 +713,11 @@ class CreateDraftTest {
         assertEquals(listOf("G", "C"), editor.content.usedChords)
         // past both, each with its room
         assertEquals(DocSelection(DocPosition(7, 6)), editor.selection)
+
+        // undoing the first chord takes its line along
+        screen.undo()
+        screen.undo()
+        assertEquals(7, screen.state.shown().editor.content.lines.size)
     }
 
     @Test

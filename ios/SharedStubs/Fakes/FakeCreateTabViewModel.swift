@@ -207,6 +207,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     public func onUserMessageAction(action: UserMessage.Action) {
         guard action == .undoDelete, let deleted = deletedStaff else { return }
         deletedStaff = nil
+        let before = snapshot
         let (restored, at) = editor.restoreLines(index: deleted.index, removed: deleted.lines, afterRemoval: deleted.remaining)
         func moved(_ position: DocPosition) -> DocPosition {
             position.line >= at ? DocPosition(line: position.line + deleted.lines.count, column: position.column) : position
@@ -216,7 +217,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
             $0.content = restored
             $0.selection = selection
         }
-        writeEditorContent()
+        onEdited(before: before)
     }
 
     /// The staff deleted last: its lines, where they were, and the content without them
@@ -272,6 +273,8 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         let textsBefore = editor.sections.map { editor.textOf($0) }
         let textChanged = text != textsBefore[sectionIndex]
         let stavesBefore = editor.sections.filter { $0.kind == .staff }.count
+        let before = snapshot
+        let isComposing = composition != nil || editorComposition != nil
         // what the field reported is what it already shows, so it needs no new revision unless the edit changes more
         takingInTyping = true
         defer { takingInTyping = false }
@@ -285,7 +288,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         fretPadOpen = false
         if section.kind == .text { staffAsText = false }
         if textChanged {
-            writeEditorContent()
+            onEdited(before: before) { [snapshot] in $0.typed(before: before, after: snapshot, isComposing: isComposing) }
             // typing a line of tablature moves it into a staff of its own; the cursor goes with it, to keep typing
             if editor.sectionIndexOf(start) != sectionIndex {
                 editorComposition = nil
@@ -341,6 +344,8 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         let section = editor.sections[index]
         let lines = staffLines(section)
         let cursor = StaffCursor(line: position.line - section.start, column: position.column)
+        let before = snapshot
+        var joinsLastEdit = false
         let edit: StaffEdit
         switch key {
         case .digit(let digit):
@@ -348,6 +353,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
             // a second digit tapped quickly on the same cell makes a two-digit fret
             if let previous = lastDigit, previous.cursor == cursor, now - previous.time < Self.twoDigitWindow, (1...2).contains(previous.digit) {
                 lastDigit = nil
+                joinsLastEdit = true
                 edit = TabStaff.writeFret(lines, cursor, previous.digit * 10 + digit)
             } else {
                 lastDigit = LastDigit(cursor: cursor, digit: digit, time: now)
@@ -366,7 +372,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         if case .digit = key {} else { lastDigit = nil }
         if edit.lines != lines {
             editor = editor.replaceLines(start: section.start, texts: edit.lines)
-            writeEditorContent()
+            onEdited(before: before) { if joinsLastEdit { $0.joined() } else { $0.edited(before: before) } }
         }
         editorSelection = DocSelection(start: DocPosition(line: section.start + edit.cursor.line, column: edit.cursor.column))
     }
@@ -389,6 +395,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
 
     public func deleteStaff(sectionIndex: Int) {
         guard let section = editor.sections[safe: sectionIndex], section.kind == .staff else { return }
+        let before = snapshot
         fretPadOpen = false
         staffAsText = false
         let removed = Array(editor.lines[section.start..<section.end])
@@ -397,9 +404,60 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         form.userMessage = UserMessage(.messageTablatureDeleted, action: .undoDelete)
         editorSelection = nil
         editorComposition = nil
-        writeEditorContent()
+        onEdited(before: before)
     }
 
+    // MARK: Undo and redo
+
+    @ObservationIgnored private var history = EditorHistory()
+
+    /// The editor as it is now, for `history`
+    private var snapshot: EditorSnapshot {
+        EditorSnapshot(content: editor, selection: editorSelection, markup: form.content, staffAsText: staffAsText)
+    }
+
+    /// Write the editor's content to the markup, and `record` how to undo it, unless it's still as it was `before`
+    private func onEdited(before: EditorSnapshot, record: ((inout EditorHistory) -> Void)? = nil) {
+        guard editor != before.content else { return }
+        writeEditorContent()
+        if let record { record(&history) } else { history.edited(before: before) }
+        showHistory()
+    }
+
+    private func showHistory() {
+        form.editor.canUndo = history.canUndo
+        form.editor.canRedo = history.canRedo
+    }
+
+    public func undo() {
+        if let step = history.undo(current: snapshot) { goTo(step) }
+    }
+
+    public func redo() {
+        if let step = history.redo(current: snapshot) { goTo(step) }
+    }
+
+    /// Show the editor as it was at a step of the history
+    private func goTo(_ step: EditorSnapshot) {
+        let sectionBefore = editorSelection.flatMap { editor.sectionIndexOf($0.start) }
+        let section = step.selection.flatMap { step.content.sectionIndexOf($0.start) }
+        let isInStaff = section.map { step.content.sections[$0].kind == .staff } ?? false
+        lastDigit = nil
+        // the message's button would put the staff back a second time
+        deletedStaff = nil
+        if form.userMessage?.action == .undoDelete { form.userMessage = nil }
+        updateEditor {
+            $0.content = step.content
+            $0.selection = step.selection
+            $0.composition = nil
+            $0.staffAsText = step.staffAsText && isInStaff && !$0.fretPadOpen
+            // closing the fret pad leaves the keyboard closed, which would open under a finger still tapping Undo
+            if section != sectionBefore && !$0.fretPadOpen { $0.focusRequest += 1 }
+            $0.fretPadOpen = $0.fretPadOpen && isInStaff
+        }
+        form.content = step.markup
+        showHistory()
+    }
 
     public func addChordAtCursor(name: String) {
         guard !sanitizeChordName(name).isEmpty else { return }
@@ -418,8 +476,10 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     public func removeChord(line: Int, chordIndex: Int) { editEditor { $0.removeChord(line: line, chordIndex: chordIndex) } }
 
     public func insertSectionHeader(name: String) {
+        let before = snapshot
         let (content, cursor) = editor.insertSectionHeader(line: cursorOrEnd().line, name: name)
         moveCursorAfterEdit(content, cursor)
+        onEdited(before: before)
     }
 
     public func insertTablature() {
@@ -432,8 +492,10 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
             lines = tuning.strings
         }
         let staff = TabStaff.emptyStaff(TabStaff.stringNames(lines))
+        let before = snapshot
         let (content, cursor) = editor.insertStaff(line: cursorOrEnd().line, staff: staff)
         moveCursorAfterEdit(content, DocPosition(line: cursor.line, column: TabStaff.firstColumn(staff[0])))
+        onEdited(before: before)
         staffAsText = false
         fretPadOpen = true
         lastDigit = nil
@@ -455,16 +517,18 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         editorSelection = DocSelection(start: cursor)
         editorComposition = nil
         editorFocusRequest += 1
-        writeEditorContent()
     }
 
     private func editEditor(_ edit: (EditorContent) -> EditorContent) {
+        let before = snapshot
         editor = edit(editor)
-        writeEditorContent()
+        onEdited(before: before)
     }
 
     /// Show `markup` in the editor
     private func startEditing(_ markup: String) {
+        history = EditorHistory()
+        showHistory()
         editor = EditorContent.fromMarkup(markup)
         editorSelection = nil
         editorComposition = nil

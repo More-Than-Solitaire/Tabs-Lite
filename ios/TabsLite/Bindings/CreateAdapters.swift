@@ -67,6 +67,8 @@ final class CreateTabAdapter: CreateTabViewModeling {
     func closeFretPad() { kotlin.closeFretPad() }
     func editStaffAsText(sectionIndex: Int) { kotlin.editStaffAsText(sectionIndex: Int32(sectionIndex)) }
     func deleteStaff(sectionIndex: Int) { kotlin.deleteStaff(sectionIndex: Int32(sectionIndex)) }
+    func undo() { kotlin.undo() }
+    func redo() { kotlin.redo() }
 }
 
 // MARK: - Conversions
@@ -135,6 +137,8 @@ extension SharedStubs.DocumentEditorState {
         fretPadOpen = state.fretPadOpen
         staffAsText = state.staffAsText
         revision = Int(state.revision)
+        canUndo = state.canUndo
+        canRedo = state.canRedo
     }
 }
 

@@ -11,18 +11,6 @@ export type OpenTab = Extract<CastCommand, { type: 'OpenTab' }>;
 /** Sends text to the phone; the connection itself is the caller's, which reports its events to the receiver */
 export type SendToPhone = (text: string) => void;
 
-/** The timers the receiver waits with, so tests can control time */
-export interface Timers {
-  setTimeout(run: () => void, ms: number): unknown;
-  clearTimeout(handle: unknown): void;
-}
-
-/** The browser's own timers */
-const BROWSER_TIMERS: Timers = {
-  setTimeout: (run, ms) => globalThis.setTimeout(run, ms),
-  clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
-};
-
 /** Takes the phone's commands and tells it what the TV shows; the caller passes in the connection's events and text */
 export class CastReceiver {
   /** Called with each command, in order; unknown ones (from a newer app) are left out */
@@ -40,7 +28,7 @@ export class CastReceiver {
   /** The state last sent to the phone, or null before any */
   private lastSent: TvState | null = null;
   /** The wait before sending a scroll-only change, or null when none is pending */
-  private throttle: unknown = null;
+  private throttle: ReturnType<typeof setTimeout> | null = null;
   /** The only screen that may say what the TV shows */
   private shownBy: ReceiverScreen | null = null;
   /** Backs `sessionId` */
@@ -55,7 +43,6 @@ export class CastReceiver {
     private readonly send: SendToPhone,
     private readonly onSession: (session: string | null) => void = () => {},
     private readonly stateIntervalMs = 100,
-    private readonly timers: Timers = BROWSER_TIMERS,
   ) {}
 
   /** Calls `listener` with each command from now on; returns a function that stops it */
@@ -152,7 +139,7 @@ export class CastReceiver {
 
   /** Stops the wait for a scroll-only change, for when the receiver is no longer used */
   dispose(): void {
-    if (this.throttle !== null) this.timers.clearTimeout(this.throttle);
+    if (this.throttle !== null) clearTimeout(this.throttle);
     this.throttle = null;
   }
 
@@ -165,7 +152,7 @@ export class CastReceiver {
     if (previous !== null && sameState(state, previous)) return;
     if (previous !== null && sameState(withoutScroll(state), withoutScroll(previous))) {
       // only scrolling changed: don't flood the phone while the tab moves
-      this.throttle = this.timers.setTimeout(() => {
+      this.throttle = setTimeout(() => {
         this.throttle = null;
         this.flush();
       }, this.stateIntervalMs);

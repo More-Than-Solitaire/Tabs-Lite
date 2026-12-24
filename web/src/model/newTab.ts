@@ -31,7 +31,7 @@ export const SONG_GENRES: { value: string; label: string }[] = [
 
 /**
  * The guitar tunings of `TabTuning`: stored value (its `toString()`) and the name the app shows. They're
- * the guitar tunings with chord shapes, the only ones the rules accept (`ALLOWED_TUNINGS`).
+ * the guitar tunings with chord shapes, the only ones the rules accept (`guitarTunings()`).
  */
 export const TUNINGS: { value: string; label: string }[] = [
   { value: 'E A D G B E', label: 'Standard' },
@@ -76,25 +76,6 @@ const TUNING_ALIASES: Record<string, string> = { 'D# G# C# F# A# D#': 'Eb Ab Db 
 
 export const STANDARD_TUNING = TUNINGS[0].value;
 
-/** Guitar tunings the Firestore rules accept (`guitarTunings()`, a superset of `TUNINGS`). */
-export const ALLOWED_TUNINGS = [
-  'B E A D F# B',
-  'B F# B E G# C#',
-  'Bb F Bb Eb G C',
-  'C F Bb Eb G C',
-  'C G C F A D',
-  'C G C G C E',
-  'C# F# B E G# C#',
-  'D A D F# A D',
-  'D A D G A D',
-  'D A D G B D',
-  'D A D G B E',
-  'D G D G B D',
-  'E A D G B E',
-  'E B E G# B E',
-  'Eb Ab Db Gb Bb Eb',
-];
-
 /** Whether a tab of `type` has a tuning: drum tabs don't */
 export const hasTunings = (type: string): boolean => type !== 'Drum Tabs';
 
@@ -109,8 +90,7 @@ export function tuningsForType(type: string): { value: string; label: string }[]
 export function tuningFits(type: string, tuning: string): boolean {
   if (type === 'Bass Tabs') return BASS_TUNINGS.some((t) => t.value === tuning);
   if (type === 'Drum Tabs') return tuning === NO_TUNING;
-  if (type === 'Ukulele Chords') return ALLOWED_TUNINGS.includes(tuning) || UKULELE_TUNINGS.some((t) => t.value === tuning);
-  return ALLOWED_TUNINGS.includes(tuning);
+  return TUNINGS.some((t) => t.value === tuning) || (type === 'Ukulele Chords' && UKULELE_TUNINGS.some((t) => t.value === tuning));
 }
 
 /** How a tuning is shown: its name, if it has one */
@@ -126,7 +106,7 @@ export function tuningFromString(tuning: string, type: string = 'Chords'): strin
   const normalized = TUNING_ALIASES[tuning.trim()] ?? tuning.trim();
   const byName = tuningsForType(type).find((t) => t.label.replace(/ /g, '') === normalized);
   if (byName) return byName.value;
-  return [...ALLOWED_TUNINGS, ...BASS_TUNINGS.map((t) => t.value), ...UKULELE_TUNINGS.map((t) => t.value)].includes(normalized) ? normalized : null;
+  return [...TUNINGS, ...BASS_TUNINGS, ...UKULELE_TUNINGS].some((t) => t.value === normalized) ? normalized : null;
 }
 
 /** `TabDifficulty` without `NotSet`. */
