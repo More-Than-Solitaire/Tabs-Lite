@@ -72,19 +72,22 @@ class TabRepository(
     private val recordingStore: ChordFollowRecordingStore = ChordFollowRecordingStore.None,
     /** Picks which sessions are recorded */
     private val random: Random = Random,
+    /** Whether the user can open everyone's private and taken-down tabs now ([AccountRepository.awaitIsAdmin]) */
+    private val isAdmin: suspend () -> Boolean = { false },
 ) {
 
     /** Whether the tab with [tabId] is stored with its content */
     suspend fun isDownloaded(tabId: String): Boolean = dataAccess.existsWithContent(tabId)
 
     /**
-     * A stored private tab, or one [viewerUid] wrote that isn't approved, is downloaded again each time, since it may
-     * have changed: throws [AccessLostException] if its author stopped sharing it. The author always keeps their copy.
+     * A stored private tab, someone else's taken-down one (which only admins can read), or one [viewerUid] wrote that
+     * isn't approved, is downloaded again each time, since it may have changed: throws [AccessLostException] if the user
+     * can't read it any more. The author always keeps their copy.
      */
     suspend fun load(tabId: String, forceDownload: Boolean = false, viewerUid: String? = null): Tab {
         val stored = if (dataAccess.existsWithContent(tabId)) dataAccess.getTabInstance(tabId) else null
         val own = stored?.takeIf { it.isUnpublishedBy(viewerUid) }
-        val recheckAccess = stored != null && stored.isPrivate && own == null
+        val recheckAccess = stored != null && own == null && stored.isHiddenFrom(viewerUid)
         if (stored != null && !forceDownload && !recheckAccess && own == null) {
             return if (stored.hasUnknownDetails) loadLatest(tabId, viewerUid) else stored
         }
@@ -92,7 +95,7 @@ class TabRepository(
         AppLog.d(TAG, "Fetching tab $tabId from internet (force = $forceDownload, private = ${stored?.isPrivate})")
         return try {
             // the author's own copy is worth showing without a long wait for a server that doesn't answer
-            val fetched = if (own != null && !forceDownload) withTimeoutOrNull(OWN_TAB_RECHECK_TIMEOUT_MS) { backend.fetchTab(tabId) } ?: return own else backend.fetchTab(tabId)
+            val fetched = if (own != null && !forceDownload) withTimeoutOrNull(OWN_TAB_RECHECK_TIMEOUT_MS) { backend.fetchTab(tabId) } ?: return own else fetchToOpen(tabId)
             store(fetched)
         } catch (ex: CancellationException) {
             throw ex
@@ -100,11 +103,11 @@ class TabRepository(
             if (own != null) return keepOwnCopy(own)
             // a private tab whose content was already forgotten (e.g. the user left it) is still known
             val known = stored ?: dataAccess.getTabs(listOf(tabId)).firstOrNull()
-            if (known?.isPrivate != true) throw ex
-            // the author stopped sharing it, or the user signed out: keep only what search results would show
-            AppLog.i(TAG, "Private tab $tabId isn't readable any more; forgetting its content")
+            if (known?.isHiddenFrom(viewerUid) != true) throw ex
+            // the author stopped sharing it, or the user signed out or isn't an admin any more (or turned admin mode off): keep only what search results would show
+            AppLog.i(TAG, "The ${known.status} tab $tabId isn't readable any more; forgetting its content")
             dataAccess.upsert(known.copy(content = "", readers = emptyList(), sharedVia = emptyList()))
-            throw AccessLostException("Private tab $tabId isn't readable any more", ex)
+            throw AccessLostException("The ${known.status} tab $tabId isn't readable any more", ex)
         } catch (ex: Exception) {
             if (forceDownload) throw ex
             if (own != null) {
@@ -117,6 +120,17 @@ class TabRepository(
             }
         }
     }
+
+    /** The tab from the server, for showing it. Only this looks with an admin's access: joining a tab has to see whether it's shared with them. */
+    private suspend fun fetchToOpen(tabId: String): Tab = try {
+        backend.fetchTab(tabId)
+    } catch (ex: NotFoundException) {
+        if (!isAdmin()) throw ex
+        backend.fetchTabAsAdmin(tabId)
+    }
+
+    /** Whether only some accounts can read this tab, and being its author isn't why [viewerUid] could */
+    private fun Tab.isHiddenFrom(viewerUid: String?): Boolean = isPrivate || (status == Tab.STATUS_TAKEDOWN && !isWrittenBy(viewerUid))
 
     /** Downloads the tabs with [tabIds] again, whatever is stored; ones the user can't read are left as they are */
     suspend fun refresh(tabIds: List<String>) {
@@ -223,11 +237,12 @@ class TabRepository(
 
     /**
      * Whenever an account signs in, makes it the author of the tabs in [Preference.OLD_TABS_TO_CLAIM], until that works
-     * once. Collects [signedInUid] for as long as the app runs.
+     * once. Collects [signedInUid] for as long as the app runs. Calls [onClaimed] when the account got any, as the
+     * moderators' answers to them are its too then.
      */
-    suspend fun claimOldTabsOnSignIn(signedInUid: Flow<String?>) = signedInUid.filterNotNull().collect { uid ->
+    suspend fun claimOldTabsOnSignIn(signedInUid: Flow<String?>, onClaimed: () -> Unit) = signedInUid.filterNotNull().collect { uid ->
         try {
-            claimOldTabs(uid)
+            if (claimOldTabs(uid)) onClaimed()
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -236,12 +251,18 @@ class TabRepository(
         }
     }
 
-    /** Claims the old tabs for the account [uid], then forgets which they were, so no other account claims them */
-    private suspend fun claimOldTabs(uid: String) {
+    /** Claims the old tabs for the account [uid], then forgets which they were, so no other account claims them. Returns whether it got any. */
+    private suspend fun claimOldTabs(uid: String): Boolean {
         val tabIds = dataAccess.getPreferenceValue(Preference.OLD_TABS_TO_CLAIM)?.split(',').orEmpty()
-        if (tabIds.isEmpty()) return
-        for (chunk in tabIds.chunked(TabsBackend.MAX_CLAIMED_TABS)) dataAccess.setAuthor(backend.claimTabs(chunk), uid)
+        if (tabIds.isEmpty()) return false
+        var claimedAny = false
+        for (chunk in tabIds.chunked(TabsBackend.MAX_CLAIMED_TABS)) {
+            val claimed = backend.claimTabs(chunk)
+            dataAccess.setAuthor(claimed, uid)
+            if (claimed.isNotEmpty()) claimedAny = true
+        }
         dataAccess.deletePreference(Preference.OLD_TABS_TO_CLAIM)
+        return claimedAny
     }
 
     /** [stars] is 1-5; it replaces the user's earlier rating of the tab. See [TabsBackend.rateTab] for [canAskForReview]. */
@@ -508,7 +529,7 @@ class TabRepository(
         }
     }
 
-    /** Publishes what a moderator submitted, and returns whether it's public now. If that fails, it waits for review like anyone's. */
+    /** Publishes what an admin submitted, and returns whether it's public now. If that fails, it waits for review like anyone's. */
     private suspend fun tryToPublish(tabId: String, isFix: Boolean): Boolean = try {
         backend.publishSubmission(tabId, isFix).also {
             UsageMetrics.submissionPublished(isFix, if (it) UsageMetrics.Outcome.SUCCESS else UsageMetrics.Outcome.PENDING)
@@ -521,7 +542,7 @@ class TabRepository(
         false
     }
 
-    /** Publishes a moderator's own tab that's waiting for review, stores it as approved, and returns whether it is */
+    /** Publishes an admin's own tab that's waiting for review, stores it as approved, and returns whether it is */
     private suspend fun publishTab(tabId: String): Boolean {
         if (!tryToPublish(tabId, isFix = false)) return false
         // everyone can read it now, so it isn't shared with anyone in particular
@@ -531,7 +552,7 @@ class TabRepository(
 
     /**
      * [onSent] runs once the server has the tab, even if that's after this gave up waiting or the screen closed. A
-     * moderator's isn't reviewed: [publish] makes it public first, and it's approved in what's returned if that worked.
+     * admin's isn't reviewed: [publish] makes it public first, and it's approved in what's returned if that worked.
      * @throws WriteQueuedException if the server didn't answer in time. To send it again, use the ID [tab] was given,
      * which doesn't add it twice.
      */
@@ -545,7 +566,7 @@ class TabRepository(
 
     /**
      * Changes the signed in user's own tab on the server and stores the change; [onSent] as for [createTab]. Returns, and
-     * gives [onSent], whether it was published: with [publish], for a moderator, unless it's private.
+     * gives [onSent], whether it was published: with [publish], for an admin, unless it's private.
      * @throws WriteQueuedException if the server didn't answer in time
      */
     suspend fun updateOwnTab(update: TabEditRequestType, publish: Boolean = false, onSent: suspend (Boolean) -> Unit = {}): Boolean =
@@ -570,7 +591,7 @@ class TabRepository(
         }
 
     /**
-     * Publishes a moderator's own [tab], private or waiting for review, and stores it. False if that failed, so it waits for review.
+     * Publishes an admin's own [tab], private or waiting for review, and stores it. False if that failed, so it waits for review.
      * @throws WriteQueuedException if the server didn't answer in time
      */
     suspend fun publishOwnTab(tab: Tab): Boolean {
@@ -687,7 +708,7 @@ class TabRepository(
     /**
      * Submits [edit] as the suggested fix of the signed in user [uid] to its tab, and stores it so the tab shows it to
      * them; [onSent] as for [createTab]. Returns, and gives [onSent], whether it was published: with [publish], for a
-     * moderator, when it's in the stored tab instead.
+     * admin, when it's in the stored tab instead.
      * @throws WriteQueuedException if the server didn't answer in time; it's stored then too, as it's still on its way
      */
     suspend fun submitEdit(edit: TabEditRequestType, uid: String, publish: Boolean = false, onSent: suspend (Boolean) -> Unit = {}): Boolean = try {

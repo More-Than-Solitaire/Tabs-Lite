@@ -96,8 +96,8 @@ class FakeTabsBackend : TabsBackend {
     @Volatile
     var signedInUid: String? = null
 
-    /** The accounts whose submissions are published without review, as the backend checks ([FakeAccountServer.makeModerator] tells the app) */
-    val moderators = mutableSetOf<String>()
+    /** The accounts whose submissions are published without review, and who can read everyone's private and taken-down tabs, as the backend checks ([FakeAccountServer.makeAdmin] tells the app) */
+    val admins = mutableSetOf<String>()
 
     /**
      * Tab IDs in Popular order. Defaults to every tab, most votes first.
@@ -219,7 +219,7 @@ class FakeTabsBackend : TabsBackend {
     @Synchronized
     fun tab(tabId: String): Tab? = tabs[tabId]
 
-    /** A moderator sets the status of the tab with [tabId], such as `approved` or `rejected`, without telling its author why (as before they could) */
+    /** An admin sets the status of the tab with [tabId], such as `approved` or `rejected`, without telling its author why (as before they could) */
     @Synchronized
     fun review(tabId: String, status: String) {
         tabs[tabId] = tabs.getValue(tabId).copy(status = status)
@@ -410,6 +410,10 @@ class FakeTabsBackend : TabsBackend {
         found
     }
 
+    override suspend fun fetchTabAsAdmin(tabId: String): Tab = respond {
+        tabs[tabId]?.takeIf { signedInUid in admins && it.status in setOf(STATUS_TAKEDOWN, Tab.STATUS_PRIVATE) } ?: throw NotFoundException("Tab $tabId not found")
+    }
+
     override suspend fun fetchTopTabs(): List<Tab> = respond {
         val ids = topTabIds ?: tabs.values.filter { !it.isPrivate }.sortedByDescending { it.votes }.distinctBy { it.songId }.map { it.tabId }
         // like the real server, Popular lists tabs without their content
@@ -498,9 +502,9 @@ class FakeTabsBackend : TabsBackend {
     }
 
     override suspend fun publishSubmission(tabId: String, isFix: Boolean): Boolean = respond {
-        // like publishAs in the backend's moderatorReviews.ts
+        // like publishAs in the backend's adminReviews.ts
         val uid = submitter()
-        if (uid !in moderators) deny()
+        if (uid !in admins) deny()
         val tab = tabs[tabId] ?: throw NotFoundException("Fake server: tab $tabId not found")
         if (isFix) {
             val fix = edits[uid to tabId] ?: throw NotFoundException("Fake server: no fix to $tabId")
@@ -582,7 +586,9 @@ class FakeTabsBackend : TabsBackend {
         if (tabIds.size !in 1..TabsBackend.MAX_CLAIMED_TABS) throw IllegalArgumentException("Fake server: invalid-argument")
         for (tab in tabIds.mapNotNull { tabs[it] }) {
             val claimable = tab.status in setOf("approved", Tab.STATUS_PENDING, Tab.STATUS_REJECTED)
-            if (tab.contributorUserId == Tab.NO_AUTHOR && claimable) tabs[tab.tabId] = tab.copy(contributorUserId = uid, contributorUserName = "")
+            if (tab.contributorUserId != Tab.NO_AUTHOR || !claimable) continue
+            tabs[tab.tabId] = tab.copy(contributorUserId = uid, contributorUserName = "")
+            responses.remove(Tab.NO_AUTHOR to tab.tabId)?.let { responses[uid to tab.tabId] = it.copy(accountUid = uid) }
         }
         tabIds.filter { tabs[it]?.contributorUserId == uid }
     }
@@ -650,14 +656,15 @@ class FakeTabsBackend : TabsBackend {
         responses.filterKeys { (uid, _) -> uid == signedInUid }.values.toList()
     }
 
-    override suspend fun markReviewResponseRead(tabId: String): Unit = respond {
+    override suspend fun markReviewResponseRead(tabId: String, isFix: Boolean): Unit = respond {
         val key = submitter() to tabId
-        responses[key] = responses[key]?.copy(isRead = true) ?: throw IllegalStateException("Fake server: not-found")
+        responses[key] = responses[key]?.takeIf { it.isFix == isFix }?.copy(isRead = true) ?: throw IllegalStateException("Fake server: not-found")
         Unit
     }
 
-    override suspend fun deleteReviewResponse(tabId: String): Unit = respond {
-        responses.remove(submitter() to tabId)
+    override suspend fun deleteReviewResponse(tabId: String, isFix: Boolean): Unit = respond {
+        val key = submitter() to tabId
+        if (responses[key]?.isFix == isFix) responses.remove(key)
         Unit
     }
 

@@ -334,6 +334,7 @@ public protocol AdvancedSettingsViewModeling: AnyObject, Observable {
     func setAutoscrollHideSystemBars(hide: Bool)
     func setPageTurnerMode(mode: PageTurnerMode)
     func setChordNotation(notation: ChordNotation)
+    func setAdminMode(on: Bool)
 }
 
 /// `ui.review.ReviewResponsesViewModel`: the list of what moderators answered

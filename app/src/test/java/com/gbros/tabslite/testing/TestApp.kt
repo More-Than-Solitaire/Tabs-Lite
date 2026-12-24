@@ -304,11 +304,13 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         settle()
     }
 
-    /** Sign in as the user with [uid], a free account that's a moderator */
-    fun signInAsModerator(uid: String) {
-        backend.moderators += uid
-        accountServer.makeModerator(uid)
+    /** Sign in as the user with [uid], a free account that's an admin, with admin mode on unless [adminMode] is false (as it starts) */
+    fun signInAsAdmin(uid: String, adminMode: Boolean = true) {
+        backend.admins += uid
+        accountServer.makeAdmin(uid)
         accountServer.signInAs(uid)
+        settle()
+        if (adminMode) newAdvancedSettings().setAdminMode(true)
         settle()
     }
 
@@ -737,7 +739,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             .setQueryExecutor(inline)
             .setTransactionExecutor(inline)
             .build()
-        tabs = TabRepository(dataAccess, backend, clock, scope = TestScope(dispatcher), remoteSettings = remoteSettings, network = network, recordingStore = recordingStore)
+        tabs = TabRepository(dataAccess, backend, clock, scope = TestScope(dispatcher), remoteSettings = remoteSettings, network = network, recordingStore = recordingStore, isAdmin = { account.awaitIsAdmin() })
         account = if (edition.accountsAvailable) {
             AccountRepository(
                 dataAccess = dataAccess,
@@ -773,7 +775,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         if (edition.accountsAvailable) {
             TestScope(dispatcher).launch { accountServer.currentUser.collect { user -> backend.signedInUid = user?.uid; remotePlaylists.signedInUid = user?.uid } }
         }
-        if (edition.accountsAvailable) TestScope(dispatcher).launch { tabs.claimOldTabsOnSignIn(account.signedInUid) }
+        if (edition.accountsAvailable) TestScope(dispatcher).launch { tabs.claimOldTabsOnSignIn(account.signedInUid, onClaimed = reviews::refreshNow) }
         // the servers check invites and Pro as the Firestore rules do, on the app's clock
         backend.now = { nowMs }
         backend.isEntitled = accountServer::hasPro

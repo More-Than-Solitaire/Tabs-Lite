@@ -99,6 +99,8 @@ data class Settings(
     val chordFollowTapTipShown: Boolean = false,
     /** The Apple TVs that were cast to, which the cast picker lists even while the app is closed there */
     val savedAppleTvs: List<SavedTv> = emptyList(),
+    /** Whether an admin's account does what only admins can. It means nothing for other accounts, so read [AccountRepository.isAdmin]. */
+    val adminMode: Boolean = false,
 ) {
     /** Null for every chord as written */
     fun chordProfile(isPlus: Boolean): ChordProfile? =
@@ -165,6 +167,7 @@ data class Settings(
                 chordFollowTapTipShown = values[Preference.CHORD_FOLLOW_TAP_TIP_SHOWN]?.toBooleanStrictOrNull()
                     ?: defaults.chordFollowTapTipShown,
                 savedAppleTvs = parseSavedAppleTvs(values[Preference.SAVED_APPLE_TVS]),
+                adminMode = values[Preference.ADMIN_MODE]?.toBooleanStrictOrNull() ?: defaults.adminMode,
             )
         }
 
@@ -339,6 +342,9 @@ class SettingsRepository(private val dataAccess: DataAccess) {
 
     /** Saves [Settings.savedAppleTvs] */
     suspend fun setSavedAppleTvs(tvs: List<SavedTv>) = save(Preference.SAVED_APPLE_TVS, Json.encodeToString(tvs))
+
+    /** Saves [Settings.adminMode] */
+    suspend fun setAdminMode(on: Boolean) = save(Preference.ADMIN_MODE, on.toString())
 
     /** Saves [tuning] as the one its instrument's chords are shown in */
     suspend fun setChordTuning(tuning: ChordTuning) {

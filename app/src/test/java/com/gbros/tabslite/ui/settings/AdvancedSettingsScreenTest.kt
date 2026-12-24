@@ -34,6 +34,7 @@ class AdvancedSettingsScreenTest {
                     onNavigateToAccount = {},
                     onNavigateToSignIn = {},
                     onChordNotationChange = {},
+                    onAdminModeChange = {},
                 )
             }
         }

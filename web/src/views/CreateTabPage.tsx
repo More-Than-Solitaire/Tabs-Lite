@@ -10,7 +10,7 @@ import { isBigChange } from '../model/fixSize';
 import { canEditDirectly } from '../model/sharing';
 import { APPROVED, PENDING, PRIVATE, REJECTED } from '../model/tab';
 import { fetchMyTabFix } from '../data/ownFixes';
-import { discardReviewResponse, getReviewResponses } from '../data/reviewResponses';
+import { discardFixResponse, getReviewResponses } from '../data/reviewResponses';
 import {
   DEFAULT_TAB_KIND,
   hasTunings,
@@ -223,8 +223,8 @@ export function CreateTabPage({
   const [fixedTab, setFixedTab] = useState<Tab | null>(null);
   /** When editing your own tab: the tab as it is */
   const [ownTab, setOwnTab] = useState<Tab | null>(null);
-  /** Whether submitting publishes at once, without waiting for review: a moderator's does, unless the tab is private */
-  const publishes = account.isModerator && (mode === 'edit' ? !!ownTab && ownTab.status !== PRIVATE : mode === 'fix' || !keepPrivate);
+  /** Whether submitting publishes at once, without waiting for review: an admin's does, unless the tab is private */
+  const publishes = account.isAdmin && (mode === 'edit' ? !!ownTab && ownTab.status !== PRIVATE : mode === 'fix' || !keepPrivate);
   /** The page is carrying on from the draft the user saved */
   const [isSavedDraft, setIsSavedDraft] = useState(restored?.isSavedDraft ?? false);
   /** The fields as the page filled them in, before the user changed anything (the app's baseline) */
@@ -572,7 +572,7 @@ export function CreateTabPage({
     }
     keepWorkingDraft(versionKey, { draft, isSavedDraft: isSaved });
     // the version takes the declined fix's place, which would otherwise stay on the tab to send again
-    if (isSaved && declinedReason !== null) discardReviewResponse(fixTabId);
+    if (isSaved && declinedReason !== null) discardFixResponse(fixTabId);
     discardAndLeave(() => navigate(`${createTabUrl(songId, fixTabId)}${openReview ? '&review=1' : ''}`, true));
   };
 
@@ -784,7 +784,7 @@ export function CreateTabPage({
       {fixedTab && !hasPendingFix && !replacesEarlierFix && declinedReason === null && !isSavedDraft && !tabChanged && (
         <aside class="notice fix-reminder" aria-label="What a fix can change">
           <strong>This changes the tab for everyone</strong>
-          <p>{FIX_REMINDER_TEXT[fixLimitOf(fixedTab, uid, account.isModerator)]}</p>
+          <p>{FIX_REMINDER_TEXT[fixLimitOf(fixedTab, uid, account.isAdmin)]}</p>
           <button type="button" class="link-button" disabled={submitting} onClick={() => makeNewVersion(false)}>
             Is it a preference? Make it a new version
           </button>
@@ -1015,7 +1015,7 @@ export function CreateTabPage({
   );
 }
 
-/** Shown to a moderator whose submission waits for review after all */
+/** Shown to an admin whose submission waits for review after all */
 const NOT_PUBLISHED = 'Couldn’t publish it now, so it’s waiting for review.';
 
 /** What submitting does. `publishes` if it isn't reviewed first. */
@@ -1234,7 +1234,7 @@ function ReviewDialog({
   hint: string;
   /** Whether an edit sends the user's declined tab for review again, rather than just being saved */
   resubmits: boolean;
-  /** Whether submitting publishes it at once, as a moderator's */
+  /** Whether submitting publishes it at once, as an admin's */
   publishes: boolean;
   /** Whether a fix replaces an earlier one of the user's, which isn't filled in */
   replacesEarlierFix: boolean;
@@ -1250,7 +1250,7 @@ function ReviewDialog({
   onSubmit: () => void;
   onClose: () => void;
 }) {
-  const { isModerator } = useAccount();
+  const { isAdmin } = useAccount();
   const submitting = submission.kind === 'submitting';
   const submitText = publishes ? (mode === 'fix' ? 'Publish fix' : 'Publish') : mode === 'fix' ? 'Submit fix' : mode === 'edit' ? (resubmits ? 'Submit for review' : 'Save changes') : keepPrivate ? 'Save private tab' : 'Save tab';
   return (
@@ -1306,7 +1306,7 @@ function ReviewDialog({
         <label class="switch-row">
           <span>
             <strong>🔒 Keep private</strong>
-            <span class="hint">{keepPrivateHint(keepPrivate, isModerator)}</span>
+            <span class="hint">{keepPrivateHint(keepPrivate, isAdmin)}</span>
           </span>
           <input type="checkbox" role="switch" checked={keepPrivate} onChange={(e) => onKeepPrivateChange(e.currentTarget.checked)} />
         </label>
@@ -1345,8 +1345,8 @@ function ReviewDialog({
   );
 }
 
-function keepPrivateHint(keepPrivate: boolean, isModerator: boolean): string {
-  if (isModerator) return keepPrivate ? 'Only you can see this tab. You can publish it later.' : 'Everyone can find it in search within a few minutes.';
+function keepPrivateHint(keepPrivate: boolean, isAdmin: boolean): string {
+  if (isAdmin) return keepPrivate ? 'Only you can see this tab. You can publish it later.' : 'Everyone can find it in search within a few minutes.';
   return keepPrivate ? 'Only you can see this tab. You can submit it for review later.' : 'Moderators review it, then everyone can find it in search.';
 }
 
@@ -1420,13 +1420,13 @@ function SongDialogContent({
 }
 
 function FixSubmittedDialog({ tabId, published }: { tabId: string; published: boolean }) {
-  const { isModerator } = useAccount();
+  const { isAdmin } = useAccount();
   const backToTab = () => navigate(tabUrl(tabId), true);
   return (
     <Modal title={published ? 'Fix published' : 'Fix submitted'} onClose={backToTab}>
       {published ? (
         <p>Thanks! Everyone sees the tab with your fix now.</p>
-      ) : isModerator ? (
+      ) : isAdmin ? (
         <p>It couldn’t be published right away, so it’s waiting for review.</p>
       ) : (
         <p>Thanks! Moderators will review your fix. Once it’s approved, it replaces this tab.</p>

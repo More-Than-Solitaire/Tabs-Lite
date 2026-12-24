@@ -607,6 +607,18 @@ final class ProGatingTests: XCTestCase {
         }
     }
 
+    func testAdminModeIsOnlyForAdminsAndOffAtFirst() {
+        for admin in [false, true] {
+            let store = store(pro: false)
+            store.hasAdminRole = admin
+            let settings = FakeAdvancedSettingsViewModel(store: store)
+            XCTAssertEqual(settings.state.showAdminMode, admin)
+            XCTAssertFalse(settings.state.adminMode)
+            settings.setAdminMode(on: true)
+            XCTAssertEqual(settings.state.adminMode, admin)
+        }
+    }
+
     func testPageTurnerIsOffWithoutPro() {
         for pro in [false, true] {
             let store = store(pro: pro)

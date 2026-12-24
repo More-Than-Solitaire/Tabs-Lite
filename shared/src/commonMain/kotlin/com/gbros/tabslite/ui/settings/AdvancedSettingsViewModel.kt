@@ -42,6 +42,10 @@ data class AdvancedSettingsUiState(
     val accountsAvailable: Boolean = true,
     /** How chord and note names are written */
     val chordNotation: ChordNotation = Settings().chordNotation,
+    /** Whether the signed in account is an admin; the admin mode switch is hidden from everyone else */
+    val showAdminMode: Boolean = false,
+    /** Whether an admin's account does what only admins can, rather than working like anyone's */
+    val adminMode: Boolean = false,
 ) {
     /** Whether the Pro settings (autoscroll button opacity, hiding the system bars and page turner) are shown, locked or not */
     val showProSettings: Boolean get() = proAvailable
@@ -57,7 +61,7 @@ class AdvancedSettingsViewModel(
     private val account: AccountRepository,
 ) : ViewModel() {
     /** What the advanced settings screen shows */
-    val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus, account.signedInUid) { settings, isPlus, uid ->
+    val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus, account.signedInUid, account.hasAdminRole) { settings, isPlus, uid, hasAdminRole ->
         AdvancedSettingsUiState(
             appTheme = settings.appTheme,
             autoscrollMode = if (uid != null) settings.autoscrollMode else AutoscrollMode.Timed,
@@ -69,6 +73,8 @@ class AdvancedSettingsViewModel(
             proAvailable = account.proAvailable,
             accountsAvailable = account.accountsAvailable,
             chordNotation = settings.chordNotation,
+            showAdminMode = hasAdminRole,
+            adminMode = hasAdminRole && settings.adminMode,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(proAvailable = account.proAvailable, accountsAvailable = account.accountsAvailable))
 
@@ -103,6 +109,12 @@ class AdvancedSettingsViewModel(
         if (!account.isPlus.value) return
         viewModelScope.launch { settings.setPageTurnerMode(mode) }
         account.onProFeatureUsed()
+    }
+
+    /** Turns admin mode on or off; ignored unless the account is an admin */
+    fun setAdminMode(on: Boolean) {
+        if (!account.hasAdminRole.value) return
+        viewModelScope.launch { settings.setAdminMode(on) }
     }
 
     /** Saves how chord and note names are written */

@@ -42,18 +42,44 @@ class ChordLookupTest {
     )
 
     @Test
+    fun chordsReportedAsMissingAreFound() = assertLookups(
+        "Fadd#11" to "Fadd#11",
+        "Dmadd4" to "Dmadd11",
+        "Dm7add4" to "Dm7add11",
+        "Dadd4add9" to "Dadd9add11",
+        "A6sus" to "A6sus4",
+        "Dmmaj7add9" to "Dm(maj9)",
+        "GmM13" to "Gm(maj13)",
+        "E7+5-9" to "E7#5b9",
+        "Aaddb6" to "Aaddb6",
+        "Em7/9" to "Em9",
+        "D7/9" to "D9",
+        "Cadd9/#11" to "Cadd9#11",
+        "D#ma7" to "D#maj7",
+        "Cma7" to "Cmaj7",
+        "Cmadd9" to "Cmadd9",
+        "A#º" to "A#dim",
+        "Dm#5" to "Dm#5",
+        "Emmaj9" to "Em(maj9)",
+    )
+
+    @Test
     fun bassNotesAreKept() = assertLookups(
         "D/F#" to "D/F#",
         "E7sus/B" to "E7sus4/B",
         "C/C" to "C",
         "C6/9" to "C6/9",
         "Amaj7sus2/E" to "Amaj7sus2/E",
+        "F#mmaj7/E#" to "F#m(maj7)/E#",
+        "D6add9/A" to "D6/9/A",
+        "Em7/9/D" to "Em9/D",
     )
 
     @Test
     fun namesWithNoKindAreLookedUpAsWritten() = assertLookups(
         "N.C." to "N.C.",
-        "C7#9b13" to "C7#9b13",
+        "C13#9" to "C13#9",
+        "Fm#" to "Fm#",
         "Cfoo" to "Cfoo",
     )
 

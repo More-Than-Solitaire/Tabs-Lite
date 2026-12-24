@@ -231,7 +231,7 @@ final class FirebaseFirestoreBridge: NSObject, Shared.FirestoreBridge {
     // MARK: conversions
 
     private static func query(_ query: Shared.FirestoreQuery, in db: Firestore) -> Query {
-        var result: Query = db.collection(query.collectionPath)
+        var result: Query = query.isCollectionGroup ? db.collectionGroup(query.collectionPath) : db.collection(query.collectionPath)
         if let filter = query.filter { result = result.whereFilter(firestoreFilter(filter)) }
         if query.limit > 0 { result = result.limit(to: Int(query.limit)) }
         return result

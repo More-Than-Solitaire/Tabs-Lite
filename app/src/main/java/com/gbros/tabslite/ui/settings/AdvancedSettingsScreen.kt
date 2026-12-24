@@ -107,6 +107,7 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             onNavigateToAccount = onNavigateToAccount,
             onNavigateToSignIn = onNavigateToSignIn,
             onChordNotationChange = viewModel::setChordNotation,
+            onAdminModeChange = viewModel::setAdminMode,
         )
     }
 }
@@ -127,6 +128,7 @@ fun AdvancedSettingsScreen(
     onNavigateToAccount: () -> Unit,
     onNavigateToSignIn: () -> Unit,
     onChordNotationChange: (ChordNotation) -> Unit,
+    onAdminModeChange: (Boolean) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -187,6 +189,9 @@ fun AdvancedSettingsScreen(
                 onNotationChange = onChordNotationChange,
                 modifier = Modifier.padding(top = 24.dp)
             )
+            if (state.showAdminMode) {
+                AdminModeSetting(on = state.adminMode, onChange = onAdminModeChange, modifier = Modifier.padding(top = 24.dp))
+            }
             CopyrightPolicyLink(modifier = Modifier.padding(top = 24.dp))
         }
     }
@@ -285,6 +290,30 @@ private fun SmartScrollSetting(
                 Text(text = stringResource(id = R.string.smart_scroll_sign_in))
             }
         }
+    }
+}
+
+/** Whether an admin's account does what only admins can; for admins only */
+@Composable
+private fun AdminModeSetting(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = stringResource(id = R.string.admin_mode_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = stringResource(id = R.string.admin_mode_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        // the whole row toggles it, so the switch itself takes no clicks
+        Switch(checked = on, onCheckedChange = null)
     }
 }
 
@@ -548,16 +577,17 @@ private fun AdvancedSettingsScreenPreview() {
             onNavigateToAccount = {},
             onNavigateToSignIn = {},
             onChordNotationChange = {},
+            onAdminModeChange = {},
         )
     }
 }
 
-/** Preview of [AdvancedSettingsScreen] with Pro and German chord names */
+/** Preview of [AdvancedSettingsScreen] with Pro and German chord names, for an admin */
 @Composable @Preview
 private fun AdvancedSettingsScreenWithProPreview() {
     AppTheme {
         AdvancedSettingsScreen(
-            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, autoscrollHideSystemBars = true, isPlus = true, signedIn = true, chordNotation = ChordNotation.German),
+            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, autoscrollHideSystemBars = true, isPlus = true, signedIn = true, chordNotation = ChordNotation.German, showAdminMode = true),
             hasMicrophone = true,
             onNavigateBack = {},
             onAppThemeChange = {},
@@ -568,6 +598,7 @@ private fun AdvancedSettingsScreenWithProPreview() {
             onNavigateToAccount = {},
             onNavigateToSignIn = {},
             onChordNotationChange = {},
+            onAdminModeChange = {},
         )
     }
 }

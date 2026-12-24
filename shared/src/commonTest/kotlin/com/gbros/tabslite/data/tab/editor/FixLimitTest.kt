@@ -33,12 +33,12 @@ class FixLimitTest {
         assertEquals(FixLimit.AnyMistake, limit(50, 4.5, isAuthor = true))
         assertEquals(FixLimit.ObviousTypos, limit(100, 4.7, isAuthor = true))
         val tab = Tab(tabId = "t1", votes = 50, rating = 4.5, contributorUserId = "alice")
-        assertEquals(FixLimit.AnyMistake, FixLimit.of(tab, uid = "alice", isModerator = false))
-        assertEquals(FixLimit.TextOnly, FixLimit.of(tab, uid = null, isModerator = false))
+        assertEquals(FixLimit.AnyMistake, FixLimit.of(tab, uid = "alice", isAdmin = false))
+        assertEquals(FixLimit.TextOnly, FixLimit.of(tab, uid = null, isAdmin = false))
     }
 
     @Test
-    fun aModeratorsFixHasNoLimit() {
-        assertEquals(FixLimit.NoLimit, FixLimit.of(Tab(tabId = "t1", votes = 5000, rating = 5.0), uid = "mod", isModerator = true))
+    fun anAdminsFixHasNoLimit() {
+        assertEquals(FixLimit.NoLimit, FixLimit.of(Tab(tabId = "t1", votes = 5000, rating = 5.0), uid = "admin", isAdmin = true))
     }
 }

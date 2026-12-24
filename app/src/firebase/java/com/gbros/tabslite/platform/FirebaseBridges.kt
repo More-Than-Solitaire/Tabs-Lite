@@ -197,7 +197,7 @@ class FirebaseFirestoreBridge(
 
         /** This query as the SDK runs it on [db] */
         fun FirestoreQuery.toFirestore(db: FirebaseFirestore): Query {
-            var result: Query = db.collection(collectionPath)
+            var result: Query = if (isCollectionGroup) db.collectionGroup(collectionPath) else db.collection(collectionPath)
             filter?.let { result = result.where(it.toFirestore()) }
             if (limit > 0) result = result.limit(limit.toLong())
             return result

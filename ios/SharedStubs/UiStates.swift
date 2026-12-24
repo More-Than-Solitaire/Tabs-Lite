@@ -673,15 +673,15 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var isBigFix = false
     /// What moderators approve in a fix to this tab, or nil until the tab has loaded, and when this isn't a fix
     public var fixLimit: FixLimit? = nil
-    /// What the signed in account submits is published without review, as a moderator's
-    public var isModerator = false
+    /// What the signed in account submits is published without review, as an admin's
+    public var isAdmin = false
     /// The user's own tab being changed is private (or hasn't loaded yet), so saving it publishes nothing
     public var isOwnTabPrivate = false
     /// Once submitted, it's public already, rather than private or waiting for review
     public var wasPublished = false
     /// Submitting publishes this at once, without review
     public var publishes: Bool {
-        guard isModerator else { return false }
+        guard isAdmin else { return false }
         return switch mode {
         case .newTab, .newVersion: !keepPrivate
         case .suggestFix: true
@@ -774,6 +774,10 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     /// Kotlin's: whether the Pro settings (autoscroll button opacity, hiding the system bars, page turner) are
     /// shown, locked or not
     public var showProSettings = true
+    /// Whether the account is an admin; the admin mode switch is hidden from everyone else
+    public var showAdminMode = false
+    /// Whether an admin's account does what only admins can, rather than working like anyone's
+    public var adminMode = false
     public init() {}
 }
 

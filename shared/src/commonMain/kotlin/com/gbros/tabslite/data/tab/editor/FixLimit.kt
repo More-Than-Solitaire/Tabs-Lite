@@ -19,13 +19,13 @@ enum class FixLimit {
     /** As [ObviousTypos], without the lyrics (5) */
     DetailsOnly,
 
-    /** Anything: a moderator's fix isn't reviewed */
+    /** Anything: an admin's fix isn't reviewed */
     NoLimit;
 
     companion object {
         /** What a fix to [tab] by the user with [uid] (null when signed out) may change */
-        fun of(tab: Tab, uid: String?, isModerator: Boolean): FixLimit =
-            if (isModerator) NoLimit else of(tab.votes, tab.rating, isAuthor = tab.isWrittenBy(uid))
+        fun of(tab: Tab, uid: String?, isAdmin: Boolean): FixLimit =
+            if (isAdmin) NoLimit else of(tab.votes, tab.rating, isAuthor = tab.isWrittenBy(uid))
 
         /** What a fix to a tab with this many [votes], averaging [rating] stars, may change; [isAuthor] if it's by who wrote the tab */
         fun of(votes: Int, rating: Double, isAuthor: Boolean): FixLimit {

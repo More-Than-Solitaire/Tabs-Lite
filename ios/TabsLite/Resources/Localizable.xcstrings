@@ -1248,6 +1248,30 @@
         }
       }
     },
+    "admin_mode_description": {
+      "comment": "Under the Admin mode switch, which only the app's admins see",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish your tabs and fixes without review, and open private and taken-down tabs from their links. While it's off, the app works as it does for everyone else."
+          }
+        }
+      }
+    },
+    "admin_mode_title": {
+      "comment": "Title of a switch in the advanced settings that only the app's admins see. It turns on what only admins can do.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Admin mode"
+          }
+        }
+      }
+    },
     "advanced_settings_copyright": {
       "comment": "Title of the row at the bottom of Advanced settings that opens the website's copyright (DMCA) policy",
       "extractionState": "manual",
@@ -3109,7 +3133,7 @@
       }
     },
     "description_fix_no_limit": {
-      "comment": "Under action_fix_for_everyone, for moderators, whose fixes don't need review. The author is who wrote the tab, not the song.",
+      "comment": "Under action_fix_for_everyone, for admins, whose fixes don't need review. The author is who wrote the tab, not the song.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5726,7 +5750,7 @@
       }
     },
     "message_fix_reminder_no_limit": {
-      "comment": "Under title_fix_reminder, for moderators, whose fixes don't need review. The author is who wrote the tab, not the song.",
+      "comment": "Under title_fix_reminder, for admins, whose fixes don't need review. The author is who wrote the tab, not the song.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6363,6 +6387,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Private tabs can't go in a playlist shared with a link, since anyone with the link could see them."
+          }
+        }
+      }
+    },
+    "message_private_tab_info_admin": {
+      "comment": "Explains a private tab to one of the app's admins, who can open every private tab but not change it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This private tab isn't shared with you. You can see it because you're an admin, but you can't change or share it."
           }
         }
       }

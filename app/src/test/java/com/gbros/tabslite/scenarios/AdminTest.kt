@@ -16,9 +16,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Moderators, whose tabs and fixes are published without review */
+/** Admins, whose tabs and fixes are published without review, and who can open everyone's private and taken-down tabs */
 @RunWith(RobolectricTestRunner::class)
-class ModeratorTest {
+class AdminTest {
     /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
@@ -34,8 +34,8 @@ class ModeratorTest {
     }
 
     @Test
-    fun aModeratorsTabIsPublishedAtOnce() = app.scenario {
-        signInAsModerator("mod")
+    fun anAdminsTabIsPublishedAtOnce() = app.scenario {
+        signInAsAdmin("mod")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val screen = writePublicTab(wonderwall.songId)
         assertTrue(screen.state.shown().publishes)
@@ -51,8 +51,8 @@ class ModeratorTest {
     }
 
     @Test
-    fun aModeratorsFixIsInTheTabAtOnce() = app.scenario {
-        signInAsModerator("mod")
+    fun anAdminsFixIsInTheTabAtOnce() = app.scenario {
+        signInAsAdmin("mod")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "{ch:Em7}Today is gona be the day", difficulty = "novice", author = "alice")
         val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
         screen.typeContent("{ch:Em7}Today is gonna be the day")
@@ -68,7 +68,7 @@ class ModeratorTest {
 
     @Test
     fun aFixToATabThatWaitsForReviewWaitsWithIt() = app.scenario {
-        signInAsModerator("mod")
+        signInAsAdmin("mod")
         val pending = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "{ch:Em7}Today is gona be the day", difficulty = "novice", status = "pending", author = "alice")
         val screen = newSuggestFix(pending.songId, pending.tabId)
         screen.typeContent("{ch:Em7}Today is gonna be the day")
@@ -81,7 +81,7 @@ class ModeratorTest {
 
     @Test
     fun aPrivateTabStaysPrivateUntilItsPublished() = app.scenario {
-        signInAsModerator("mod")
+        signInAsAdmin("mod")
         val mine = backend.addPrivateTab(songName = "Wonderwall", author = "mod")
         val editor = newEditOwnTab(mine.songId, mine.tabId)
         editor.typeContent("{ch:Em7}Today is gonna be the day")
@@ -90,7 +90,7 @@ class ModeratorTest {
         assertEquals(Tab.STATUS_PRIVATE, backend.tab(mine.tabId)?.status)
 
         val screen = newTabScreen(mine.tabId)
-        assertTrue(screen.state.shown().isModerator)
+        assertTrue(screen.state.shown().isAdmin)
         screen.publish()
         assertEquals(Tab.STATUS_APPROVED, screen.state.shown().tab?.status)
         assertEquals(Tab.STATUS_APPROVED, backend.tab(mine.tabId)?.status)
@@ -98,7 +98,7 @@ class ModeratorTest {
 
     @Test
     fun changingADeclinedTabPublishesIt() = app.scenario {
-        signInAsModerator("mod")
+        signInAsAdmin("mod")
         val mine = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "{ch:Em7}Today", difficulty = "novice", status = "rejected", author = "mod")
         val editor = newEditOwnTab(mine.songId, mine.tabId)
         editor.typeContent("{ch:Em7}Today is gonna be the day")
@@ -110,9 +110,9 @@ class ModeratorTest {
 
     @Test
     fun whatCantBePublishedWaitsForReview() = app.scenario {
-        signInAsModerator("mod")
+        signInAsAdmin("mod")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
-        backend.moderators.clear()  // revoked, which the app hasn't heard yet
+        backend.admins.clear()  // revoked, which the app hasn't heard yet
 
         val screen = writePublicTab(wonderwall.songId)
         screen.submitTab()
@@ -128,14 +128,14 @@ class ModeratorTest {
         assertEquals(Tab.STATUS_PENDING, tab.state.shown().tab?.status)
 
         // once it's granted again, trying again works
-        backend.moderators += "mod"
+        backend.admins += "mod"
         tab.publish()
         assertEquals(Tab.STATUS_APPROVED, tab.state.shown().tab?.status)
     }
 
     @Test
-    fun onlyTheModeratorsOwnAccountPublishes() = app.scenario {
-        signInAsModerator("mod")
+    fun onlyTheAdminsOwnAccountPublishes() = app.scenario {
+        signInAsAdmin("mod")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val screen = writePublicTab(wonderwall.songId)
         assertTrue(screen.state.shown().publishes)
@@ -147,12 +147,128 @@ class ModeratorTest {
     }
 
     @Test
-    fun aModeratorHasNoProUntilTheyGetSome() = app.scenario {
-        signInAsModerator("mod")
+    fun anAdminOpensAnyonesPrivateTabButCantShareOrChangeIt() = app.scenario {
+        val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice", readers = listOf("bob"))
+        signInAsAdmin("mod")
+
+        val state = newTabScreen(tab.tabId).state.shown()
+
+        assertEquals(LoadingState.Success, state.loadingState)
+        assertTrue(state.content.isNotEmpty())
+        assertTrue(state.isSeenAsAdmin)
+        assertFalse(state.sharesPrivateTab)
+        assertFalse(state.canEditOwn)
+    }
+
+    @Test
+    fun anAdminSharesTheirOwnPrivateTabsAndOnesSharedWithThem() = app.scenario {
+        signInAsAdmin("mod")
+        for (author in listOf("mod", "alice")) {
+            val tab = backend.addPrivateTab(songName = "Song by $author", author = author, readers = listOf("mod"))
+            assertTrue(newTabScreen(tab.tabId).state.shown().sharesPrivateTab)
+        }
+    }
+
+    @Test
+    fun anAdminOpensATakenDownTabUntilTheyArentOneAnyMore() = app.scenario {
+        val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
+        backend.takeDownPrivateTab(tab.tabId)
+        signInAsAdmin("mod")
+        assertEquals(LoadingState.Success, newTabScreen(tab.tabId).state.shown().loadingState)
+
+        // the saved copy goes too
+        backend.admins.clear()
+        val state = newTabScreen(tab.tabId).state.shown()
+        assertEquals(LoadingState.Error(Message.TabAccessLost), state.loadingState)
+        assertTrue(state.content.isEmpty())
+    }
+
+    @Test
+    fun aSavedPrivateTabIsForgottenWhenTheAdminSignsOut() = app.scenario {
+        val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
+        signInAsAdmin("mod")
+        newTabScreen(tab.tabId).state.shown()
+
+        signIn("bob")
+        val state = newTabScreen(tab.tabId).state.shown()
+        assertEquals(LoadingState.Error(Message.TabAccessLost), state.loadingState)
+        assertTrue(state.content.isEmpty())
+    }
+
+    @Test
+    fun adminModeIsOffUntilAnAdminTurnsItOn() = app.scenario {
+        val privateTab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        signInAsAdmin("mod", adminMode = false)
+        assertTrue(newAdvancedSettings().state.shown().showAdminMode)
+        assertFalse(newAdvancedSettings().state.shown().adminMode)
+
+        // like anyone's account
+        assertTrue(newTabScreen(privateTab.tabId).state.shown().loadingState is LoadingState.Error)
+        val writing = writePublicTab(wonderwall.songId)
+        assertFalse(writing.state.shown().publishes)
+        writing.submitTab()
+        assertEquals(Tab.STATUS_PENDING, backend.tab(writing.state.shown().createdTabId!!)?.status)
+
+        newAdvancedSettings().setAdminMode(true)
+        assertTrue(newAdvancedSettings().state.shown().adminMode)
+        assertEquals(LoadingState.Success, newTabScreen(privateTab.tabId).state.shown().loadingState)
+        assertTrue(writePublicTab(wonderwall.songId).state.shown().publishes)
+    }
+
+    @Test
+    fun turningAdminModeOffForgetsOthersPrivateTabs() = app.scenario {
+        val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
+        signInAsAdmin("mod")
+        assertEquals(LoadingState.Success, newTabScreen(tab.tabId).state.shown().loadingState)
+
+        newAdvancedSettings().setAdminMode(false)
+
+        val state = newTabScreen(tab.tabId).state.shown()
+        assertEquals(LoadingState.Error(Message.TabAccessLost), state.loadingState)
+        assertTrue(state.content.isEmpty())
+    }
+
+    @Test
+    fun onlyAdminsGetAdminMode() = app.scenario {
+        // left on by an admin who used this phone before
+        signInAsAdmin("mod")
+        val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
+        signIn("bob")
+
+        val settings = newAdvancedSettings()
+        settings.setAdminMode(true)
+        assertFalse(settings.state.shown().showAdminMode)
+        assertFalse(settings.state.shown().adminMode)
+        assertFalse(account.isAdmin.value)
+        assertTrue(newTabScreen(tab.tabId).state.shown().loadingState is LoadingState.Error)
+    }
+
+    @Test
+    fun anAdminJoinsATabTheyreInvitedToLikeAnyone() = app.scenario {
+        val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
+        signInWithPro("alice")
+        newTabScreen(tab.tabId).state.shown()
+        val share = newTabShareDialog(tab.tabId)
+        share.createInvite()
+        signInAsAdmin("mod")
+
+        val sheet = newJoin(share.state.shown().inviteLink!!)
+        sheet.typeName("Mod")
+        sheet.join()
+        sheet.state.shown()
+
+        assertEquals(listOf("alice", "mod"), backend.tab(tab.tabId)?.readers)
+        assertTrue(newTabScreen(tab.tabId).state.shown().sharesPrivateTab)
+    }
+
+    @Test
+    fun anAdminHasNoProUntilTheyGetSome() = app.scenario {
+        signInAsAdmin("mod")
         assertFalse(account.isPlus.value)
         accountServer.grantPro("mod")
         settle()
         assertTrue(account.isPlus.value)
-        assertTrue(account.isModerator.value)
+        assertTrue(account.isAdmin.value)
     }
 }

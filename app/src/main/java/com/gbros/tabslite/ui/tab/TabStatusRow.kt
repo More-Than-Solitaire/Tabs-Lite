@@ -34,7 +34,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
  * A badge for a private tab (with [sharedWithCount], people besides the author), or an [isOwnTab] under review or gone from the server,
- * with the author's action moving it on (a spinner while [isChangingStatus]), which is [onPublish] for a moderator; nothing for any other tab. [ReviewResponseCard] says it's declined.
+ * with the author's action moving it on (a spinner while [isChangingStatus]), which is [onPublish] for an admin; nothing for any other tab. [ReviewResponseCard] says it's declined.
  */
 @Composable
 fun TabStatusRow(
@@ -44,8 +44,10 @@ fun TabStatusRow(
     sharedWithCount: Int = 0,
     onSubmitForReview: () -> Unit,
     onCancelReview: () -> Unit,
-    /** Publishes the tab without review, or null if the user isn't a moderator */
+    /** Publishes the tab without review, or null if the user isn't an admin */
     onPublish: (() -> Unit)? = null,
+    /** Whether the user can open this private tab only as an admin */
+    isSeenAsAdmin: Boolean = false,
     onDelete: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -105,6 +107,7 @@ fun TabStatusRow(
                         when {
                             !isPrivate -> R.string.message_tab_under_review_info
                             isOwnTab -> R.string.message_private_tab_info_own
+                            isSeenAsAdmin -> R.string.message_private_tab_info_admin
                             else -> R.string.message_private_tab_info_shared
                         }
                     )
@@ -207,10 +210,10 @@ private fun TabStatusRowPendingPreview() {
     }
 }
 
-/** Preview of a moderator's own tab that couldn't be published at once. */
+/** Preview of an admin's own tab that couldn't be published at once. */
 @Preview(showBackground = true)
 @Composable
-private fun TabStatusRowModeratorPreview() {
+private fun TabStatusRowAdminPreview() {
     AppTheme {
         TabStatusRow(status = Tab.STATUS_PENDING, isOwnTab = true, isChangingStatus = false, onSubmitForReview = {}, onCancelReview = {}, onPublish = {})
     }

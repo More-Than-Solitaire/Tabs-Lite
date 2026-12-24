@@ -61,6 +61,9 @@ interface TabsBackend {
     /** @throws NotFoundException if the tab doesn't exist */
     suspend fun fetchTab(tabId: String): Tab = fetchTabs(listOf(tabId)).first()
 
+    /** Anyone's private or taken-down tab, which only admins can read. Throws [NotFoundException] if it isn't one, or the user isn't an admin. */
+    suspend fun fetchTabAsAdmin(tabId: String): Tab
+
     /** The most voted version of each popular song, without content, most popular first */
     suspend fun fetchTopTabs(): List<Tab>
 
@@ -99,9 +102,9 @@ interface TabsBackend {
     suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean = false, forgetAnswer: Boolean = resubmit)
 
     /**
-     * Makes the signed in moderator's tab with [tabId], or their fix to it ([isFix]), public without a review. It must be
+     * Makes the signed in admin's tab with [tabId], or their fix to it ([isFix]), public without a review. It must be
      * submitted already. False if it still has to wait, as a fix to a tab that's waiting for review itself does.
-     * Throws if they aren't a moderator, or it can't be published.
+     * Throws if they aren't an admin, or it can't be published.
      */
     suspend fun publishSubmission(tabId: String, isFix: Boolean): Boolean
 
@@ -147,14 +150,14 @@ interface TabsBackend {
     /** Null if there isn't one or nobody is signed in */
     suspend fun fetchMyTabEdit(tabId: String): TabEditRequestType?
 
-    /** What moderators answered about the signed in user's tabs and fixes that the user isn't done with; empty if nobody is signed in */
+    /** What moderators answered about the signed in user's tabs and fixes that the user isn't done with, the latest for each tab; empty if nobody is signed in */
     suspend fun fetchReviewResponses(): List<ReviewResponse>
 
-    /** @throws IllegalStateException if nobody is signed in */
-    suspend fun markReviewResponseRead(tabId: String)
+    /** The answer about the user's own tab, or their fix to it if [isFix]. Throws [IllegalStateException] if nobody is signed in. */
+    suspend fun markReviewResponseRead(tabId: String, isFix: Boolean)
 
-    /** Does nothing if there's none. Throws [IllegalStateException] if nobody is signed in. */
-    suspend fun deleteReviewResponse(tabId: String)
+    /** As [markReviewResponseRead]. Does nothing if there's none. */
+    suspend fun deleteReviewResponse(tabId: String, isFix: Boolean)
 
     /** @throws AccessDeniedException if the server refuses */
     suspend fun createTabInvite(tabId: String, secret: String, invite: SharingRules.Invite)

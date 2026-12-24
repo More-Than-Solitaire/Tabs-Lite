@@ -42,6 +42,8 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
     override suspend fun search(title: String, artistId: String?, page: Int, types: Set<TabType>): SearchRequestType =
         tabsLiteSearch.search(title, artistId, page, types)
 
+    override suspend fun fetchTabAsAdmin(tabId: String): Tab = throw AccountsUnavailableException()
+
     override suspend fun fetchTopTabs(): List<Tab> = tabsLiteSearch.fetchTopTabs()
 
     // this edition sends nothing about what the user reads
@@ -126,9 +128,9 @@ class ProxyTabsBackend internal constructor(private val api: TabsLiteApi) : Tabs
 
     override suspend fun fetchReviewResponses(): List<ReviewResponse> = emptyList()
 
-    override suspend fun markReviewResponseRead(tabId: String): Unit = throw AccountsUnavailableException()
+    override suspend fun markReviewResponseRead(tabId: String, isFix: Boolean): Unit = throw AccountsUnavailableException()
 
-    override suspend fun deleteReviewResponse(tabId: String): Unit = throw AccountsUnavailableException()
+    override suspend fun deleteReviewResponse(tabId: String, isFix: Boolean): Unit = throw AccountsUnavailableException()
 
     override suspend fun createSong(song: SongRequestType): String = throw AccountsUnavailableException()
 

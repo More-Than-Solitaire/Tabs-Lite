@@ -10,7 +10,7 @@ import type { Tab } from './tab';
  * - `textOnly`: typos, spacing, and moving notes to the description (3)
  * - `obviousTypos`: obvious lyric typos, a tuning or capo that doesn't match the tab, and moving notes (4)
  * - `detailsOnly`: as `obviousTypos`, without the lyrics (5)
- * - `noLimit`: anything, since a moderator's fix isn't reviewed
+ * - `noLimit`: anything, since an admin's fix isn't reviewed
  */
 export type FixLimit = 'anyMistake' | 'textOnly' | 'obviousTypos' | 'detailsOnly' | 'noLimit';
 
@@ -26,8 +26,8 @@ export function fixLimit(votes: number, rating: number, byAuthor: boolean): FixL
 }
 
 /** What a fix to `tab` by the account `uid` (null when signed out) may change */
-export function fixLimitOf(tab: Pick<Tab, 'votes' | 'rating' | 'contributorUid'>, uid: string | null | undefined, isModerator: boolean): FixLimit {
-  return isModerator ? 'noLimit' : fixLimit(tab.votes, tab.rating, isAuthor(tab, uid));
+export function fixLimitOf(tab: Pick<Tab, 'votes' | 'rating' | 'contributorUid'>, uid: string | null | undefined, isAdmin: boolean): FixLimit {
+  return isAdmin ? 'noLimit' : fixLimit(tab.votes, tab.rating, isAuthor(tab, uid));
 }
 
 /** What a fix may change, for the Edit tab dialog (the app's `description_fix_*`) */

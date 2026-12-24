@@ -525,6 +525,9 @@ class TestAdvancedSettingsScreen internal constructor(
      */
     fun chooseAutoscrollMode(mode: AutoscrollMode) = viewModel.setAutoscrollMode(mode)
 
+    /** Turn admin mode on or off */
+    fun setAdminMode(on: Boolean) = viewModel.setAdminMode(on)
+
     /** Set how opaque the autoscroll button is */
     fun setAutoscrollButtonOpacity(opacity: Float) = viewModel.setAutoscrollButtonOpacity(opacity)
 
@@ -931,7 +934,7 @@ class TestTabScreen internal constructor(
      */
     fun submitForReview() = viewModel.onSubmitForReview()
 
-    /** Tap Publish on a moderator's own tab, and confirm */
+    /** Tap Publish on an admin's own tab, and confirm */
     fun publish() = viewModel.onPublish()
 
     /** Delete the user's own private tab, here and on the server */

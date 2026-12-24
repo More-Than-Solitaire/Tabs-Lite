@@ -639,7 +639,7 @@ class CreateTest {
         assertNull(screen.state.shown().createdTabId)
         assertEquals(1, backend.tabsOf("Wonderwall").size)
         assertEquals("Fixed a typo", backend.editsOf(wonderwall.tabId)["alice"]?.summary)
-        // the tab is unchanged for everyone else until a moderator approves the fix
+        // the tab is unchanged for everyone else until an admin approves the fix
         assertEquals("[Verse]\n{ch:Em7}Today is gona be the day", backend.tab(wonderwall.tabId)?.content)
         signIn("bob")
         assertEquals("[Verse]\n{ch:Em7}Today is gona be the day", newTabScreen(wonderwall.tabId).state.shown().tab?.content)

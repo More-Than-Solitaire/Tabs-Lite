@@ -430,8 +430,10 @@ data class TabUiState(
 
     /** Their own private, pending or declined tab, which they change in place rather than suggesting a fix */
     val canEditOwn: Boolean = false,
-    /** Whether what the signed-in user submits is published without review, as a moderator's */
-    val isModerator: Boolean = false,
+    /** Whether what the signed-in user submits is published without review, as an admin's */
+    val isAdmin: Boolean = false,
+    /** Whether the user can open this private tab only as an admin, so can't share or leave it */
+    val isSeenAsAdmin: Boolean = false,
     /** What a fix the user suggests to [tab] may change, or null until it has loaded */
     val fixLimit: FixLimit? = null,
     /** Whether this edition has accounts; the getters below say what to show without them */
@@ -501,8 +503,8 @@ data class TabUiState(
 
     /** Importing a file needs the create screen, which an edition without accounts doesn't have */
     val showImport: Boolean get() = accountsAvailable
-    /** Whether the share button opens the private tab's share dialog rather than sharing its link */
-    val sharesPrivateTab: Boolean get() = accountsAvailable && tab?.isPrivate == true
+    /** Whether the share button opens the private tab's share dialog rather than sharing its link, as for an admin it isn't shared with */
+    val sharesPrivateTab: Boolean get() = accountsAvailable && tab?.isPrivate == true && !isSeenAsAdmin
 
     /** Null for the app's own create screen */
     val newVersionOnWebUrl: String? get() = tab?.takeIf { !accountsAvailable }?.let { CreateOnWeb.newVersion(it.songId, it.tabId) }
@@ -1042,8 +1044,10 @@ class TabViewModel(
         val signedInUid: String?,
         /** The signed-in account's email address, or null */
         val email: String?,
-        /** Whether the signed-in account is a moderator */
-        val isModerator: Boolean,
+        /** Whether the signed-in account is an admin with admin mode on */
+        val isAdmin: Boolean,
+        /** Whether the signed-in account is an admin, with admin mode on or off */
+        val hasAdminRole: Boolean,
         /** The user's own playlists (not Favorites or Popular) */
         val playlists: List<Playlist>,
     )
@@ -1052,10 +1056,10 @@ class TabViewModel(
     private val userPart: Flow<UserPart> = combine(
         settings.settings,
         account.isPlus,
-        combine(account.signedInUid, account.isModerator, ::Pair),
+        combine(account.signedInUid, account.isAdmin, account.hasAdminRole, ::Triple),
         playlists.observePlaylists(),
         account.currentUser,
-    ) { settings, isPlus, (uid, isModerator), allPlaylists, user ->
+    ) { settings, isPlus, (uid, isAdmin, hasAdminRole), allPlaylists, user ->
         UserPart(
             fontStyle = settings.fontStyle,
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
@@ -1063,7 +1067,8 @@ class TabViewModel(
             pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             signedInUid = uid,
             email = user?.email,
-            isModerator = isModerator,
+            isAdmin = isAdmin,
+            hasAdminRole = hasAdminRole,
             playlists = allPlaylists,
         )
     }.distinctUntilChanged()
@@ -1145,8 +1150,9 @@ class TabViewModel(
             accountsAvailable = account.accountsAvailable,
             isOwnTab = tab?.isWrittenBy(user.signedInUid) == true,
             canEditOwn = tab?.isEditableBy(user.signedInUid) == true,
-            isModerator = user.isModerator,
-            fixLimit = tab?.let { FixLimit.of(it, user.signedInUid, user.isModerator) },
+            isAdmin = user.isAdmin,
+            isSeenAsAdmin = user.hasAdminRole && tab?.isPrivate == true && user.signedInUid !in tab.readers,
+            fixLimit = tab?.let { FixLimit.of(it, user.signedInUid, user.isAdmin) },
             isChangingStatus = screen.changingStatus,
             isTabDeleted = screen.deleted,
             fontSizeSp = screen.fontSizeSp,
@@ -1226,7 +1232,7 @@ class TabViewModel(
 
     /** Throws away the user's declined fix to this tab */
     fun onDiscardDeclinedFix() {
-        storedResponse.value?.takeIf { it.isFix && !it.isApproved }?.let { reviews.discard(it.tabId) }
+        storedResponse.value?.takeIf { it.isFix && !it.isApproved }?.let { reviews.discardFix(it.tabId) }
     }
 
     /** What the tab screen shows */
@@ -2289,7 +2295,7 @@ class TabViewModel(
         }
     }
 
-    /** Publishes the moderator's own private or pending tab without review; if that fails, it waits for one */
+    /** Publishes the admin's own private or pending tab without review; if that fails, it waits for one */
     fun onPublish() = changeOwnTab("publish") { tab ->
         if (!tabs.publishOwnTab(tab)) screen.update { it.copy(userMessage = UserMessage(Message.TabNotPublished, isError = true)) }
     }

@@ -30,6 +30,7 @@ public struct FakeSettings: Hashable {
     public var tunerA4Hz = Note.defaultA4Hz
     public var tuningId = TuningPresets.guitarStandard.id
     public var fontSizeSp: Double = 14
+    public var adminMode = false
     public init() {}
 }
 
@@ -54,6 +55,8 @@ public final class FakeStore {
     public var copiedText: CopiedText? = nil
     /// Whether the signed in account has Tabs Lite Pro. Off by default; the app's `-pro` launch argument turns it on.
     public var isPlus = false
+    /// The signed in account is an admin
+    public var hasAdminRole = false
     /// The TV the fakes pretend to be connected to, for screenshots of the remote (`-casting`)
     public var castingTo: String? = nil
     /// The tab that TV shows, if it isn't the one open on the phone (`-tvTab`)

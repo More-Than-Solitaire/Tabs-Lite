@@ -14,8 +14,10 @@ export interface PianoVoicing {
   inversion: number;
 }
 
-/** How a chord says "major", as in the app's `PianoChord` (which has no `Ma`, unlike chord simplifying) */
-const MAJOR_MARKS = ['maj', 'Maj', 'MAJ', 'M', 'Δ', '^'];
+/** How a chord says "major", as in the app's `PianoChord`; `ma` counts too, before a number */
+const MAJOR_MARKS = ['maj', 'Maj', 'MAJ', 'Ma', 'M', 'Δ', '^'];
+/** The semitones above the root of a number after "add" or a slash */
+const ADDED: Record<number, number> = { 2: 2, 4: 5, 6: 9, 9: 14, 11: 17, 13: 9 };
 const MAX_NOTES_FOR_INVERSIONS = 4;
 
 export function allKeys(v: PianoVoicing): number[] {
@@ -34,7 +36,8 @@ export interface ChordNotes {
 /** The notes of a chord name like Am7, G/B or F#m7b5, or null if not understood. */
 export function chordNotes(chordName: string): ChordNotes | null {
   const name = chordName.trim().replace('6/9', '69');
-  const slash = name.indexOf('/');
+  // a slash before a number adds to the chord (Em7/9, Cadd9/#11), so only one before anything else is a bass note's
+  const slash = name.search(/\/(?![#b+-]?[0-9])/);
   const chordPart = slash >= 0 ? name.slice(0, slash) : name;
 
   let bass: number | null = null;
@@ -149,7 +152,10 @@ function parseIntervals(rawSuffix: string): number[] | null {
     return Number(digits);
   };
 
-  if (MAJOR_MARKS.some(at)) {
+  // "ma" only counts before a number (Cma7), or Cmadd9 would be read as major
+  const atMa = () => /^ma[0-9]/.test(suffix.slice(i));
+
+  if (atMa() || MAJOR_MARKS.some(at)) {
     // major extension, handled in the loop
   } else if (at('min')) {
     third = 3;
@@ -165,7 +171,7 @@ function parseIntervals(rawSuffix: string): number[] | null {
     fifth = 6;
     diminished = true;
     i += 3;
-  } else if (at('°') || at('o')) {
+  } else if (at('°') || at('º') || at('o')) {
     third = 3;
     fifth = 6;
     diminished = true;
@@ -187,10 +193,19 @@ function parseIntervals(rawSuffix: string): number[] | null {
   while (i < suffix.length) {
     if (at('add')) {
       i += 3;
-      const n = readNumber();
-      const added = n === 2 ? 2 : n === 4 ? 5 : n === 6 || n === 13 ? 9 : n === 9 ? 14 : n === 11 ? 17 : null;
-      if (added === null) return null;
-      extras.push(added);
+      const shift = at('b') ? -1 : at('#') ? 1 : 0;
+      if (shift) i += 1;
+      const added = ADDED[readNumber() ?? -1];
+      if (added === undefined) return null;
+      extras.push(added + shift);
+    } else if (at('/')) {
+      i += 1;
+      // an altered number (the #11 of Cadd9/#11) is read as it is without the slash
+      if (/\d/.test(suffix.charAt(i))) {
+        const added = ADDED[readNumber()!];
+        if (added === undefined) return null;
+        extras.push(added);
+      }
     } else if (at('sus')) {
       i += 3;
       const c = suffix.charAt(i);
@@ -207,9 +222,9 @@ function parseIntervals(rawSuffix: string): number[] | null {
     } else if (at('no5')) {
       fifth = null;
       i += 3;
-    } else if (!hasExtension && MAJOR_MARKS.some(at)) {
+    } else if (!hasExtension && (atMa() || MAJOR_MARKS.some(at))) {
       const isDelta = at('Δ') || at('^');
-      i += MAJOR_MARKS.find(at)!.length;
+      i += atMa() ? 2 : MAJOR_MARKS.find(at)!.length;
       const n = readNumber();
       if (n !== null) {
         if (!applyExtension(n, true)) return null;
@@ -217,7 +232,8 @@ function parseIntervals(rawSuffix: string): number[] | null {
     } else if (!hasExtension && /\d/.test(suffix.charAt(i))) {
       if (!applyExtension(readNumber()!, false)) return null;
     } else if (at('b') || at('-') || at('#') || at('+')) {
-      const flat = at('b') || at('-');
+      const sign = suffix.charAt(i);
+      const flat = sign === 'b' || sign === '-';
       i += 1;
       const n = readNumber();
       if (n === 5) fifth = flat ? 6 : 8;
@@ -225,7 +241,8 @@ function parseIntervals(rawSuffix: string): number[] | null {
       else if (n === 11) extras.push(flat ? 16 : 18);
       else if (n === 13) extras.push(flat ? 20 : 22);
       else if (n === null) {
-        if (!flat) fifth = 8;
+        // a trailing + means augmented; a trailing # is a misplaced sharp (Fm# for F#m)
+        if (sign === '+') fifth = 8;
         else return null;
       } else return null;
     } else if (at('aug')) {

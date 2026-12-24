@@ -108,7 +108,7 @@ open class AppContainer(
     val settings: SettingsRepository by lazy { SettingsRepository(dataAccess) }
 
     /** Tabs, search, song versions, chord shapes and creating songs and tabs */
-    val tabs: TabRepository by lazy { TabRepository(dataAccess, backend, scope = appScope, remoteSettings = remoteSettings, network = network, recordingStore = recordingStore) }
+    val tabs: TabRepository by lazy { TabRepository(dataAccess, backend, scope = appScope, remoteSettings = remoteSettings, network = network, recordingStore = recordingStore, isAdmin = { account.awaitIsAdmin() }) }
 
     /** Sign-in, Pro status and purchases */
     val account: AccountRepository by lazy {
@@ -188,7 +188,9 @@ open class AppContainer(
         sponsorships.start()
         playlists.start(sync = !storageFull)
         // not from the in-memory copy, which would forget that they were claimed
-        if (edition.accountsAvailable && !storageFull) appScope.launch { tabs.claimOldTabsOnSignIn(account.signedInUid) }
+        if (edition.accountsAvailable && !storageFull) {
+            appScope.launch { tabs.claimOldTabsOnSignIn(account.signedInUid, onClaimed = { if (showsReviews) reviews.refreshNow() }) }
+        }
         if (showsReviews) reviews.start()
         appScope.launch { remoteSettings.refresh() }
         appScope.launch {

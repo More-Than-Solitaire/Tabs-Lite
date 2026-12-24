@@ -1123,7 +1123,8 @@ fun TabScreen(
                     isChangingStatus = state.isChangingStatus,
                     onSubmitForReview = onSubmitForReview,
                     onCancelReview = onCancelReview,
-                    onPublish = onPublish.takeIf { state.isModerator },
+                    onPublish = onPublish.takeIf { state.isAdmin },
+                    isSeenAsAdmin = state.isSeenAsAdmin,
                     onDelete = onDeleteTab,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )

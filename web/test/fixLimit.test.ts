@@ -30,7 +30,7 @@ describe('fixLimit', () => {
     expect(fixLimitOf(tab, null, false)).toBe('textOnly');
   });
 
-  it('has no limit for moderators', () => {
-    expect(fixLimitOf({ votes: 5000, rating: 5, contributorUid: 'alice' }, 'mod', true)).toBe('noLimit');
+  it('has no limit for admins', () => {
+    expect(fixLimitOf({ votes: 5000, rating: 5, contributorUid: 'alice' }, 'admin', true)).toBe('noLimit');
   });
 });
