@@ -238,7 +238,9 @@ public protocol DocumentEditorActions: AnyObject {
     func sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?)
     /// The text last selected was copied or cut (called just before or after); pasting it brings its chords back
     func textCopied()
-    /// Put a chord above the character after the cursor
+    /// Put the cursor at the end of the content, as when the empty space below it is tapped
+    func placeCursorAtEnd()
+    /// Put a chord above the character after the cursor, or in a row after the chord before it if no words are between
     func addChordAtCursor(name: String)
     func renameChord(line: Int, chordIndex: Int, name: String)
     func moveChord(line: Int, chordIndex: Int, delta: Int)

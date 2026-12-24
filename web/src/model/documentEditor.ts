@@ -4,16 +4,19 @@
  * editor (`sectionTextChanged`, `staffCellTapped`, `fretPadKey`, …); keep the two in step.
  */
 import {
-  addChordAt,
+  addChordAtCursorOf,
+  backspaceChord,
   contentFromMarkup,
   copyText,
   editSection,
+  endOfContent,
   insertSectionHeader,
   insertStaff,
   positionIn,
   removeLines,
   replaceLines,
   sectionIndexOf,
+  spreadChordRow,
   textOf,
   type CopiedText,
   type DocPosition,
@@ -90,8 +93,10 @@ export function sectionTextChanged(state: DocumentEditorState, sectionIndex: num
   const section = state.content.sections[sectionIndex];
   if (!section) return state;
   const textChanged = text !== textOf(state.content, section);
+  const backspaced = textChanged ? backspaceChord(state.content, sectionIndex, text, state.selection, Math.max(selectionStart, selectionEnd)) : null;
+  if (backspaced) return movedTo(state, ...backspaced);
   const clip = state.copied ? { copied: state.copied, selection: state.selection, cursor: Math.max(selectionStart, selectionEnd) } : undefined;
-  const content = textChanged ? editSection(state.content, sectionIndex, text, clip) : state.content;
+  const content = textChanged ? editSection(state.content, sectionIndex, text, clip, Math.max(selectionStart, selectionEnd)) : state.content;
   // the edited section's lines start where they did, so the field's selection maps onto them directly
   const start = positionIn(text, section.start, Math.min(selectionStart, selectionEnd));
   const end = positionIn(text, section.start, Math.max(selectionStart, selectionEnd));
@@ -105,6 +110,23 @@ export function sectionTextChanged(state: DocumentEditorState, sectionIndex: num
     fretPadOpen: false,
     staffAsText: movedIntoStaff ? true : section.kind === 'text' ? false : state.staffAsText,
   };
+}
+
+/**
+ * The cursor was placed in the text by a click or a key: in a row of chords, make room under them for it to get to
+ * where they're drawn
+ */
+export function cursorPlaced(state: DocumentEditorState): DocumentEditorState {
+  const { selection } = state;
+  if (!selection || state.fretPadOpen || selection.start.line !== selection.end.line || selection.start.column !== selection.end.column) return state;
+  const [content, cursor] = spreadChordRow(state.content, selection.start);
+  return content === state.content ? state : movedTo(state, content, cursor);
+}
+
+/** Put the cursor at the end of the content, as when the empty space below it is clicked */
+export function placeCursorAtEnd(state: DocumentEditorState): DocumentEditorState {
+  const [content, cursor] = spreadChordRow(state.content, endOfContent(state.content));
+  return { ...movedTo(state, content, cursor), staffAsText: false };
 }
 
 /** Whether an edit added a staff of tablature, which needs a tuning to name its strings */
@@ -212,10 +234,11 @@ export function deleteStaff(state: DocumentEditorState, sectionIndex: number): D
   return { ...state, content: removeLines(state.content, section.start, section.end), selection: null, fretPadOpen: false, staffAsText: false, lastDigit: null };
 }
 
-/** Put a chord above the character after the cursor */
+/** Put a chord above the character after the cursor, or in a row after the chord before it if no words are between */
 export function addChordAtCursor(state: DocumentEditorState, name: string): DocumentEditorState {
-  const cursor = cursorOrEnd(state);
-  return { ...state, content: addChordAt(state.content, cursor.line, cursor.column, name) };
+  const before = cursorOrEnd(state);
+  const [content, cursor] = addChordAtCursorOf(state.content, before, name);
+  return cursor === before ? { ...state, content } : movedTo(state, content, cursor);
 }
 
 /** Start a new section such as `[Chorus]` at the cursor */
