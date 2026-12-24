@@ -138,6 +138,37 @@ class BridgedTabsBackendTest {
         )
     }
 
+    /** Answers only the query for everyone's private and taken-down tabs, with a private tab `t1` */
+    private fun onlyAdminsFindTheTab() {
+        firestore.queryResult = { query ->
+            val asksAsAdmin = FirestoreFilter.InArray("status", listOf("private", "takedown")) in (query.filter as FirestoreFilter.And).filters
+            FirestoreQuerySnapshot(if (asksAsAdmin) listOf(FirestoreDocument("t1", tabFields("t1", status = "private"))) else emptyList(), isFromCache = false)
+        }
+    }
+
+    @Test
+    fun adminsCanFetchEveryonesPrivateAndTakenDownTabs() = runTest {
+        uid = "boss"
+        firestore.documents["entitlements/boss"] = mapOf("active" to false, "admin" to true)
+        onlyAdminsFindTheTab()
+
+        assertEquals("t1", backend.fetchTabs(listOf("t1")).single().tabId)
+        assertEquals(1, firestore.queries.last().first.limit)
+    }
+
+    @Test
+    fun nobodyElseAsksForOthersPrivateTabs() = runTest {
+        onlyAdminsFindTheTab()
+        assertFailsWith<NotFoundException> { backend.fetchTabs(listOf("t1")) }
+
+        // a free account with no entitlement, and one with Pro
+        firestore.documents["entitlements/pro"] = mapOf("active" to true)
+        for (account in listOf("free", "pro")) {
+            uid = account
+            assertFailsWith<NotFoundException> { backend.fetchTabs(listOf("t1")) }
+        }
+    }
+
     @Test
     fun offlineTabFetchIsNoInternet() = runTest {
         firestore.queryError = FirebaseBridgeError(FirebaseBridgeException.UNAVAILABLE, "offline")

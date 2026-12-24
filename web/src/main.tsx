@@ -120,7 +120,7 @@ function App({ url }: { url: URL }) {
   if (/^\/tuner\/?$/.test(path)) return <TunerPage />;
   if (/^\/account\/?$/.test(path)) return <AccountPage />;
   if (/^\/responses\/?$/.test(path)) return <ResponsesPage />;
-  if (/^\/review\/?$/.test(path)) return <ModeratorReview />;
+  if (/^\/review\/?$/.test(path)) return <AdminReview />;
   if (/^\/sign-in\/?$/.test(path)) return <SignInPage />;
   if (/^\/tv\/?$/.test(path)) return <TvPage linkCode={url.searchParams.get('code') ?? ''} />;
   // the TV cast page runs on its own, without the site around it (see the end of this file)
@@ -193,9 +193,9 @@ function ProOnly({ placeholder, children }: { placeholder: ComponentChildren; ch
   return isPlus ? <>{children}</> : <HomePage />;
 }
 
-/** The review page, in a chunk of its own as only moderators open it. Anyone else gets the home page, or signs in first. */
-function ModeratorReview() {
-  const { ready, user, plusKnown, isModerator } = useAccount();
+/** The review page, in a chunk of its own as only admins open it. Anyone else gets the home page, or signs in first. */
+function AdminReview() {
+  const { ready, user, plusKnown, isAdmin } = useAccount();
   const [page, setPage] = useState<{ Page: ComponentType } | 'failed' | null>(null);
   const load = () => {
     setPage(null);
@@ -208,15 +208,15 @@ function ModeratorReview() {
     );
   };
   useEffect(() => {
-    if (isModerator) load();
-  }, [isModerator]);
+    if (isAdmin) load();
+  }, [isAdmin]);
   if (ready && !user)
     return (
       <p class="status">
         <SignInLink>Sign in</SignInLink> to review tabs and fixes.
       </p>
     );
-  if (plusKnown && !isModerator) return <HomePage />;
+  if (plusKnown && !isAdmin) return <HomePage />;
   if (page === 'failed') return <LoadProblem onRetry={load}>Couldn’t load this page.</LoadProblem>;
   return page ? <page.Page /> : <p class="status">Loading…</p>;
 }
@@ -228,7 +228,7 @@ function hasOwnSearch(path: string): boolean {
 
 /** The site's name and links across the top, on tablets and computers. */
 function Header({ path }: { path: string }) {
-  const { isPlus, isModerator } = useAccount();
+  const { isPlus, isAdmin } = useAccount();
   return (
     <header class="site-header">
       <a href="/" class="site-name">
@@ -236,7 +236,7 @@ function Header({ path }: { path: string }) {
         <span>Tabs Lite</span>
       </a>
       <nav aria-label="Main" data-move="fade">
-        {headerLinks(isPlus, isModerator).map(({ href, label, icon }) => (
+        {headerLinks(isPlus, isAdmin).map(({ href, label, icon }) => (
           <a key={href} href={href} aria-current={isCurrentLink(href, path) ? 'page' : undefined}>
             <span class="nav-icon">
               <Icon name={icon} />

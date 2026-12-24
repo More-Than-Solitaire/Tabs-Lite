@@ -96,8 +96,8 @@ class FakeTabsBackend : TabsBackend {
     @Volatile
     var signedInUid: String? = null
 
-    /** The accounts whose submissions are published without review, as the backend checks ([FakeAccountServer.makeModerator] tells the app) */
-    val moderators = mutableSetOf<String>()
+    /** The accounts whose submissions are published without review, and who can read everyone's private and taken-down tabs, as the backend checks ([FakeAccountServer.makeAdmin] tells the app) */
+    val admins = mutableSetOf<String>()
 
     /**
      * Tab IDs in Popular order. Defaults to every tab, most votes first.
@@ -219,7 +219,7 @@ class FakeTabsBackend : TabsBackend {
     @Synchronized
     fun tab(tabId: String): Tab? = tabs[tabId]
 
-    /** A moderator sets the status of the tab with [tabId], such as `approved` or `rejected`, without telling its author why (as before they could) */
+    /** An admin sets the status of the tab with [tabId], such as `approved` or `rejected`, without telling its author why (as before they could) */
     @Synchronized
     fun review(tabId: String, status: String) {
         tabs[tabId] = tabs.getValue(tabId).copy(status = status)
@@ -498,9 +498,9 @@ class FakeTabsBackend : TabsBackend {
     }
 
     override suspend fun publishSubmission(tabId: String, isFix: Boolean): Boolean = respond {
-        // like publishAs in the backend's moderatorReviews.ts
+        // like publishAs in the backend's adminReviews.ts
         val uid = submitter()
-        if (uid !in moderators) deny()
+        if (uid !in admins) deny()
         val tab = tabs[tabId] ?: throw NotFoundException("Fake server: tab $tabId not found")
         if (isFix) {
             val fix = edits[uid to tabId] ?: throw NotFoundException("Fake server: no fix to $tabId")
@@ -560,7 +560,8 @@ class FakeTabsBackend : TabsBackend {
      */
     private fun Tab.isReadableBy(uid: String?): Boolean =
         status in setOf("approved", Tab.STATUS_PENDING) || (isPrivate && uid != null && uid in readers) ||
-            (status in setOf(STATUS_TAKEDOWN, Tab.STATUS_REJECTED) && isWrittenBy(uid))
+            (status in setOf(STATUS_TAKEDOWN, Tab.STATUS_REJECTED) && isWrittenBy(uid)) ||
+            (status in setOf(STATUS_TAKEDOWN, Tab.STATUS_PRIVATE) && uid in admins)
 
     override suspend fun fetchArtistId(artistName: String): String = respond {
         if (artistName.isBlank()) return@respond ""

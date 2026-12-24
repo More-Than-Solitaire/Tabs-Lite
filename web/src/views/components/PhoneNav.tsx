@@ -64,7 +64,7 @@ export function PhoneNav({ path, layout }: { path: string; layout: PhoneLayout }
 
 /** The signed-in account's initial, or a person, which opens a sheet with the account, the settings and the site's other pages. */
 function AvatarButton() {
-  const { user, isPlus, isModerator } = useAccount();
+  const { user, isPlus, isAdmin } = useAccount();
   const [open, setOpen] = useState(false);
   const name = user && (user.displayName || user.email);
   return (
@@ -88,7 +88,7 @@ function AvatarButton() {
                 Sign in or sign up
               </ActionRow>
             )}
-            {isModerator && (
+            {isAdmin && (
               <ActionRow icon={REVIEW.icon} href={REVIEW.href} detail="Tabs and fixes that need a person to decide">
                 {REVIEW.label}
               </ActionRow>

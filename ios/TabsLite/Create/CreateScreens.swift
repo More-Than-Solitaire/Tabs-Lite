@@ -556,14 +556,14 @@ private struct ReviewSheet: View {
 
     private var successMessageKey: String {
         if state.wasPublished { return isFix ? "message_fix_published_description" : "message_publish_tab" }
-        // a moderator's fix that couldn't be published at once
+        // an admin's fix that couldn't be published at once
         if isFix { return state.publishes ? "message_fix_not_published" : "message_fix_submitted_description" }
         return state.keepPrivate ? "message_private_tab_creation_success_description" : "message_tab_creation_success_description"
     }
 
-    /// What the Keep private switch does, which for a moderator is publishing the tab when it's off
+    /// What the Keep private switch does, which for an admin is publishing the tab when it's off
     private var keepPrivateKey: String {
-        if state.isModerator { return state.keepPrivate ? "description_keep_private_on_publish" : "message_publish_tab" }
+        if state.isAdmin { return state.keepPrivate ? "description_keep_private_on_publish" : "message_publish_tab" }
         return state.keepPrivate ? "description_keep_private_on" : "description_keep_private_off"
     }
 

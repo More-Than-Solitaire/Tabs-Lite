@@ -37,8 +37,8 @@ const kindName = (review: EscalatedReview) => (review.kind === 'fix' ? 'Suggeste
 const DONE: Record<ReviewDecision, string> = { approve: 'Approved', reject: 'Rejected', new_version: 'Made a new version' };
 
 /**
- * The tabs and fixes the automatic review couldn't decide on, for moderators to decide one by one (`/review`).
- * `main.tsx` only shows it to moderators, and the backend refuses anyone else.
+ * The tabs and fixes the automatic review couldn't decide on, for admins to decide one by one (`/review`).
+ * `main.tsx` only shows it to admins, and the backend refuses anyone else.
  */
 export function ReviewPage() {
   const [state, setState] = useState<Loaded>({ kind: 'loading' });
