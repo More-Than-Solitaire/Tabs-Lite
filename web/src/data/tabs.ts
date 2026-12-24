@@ -1,5 +1,5 @@
 import { and, collection, getDocs, limit, or, query, where, type Query, type QueryConstraint } from 'firebase/firestore/lite';
-import { getAccount, subscribeAccount, whenAccountReady, type AccountState } from '../account/account';
+import { getAccount, subscribeAccount, whenAccountReady, whenPlusKnown, type AccountState } from '../account/account';
 import { db } from '../firebase';
 import { errorCode, OfflineError } from '../model/errors';
 import { needsRefresh } from '../model/offline';
@@ -15,7 +15,7 @@ export const READABLE_STATUSES: readonly Tab['status'][] = [APPROVED, PENDING];
 export const RESTRICTED_STATUSES: readonly Tab['status'][] = [PRIVATE, TAKEDOWN, REJECTED];
 
 /** Statuses that can change without the tab being edited here, so a saved copy is checked with the server before it's shown. */
-const RECHECKED_STATUSES: readonly Tab['status'][] = [PRIVATE, PENDING, REJECTED];
+const RECHECKED_STATUSES: readonly Tab['status'][] = [PRIVATE, PENDING, TAKEDOWN, REJECTED];
 
 export function normalizeTabId(tabId: string): string {
   return /^\d+$/.test(tabId) ? UG_ID_PREFIX + tabId : tabId;
@@ -44,8 +44,8 @@ export function knownTabNames(tabId: string): TabNames | null {
 /**
  * A tab by ID: from this page's cache, then the copy saved on this device, then Firestore. Every tab
  * downloaded is saved, like the app's local tab cache, so it opens offline next time. A saved private,
- * pending or declined tab is checked with the server first when online, since its author can take away
- * access and moderators can approve or decline it.
+ * pending, taken-down or declined tab is checked with the server first when online, since its author can take
+ * away access, moderators can approve or decline it, and an admin may not be one any more.
  */
 export async function fetchTab(tabId: string): Promise<Tab | null> {
   const id = normalizeTabId(tabId);
@@ -89,8 +89,10 @@ const MAX_IDS_PER_QUERY = Math.floor(MAX_DISJUNCTIONS / READABLE_STATUSES.length
 /** Signed in, there's one more branch: private and readable. */
 const MAX_IDS_PER_SIGNED_IN_QUERY = Math.floor(MAX_DISJUNCTIONS / (READABLE_STATUSES.length + 1));
 const MAX_IDS_PER_SINGLE_STATUS_QUERY = MAX_DISJUNCTIONS;
-/** What only a tab's author can read */
+/** What only a tab's author can read (and admins, if it's taken down) */
 const HIDDEN_STATUSES = [REJECTED, TAKEDOWN];
+/** What admins can read of everyone's */
+const ADMIN_STATUSES = [PRIVATE, TAKEDOWN];
 const MAX_IDS_PER_HIDDEN_QUERY = Math.floor(MAX_DISJUNCTIONS / HIDDEN_STATUSES.length);
 
 /** Adds a tab from a list to the caches, unless it's there already: the list may be older, from before it was rated. */
@@ -180,7 +182,10 @@ function queryPublic(ids: string[]): Promise<Tab[]> {
   );
 }
 
-/** The tabs among `ids` that `uid` can read: public ones, private ones shared with them, and their own declined and taken-down ones. */
+/**
+ * The tabs among `ids` that `uid` can read: public ones, private ones shared with them, and their own declined and
+ * taken-down ones. For an admin, everyone's private and taken-down ones too.
+ */
 async function queryAsAccount(ids: string[], uid: string): Promise<Tab[]> {
   const missingFrom = (tabs: Tab[]) => ids.filter((id) => !tabs.some((tab) => tab.id === id));
   let tabs: Tab[] | null = null;
@@ -206,11 +211,15 @@ async function queryAsAccount(ids: string[], uid: string): Promise<Tab[]> {
   }
   if (!tabs) {
     tabs = await queryPublic(ids);
-    tabs.push(...(await queryRestricted(missingFrom(tabs), [where('status', '==', PRIVATE), where('readers', 'array-contains', uid)], 'private')));
+    tabs.push(...(await queryRestricted(missingFrom(tabs), [where('status', '==', PRIVATE), where('readers', 'array-contains', uid)], 'your private')));
   }
   // The rules keep a declined or taken-down tab readable by its author only, so no public status filter returns it.
   const hidden = [where('status', 'in', HIDDEN_STATUSES), where('contributor.user_id', '==', uid)];
-  tabs.push(...(await queryRestricted(missingFrom(tabs), hidden, 'declined and taken-down', MAX_IDS_PER_HIDDEN_QUERY)));
+  tabs.push(...(await queryRestricted(missingFrom(tabs), hidden, 'your declined and taken-down', MAX_IDS_PER_HIDDEN_QUERY)));
+  const missing = missingFrom(tabs);
+  if (missing.length > 0 && (await whenPlusKnown()).isAdmin) {
+    tabs.push(...(await queryRestricted(missing, [where('status', 'in', ADMIN_STATUSES)], "others' private and taken-down", MAX_IDS_PER_HIDDEN_QUERY)));
+  }
   return tabs;
 }
 
@@ -221,7 +230,7 @@ async function queryRestricted(ids: string[], filters: QueryConstraint[], what: 
     return await runQueries(chunked(ids, idsPerQuery).map((chunk) => query(tabsCollection(), ...filters, where('id', 'in', chunk), limit(chunk.length))));
   } catch (e) {
     if (!navigator.onLine) throw e;
-    console.warn(`Couldn't check for your ${what} tabs`, e);
+    console.warn(`Couldn't check for ${what} tabs`, e);
     return [];
   }
 }

@@ -180,7 +180,7 @@ internal fun ReviewTabContent(
         }
 
         if (state.mode == CreateTabMode.NewTab || state.mode == CreateTabMode.NewVersion) {
-            KeepPrivateSwitch(keepPrivate = state.keepPrivate, isModerator = state.isModerator, enabled = state.canChangePrivacy, onChange = onKeepPrivateChange)
+            KeepPrivateSwitch(keepPrivate = state.keepPrivate, isAdmin = state.isAdmin, enabled = state.canChangePrivacy, onChange = onKeepPrivateChange)
         }
 
         if (state.isBigFix) BigFixCard(publishes = state.publishes, onMakeNewVersion = onMakeNewVersion)
@@ -292,7 +292,7 @@ private fun ReviewTabContentPreview() {
     }
 }
 
-/** Preview of the review of a moderator's tab, which is published without review */
+/** Preview of the review of an admin's tab, which is published without review */
 @Preview(showBackground = true)
 @Composable
 private fun ReviewPublishPreview() {
@@ -304,7 +304,7 @@ private fun ReviewPublishPreview() {
                 capo = 2,
                 isSignedIn = true,
                 keepPrivate = false,
-                isModerator = true,
+                isAdmin = true,
                 problems = emptyList(),
             ),
             versionDescription = "Played with a capo on 2",
@@ -339,9 +339,9 @@ private fun ReviewBigFixPreview() {
     }
 }
 
-/** Whether a new tab is kept to the user, or submitted for review (published at once for a [isModerator]) so everyone can find it */
+/** Whether a new tab is kept to the user, or submitted for review (published at once for an [isAdmin]) so everyone can find it */
 @Composable
-private fun KeepPrivateSwitch(keepPrivate: Boolean, isModerator: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+private fun KeepPrivateSwitch(keepPrivate: Boolean, isAdmin: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -355,7 +355,7 @@ private fun KeepPrivateSwitch(keepPrivate: Boolean, isModerator: Boolean, enable
             Text(
                 text = stringResource(
                     id = when {
-                        isModerator -> if (keepPrivate) R.string.description_keep_private_on_publish else R.string.message_publish_tab
+                        isAdmin -> if (keepPrivate) R.string.description_keep_private_on_publish else R.string.message_publish_tab
                         keepPrivate -> R.string.description_keep_private_on
                         else -> R.string.description_keep_private_off
                     }

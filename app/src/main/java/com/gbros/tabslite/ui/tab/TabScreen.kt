@@ -1122,7 +1122,8 @@ fun TabScreen(
                     isChangingStatus = state.isChangingStatus,
                     onSubmitForReview = onSubmitForReview,
                     onCancelReview = onCancelReview,
-                    onPublish = onPublish.takeIf { state.isModerator },
+                    onPublish = onPublish.takeIf { state.isAdmin },
+                    isSeenAsAdmin = state.isSeenAsAdmin,
                     onDelete = onDeleteTab,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
@@ -1431,7 +1432,7 @@ fun TabScreen(
 
     if (showEditChoice && tab != null) {
         EditTabChoiceDialog(
-            publishes = state.isModerator,
+            publishes = state.isAdmin,
             title = stringResource(if (importUri != null) R.string.title_import_as else R.string.title_edit_tab_choice),
             // a tab that isn't on the server any more can't be fixed
             onSuggestFix = if (tab.status == Tab.STATUS_GONE) null else {

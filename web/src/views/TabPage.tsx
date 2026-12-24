@@ -715,7 +715,10 @@ function useTabActions({
   const toggleFavoriteTab = () => updateLibrary((lib) => toggleFavorite(lib, tab.id, transpose));
   const privateTab = isPrivate(tab);
   const editable = canEditDirectly(tab, uid);
-  const publishes = useAccount().isModerator;
+  const { isAdmin } = useAccount();
+  const publishes = isAdmin;
+  /** An admin can open a private tab that isn't shared with them, but not share or leave it */
+  const seenAsAdmin = privateTab && isAdmin && !!uid && !tab.readers.includes(uid);
 
   /** Runs a change of the author's tab, showing the tab as it is after it. */
   const change = async (run: () => Promise<Tab>, publishing: boolean) => {
@@ -734,7 +737,7 @@ function useTabActions({
     }
   };
 
-  /** Publish the moderator's own tab, private or waiting for review. */
+  /** Publish the admin's own tab, private or waiting for review. */
   const publish = () => {
     if (!confirm('Publish this tab? Anyone can find it in search, and it stops being private.')) return;
     void change(() => (tab.status === PENDING ? publishOwnTab(tab) : setOwnTabStatus(tab, PENDING)), true);
@@ -762,7 +765,7 @@ function useTabActions({
   };
 
   const share = async () => {
-    if (privateTab) {
+    if (privateTab && !seenAsAdmin) {
       setSharingPrivately(true);
       return;
     }
@@ -799,9 +802,9 @@ function useTabActions({
     editUrl: tab.songId && editable ? editTabUrl(tab.songId, tab.id) : null,
     /** Submits the author's private tab for review, or makes a pending or declined one private */
     changeStatus: () => void changeStatus(tab.status === PRIVATE ? PENDING : PRIVATE),
-    /** Publishes the tab without review, or null for anyone but a moderator with a tab of their own to publish */
+    /** Publishes the tab without review, or null for anyone but an admin with a tab of their own to publish */
     publish: publishes && editable && (tab.status === PRIVATE || tab.status === PENDING) ? publish : null,
-    /** Whether a moderator's fixes and versions are published without review */
+    /** Whether an admin's fixes and versions are published without review */
     publishes,
     statusBusy,
     /** Where other readers fix the tab or write their own version, or null where they can't */
@@ -825,7 +828,7 @@ export type TabActionsState = ReturnType<typeof useTabActions>;
 /** Shown when submitting a tab for review, or taking it back, failed */
 const CHANGE_FAILED = "Couldn't change the tab. Check your connection and try again.";
 
-/** Shown when a moderator's tab couldn't be published, so it waits for review like anyone's */
+/** Shown when an admin's tab couldn't be published, so it waits for review like anyone's */
 const NOT_PUBLISHED = "Couldn't publish the tab, so it's waiting for review. Try again later.";
 
 /** The buttons under the header, on tablets and computers. */

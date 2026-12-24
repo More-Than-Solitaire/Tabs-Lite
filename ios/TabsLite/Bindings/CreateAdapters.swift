@@ -168,7 +168,7 @@ extension SharedStubs.CreateTabUiState {
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
         showTabGuideCard = state.showTabGuideCard
         isBigFix = state.isBigFix
-        isModerator = state.isModerator
+        isAdmin = state.isAdmin
         isOwnTabPrivate = state.isOwnTabPrivate
         wasPublished = state.wasPublished
         newVersionOf = state.newVersionOf.map { SharedStubs.NewVersionOf(songId: $0.songId, tabId: $0.tabId) }

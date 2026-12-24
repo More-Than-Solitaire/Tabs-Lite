@@ -6235,6 +6235,18 @@
         }
       }
     },
+    "message_private_tab_info_admin": {
+      "comment": "Explains a private tab to one of the app's admins, who can open every private tab but not change it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This private tab isn't shared with you. You can see it because you're an admin, but you can't change or share it."
+          }
+        }
+      }
+    },
     "message_private_tab_info_own": {
       "comment": "Explains a private tab to the person who wrote it",
       "extractionState": "manual",

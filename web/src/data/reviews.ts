@@ -48,17 +48,17 @@ export type EscalatedReview = EscalatedTab | EscalatedFix;
 /** `new_version` is only for a fix, which becomes a tab beside the one it was for */
 export type ReviewDecision = 'approve' | 'reject' | 'new_version';
 
-/** Thrown when a decision doesn't apply: someone else decided first, or the tab or fix changed. The message says so, to show the moderator. */
+/** Thrown when a decision doesn't apply: someone else decided first, or the tab or fix changed. The message says so, to show the admin. */
 export class ReviewRefusedError extends Error {}
 
-/** Why the backend refused a decision, for the moderator. `message` names tabs by ID, and Firebase adds the HTTP status to it. */
+/** Why the backend refused a decision, for the admin. `message` names tabs by ID, and Firebase adds the HTTP status to it. */
 export function refusalText(message: string): string {
   if (/changed since/.test(message)) return 'It changed while you were looking at it, so check it again.';
   if (/already decided|not pending|No pending fix|not approved/.test(message)) return 'It was already decided, or taken back.';
   return `That wasn’t saved. ${message.replace(/\s*\[\d+\]$/, '')}`;
 }
 
-/** The tabs and fixes that wait for a moderator, the first submitted first: at most 50. Moderators only. */
+/** The tabs and fixes that wait for an admin, the first submitted first: at most 50. Admins only. */
 export async function fetchEscalatedReviews(): Promise<EscalatedReview[]> {
   return (await callFunction<{ reviews: EscalatedReview[] }>('listEscalatedReviews')).reviews;
 }
