@@ -42,7 +42,7 @@ export function SharedPlaylistPage({ shareId, invite }: { shareId: string; invit
   const uid = user?.uid ?? null;
   const secret = invite && isSecret(invite) ? invite : null;
   // signing in or out changes which playlists this account is a member of
-  useUidChange(uid, () => setReload((n) => n + 1));
+  useUidChange(() => setReload((n) => n + 1));
   useTitle((state.kind === 'loaded' && state.playlist.title) || 'Shared playlist');
 
   useEffect(() => {

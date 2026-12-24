@@ -50,14 +50,15 @@ export function emptyDocument(): TabDocument {
  * The column each chord is drawn at in the editor, by index into `chords`. A chord sits above
  * its offset unless the chord before it would overlap, in which case it moves right to leave one
  * space, as the tab view does with crowded chords (e.g. a chord-only line like
- * `{ch:Em7}   {ch:G}   {ch:Dsus4}`). Only the display moves; offsets are unchanged.
+ * `{ch:Em7}   {ch:G}   {ch:Dsus4}`). Only the display moves; offsets are unchanged. `startOf` is the
+ * column a character starts at, for lines with characters wider than one column.
  */
-export function chordColumns(chords: PlacedChord[]): number[] {
+export function chordColumns(chords: PlacedChord[], startOf: (offset: number) => number = (offset) => offset): number[] {
   const order = chords.map((_, i) => i).sort((a, b) => chords[a].offset - chords[b].offset || a - b);
   const columns = new Array<number>(chords.length);
   let nextFree = 0;
   for (const i of order) {
-    columns[i] = Math.max(chords[i].offset, nextFree);
+    columns[i] = Math.max(startOf(chords[i].offset), nextFree);
     nextFree = columns[i] + chords[i].name.length + 1;
   }
   return columns;

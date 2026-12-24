@@ -3,6 +3,18 @@ import { findStaves, plainText, sliceTabLine, staffRows } from '../src/model/sta
 
 const cut = (texts: string[], columns: number) => staffRows(texts, columns).map(({ start, end }) => texts.map((t) => t.slice(start, end)));
 
+describe('staffRows', () => {
+  it('goes on to a chord written past the end of the strings', () => {
+    const strings = ['e|--0--|--1--|', 'B|--1--|--1--|'];
+    expect(staffRows(strings, 10, 18)).toEqual([
+      { start: 0, end: 8 },
+      { start: 8, end: 18 },
+    ]);
+    // a staff that fits is still one row
+    expect(staffRows(strings, 20, 18)).toHaveLength(1);
+  });
+});
+
 describe('findStaves', () => {
   it('finds each run of strings, leaving out headings and lyrics', () => {
     const lines = ['[Intro]', 'e|--0--|', 'B|--1--|', '', 'So close no matter how far', 'e|--0--|', 'B|--1--|'];

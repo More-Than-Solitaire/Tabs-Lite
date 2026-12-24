@@ -93,6 +93,11 @@ const MAX_IDS_PER_SINGLE_STATUS_QUERY = MAX_DISJUNCTIONS;
 const HIDDEN_STATUSES = [REJECTED, TAKEDOWN];
 const MAX_IDS_PER_HIDDEN_QUERY = Math.floor(MAX_DISJUNCTIONS / HIDDEN_STATUSES.length);
 
+/** Adds a tab from a list to the caches, unless it's there already: the list may be older, from before it was rated. */
+export function cacheListedTab(tab: Tab) {
+  if (!tabCache.has(tab.id)) cacheTab(tab);
+}
+
 /** Adds a tab to the caches, e.g. one this browser just created. */
 export function cacheTab(tab: Tab) {
   tabCache.set(tab.id, tab);

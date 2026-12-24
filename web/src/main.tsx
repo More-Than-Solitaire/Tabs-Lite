@@ -9,12 +9,12 @@ import { startSync } from './account/sync';
 import { startOfflineSync } from './data/offlineSync';
 import { startPrivateTabCleanup } from './data/tabs';
 import { FAVORITES_ID, getPlaylist } from './model/playlists';
-import { getLibrary } from './store/library';
+import { useLibrary } from './store/library';
 import { interceptLinks, navigate, replaceUrl, useShownLocation } from './router';
 import { isApplePlatform, searchShortcut, TYPING_SELECTOR } from './model/shortcuts';
 import { initSentry, reportError, setReportAccount, setReportTags } from './sentry';
 import { startUsageMetrics } from './usage';
-import { registerServiceWorker } from './serviceWorker';
+import { registerServiceWorker, reloadWhenOutdated } from './serviceWorker';
 import { startInstallPrompt } from './store/install';
 import { applyTheme } from './store/settings';
 import { isLetter } from './model/browse';
@@ -88,9 +88,7 @@ function App({ url }: { url: URL }) {
   const playlist = path.match(/^\/playlist\/([^/]+)\/?$/);
   if (playlist) {
     const id = decodeURIComponent(playlist[1]);
-    // shared links use the same path as local playlists: one in this browser opens as its own
-    if (id === FAVORITES_ID || getPlaylist(getLibrary(), id)) return <PlaylistPage key={id} playlistId={id} />;
-    return <SharedPlaylistPage key={id} shareId={id} invite={inviteParam(url)} />;
+    return <PlaylistRoute key={id} id={id} invite={inviteParam(url)} />;
   }
 
   const letter = url.searchParams.get('letter');
@@ -152,6 +150,17 @@ function App({ url }: { url: URL }) {
 
   // anything else lands on the home page
   return <HomePage />;
+}
+
+/**
+ * A playlist's page. Shared links use the same path as local playlists: one in this browser opens as its own, also once
+ * sync has downloaded it, and stays that way when it's deleted.
+ */
+function PlaylistRoute({ id, invite }: { id: string; invite?: string }) {
+  const library = useLibrary();
+  const isOwn = useRef(false);
+  isOwn.current ||= id === FAVORITES_ID || !!getPlaylist(library, id);
+  return isOwn.current ? <PlaylistPage playlistId={id} /> : <SharedPlaylistPage shareId={id} invite={invite} />;
 }
 
 /**
@@ -352,6 +361,7 @@ if (TV_CAST_PATH.test(location.pathname)) {
   startPrivateTabCleanup();
   startReviewResponses();
   registerServiceWorker();
+  reloadWhenOutdated();
   startInstallPrompt();
   interceptLinks();
   // iOS only shows pressed styles (:active) on pages that listen for touches

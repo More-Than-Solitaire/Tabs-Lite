@@ -437,6 +437,16 @@ describe('editorContent', () => {
   });
 
   describe('chords and headings', () => {
+    it('never puts a chord inside an emoji', () => {
+      const line = content('a🎸b');
+      expect(contentToMarkup(addChordAt(line, 0, 2, 'G'))).toBe('[tab]a{ch:G}🎸b[/tab]');
+      // it moves past the whole emoji, and back
+      const right = moveChordBy(addChordAt(line, 0, 1, 'G'), 0, 0, 1);
+      expect(chordsOf(right, 0)).toEqual([chord(3, 'G')]);
+      expect(chordsOf(moveChordBy(right, 0, 0, -1), 0)).toEqual([chord(1, 'G')]);
+      expect(chordsOf(moveChordTo(right, 0, 0, { line: 0, column: 2 }), 0)).toEqual([chord(1, 'G')]);
+    });
+
     it('adds, moves, renames and removes a chord', () => {
       let c = content('abc');
       c = addChordAt(c, 0, 1, ' {G} ');

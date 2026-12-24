@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { onProFeatureUsed } from '../../account/sponsorship';
 import { fetchSongVersions, knownSongVersions } from '../../data/songs';
-import { cacheTab } from '../../data/tabs';
+import { cacheListedTab } from '../../data/tabs';
 import { isFavorite } from '../../model/playlists';
 import { shortRating } from '../../model/rating';
 import { isAuthor, isPrivate } from '../../model/sharing';
@@ -112,7 +112,7 @@ function VersionOptions({ tab, uid, onClose }: { tab: Tab; uid: string | null; o
                 href={tabUrl(version.id)}
                 data-replace
                 onClick={() => {
-                  cacheTab(version); // it's already downloaded, so opening it needn't read it again
+                  cacheListedTab(version); // it's already downloaded, so opening it needn't read it again
                   void onProFeatureUsed();
                 }}
               >
