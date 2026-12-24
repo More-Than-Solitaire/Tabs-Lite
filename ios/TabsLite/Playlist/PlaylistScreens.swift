@@ -45,7 +45,9 @@ struct PlaylistScreen: View {
             .selectionDisabled()
 
             Section {
-                ForEach(state.songs) { song in
+                // the rows as drawn: `state` is read live, so after a sync the offsets below could mean other songs in it
+                let songs = state.songs
+                ForEach(songs) { song in
                     NavigationLink(value: Route.playlistEntry(entryId: song.entry.entryId)) {
                         SongRow(tab: song.tab, hasNewResponse: state.newResponseTabIds.contains(song.tab.tabId))
                             .tabMenu(song.tab)
@@ -54,10 +56,8 @@ struct PlaylistScreen: View {
                     .highlightedWhenOpen(.playlistEntry(entryId: song.entry.entryId))
                 }
                 .onMove { from, to in
-                    // by entry IDs, as Android does: the ViewModel's list may already be newer than the one shown here
-                    // (an earlier move, or a sync), so indexes could move the wrong song. `to` is an index in the
-                    // list before the move, counting the moved row.
-                    let songs = state.songs
+                    // by entry IDs, as Android does, since the ViewModel's list may already be newer than `songs`.
+                    // `to` is an index in the list before the move, counting the moved row.
                     guard let fromIndex = from.first, songs.indices.contains(fromIndex), to != fromIndex, to != fromIndex + 1 else { return }
                     let after = to > fromIndex
                     let targetIndex = after ? to - 1 : to
@@ -65,9 +65,7 @@ struct PlaylistScreen: View {
                     viewModel.moveEntry(entryId: songs[fromIndex].entry.entryId, targetEntryId: songs[targetIndex].entry.entryId, after: after)
                 }
                 .onDelete { offsets in
-                    // by the rows shown, not by index into `state.songs`, which a sync may have changed since they were drawn
-                    let rows = state.songs
-                    for entry in offsets.filter(rows.indices.contains).map({ rows[$0].entry }) { viewModel.entryRemoved(entry: entry) }
+                    for entry in offsets.filter(songs.indices.contains).map({ songs[$0].entry }) { viewModel.entryRemoved(entry: entry) }
                 }
             }
         }
