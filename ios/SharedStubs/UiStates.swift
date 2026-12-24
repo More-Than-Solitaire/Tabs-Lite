@@ -664,15 +664,15 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var tabLoad: TabLoad = .done
     /// The fix changes so much of the tab that moderators may decline it, so the review offers to make it a new version
     public var isBigFix = false
-    /// What the signed in account submits is published without review, as a moderator's
-    public var isModerator = false
+    /// What the signed in account submits is published without review, as an admin's
+    public var isAdmin = false
     /// The user's own tab being changed is private (or hasn't loaded yet), so saving it publishes nothing
     public var isOwnTabPrivate = false
     /// Once submitted, it's public already, rather than private or waiting for review
     public var wasPublished = false
     /// Submitting publishes this at once, without review
     public var publishes: Bool {
-        guard isModerator else { return false }
+        guard isAdmin else { return false }
         return switch mode {
         case .newTab, .newVersion: !keepPrivate
         case .suggestFix: true

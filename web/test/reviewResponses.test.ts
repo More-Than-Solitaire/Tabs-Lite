@@ -18,7 +18,7 @@ vi.mock('../src/account/account', () => ({
 }));
 vi.mock('firebase/firestore/lite', () => ({
   ...firestore,
-  collection: (_: unknown, ...path: string[]) => path.join('/'),
+  collectionGroup: (_: unknown, id: string) => `*/${id}`,
   doc: (_: unknown, ...path: string[]) => path.join('/'),
   query: (path: string, ...rest: unknown[]) => ({ path, rest }),
   where: (...filter: unknown[]) => filter,
@@ -43,9 +43,9 @@ async function open(uid: string | null) {
   return module;
 }
 
-/** The server has these answers, as `{id: fields}` */
+/** The server has these answers, as `{tabId: fields}` */
 function answers(docs: Record<string, object>) {
-  firestore.getDocs.mockResolvedValue({ docs: Object.entries(docs).map(([id, data]) => ({ id, data: () => data })) });
+  firestore.getDocs.mockResolvedValue({ docs: Object.entries(docs).map(([tabId, data]) => ({ data: () => ({ ...data, tab_id: tabId }) })) });
 }
 
 const declined = { kind: 'tab', decision: 'reject', reason: 'Say why.', read: false, song_name: 'A', artist_name: 'B' };
@@ -71,8 +71,8 @@ it('fetches the account’s answers with a limit, and downloads their tabs again
 
   await vi.waitFor(() => expect(getReviewResponses().map((r) => r.tabId)).toEqual(['t1']));
   const asked = firestore.getDocs.mock.calls[0][0] as { path: string; rest: unknown[] };
-  expect(asked.path).toBe('reviewResponses/alice/tabs');
-  expect(asked.rest).toEqual([['decision', 'in', ['approve', 'reject', 'escalate']], 50]);
+  expect(asked.path).toBe('*/responses');
+  expect(asked.rest).toEqual([['uid', '==', 'alice'], 50]);
   expect(refreshTabs).toHaveBeenCalledWith(['t1']);
 });
 
@@ -99,9 +99,20 @@ it('keeps a declined answer once it’s seen, and forgets an approval', async ()
 
   expect(getReviewResponses()).toMatchObject([{ tabId: 't1', isRead: true }]);
   await vi.waitFor(() => {
-    expect(firestore.updateDoc).toHaveBeenCalledWith('reviewResponses/alice/tabs/t1', { read: true });
-    expect(firestore.deleteDoc).toHaveBeenCalledWith('reviewResponses/alice/tabs/t2');
+    expect(firestore.updateDoc).toHaveBeenCalledWith('tabs/t1/responses/author', { read: true });
+    expect(firestore.deleteDoc).toHaveBeenCalledWith('tabs/t2/responses/author');
   });
+});
+
+it('deletes the answer about the user’s fix, not the one about the tab', async () => {
+  answers({ t1: { ...declined, kind: 'fix' } });
+  const { getReviewResponses, discardFixResponse } = await open('alice');
+  await vi.waitFor(() => expect(getReviewResponses()).toHaveLength(1));
+
+  discardFixResponse('t1');
+
+  expect(getReviewResponses()).toEqual([]);
+  await vi.waitFor(() => expect(firestore.deleteDoc).toHaveBeenCalledWith('tabs/t1/responses/alice'));
 });
 
 it('doesn’t count a review that takes longer as an answer', async () => {

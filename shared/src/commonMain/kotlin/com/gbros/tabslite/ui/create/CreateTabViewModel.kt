@@ -267,8 +267,8 @@ data class CreateTabUiState(
 
     /** The fix changes so much of the tab that moderators may decline it, so the review offers [CreateTabActions.makeNewVersion] */
     val isBigFix: Boolean = false,
-    /** Whether what the signed in account submits is published without review, as a moderator's */
-    val isModerator: Boolean = false,
+    /** Whether what the signed in account submits is published without review, as an admin's */
+    val isAdmin: Boolean = false,
     /** Whether the user's own tab being changed is private (or hasn't loaded yet), so saving it publishes nothing */
     val isOwnTabPrivate: Boolean = false,
     /** Once submitted, whether it's public already, rather than private or waiting for review */
@@ -281,7 +281,7 @@ data class CreateTabUiState(
     val isResubmission: Boolean get() = mode == CreateTabMode.EditOwn && declinedReason != null
 
     /** Whether submitting publishes this at once, without review */
-    val publishes: Boolean get() = isModerator && when (mode) {
+    val publishes: Boolean get() = isAdmin && when (mode) {
         CreateTabMode.NewTab, CreateTabMode.NewVersion -> !keepPrivate
         CreateTabMode.SuggestFix -> true
         CreateTabMode.EditOwn -> !isOwnTabPrivate
@@ -700,7 +700,7 @@ class CreateTabViewModel(
     private val userMessage = MutableStateFlow<UserMessage?>(null)
 
     /** The signed in account's parts of [state], and the message to show */
-    private data class AccountPart(val uid: String?, val user: AccountUser?, val isPlus: Boolean, val isModerator: Boolean, val userMessage: UserMessage?)
+    private data class AccountPart(val uid: String?, val user: AccountUser?, val isPlus: Boolean, val isAdmin: Boolean, val userMessage: UserMessage?)
 
     /** What the screen shows */
     val state: StateFlow<CreateTabUiState> = combine(
@@ -708,7 +708,7 @@ class CreateTabViewModel(
         combine(preview, isBigFix, ::Pair),
         combine(editorState, picker, ::Pair),
         settings.observe { it.fontStyle to it.tabGuideCardDismissed },
-        combine(account.signedInUid, account.currentUser, account.isPlus, account.isModerator, userMessage, ::AccountPart),
+        combine(account.signedInUid, account.currentUser, account.isPlus, account.isAdmin, userMessage, ::AccountPart),
     ) { (form, markup, details, baseline), (preview, isBigFix), (editorState, picker), (fontStyle, tabGuideCardDismissed), accountPart ->
         val uid = accountPart.uid
         CreateTabUiState(
@@ -751,7 +751,7 @@ class CreateTabViewModel(
             draftSaved = form.draftSaved,
             songLoadFailed = form.songLoadFailed,
             isBigFix = isBigFix,
-            isModerator = accountPart.isModerator,
+            isAdmin = accountPart.isAdmin,
             isOwnTabPrivate = form.isOwnTabPrivate,
             wasPublished = form.wasPublished,
             newVersionOf = form.newVersionOf,
@@ -1340,7 +1340,7 @@ class CreateTabViewModel(
             )
             val sent = sentNow(current.copy(songId = songId, newSongGenre = null))
             try {
-                val completedTab = tabs.createTab(newTab, isPrivate = current.keepPrivate, publish = account.isModerator.value) { created ->
+                val completedTab = tabs.createTab(newTab, isPrivate = current.keepPrivate, publish = account.isAdmin.value) { created ->
                     val published = created.status == Tab.STATUS_APPROVED
                     // search shows neither private nor pending tabs, so Favorites is where the user finds it again
                     if (!published) playlists.edit { addToFavorites(created.tabId, 0) }
@@ -1532,7 +1532,7 @@ class CreateTabViewModel(
             difficulty = current.difficulty.name,
             tuning = tuningToSend(current),
             capo = current.capo,
-            // only a suggested fix has a summary, which is for the moderator
+            // only a suggested fix has a summary, which is for the admin
             summary = if (editOwn) "" else summary,
         )
 
@@ -1548,7 +1548,7 @@ class CreateTabViewModel(
             }
             val sent = sentNow(current)
             try {
-                val publish = account.isModerator.value
+                val publish = account.isAdmin.value
                 val published = if (editOwn) tabs.updateOwnTab(changes, publish) { onArrived(sent, it) } else tabs.submitEdit(changes, uid, publish) { onArrived(sent, it) }
                 showArrived(sent, published)
             } catch (ex: CancellationException) {
@@ -1921,7 +1921,7 @@ class CreateTabViewModel(
                     tabs.saveAnotherDraft(newVersionDrafts(editTabId), draftJson.encodeToString(Draft.serializer(), draft))
                     deleteSavedDraft()
                     // the version takes the declined fix's place, which would otherwise stay on the tab to send again
-                    if (form.value.declinedReason != null) reviews.discard(editTabId)
+                    if (form.value.declinedReason != null) reviews.discardFix(editTabId)
                     form.update { it.copy(newVersionOf = NewVersionOf(songId, editTabId)) }
                 }
             } catch (ex: CancellationException) {

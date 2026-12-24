@@ -24,7 +24,7 @@ Under 17 U.S.C. § 512(f), anyone who knowingly misrepresents that material is i
 
 ## <a name="next"></a> What happens next
 
-When we receive a complete notice, we promptly remove the tab from public view. It no longer appears in search, on song pages or in other people's playlists, and no one else can download it. The tab stays private to the account that submitted it. Copies already saved on someone's device may stay there, since the app keeps tabs offline. Where we can, we let the person who submitted the tab know that it was removed and why.
+When we receive a complete notice, we promptly remove the tab from public view. It no longer appears in search, on song pages or in other people's playlists, and no one else can download it, except our admins. The tab stays private to the account that submitted it. Copies already saved on someone's device may stay there, since the app keeps tabs offline. Where we can, we let the person who submitted the tab know that it was removed and why.
 
 If your notice is missing something on the list above, we may ask you for it before we act.
 

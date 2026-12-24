@@ -34,7 +34,7 @@ fun EditTabChoiceDialog(
     onDismiss: () -> Unit,
     /** Change the user's own private or pending tab in place, or null if this isn't one */
     onEditOwn: (() -> Unit)? = null,
-    /** Whether a fix is published without review, as a moderator's */
+    /** Whether a fix is published without review, as an admin's */
     publishes: Boolean = false,
 ) {
     AlertDialog(

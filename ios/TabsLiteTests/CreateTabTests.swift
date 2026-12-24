@@ -113,11 +113,11 @@ final class FakeCreateTabTests: XCTestCase {
         XCTAssertEqual(store.tabs[try XCTUnwrap(submitted.state.createdTabId)]?.status, "pending")
     }
 
-    func testOnlyAModeratorsPublicSubmissionsArePublishedAtOnce() {
+    func testOnlyAnAdminsPublicSubmissionsArePublishedAtOnce() {
         var state = CreateTabUiState()
         state.keepPrivate = false
         XCTAssertFalse(state.publishes)
-        state.isModerator = true
+        state.isAdmin = true
         XCTAssertTrue(state.publishes)
         state.keepPrivate = true
         XCTAssertFalse(state.publishes)

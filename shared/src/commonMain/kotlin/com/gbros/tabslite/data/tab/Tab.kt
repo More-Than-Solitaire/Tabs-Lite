@@ -127,13 +127,13 @@ data class Tab(
         /** The author of tabs submitted without an account (from version 4.2.0 or older) or whose author deleted theirs, and of imported ones */
         const val NO_AUTHOR = "0"
 
-        /** The status of a tab a moderator approved, which search and song pages list */
+        /** The status of a tab an admin approved, which search and song pages list */
         const val STATUS_APPROVED = "approved"
 
         /** The status of a tab only its [readers] can see */
         const val STATUS_PRIVATE = "private"
 
-        /** The status of a tab waiting for a moderator's review, which anyone with its link can see */
+        /** The status of a tab waiting for an admin's review, which anyone with its link can see */
         const val STATUS_PENDING = "pending"
 
         /** The status of a tab taken down for legal reasons, which only its signed-in author can see */

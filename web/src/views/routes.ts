@@ -40,7 +40,7 @@ export function parsePlaylistContext(url: URL): PlaylistContext | undefined {
 /** The list of what moderators answered about the user's tabs and fixes */
 export const RESPONSES_PATH = '/responses';
 
-/** What the automatic review left to moderators, for them to decide */
+/** What the automatic review left to admins, for them to decide */
 export const REVIEW_PATH = '/review';
 
 const TRANSPOSE_PARAM = 'transpose';

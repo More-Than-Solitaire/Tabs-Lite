@@ -30,8 +30,16 @@ sealed class FirestoreFilter {
     data class Or(val filters: List<FirestoreFilter>) : FirestoreFilter()
 }
 
-/** A null [filter] matches every document; [limit] applies only if it's more than 0 */
-data class FirestoreQuery(val collectionPath: String, val filter: FirestoreFilter?, val limit: Int = 0)
+/**
+ * A null [filter] matches every document; [limit] applies only if it's more than 0. If [isCollectionGroup],
+ * [collectionPath] is only a collection's name, and the query finds documents in every collection with that name.
+ */
+data class FirestoreQuery(
+    val collectionPath: String,
+    val filter: FirestoreFilter?,
+    val limit: Int = 0,
+    val isCollectionGroup: Boolean = false,
+)
 
 /** A value written specially: one of Firestore's `FieldValue`s, or a [Timestamp] */
 sealed class FirestoreFieldValue {
