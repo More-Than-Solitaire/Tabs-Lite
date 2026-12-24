@@ -24,6 +24,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.instrumentId
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.ui.theme.AppTheme
 
@@ -93,7 +94,7 @@ fun SongListItemRow(song: Tab, showSelectedIcon: Boolean, modifier: Modifier = M
             )
         }
         Column(horizontalAlignment = Alignment.End) {
-            TabTypeBadge(text = song.tabType?.label() ?: song.type)
+            TabTypeBadge(text = song.tabType?.let { tabKindLabel(it, song.instrumentId) } ?: song.type)
             if (song.status in listOf(Tab.STATUS_PRIVATE, Tab.STATUS_PENDING, Tab.STATUS_REJECTED)) {
                 // a short badge, so these items are hardly taller than ones with a version; tapping
                 // it opens the song like tapping anywhere else on the item

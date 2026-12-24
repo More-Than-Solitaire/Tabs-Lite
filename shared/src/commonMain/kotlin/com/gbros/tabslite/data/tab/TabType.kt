@@ -51,6 +51,9 @@ const val FORM_TABS = "Tabs"
 /** The `instrument` a tab without one is written for */
 const val GUITAR = "guitar"
 
+/** The `instrument` of drum tablature, which has no tuning */
+const val DRUMS = "drums"
+
 /** Null if the app can't show it */
 val Tab.tabType: TabType? get() = TabType.of(type, instrument)
 

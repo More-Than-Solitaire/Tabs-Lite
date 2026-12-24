@@ -3,7 +3,6 @@ package com.gbros.tabslite.ui.create
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.ui.common.TablatureInstrumentPicker
+import com.gbros.tabslite.ui.common.label
 import com.gbros.tabslite.ui.tab.capoText
 import com.gbros.tabslite.ui.theme.AppTheme
 
@@ -72,54 +73,6 @@ private fun TabDifficulty.description(): String? = when (this) {
     TabDifficulty.novice -> stringResource(id = R.string.description_difficulty_novice)
     TabDifficulty.intermediate -> stringResource(id = R.string.description_difficulty_intermediate)
     TabDifficulty.advanced -> stringResource(id = R.string.description_difficulty_advanced)
-}
-
-/** What a new tab is, as its chip and the review sheet show it */
-@Composable
-fun NewTabKind.label(): String = stringResource(
-    when (this) {
-        NewTabKind.Chords -> R.string.tab_type_chords
-        NewTabKind.GuitarTabs -> R.string.create_tab_kind_guitar_tabs
-        NewTabKind.BassTabs -> R.string.create_tab_kind_bass_tabs
-        NewTabKind.DrumTabs -> R.string.create_tab_kind_drum_tabs
-        NewTabKind.OtherTabs -> R.string.create_tab_kind_other_tabs
-    }
-)
-
-/** The instrument a kind of tablature is for, as the Type sheet lists them under Tabs, and the sheet of a staff */
-@Composable
-internal fun NewTabKind.instrumentLabel(): String = stringResource(
-    when (this) {
-        NewTabKind.Chords, NewTabKind.GuitarTabs -> R.string.create_tab_instrument_guitar
-        NewTabKind.BassTabs -> R.string.create_tab_instrument_bass
-        NewTabKind.DrumTabs -> R.string.create_tab_instrument_drums
-        NewTabKind.OtherTabs -> R.string.create_tab_instrument_other
-    }
-)
-
-/** This tuning's name */
-@Composable
-fun TabTuning.label(): String = when (this) {
-    TabTuning.Standard -> stringResource(id = R.string.tuner_tuning_standard)
-    TabTuning.DropD -> stringResource(id = R.string.tuner_tuning_drop_d)
-    TabTuning.Celtic -> stringResource(id = R.string.tuning_celtic)
-    TabTuning.OpenG -> stringResource(id = R.string.tuner_tuning_open_g)
-    TabTuning.OpenD -> stringResource(id = R.string.tuner_tuning_open_d)
-    TabTuning.HalfStepDown -> stringResource(id = R.string.tuner_tuning_half_step_down)
-    TabTuning.DoubleDropD -> stringResource(id = R.string.tuning_double_drop_d)
-    TabTuning.OpenC -> stringResource(id = R.string.tuning_open_c)
-    TabTuning.OpenE -> stringResource(id = R.string.tuner_tuning_open_e)
-    TabTuning.DropC -> stringResource(id = R.string.tuner_tuning_drop_c)
-    TabTuning.CSharpStandard -> stringResource(id = R.string.tuner_tuning_c_sharp_standard)
-    TabTuning.CStandard -> stringResource(id = R.string.tuner_tuning_c_standard)
-    TabTuning.BStandard -> stringResource(id = R.string.tuner_tuning_b_standard)
-    TabTuning.DropB -> stringResource(id = R.string.tuner_tuning_drop_b)
-    TabTuning.DropBFlat -> stringResource(id = R.string.tuner_tuning_drop_b_flat)
-    TabTuning.BassStandard, TabTuning.UkuleleStandard -> stringResource(id = R.string.tuner_tuning_standard)
-    TabTuning.BassDropD -> stringResource(id = R.string.tuner_tuning_drop_d)
-    TabTuning.BassHalfStepDown -> stringResource(id = R.string.tuner_tuning_half_step_down)
-    TabTuning.BassDropC -> stringResource(id = R.string.tuner_tuning_drop_c)
-    TabTuning.UkuleleBaritone -> stringResource(id = R.string.tuner_tuning_baritone)
 }
 
 /**
@@ -249,7 +202,7 @@ fun TabDetailSheet(
                                 actions.kindUpdated(it)
                                 onDismiss()
                             } else if (!kind.isTabs) {
-                                // stays open to pick the instrument
+                                // stays open to pick the instrument and tuning
                                 actions.kindUpdated(NewTabKind.GuitarTabs)
                             }
                         },
@@ -260,13 +213,16 @@ fun TabDetailSheet(
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.padding(start = 40.dp, top = 8.dp, bottom = 4.dp),
                         )
-                        Box(modifier = Modifier.padding(start = 40.dp)) {
-                            Choices(
-                                options = NewTabKind.entries.filter { it.isTabs },
-                                selected = kind,
-                                label = { it.instrumentLabel() },
-                                onSelect = { actions.kindUpdated(it); onDismiss() },
-                            )
+                        TablatureInstrumentPicker(
+                            kind = kind,
+                            tuning = tuning,
+                            tunings = tunings,
+                            onKindSelected = actions::kindUpdated,
+                            onTuningSelected = actions::tuningUpdated,
+                            modifier = Modifier.padding(start = 40.dp),
+                        )
+                        TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                            Text(stringResource(id = R.string.generic_action_done))
                         }
                     }
                 }

@@ -172,8 +172,9 @@ public enum TabTuning: String, CaseIterable, Hashable, Sendable {
     case standard, dropD, celtic, openG, openD, halfStepDown, doubleDropD, openC
     case openE, dropC, cSharpStandard, cStandard, bStandard, dropB, dropBFlat
     case bassStandard, bassDropD, bassHalfStepDown, bassDropC
-    /// Only for existing Ukulele Chords tabs, since new tabs can't have that type
     case ukuleleStandard, ukuleleBaritone
+    case sevenStringStandard, sevenStringDropA, sevenStringFullStepDown, sevenStringLowC, sevenStringRussianOpenG
+    case banjoOpenG, tenorBanjoStandard
 
     /// `TabTuning.NO_TUNING`: what's sent as the tuning of a drum tab
     public static let noTuning = ""
@@ -202,6 +203,13 @@ public enum TabTuning: String, CaseIterable, Hashable, Sendable {
         case .bassDropC: "C G C F"
         case .ukuleleStandard: "G C E A"
         case .ukuleleBaritone: "D G B E"
+        case .sevenStringStandard: "B E A D G B E"
+        case .sevenStringDropA: "A E A D G B E"
+        case .sevenStringFullStepDown: "A D G C F A D"
+        case .sevenStringLowC: "C E A D G B E"
+        case .sevenStringRussianOpenG: "D G B D G B D"
+        case .banjoOpenG: "G D G B D"
+        case .tenorBanjoStandard: "C G D A"
         }
     }
 
@@ -215,8 +223,24 @@ public enum TabTuning: String, CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// `TabTuning.strings`: the string names, lowest first
-    public var strings: [String] { notes.split(separator: " ").map(String.init) }
+    /// `TabTuning.forInstrument`: the tunings of the instrument with this ID, the standard one first; none for drums
+    public static func forInstrument(_ instrumentId: String) -> [TabTuning] {
+        switch instrumentId {
+        case "guitar": forType(.tabs)
+        case "bass": forType(.bass)
+        case "ukulele": forType(.ukulele)
+        case "7-string guitar": [.sevenStringStandard, .sevenStringDropA, .sevenStringFullStepDown, .sevenStringLowC, .sevenStringRussianOpenG]
+        case "banjo": [.banjoOpenG]
+        case "tenor banjo": [.tenorBanjoStandard]
+        default: []
+        }
+    }
+
+    /// `TabTuning.strings`: the string names, lowest first; a 5-string banjo's short string, the first, is in lower case
+    public var strings: [String] {
+        let names = notes.split(separator: " ").map(String.init)
+        return self == .banjoOpenG ? [names[0].lowercased()] + names.dropFirst() : names
+    }
 }
 
 /// `com.gbros.tabslite.data.tab.SongGenre`

@@ -1,5 +1,5 @@
 import type { ComponentChildren, RefObject } from 'preact';
-import { typeOf } from '../model/versions';
+import { fullTypeOf } from '../model/versions';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
 import { fetchMyRating, rateTab } from '../data/ratings';
@@ -612,7 +612,7 @@ function TabView({
 function tabFacts(tab: Tab, transpose: number, useFlats: boolean, notation: ChordNotation): TabFacts {
   // untransposed, the key keeps its author's spelling (Db) whatever the sharps or flats setting
   const key = transpose === 0 ? tab.tonality : transposeChord(tab.tonality, transpose, useFlats);
-  return { type: typeOf(tab), capo: tab.capo > 0 ? `Capo ${tab.capo}` : 'No capo', tuning: tab.tuning, key: key ? displayChord(key, notation) : '' };
+  return { type: fullTypeOf(tab), capo: tab.capo > 0 ? `Capo ${tab.capo}` : 'No capo', tuning: tab.tuning, key: key ? displayChord(key, notation) : '' };
 }
 
 /** Whether the tab is private, and how many people it's shared with, or its author is waiting for its review. Nothing for other tabs. */

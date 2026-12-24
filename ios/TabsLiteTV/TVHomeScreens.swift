@@ -152,7 +152,7 @@ struct TVSongsPage: View {
     }
 
     @ViewBuilder private func card(_ song: PlaylistTab) -> some View {
-        let card = TVCard(title: song.tab.songName, subtitle: song.tab.artistName, detail: song.tab.tabType?.label ?? "") {
+        let card = TVCard(title: song.tab.songName, subtitle: song.tab.artistName, detail: song.tab.kindLabel) {
             router.open(list == .favorites ? .playlistEntry(entryId: song.entry.entryId) : .tab(tabId: song.tab.tabId))
         }
         if list == .favorites {

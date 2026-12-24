@@ -171,7 +171,7 @@ describe('copying between editors', () => {
 describe('tab drafts', () => {
   const draft: TabDraft = {
     fields: { content: '[tab]hi[/tab]', versionDescription: '', difficulty: 'novice', tuning: STANDARD_TUNING, capo: 0 },
-    kind: 'otherTabs',
+    kind: 'ukuleleTabs',
     summary: '',
     picked: { kind: 'existing', songId: 's1', songName: 'Song', artistName: 'Artist' },
     keepPrivate: false,

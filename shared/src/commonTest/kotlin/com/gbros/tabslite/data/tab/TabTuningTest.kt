@@ -2,6 +2,8 @@ package com.gbros.tabslite.data.tab
 
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.ui.create.NewTabKind
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -52,5 +54,29 @@ class TabTuningTest {
                 instrument.name,
             )
         }
+    }
+
+    @Test
+    fun eachInstrumentHasTheTuningsItsChordsAreShownIn() {
+        for (instrument in Instrument.entries.filter { it != Instrument.Piano }) {
+            assertEquals(
+                ChordTuning.forInstrument(instrument).map { it.notes to it.name }.toSet(),
+                TabTuning.forInstrument(instrument.firestoreId!!).map { it.notes to it.tuningName }.toSet(),
+            )
+        }
+        for (kind in NewTabKind.entries.filter { it.instrument != null }) {
+            assertEquals(ChordTuning.standard(kind.instrument!!)?.notes, kind.tunings.first().notes)
+        }
+    }
+
+    @Test
+    fun aKindIsReadFromATabsTypeAndInstrument() {
+        assertEquals(NewTabKind.BanjoTabs, NewTabKind.of(TabType.Tabs, "banjo"))
+        assertEquals(NewTabKind.BassTabs, NewTabKind.of(TabType.Bass))
+        assertEquals(NewTabKind.Chords, NewTabKind.of(TabType.Ukulele))
+        // piano has no tablature
+        assertEquals(NewTabKind.GuitarTabs, NewTabKind.of(TabType.Tabs, "piano"))
+        // drafts could be for another instrument, which was saved as guitar
+        assertEquals(NewTabKind.GuitarTabs, Json.decodeFromString(NewTabKind.serializer(), "\"OtherTabs\""))
     }
 }

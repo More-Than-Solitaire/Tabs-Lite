@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -26,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.ui.common.InfoCard
+import com.gbros.tabslite.ui.common.TablatureInstrumentPicker
 import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.theme.AppTheme
 
@@ -67,7 +67,7 @@ internal fun ColumnScope.StaffTuningContent(
     val currentInstrument = if (canChangeInstrument && !kind.isTabs) NewTabKind.GuitarTabs else kind
     var instrument by rememberSaveable { mutableStateOf(currentInstrument) }
     var chosenTuning by rememberSaveable { mutableStateOf(tuning) }
-    val options = if (instrument == currentInstrument) tunings else TabTuning.forType(instrument.type)
+    val options = if (instrument == currentInstrument) tunings else instrument.tunings
     val fits = options.isEmpty() || chosenTuning in options
 
     Column(
@@ -81,34 +81,23 @@ internal fun ColumnScope.StaffTuningContent(
             description = stringResource(id = R.string.hint_change_staff_tuning),
         )
         if (otherStavesHaveNotes) InfoCard(stringResource(id = R.string.message_other_tablature_has_notes))
-        if (canChangeInstrument) {
-            ChoicesTitle(stringResource(id = R.string.label_create_tab_instrument))
-            Choices(
-                options = NewTabKind.entries.filter { it.isTabs },
-                selected = instrument,
-                label = { it.instrumentLabel() },
-                onSelect = { picked ->
-                    instrument = picked
-                    val pickedTunings = TabTuning.forType(picked.type)
-                    if (chosenTuning !in pickedTunings) chosenTuning = pickedTunings.firstOrNull()
-                },
-            )
-        }
-        if (options.isNotEmpty()) {
-            if (canChangeInstrument) ChoicesTitle(stringResource(id = R.string.label_create_tab_tuning))
-            Choices(
-                options = options,
-                selected = chosenTuning,
-                label = { it.label() },
-                supportingText = { it.toString() },
-                onSelect = { chosenTuning = it },
-            )
-        }
+        TablatureInstrumentPicker(
+            kind = instrument,
+            tuning = chosenTuning,
+            tunings = options,
+            onKindSelected = { picked ->
+                instrument = picked
+                if (chosenTuning !in picked.tunings) chosenTuning = picked.tunings.firstOrNull()
+            },
+            onTuningSelected = { chosenTuning = it },
+            modifier = Modifier.padding(vertical = 8.dp),
+            canChangeInstrument = canChangeInstrument,
+        )
     }
-    // below the list, so they're in sight whichever tuning is picked
+    // outside the part that scrolls, so they're in sight on a phone held sideways too
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        // beside each other on a phone held sideways, where the list needs the height
+        // beside each other on a phone held sideways, which has little height
         maxItemsInEachRow = if (currentWindowSize().isShortAndWide) 2 else 1,
         modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp),
     ) {
@@ -122,12 +111,6 @@ internal fun ColumnScope.StaffTuningContent(
     }
 }
 
-/** The heading of a list of choices */
-@Composable
-private fun ChoicesTitle(text: String) {
-    Text(text = text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
-}
-
 /** Preview of [StaffTuningSheet] for bass, with notes elsewhere in the tab */
 @Preview(showBackground = true)
 @Composable
@@ -137,7 +120,7 @@ private fun StaffTuningPreview() {
             StaffTuningContent(
                 kind = NewTabKind.BassTabs,
                 tuning = TabTuning.BassDropD,
-                tunings = TabTuning.forType(NewTabKind.BassTabs.type),
+                tunings = NewTabKind.BassTabs.tunings,
                 canChangeInstrument = true,
                 otherStavesHaveNotes = true,
                 onChange = { _, _, _ -> },

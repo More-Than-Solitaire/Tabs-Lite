@@ -284,12 +284,13 @@ struct CreateTabContentScreen: View {
                         Text(L.s("tab_type_chords")).tag(false)
                         Text(L.s("tab_type_tabs")).tag(true)
                     }
-                    if state.kind.isTabs {
-                        Picker(L.s("label_create_tab_instrument"), selection: Binding(get: { state.kind }, set: { viewModel.kindUpdated(kind: $0) })) {
-                            ForEach(NewTabKind.allCases.filter(\.isTabs), id: \.self) { Text($0.instrumentLabel).tag($0) }
-                        }
-                    }
                 }
+                TablatureInstrumentPickers(
+                    kind: Binding(get: { state.kind }, set: { viewModel.kindUpdated(kind: $0) }),
+                    tuning: Binding(get: { state.tuning }, set: { if let tuning = $0 { viewModel.tuningUpdated(tuning: tuning) } }),
+                    tunings: state.tunings,
+                    canChangeInstrument: state.canChangeType && state.kind.isTabs
+                )
                 HStack {
                     Picker(L.s("label_create_tab_difficulty"), selection: Binding(get: { state.difficulty }, set: { viewModel.difficultyUpdated(difficulty: $0) })) {
                         ForEach(TabDifficulty.allCases, id: \.self) { Text($0.label).tag($0) }
@@ -298,15 +299,6 @@ struct CreateTabContentScreen: View {
                         // or the whole row would be the button
                         .buttonStyle(.borderless)
                         .accessibilityLabel(L.s("action_difficulty_info"))
-                }
-                // drums have no tuning
-                if !state.tunings.isEmpty {
-                    Picker(L.s("label_create_tab_tuning"), selection: Binding(get: { state.tuning }, set: { if let t = $0 { viewModel.tuningUpdated(tuning: t) } })) {
-                        if state.tuning == nil { Text(L.s("action_set_tuning")).tag(TabTuning?.none) }
-                        // a tuning that doesn't fit the type stays listed while it's chosen, so the picker shows it
-                        if let tuning = state.tuning, !state.tunings.contains(tuning) { Text(tuning.label).tag(TabTuning?.some(tuning)) }
-                        ForEach(state.tunings, id: \.self) { Text($0.label).tag(TabTuning?.some($0)) }
-                    }
                 }
                 Stepper(value: Binding(get: { state.capo }, set: { viewModel.capoUpdated(capo: $0) }), in: CreateTabUiState.capoRange) {
                     LabeledContent(L.s("label_create_tab_capo"), value: L.capo(state.capo))

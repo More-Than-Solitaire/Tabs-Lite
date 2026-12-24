@@ -62,7 +62,7 @@ struct TVSearchScreen: View {
             Text(L.s("ios_tv_search_yours")).font(.headline).foregroundStyle(.secondary)
             LazyVGrid(columns: tvCardColumns, spacing: 40) {
                 ForEach(suggestions, id: \.tab.tabId) { suggestion in
-                    TVCard(title: suggestion.tab.songName, subtitle: suggestion.tab.artistName, detail: suggestion.tab.tabType?.label ?? "") {
+                    TVCard(title: suggestion.tab.songName, subtitle: suggestion.tab.artistName, detail: suggestion.tab.kindLabel) {
                         if let entryId = suggestion.entryId, suggestion.playlistId != Playlist.topTabsPlaylistId {
                             router.open(.playlistEntry(entryId: entryId))
                         } else {

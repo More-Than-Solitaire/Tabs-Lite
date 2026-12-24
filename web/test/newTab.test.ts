@@ -15,11 +15,12 @@ import {
   TUNINGS,
   tuningFits,
   tuningFromString,
+  toNewTabKind,
   tuningsForType,
   tuningStrings,
   type NewTabFields,
 } from '../src/model/newTab';
-import { typeOf } from '../src/model/versions';
+import { fullTypeOf, typeOf } from '../src/model/versions';
 
 // The key sets and fixed values the backend's Firestore rules require on create.
 const TAB_KEYS = [
@@ -65,16 +66,20 @@ describe('newTabDocument', () => {
     for (const { value } of NEW_TAB_KINDS) {
       expect(['Chords', 'Tabs']).toContain(newTabDocument('t1', song, fields, 1, 'alice', false, kindType(value)).type);
     }
-    // guitar and other tablature are both plain Tabs for now
-    expect(kindType('guitarTabs')).toBe('Tabs');
-    expect(kindType('otherTabs')).toBe('Tabs');
+    const banjo = newTabDocument('t1', song, { ...fields, tuning: 'G D G B D' }, 1, 'alice', false, kindType('banjoTabs'));
+    expect(banjo).toMatchObject({ type: 'Tabs', instrument: 'banjo', tuning: 'G D G B D' });
   });
 
   it('starts a new version as the kind of the tab it starts from', () => {
     expect(kindOfType('Tabs')).toBe('guitarTabs');
     expect(kindOfType('Bass Tabs')).toBe('bassTabs');
     expect(kindOfType('Drum Tabs')).toBe('drumTabs');
+    expect(kindOfType(fullTypeOf({ type: 'Tabs', instrument: 'banjo' }))).toBe('banjoTabs');
     expect(kindOfType('Ukulele Chords')).toBe('chords');
+    // piano has no tablature
+    expect(kindOfType(fullTypeOf({ type: 'Tabs', instrument: 'piano' }))).toBe('guitarTabs');
+    // drafts could be for another instrument, which was saved as guitar
+    expect(toNewTabKind('otherTabs')).toBe('guitarTabs');
   });
 });
 
@@ -247,6 +252,15 @@ describe('tunings by tab type', () => {
     const drums = newTabDocument('t1', song, { ...fields, tuning: '' }, 1, 'u1', false, 'Drum Tabs');
     expect([drums.type, (drums as { instrument?: string }).instrument]).toEqual(['Tabs', 'drums']);
     expect('instrument' in newTabDocument('t1', song, fields, 1, 'u1', false, 'Tabs')).toBe(false);
+  });
+
+  it('offers every instrument its tunings with chord shapes, and names a banjo’s short string', () => {
+    expect(tuningsForType('Banjo Tabs')).toEqual([{ value: 'G D G B D', label: 'Open G' }]);
+    expect(tuningsForType('7-String Guitar Tabs')).toHaveLength(5);
+    expect(tuningFits('Banjo Tabs', STANDARD_TUNING)).toBe(false);
+    expect(tuningFits('Ukulele Tabs', STANDARD_TUNING)).toBe(false);
+    expect(tuningStrings('G D G B D')).toEqual(['g', 'D', 'G', 'B', 'D']);
+    for (const { type } of NEW_TAB_KINDS) for (const { value } of tuningsForType(type)) expect(tuningFits(type, value)).toBe(true);
   });
 
   it('sends no tuning for drums', () => {

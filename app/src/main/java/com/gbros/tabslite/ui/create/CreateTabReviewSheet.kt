@@ -41,6 +41,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.InfoCard
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.ui.common.label
+import com.gbros.tabslite.ui.common.tabKindLabel
 import com.gbros.tabslite.ui.tab.capoText
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.AppLinks
@@ -162,7 +163,7 @@ internal fun ReviewTabContent(
 
         HorizontalDivider()
         Column(modifier = Modifier.padding(vertical = 12.dp)) {
-            DetailText(stringResource(id = R.string.tab_type_detail, if (state.canChangeType) state.kind.label() else state.type.label()))
+            DetailText(stringResource(id = R.string.tab_type_detail, if (state.canChangeType) state.kind.label() else tabKindLabel(state.type, state.instrumentId)))
             if (state.difficulty != TabDifficulty.NotSet) {
                 DetailText(stringResource(id = R.string.tab_difficulty, state.difficulty.label()))
             }

@@ -29,7 +29,6 @@ import {
   PROBLEM_TEXT,
   staffStrings,
   submitProblems,
-  toNewTabKind,
   tuningFits,
   tuningFromString,
   tuningLabel,
@@ -53,13 +52,14 @@ import {
   type ImportedTab,
   type TabFileSong,
 } from '../model/tabFile';
-import { typeOf } from '../model/versions';
+import { fullTypeOf } from '../model/versions';
 import { goBack, guardNavigation, navigate } from '../router';
 import { updateLibrary } from '../store/library';
 import { deleteSavedDraft, keepWorkingDraft, savedDraft, saveDraft, workingDraft } from '../store/tabDrafts';
 import { DocumentEditor } from './components/DocumentEditor';
 import { FeedbackButton } from './components/Feedback';
 import { Icon } from './components/Icon';
+import { InstrumentTuningPicker } from './components/InstrumentTuningPicker';
 import { Modal } from './components/Modal';
 import { SignInLink } from './components/SignInLink';
 import { SignInToSubmit } from './components/SignInToSubmit';
@@ -367,7 +367,7 @@ export function CreateTabPage({
             setPrefillError('That tab wasn’t found.');
             return;
           }
-          const kind = kindOfType(typeOf(tab));
+          const kind = kindOfType(fullTypeOf(tab));
           // a tuning for another instrument (from a ukulele tab, now Chords) is dropped, as switching the type does
           const tuning = tuningFromString(tab.tuning, kindType(kind)) ?? '';
           fillIn({ content: tab.content, versionDescription: '', difficulty: '', tuning: tuningFits(kindType(kind), tuning) ? tuning : '', capo: toCapo(tab.capo) }, '', kind);
@@ -421,7 +421,7 @@ export function CreateTabPage({
           setOwnTab(tab);
         }
         if (mode === 'fix') setFixedTab(tab);
-        const tabType = typeOf(tab);
+        const tabType = fullTypeOf(tab);
         const tabFields: NewTabFields = {
           content: tab.content,
           versionDescription: tab.versionDescription,
@@ -922,7 +922,7 @@ export function CreateTabPage({
           onTabKind={(kind, done) => {
             setTabKind(kind);
             // a tuning for the old type's instrument doesn't fit the new one
-            setDetails((d) => (tuningFits(kindType(kind), d.tuning) ? d : { ...d, tuning: '' }));
+            setDetails((d) => (tuningFits(kindType(kind), d.tuning) ? d : { ...d, tuning: onlyTuning(kind) }));
             if (done) setOpenDetail(null);
           }}
           summary={summary}
@@ -1173,11 +1173,8 @@ function DetailDialog({
           {isTabsKind(tabKind) && (
             <div class="sub-choices">
               <h3>Instrument</h3>
-              <Choices
-                options={NEW_TAB_KINDS.filter((k) => isTabsKind(k.value)).map((k) => ({ value: k.value, label: k.instrument }))}
-                selected={tabKind}
-                onSelect={(kind) => onTabKind(kind as NewTabKind, true)}
-              />
+              <TablatureInstrumentPicker kind={tabKind} type={kindType(tabKind)} tuning={tuning} onKind={(kind) => onTabKind(kind, false)} onTuning={(t) => onDetailsChange({ tuning: t })} />
+              {done}
             </div>
           )}
         </>
@@ -1241,6 +1238,42 @@ function DetailDialog({
   );
 }
 
+/** The tuning of an instrument that only has one, which needs no choice; otherwise empty */
+function onlyTuning(kind: NewTabKind): string {
+  const tunings = tuningsForType(kindType(kind));
+  return tunings.length === 1 ? tunings[0].value : '';
+}
+
+/** Picks the instrument and tuning tablature is for, as chords' are picked (the app's `TablatureInstrumentPicker`) */
+function TablatureInstrumentPicker({
+  kind,
+  type,
+  tuning,
+  onKind,
+  onTuning,
+}: {
+  /** Null if only the tuning can be picked */
+  kind: NewTabKind | null;
+  /** The type whose tunings to pick from */
+  type: string;
+  tuning: string;
+  onKind: (kind: NewTabKind) => void;
+  onTuning: (tuning: string) => void;
+}) {
+  return (
+    <div class="chord-instrument-picker">
+      <InstrumentTuningPicker
+        instruments={kind ? NEW_TAB_KINDS.filter((k) => isTabsKind(k.value)).map((k) => ({ value: k.value, label: k.instrument })) : []}
+        instrument={kind ?? DEFAULT_TAB_KIND}
+        onInstrument={onKind}
+        tunings={tuningsForType(type).map((t) => ({ value: t.value, label: t.label === t.value ? t.value : `${t.label} (${t.value})` }))}
+        tuning={tuning}
+        onTuning={onTuning}
+      />
+    </div>
+  );
+}
+
 /** Asks which instrument and tuning a staff of tablature is for, and whether the rest of the tab is too (the app's `StaffTuningSheet`) */
 function StaffTuningDialog({
   tabKind,
@@ -1269,27 +1302,17 @@ function StaffTuningDialog({
   const fits = tuningFits(newType, chosen);
   return (
     <Modal title={kind ? 'Change instrument or tuning' : 'Change tuning'} onClose={onClose}>
-      <p class="hint">Renames the strings and keeps the frets as written. Strings the new instrument doesn’t have are removed.</p>
-      {kind && (
-        <>
-          <h3 class="choices-title">Instrument</h3>
-          <Choices
-            options={NEW_TAB_KINDS.filter((k) => isTabsKind(k.value)).map((k) => ({ value: k.value, label: k.instrument }))}
-            selected={kind}
-            onSelect={(value) => {
-              const next = toNewTabKind(value);
-              setKind(next);
-              if (!tuningFits(kindType(next), chosen)) setChosen(tuningsForType(kindType(next))[0]?.value ?? NO_TUNING);
-            }}
-          />
-        </>
-      )}
-      {hasTunings(newType) && (
-        <>
-          {kind && <h3 class="choices-title">Tuning</h3>}
-          <Choices options={tuningsForType(newType).map((t) => ({ value: t.value, label: t.label, supporting: t.value }))} selected={chosen} onSelect={setChosen} />
-        </>
-      )}
+      <p class="hint">Renames the strings and keeps the frets as written. Strings the new instrument doesn’t have are removed, with their notes.</p>
+      <TablatureInstrumentPicker
+        kind={kind}
+        type={newType}
+        tuning={chosen}
+        onKind={(next) => {
+          setKind(next);
+          if (!tuningFits(kindType(next), chosen)) setChosen(tuningsForType(kindType(next))[0]?.value ?? NO_TUNING);
+        }}
+        onTuning={setChosen}
+      />
       {otherStavesHaveNotes && <p class="notice">Other tablature in this tab already has notes. Changing the whole tab renames its strings too, but doesn’t move its notes.</p>}
       <div class="actions">
         <button type="button" disabled={!fits} onClick={() => onChange(kind, chosen, false)}>

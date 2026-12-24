@@ -56,6 +56,19 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         }
     }
 
+    func testNewTabKindsAndTuningsAreKotlins() {
+        for kind in Shared.NewTabKind.allCases {
+            let stub = kind.sameCase(in: SharedStubs.NewTabKind.self)
+            XCTAssertEqual(stub.instrumentId, kind.instrumentId, "\(kind)")
+            XCTAssertEqual(stub.type.serverName, kind.type.serverName, "\(kind)")
+            XCTAssertEqual(Set(stub.tunings.map(\.notes)), Set(kind.tunings.map(\.notes)), "\(kind)")
+            XCTAssertEqual(stub.tunings.first?.notes, kind.tunings.first?.notes, "\(kind)")
+        }
+        for tuning in Shared.TabTuning.allCases {
+            XCTAssertEqual(tuning.sameCase(in: SharedStubs.TabTuning.self).strings, tuning.strings, "\(tuning)")
+        }
+    }
+
     func testTabKindsAreKotlins() {
         let types = ["Chords", "Tabs", "Ukulele Chords", "Bass Tabs", "Drum Tabs", "Guitar Pro", ""]
         let instruments: [String?] = [nil, "", "guitar", "ukulele", "bass", "drums", "piano"]

@@ -47,6 +47,28 @@ export function typeOf(tab: Pick<Version, 'type' | 'instrument'>): string {
   return KINDS.find((k) => k.type === form.type && k.instrument === instrument)?.name ?? type;
 }
 
+/** The instruments other than guitar a tab can be for, by the ID in its `instrument`, and what its type is called before "Tabs" or "Chords" */
+const INSTRUMENT_NAMES: Record<string, string> = {
+  '7-string guitar': '7-String Guitar',
+  bass: 'Bass',
+  ukulele: 'Ukulele',
+  banjo: 'Banjo',
+  'tenor banjo': 'Tenor Banjo',
+  drums: 'Drum',
+};
+
+/** Each combined type, such as "Bass Tabs", with the form and instrument it stands for */
+export const INSTRUMENT_TYPES = Object.entries(INSTRUMENT_NAMES).flatMap(([instrument, name]) =>
+  ['Tabs', 'Chords'].map((form) => ({ type: `${name} ${form}`, form, instrument })),
+);
+
+/** `typeOf`, but always with the instrument ("Banjo Tabs"), to show it and to know its tunings */
+export function fullTypeOf(tab: Pick<Version, 'type' | 'instrument'>): string {
+  const type = typeOf(tab);
+  const instrument = (tab.instrument ?? '').trim().toLowerCase();
+  return INSTRUMENT_TYPES.find((t) => t.form === type && t.instrument === instrument)?.type ?? type;
+}
+
 export interface TypeCount {
   type: string;
   count: number;

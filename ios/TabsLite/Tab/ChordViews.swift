@@ -125,25 +125,18 @@ struct ChordSettingsMenu: View {
 
     var body: some View {
         Menu {
-            Picker(L.s("chord_instrument_menu_description"), selection: Binding(get: { chords.instrument }, set: { instrument in
-                if instrument.isPlus && !chords.isPlus { onGetPro() } else { viewModel.onInstrumentSelected(instrument: instrument) }
-            })) {
-                ForEach(chords.instrumentOptions, id: \.self) { instrument in
-                    option(instrument.label, isPro: instrument.isPlus).tag(instrument)
-                }
-            }
-            .pickerStyle(.menu)
-            let tunings = chords.tuningOptions
-            if tunings.count > 1 {
-                Picker(L.s("chord_tuning_menu_description"), selection: Binding(get: { chords.tuning ?? tunings[0] }, set: { tuning in
+            InstrumentTuningPickers(
+                instruments: chords.instrumentOptions.map { InstrumentPickerOption(value: $0, label: $0.label, isPro: $0.isPlus) },
+                instrument: Binding(get: { chords.instrument }, set: { instrument in
+                    if instrument.isPlus && !chords.isPlus { onGetPro() } else { viewModel.onInstrumentSelected(instrument: instrument) }
+                }),
+                tunings: chords.tuningOptions.map { InstrumentPickerOption(value: $0, label: $0.label, isPro: $0.isPlus) },
+                tuning: Binding(get: { chords.tuning ?? chords.tuningOptions.first }, set: { tuning in
+                    guard let tuning else { return }
                     if tuning.isAvailable(isPlus: chords.isPlus) { viewModel.onTuningSelected(tuning: tuning) } else { onGetPro() }
-                })) {
-                    ForEach(tunings, id: \.self) { tuning in
-                        option(tuning.label, isPro: tuning.isPlus).tag(tuning)
-                    }
-                }
-                .pickerStyle(.menu)
-            }
+                }),
+                isPlus: chords.isPlus
+            )
             Toggle(L.s("tab_use_flats"), isOn: Binding(get: { chords.useFlats }, set: { viewModel.onUseFlatsToggled(useFlats: $0, from: from) }))
             Toggle(L.s("ios_pin_chords"), isOn: Binding(
                 get: { chords.isPinned(landscape: landscape) },
@@ -155,17 +148,6 @@ struct ChordSettingsMenu: View {
             .pickerStyle(.menu)
         } label: {
             Label(L.s("chord_settings_action"), systemImage: "guitars")
-        }
-    }
-
-    /// A menu option, marked like `ProBadge` (the word Pro with a star or a lock) when it needs Pro. Menu items
-    /// only show text and an image, so the badge is the word and the symbol.
-    @ViewBuilder private func option(_ title: String, isPro: Bool) -> some View {
-        if isPro {
-            Label(title + " · " + L.s("plus_badge"), systemImage: chords.isPlus ? "star.fill" : "lock.fill")
-                .accessibilityLabel(title + ", " + L.s(chords.isPlus ? "plus_badge_unlocked_description" : "plus_setting_locked"))
-        } else {
-            Text(title)
         }
     }
 }

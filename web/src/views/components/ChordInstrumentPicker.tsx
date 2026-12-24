@@ -11,6 +11,7 @@ import {
   type ChordInstrument,
 } from '../../model/chordInstruments';
 import type { Preferences } from '../../store/settings';
+import { InstrumentTuningPicker } from './InstrumentTuningPicker';
 import { ProBadge } from './ProBadge';
 
 interface Props {
@@ -30,9 +31,8 @@ export function ChordInstrumentPicker({ choice, isPlus, onChange, chordTunings }
   const tunings = isStringInstrument(choice.instrument) ? TUNINGS[choice.instrument] : [];
   const needsPro = instrumentInfo(choice.instrument).pro || tunings.length > 1;
 
-  const chooseInstrument = (instrument: ChordInstrument, select: HTMLSelectElement) => {
+  const chooseInstrument = (instrument: ChordInstrument) => {
     if (!isAvailable(instrument, null, isPlus)) {
-      select.value = choice.instrument; // the change didn't happen
       navigate('/account');
       return;
     }
@@ -40,11 +40,10 @@ export function ChordInstrumentPicker({ choice, isPlus, onChange, chordTunings }
     if (instrumentInfo(instrument).pro) void onProFeatureUsed();
   };
 
-  const chooseTuning = (notes: string, select: HTMLSelectElement) => {
+  const chooseTuning = (notes: string) => {
     const tuning = tunings.find((t) => t.notes === notes);
     if (!tuning || !isStringInstrument(choice.instrument)) return;
     if (!isAvailable(choice.instrument, tuning, isPlus)) {
-      select.value = choice.tuning?.notes ?? '';
       navigate('/account');
       return;
     }
@@ -54,30 +53,14 @@ export function ChordInstrumentPicker({ choice, isPlus, onChange, chordTunings }
 
   return (
     <div class="chord-instrument-picker">
-      <select
-        aria-label="Instrument"
-        value={choice.instrument}
-        onChange={(e) => chooseInstrument(e.currentTarget.value as ChordInstrument, e.currentTarget)}
-      >
-        {INSTRUMENTS.map((i) => (
-          <option key={i.id} value={i.id}>
-            {i.pro && !isPlus ? `${i.label} (Pro)` : i.label}
-          </option>
-        ))}
-      </select>
-      {tunings.length > 1 && (
-        <select
-          aria-label="Tuning"
-          value={choice.tuning?.notes}
-          onChange={(e) => chooseTuning(e.currentTarget.value, e.currentTarget)}
-        >
-          {tunings.map((t) => (
-            <option key={t.notes} value={t.notes}>
-              {t.pro && !isPlus ? `${tuningLabel(t)} (Pro)` : tuningLabel(t)}
-            </option>
-          ))}
-        </select>
-      )}
+      <InstrumentTuningPicker
+        instruments={INSTRUMENTS.map((i) => ({ value: i.id, label: i.pro && !isPlus ? `${i.label} (Pro)` : i.label }))}
+        instrument={choice.instrument}
+        onInstrument={chooseInstrument}
+        tunings={tunings.map((t) => ({ value: t.notes, label: t.pro && !isPlus ? `${tuningLabel(t)} (Pro)` : tuningLabel(t) }))}
+        tuning={choice.tuning?.notes ?? ''}
+        onTuning={chooseTuning}
+      />
       {needsPro && <ProBadge isPro={isPlus} />}
     </div>
   );
