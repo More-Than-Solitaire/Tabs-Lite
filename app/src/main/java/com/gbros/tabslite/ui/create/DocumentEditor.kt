@@ -433,6 +433,9 @@ private fun ChordTextField(
     val keyboardController = LocalSoftwareKeyboardController.current
     var isFocused by remember { mutableStateOf(false) }
     val currentOnAim by rememberUpdatedState(onAim)
+    val currentValue by rememberUpdatedState(value)
+    // whether onAim moved the cursor, which nothing was told yet
+    var isAimed by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -442,7 +445,10 @@ private fun ChordTextField(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     // a tap gives the field the focus before it moves the cursor, and the field scrolls to where its cursor is then
-                    if (!isFocused) layout?.let { currentOnAim(it.getOffsetForPosition(down.position)) }
+                    if (!isFocused) layout?.let {
+                        isAimed = true
+                        currentOnAim(it.getOffsetForPosition(down.position))
+                    }
                 }
             }
             .drawBehind {
@@ -477,7 +483,13 @@ private fun ChordTextField(
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focusRequester)
-                .onFocusChanged { if (it.isFocused) onFocused() }
+                .onFocusChanged {
+                    if (!it.isFocused) return@onFocusChanged
+                    onFocused()
+                    // the tap finds the cursor where it goes already, so the field doesn't report it as moved
+                    if (isAimed) onValueChange(currentValue)
+                    isAimed = false
+                }
                 .showsCursor({ layout }, value.selection.end, viewportHeight, undoneAt)
         )
 
@@ -495,6 +507,7 @@ private fun ChordTextField(
                     ChordMenuButton(
                         name = mark.name,
                         onTap = {
+                            isAimed = false
                             onValueChange(value.copy(selection = TextRange(mark.anchor.coerceAtMost(value.text.length)), composition = null))
                             focusRequester.requestFocus()
                             keyboardController?.show()
