@@ -4,7 +4,7 @@ import { isObject, str } from './parse';
 
 /**
  * The moderators' latest answer to a tab the user submitted or a fix they suggested, from
- * `reviewResponses/{uid}/tabs/{tabId}` (the app's `ReviewResponse`). There's at most one per tab.
+ * `tabs/{tabId}/responses` (the app's `ReviewResponse`). There's at most one per tab.
  */
 export interface ReviewResponse {
   tabId: string;
@@ -40,9 +40,9 @@ export function parseFix(d: Record<string, unknown>): TabFixFields {
 }
 
 /** The answer a document holds, whose time has been turned into epoch ms */
-export function parseReviewResponse(tabId: string, d: Record<string, unknown>, reviewedAt: number): ReviewResponse {
+export function parseReviewResponse(d: Record<string, unknown>, reviewedAt: number): ReviewResponse {
   return {
-    tabId,
+    tabId: str(d.tab_id),
     isFix: d.kind === 'fix',
     isApproved: d.decision === 'approve',
     isEscalated: d.decision === 'escalate',
@@ -55,8 +55,12 @@ export function parseReviewResponse(tabId: string, d: Record<string, unknown>, r
   };
 }
 
-/** The answers with the latest first */
-export const latestFirst = (responses: ReviewResponse[]): ReviewResponse[] => [...responses].sort((a, b) => b.reviewedAt - a.reviewedAt);
+/**
+ * The answers with the latest first, and only the latest about each tab: an author can have one about their tab and one
+ * about their own fix to it
+ */
+export const latestFirst = (responses: ReviewResponse[]): ReviewResponse[] =>
+  [...responses].sort((a, b) => b.reviewedAt - a.reviewedAt).filter((r, i, all) => all.findIndex((other) => other.tabId === r.tabId) === i);
 
 /** What was decided, e.g. "Your fix was approved" */
 export function outcomeTitle({ isFix, isApproved }: Pick<ReviewResponse, 'isFix' | 'isApproved'>): string {

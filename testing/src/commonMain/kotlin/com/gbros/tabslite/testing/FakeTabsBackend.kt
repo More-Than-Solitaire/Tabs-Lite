@@ -583,7 +583,9 @@ class FakeTabsBackend : TabsBackend {
         if (tabIds.size !in 1..TabsBackend.MAX_CLAIMED_TABS) throw IllegalArgumentException("Fake server: invalid-argument")
         for (tab in tabIds.mapNotNull { tabs[it] }) {
             val claimable = tab.status in setOf("approved", Tab.STATUS_PENDING, Tab.STATUS_REJECTED)
-            if (tab.contributorUserId == Tab.NO_AUTHOR && claimable) tabs[tab.tabId] = tab.copy(contributorUserId = uid, contributorUserName = "")
+            if (tab.contributorUserId != Tab.NO_AUTHOR || !claimable) continue
+            tabs[tab.tabId] = tab.copy(contributorUserId = uid, contributorUserName = "")
+            responses.remove(Tab.NO_AUTHOR to tab.tabId)?.let { responses[uid to tab.tabId] = it.copy(accountUid = uid) }
         }
         tabIds.filter { tabs[it]?.contributorUserId == uid }
     }
@@ -651,14 +653,15 @@ class FakeTabsBackend : TabsBackend {
         responses.filterKeys { (uid, _) -> uid == signedInUid }.values.toList()
     }
 
-    override suspend fun markReviewResponseRead(tabId: String): Unit = respond {
+    override suspend fun markReviewResponseRead(tabId: String, isFix: Boolean): Unit = respond {
         val key = submitter() to tabId
-        responses[key] = responses[key]?.copy(isRead = true) ?: throw IllegalStateException("Fake server: not-found")
+        responses[key] = responses[key]?.takeIf { it.isFix == isFix }?.copy(isRead = true) ?: throw IllegalStateException("Fake server: not-found")
         Unit
     }
 
-    override suspend fun deleteReviewResponse(tabId: String): Unit = respond {
-        responses.remove(submitter() to tabId)
+    override suspend fun deleteReviewResponse(tabId: String, isFix: Boolean): Unit = respond {
+        val key = submitter() to tabId
+        if (responses[key]?.isFix == isFix) responses.remove(key)
         Unit
     }
 

@@ -252,7 +252,7 @@ class BridgedTabsBackendTest {
         assertEquals("tabs/t1", update.path)
         assertEquals("private", update.fields["status"])
         assertEquals(FirestoreFieldValue.ArrayUnion(listOf("u1")), update.fields["readers"])
-        assertEquals(FirestoreWrite.Delete("reviewResponses/u1/tabs/t1"), delete)
+        assertEquals(FirestoreWrite.Delete("tabs/t1/responses/author"), delete)
     }
 
     @Test
@@ -266,7 +266,7 @@ class BridgedTabsBackendTest {
         assertEquals("tabs/t1", update.path)
         assertEquals("pending", update.fields["status"])
         assertEquals("better", update.fields["content"])
-        assertEquals(FirestoreWrite.Delete("reviewResponses/u1/tabs/t1"), delete)
+        assertEquals(FirestoreWrite.Delete("tabs/t1/responses/author"), delete)
     }
 
     @Test
@@ -277,7 +277,7 @@ class BridgedTabsBackendTest {
 
         val (update, delete) = firestore.batches.single()
         assertFalse("status" in (update as FirestoreWrite.Update).fields)
-        assertEquals(FirestoreWrite.Delete("reviewResponses/u1/tabs/t1"), delete)
+        assertEquals(FirestoreWrite.Delete("tabs/t1/responses/author"), delete)
     }
 
     @Test
@@ -291,7 +291,7 @@ class BridgedTabsBackendTest {
         assertEquals("tabs/t1/edits/u1", set.path)
         assertEquals("pending", set.fields["status"])
         assertFalse(set.merge)
-        assertEquals(FirestoreWrite.Delete("reviewResponses/u1/tabs/t1"), delete)
+        assertEquals(FirestoreWrite.Delete("tabs/t1/responses/u1"), delete)
     }
 
     @Test
@@ -301,12 +301,12 @@ class BridgedTabsBackendTest {
 
         uid = "u1"
         val declined = mapOf(
-            "kind" to "fix", "decision" to "reject", "reason" to "Say why.", "reviewed_at" to 5L, "read" to true,
+            "tab_id" to "t1", "kind" to "fix", "decision" to "reject", "reason" to "Say why.", "reviewed_at" to 5L, "read" to true,
             "song_name" to "Wonderwall", "artist_name" to "Oasis", "fix" to mapOf("content" to "better", "capo" to 2L, "summary" to "typo"),
         )
-        val approved = mapOf("kind" to "tab", "decision" to "approve", "reason" to "", "reviewed_at" to 6L, "read" to false)
-        val escalated = mapOf("kind" to "fix", "decision" to "escalate", "reason" to "", "reviewed_at" to 7L, "read" to true)
-        val documents = listOf(FirestoreDocument("t1", declined), FirestoreDocument("t2", approved), FirestoreDocument("t3", escalated))
+        val approved = mapOf("tab_id" to "t2", "kind" to "tab", "decision" to "approve", "reason" to "", "reviewed_at" to 6L, "read" to false)
+        val escalated = mapOf("tab_id" to "t3", "kind" to "fix", "decision" to "escalate", "reason" to "", "reviewed_at" to 7L, "read" to true)
+        val documents = listOf(FirestoreDocument("u1", declined), FirestoreDocument("author", approved), FirestoreDocument("u1", escalated))
         firestore.queryResult = { FirestoreQuerySnapshot(documents, isFromCache = false) }
 
         val (fix, tab, waiting) = backend.fetchReviewResponses()
@@ -320,9 +320,21 @@ class BridgedTabsBackendTest {
         )
         assertEquals(ReviewResponse(tabId = "t2", accountUid = "u1", isFix = false, isApproved = true, reviewedAt = 6), tab)
         assertEquals(ReviewResponse(tabId = "t3", accountUid = "u1", isFix = true, isApproved = false, isEscalated = true, reviewedAt = 7, isRead = true), waiting)
-        val (query, serverOnly) = firestore.queries.single()
-        assertEquals("reviewResponses/u1/tabs", query.collectionPath)
-        assertTrue(query.limit > 0 && query.filter != null && serverOnly)
+        assertEquals(FirestoreQuery("responses", FirestoreFilter.EqualTo("uid", "u1"), limit = 50, isCollectionGroup = true) to true, firestore.queries.single())
+    }
+
+    @Test
+    fun anAuthorsTabAndOwnFixShowOnlyTheLatestAnswer() = runTest {
+        uid = "u1"
+        val aboutTab = mapOf("tab_id" to "t1", "kind" to "tab", "decision" to "approve", "reviewed_at" to 5L)
+        val aboutFix = mapOf("tab_id" to "t1", "kind" to "fix", "decision" to "reject", "reviewed_at" to 6L)
+        firestore.queryResult = { FirestoreQuerySnapshot(listOf(FirestoreDocument("author", aboutTab), FirestoreDocument("u1", aboutFix)), isFromCache = false) }
+
+        assertTrue(backend.fetchReviewResponses().single().isFix)
+
+        backend.deleteReviewResponse("t1", isFix = true)
+        backend.deleteReviewResponse("t1", isFix = false)
+        assertEquals(listOf("tabs/t1/responses/u1", "tabs/t1/responses/author"), firestore.deletes)
     }
 
     @Test

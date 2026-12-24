@@ -192,7 +192,7 @@ class BridgedTabsBackend internal constructor(
         val path = "$TABS/${update.tab_id}"
         val fields = if (resubmit) ownTabFields(update) + ("status" to Tab.STATUS_PENDING) else ownTabFields(update)
         if (forgetAnswer) {
-            firestore.batch(FirestoreWrite.Update(path, fields), FirestoreWrite.Delete(myReviewResponse(update.tab_id)))
+            firestore.batch(FirestoreWrite.Update(path, fields), FirestoreWrite.Delete(myReviewResponse(update.tab_id, isFix = false)))
         } else {
             firestore.update(path, fields)
         }
@@ -225,7 +225,7 @@ class BridgedTabsBackend internal constructor(
         )
         // the author must be a reader of a private tab; one created pending has no readers yet
         if (status == OwnTabStatus.Private) fields["readers"] = FirestoreFieldValue.ArrayUnion(listOf(uid))
-        firestore.batch(FirestoreWrite.Update("$TABS/$tabId", fields), FirestoreWrite.Delete(myReviewResponse(tabId)))
+        firestore.batch(FirestoreWrite.Update("$TABS/$tabId", fields), FirestoreWrite.Delete(myReviewResponse(tabId, isFix = false)))
         AppLog.v(TAG, "Set own tab $tabId to ${status.serverName}")
     }
 
@@ -552,7 +552,7 @@ class BridgedTabsBackend internal constructor(
             "status" to "pending",
             "updated_at" to FirestoreFieldValue.ServerTimestamp,
         )
-        firestore.batch(FirestoreWrite.Set(myEditPath(edit.tab_id), fields, merge = false), FirestoreWrite.Delete(myReviewResponse(edit.tab_id)))
+        firestore.batch(FirestoreWrite.Set(myEditPath(edit.tab_id), fields, merge = false), FirestoreWrite.Delete(myReviewResponse(edit.tab_id, isFix = true)))
         AppLog.v(TAG, "Suggested an edit to tab ${edit.tab_id}")
     }
 
@@ -572,25 +572,22 @@ class BridgedTabsBackend internal constructor(
         summary = fields.string("summary"),
     )
 
-    /** The path of the moderators' answers to the user with [uid] */
-    private fun reviewResponses(uid: String): String = "reviewResponses/$uid/$TABS"
-
-    /** The path of the moderators' answer to the signed-in user about [tabId]; throws [IllegalStateException] if nobody is signed in */
-    private fun myReviewResponse(tabId: String): String = "${reviewResponses(signedInUidForSubmitting())}/$tabId"
+    /** The path of the moderators' answer about the user's own tab [tabId], or their fix to it if [isFix]; throws [IllegalStateException] if nobody is signed in */
+    private fun myReviewResponse(tabId: String, isFix: Boolean): String {
+        val uid = signedInUidForSubmitting()
+        return "$TABS/$tabId/$RESPONSES/${if (isFix) uid else AUTHOR_RESPONSE}"
+    }
 
     override suspend fun fetchReviewResponses(): List<ReviewResponse> {
         val uid = signedInUid() ?: return emptyList()
-        val query = FirestoreQuery(
-            reviewResponses(uid),
-            FirestoreFilter.InArray("decision", listOf(DECISION_APPROVE, DECISION_REJECT, DECISION_ESCALATE)),
-            limit = MAX_REVIEW_RESPONSES,
-        )
-        return firestoreCall { firestore.get(query, serverOnly = true) }.documents.map { document ->
+        val query = FirestoreQuery(RESPONSES, FirestoreFilter.EqualTo("uid", uid), limit = MAX_REVIEW_RESPONSES, isCollectionGroup = true)
+        val responses = firestoreCall { firestore.get(query, serverOnly = true) }.documents.map { document ->
             val fields = document.fields
+            val tabId = fields.string("tab_id")
             @Suppress("UNCHECKED_CAST")
             val fix = fields["fix"] as? Map<String, Any?>
             ReviewResponse(
-                tabId = document.id,
+                tabId = tabId,
                 accountUid = uid,
                 isFix = fields["kind"] == "fix",
                 isApproved = fields["decision"] == DECISION_APPROVE,
@@ -600,14 +597,16 @@ class BridgedTabsBackend internal constructor(
                 isRead = fields["read"] == true,
                 songName = fields.string("song_name"),
                 artistName = fields.string("artist_name"),
-                fix = fix?.let { tabEdit(document.id, it) },
+                fix = fix?.let { tabEdit(tabId, it) },
             )
         }
+        // an author can have one about their tab and one about their own fix to it, but only the latest is shown
+        return responses.groupBy { it.tabId }.values.map { sameTab -> sameTab.maxBy { it.reviewedAt } }
     }
 
-    override suspend fun markReviewResponseRead(tabId: String) = firestore.update(myReviewResponse(tabId), mapOf("read" to true))
+    override suspend fun markReviewResponseRead(tabId: String, isFix: Boolean) = firestore.update(myReviewResponse(tabId, isFix), mapOf("read" to true))
 
-    override suspend fun deleteReviewResponse(tabId: String) = firestore.delete(myReviewResponse(tabId))
+    override suspend fun deleteReviewResponse(tabId: String, isFix: Boolean) = firestore.delete(myReviewResponse(tabId, isFix))
 
     /** The path of [tabId]'s invite with [secret] */
     private fun tabInvite(tabId: String, secret: String) = "$TABS/$tabId/${SharingRules.INVITES_COLLECTION}/$secret"
@@ -839,11 +838,14 @@ class BridgedTabsBackend internal constructor(
         /** How chord following went in real use, which only the backend's maintainers read */
         const val CHORD_FOLLOW_SESSIONS = "chordFollowSessions"
 
+        /** The collection under each tab with the moderators' answers: [AUTHOR_RESPONSE], and one named by the uid of each user who suggested a fix */
+        private const val RESPONSES = "responses"
+
+        /** The answer about the tab itself, which its author reads */
+        private const val AUTHOR_RESPONSE = "author"
+
         /** The `decision` of a tab or fix moderators approved */
         private const val DECISION_APPROVE = "approve"
-
-        /** The `decision` of one they declined */
-        private const val DECISION_REJECT = "reject"
 
         /** The `decision` of one that a person still has to decide about */
         private const val DECISION_ESCALATE = "escalate"

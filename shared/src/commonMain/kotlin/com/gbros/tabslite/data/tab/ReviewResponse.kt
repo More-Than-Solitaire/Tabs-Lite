@@ -11,7 +11,7 @@ enum class ReviewOutcome { TabApproved, TabDeclined, FixApproved, FixDeclined }
 
 /**
  * The moderators' latest answer to a tab the user submitted or a fix they suggested, as last fetched from
- * `reviewResponses/{uid}/tabs/{tabId}`. There's at most one per tab.
+ * `tabs/{tabId}/responses`. There's at most one per tab.
  */
 @Entity(tableName = "review_response")
 data class ReviewResponse(

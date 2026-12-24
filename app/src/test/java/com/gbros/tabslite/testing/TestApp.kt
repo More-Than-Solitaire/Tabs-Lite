@@ -773,7 +773,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         if (edition.accountsAvailable) {
             TestScope(dispatcher).launch { accountServer.currentUser.collect { user -> backend.signedInUid = user?.uid; remotePlaylists.signedInUid = user?.uid } }
         }
-        if (edition.accountsAvailable) TestScope(dispatcher).launch { tabs.claimOldTabsOnSignIn(account.signedInUid) }
+        if (edition.accountsAvailable) TestScope(dispatcher).launch { tabs.claimOldTabsOnSignIn(account.signedInUid, onClaimed = reviews::refreshNow) }
         // the servers check invites and Pro as the Firestore rules do, on the app's clock
         backend.now = { nowMs }
         backend.isEntitled = accountServer::hasPro

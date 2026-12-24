@@ -88,12 +88,18 @@ class ReviewResponseRepository(
     }
 
     /** Fetches the answers in the background if they weren't in the last [REFRESH_INTERVAL]; moderators review daily, so that's soon enough */
-    fun refreshIfDue() {
+    fun refreshIfDue() = refreshInBackground(isDue = false)
+
+    /** Fetches the answers in the background, however recently they were, when there may be new ones */
+    fun refreshNow() = refreshInBackground(isDue = true)
+
+    /** Fetches the answers in the background if [isDue], or if they weren't in the last [REFRESH_INTERVAL] */
+    private fun refreshInBackground(isDue: Boolean) {
         if (signedInUid.value == null) return
         scope.launch {
             refreshing.withLock {
                 val last = lastRefresh
-                if (last != null && clock.now() - last < REFRESH_INTERVAL) return@withLock
+                if (!isDue && last != null && clock.now() - last < REFRESH_INTERVAL) return@withLock
                 try {
                     refresh()
                     lastRefresh = clock.now()
@@ -151,23 +157,26 @@ class ReviewResponseRepository(
         }
     }
 
-    /** The user has seen [response]: an approval is done with, and a declined tab or fix stays until they submit it again or [discard] it */
+    /** The user has seen [response]: an approval is done with, and a declined tab or fix stays until they submit it again or [discardFix] it */
     fun onSeen(response: ReviewResponse) {
         if (response.isRead) return
-        if (response.isApproved) return discard(response.tabId)
+        if (response.isApproved) return discard(response.tabId, response.isFix)
         changes.incrementAndFetch()
         scope.launch {
             dataAccess.markReviewResponseRead(response.tabId)
-            send("mark read") { backend.markReviewResponseRead(response.tabId) }
+            send("mark read") { backend.markReviewResponseRead(response.tabId, response.isFix) }
         }
     }
 
-    /** Forgets the answer about the tab with [tabId], and with it a declined fix */
-    fun discard(tabId: String) {
+    /** Forgets the answer about the user's fix to the tab with [tabId], and with it a declined fix */
+    fun discardFix(tabId: String) = discard(tabId, isFix = true)
+
+    /** Forgets the answer about the user's own tab with [tabId], or their fix to it if [isFix] */
+    private fun discard(tabId: String, isFix: Boolean) {
         changes.incrementAndFetch()
         scope.launch {
             dataAccess.deleteReviewResponse(tabId)
-            send("delete") { backend.deleteReviewResponse(tabId) }
+            send("delete") { backend.deleteReviewResponse(tabId, isFix) }
         }
     }
 

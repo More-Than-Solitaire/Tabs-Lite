@@ -115,6 +115,18 @@ class OwnTabReviewTest {
     }
 
     @Test
+    fun whyATabFromAnOldVersionWasDeclinedShowsOnceTheySignIn() = app.scenario {
+        val tab = tabFromOldVersion()
+        backend.answerTab(tab.tabId, declinedFor = "Please add the chords.")
+
+        signIn("alice")
+
+        val opened = newTabScreen(tab.tabId).state.shown()
+        assertEquals(ReviewCardUiState(ReviewOutcome.TabDeclined, reason = "Please add the chords."), opened.reviewCard)
+        assertTrue(opened.canEditOwn)
+    }
+
+    @Test
     fun aTabFromAnOldVersionGoesOnlyToTheFirstAccount() = app.scenario {
         val tab = tabFromOldVersion()
         signIn("alice")

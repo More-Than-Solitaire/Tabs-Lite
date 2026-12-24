@@ -6,7 +6,7 @@ import { toTab } from '../src/model/tab';
 
 const fix: TabFixFields = { content: '[ch]G[/ch] fixed', versionDescription: 'Strum', difficulty: 'novice', tuning: '', capo: 2, summary: 'Typo' };
 const answer = (decision: string, kind = 'fix') =>
-  parseReviewResponse('t1', { kind, decision, reason: 'No', fix: decision === 'reject' && kind === 'fix' ? { content: 'declined' } : undefined }, 1);
+  parseReviewResponse({ tab_id: 't1', kind, decision, reason: 'No', fix: decision === 'reject' && kind === 'fix' ? { content: 'declined' } : undefined }, 1);
 
 it('shows a fix while it waits for review, and after it was declined', () => {
   expect(ownFixOf(null, undefined)).toBeNull();
