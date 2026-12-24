@@ -128,7 +128,7 @@ function SignedIn({ account }: { account: AccountState }) {
   const e = account.entitlement;
   const { active } = useSponsorships();
 
-  let status = 'You have a free account. Tabs Lite Pro is optional.';
+  let status = account.plusKnown ? 'You have a free account. Tabs Lite Pro is optional.' : 'Loading…';
   if (account.isPlus && e) {
     const until = sponsoredUntil(active) ?? e.sponsoredUntil;
     const names = sponsorNames(active);
@@ -167,10 +167,10 @@ function SignedIn({ account }: { account: AccountState }) {
             <ManageWebSubscription account={account} />
           </div>
         )}
-        <PlusPurchase account={account} />
+        {account.plusKnown && <PlusPurchase account={account} />}
       </div>
       <SponsorPro account={account} />
-      {!account.isPlus && <PlusBenefits />}
+      {account.plusKnown && !account.isPlus && <PlusBenefits />}
       {error && <p class="status error">{error}</p>}
       <div class="actions">
         <button type="button" onClick={() => signOut().catch((err) => setError(describeAuthError(err)))}>

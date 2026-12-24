@@ -40,6 +40,9 @@ export function parsePlaylistContext(url: URL): PlaylistContext | undefined {
 /** The list of what moderators answered about the user's tabs and fixes */
 export const RESPONSES_PATH = '/responses';
 
+/** What the automatic review left to moderators, for them to decide */
+export const REVIEW_PATH = '/review';
+
 const TRANSPOSE_PARAM = 'transpose';
 
 /** A tab opened from a playlist someone shared, in the key they play it in: `/tab/<id>?transpose=<half steps>`. */

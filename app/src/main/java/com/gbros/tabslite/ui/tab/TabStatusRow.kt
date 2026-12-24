@@ -34,7 +34,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
  * A badge for a private tab (with [sharedWithCount], people besides the author), or an [isOwnTab] under review or gone from the server,
- * with the author's action moving it on (a spinner while [isChangingStatus]); nothing for any other tab. [ReviewResponseCard] says it's declined.
+ * with the author's action moving it on (a spinner while [isChangingStatus]), which is [onPublish] for a moderator; nothing for any other tab. [ReviewResponseCard] says it's declined.
  */
 @Composable
 fun TabStatusRow(
@@ -44,6 +44,8 @@ fun TabStatusRow(
     sharedWithCount: Int = 0,
     onSubmitForReview: () -> Unit,
     onCancelReview: () -> Unit,
+    /** Publishes the tab without review, or null if the user isn't a moderator */
+    onPublish: (() -> Unit)? = null,
     onDelete: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -79,11 +81,15 @@ fun TabStatusRow(
             if (isChangingStatus) {
                 CircularProgressIndicator(modifier = Modifier.padding(start = 16.dp).size(18.dp), strokeWidth = 2.dp)
             } else {
-                TextButton(
-                    onClick = { if (isPrivate) confirmSubmit = true else onCancelReview() },
-                    modifier = Modifier.padding(start = 8.dp)
-                ) {
-                    Text(stringResource(if (isPrivate) R.string.action_submit_for_review else R.string.action_cancel_review))
+                if (isPrivate || onPublish != null) {
+                    TextButton(onClick = { confirmSubmit = true }, modifier = Modifier.padding(start = 8.dp)) {
+                        Text(stringResource(if (onPublish != null) R.string.action_publish else R.string.action_submit_for_review))
+                    }
+                }
+                if (!isPrivate) {
+                    TextButton(onClick = onCancelReview, modifier = Modifier.padding(start = 8.dp)) {
+                        Text(stringResource(R.string.action_cancel_review))
+                    }
                 }
             }
         }
@@ -143,14 +149,14 @@ fun TabStatusRow(
     if (confirmSubmit) {
         AlertDialog(
             onDismissRequest = { confirmSubmit = false },
-            title = { Text(stringResource(R.string.title_submit_for_review)) },
-            text = { Text(stringResource(R.string.message_submit_for_review)) },
+            title = { Text(stringResource(if (onPublish != null) R.string.title_publish_tab else R.string.title_submit_for_review)) },
+            text = { Text(stringResource(if (onPublish != null) R.string.message_publish_tab else R.string.message_submit_for_review)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmSubmit = false
-                    onSubmitForReview()
+                    if (onPublish != null) onPublish() else onSubmitForReview()
                 }) {
-                    Text(stringResource(R.string.action_submit_for_review))
+                    Text(stringResource(if (onPublish != null) R.string.action_publish else R.string.action_submit_for_review))
                 }
             },
             dismissButton = {
@@ -198,6 +204,15 @@ private fun TabStatusRowPrivatePreview() {
 private fun TabStatusRowPendingPreview() {
     AppTheme {
         TabStatusRow(status = Tab.STATUS_PENDING, isOwnTab = true, isChangingStatus = false, onSubmitForReview = {}, onCancelReview = {})
+    }
+}
+
+/** Preview of a moderator's own tab that couldn't be published at once. */
+@Preview(showBackground = true)
+@Composable
+private fun TabStatusRowModeratorPreview() {
+    AppTheme {
+        TabStatusRow(status = Tab.STATUS_PENDING, isOwnTab = true, isChangingStatus = false, onSubmitForReview = {}, onCancelReview = {}, onPublish = {})
     }
 }
 

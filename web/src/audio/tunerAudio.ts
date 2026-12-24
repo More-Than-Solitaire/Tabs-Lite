@@ -27,9 +27,17 @@ export async function listen(windowSize: number, onFrame: (result: PitchResult |
     // processing meant for voice calls distorts pitch, so turn it off where the browser allows
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
   });
+  const release = () => stream.getTracks().forEach((t) => t.stop());
   const ctx = audioContext();
-  if (ctx.state === 'suspended') await ctx.resume();
-  const source = ctx.createMediaStreamSource(stream);
+  let source: MediaStreamAudioSourceNode;
+  try {
+    if (ctx.state === 'suspended') await ctx.resume();
+    source = ctx.createMediaStreamSource(stream);
+  } catch (e) {
+    // the caller has nothing to stop, so the microphone would stay on
+    release();
+    throw e;
+  }
   const analyser = ctx.createAnalyser();
   analyser.fftSize = windowSize;
   source.connect(analyser);
@@ -46,7 +54,7 @@ export async function listen(windowSize: number, onFrame: (result: PitchResult |
     stop() {
       window.clearInterval(timer);
       source.disconnect();
-      stream.getTracks().forEach((t) => t.stop());
+      release();
     },
   };
 }

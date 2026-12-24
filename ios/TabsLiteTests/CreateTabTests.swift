@@ -113,6 +113,22 @@ final class FakeCreateTabTests: XCTestCase {
         XCTAssertEqual(store.tabs[try XCTUnwrap(submitted.state.createdTabId)]?.status, "pending")
     }
 
+    func testOnlyAModeratorsPublicSubmissionsArePublishedAtOnce() {
+        var state = CreateTabUiState()
+        state.keepPrivate = false
+        XCTAssertFalse(state.publishes)
+        state.isModerator = true
+        XCTAssertTrue(state.publishes)
+        state.keepPrivate = true
+        XCTAssertFalse(state.publishes)
+        state.mode = .suggestFix
+        XCTAssertTrue(state.publishes)
+        state.mode = .editOwn
+        XCTAssertTrue(state.publishes)
+        state.isOwnTabPrivate = true
+        XCTAssertFalse(state.publishes)
+    }
+
     func testTheUsersOwnTabIsChangedInPlace() {
         let store = FakeStore()
         let edit = FakeCreateTabViewModel(store: store, songId: "song-amazing-grace", editTabId: "sample-amazing-grace", editOwn: true)

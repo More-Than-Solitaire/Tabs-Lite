@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
 import { useAccount } from '../../account/account';
 import type { PhoneLayout } from '../../model/tabLayout';
-import { isCurrentLink, isEditorPath, isMainPage, isTabPath, phoneLinks } from '../navigation';
+import { isCurrentLink, isEditorPath, isMainPage, isTabPath, phoneLinks, REVIEW } from '../navigation';
 import { ActionRow } from './ActionRow';
 import { BackButton } from './BackButton';
 import { openFeedback } from './Feedback';
@@ -64,7 +64,7 @@ export function PhoneNav({ path, layout }: { path: string; layout: PhoneLayout }
 
 /** The signed-in account's initial, or a person, which opens a sheet with the account, the settings and the site's other pages. */
 function AvatarButton() {
-  const { user, isPlus } = useAccount();
+  const { user, isPlus, isModerator } = useAccount();
   const [open, setOpen] = useState(false);
   const name = user && (user.displayName || user.email);
   return (
@@ -86,6 +86,11 @@ function AvatarButton() {
             ) : (
               <ActionRow icon="person" href="/account" detail="Free. Rate tabs, and keep notes on them">
                 Sign in or sign up
+              </ActionRow>
+            )}
+            {isModerator && (
+              <ActionRow icon={REVIEW.icon} href={REVIEW.href} detail="Tabs and fixes that need a person to decide">
+                {REVIEW.label}
               </ActionRow>
             )}
             <ActionRow icon="settings" href="/settings">

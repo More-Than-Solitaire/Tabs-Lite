@@ -97,6 +97,13 @@ interface TabsBackend {
      */
     suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean = false)
 
+    /**
+     * Makes the signed in moderator's tab with [tabId], or their fix to it ([isFix]), public without a review. It must be
+     * submitted already. False if it still has to wait, as a fix to a tab that's waiting for review itself does.
+     * Throws if they aren't a moderator, or it can't be published.
+     */
+    suspend fun publishSubmission(tabId: String, isFix: Boolean): Boolean
+
     /** Also forgets the moderators' answer about the tab. Throws [IllegalStateException] if nobody is signed in. */
     suspend fun setOwnTabStatus(tabId: String, status: OwnTabStatus)
 

@@ -7,7 +7,7 @@ import { fetchTab, refreshTab, type Tab } from '../data/tabs';
 import { OfflineError } from '../model/errors';
 import { isBigChange } from '../model/fixSize';
 import { canEditDirectly } from '../model/sharing';
-import { PENDING, REJECTED } from '../model/tab';
+import { APPROVED, PENDING, PRIVATE, REJECTED } from '../model/tab';
 import { fetchMyTabFix } from '../data/ownFixes';
 import { discardReviewResponse, getReviewResponses } from '../data/reviewResponses';
 import {
@@ -34,11 +34,9 @@ import {
   type SongInfo,
   type SubmitProblem,
 } from '../model/newTab';
-import { chordChoice } from '../model/chordInstruments';
 import { addedStaff, documentEditorState, insertTablature, redo, replaceContent, startEditing, undo, type DocumentEditorState } from '../model/documentEditor';
 import { importedSongMatch, NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
 import { isFavorite, toggleFavorite } from '../model/playlists';
-import { parseTabContent } from '../model/tabContent';
 import { changedSinceDraft, draftKey, sameDraft, type TabDraft } from '../model/tabDraft';
 import {
   MAX_TAB_FILE_BYTES,
@@ -52,16 +50,15 @@ import {
 import { typeOf } from '../model/versions';
 import { goBack, guardNavigation, navigate } from '../router';
 import { updateLibrary } from '../store/library';
-import { usePreferences } from '../store/settings';
 import { deleteSavedDraft, keepWorkingDraft, savedDraft, saveDraft, workingDraft } from '../store/tabDrafts';
-import { ChordDialog } from './components/ChordDialog';
 import { DocumentEditor } from './components/DocumentEditor';
 import { FeedbackButton } from './components/Feedback';
 import { Modal } from './components/Modal';
 import { SignInLink } from './components/SignInLink';
 import { SignInToSubmit } from './components/SignInToSubmit';
+import { showSnackbar } from './components/Snackbar';
 import { TabGuideCard } from './components/TabGuideCard';
-import { TabContentBlocks } from './components/TabContentBlocks';
+import { TabPreview } from './components/TabPreview';
 import { useTitle } from './components/useTitle';
 import { createTabUrl, songUrl, tabUrl } from './routes';
 import { SongPicker } from './SongPicker';
@@ -117,7 +114,7 @@ interface ImportedSong {
   revision: number;
 }
 
-type Submission = { kind: 'idle' } | { kind: 'submitting' } | { kind: 'error'; message: string } | { kind: 'done'; tabId: string };
+type Submission = { kind: 'idle' } | { kind: 'submitting' } | { kind: 'error'; message: string } | { kind: 'done'; tabId: string; published: boolean };
 
 /** Everything about a tab but its content, which the editor holds */
 type Details = Omit<NewTabFields, 'content'>;
@@ -223,6 +220,8 @@ export function CreateTabPage({
   const [declinedReason, setDeclinedReason] = useState<string | null>(null);
   /** When editing your own tab: the tab as it is */
   const [ownTab, setOwnTab] = useState<Tab | null>(null);
+  /** Whether submitting publishes at once, without waiting for review: a moderator's does, unless the tab is private */
+  const publishes = account.isModerator && (mode === 'edit' ? !!ownTab && ownTab.status !== PRIVATE : mode === 'fix' || !keepPrivate);
   /** The page is carrying on from the draft the user saved */
   const [isSavedDraft, setIsSavedDraft] = useState(restored?.isSavedDraft ?? false);
   /** The fields as the page filled them in, before the user changed anything (the app's baseline) */
@@ -634,10 +633,13 @@ export function CreateTabPage({
     let addingSong = false;
     try {
       if (mode === 'edit' && ownTab) {
-        await updateOwnTab(ownTab, fields);
+        const updated = await updateOwnTab(ownTab, fields);
         deleteSavedDraft(key);
+        const published = updated.status === APPROVED;
+        if (published) showSnackbar('Tab published');
+        else if (publishes) showSnackbar(NOT_PUBLISHED);
         leaveWith(() => navigate(tabUrl(ownTab.id), true));
-        setSubmission({ kind: 'done', tabId: ownTab.id });
+        setSubmission({ kind: 'done', tabId: ownTab.id, published });
         return;
       }
       if (baseTabId) {
@@ -646,10 +648,10 @@ export function CreateTabPage({
           setSubmission({ kind: 'idle' });
           return;
         }
-        await submitTabFix(baseTabId, { ...fields, summary });
+        const published = await submitTabFix(baseTabId, { ...fields, summary });
         deleteSavedDraft(key);
         mayLeave.current = true;
-        setSubmission({ kind: 'done', tabId: baseTabId });
+        setSubmission({ kind: 'done', tabId: baseTabId, published });
         return;
       }
       // a new song (and its artist, if they're new) is added first; trying again reuses what was added
@@ -668,13 +670,15 @@ export function CreateTabPage({
       }
       const tab = await createTab(tabSongId, fields, keepPrivate, kindType(tabKind));
       // Private and pending tabs don't show up in search, so keep the new one in Favorites.
-      updateLibrary((lib) => (isFavorite(lib, tab.id) ? lib : toggleFavorite(lib, tab.id, 0)));
+      if (tab.status !== APPROVED) updateLibrary((lib) => (isFavorite(lib, tab.id) ? lib : toggleFavorite(lib, tab.id, 0)));
       forgetSavedDraft();
       mayLeave.current = true;
-      setSubmission({ kind: 'done', tabId: tab.id });
+      setSubmission({ kind: 'done', tabId: tab.id, published: tab.status === APPROVED });
     } catch (e) {
       reportError(e, addingSong ? 'create_tab.add_song' : 'create_tab.submit');
       const message = (e as Error)?.message ?? String(e);
+      // it says there what went wrong, if it was closed meanwhile
+      setShowReview(true);
       setSubmission({ kind: 'error', message: addingSong ? `Couldn’t add the new song. ${message}` : message });
     }
   };
@@ -714,6 +718,7 @@ export function CreateTabPage({
     setReviewed(true);
     setShowReview(true);
   };
+  const submitting = submission.kind === 'submitting';
   const reviewButton = (
     <button type="button" class="primary review-button" onClick={openReview}>
       {mode === 'edit' && ownTab?.status !== REJECTED ? 'Review and save' : 'Review and submit'}
@@ -765,7 +770,13 @@ export function CreateTabPage({
       {/* one card at a time */}
       {mode !== 'edit' && !hasPendingFix && !replacesEarlierFix && declinedReason === null && !isSavedDraft && !tabChanged && <TabGuideCard />}
 
-      <div class="detail-chips" role="toolbar" aria-label="Tab details">
+      {/* what's sent is what was there when it was submitted, so nothing can change until it's known how that went */}
+      {submitting && !showReview && (
+        <p class="status" role="status">
+          Submitting…
+        </p>
+      )}
+      <div class="detail-chips" role="toolbar" aria-label="Tab details" inert={submitting}>
         {canChangeSong && (
           <DetailChip needsAttention={reviewed && (picked.kind === 'none' || problems.includes('noGenre'))} onClick={() => setOpenDetail('song')}>
             {song ? `♪ ${song.songName}` : 'Pick song'}
@@ -806,17 +817,26 @@ export function CreateTabPage({
       </div>
       {importError && <p class="status error">{importError}</p>}
 
-      <div class="create-editor">
+      <div class="create-editor" inert={submitting}>
         {showPreview ? (
           <>
-            <Preview content={markup} />
+            <TabPreview content={markup} />
             <div class="editor-footer">
               <span />
               {reviewButton}
             </div>
           </>
         ) : (
-          <DocumentEditor state={doc} onChange={changeDoc} onMoveCursor={moveCursorInDoc} onInsertTablature={addTablature} onUndo={() => showDoc(undo)} onRedo={() => showDoc(redo)} footerEnd={reviewButton} />
+          <DocumentEditor
+            state={doc}
+            onChange={changeDoc}
+            onMoveCursor={moveCursorInDoc}
+            onInsertTablature={addTablature}
+            // their keys work from anywhere on the page, which `inert` doesn't stop
+            onUndo={() => !submitting && showDoc(undo)}
+            onRedo={() => !submitting && showDoc(redo)}
+            footerEnd={reviewButton}
+          />
         )}
       </div>
 
@@ -870,8 +890,9 @@ export function CreateTabPage({
           tabKind={creating ? tabKind : null}
           keepPrivate={keepPrivate}
           onKeepPrivateChange={creating ? setKeepPrivate : undefined}
-          hint={reviewHint(mode, ownTab)}
+          hint={reviewHint(mode, ownTab, publishes)}
           resubmits={ownTab?.status === REJECTED}
+          publishes={publishes}
           replacesEarlierFix={replacesEarlierFix}
           onSignIn={keepDraftForSignIn}
           signedIn={!!uid}
@@ -967,13 +988,20 @@ export function CreateTabPage({
           </div>
         </Modal>
       )}
-      {submission.kind === 'done' && mode === 'fix' && <FixSubmittedDialog tabId={submission.tabId} />}
-      {submission.kind === 'done' && creating && <TabCreatedDialog tabId={submission.tabId} isPrivate={keepPrivate} />}
+      {submission.kind === 'done' && mode === 'fix' && <FixSubmittedDialog tabId={submission.tabId} published={submission.published} />}
+      {submission.kind === 'done' && creating && <TabCreatedDialog tabId={submission.tabId} isPrivate={keepPrivate} published={submission.published} />}
     </section>
   );
 }
 
-function reviewHint(mode: Mode, ownTab: Tab | null): string {
+/** Shown to a moderator whose submission waits for review after all */
+const NOT_PUBLISHED = 'Couldn’t publish it now, so it’s waiting for review.';
+
+/** What submitting does. `publishes` if it isn't reviewed first. */
+function reviewHint(mode: Mode, ownTab: Tab | null, publishes: boolean): string {
+  if (publishes) {
+    return mode === 'fix' ? 'Your fix replaces this tab for everyone right away.' : 'It’s published right away, without a review.';
+  }
   switch (mode) {
     case 'edit':
       if (ownTab?.status === REJECTED) return 'Moderators will review your tab again.';
@@ -1160,6 +1188,7 @@ function ReviewDialog({
   onKeepPrivateChange,
   hint,
   resubmits,
+  publishes,
   replacesEarlierFix,
   onSignIn,
   signedIn,
@@ -1184,6 +1213,8 @@ function ReviewDialog({
   hint: string;
   /** Whether an edit sends the user's declined tab for review again, rather than just being saved */
   resubmits: boolean;
+  /** Whether submitting publishes it at once, as a moderator's */
+  publishes: boolean;
   /** Whether a fix replaces an earlier one of the user's, which isn't filled in */
   replacesEarlierFix: boolean;
   /** The user is leaving to sign in */
@@ -1198,14 +1229,15 @@ function ReviewDialog({
   onSubmit: () => void;
   onClose: () => void;
 }) {
+  const { isModerator } = useAccount();
   const submitting = submission.kind === 'submitting';
-  const submitText = mode === 'fix' ? 'Submit fix' : mode === 'edit' ? (resubmits ? 'Submit for review' : 'Save changes') : keepPrivate ? 'Save private tab' : 'Save tab';
+  const submitText = publishes ? (mode === 'fix' ? 'Publish fix' : 'Publish') : mode === 'fix' ? 'Submit fix' : mode === 'edit' ? (resubmits ? 'Submit for review' : 'Save changes') : keepPrivate ? 'Save private tab' : 'Save tab';
   return (
-    <Modal title="Ready to submit?" onClose={onClose} class="review-dialog">
+    <Modal title={publishes ? 'Ready to publish?' : 'Ready to submit?'} onClose={onClose} class="review-dialog">
       {song?.songName && (
         <p class="artist">
           {song.songName} · {song.artistName}
-          {songIsNew && <span class="hint review-note">New song: it’s added along with your tab, and shows in search once it’s reviewed.</span>}
+          {songIsNew && <span class="hint review-note">{publishes ? 'New song: it’s added along with your tab.' : 'New song: it’s added along with your tab, and shows in search once it’s reviewed.'}</span>}
         </p>
       )}
       <ul class="review-problems">
@@ -1253,7 +1285,7 @@ function ReviewDialog({
         <label class="switch-row">
           <span>
             <strong>🔒 Keep private</strong>
-            <span class="hint">{keepPrivate ? 'Only you can see this tab. You can submit it for review later.' : 'Moderators review it, then everyone can find it in search.'}</span>
+            <span class="hint">{keepPrivateHint(keepPrivate, isModerator)}</span>
           </span>
           <input type="checkbox" role="switch" checked={keepPrivate} onChange={(e) => onKeepPrivateChange(e.currentTarget.checked)} />
         </label>
@@ -1261,7 +1293,10 @@ function ReviewDialog({
       {onMakeNewVersion && (
         <div class="notice big-fix">
           <strong>This is a big change</strong>
-          <p>Moderators may decline a fix this big. As a new version, it gets its own place beside the original.</p>
+          <p>
+            {publishes ? 'It replaces the tab for everyone.' : 'Moderators may decline a fix this big.'} As a new version, it gets its own place beside the
+            original.
+          </p>
           <button type="button" disabled={submitting} onClick={onMakeNewVersion}>
             Make it a new version
           </button>
@@ -1287,6 +1322,11 @@ function ReviewDialog({
       )}
     </Modal>
   );
+}
+
+function keepPrivateHint(keepPrivate: boolean, isModerator: boolean): string {
+  if (isModerator) return keepPrivate ? 'Only you can see this tab. You can publish it later.' : 'Everyone can find it in search within a few minutes.';
+  return keepPrivate ? 'Only you can see this tab. You can submit it for review later.' : 'Moderators review it, then everyone can find it in search.';
 }
 
 /** A song's name, linking to the song for the accounts that have song pages (Pro). */
@@ -1358,11 +1398,18 @@ function SongDialogContent({
   );
 }
 
-function FixSubmittedDialog({ tabId }: { tabId: string }) {
+function FixSubmittedDialog({ tabId, published }: { tabId: string; published: boolean }) {
+  const { isModerator } = useAccount();
   const backToTab = () => navigate(tabUrl(tabId), true);
   return (
-    <Modal title="Fix submitted" onClose={backToTab}>
-      <p>Thanks! Moderators will review your fix. Once it’s approved, it replaces this tab.</p>
+    <Modal title={published ? 'Fix published' : 'Fix submitted'} onClose={backToTab}>
+      {published ? (
+        <p>Thanks! Everyone sees the tab with your fix now.</p>
+      ) : isModerator ? (
+        <p>It couldn’t be published right away, so it’s waiting for review.</p>
+      ) : (
+        <p>Thanks! Moderators will review your fix. Once it’s approved, it replaces this tab.</p>
+      )}
       <div class="actions">
         <button type="button" class="primary" onClick={backToTab}>
           Back to the tab
@@ -1372,11 +1419,13 @@ function FixSubmittedDialog({ tabId }: { tabId: string }) {
   );
 }
 
-function TabCreatedDialog({ tabId, isPrivate }: { tabId: string; isPrivate: boolean }) {
+function TabCreatedDialog({ tabId, isPrivate, published }: { tabId: string; isPrivate: boolean; published: boolean }) {
   const openTab = () => navigate(tabUrl(tabId), true);
   return (
-    <Modal title="Tab created!" onClose={openTab}>
-      {isPrivate ? (
+    <Modal title={published ? 'Tab published!' : 'Tab created!'} onClose={openTab}>
+      {published ? (
+        <p>Thanks! Everyone can find your tab in search within a few minutes.</p>
+      ) : isPrivate ? (
         <p>
           Your private tab has been created and added to your favorites. Only you can see it until you share it or submit it
           for review, so don’t remove it from your favorites or you won’t be able to find it again.
@@ -1393,30 +1442,5 @@ function TabCreatedDialog({ tabId, isPrivate }: { tabId: string; isPrivate: bool
         </button>
       </div>
     </Modal>
-  );
-}
-
-/** The tab as the tab page will show it. Chords open their diagrams. */
-function Preview({ content }: { content: string }) {
-  const parsed = useMemo(() => parseTabContent(content), [content]);
-  const [prefs, updatePrefs] = usePreferences();
-  const [openChord, setOpenChord] = useState<string | null>(null);
-  const { isPlus } = useAccount();
-  if (parsed.blocks.length === 0) return <p class="status">Nothing to preview yet.</p>;
-  return (
-    <>
-      <TabContentBlocks class="preview" blocks={parsed.blocks} onChord={setOpenChord} />
-      {openChord && (
-        <ChordDialog
-          chord={openChord}
-          choice={chordChoice(prefs, isPlus)}
-          chordTunings={prefs.chordTunings}
-          isPlus={isPlus}
-          useFlats={prefs.useFlats}
-          onChoiceChange={updatePrefs}
-          onClose={() => setOpenChord(null)}
-        />
-      )}
-    </>
   );
 }

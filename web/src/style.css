@@ -16,6 +16,11 @@
   --brand: #f8bd2a;
   --on-brand: #261a00;
   --error: #ba1a1a;
+  /* Lines a fix removes and adds on the review page, and the part of them that differs */
+  --diff-removed: #ffe4e0;
+  --diff-removed-mark: #ffb9b0;
+  --diff-added: #e0f3df;
+  --diff-added-mark: #a9dca8;
   /* Dropdown arrow, stroked in --fg (a data URI can't use currentColor) */
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231e1b16' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   /* What a notch, rounded corners or the home indicator cover at each edge; 0 where there are none */
@@ -50,6 +55,10 @@
     --hero-bg: var(--primary-container);
     --hero-fg: var(--on-primary-container);
     --error: #ffb4ab;
+    --diff-removed: #42201c;
+    --diff-removed-mark: #7d332b;
+    --diff-added: #1b3320;
+    --diff-added-mark: #2c6238;
     --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23e9e1d8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
@@ -71,6 +80,10 @@
   --hero-bg: var(--primary-container);
   --hero-fg: var(--on-primary-container);
   --error: #ffb4ab;
+  --diff-removed: #42201c;
+  --diff-removed-mark: #7d332b;
+  --diff-added: #1b3320;
+  --diff-added-mark: #2c6238;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23e9e1d8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
@@ -1789,55 +1802,6 @@ span.more-versions {
   font-variant-numeric: tabular-nums;
 }
 
-/* Printing: just the song */
-
-@media print {
-  .toolbar,
-  .pin-button,
-  .tab-actions,
-  .tab-bar > :not(.tab-title),
-  .tab-meta .icon,
-  .version-button .icon,
-  .version-menu,
-  .tab-note-card,
-  .tab-bottom,
-  .tab-float,
-  .phone-header,
-  .phone-nav,
-  .snackbar-area,
-  .tab-rating,
-  .tab-note,
-  .playlist-nav,
-  .site-header,
-  .app-banner,
-  .cast-bar,
-  .cast-problem {
-    display: none;
-  }
-
-  .tab-controls.pinned,
-  .tab-top {
-    position: static;
-  }
-
-  .version-button {
-    padding: 0;
-    border: none;
-    background: none;
-  }
-
-  .chord-strip-list {
-    flex-wrap: wrap;
-    overflow: visible;
-  }
-
-  :root {
-    --chord: #000;
-    --fg: #000;
-    --bg: #fff;
-  }
-}
-
 /* Page headings with actions */
 
 .page-title {
@@ -2570,6 +2534,11 @@ fieldset.card legend {
   margin: 0.75rem 0;
 }
 
+/* While the tab is being submitted */
+.create-tab [inert] {
+  opacity: 0.5;
+}
+
 .detail-chips {
   display: flex;
   flex-wrap: wrap;
@@ -2993,6 +2962,142 @@ fieldset.card legend {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* The moderators' review page (ReviewPage.tsx) */
+
+.review-list button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.75rem 0.5rem;
+  border: 0;
+  background: none;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.review-page h1 {
+  margin: 0.5rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.review-page h1:focus {
+  outline: none;
+}
+
+.review-page .artist {
+  margin: 0.15rem 0 0.75rem;
+  color: var(--muted);
+}
+
+.review-links {
+  display: flex;
+  gap: 1.25rem;
+  margin: 0 0 0.75rem;
+}
+
+.review-page fieldset label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.review-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* The message about the last decision mustn't cover the buttons for the next one */
+:root:has(.review-bar) .snackbar-area {
+  margin-bottom: 4.25rem;
+}
+
+/* Always in reach under a long tab; on phones, above the navigation bar */
+.review-bar {
+  position: sticky;
+  bottom: var(--bars, 0px);
+  z-index: 1;
+  margin-top: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.tab-diff {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.diff-line {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0 0.5rem;
+}
+
+.diff-line.removed {
+  background: var(--diff-removed);
+}
+
+.diff-line.added {
+  background: var(--diff-added);
+}
+
+.diff-sign {
+  flex-shrink: 0;
+  color: var(--muted);
+  user-select: none;
+}
+
+.diff-text {
+  min-width: 0;
+  min-height: 1.5em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff-line mark {
+  border-radius: 0.2rem;
+  color: inherit;
+}
+
+.diff-line.removed mark {
+  background: var(--diff-removed-mark);
+}
+
+.diff-line.added mark {
+  background: var(--diff-added-mark);
+}
+
+/* A chord where it sits in the line, told from the words around it */
+.diff-chord {
+  margin: 0 1px;
+  padding: 0 0.2rem;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  color: var(--chord);
+  font-weight: 600;
+}
+
+.diff-gap {
+  padding: 0.1rem 0.5rem;
+  background: var(--surface);
+  color: var(--muted);
+  font-family: system-ui, sans-serif;
+  font-size: 0.8rem;
 }
 
 .switch-row {
@@ -3654,20 +3759,6 @@ fieldset.card legend {
   padding: 0 0.25rem 0 0;
   overflow-x: hidden;
   overflow-y: auto;
-}
-
-@media print {
-  .tab-body {
-    display: block;
-  }
-
-  .chord-rail-wrapper {
-    position: static;
-  }
-
-  .chord-rail-handle {
-    display: none;
-  }
 }
 
 /* Touch screens (tablets and phones): controls are at least 44px tall, the smallest comfortable touch target in
@@ -4949,5 +5040,71 @@ fieldset.card legend {
   from {
     opacity: 0;
     transform: translateX(calc(var(--page-shift) * var(--page-shift-sign, 1)));
+  }
+}
+
+/* ---- Printing: just the song ---- */
+
+/* Last, so it wins over the same elements' styles on screen */
+@media print {
+  .toolbar,
+  .pin-button,
+  .tab-actions,
+  .tab-bar > :not(.tab-title),
+  .tab-meta .icon,
+  .version-button .icon,
+  .version-menu,
+  .tab-note-card,
+  .tab-bottom,
+  .tab-float,
+  .phone-header,
+  .phone-nav,
+  .snackbar-area,
+  .tab-rating,
+  .tab-note,
+  .playlist-nav,
+  .site-header,
+  .site-footer,
+  .app-banner,
+  .cast-bar,
+  .cast-problem,
+  .chord-rail-handle {
+    display: none;
+  }
+
+  .tab-controls.pinned,
+  .chord-rail-wrapper,
+  .tab-top {
+    position: static;
+  }
+
+  .version-button {
+    padding: 0;
+    border: none;
+    background: none;
+  }
+
+  .chord-strip-list {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  :root {
+    --chord: #000;
+    --fg: #000;
+    --bg: #fff;
+  }
+  .tab-body {
+    display: block;
+  }
+
+  main {
+    max-width: none;
+    padding: 0;
+  }
+
+  /* The size tablature is cut into rows for (`PRINT_FONT_PX` in TabContentBlocks), over the size chosen for the screen */
+  .tab-content {
+    font-size: 10pt !important;
   }
 }

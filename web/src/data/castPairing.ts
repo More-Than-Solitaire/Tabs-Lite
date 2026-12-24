@@ -84,9 +84,24 @@ function firestoreFor(firebaseApp: FirebaseApp): Firestore {
   return db;
 }
 
+/** Served by Hosting itself, and never from the service worker's cache, whose copy has an old date */
+const CLOCK_URL = '/.well-known/assetlinks.json';
+
+/** How far the server's clock is ahead of this device's, in ms, or 0 if it can't be told: TVs' clocks can be wrong. */
+async function clockOffset(): Promise<number> {
+  try {
+    const response = await fetch(CLOCK_URL, { method: 'HEAD', cache: 'no-store' });
+    return (Date.parse(response.headers.get('date') ?? '') || Date.now()) - Date.now();
+  } catch {
+    return 0;
+  }
+}
+
 /** Creates a pairing document with a new code, never overwriting another TV's. Throws if Firestore refuses. */
 export async function createPairing(): Promise<Pairing> {
   const { db, uid } = await getSignaling();
+  // the rules compare when it expires with their own clock, and refuse a time too far from it
+  const offset = await clockOffset();
   for (let attempt = 1; ; attempt++) {
     const code = newCastCode();
     const expiresAt = Date.now() + PAIRING_LIFETIME_MS;
@@ -94,7 +109,7 @@ export async function createPairing(): Promise<Pairing> {
     try {
       // no read first: the rules refuse reading a code that doesn't exist. Setting one that does is an update, which
       // they refuse too, so a refusal means another TV has the code.
-      await setDoc(ref, { tvUid: uid, createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(expiresAt) });
+      await setDoc(ref, { tvUid: uid, createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(expiresAt + offset) });
       return { code, expiresAt };
     } catch (e) {
       const taken = errorCode(e) === 'permission-denied';

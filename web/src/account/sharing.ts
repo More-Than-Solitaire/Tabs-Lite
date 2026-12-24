@@ -192,6 +192,18 @@ export async function refreshShares(): Promise<Map<string, PlaylistShare>> {
   );
 }
 
+/** Reloads how one of the account's playlists is shared, after changing it. */
+async function refreshShare(uid: string, id: string): Promise<void> {
+  if (loadedFor !== uid) return void (await refreshShares());
+  const data = (await getDoc(doc(db, PLAYLISTS, id))).data();
+  if (loadedFor !== uid) return; // another account signed in meanwhile
+  const share = data ? shareOf(id, data, invitedPlaylists(), Date.now()) : null;
+  const next = new Map(shares);
+  if (share) next.set(id, share);
+  else next.delete(id);
+  setShares(next);
+}
+
 /** What `select` makes of how the account's playlists are shared, kept up to date. It's run again when `key` changes. */
 function useShares<T>(select: (shares: Map<string, PlaylistShare>) => T, key?: string): T {
   const [selected, setSelected] = useState(() => select(shares));
@@ -300,7 +312,7 @@ export async function sharePlaylist(id: string): Promise<string> {
       throw new ShareError('This playlist has private tabs in it, so it can only be shared with people you invite.');
     }
     await writeSharedDocument(playlist, uid, VISIBILITY_LINK);
-    await refreshShares();
+    await refreshShare(uid, id);
     void onProFeatureUsed();
     return shareLink(id);
   } catch (e) {
@@ -312,10 +324,11 @@ export async function sharePlaylist(id: string): Promise<string> {
 
 /** Stop sharing a playlist with a link, so the link stops working. */
 export async function stopSharing(id: string): Promise<void> {
-  if (!shares.get(id)?.link) return;
+  const uid = getAccount().user?.uid;
+  if (!uid || !shares.get(id)?.link) return;
   try {
     await updateDoc(doc(db, PLAYLISTS, id), { visibility: VISIBILITY_PRIVATE });
-    await refreshShares();
+    await refreshShare(uid, id);
   } catch (e) {
     console.warn(`Couldn't stop sharing playlist ${id}`, e);
     throw new ShareError("Couldn't stop sharing the playlist. Check your internet connection and try again.");
@@ -376,7 +389,7 @@ export async function invitePlaylist(id: string): Promise<string> {
     const { secret, expiresAt } = await createInvite(doc(db, PLAYLISTS, id), uid);
     rememberInvite(id, expiresAt);
     await shareTabsThrough(id, uid);
-    await refreshShares();
+    await refreshShare(uid, id);
     return inviteLink('playlist', id, secret);
   } catch (e) {
     if (e instanceof ShareError) throw e;
@@ -543,11 +556,11 @@ export async function tabAccessList(tab: Tab): Promise<Access[]> {
 /** Who a playlist is shared with, for its owner: its `members`, with their names. */
 export async function playlistAccessList(playlistId: string): Promise<Access[]> {
   const uid = getAccount().user?.uid ?? '';
-  const [playlist, access] = await Promise.all([
-    getDoc(doc(db, PLAYLISTS, playlistId)),
-    getDocs(query(collection(db, PLAYLISTS, playlistId, 'access'), allAccess(), limit(MAX_SHARED_WITH))),
-  ]);
-  const members = playlist.exists() ? uidsOf(playlist.data().members) : [];
+  const playlist = await getDoc(doc(db, PLAYLISTS, playlistId));
+  // one that isn't uploaded yet is shared with nobody, and the rules refuse reading who has access to it
+  if (!playlist.exists()) return [];
+  const access = await getDocs(query(collection(db, PLAYLISTS, playlistId, 'access'), allAccess(), limit(MAX_SHARED_WITH)));
+  const members = uidsOf(playlist.data().members);
   return peopleWithAccess(members, access.docs.map((d) => parseAccess(d.id, d.data())), uid);
 }
 
@@ -579,7 +592,7 @@ export async function removePlaylistMember(playlistId: string, memberUid: string
   batch.delete(doc(db, PLAYLISTS, playlistId, 'access', memberUid));
   await batch.commit();
   await removeFromTabsSharedThrough(playlistId, memberUid, uid);
-  await refreshShares().catch(() => undefined);
+  await refreshShare(uid, playlistId).catch(() => undefined);
 }
 
 /**

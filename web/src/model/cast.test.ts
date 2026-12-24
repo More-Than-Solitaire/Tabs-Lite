@@ -44,9 +44,16 @@ describe('cast messages', () => {
         fontSizeSp: 0,
         autoscrollSpeed: null,
         useFlats: null,
+        chords: null,
+        simplifyLevel: null,
         position: 3.5,
       },
     });
+  });
+
+  it('says how chords are simplified, and which ones it shows', () => {
+    const state = { ...EMPTY_TV_STATE, tabId: '7', simplify: true, simplifyLevel: 2, chords: ['G', 'D'] };
+    expect(decodeTvMessage(encodeTvMessage({ type: 'State', state }))).toEqual({ type: 'State', state });
   });
 
   it('reads the requests for content and the receiver page saying the TV has no app', () => {

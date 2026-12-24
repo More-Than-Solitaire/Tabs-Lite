@@ -4,8 +4,10 @@ import { appendEntry, createPlaylist, emptyLibrary, updatePlaylist } from '../sr
 type Doc = Record<string, unknown>;
 const server = vi.hoisted(() => ({
   docs: new Map<string, Record<string, unknown>>(),
-  /** Runs once the document has been read, as a sync here or on another device might */
+  /** Runs once, after the document is first read, as a sync here or on another device might */
   meanwhile: () => {},
+  /** How many times a list of documents was asked for */
+  lists: 0,
 }));
 const [withPlaylist, { id }] = createPlaylist(emptyLibrary(), 'Set list');
 const library = updatePlaylist(withPlaylist, id, (p) => appendEntry(p, 'a', 0));
@@ -28,10 +30,15 @@ vi.mock('firebase/firestore/lite', () => {
     serverTimestamp: () => 'now',
     getDoc: async (path: string) => {
       const read = snapshot(path);
-      server.meanwhile();
+      const { meanwhile } = server;
+      server.meanwhile = () => {};
+      meanwhile();
       return read;
     },
-    getDocs: async () => ({ docs: [] }),
+    getDocs: async () => {
+      server.lists++;
+      return { docs: [] };
+    },
     runTransaction: async (_: unknown, run: (t: unknown) => Promise<unknown>) =>
       run({
         get: async (path: string) => snapshot(path),
@@ -53,12 +60,14 @@ vi.mock('../src/data/tabs', () => ({
     new Map(ids.map((tabId) => [tabId, { id: tabId, status: 'approved', songName: `Song ${tabId}`, artistName: 'Artist' }])),
 }));
 
-const { sharePlaylist } = await import('../src/account/sharing');
+const { playlistAccessList, sharePlaylist, stopSharing } = await import('../src/account/sharing');
 const path = `playlists/${id}`;
 const entry = (tabId: string) => ({ tabId, transpose: 0, dateAdded: 1 });
 const shared = () => server.docs.get(path) as { visibility: string; entries: { tabId: string; songName?: string }[] };
 
-beforeEach(() => {
+beforeEach(async () => {
+  if (server.docs.has(path)) await stopSharing(id);
+  server.lists = 0;
   server.docs.clear();
   server.meanwhile = () => {};
 });
@@ -76,8 +85,25 @@ it('uploads a playlist that isn’t synced yet, with names, unless a sync gets t
   await sharePlaylist(id);
   expect(shared()).toMatchObject({ ownerUid: 'me', visibility: 'link', entries: [{ tabId: 'a', songName: 'Song a' }] });
 
+  await stopSharing(id);
   server.docs.clear();
   server.meanwhile = () => server.docs.set(path, { ownerUid: 'me', title: 'Set list', entries: [entry('a'), entry('b')] });
   await sharePlaylist(id);
   expect(shared().entries.map((e) => e.tabId)).toEqual(['a', 'b']);
+});
+
+it('reads all the playlists once, not each time one is shared', async () => {
+  await sharePlaylist(id);
+  server.lists = 0;
+  await stopSharing(id);
+  expect(shared().visibility).toBe('private');
+  // it's known not to be shared now, so it can be shared again
+  await sharePlaylist(id);
+  expect(shared().visibility).toBe('link');
+  expect(server.lists).toBe(0);
+});
+
+it('lists nobody for a playlist that isn’t uploaded yet, rather than failing', async () => {
+  expect(await playlistAccessList(id)).toEqual([]);
+  expect(server.lists).toBe(0);
 });

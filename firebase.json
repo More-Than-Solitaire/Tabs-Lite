@@ -25,6 +25,10 @@
         "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
       },
       {
+        "regex": "^/(?:[^_/s].*|s[^t].*)?$",
+        "headers": [{ "key": "X-Frame-Options", "value": "SAMEORIGIN" }]
+      },
+      {
         "source": "/.well-known/apple-app-site-association",
         "headers": [{ "key": "Content-Type", "value": "application/json" }]
       },

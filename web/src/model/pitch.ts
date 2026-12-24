@@ -225,6 +225,13 @@ export class PitchTracker {
   private currentStringIndex: number | null = null;
   private smoothedCents = 0;
   private inTuneSinceMs: number | null = null;
+  /** Backs `tunedStrings` */
+  private readonly tuned = new Set<number>();
+  /**
+   * In Manual mode, the note heard may be the last selected string, tuned to the same note; it can't tune this one until
+   * it has stopped, or until the note is out of tune.
+   */
+  private stillRinging = false;
 
   constructor(
     private readonly minClarity = DEFAULT_MIN_CLARITY,
@@ -244,15 +251,30 @@ export class PitchTracker {
     return this._strings;
   }
   set strings(value: number[]) {
-    if (!sameNumbers(this._strings, value)) this.reset();
+    if (!sameNumbers(this._strings, value)) {
+      this.reset();
+      this.tuned.clear();
+    }
     this._strings = value;
   }
   get selectedString(): number {
     return this._selectedString;
   }
   set selectedString(value: number) {
-    if (this._selectedString !== value) this.reset();
+    if (this._selectedString !== value) {
+      // the other string of a pair on the same note may still be ringing
+      this.stillRinging = this.tuned.has(this._selectedString) && this._strings[this._selectedString] === this._strings[value];
+      this.reset();
+    }
     this._selectedString = value;
+  }
+
+  /**
+   * Since `strings` last changed. In Auto mode, of several strings tuned to the same note, the tracker picks one that
+   * isn't tuned yet, so each of them can be tuned.
+   */
+  get tunedStrings(): ReadonlySet<number> {
+    return this.tuned;
   }
 
   /** Forget the current note, e.g. after the tuning or mode changes. */
@@ -267,11 +289,11 @@ export class PitchTracker {
   /** Process one frame. Returns the reading to show, or null for silence. */
   process(result: PitchResult | null, timeMs: number): TunerReading | null {
     if (!result || result.clarity < this.minClarity) {
-      if (this.isStale(timeMs)) this.reset();
+      if (this.isStale(timeMs)) this.startAfresh();
       this.inTuneSinceMs = null;
       return this.lastReading ? { ...this.lastReading, inTune: false } : null;
     }
-    if (this.isStale(timeMs)) this.reset();
+    if (this.isStale(timeMs)) this.startAfresh();
     this.lastValidMs = timeMs;
 
     this.recentMidi.push(midiFromFrequency(result.hz, this.a4Hz));
@@ -305,12 +327,14 @@ export class PitchTracker {
     this.currentTarget = target;
     this.currentStringIndex = stringIndex;
 
-    if (Math.abs(this.smoothedCents) <= this.inTuneCents) {
-      if (this.inTuneSinceMs === null) this.inTuneSinceMs = timeMs;
-    } else {
+    if (Math.abs(this.smoothedCents) > this.inTuneCents) {
       this.inTuneSinceMs = null;
+      this.stillRinging = false;
+    } else if (this.inTuneSinceMs === null && !this.stillRinging) {
+      this.inTuneSinceMs = timeMs;
     }
     const inTune = this.inTuneSinceMs !== null && timeMs - this.inTuneSinceMs >= this.inTuneHoldMs;
+    if (inTune && stringIndex !== null) this.tuned.add(stringIndex);
 
     const reading: TunerReading = {
       hz: frequency(target + this.smoothedCents / 100, this.a4Hz),
@@ -323,21 +347,32 @@ export class PitchTracker {
     return reading;
   }
 
+  /** Forgets the last note, which has stopped */
+  private startAfresh(): void {
+    this.reset();
+    this.stillRinging = false;
+  }
+
   private isStale(timeMs: number): boolean {
     return this.lastValidMs === null || timeMs - this.lastValidMs > this.holdMs;
   }
 
-  /** The string closest to `midi`, preferring the current one unless another is clearly closer. */
+  /**
+   * The string closest to `midi`, preferring the current one unless another is clearly closer. A string that keeps
+   * ringing in tune never marks another on the same note tuned, since the tuner can't tell them apart.
+   */
   private nearestString(midi: number): number {
     const strings = this._strings;
-    let best = 0;
-    for (let i = 0; i < strings.length; i++) {
-      if (Math.abs(midi - strings[i]) < Math.abs(midi - strings[best])) best = i;
-    }
-    const current = this.currentStringIndex;
-    if (current !== null && current < strings.length && current !== best) {
-      if (Math.abs(midi - strings[current]) - Math.abs(midi - strings[best]) < STRING_HYSTERESIS) return current;
-    }
+    const distance = (i: number) => Math.abs(midi - strings[i]);
+    const bestDistance = Math.min(...strings.map((_, i) => distance(i)));
+    const nearest = strings.flatMap((_, i) => (distance(i) === bestDistance ? [i] : []));
+    const current = this.currentStringIndex !== null && this.currentStringIndex < strings.length ? this.currentStringIndex : null;
+    const isNearest = current !== null && nearest.includes(current);
+    const best =
+      isNearest && (!this.tuned.has(current) || this.inTuneSinceMs !== null)
+        ? current
+        : (nearest.find((i) => !this.tuned.has(i)) ?? (isNearest ? current : nearest[0]));
+    if (current !== null && strings[current] !== strings[best] && distance(current) - bestDistance < STRING_HYSTERESIS) return current;
     return best;
   }
 }

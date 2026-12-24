@@ -17,6 +17,12 @@ export type SearchKind = (typeof SEARCH_KINDS)[number];
 /** What search filters by when no kind is picked, as the API does. */
 export const DEFAULT_KINDS: readonly SearchKind[] = ['Chords'];
 
+/** The longest text the API searches for, in characters; it refuses a longer one. */
+export const MAX_QUERY_LENGTH = 200;
+
+/** What's sent for `query`: as much of it as the API takes, which is plenty to find a song by a verse of its lyrics. */
+const sentQuery = (query: string): string => cleanQuery(query).slice(0, MAX_QUERY_LENGTH);
+
 /** The most song IDs `/views` takes in one request. */
 export const MAX_VIEW_BATCH = 20;
 
@@ -73,9 +79,9 @@ export function toggleKind(kinds: readonly SearchKind[], kind: SearchKind): Sear
   return next.length ? SEARCH_KINDS.filter((k) => next.includes(k)) : [...kinds];
 }
 
-/** The `/search` request for page `page` (1-based) of `query`, optionally within one artist's songs. */
+/** The `/search` request for page `page` (1-based) of `query`, optionally within one artist's songs (all of them if `query` is blank). */
 export function searchRequestUrl(query: string, page: number, kinds: readonly SearchKind[], artistId?: string): string {
-  const params = new URLSearchParams({ q: cleanQuery(query), page: String(Math.max(1, Math.floor(page))) });
+  const params = new URLSearchParams({ q: sentQuery(query), page: String(Math.max(1, Math.floor(page))) });
   const k = kindsParam(kinds);
   if (k) params.set('kinds', k);
   if (artistId) params.set('artist', artistId);
@@ -84,7 +90,7 @@ export function searchRequestUrl(query: string, page: number, kinds: readonly Se
 
 /** The `/suggest` request for what's been typed. */
 export function suggestRequestUrl(query: string): string {
-  return `${API_BASE}/suggest?${new URLSearchParams({ q: cleanQuery(query) })}`;
+  return `${API_BASE}/suggest?${new URLSearchParams({ q: sentQuery(query) })}`;
 }
 
 /** The `/views` request body for `songIds`. */

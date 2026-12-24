@@ -34,5 +34,11 @@ class ReviewTabContentTest {
 
         compose.onNodeWithText("Ready to submit?").assertIsDisplayed()
         compose.onNodeWithText("Submit for review").assertExists()
+
+        // a moderator's isn't reviewed
+        state = state.copy(isModerator = true)
+
+        compose.onNodeWithText("Ready to publish?").assertIsDisplayed()
+        compose.onNodeWithText("Publish").assertExists()
     }
 }

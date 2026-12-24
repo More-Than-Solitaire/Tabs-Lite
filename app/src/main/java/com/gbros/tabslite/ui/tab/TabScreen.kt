@@ -555,6 +555,7 @@ private fun TabDestination(
             onEditOwnClick = onNavigateToEditOwnTab,
             onSubmitForReview = viewModel::onSubmitForReview,
             onCancelReview = viewModel::onCancelReview,
+            onPublish = viewModel::onPublish,
             onDeleteTab = viewModel::onDeleteTab,
             onReviewCardShown = viewModel::onReviewCardShown,
             onDismissReviewCard = viewModel::onDismissReviewCard,
@@ -700,6 +701,7 @@ fun TabScreen(
     onEditOwnClick: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
     onSubmitForReview: () -> Unit = {},
     onCancelReview: () -> Unit = {},
+    onPublish: () -> Unit = {},
     /** How far the tab is scrolled, which the caller keeps when the screen is left for a while (casting) */
     scrollState: LazyListState = rememberLazyListState(),
     /** Where in the tab to start, and where the user is after that */
@@ -1116,6 +1118,7 @@ fun TabScreen(
                     isChangingStatus = state.isChangingStatus,
                     onSubmitForReview = onSubmitForReview,
                     onCancelReview = onCancelReview,
+                    onPublish = onPublish.takeIf { state.isModerator },
                     onDelete = onDeleteTab,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
@@ -1424,6 +1427,7 @@ fun TabScreen(
 
     if (showEditChoice && tab != null) {
         EditTabChoiceDialog(
+            publishes = state.isModerator,
             title = stringResource(if (importUri != null) R.string.title_import_as else R.string.title_edit_tab_choice),
             // a tab that isn't on the server any more can't be fixed
             onSuggestFix = if (tab.status == Tab.STATUS_GONE) null else {

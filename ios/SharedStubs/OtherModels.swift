@@ -292,6 +292,7 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageTabLoadUnexpectedError = "message_tab_load_unexpected_error"
     case messageTabNotFound = "message_tab_not_found"
     case messageTabNotOnTv = "message_tab_not_on_tv"
+    case messageTabNotPublished = "message_tab_not_published"
     case messageTabPlaylistEntryNotFound = "message_tab_playlist_entry_not_found"
     case messageTabReloaded = "message_tab_reloaded"
     case messageTabSentWithoutChanges = "message_tab_sent_without_changes"

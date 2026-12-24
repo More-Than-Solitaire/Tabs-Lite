@@ -121,10 +121,10 @@ class SponsorshipRepository(
             }
         }
 
-        // an account made while Pro is sponsored has no entitlement until it's asked for
+        // an account made while Pro is sponsored has no entitlement (or only a moderator's) until it's asked for
         scope.launch {
             combine(account.signedInUid, account.entitlement, account.isEntitlementLoaded) { uid, entitlement, loaded ->
-                uid.takeIf { loaded && entitlement == null }
+                uid.takeIf { loaded && entitlement?.hasSources != true }
             }.distinctUntilChanged().collectLatest { uid -> if (uid != null) claim() }
         }
 

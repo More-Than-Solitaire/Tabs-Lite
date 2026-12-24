@@ -170,6 +170,8 @@ class BridgedTabsBackend internal constructor(
                 )
                 AppLog.i(TAG, "Tab $id was already created")
             } catch (updateFailed: FirebaseBridgeException) {
+                // or it was even published, which takes it out of the user's hands
+                if (isPublished(tab, uid)) return tab.also { it.status = Tab.STATUS_APPROVED }.toTab()
                 // it wasn't there, or isn't the user's to change: why creating it was refused
                 AppLog.i(TAG, "Couldn't update tab $id after creating it was refused", updateFailed)
                 throw ex
@@ -177,6 +179,12 @@ class BridgedTabsBackend internal constructor(
         }
         AppLog.v(TAG, "Created ${tab.status} tab $id")
         return tab.toTab()
+    }
+
+    /** Whether [uid]'s [tab] is online as it is, approved */
+    private suspend fun isPublished(tab: TabRequestType, uid: String): Boolean {
+        val online = firestore.get("$TABS/${tab.id}", serverOnly = true)?.fields ?: return false
+        return online["status"] == Tab.STATUS_APPROVED && online["content"] == tab.content && (online["contributor"] as? Map<*, *>)?.get("user_id") == uid
     }
 
     override suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean) {
@@ -203,6 +211,13 @@ class BridgedTabsBackend internal constructor(
         // the rules need it, so reviewers can see when a tab changed during review
         "updated_at" to FirestoreFieldValue.ServerTimestamp,
     )
+
+    override suspend fun publishSubmission(tabId: String, isFix: Boolean): Boolean {
+        signedInUidForSubmitting()
+        val data = functions.call("publishSubmission", mapOf("kind" to if (isFix) "fix" else "tab", "tabId" to tabId)) as? Map<*, *>
+            ?: throw IllegalStateException("publishSubmission returned no data")
+        return data["published"] == true
+    }
 
     override suspend fun setOwnTabStatus(tabId: String, status: OwnTabStatus) {
         val uid = signedInUidForSubmitting()

@@ -7,10 +7,10 @@ import { fetchMyNote, saveMyNote } from '../data/notes';
 import { MAX_NOTE_LENGTH, normalizeNote, noteOffer, type NoteLoad } from '../model/note';
 import { cacheTab, fetchTab, fetchTabs, knownTabNames, normalizeTabId, RESTRICTED_STATUSES, type Tab } from '../data/tabs';
 import { InviteError, joinTab } from '../account/sharing';
-import { setOwnTabStatus } from '../data/create';
+import { publishOwnTab, setOwnTabStatus } from '../data/create';
 import { OfflineError } from '../model/errors';
 import { canEditDirectly, isAuthor, isPrivate, isSecret } from '../model/sharing';
-import { PENDING, PRIVATE, REJECTED } from '../model/tab';
+import { APPROVED, PENDING, PRIVATE, REJECTED } from '../model/tab';
 import { applyFix } from '../model/ownFix';
 import { useOwnFix } from '../data/ownFixes';
 import { ReviewResponseCard } from './components/ReviewResponses';
@@ -52,7 +52,7 @@ import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
 import { DEFAULT_FONT_SIZE, loadTabSettings, saveTabSettings, usePreferences, type Preferences, type SortBy, type TabSettings } from '../store/settings';
-import { autoscrollStep } from '../model/autoscroll';
+import { autoscrollStep, MAX_FRAME_MS } from '../model/autoscroll';
 import { chordChoice, FIRESTORE_IDS, isStringInstrument } from '../model/chordInstruments';
 import { sendToTv, type CastState } from '../data/cast';
 import { tvAutoscrollSpeed } from '../model/cast';
@@ -97,11 +97,12 @@ export function TabPage({
   const [state, setState] = useState<State>({ kind: 'loading' });
   const { user } = useAccount();
   const uid = user?.uid ?? null;
-  const secret = invite && isSecret(invite) ? invite : null;
+  // kept from when the page opened: once it's used it leaves the URL, which mustn't load the tab again
+  const [secret] = useState(() => (invite && isSecret(invite) ? invite : null));
   // Signing in may make a missing tab readable, and signing out hides private ones: load it again then.
   const [reload, setReload] = useState(0);
   const retry = () => setReload((n) => n + 1);
-  useUidChange(uid, () => {
+  useUidChange(() => {
     if (state.kind !== 'loaded' || RESTRICTED_STATUSES.includes(state.tab.status)) setReload((n) => n + 1);
   });
 
@@ -561,10 +562,11 @@ function TabView({
       <TabActions tab={tab} actions={actions} />
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
-      <div class={pinnedAbove ? 'tab-controls pinned' : 'tab-controls'}>
+      <div class={pinnedAbove ? 'tab-controls pinned' : 'tab-controls'} data-covers={pinnedAbove ? '' : undefined}>
         {hasChords && railWidth === 0 && <ChordStrip {...chordStrip} />}
         <TabToolbar
           toolbarRef={toolbar}
+          covers={!pinnedAbove}
           transpose={transpose}
           onTranspose={setTranspose}
           simplifyLabel={simplifyText}
@@ -701,6 +703,30 @@ function useTabActions({
   const toggleFavoriteTab = () => updateLibrary((lib) => toggleFavorite(lib, tab.id, transpose));
   const privateTab = isPrivate(tab);
   const editable = canEditDirectly(tab, uid);
+  const publishes = useAccount().isModerator;
+
+  /** Runs a change of the author's tab, showing the tab as it is after it. */
+  const change = async (run: () => Promise<Tab>, publishing: boolean) => {
+    setStatusBusy(true);
+    setStatusError('');
+    const fail = (text: string) => (snackbar ? showSnackbar(text) : setStatusError(text));
+    try {
+      const changed = await run();
+      onTabChange(changed);
+      if (publishing && changed.status !== APPROVED) fail(NOT_PUBLISHED);
+    } catch (e) {
+      reportError(e, 'tab.set_status', { tab_id: tab.id });
+      fail(CHANGE_FAILED);
+    } finally {
+      setStatusBusy(false);
+    }
+  };
+
+  /** Publish the moderator's own tab, private or waiting for review. */
+  const publish = () => {
+    if (!confirm('Publish this tab? Anyone can find it in search, and it stops being private.')) return;
+    void change(() => (tab.status === PENDING ? publishOwnTab(tab) : setOwnTabStatus(tab, PENDING)), true);
+  };
 
   /** Submit the author's private tab for review, or take a pending one back. */
   const changeStatus = async (status: typeof PRIVATE | typeof PENDING) => {
@@ -712,17 +738,7 @@ function useTabActions({
         ? 'Submit this tab for review? Once moderators approve it, anyone can find it in search, and it stops being private.'
         : 'Take this tab back from review? It becomes private again, so only you and the people you share it with can see it.';
     if (question && !confirm(question)) return;
-    setStatusBusy(true);
-    setStatusError('');
-    try {
-      onTabChange(await setOwnTabStatus(tab, status));
-    } catch (e) {
-      reportError(e, 'tab.set_status', { tab_id: tab.id });
-      if (snackbar) showSnackbar(CHANGE_FAILED);
-      else setStatusError(CHANGE_FAILED);
-    } finally {
-      setStatusBusy(false);
-    }
+    await change(() => setOwnTabStatus(tab, status), false);
   };
 
   const say = (text: string) => {
@@ -771,6 +787,10 @@ function useTabActions({
     editUrl: tab.songId && editable ? editTabUrl(tab.songId, tab.id) : null,
     /** Submits the author's private tab for review, or makes a pending or declined one private */
     changeStatus: () => void changeStatus(tab.status === PRIVATE ? PENDING : PRIVATE),
+    /** Publishes the tab without review, or null for anyone but a moderator with a tab of their own to publish */
+    publish: publishes && editable && (tab.status === PRIVATE || tab.status === PENDING) ? publish : null,
+    /** Whether a moderator's fixes and versions are published without review */
+    publishes,
     statusBusy,
     /** Where other readers fix the tab or write their own version, or null where they can't */
     contribute: tab.songId && !editable && !privateTab ? { fix: suggestFixUrl(tab.songId, tab.id), version: createTabUrl(tab.songId, tab.id) } : null,
@@ -793,6 +813,9 @@ export type TabActionsState = ReturnType<typeof useTabActions>;
 /** Shown when submitting a tab for review, or taking it back, failed */
 const CHANGE_FAILED = "Couldn't change the tab. Check your connection and try again.";
 
+/** Shown when a moderator's tab couldn't be published, so it waits for review like anyone's */
+const NOT_PUBLISHED = "Couldn't publish the tab, so it's waiting for review. Try again later.";
+
 /** The buttons under the header, on tablets and computers. */
 function TabActions({ tab, actions }: { tab: Tab; actions: TabActionsState }) {
   return (
@@ -811,10 +834,17 @@ function TabActions({ tab, actions }: { tab: Tab; actions: TabActionsState }) {
           <a class="button" href={actions.editUrl}>
             Edit
           </a>
-          {tab.status === PRIVATE ? (
-            <button type="button" disabled={actions.statusBusy} onClick={actions.changeStatus}>
-              Submit for review
+          {actions.publish && (
+            <button type="button" disabled={actions.statusBusy} onClick={actions.publish}>
+              Publish
             </button>
+          )}
+          {tab.status === PRIVATE ? (
+            !actions.publish && (
+              <button type="button" disabled={actions.statusBusy} onClick={actions.changeStatus}>
+                Submit for review
+              </button>
+            )
           ) : tab.status === REJECTED ? null : (
             <button type="button" disabled={actions.statusBusy} onClick={actions.changeStatus} title="Make it private again">
               Under review (cancel)
@@ -827,7 +857,7 @@ function TabActions({ tab, actions }: { tab: Tab; actions: TabActionsState }) {
           <a
             class="button"
             href={actions.contribute.fix}
-            title="Typos, chord placement, or moving notes into the description. Replaces this tab once moderators approve it."
+            title={`Typos, chord placement, or moving notes into the description. Replaces this tab ${actions.publishes ? 'for everyone right away' : 'once moderators approve it'}.`}
           >
             Suggest a fix
           </a>
@@ -911,6 +941,7 @@ function SpeedSlider({ speed, onChange }: { speed: number; onChange: (speed: num
 /** The sticky row of controls over the tab on tablets and computers: transpose, simplify, flats, text size, autoscroll, Cast and print. */
 function TabToolbar({
   toolbarRef,
+  covers,
   transpose,
   onTranspose,
   simplifyLabel,
@@ -928,6 +959,8 @@ function TabToolbar({
   castButton,
 }: {
   toolbarRef: RefObject<HTMLDivElement | null>;
+  /** Whether it sticks over the tab by itself, which a page turner's page leaves out */
+  covers: boolean;
   transpose: number;
   onTranspose: (change: (current: number) => number) => void;
   /** What the simplify button says, or null to leave it out (a tab without chords) */
@@ -949,7 +982,7 @@ function TabToolbar({
   castButton: ComponentChildren;
 }) {
   return (
-    <div ref={toolbarRef} class="toolbar" role="toolbar" aria-label="Tab controls">
+    <div ref={toolbarRef} class="toolbar" data-covers={covers ? '' : undefined} role="toolbar" aria-label="Tab controls">
       <TransposeButtons transpose={transpose} onTranspose={onTranspose} />
       {simplifyLabel !== null && (
         <button type="button" title="Simplify chords" aria-pressed={simplified} onClick={onSimplify}>
@@ -1354,7 +1387,7 @@ function usePageTurner(mode: Preferences['pageTurnerMode'], fontSize: number, ar
       if (!focusByPointer.current && target?.closest('button, a, input')) return;
       // a line of lyrics with its chords above it
       const lineHeight = fontSize * TAB_LINE_HEIGHT * 2;
-      // the phone's bars cover part of the screen, so a page is what shows between them
+      // the bars and pinned chords cover part of the screen, so a page is what shows between them
       const covering = [...(article.current?.querySelectorAll<HTMLElement>('[data-covers]') ?? [])];
       const readable = window.innerHeight - covering.reduce((sum, bar) => sum + bar.offsetHeight, 0);
       const action = pageTurnerAction(event.key, event.repeat, mode, readable, lineHeight);
@@ -1435,9 +1468,6 @@ function useTabShortcuts(actions: TabShortcutActions) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 }
-
-/** The longest pause between frames autoscroll makes up for, in ms: after a longer one (another browser tab) it carries on from where it was */
-const MAX_FRAME_MS = 100;
 
 /** Scrolls the window at `speed` (CSS px per second) while `active`; the tab in `article` is drawn up to a pixel further along, to move smoothly. */
 function useAutoscroll(active: boolean, speed: number, article: RefObject<HTMLElement | null>, onEnd: () => void) {

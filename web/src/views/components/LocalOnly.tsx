@@ -28,11 +28,12 @@ function acknowledge() {
  * it shows the warning, offering the app (on Android) or Pro, and runs `action` if they continue. Render `dialog`.
  */
 export function useLocalOnlyGuard() {
-  const { isPlus } = useAccount();
+  const { isPlus, plusKnown } = useAccount();
   const [pending, setPending] = useState<(() => void) | null>(null);
 
   const guard = (action: () => void) => {
-    if (isPlus || acknowledged()) action();
+    // someone who may have Pro isn't told to get it while that loads
+    if (isPlus || !plusKnown || acknowledged()) action();
     else setPending(() => action);
   };
 

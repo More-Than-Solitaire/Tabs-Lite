@@ -174,3 +174,18 @@ it('sets a password, asking a Google account that signed in long ago to sign in 
   expect(auth.reauthenticateWithPopup).toHaveBeenCalledTimes(1);
   expect(account.describeAuthError(tooOld)).toContain('sign in again');
 });
+
+it('knows a moderator without Pro, offline too, until someone else signs in', async () => {
+  // what the backend writes for an account that never had Pro
+  getDoc.mockResolvedValue({ exists: () => true, data: () => ({ active: false, sources: {}, moderator: true }) });
+  expect((await open('a')).getAccount()).toMatchObject({ isModerator: true, isPlus: false, entitlement: { hasSources: false } });
+  offline();
+  const account = await open('a');
+  expect(account.getAccount().isModerator).toBe(true);
+
+  await online(HOUR);
+  auth.onUser(user('b'));
+  expect(account.getAccount().isModerator).toBe(false);
+  await vi.waitFor(() => expect(account.getAccount().isPlus).toBe(true));
+  expect(account.getAccount().isModerator).toBe(false);
+});

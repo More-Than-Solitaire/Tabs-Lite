@@ -292,8 +292,15 @@ fun CreateTabContentScreen(
         if (isFix) {
             AlertDialog(
                 onDismissRequest = navigateBack,
-                title = { Text(stringResource(id = R.string.message_fix_submitted_title)) },
-                text = { Text(stringResource(id = R.string.message_fix_submitted_description)) },
+                title = { Text(stringResource(id = if (state.wasPublished) R.string.message_fix_published_title else R.string.message_fix_submitted_title)) },
+                text = {
+                    val message = when {
+                        state.wasPublished -> R.string.message_fix_published_description
+                        state.publishes -> R.string.message_fix_not_published
+                        else -> R.string.message_fix_submitted_description
+                    }
+                    Text(stringResource(id = message))
+                },
                 confirmButton = {
                     TextButton(onClick = navigateBack) {
                         Text(stringResource(id = R.string.generic_action_close))
@@ -307,8 +314,15 @@ fun CreateTabContentScreen(
             }
             AlertDialog(
                 onDismissRequest = openNewTab,
-                title = { Text(stringResource(id = R.string.message_tab_creation_success_title)) },
-                text = { Text(stringResource(id = if (state.keepPrivate) R.string.message_private_tab_creation_success_description else R.string.message_tab_creation_success_description)) },
+                title = { Text(stringResource(id = if (state.wasPublished) R.string.message_tab_published_title else R.string.message_tab_creation_success_title)) },
+                text = {
+                    val message = when {
+                        state.wasPublished -> R.string.message_publish_tab
+                        state.keepPrivate -> R.string.message_private_tab_creation_success_description
+                        else -> R.string.message_tab_creation_success_description
+                    }
+                    Text(stringResource(id = message))
+                },
                 confirmButton = {
                     TextButton(onClick = openNewTab) {
                         Text(stringResource(id = R.string.action_navigate_to_new_tab))
@@ -520,7 +534,7 @@ fun CreateTabContentScreen(
                     .readableWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Text(stringResource(id = if (isEditOwn && !state.isResubmission) R.string.action_review_and_save else R.string.action_review_and_submit))
+                Text(stringResource(id = if (isEditOwn && !state.isResubmission && !state.publishes) R.string.action_review_and_save else R.string.action_review_and_submit))
             }
         }
     }

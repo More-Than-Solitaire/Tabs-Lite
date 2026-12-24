@@ -304,6 +304,14 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         settle()
     }
 
+    /** Sign in as the user with [uid], a free account that's a moderator */
+    fun signInAsModerator(uid: String) {
+        backend.moderators += uid
+        accountServer.makeModerator(uid)
+        accountServer.signInAs(uid)
+        settle()
+    }
+
     /**
      * Open the email sign-in link sent to [email] on this device, as `HomeActivity` does when the
      * link opens the app
