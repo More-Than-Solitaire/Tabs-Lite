@@ -100,10 +100,10 @@ class AccountRepository(
         val isSponsor: Boolean = false,
         /** When the account's own Pro ends, from whichever other source lasts longest; null if it has none */
         val ownProUntil: Instant? = null,
-        /** Whether any store, grant or sponsor ever gave the account Pro; without one it's there only for [isModerator] */
+        /** Whether any store, grant or sponsor ever gave the account Pro; without one it's there only for [isAdmin] */
         val hasSources: Boolean = true,
         /** Whether the account publishes without review, whether or not it has Pro */
-        val isModerator: Boolean = false,
+        val isAdmin: Boolean = false,
     ) {
         /**
          * Null if it doesn't grant Pro. A renewing subscription is given [RENEWAL_GRACE] past
@@ -135,7 +135,7 @@ class AccountRepository(
                     isSponsor = sponsor?.get("isSponsor") == true,
                     ownProUntil = sources?.filterKeys { it != "sponsor" }?.values?.mapNotNull { (it as? Map<*, *>)?.let(::activeUntil) }?.maxOrNull(),
                     hasSources = !sources.isNullOrEmpty(),
-                    isModerator = fields["moderator"] == true,
+                    isAdmin = fields["admin"] == true,
                 )
             }
 
@@ -190,11 +190,11 @@ class AccountRepository(
     /** Null if there's none or nobody is signed in */
     val entitlement: StateFlow<Entitlement?> = _entitlement.asStateFlow()
 
-    /** Backs [isModerator] */
-    private val _isModerator = MutableStateFlow(false)
+    /** Backs [isAdmin] */
+    private val _isAdmin = MutableStateFlow(false)
 
     /** Whether what the signed in account submits is published without review. The backend checks it again. */
-    val isModerator: StateFlow<Boolean> = _isModerator.asStateFlow()
+    val isAdmin: StateFlow<Boolean> = _isAdmin.asStateFlow()
 
     /** Backs [isPlus] */
     private val _isPlus = MutableStateFlow(false)
@@ -282,7 +282,7 @@ class AccountRepository(
                 if (user?.uid != _currentUser.value?.uid) {
                     // forget the previous account's Pro before anyone sees the new account
                     _entitlement.value = null
-                    _isModerator.value = false
+                    _isAdmin.value = false
                     _isPlus.value = false
                     _hasUnavailablePro.value = false
                     entitlementLoaded.value = false
@@ -318,7 +318,7 @@ class AccountRepository(
                             update as EntitlementSource.Update.Loaded
                             entitlementListenFailed.value = false
                             _entitlement.value = update.fields?.let(Entitlement::fromDocument)
-                            _isModerator.value = _entitlement.value?.isModerator == true
+                            _isAdmin.value = _entitlement.value?.isAdmin == true
                             recheckPro()
                             entitlementLoaded.value = true
                         }

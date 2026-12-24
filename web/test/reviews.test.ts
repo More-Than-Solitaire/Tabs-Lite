@@ -16,7 +16,7 @@ beforeEach(() => {
   callFunction.mockReset();
 });
 
-it('sends the versions the moderator looked at', async () => {
+it('sends the versions the admin looked at', async () => {
   callFunction.mockResolvedValue({ decided: true });
   await decideReview(fix, 'reject', { reason: 'Say why.' });
   expect(callFunction).toHaveBeenCalledWith('decideReview', {
