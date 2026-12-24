@@ -156,6 +156,21 @@ class BridgedTabsBackendTest {
     }
 
     @Test
+    fun adminsCanListASongsPrivateAndTakenDownTabs() = runTest {
+        uid = "boss"
+        onlyAdminsFindTheTab()
+
+        assertEquals(listOf("t1"), backend.fetchHiddenTabsBySongId("s1").map { it.tabId })
+        val query = firestore.queries.last().first
+        assertTrue(FirestoreFilter.EqualTo("song_id", "s1") in (query.filter as FirestoreFilter.And).filters)
+        assertTrue((query.limit ?: 0) > 0)
+
+        // no longer an admin
+        firestore.queryError = FirebaseBridgeError(FirebaseBridgeException.PERMISSION_DENIED, "refused")
+        assertEquals(emptyList(), backend.fetchHiddenTabsBySongId("s1"))
+    }
+
+    @Test
     fun othersPrivateTabsAreOnlyFetchedWhenAskedForAsAnAdmin() = runTest {
         onlyAdminsFindTheTab()
         for (account in listOf(null, "boss")) {

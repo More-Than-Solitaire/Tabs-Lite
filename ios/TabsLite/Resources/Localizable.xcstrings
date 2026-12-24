@@ -4984,6 +4984,18 @@
         }
       }
     },
+    "label_tab_taken_down": {
+      "comment": "Label of an icon beside a version of a song that was taken down (e.g. for copyright), which only the app's admins see",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taken down"
+          }
+        }
+      }
+    },
     "label_tab_under_review": {
       "comment": "Badge on the user's own tab that's waiting for moderators to approve it",
       "extractionState": "manual",
@@ -6794,7 +6806,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tab reloaded. Reset the zoom, autoscroll speed and transposition."
+            "value": "Reloading reset your saved zoom, autoscroll speed and transposition."
           }
         }
       }
@@ -6806,7 +6818,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tab reloaded. Reset the autoscroll speed."
+            "value": "Reloading reset your saved autoscroll speed."
           }
         }
       }
@@ -6818,7 +6830,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tab reloaded. Reset the autoscroll speed and transposition."
+            "value": "Reloading reset your saved autoscroll speed and transposition."
           }
         }
       }
@@ -6830,7 +6842,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tab reloaded. Reset the transposition."
+            "value": "Reloading reset your saved transposition."
           }
         }
       }
@@ -6842,7 +6854,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tab reloaded. Reset the zoom."
+            "value": "Reloading reset your saved zoom."
           }
         }
       }
@@ -6854,7 +6866,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tab reloaded. Reset the zoom and autoscroll speed."
+            "value": "Reloading reset your saved zoom and autoscroll speed."
           }
         }
       }
@@ -6866,7 +6878,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tab reloaded. Reset the zoom and transposition."
+            "value": "Reloading reset your saved zoom and transposition."
           }
         }
       }

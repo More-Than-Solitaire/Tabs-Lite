@@ -217,6 +217,23 @@ class AdminTest {
     }
 
     @Test
+    fun theVersionPickerListsHiddenVersionsWhileAdminModeIsOn() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val hidden = backend.addPrivateTab(songName = "Wonderwall", artistName = "Oasis", author = "alice")
+        signInAsAdmin("mod", adminMode = false)
+        val screen = newTabScreen(wonderwall.tabId)
+        assertEquals(wonderwall.songId, hidden.songId)
+        assertEquals(listOf(wonderwall.tabId), screen.state.shown().songVersions.map { it.tabId })
+
+        // without leaving the tab
+        newAdvancedSettings().setAdminMode(true)
+        assertEquals(setOf(wonderwall.tabId, hidden.tabId), screen.state.shown().songVersions.map { it.tabId }.toSet())
+
+        newAdvancedSettings().setAdminMode(false)
+        assertEquals(listOf(wonderwall.tabId), screen.state.shown().songVersions.map { it.tabId })
+    }
+
+    @Test
     fun turningAdminModeOffForgetsOthersPrivateTabs() = app.scenario {
         val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
         signInAsAdmin("mod")
