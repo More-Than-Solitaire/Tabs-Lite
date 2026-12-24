@@ -195,7 +195,7 @@ targets:
       - package: GoogleCast
         product: GoogleCastDynamic
     # The shared Kotlin code (:shared) as the static Shared.framework, built by Gradle for this build's
-    # configuration and SDK (Kotlin Multiplatform's embedAndSignAppleFrameworkForXcode). Needs a JDK 21.
+    # configuration and SDK (Kotlin Multiplatform's embedAndSignAppleFrameworkForXcode). Needs a JDK 25.
     preBuildScripts:
       - name: Build the shared Kotlin framework
         basedOnDependencyAnalysis: false
@@ -296,7 +296,7 @@ targets:
       - package: Sentry
         product: Sentry
     # The shared Kotlin code (:shared) as the static Shared.framework, built by Gradle for this build's
-    # configuration and SDK (Kotlin Multiplatform's embedAndSignAppleFrameworkForXcode). Needs a JDK 21.
+    # configuration and SDK (Kotlin Multiplatform's embedAndSignAppleFrameworkForXcode). Needs a JDK 25.
     preBuildScripts:
       - name: Build the shared Kotlin framework
         basedOnDependencyAnalysis: false

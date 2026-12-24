@@ -142,6 +142,10 @@ Builds:
     versionCode: 5000
     commit: v5.0.0
     subdir: app
+    sudo:
+      - apt-get update
+      - apt-get install -y openjdk-25-jdk-headless
+      - update-java-alternatives -a
     gradle:
       - foss
 
@@ -152,6 +156,8 @@ CurrentVersionCode: 5000
 ```
 
 Use the first release that has the `foss` flavor for the build entry (5.0.0 above). With `UpdateCheckMode: Tags`, F-Droid adds a build for each new `v*` tag by reading `versionName` and `versionCode` from `app/build.gradle.kts`, so later releases need nothing else.
+
+**JDK.** Releases after 5.0.9 need JDK 25 to build. F-Droid's build server runs Debian trixie, whose default is 21, and it deletes `gradle/gradle-daemon-jvm.properties`, so Gradle doesn't download one there. The recipe's `sudo` lines install it, and F-Droid copies them to the builds it adds.
 
 ## Dependency updates
 
