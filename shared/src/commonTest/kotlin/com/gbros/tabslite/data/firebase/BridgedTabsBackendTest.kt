@@ -149,24 +149,29 @@ class BridgedTabsBackendTest {
     @Test
     fun adminsCanFetchEveryonesPrivateAndTakenDownTabs() = runTest {
         uid = "boss"
-        firestore.documents["entitlements/boss"] = mapOf("active" to false, "admin" to true)
         onlyAdminsFindTheTab()
 
-        assertEquals("t1", backend.fetchTabs(listOf("t1")).single().tabId)
+        assertEquals("t1", backend.fetchTabAsAdmin("t1").tabId)
         assertEquals(1, firestore.queries.last().first.limit)
     }
 
     @Test
-    fun nobodyElseAsksForOthersPrivateTabs() = runTest {
+    fun othersPrivateTabsAreOnlyFetchedWhenAskedForAsAnAdmin() = runTest {
         onlyAdminsFindTheTab()
-        assertFailsWith<NotFoundException> { backend.fetchTabs(listOf("t1")) }
-
-        // a free account with no entitlement, and one with Pro
-        firestore.documents["entitlements/pro"] = mapOf("active" to true)
-        for (account in listOf("free", "pro")) {
+        for (account in listOf(null, "boss")) {
             uid = account
             assertFailsWith<NotFoundException> { backend.fetchTabs(listOf("t1")) }
         }
+    }
+
+    @Test
+    fun aTabRefusedToAnAdminNoLongerIsNotFound() = runTest {
+        uid = "boss"
+        firestore.queryError = FirebaseBridgeError(FirebaseBridgeException.PERMISSION_DENIED, "refused")
+        assertFailsWith<NotFoundException> { backend.fetchTabAsAdmin("t1") }
+
+        firestore.queryError = FirebaseBridgeError(FirebaseBridgeException.UNAVAILABLE, "offline")
+        assertFailsWith<TabsBackend.NoInternetException> { backend.fetchTabAsAdmin("t1") }
     }
 
     @Test

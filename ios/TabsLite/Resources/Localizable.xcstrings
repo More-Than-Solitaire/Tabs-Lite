@@ -1224,6 +1224,30 @@
         }
       }
     },
+    "admin_mode_description": {
+      "comment": "Under the Admin mode switch, which only the app's admins see",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish your tabs and fixes without review, and open private and taken-down tabs from their links. While it's off, the app works as it does for everyone else."
+          }
+        }
+      }
+    },
+    "admin_mode_title": {
+      "comment": "Title of a switch in the advanced settings that only the app's admins see. It turns on what only admins can do.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Admin mode"
+          }
+        }
+      }
+    },
     "advanced_settings_copyright": {
       "comment": "Title of the row at the bottom of Advanced settings that opens the website's copyright (DMCA) policy",
       "extractionState": "manual",

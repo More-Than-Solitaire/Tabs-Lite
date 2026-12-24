@@ -101,6 +101,7 @@ final class AdvancedSettingsAdapter: AdvancedSettingsViewModeling {
     func setAutoscrollButtonOpacity(opacity: Double) { kotlin.setAutoscrollButtonOpacity(opacity: Float(opacity)) }
     func setAutoscrollHideSystemBars(hide: Bool) { kotlin.setAutoscrollHideSystemBars(hide: hide) }
     func setPageTurnerMode(mode: SharedStubs.PageTurnerMode) { kotlin.setPageTurnerMode(mode: mode.sameCase(in: Shared.PageTurnerMode.self)) }
+    func setAdminMode(on: Bool) { kotlin.setAdminMode(on: on) }
     func setChordNotation(notation: SharedStubs.ChordNotation) { kotlin.setChordNotation(notation: notation.sameCase(in: Shared.ChordNotation.self)) }
 }
 
@@ -194,5 +195,7 @@ extension SharedStubs.AdvancedSettingsUiState {
         chordNotation = state.chordNotation.sameCase(in: SharedStubs.ChordNotation.self)
         showProSettings = state.showProSettings
         signedIn = state.signedIn
+        showAdminMode = state.showAdminMode
+        adminMode = state.adminMode
     }
 }

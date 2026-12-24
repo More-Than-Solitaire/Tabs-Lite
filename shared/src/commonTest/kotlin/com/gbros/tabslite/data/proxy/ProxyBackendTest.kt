@@ -342,6 +342,7 @@ class ProxyBackendTest {
             { backend.updateOwnTab(TabEditRequestType(tab_id = "t1")) },
             { backend.setOwnTabStatus("t1", OwnTabStatus.Pending) },
             { backend.claimTabs(listOf("t1")) },
+            { backend.fetchTabAsAdmin("t1") },
             { backend.rateTab("t1", 5) },
             { backend.saveMyNote("t1", "Capo 2") },
             { backend.submitTabEdit(TabEditRequestType(tab_id = "t1")) },

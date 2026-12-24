@@ -61,6 +61,9 @@ interface TabsBackend {
     /** @throws NotFoundException if the tab doesn't exist */
     suspend fun fetchTab(tabId: String): Tab = fetchTabs(listOf(tabId)).first()
 
+    /** Anyone's private or taken-down tab, which only admins can read. Throws [NotFoundException] if it isn't one, or the user isn't an admin. */
+    suspend fun fetchTabAsAdmin(tabId: String): Tab
+
     /** The most voted version of each popular song, without content, most popular first */
     suspend fun fetchTopTabs(): List<Tab>
 

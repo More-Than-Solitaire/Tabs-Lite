@@ -131,6 +131,9 @@ data class Preference(
         /** The purchase token of the last sponsorship linked, so one that renews isn't linked on every start */
         const val SPONSOR_PURCHASE_LINKED: String = "SPONSOR_PURCHASE_LINKED"
 
+        /** Stores [Settings.adminMode] */
+        const val ADMIN_MODE: String = "ADMIN_MODE"
+
         /** Stores [Settings.savedAppleTvs] as JSON */
         const val SAVED_APPLE_TVS: String = "SAVED_APPLE_TVS"
 

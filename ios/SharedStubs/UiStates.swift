@@ -765,6 +765,10 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     /// Kotlin's: whether the Pro settings (autoscroll button opacity, hiding the system bars, page turner) are
     /// shown, locked or not
     public var showProSettings = true
+    /// Whether the account is an admin; the admin mode switch is hidden from everyone else
+    public var showAdminMode = false
+    /// Whether an admin's account does what only admins can, rather than working like anyone's
+    public var adminMode = false
     public init() {}
 }
 

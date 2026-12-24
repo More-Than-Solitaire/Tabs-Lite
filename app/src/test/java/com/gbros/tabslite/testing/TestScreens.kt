@@ -525,6 +525,9 @@ class TestAdvancedSettingsScreen internal constructor(
      */
     fun chooseAutoscrollMode(mode: AutoscrollMode) = viewModel.setAutoscrollMode(mode)
 
+    /** Turn admin mode on or off */
+    fun setAdminMode(on: Boolean) = viewModel.setAdminMode(on)
+
     /** Set how opaque the autoscroll button is */
     fun setAutoscrollButtonOpacity(opacity: Float) = viewModel.setAutoscrollButtonOpacity(opacity)
 

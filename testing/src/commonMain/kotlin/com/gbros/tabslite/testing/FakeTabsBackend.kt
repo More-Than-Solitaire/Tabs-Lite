@@ -410,6 +410,10 @@ class FakeTabsBackend : TabsBackend {
         found
     }
 
+    override suspend fun fetchTabAsAdmin(tabId: String): Tab = respond {
+        tabs[tabId]?.takeIf { signedInUid in admins && it.status in setOf(STATUS_TAKEDOWN, Tab.STATUS_PRIVATE) } ?: throw NotFoundException("Tab $tabId not found")
+    }
+
     override suspend fun fetchTopTabs(): List<Tab> = respond {
         val ids = topTabIds ?: tabs.values.filter { !it.isPrivate }.sortedByDescending { it.votes }.distinctBy { it.songId }.map { it.tabId }
         // like the real server, Popular lists tabs without their content
@@ -560,8 +564,7 @@ class FakeTabsBackend : TabsBackend {
      */
     private fun Tab.isReadableBy(uid: String?): Boolean =
         status in setOf("approved", Tab.STATUS_PENDING) || (isPrivate && uid != null && uid in readers) ||
-            (status in setOf(STATUS_TAKEDOWN, Tab.STATUS_REJECTED) && isWrittenBy(uid)) ||
-            (status in setOf(STATUS_TAKEDOWN, Tab.STATUS_PRIVATE) && uid in admins)
+            (status in setOf(STATUS_TAKEDOWN, Tab.STATUS_REJECTED) && isWrittenBy(uid))
 
     override suspend fun fetchArtistId(artistName: String): String = respond {
         if (artistName.isBlank()) return@respond ""

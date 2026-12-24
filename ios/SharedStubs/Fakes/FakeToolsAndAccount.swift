@@ -162,6 +162,8 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
         state.signedIn = store.isSignedIn
         state.proAvailable = store.proAvailable
         state.chordNotation = store.settings.chordNotation
+        state.showAdminMode = store.hasAdminRole
+        state.adminMode = store.hasAdminRole && store.settings.adminMode
         state.fillDerivedValues()
         return state
     }
@@ -172,6 +174,7 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
     public func setAutoscrollHideSystemBars(hide: Bool) { store.settings.autoscrollHideSystemBars = hide }
     public func setPageTurnerMode(mode: PageTurnerMode) { if store.hasPro { store.settings.pageTurnerMode = mode } }
     public func setChordNotation(notation: ChordNotation) { store.settings.chordNotation = notation }
+    public func setAdminMode(on: Bool) { if store.hasAdminRole { store.settings.adminMode = on } }
 }
 
 @Observable

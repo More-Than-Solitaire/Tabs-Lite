@@ -56,6 +56,8 @@ class AccountRepository(
     val proAvailable: Boolean = accountsAvailable,
     /** The time Pro's end is checked against */
     private val clock: Clock = Clock.System,
+    /** [Settings.adminMode], which [isAdmin] needs */
+    private val adminMode: Flow<Boolean> = SettingsRepository(dataAccess).observe { it.adminMode },
     /** Waits until [clock] reaches the time given */
     private val waitUntil: suspend (Instant) -> Unit = { time ->
         val wait = time - clock.now()
@@ -190,10 +192,19 @@ class AccountRepository(
     /** Null if there's none or nobody is signed in */
     val entitlement: StateFlow<Entitlement?> = _entitlement.asStateFlow()
 
+    /** Backs [hasAdminRole] */
+    private val _hasAdminRole = MutableStateFlow(false)
+
+    /** Whether the signed in account is an admin, so it's offered admin mode, whether or not that's on */
+    val hasAdminRole: StateFlow<Boolean> = _hasAdminRole.asStateFlow()
+
     /** Backs [isAdmin] */
     private val _isAdmin = MutableStateFlow(false)
 
-    /** Whether what the signed in account submits is published without review. The backend checks it again. */
+    /**
+     * Whether the signed in account is an admin with admin mode on, so what it submits is published without review and it can
+     * open everyone's private and taken-down tabs. The backend checks the role again.
+     */
     val isAdmin: StateFlow<Boolean> = _isAdmin.asStateFlow()
 
     /** Backs [isPlus] */
@@ -282,6 +293,7 @@ class AccountRepository(
                 if (user?.uid != _currentUser.value?.uid) {
                     // forget the previous account's Pro before anyone sees the new account
                     _entitlement.value = null
+                    _hasAdminRole.value = false
                     _isAdmin.value = false
                     _isPlus.value = false
                     _hasUnavailablePro.value = false
@@ -302,6 +314,10 @@ class AccountRepository(
             }
         }
 
+        scope.launch {
+            combine(_hasAdminRole, adminMode) { hasRole, modeOn -> hasRole && modeOn }.collect { _isAdmin.value = it }
+        }
+
         // A listen that fails is over (Firestore removes the listener), so it's started again a few
         // times with a growing wait, then on the next return to the app (onAppForeground)
         scope.launch {
@@ -318,7 +334,7 @@ class AccountRepository(
                             update as EntitlementSource.Update.Loaded
                             entitlementListenFailed.value = false
                             _entitlement.value = update.fields?.let(Entitlement::fromDocument)
-                            _isAdmin.value = _entitlement.value?.isAdmin == true
+                            _hasAdminRole.value = _entitlement.value?.isAdmin == true
                             recheckPro()
                             entitlementLoaded.value = true
                         }
@@ -385,6 +401,15 @@ class AccountRepository(
             combine(currentUser, entitlementLoaded) { user, loaded -> user == null || loaded }.first { it }
         }
         return (currentUser.value != null) to (isPlus.value || hasUnavailablePro.value)
+    }
+
+    /** [isAdmin], but with admin mode on it waits up to [ADMIN_ROLE_TIMEOUT] for the account to load, as for a link that opens the app */
+    suspend fun awaitIsAdmin(): Boolean {
+        if (!adminMode.first()) return false
+        withTimeoutOrNull(ADMIN_ROLE_TIMEOUT) {
+            combine(currentUser, entitlementLoaded) { user, loaded -> user == null || loaded }.first { it }
+        }
+        return hasAdminRole.value
     }
 
     /** Pro that ended while the app was away (or the device slept) ends here */
@@ -710,6 +735,8 @@ class AccountRepository(
 
         /** The longest [awaitSignedInAndPro] waits for the entitlement */
         private val PRO_STATUS_TIMEOUT = 30.seconds
+        /** The longest [awaitIsAdmin] waits for the entitlement, while the user waits for a tab */
+        private val ADMIN_ROLE_TIMEOUT = 5.seconds
         /** How many times the entitlement listen restarts by itself after failing, before waiting for [onAppForeground] */
         private const val ENTITLEMENT_RETRIES = 5
         /** The wait before restarting a failed entitlement listen, doubled after each failure */
