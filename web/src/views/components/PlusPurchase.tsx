@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { callFunction, describeAuthError, refreshEntitlement, type AccountState } from '../../account/account';
 import { replaceUrl } from '../../router';
-import { PLAY_STORE_URL } from '../links';
+import { PLAY_STORE_URL, SUPPORT_EMAIL } from '../links';
 
 /** Whether Pro can be bought here. Without it, this only points to the Android app. */
 const webPaymentsEnabled = import.meta.env.VITE_STRIPE_ENABLED === 'true';
@@ -18,6 +18,11 @@ const WEB_PRICE = '$7/year';
 /** The query the backend's `createStripeCheckout` adds to `returnUrl` when a checkout was paid (`?checkout=success`) */
 export const CHECKOUT_PARAM = 'checkout';
 const CHECKOUT_SUCCESS = 'success';
+
+/** How often to look for Pro after a checkout, in ms */
+const POLL_MS = 3000;
+/** How many times to look before saying it's taking longer */
+const POLLS = 20;
 
 /** Opens a Stripe Checkout or customer portal session created by the backend. */
 export function useStripeRedirect() {
@@ -56,31 +61,45 @@ export function ManageWebSubscription({ account }: { account: AccountState }) {
 
 export function PlusPurchase({ account }: { account: AccountState }) {
   const { busy, error, open } = useStripeRedirect();
-  const [waiting, setWaiting] = useState(() => new URLSearchParams(location.search).get(CHECKOUT_PARAM) === CHECKOUT_SUCCESS);
+  /** After a paid checkout, until Pro is on: looking for it, or `late` once that has gone on for a while */
+  const [checkout, setCheckout] = useState<'waiting' | 'late' | null>(() =>
+    new URLSearchParams(location.search).get(CHECKOUT_PARAM) === CHECKOUT_SUCCESS ? 'waiting' : null,
+  );
 
   // Back from Stripe Checkout: the webhook usually lands within seconds, so poll briefly.
   useEffect(() => {
-    if (!waiting) return;
+    if (!checkout) return;
     if (account.isPlus) {
-      setWaiting(false);
+      setCheckout(null);
       replaceUrl(location.pathname);
       return;
     }
+    if (checkout === 'late') return;
     let tries = 0;
     const timer = setInterval(() => {
       tries++;
       refreshEntitlement();
-      if (tries >= 20) {
-        clearInterval(timer);
-        setWaiting(false);
-      }
-    }, 3000);
+      if (tries >= POLLS) setCheckout('late');
+    }, POLL_MS);
     return () => clearInterval(timer);
-  }, [waiting, account.isPlus]);
-
-  if (waiting) return <p class="status">Finishing your subscription… This page updates when it's ready.</p>;
+  }, [checkout, account.isPlus]);
 
   if (account.isPlus) return null;
+  if (checkout === 'waiting') return <p class="status">Finishing your subscription… This page updates when it's ready.</p>;
+  // never the subscribe button, which would let them pay again
+  if (checkout === 'late') {
+    return (
+      <div class="stack">
+        <p>
+          Your payment went through, but Pro isn't on yet. It can take a few minutes, and you don't need to pay again. If it still isn't on
+          later, <a href={`mailto:${SUPPORT_EMAIL}`}>contact support</a>.
+        </p>
+        <button type="button" onClick={() => setCheckout('waiting')}>
+          Check again
+        </button>
+      </div>
+    );
+  }
 
   if (!webPaymentsEnabled) {
     return (

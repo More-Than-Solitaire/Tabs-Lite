@@ -10,6 +10,7 @@ import {
   getDocs,
   limit,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -26,7 +27,7 @@ import { isDeniedOrMissing } from '../model/errors';
 import { FAVORITES_ID, getPlaylist, type Playlist } from '../model/playlists';
 import { contentOf } from '../model/playlistSync';
 import { isPlaylistId, MAX_PLAYLISTS, namesOf, playlistDocument, PLAYLISTS, VISIBILITY_LINK, VISIBILITY_PRIVATE, type Names } from '../model/remotePlaylists';
-import { shareLink } from '../model/sharedPlaylist';
+import { entriesOf, shareLink } from '../model/sharedPlaylist';
 import {
   accessDocument,
   checkInvite,
@@ -251,36 +252,34 @@ function shareablePlaylist(id: string): Playlist {
 }
 
 /**
- * The playlist's document, uploading the playlist first if it isn't synced to the account yet,
- * with names filled in for tabs the document doesn't have names for, so people opening it see them.
+ * Gives the playlist's document `visibility`, uploading the playlist first if it isn't synced to the account yet, and
+ * fills in names for tabs the document doesn't have names for, so people opening it see them.
  */
-async function playlistDocumentFor(playlist: Playlist, uid: string, visibility: string): Promise<DocumentData> {
+async function writeSharedDocument(playlist: Playlist, uid: string, visibility: string): Promise<void> {
   const { id } = playlist;
   const ref = doc(db, PLAYLISTS, id);
-  const existing = await getDoc(ref);
-  if (existing.exists()) {
-    const data = existing.data();
+  const entries = playlist.entries.map((e) => ({ tabId: e.tabId, transpose: e.transpose, dateAdded: e.dateAdded }));
+  const known = await getDoc(ref);
+  const named = namesOf(known.data());
+  const loaded = await loadNames([...entriesOf(known.data() ?? {}), ...entries].map((e) => e.tabId).filter((t) => !named.has(t)));
+  // The entries are read again with the write: a sync here or on another device may have changed them while the names
+  // loaded, and writing the older ones back would undo that on every device.
+  await runTransaction(db, async (transaction) => {
+    const data = (await transaction.get(ref)).data();
+    if (!data) {
+      const content = contentOf(id, playlist.title, playlist.description, entries);
+      transaction.set(ref, { ...playlistDocument(uid, playlist.dateCreated, content, loaded), visibility, updatedAt: serverTimestamp() });
+      return;
+    }
     const names = namesOf(data);
-    const entries = Array.isArray(data.entries) ? (data.entries as Record<string, unknown>[]) : [];
-    const missing = entries.map((e) => e.tabId).filter((t): t is string => typeof t === 'string' && !names.has(t));
-    const loaded = await loadNames(missing);
-    const named = entries.map((e) => {
-      const name = typeof e.tabId === 'string' ? loaded.get(e.tabId) : undefined;
-      return name ? { ...e, ...name } : e;
-    });
     const change: Record<string, unknown> = {};
     if (data.visibility !== visibility) change.visibility = visibility;
-    if (loaded.size) change.entries = named;
-    if (Object.keys(change).length) await updateDoc(ref, change);
-    return { ...data, ...change };
-  }
-  // not synced to the account yet: upload it now
-  const entries = playlist.entries.map((e) => ({ tabId: e.tabId, transpose: e.transpose, dateAdded: e.dateAdded }));
-  const content = contentOf(id, playlist.title, playlist.description, entries);
-  const names = await loadNames(entries.map((e) => e.tabId));
-  const data = { ...playlistDocument(uid, playlist.dateCreated, content, names), visibility, updatedAt: serverTimestamp() };
-  await setDoc(ref, data, { merge: true });
-  return data;
+    const current = entriesOf(data);
+    if (current.some((e) => !names.has(e.tabId) && loaded.has(e.tabId))) {
+      change.entries = current.map((e) => (names.has(e.tabId) ? e : { ...e, ...loaded.get(e.tabId) }));
+    }
+    if (Object.keys(change).length) transaction.update(ref, change);
+  });
 }
 
 /**
@@ -300,7 +299,7 @@ export async function sharePlaylist(id: string): Promise<string> {
     if ([...tabs.values()].some(isPrivate)) {
       throw new ShareError('This playlist has private tabs in it, so it can only be shared with people you invite.');
     }
-    await playlistDocumentFor(playlist, uid, VISIBILITY_LINK);
+    await writeSharedDocument(playlist, uid, VISIBILITY_LINK);
     await refreshShares();
     void onProFeatureUsed();
     return shareLink(id);
@@ -373,7 +372,7 @@ export async function invitePlaylist(id: string): Promise<string> {
   try {
     const current = loadedFor === uid ? shares : await refreshShares();
     if (current.get(id)?.link) throw new ShareError('Stop sharing this playlist with a link before inviting people to it.');
-    await playlistDocumentFor(playlist, uid, VISIBILITY_PRIVATE);
+    await writeSharedDocument(playlist, uid, VISIBILITY_PRIVATE);
     const { secret, expiresAt } = await createInvite(doc(db, PLAYLISTS, id), uid);
     rememberInvite(id, expiresAt);
     await shareTabsThrough(id, uid);

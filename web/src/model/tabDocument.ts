@@ -87,21 +87,32 @@ export function chordSuggestions(typed: string, used: string[]): string[] {
 }
 
 /**
+ * The lengths of the start and (not overlapping it) end two strings have in common, the longest start first.
+ * Which of several equal characters (spaces, line breaks) was typed or deleted only shows from `cursor`, where it
+ * is in `newText`.
+ */
+export function commonAffix(oldText: string, newText: string, cursor?: number): [number, number] {
+  const maxCommon = Math.min(oldText.length, newText.length);
+  const after = cursor === undefined ? 0 : newText.length - cursor;
+  const afterCursor = after >= 0 && after <= maxCommon && oldText.endsWith(newText.substring(newText.length - after)) ? after : 0;
+  let prefix = 0;
+  while (prefix < maxCommon - afterCursor && oldText[prefix] === newText[prefix]) prefix++;
+  let suffix = afterCursor;
+  while (suffix < maxCommon - prefix && oldText[oldText.length - 1 - suffix] === newText[newText.length - 1 - suffix]) suffix++;
+  return [prefix, suffix];
+}
+
+/**
  * The chords of a line whose text changed, each above the same character where possible.
  *
- * The edit is located by the common prefix and suffix of the old and new text. Chords before the
+ * The edit kept the line's first and last characters, as many as `affix` says. Chords before the
  * edit stay put, chords after it shift by the change in length, and chords inside a replaced range
  * move to its start. Chords at or past the end of the line stay put when the edit is at the end of
  * the line, so typing after a chord placed at the end of the text puts the new characters under it.
  */
-export function shiftChords(oldText: string, newText: string, chords: PlacedChord[]): PlacedChord[] {
+export function shiftChords(oldText: string, newText: string, chords: PlacedChord[], affix = commonAffix(oldText, newText)): PlacedChord[] {
   if (oldText === newText) return chords;
-  const maxCommon = Math.min(oldText.length, newText.length);
-  let prefix = 0;
-  while (prefix < maxCommon && oldText[prefix] === newText[prefix]) prefix++;
-  let suffix = 0;
-  while (suffix < maxCommon - prefix && oldText[oldText.length - 1 - suffix] === newText[newText.length - 1 - suffix]) suffix++;
-
+  const [prefix, suffix] = affix;
   const oldRegionEnd = oldText.length - suffix;
   const delta = newText.length - oldText.length;
   return chords.map((chord) => {

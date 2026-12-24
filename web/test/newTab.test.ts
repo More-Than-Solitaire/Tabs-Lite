@@ -19,6 +19,7 @@ import {
   tuningStrings,
   type NewTabFields,
 } from '../src/model/newTab';
+import { typeOf } from '../src/model/versions';
 
 // The key sets and fixed values the backend's Firestore rules require on create.
 const TAB_KEYS = [
@@ -221,6 +222,15 @@ describe('tunings by tab type', () => {
     expect(problems(STANDARD_TUNING, 'Bass Tabs')).toEqual(['tuningDoesNotFitType']);
     expect(problems('', 'Bass Tabs')).toEqual(['noTuning']);
     expect(problems('', 'Drum Tabs')).toEqual([]);
+  });
+
+  it('lets a stored bass, drum or ukulele tab be fixed, by the type its instrument gives it', () => {
+    const stored: [string, string, string][] = [['Tabs', 'bass', 'E A D G'], ['Tabs', 'drums', ''], ['Chords', 'ukulele', 'G C E A']];
+    for (const [type, instrument, tuning] of stored) {
+      const original = { ...fields, tuning };
+      const fixed = { ...original, capo: 3 };
+      expect(submitProblems({ fields: fixed, summary: '', original, type: typeOf({ type, instrument }) })).toEqual([]);
+    }
   });
 
   it('stores bass and drum tabs as Tabs with an instrument, which the rules require of new tabs', () => {
