@@ -56,6 +56,7 @@ import androidx.navigation.toRoute
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.ListMaxWidth
+import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.ui.common.Message
@@ -459,6 +460,8 @@ fun CreateTabContentScreen(
             FixReminderCard(
                 limit = fixLimit,
                 onMakeNewVersion = { actions.makeNewVersion(openReview = false) },
+                // the rules, which the dialog before this showed, would leave no room to tap in the tab
+                compact = currentWindowSize().isShortAndWide,
                 modifier = Modifier.readableWidth(ListMaxWidth).padding(horizontal = 16.dp),
             )
         } else if (state.showTabGuideCard && roomForCard) {
