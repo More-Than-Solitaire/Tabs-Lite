@@ -2,14 +2,18 @@ name: Web
 
 on:
   pull_request:
+    # the default types, and closed for preview-cleanup, the only job that runs then
+    types: [opened, synchronize, reopened, closed]
     branches: [master]
     paths: ['web/**', 'firebase.json', 'firestore.indexes.json', '.github/workflows/web.yml']
   push:
     branches: [master]
     paths: ['web/**', 'firebase.json', 'firestore.indexes.json', '.github/workflows/web.yml']
 
+# By PR number, since github.ref is master once a PR is merged: its cleanup would cancel the live deploy
+# instead of the PR's own preview deploy, which could then create the channel again.
 concurrency:
-  group: web-${{ github.ref }}
+  group: web-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -22,6 +26,8 @@ env:
 jobs:
   check:
     name: web
+    # the jobs that need this one are skipped with it
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -128,7 +134,7 @@ jobs:
         run: |
           marker='<!-- web-preview -->'
           body="$marker
-          Web preview: ${URL} (expires in 2 days, updated for ${SHA})"
+          Web preview: ${URL} (until the PR closes, or 2 days after its last deploy; updated for ${SHA})"
           existing=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" --paginate \
             --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
           if [ -n "$existing" ]; then
@@ -142,6 +148,43 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           URL: ${{ steps.deploy.outputs.url }}
           SHA: ${{ github.event.pull_request.head.sha }}
+
+  # The site can have 50 preview channels, and expired ones seem to count until Firebase removes
+  # them, so a closed PR's is deleted here. The expiry is for the PRs this doesn't run for (merge conflicts).
+  preview-cleanup:
+    name: web preview cleanup
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # firebase-tools needs firebase.json for the channel commands
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - name: Delete the preview channel
+        run: |
+          # deleting a channel that doesn't exist fails, and a PR has none if its preview never deployed
+          if ! npx -y firebase-tools@${FIREBASE_TOOLS_VERSION} hosting:channel:list \
+            --project tabslite --site tabslite --json > channels.json; then
+            cat channels.json
+            exit 1
+          fi
+          # the whole name, so pr-67 doesn't match pr-674
+          found=$(jq -r --arg name "/channels/pr-${PR_NUMBER}" \
+            '[.result.channels[] | select(.name | endswith($name))] | length' channels.json)
+          if [ "$found" = 0 ]; then
+            echo "pr-${PR_NUMBER} has no preview channel"
+            exit 0
+          fi
+          npx -y firebase-tools@${FIREBASE_TOOLS_VERSION} hosting:channel:delete "pr-${PR_NUMBER}" \
+            --project tabslite --site tabslite --force
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
 
   live:
     name: web deploy
