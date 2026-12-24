@@ -10,7 +10,9 @@ import {
   documentEditorState,
   type DocumentEditorState,
   editContent,
+  changeStaffStrings,
   editStaffAsText,
+  instrumentAfter,
   fretPadKey,
   insertTablature,
   placeCursorAtEnd,
@@ -282,5 +284,36 @@ describe('undo and redo', () => {
     const typed = type(documentEditorState(''), 'Today');
     expect(canUndo(startEditing(typed, 'A tab'))).toBe(false);
     expect(canUndo(editContent(documentEditorState('A tab'), (content) => ({ ...content })))).toBe(false);
+  });
+});
+
+describe('changing a staff’s strings', () => {
+  const STANDARD = 'E A D G B E'.split(' ');
+  const DROP_D = 'D A D G B E'.split(' ');
+  const staff = 'e|-----|\nB|-----|\nG|--0--|\nD|-----|\nA|-----|\nE|--3--|';
+  const tab = `[tab]${staff}[/tab]\nwords\n[tab]${staff}[/tab]`;
+
+  it('changes every staff, and undoes it with what the tab was for', () => {
+    const before = documentEditorState(tab);
+    const was = { kind: 'guitarTabs', tuning: 'E A D G B E' } as const;
+    const now = { kind: 'guitarTabs', tuning: 'D A D G B E' } as const;
+    const changed = changeStaffStrings(before, null, STANDARD, DROP_D, was);
+    expect(changed.markup.match(/D\|--3--\|/g)).toHaveLength(2);
+
+    expect(instrumentAfter(changed, 'undo')).toEqual(was);
+    const undone = undo(changed, now);
+    expect(undone.markup).toBe(tab);
+    expect(instrumentAfter(undone, 'redo')).toEqual(now);
+    expect(redo(undone, was).markup).toBe(changed.markup);
+  });
+
+  it('can change one staff, leaving what the tab is for alone', () => {
+    const before = documentEditorState(tab);
+    const last = before.content.sections.map((section) => section.kind).lastIndexOf('staff');
+    const changed = changeStaffStrings(before, last, STANDARD, DROP_D);
+    expect(changed.markup).toContain('E|--3--|');
+    expect(changed.markup).toContain('D|--3--|');
+    expect(instrumentAfter(changed, 'undo')).toBeUndefined();
+    expect(instrumentAfter(undo(changed, { kind: 'chords', tuning: 'D G D G B D' }), 'redo')).toBeUndefined();
   });
 });

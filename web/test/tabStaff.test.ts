@@ -5,9 +5,11 @@ import {
   clearCell,
   deleteColumn,
   emptyStaff,
+  hasNotes,
   insertColumn,
   isStringLine,
   moveCursor,
+  renameStrings,
   staffOf,
   stringNames,
   writeFret,
@@ -99,5 +101,47 @@ describe('tabStaff', () => {
 
   it('keeps the column when moving between strings', () => {
     expect(moveCursor(staff, { line: 0, column: 5 }, 0, 2).cursor).toEqual({ line: 2, column: 5 });
+  });
+});
+
+describe('renaming the strings', () => {
+  const BASS = tuning('E A D G');
+  const DRUMS = ['B', 'S', 'HH', 'C'];
+  /** A guitar staff with a note on its top and bottom strings, its strings named `names` (highest first) */
+  const guitar = (...names: string[]) => names.map((name, i) => name + (i === 0 || i === 5 ? `|--${i}--|` : '|-----|'));
+  const standard = guitar('e', 'B', 'G', 'D', 'A', 'E');
+  const dropD = guitar('E', 'B', 'G', 'D', 'A', 'D');
+
+  it('follows the tuning, with names as wide as each other', () => {
+    expect(renameStrings(standard, STANDARD, DROP_D)).toEqual(dropD);
+    expect(renameStrings(standard, STANDARD, OPEN_D)).toEqual(guitar('d ', 'A ', 'F#', 'D ', 'A ', 'D '));
+    expect(renameStrings(guitar('d ', 'A ', 'F#', 'D ', 'A ', 'D '), OPEN_D, STANDARD)).toEqual(standard);
+  });
+
+  it('keeps the lowest strings for another instrument', () => {
+    const bass = ['G|-----|', 'D|-----|', 'A|-----|', 'E|--5--|'];
+    expect(renameStrings(standard, STANDARD, BASS)).toEqual(bass);
+    expect(renameStrings(bass, BASS, STANDARD)).toEqual(['e|-----|', 'B|-----|', ...bass]);
+    // a bass staff in a guitar tab is still a whole staff
+    expect(renameStrings(bass, STANDARD, STANDARD)).toEqual(['e|-----|', 'B|-----|', ...bass]);
+    expect(renameStrings(bass, BASS, DRUMS)).toEqual(['C |-----|', 'HH|-----|', 'S |-----|', 'B |--5--|']);
+  });
+
+  it('leaves what doesn’t fit the tuning', () => {
+    // a riff on two of the strings
+    expect(renameStrings(['A|--3--|', 'E|--0--|'], STANDARD, DROP_D)).toEqual(['A|--3--|', 'D|--0--|']);
+    expect(renameStrings(['A|--3--|', 'E|--0--|'], STANDARD, BASS)).toEqual(['A|--3--|', 'E|--0--|']);
+    // two staves, with and without a line between them
+    expect(renameStrings([...standard, '', ...standard], STANDARD, DROP_D)).toEqual([...dropD, '', ...dropD]);
+    expect(renameStrings([...standard, ...standard], STANDARD, DROP_D)).toEqual([...dropD, ...dropD]);
+    // strings without names get them
+    expect(renameStrings(guitar('', '', '', '', '', ''), STANDARD, DROP_D)).toEqual(dropD);
+  });
+
+  it('knows which staves have notes', () => {
+    expect(hasNotes(staff)).toBe(true);
+    expect(hasNotes(['HH|--x--|'])).toBe(true);
+    expect(hasNotes(emptyStaff(stringNames(STANDARD)))).toBe(false);
+    expect(hasNotes(emptyStaff(stringNames(DRUMS)))).toBe(false);
   });
 });

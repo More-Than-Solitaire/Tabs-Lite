@@ -1,5 +1,12 @@
 package com.gbros.tabslite.data.tab.editor
 
+import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.ui.create.NewTabKind
+
+/** What the tab is written for, as its details have it */
+data class TabInstrument(val kind: NewTabKind, val type: TabType, val tuning: TabTuning?)
+
 /** What the tab editor had at one moment, which undo and redo go back to */
 data class EditorSnapshot(
     /** The content, as the editor shows it */
@@ -10,6 +17,8 @@ data class EditorSnapshot(
     val markup: String,
     /** Whether the staff with the cursor was shown as text to type in */
     val staffAsText: Boolean = false,
+    /** What the whole tab was written for, or null if the edit left that alone */
+    val instrument: TabInstrument? = null,
 )
 
 /** What undo and redo go back to in the tab editor. The same as `web/src/model/editorHistory.ts`: change both together. */
@@ -58,11 +67,14 @@ data class EditorHistory(
 
     /** The editor before the last edit and the history then, given the editor as it is now, or null if there's nothing to undo */
     fun undo(current: EditorSnapshot): Pair<EditorSnapshot, EditorHistory>? =
-        undoSteps.lastOrNull()?.let { it to EditorHistory(undoSteps.dropLast(1), redoSteps + current) }
+        undoSteps.lastOrNull()?.let { it to EditorHistory(undoSteps.dropLast(1), redoSteps + current.asChangedWith(it)) }
 
     /** The editor after the edit undone last and the history then, given the editor as it is now, or null if there's nothing to redo */
     fun redo(current: EditorSnapshot): Pair<EditorSnapshot, EditorHistory>? =
-        redoSteps.lastOrNull()?.let { it to EditorHistory(undoSteps + current, redoSteps.dropLast(1)) }
+        redoSteps.lastOrNull()?.let { it to EditorHistory(undoSteps + current.asChangedWith(it), redoSteps.dropLast(1)) }
+
+    /** This, leaving the instrument alone unless the step to [other] changes it */
+    private fun EditorSnapshot.asChangedWith(other: EditorSnapshot) = if (other.instrument == null) copy(instrument = null) else this
 
     /** The text [removed] at offset [start] of the document and what was [inserted] there; [startsWord] if a word begins in it */
     private data class TextChange(val start: Int, val removed: String, val inserted: String, val startsWord: Boolean) {

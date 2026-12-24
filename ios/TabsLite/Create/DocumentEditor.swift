@@ -9,6 +9,10 @@ struct DocumentEditorView: View {
     let state: CreateTabUiState
     let actions: any DocumentEditorActions
     @State private var chordPicker: ChordPickerRequest?
+    /// The staff whose instrument or tuning is being changed
+    @State private var tuningStaff: StaffTuningRequest?
+    /// Whether a text field had the focus when undo or redo was last tapped: without, they'd open the keyboard
+    @State private var wasTyping = true
 
     private var content: EditorContent { state.editor.content }
 
@@ -20,10 +24,12 @@ struct DocumentEditorView: View {
             canRedo: state.editor.canRedo,
             undo: {
                 finishComposing()
+                wasTyping = UIResponder.isTyping
                 actions.undo()
             },
             redo: {
                 finishComposing()
+                wasTyping = UIResponder.isTyping
                 actions.redo()
             }
         )
@@ -87,6 +93,23 @@ struct DocumentEditorView: View {
                 }
             }
         }
+        .sheet(item: $tuningStaff) { request in
+            StaffTuningSheet(
+                kind: state.kind,
+                tuning: state.tuning,
+                tunings: state.tunings,
+                canChangeInstrument: state.canChangeType,
+                otherStavesHaveNotes: content.hasNotesOutside(sectionIndex: request.sectionIndex)
+            ) { kind, tuning, wholeTab in
+                actions.changeStaffTuning(sectionIndex: request.sectionIndex, kind: kind, tuning: tuning, wholeTab: wholeTab)
+            }
+        }
+    }
+
+    /// What a staff's menu calls changing its tuning, or nil if there's nothing to change
+    private var changeTuningLabel: String? {
+        if state.canChangeType { return L.s("action_change_instrument_or_tuning") }
+        return state.tunings.isEmpty ? nil : L.s("action_change_tuning")
     }
 
     @ViewBuilder
@@ -95,7 +118,7 @@ struct DocumentEditorView: View {
         let holdsSelection = selectedSection == index
         let selection: Range<Int>? = holdsSelection ? state.editor.selection.map { content.offsetIn(section, $0.start)..<content.offsetIn(section, $0.end) } : nil
         let showsField = section.kind == .text || (state.editor.staffAsText && holdsSelection)
-        let focus = FocusRequest(request: state.editor.focusRequest, wanted: holdsSelection && showsField && !state.editor.fretPadOpen, resign: state.editor.fretPadOpen)
+        let focus = FocusRequest(request: state.editor.focusRequest, wanted: holdsSelection && showsField && !state.editor.fretPadOpen && (wasTyping || !state.editor.cursorFromHistory), resign: state.editor.fretPadOpen)
         let revision = state.editor.revision
         let onChange: (String, Range<Int>, Range<Int>?) -> Void = { newText, range, composition in
             actions.sectionTextChanged(
@@ -133,10 +156,91 @@ struct DocumentEditorView: View {
                     cursor: holdsSelection && state.editor.fretPadOpen ? state.editor.selection.map { StaffCursor(line: $0.start.line - section.start, column: $0.start.column) } : nil,
                     onCellTapped: { line, column in actions.staffCellTapped(sectionIndex: index, line: line, column: column) },
                     onEditAsText: { actions.editStaffAsText(sectionIndex: index) },
+                    changeTuningLabel: changeTuningLabel,
+                    onChangeTuning: { tuningStaff = StaffTuningRequest(sectionIndex: index) },
                     onDelete: { actions.deleteStaff(sectionIndex: index) }
                 )
             }
         }
+    }
+}
+
+/// The staff at `sectionIndex` whose instrument or tuning is being changed
+private struct StaffTuningRequest: Identifiable {
+    let sectionIndex: Int
+    var id: Int { sectionIndex }
+}
+
+/// Asks which instrument and tuning a staff of tablature is for, and whether the rest of the tab is too
+/// (`StaffTuningSheet.kt`)
+private struct StaffTuningSheet: View {
+    /// The tunings the tab can have as it is
+    let tunings: [TabTuning]
+    let canChangeInstrument: Bool
+    /// Whether changing the whole tab renames the strings under other notes
+    let otherStavesHaveNotes: Bool
+    /// The tuning is nil for drums, which have none
+    let onChange: (_ kind: NewTabKind, _ tuning: TabTuning?, _ wholeTab: Bool) -> Void
+    private let currentInstrument: NewTabKind
+    @State private var instrument: NewTabKind
+    @State private var tuning: TabTuning?
+    @Environment(\.dismiss) private var dismiss
+
+    init(kind: NewTabKind, tuning: TabTuning?, tunings: [TabTuning], canChangeInstrument: Bool, otherStavesHaveNotes: Bool, onChange: @escaping (_ kind: NewTabKind, _ tuning: TabTuning?, _ wholeTab: Bool) -> Void) {
+        self.tunings = tunings
+        self.canChangeInstrument = canChangeInstrument
+        self.otherStavesHaveNotes = otherStavesHaveNotes
+        self.onChange = onChange
+        // tablature in a chords tab is for guitar
+        currentInstrument = canChangeInstrument && !kind.isTabs ? .guitarTabs : kind
+        _instrument = State(initialValue: currentInstrument)
+        _tuning = State(initialValue: tuning)
+    }
+
+    private var options: [TabTuning] { instrument == currentInstrument ? tunings : TabTuning.forType(instrument.type) }
+    private var fits: Bool { options.isEmpty || options.contains { $0 == tuning } }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    if canChangeInstrument {
+                        Picker(L.s("label_create_tab_instrument"), selection: $instrument) {
+                            ForEach(NewTabKind.allCases.filter(\.isTabs), id: \.self) { Text($0.instrumentLabel).tag($0) }
+                        }
+                    }
+                    if !options.isEmpty {
+                        Picker(L.s("label_create_tab_tuning"), selection: $tuning) {
+                            if !fits { Text(L.s("action_set_tuning")).tag(tuning) }
+                            ForEach(options, id: \.self) { Text($0.label).tag(TabTuning?.some($0)) }
+                        }
+                    }
+                } footer: {
+                    Text(L.s("hint_change_staff_tuning"))
+                }
+                Section {
+                    Button(L.s("action_change_whole_tab")) { change(wholeTab: true) }
+                    Button(L.s("action_change_only_this_tablature")) { change(wholeTab: false) }
+                } footer: {
+                    if otherStavesHaveNotes { Text(L.s("message_other_tablature_has_notes")) }
+                }
+                .disabled(!fits)
+            }
+            .navigationTitle(L.s(canChangeInstrument ? "action_change_instrument_or_tuning" : "action_change_tuning"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_close")) { dismiss() } }
+            }
+            .onChange(of: instrument) {
+                if !fits { tuning = options.first }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func change(wholeTab: Bool) {
+        onChange(instrument, options.isEmpty ? nil : tuning, wholeTab)
+        dismiss()
     }
 }
 
@@ -154,6 +258,20 @@ private enum ChordPickerRequest: Identifiable {
 
     var isRename: Bool { if case .rename = self { true } else { false } }
     var currentName: String { if case .rename(_, _, let current) = self { current } else { "" } }
+}
+
+private extension UIResponder {
+    /// The first responder, as `noteFirstResponder` found it
+    private static weak var firstResponder: UIResponder?
+
+    /// Whether a text field or view has the focus, and so the keyboard
+    static var isTyping: Bool {
+        firstResponder = nil
+        UIApplication.shared.sendAction(#selector(noteFirstResponder), to: nil, from: nil, for: nil)
+        return firstResponder is any UITextInput
+    }
+
+    @objc private func noteFirstResponder() { UIResponder.firstResponder = self }
 }
 
 /// Whether a text field should take or give up the focus. `request` goes up each time the editor moves the cursor
@@ -682,6 +800,9 @@ struct TabStaffGrid: View {
     let cursor: StaffCursor?
     let onCellTapped: (_ line: Int, _ column: Int) -> Void
     let onEditAsText: () -> Void
+    /// What the menu calls `onChangeTuning`, or nil to leave it out
+    var changeTuningLabel: String? = nil
+    var onChangeTuning: () -> Void = {}
     let onDelete: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -727,6 +848,7 @@ struct TabStaffGrid: View {
             }
             Menu {
                 Button(L.s("action_edit_as_text"), systemImage: "character.cursor.ibeam", action: onEditAsText)
+                if let changeTuningLabel { Button(changeTuningLabel, systemImage: "tuningfork", action: onChangeTuning) }
                 Button(L.s("action_delete_tablature"), systemImage: "trash", role: .destructive, action: onDelete)
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -787,10 +909,10 @@ struct FretPadView: View {
                 PadKey(label: "|", description: L.s("action_add_bar_line")) { onKey(.bar) }
             }
             keyRow {
-                PadKey(systemImage: "arrow.left", description: L.s("action_previous_column")) { onKey(.left) }
-                PadKey(systemImage: "arrow.up", description: L.s("action_string_above")) { onKey(.up) }
-                PadKey(systemImage: "arrow.down", description: L.s("action_string_below")) { onKey(.down) }
-                PadKey(systemImage: "arrow.right", description: L.s("action_next_column")) { onKey(.right) }
+                PadKey(systemImage: "arrow.left", description: L.s("action_previous_column"), isArrow: true) { onKey(.left) }
+                PadKey(systemImage: "arrow.up", description: L.s("action_string_above"), isArrow: true) { onKey(.up) }
+                PadKey(systemImage: "arrow.down", description: L.s("action_string_below"), isArrow: true) { onKey(.down) }
+                PadKey(systemImage: "arrow.right", description: L.s("action_next_column"), isArrow: true) { onKey(.right) }
                 PadKey(systemImage: "plus", description: L.s("action_insert_column")) { onKey(.insertColumn) }
                 PadKey(systemImage: "minus", description: L.s("action_delete_column")) { onKey(.deleteColumn) }
                 PadKey(systemImage: "delete.left", description: L.s("action_clear_note")) { onKey(.clear) }
@@ -810,6 +932,8 @@ private struct PadKey: View {
     var label: String? = nil
     var systemImage: String? = nil
     var description: String? = nil
+    /// A key that moves the cursor stands out from those that write
+    var isArrow = false
     let action: () -> Void
     @State private var taps = 0
 
@@ -827,19 +951,21 @@ private struct PadKey: View {
             }
             .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(PadKeyStyle())
+        .buttonStyle(PadKeyStyle(isArrow: isArrow))
         .sensoryFeedback(.selection, trigger: taps)
         .accessibilityLabel(description ?? label ?? "")
     }
 }
 
 private struct PadKeyStyle: ButtonStyle {
+    let isArrow: Bool
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(.primary)
+            .foregroundStyle(isArrow ? AnyShapeStyle(Color(.systemBackground)) : AnyShapeStyle(.primary))
             .background(
                 RoundedRectangle(cornerRadius: 8)
-                    .fill(configuration.isPressed ? Color(.systemGray3) : Color(.secondarySystemGroupedBackground))
+                    .fill(isArrow ? Color.accentColor.opacity(configuration.isPressed ? 0.7 : 1) : configuration.isPressed ? Color(.systemGray3) : Color(.secondarySystemGroupedBackground))
                     .shadow(color: .black.opacity(0.15), radius: 0, x: 0, y: 1)
             )
     }

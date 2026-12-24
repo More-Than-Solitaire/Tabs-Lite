@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.create
 
 import android.content.ClipboardManager
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -11,13 +12,18 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -50,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -73,11 +80,13 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -107,8 +116,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.ChordLine
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
@@ -118,12 +129,20 @@ import com.gbros.tabslite.data.tab.editor.StaffCursor
 import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.tab.ChordName
 import com.gbros.tabslite.ui.theme.AppTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlin.time.Duration.Companion.milliseconds
 
 /** The font size of the editor's text and chords, in sp */
 private const val EDITOR_FONT_SIZE_SP = 16f
 
 /** How tall each line of text is, as a multiple of the font size: the room above the letters holds the chords */
 private const val LINE_HEIGHT_EM = 2.4f
+
+/** How long the editor's height has to stay the same for the keyboard to have finished opening */
+private val KEYBOARD_SETTLED = 80.milliseconds
 
 /** Undoes or redoes for Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y, and returns whether [event] was one of them */
 private fun IDocumentEditorActions.onUndoShortcut(event: KeyEvent): Boolean {
@@ -149,11 +168,16 @@ private sealed interface ChordPickerRequest {
  * The visual tab editor: the content as one document to write in, with chords drawn above the text and tablature
  * in staves of its own, and a bar of chords and sections to insert at the cursor
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DocumentEditor(
     state: DocumentEditorState,
     actions: IDocumentEditorActions,
     modifier: Modifier = Modifier,
+    /** What a staff's menu calls [onChangeStaffTuning], or null to leave it out */
+    changeTuningLabel: String? = null,
+    /** Asks which instrument and tuning the staff at this section is for */
+    onChangeStaffTuning: (sectionIndex: Int) -> Unit = {},
 ) {
     val content = state.content
     val selection = state.selection
@@ -175,6 +199,9 @@ fun DocumentEditor(
             keyboardController?.hide()
         }
     }
+    // with a keyboard attached there's none on screen, but the user is typing all the same
+    val hasKeyboard = LocalConfiguration.current.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
+    val keyboardIsOpen by rememberUpdatedState(WindowInsets.isImeVisible || hasKeyboard)
     val monoFont = remember { Font(R.font.roboto_mono_regular).toFontFamily() }
     val textStyle = TextStyle(
         fontFamily = monoFont,
@@ -249,8 +276,11 @@ fun DocumentEditor(
                             )
                         }
                         LaunchedEffect(state.focusRequest, showsField) {
-                            if (state.focusRequest > 0 && holdsSelection && showsField && !state.fretPadOpen) focusRequester.requestFocus()
+                            // taking the focus would open the keyboard, which Undo shouldn't
+                            val opensKeyboard = state.cursorFromHistory && !keyboardIsOpen
+                            if (state.focusRequest > 0 && holdsSelection && showsField && !state.fretPadOpen && !opensKeyboard) focusRequester.requestFocus()
                         }
+                        val undoneAt = state.focusRequest.takeIf { state.cursorFromHistory && holdsSelection }
                         // left to right whatever the phone's language, as the tab screen shows it
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { when (section.kind) {
                             EditorSection.Kind.Text -> ChordTextField(
@@ -261,6 +291,9 @@ fun DocumentEditor(
                                 charWidthPx = charWidthPx,
                                 showPlaceholder = content.sections.size == 1,
                                 focusRequester = focusRequester,
+                                viewportHeight = { scrollState.viewportSize },
+                                undoneAt = undoneAt,
+                                onAim = { offset -> value = value.copy(selection = TextRange(offset)) },
                                 onValueChange = onValueChange,
                                 onChangeChord = { line, chordIndex, name -> chordPicker = ChordPickerRequest.Rename(line, chordIndex, name) },
                                 onMoveChord = actions::moveChord,
@@ -273,6 +306,8 @@ fun DocumentEditor(
                                     value = value,
                                     textStyle = textStyle,
                                     focusRequester = focusRequester,
+                                    viewportHeight = { scrollState.viewportSize },
+                                    undoneAt = undoneAt,
                                     onValueChange = onValueChange,
                                 )
                             } else {
@@ -284,6 +319,8 @@ fun DocumentEditor(
                                     onCellTapped = { line, column -> actions.staffCellTapped(index, line, column) },
                                     onEditAsText = { actions.editStaffAsText(index) },
                                     onDelete = { actions.deleteStaff(index) },
+                                    changeTuningLabel = changeTuningLabel,
+                                    onChangeTuning = { onChangeStaffTuning(index) },
                                 )
                             }
                         } }
@@ -367,6 +404,12 @@ private fun ChordTextField(
     charWidthPx: Float,
     showPlaceholder: Boolean,
     focusRequester: FocusRequester,
+    /** As in [showsCursor] */
+    viewportHeight: () -> Int,
+    /** As in [showsCursor] */
+    undoneAt: Int?,
+    /** Puts the cursor of the field, which doesn't have the focus yet, at this offset of its text without telling the ViewModel */
+    onAim: (offset: Int) -> Unit,
     onValueChange: (TextFieldValue) -> Unit,
     onChangeChord: (line: Int, chordIndex: Int, name: String) -> Unit,
     onMoveChord: (line: Int, chordIndex: Int, delta: Int) -> Unit,
@@ -388,10 +431,26 @@ private fun ChordTextField(
     val marks = chordMarks(content, section)
     val currentText by rememberUpdatedState(value.text)
     val keyboardController = LocalSoftwareKeyboardController.current
+    var isFocused by remember { mutableStateOf(false) }
+    val currentOnAim by rememberUpdatedState(onAim)
+    val currentValue by rememberUpdatedState(value)
+    // whether onAim moved the cursor, which nothing was told yet
+    var isAimed by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .onFocusChanged { isFocused = it.hasFocus }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    // a tap gives the field the focus before it moves the cursor, and the field scrolls to where its cursor is then
+                    if (!isFocused) layout?.let {
+                        isAimed = true
+                        currentOnAim(it.getOffsetForPosition(down.position))
+                    }
+                }
+            }
             .drawBehind {
                 val textLayout = layout ?: return@drawBehind
                 val (offset, extraColumns) = dropTarget ?: return@drawBehind
@@ -424,7 +483,14 @@ private fun ChordTextField(
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focusRequester)
-                .onFocusChanged { if (it.isFocused) onFocused() }
+                .onFocusChanged {
+                    if (!it.isFocused) return@onFocusChanged
+                    onFocused()
+                    // the tap finds the cursor where it goes already, so the field doesn't report it as moved
+                    if (isAimed) onValueChange(currentValue)
+                    isAimed = false
+                }
+                .showsCursor({ layout }, value.selection.end, viewportHeight, undoneAt)
         )
 
         Layout(
@@ -441,6 +507,7 @@ private fun ChordTextField(
                     ChordMenuButton(
                         name = mark.name,
                         onTap = {
+                            isAimed = false
                             onValueChange(value.copy(selection = TextRange(mark.anchor.coerceAtMost(value.text.length)), composition = null))
                             focusRequester.requestFocus()
                             keyboardController?.show()
@@ -483,6 +550,33 @@ private fun ChordTextField(
             }
         }
     }
+}
+
+/**
+ * Scrolls a text field so its cursor (at [offset] of its text, laid out as [layout]) is in sight: when the keyboard
+ * leaves less room than before, and when undo or redo moves it, which [undoneAt] changes for.
+ */
+@Composable
+private fun Modifier.showsCursor(layout: () -> TextLayoutResult?, offset: Int, viewportHeight: () -> Int, undoneAt: Int?): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    var isFocused by remember { mutableStateOf(false) }
+    val currentOffset by rememberUpdatedState(offset)
+    suspend fun show() {
+        val textLayout = snapshotFlow(layout).filterNotNull().first()
+        val cursor = textLayout.getCursorRect(currentOffset.coerceIn(0, textLayout.layoutInput.text.length))
+        // with some of the line below it
+        requester.bringIntoView(cursor.copy(bottom = cursor.bottom + cursor.height / 2))
+    }
+    // the field itself only follows its cursor when that moves, not when the keyboard then opens over it
+    LaunchedEffect(requester) {
+        snapshotFlow(viewportHeight).collectLatest {
+            // it changes with every frame the keyboard slides, so scroll once, when it's there
+            delay(KEYBOARD_SETTLED)
+            if (isFocused) show()
+        }
+    }
+    LaunchedEffect(undoneAt) { if (undoneAt != null) show() }
+    return bringIntoViewRequester(requester).onFocusChanged { isFocused = it.isFocused }
 }
 
 /** The visual line a chord above character [offset] (or [extraColumns] past it) is drawn above, and how far from the left */
@@ -543,8 +637,13 @@ private fun StaffField(
     value: TextFieldValue,
     textStyle: TextStyle,
     focusRequester: FocusRequester,
+    /** As in [showsCursor] */
+    viewportHeight: () -> Int,
+    /** As in [showsCursor] */
+    undoneAt: Int?,
     onValueChange: (TextFieldValue) -> Unit,
 ) {
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -558,9 +657,11 @@ private fun StaffField(
             onValueChange = onValueChange,
             textStyle = textStyle,
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            onTextLayout = { layout = it },
             modifier = Modifier
                 .widthIn(min = 200.dp)
                 .focusRequester(focusRequester)
+                .showsCursor({ layout }, value.selection.end, viewportHeight, undoneAt)
         )
     }
 }
@@ -570,6 +671,7 @@ private fun StaffField(
  * menu to change, move or delete it. [onDrag] is called with how far it has been dragged so far (null once it isn't
  * being dragged), and [onDrop] when it's let go.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChordMenuButton(
     name: String,
@@ -636,7 +738,16 @@ private fun ChordMenuButton(
             }
     ) {
         ChordName(text = name, fontSizeSp = EDITOR_FONT_SIZE_SP, highlighted = dragged != null)
-        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+        val keyboardIsOpen = WindowInsets.isImeVisible
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            // a menu that takes the focus closes the keyboard
+            properties = remember(menuExpanded) { PopupProperties(focusable = !keyboardIsOpen) },
+            // the usual color is hard to tell from the editor's background
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            shadowElevation = 8.dp,
+        ) {
             DropdownMenuItem(
                 text = { Text(stringResource(id = R.string.action_change_chord)) },
                 leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
@@ -762,6 +873,7 @@ private fun DocumentEditorPreview() {
                 override fun closeFretPad() {}
                 override fun editStaffAsText(sectionIndex: Int) {}
                 override fun deleteStaff(sectionIndex: Int) {}
+                override fun changeStaffTuning(sectionIndex: Int, kind: NewTabKind, tuning: TabTuning?, wholeTab: Boolean) {}
                 override fun undo() {}
                 override fun redo() {}
             },

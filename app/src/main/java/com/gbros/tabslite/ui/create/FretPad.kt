@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -80,6 +81,9 @@ fun TabStaffGrid(
     onCellTapped: (line: Int, column: Int) -> Unit,
     onEditAsText: () -> Unit,
     onDelete: () -> Unit,
+    /** What the menu calls [onChangeTuning], or null to leave it out */
+    changeTuningLabel: String? = null,
+    onChangeTuning: () -> Unit = {},
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val scroll = rememberScrollState()
@@ -156,6 +160,12 @@ fun TabStaffGrid(
                     text = { Text(stringResource(id = R.string.action_edit_as_text)) },
                     onClick = { menuExpanded = false; onEditAsText() }
                 )
+                if (changeTuningLabel != null) {
+                    DropdownMenuItem(
+                        text = { Text(changeTuningLabel) },
+                        onClick = { menuExpanded = false; onChangeTuning() }
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text(stringResource(id = R.string.action_delete_tablature)) },
                     onClick = { menuExpanded = false; onDelete() }
@@ -202,10 +212,10 @@ fun FretPad(onKey: (FretPadKey) -> Unit, onDone: () -> Unit, undoRedo: @Composab
             PadKey(label = "|", description = stringResource(id = R.string.action_add_bar_line), onClick = { onKey(FretPadKey.Bar) })
         }
         KeyRow {
-            PadKey(icon = Icons.AutoMirrored.Filled.ArrowBack, description = stringResource(id = R.string.action_previous_column), onClick = { onKey(FretPadKey.Left) })
-            PadKey(icon = Icons.Default.KeyboardArrowUp, description = stringResource(id = R.string.action_string_above), onClick = { onKey(FretPadKey.Up) })
-            PadKey(icon = Icons.Default.KeyboardArrowDown, description = stringResource(id = R.string.action_string_below), onClick = { onKey(FretPadKey.Down) })
-            PadKey(icon = Icons.AutoMirrored.Filled.ArrowForward, description = stringResource(id = R.string.action_next_column), onClick = { onKey(FretPadKey.Right) })
+            PadKey(icon = Icons.AutoMirrored.Filled.ArrowBack, description = stringResource(id = R.string.action_previous_column), onClick = { onKey(FretPadKey.Left) }, isArrow = true)
+            PadKey(icon = Icons.Default.KeyboardArrowUp, description = stringResource(id = R.string.action_string_above), onClick = { onKey(FretPadKey.Up) }, isArrow = true)
+            PadKey(icon = Icons.Default.KeyboardArrowDown, description = stringResource(id = R.string.action_string_below), onClick = { onKey(FretPadKey.Down) }, isArrow = true)
+            PadKey(icon = Icons.AutoMirrored.Filled.ArrowForward, description = stringResource(id = R.string.action_next_column), onClick = { onKey(FretPadKey.Right) }, isArrow = true)
             PadKey(icon = Icons.Default.Add, description = stringResource(id = R.string.action_insert_column), onClick = { onKey(FretPadKey.InsertColumn) })
             PadKey(icon = Icons.Default.Remove, description = stringResource(id = R.string.action_delete_column), onClick = { onKey(FretPadKey.DeleteColumn) })
             PadKey(icon = Icons.AutoMirrored.Filled.Backspace, description = stringResource(id = R.string.action_clear_note), onClick = { onKey(FretPadKey.Clear) })
@@ -219,11 +229,16 @@ private fun KeyRow(content: @Composable RowScope.() -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth(), content = content)
 }
 
-/** A key of the fret pad, showing [icon] if given or else [label]; [description] is what screen readers say */
+/** A key of the fret pad, showing [icon] if given or else [label]; [description] is what screen readers say, and an [isArrow] key stands out */
 @Composable
-private fun RowScope.PadKey(onClick: () -> Unit, label: String? = null, icon: ImageVector? = null, description: String? = null) {
+private fun RowScope.PadKey(onClick: () -> Unit, label: String? = null, icon: ImageVector? = null, description: String? = null, isArrow: Boolean = false) {
     FilledTonalButton(
         onClick = onClick,
+        colors = if (isArrow) {
+            ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
+        } else {
+            ButtonDefaults.filledTonalButtonColors()
+        },
         contentPadding = PaddingValues(0.dp),
         shape = RoundedCornerShape(8.dp),
         modifier = Modifier

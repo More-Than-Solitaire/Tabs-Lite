@@ -85,6 +85,8 @@ export function DocumentEditor({
   onUndo,
   onRedo,
   footerEnd,
+  changeTuningLabel,
+  onChangeStaffTuning,
 }: {
   state: DocumentEditorState;
   onChange: Update;
@@ -97,6 +99,10 @@ export function DocumentEditor({
   /** Make the edit undone last again */
   onRedo: () => void;
   footerEnd?: ComponentChildren;
+  /** What a staff's button calls `onChangeStaffTuning`, or null to leave it out */
+  changeTuningLabel: string | null;
+  /** Ask which instrument and tuning the staff at `sectionIndex` is for */
+  onChangeStaffTuning: (sectionIndex: number) => void;
 }) {
   const { content } = state;
   const [chordRequest, setChordRequest] = useState<ChordRequest | null>(null);
@@ -105,11 +111,24 @@ export function DocumentEditor({
   const used = contentChords(content);
   const cursorSection = state.selection ? sectionIndexOf(content, state.selection.start) : null;
 
+  /** Undo or Redo was just tapped with a phone's keyboard closed, which moving the focus would open */
+  const undoneWithoutKeyboard = useRef(false);
+  const tapped = (action: () => void) => () => {
+    undoneWithoutKeyboard.current = isTouchScreen() && !isKeyboardOpen();
+    action();
+  };
+
   // The cursor takes the focus when the editor moves it (a new section, a staff typed as text).
   useLayoutEffect(() => {
     if (state.focusRequest === 0 || !state.selection || cursorSection === null) return;
     const field = fields.current.get(cursorSection);
     if (!field) return;
+    const opensKeyboard = undoneWithoutKeyboard.current && field !== document.activeElement;
+    undoneWithoutKeyboard.current = false;
+    if (opensKeyboard) {
+      field.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     field.focus();
     if (field instanceof HTMLTextAreaElement) {
       const section = content.sections[cursorSection];
@@ -153,7 +172,7 @@ export function DocumentEditor({
   };
 
   const click = isTouchScreen() ? 'Tap' : 'Click';
-  const undoRedo = <UndoRedoButtons canUndo={canUndo(state)} canRedo={canRedo(state)} onUndo={onUndo} onRedo={onRedo} />;
+  const undoRedo = <UndoRedoButtons canUndo={canUndo(state)} canRedo={canRedo(state)} onUndo={tapped(onUndo)} onRedo={tapped(onRedo)} />;
   return (
     <div ref={root} class="document-editor">
       <p class="hint">
@@ -197,6 +216,8 @@ export function DocumentEditor({
               onKey={(key) => onChange((s) => fretPadKey(s, key, Date.now()))}
               onClose={() => onChange(closeFretPad)}
               onEditAsText={() => onChange((s) => editStaffAsText(s, index))}
+              changeTuningLabel={changeTuningLabel}
+              onChangeTuning={() => onChangeStaffTuning(index)}
               onDelete={() => onChange((s) => deleteStaff(s, index))}
             />
           );
@@ -640,6 +661,8 @@ function StaffGrid({
   onKey,
   onClose,
   onEditAsText,
+  changeTuningLabel,
+  onChangeTuning,
   onDelete,
 }: {
   lines: string[];
@@ -649,6 +672,9 @@ function StaffGrid({
   onKey: (key: FretPadKey) => void;
   onClose: () => void;
   onEditAsText: () => void;
+  /** What the button to change the instrument or tuning says, or null for none */
+  changeTuningLabel: string | null;
+  onChangeTuning: () => void;
   onDelete: () => void;
 }) {
   const grid = useRef<HTMLDivElement>(null);
@@ -706,6 +732,11 @@ function StaffGrid({
         <button type="button" class="icon-button" onClick={onEditAsText} title="Edit as text">
           Edit as text
         </button>
+        {changeTuningLabel && (
+          <button type="button" class="icon-button" onClick={onChangeTuning} title={changeTuningLabel} aria-label={changeTuningLabel}>
+            Tuning
+          </button>
+        )}
         <button type="button" class="icon-button danger" onClick={onDelete} title="Delete tablature" aria-label="Delete tablature">
           ✕
         </button>
@@ -713,6 +744,9 @@ function StaffGrid({
     </div>
   );
 }
+
+/** Whether a phone's keyboard is up, which leaves less of the page in sight but doesn't resize it */
+const isKeyboardOpen = () => !!window.visualViewport && window.innerHeight - window.visualViewport.height * window.visualViewport.scale > 120;
 
 /** Keeps the focus where it is (the text, or the staff), so a bar button doesn't move the cursor */
 const keepFocus = (e: MouseEvent) => e.preventDefault();
@@ -791,8 +825,8 @@ function ChordBar({
  * cursor: frets, techniques, moving the cursor, and adding or removing columns. The keyboard works too.
  */
 function FretPad({ onKey, onDone, undoRedo }: { onKey: (key: FretPadKey) => void; onDone: () => void; undoRedo: ComponentChildren }) {
-  const key = (label: string, value: FretPadKey, description?: string) => (
-    <button key={label} type="button" aria-label={description} title={description} onMouseDown={keepFocus} onClick={() => onKey(value)}>
+  const key = (label: string, value: FretPadKey, description?: string, isArrow = false) => (
+    <button key={label} type="button" class={isArrow ? 'arrow' : undefined} aria-label={description} title={description} onMouseDown={keepFocus} onClick={() => onKey(value)}>
       {label}
     </button>
   );
@@ -813,10 +847,10 @@ function FretPad({ onKey, onDone, undoRedo }: { onKey: (key: FretPadKey) => void
         {key('|', { kind: 'bar' }, 'Bar line')}
       </div>
       <div class="fret-pad-row">
-        {key('←', { kind: 'left' }, 'Previous column')}
-        {key('↑', { kind: 'up' }, 'String above')}
-        {key('↓', { kind: 'down' }, 'String below')}
-        {key('→', { kind: 'right' }, 'Next column')}
+        {key('←', { kind: 'left' }, 'Previous column', true)}
+        {key('↑', { kind: 'up' }, 'String above', true)}
+        {key('↓', { kind: 'down' }, 'String below', true)}
+        {key('→', { kind: 'right' }, 'Next column', true)}
         {key('+', { kind: 'insertColumn' }, 'Insert column')}
         {key('−', { kind: 'deleteColumn' }, 'Delete column')}
         {key('⌫', { kind: 'clear' }, 'Clear note')}

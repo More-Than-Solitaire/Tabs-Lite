@@ -155,6 +155,8 @@ extension NewTabKind {
 
 extension TabDifficulty {
     var label: String { self == .notSet ? L.s("action_set_difficulty") : L.s("difficulty_" + rawValue) }
+    /// What this difficulty means, for choosing one
+    var details: String { L.s("description_difficulty_" + rawValue) }
 }
 
 extension TabTuning {

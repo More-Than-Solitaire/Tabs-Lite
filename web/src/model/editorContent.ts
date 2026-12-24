@@ -7,6 +7,7 @@
  * `contentToMarkup`. Every operation returns new content; one that can't apply returns it unchanged.
  */
 import { chordLine, commonAffix, emptyDocument, isBlankLine, rawLine, sanitizeChordName, shiftChords, type EditorBlock, type EditorLine, type PlacedChord, type TabDocument } from './tabDocument';
+import { hasNotes, renameStrings } from './tabStaff';
 import { isTablatureLine, parseLine, parseMarkup, serializeLine, serializeMarkup } from './tabMarkup';
 
 /**
@@ -506,6 +507,26 @@ export function replaceLines(content: EditorContent, start: number, texts: strin
     if (start + i < lines.length) lines[start + i] = { ...lines[start + i], line: rawLine(text) };
   });
   return editorContent(lines);
+}
+
+/** The text of each line of `section` */
+const linesOf = (content: EditorContent, section: EditorSection): string[] => content.lines.slice(section.start, section.end).map(({ line }) => line.text);
+
+/** The staves at `sectionIndex`, or all of them if it's null, changed from the strings `from` to `to` as `renameStrings` does */
+export function renameStavesStrings(content: EditorContent, from: string[], to: string[], sectionIndex: number | null): EditorContent {
+  return editorContent(
+    content.sections.flatMap((section, index) => {
+      const old = content.lines.slice(section.start, section.end);
+      if (section.kind !== 'staff' || (sectionIndex !== null && sectionIndex !== index)) return old;
+      const texts = renameStrings(linesOf(content, section), from, to);
+      return texts.map((text, i) => ({ ...(texts.length === old.length ? old[i] : old[0]), line: text.trim() ? rawLine(text) : chordLine(text) }));
+    }),
+  );
+}
+
+/** Whether a staff other than the one at `sectionIndex` has notes written in it */
+export function hasNotesOutside(content: EditorContent, sectionIndex: number): boolean {
+  return content.sections.some((section, index) => index !== sectionIndex && section.kind === 'staff' && hasNotes(linesOf(content, section)));
 }
 
 /** Remove the lines from `start` up to `end` */

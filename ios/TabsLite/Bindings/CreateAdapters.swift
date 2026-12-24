@@ -67,6 +67,9 @@ final class CreateTabAdapter: CreateTabViewModeling {
     func closeFretPad() { kotlin.closeFretPad() }
     func editStaffAsText(sectionIndex: Int) { kotlin.editStaffAsText(sectionIndex: Int32(sectionIndex)) }
     func deleteStaff(sectionIndex: Int) { kotlin.deleteStaff(sectionIndex: Int32(sectionIndex)) }
+    func changeStaffTuning(sectionIndex: Int, kind: SharedStubs.NewTabKind, tuning: SharedStubs.TabTuning?, wholeTab: Bool) {
+        kotlin.changeStaffTuning(sectionIndex: Int32(sectionIndex), kind: kind.sameCase(in: Shared.NewTabKind.self), tuning: tuning.map { $0.sameCase(in: Shared.TabTuning.self) }, wholeTab: wholeTab)
+    }
     func undo() { kotlin.undo() }
     func redo() { kotlin.redo() }
 }
@@ -134,6 +137,7 @@ extension SharedStubs.DocumentEditorState {
         selection = state.selection.map { SharedStubs.DocSelection(start: SharedStubs.DocPosition($0.start), end: SharedStubs.DocPosition($0.end)) }
         composition = state.composition.map(SharedStubs.TextSelection.init)
         focusRequest = Int(state.focusRequest)
+        cursorFromHistory = state.cursorFromHistory
         fretPadOpen = state.fretPadOpen
         staffAsText = state.staffAsText
         revision = Int(state.revision)

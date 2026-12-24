@@ -15,6 +15,7 @@ import {
   insertStaff,
   positionIn,
   removeLines,
+  renameStavesStrings,
   replaceLines,
   sectionIndexOf,
   spreadChordRow,
@@ -25,7 +26,7 @@ import {
   type EditorContent,
   type EditorSection,
 } from './editorContent';
-import { edited, EMPTY_HISTORY, joined, redoStep, typed, undoStep, type EditorHistory, type EditorSnapshot } from './editorHistory';
+import { edited, EMPTY_HISTORY, joined, redoStep, typed, undoStep, type EditorHistory, type EditorSnapshot, type TabInstrument } from './editorHistory';
 import { sanitizeChordName } from './tabDocument';
 import { DRUM_LINES, NO_TUNING, tuningStrings } from './newTab';
 import {
@@ -123,16 +124,22 @@ export const canUndo = (state: DocumentEditorState): boolean => state.history.un
 /** Whether there's an undone edit to redo */
 export const canRedo = (state: DocumentEditorState): boolean => state.history.redoSteps.length > 0;
 
-/** The editor as it was before the last edit, or as it is if there's none */
-export const undo = (state: DocumentEditorState): DocumentEditorState => goTo(state, undoStep(state.history, snapshotOf(state)));
+/** The editor as it was before the last edit, or as it is if there's none. `instrument` is what the tab is for now. */
+export const undo = (state: DocumentEditorState, instrument?: TabInstrument): DocumentEditorState =>
+  goTo(state, undoStep(state.history, { ...snapshotOf(state), instrument }));
 
-/** The editor with the edit undone last made again, or as it is if there's none */
-export const redo = (state: DocumentEditorState): DocumentEditorState => goTo(state, redoStep(state.history, snapshotOf(state)));
+/** The editor with the edit undone last made again, or as it is if there's none. `instrument` is what the tab is for now. */
+export const redo = (state: DocumentEditorState, instrument?: TabInstrument): DocumentEditorState =>
+  goTo(state, redoStep(state.history, { ...snapshotOf(state), instrument }));
+
+/** What the whole tab is for again after the next undo, or redo; undefined if that leaves it alone */
+export const instrumentAfter = (state: DocumentEditorState, step: 'undo' | 'redo'): TabInstrument | undefined =>
+  (step === 'undo' ? state.history.undoSteps : state.history.redoSteps).at(-1)?.instrument;
 
 /** The editor as it was at a `step` of the history, if there is one */
 function goTo(state: DocumentEditorState, step: [EditorSnapshot, EditorHistory] | null): DocumentEditorState {
   if (!step) return state;
-  const [snapshot, history] = step;
+  const [{ instrument: _, ...snapshot }, history] = step;
   const index = snapshot.selection && sectionIndexOf(snapshot.content, snapshot.selection.start);
   const isInStaff = index !== null && snapshot.content.sections[index].kind === 'staff';
   return {
@@ -312,6 +319,17 @@ export function deleteStaff(state: DocumentEditorState, sectionIndex: number): D
   const section = staffSection(state, sectionIndex);
   if (!section) return state;
   return afterEdit(state, { ...state, content: removeLines(state.content, section.start, section.end), selection: null, fretPadOpen: false, staffAsText: false, lastDigit: null });
+}
+
+/**
+ * The staff at `sectionIndex` (every one if it's null) changed from the strings `from` to `to`. Give what the tab `was`
+ * for if that changes too, so undoing this puts it back.
+ */
+export function changeStaffStrings(state: DocumentEditorState, sectionIndex: number | null, from: string[], to: string[], was?: TabInstrument): DocumentEditorState {
+  const content = renameStavesStrings(state.content, from, to, sectionIndex);
+  return afterEdit(state, { ...state, content, selection: null, fretPadOpen: false, staffAsText: false, lastDigit: null }, (history) =>
+    edited(history, { ...snapshotOf(state), instrument: was }),
+  );
 }
 
 /**

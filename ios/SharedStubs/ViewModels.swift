@@ -256,6 +256,9 @@ public protocol DocumentEditorActions: AnyObject {
     /// Type in the staff at `sectionIndex` as plain text instead of with the fret pad
     func editStaffAsText(sectionIndex: Int)
     func deleteStaff(sectionIndex: Int)
+    /// Rename the strings of the staff at `sectionIndex` for an instrument and `tuning` (nil for drums). With `wholeTab`,
+    /// every staff's, and the tab's type and tuning change too
+    func changeStaffTuning(sectionIndex: Int, kind: NewTabKind, tuning: TabTuning?, wholeTab: Bool)
     /// Put the content and cursor back to before the last edit
     func undo()
     /// Make the edit undone last again

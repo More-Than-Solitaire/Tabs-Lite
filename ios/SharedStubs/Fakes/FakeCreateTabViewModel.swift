@@ -77,6 +77,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         if !tunings.isEmpty && form.tuning == nil { problems.append(.noTuning) }
         if let tuning = form.tuning, !tunings.contains(tuning) { problems.append(.tuningDoesNotFitType) }
         if !CreateTabUiState.capoRange.contains(form.capo) { problems.append(.capoOutOfRange) }
+        if form.mode == .newVersion && form.versionDescription.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { problems.append(.noDescription) }
         if form.versionDescription.count > 5000 { problems.append(.descriptionTooLong) }
         if form.summary.count > 500 { problems.append(.summaryTooLong) }
         if (form.mode == .suggestFix || form.mode == .editOwn) && form.content == original { problems.append(.nothingChanged) }
@@ -255,7 +256,12 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
 
     private var editorFocusRequest: Int {
         get { form.editor.focusRequest }
-        set { updateEditor { $0.focusRequest = newValue } }
+        set {
+            updateEditor {
+                $0.focusRequest = newValue
+                $0.cursorFromHistory = false
+            }
+        }
     }
 
     private var fretPadOpen: Bool {
@@ -409,6 +415,29 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         onEdited(before: before)
     }
 
+    /// Undoing it leaves the tab's instrument and tuning as they are, unlike Kotlin's
+    public func changeStaffTuning(sectionIndex: Int, kind: NewTabKind, tuning: TabTuning?, wholeTab: Bool) {
+        // a chords tab with a staff in it is for guitar already
+        let newKind = kind == .guitarTabs && form.kind == .chords ? form.kind : kind
+        if wholeTab && newKind != form.kind && !form.canChangeType { return }
+        let type = newKind == form.kind ? form.type : newKind.type
+        let tunings = TabTuning.forType(type)
+        if !tunings.isEmpty && !tunings.contains(where: { $0 == tuning }) { return }
+        let before = snapshot
+        if wholeTab {
+            form.kind = newKind
+            form.type = type
+            form.tuning = tunings.isEmpty ? nil : tuning
+        }
+        let strings = tunings.isEmpty ? ["B", "S", "HH", "C"] : tuning?.strings ?? []
+        fretPadOpen = false
+        staffAsText = false
+        editorSelection = nil
+        editorComposition = nil
+        editor = editor.renameStrings(to: strings, sectionIndex: wholeTab ? nil : sectionIndex)
+        onEdited(before: before)
+    }
+
     // MARK: Undo and redo
 
     @ObservationIgnored private var history = EditorHistory()
@@ -455,6 +484,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
             $0.staffAsText = step.staffAsText && isInStaff && !$0.fretPadOpen
             // closing the fret pad leaves the keyboard closed, which would open under a finger still tapping Undo
             if section != sectionBefore && !$0.fretPadOpen { $0.focusRequest += 1 }
+            $0.cursorFromHistory = true
             $0.fretPadOpen = $0.fretPadOpen && isInStaff
         }
         form.content = step.markup

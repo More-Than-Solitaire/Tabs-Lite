@@ -33,6 +33,7 @@ struct CreateTabContentScreen: View {
     /// The problem the review sheet's Fix was tapped for, fixed once the review sheet has closed
     @State private var fixAfterReview: SubmitProblem?
     @State private var detailsExpanded = true
+    @State private var showingDifficulties = false
     // what the details' text fields show is kept here, so typing shows at once; taken from the state again when
     // the ViewModel fills them in (a new `detailsRevision`)
     @State private var versionDescription = ""
@@ -232,7 +233,7 @@ struct CreateTabContentScreen: View {
             if state.canChangeSong { pickingSong = true }
         case .noDifficulty, .noTuning, .tuningDoesNotFitType, .capoOutOfRange:
             withAnimation { detailsExpanded = true }
-        case .descriptionTooLong:
+        case .noDescription, .descriptionTooLong:
             withAnimation { detailsExpanded = true }
             detailsFocus = .versionDescription
         case .summaryTooLong:
@@ -289,8 +290,14 @@ struct CreateTabContentScreen: View {
                         }
                     }
                 }
-                Picker(L.s("label_create_tab_difficulty"), selection: Binding(get: { state.difficulty }, set: { viewModel.difficultyUpdated(difficulty: $0) })) {
-                    ForEach(TabDifficulty.allCases, id: \.self) { Text($0.label).tag($0) }
+                HStack {
+                    Picker(L.s("label_create_tab_difficulty"), selection: Binding(get: { state.difficulty }, set: { viewModel.difficultyUpdated(difficulty: $0) })) {
+                        ForEach(TabDifficulty.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    Button { showingDifficulties = true } label: { Image(systemName: "info.circle") }
+                        // or the whole row would be the button
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(L.s("action_difficulty_info"))
                 }
                 // drums have no tuning
                 if !state.tunings.isEmpty {
@@ -314,6 +321,11 @@ struct CreateTabContentScreen: View {
             }
         }
         .frame(maxHeight: Self.detailsHeight)
+        .alert(L.s("label_create_tab_difficulty"), isPresented: $showingDifficulties) {
+            Button(L.s("generic_action_close"), role: .cancel) {}
+        } message: {
+            Text(TabDifficulty.allCases.filter { $0 != .notSet }.map { "\($0.label): \($0.details)" }.joined(separator: "\n\n"))
+        }
     }
 
     /// Enough for every field of a tab's details with a one-line description. iOS 26's rows are taller.
@@ -606,7 +618,7 @@ private extension SubmitProblem {
     /// Whether the review sheet offers to show where to fix it (`SubmitProblem.detail()` isn't null)
     var canBeFixed: Bool {
         switch self {
-        case .noSong, .noDifficulty, .noTuning, .tuningDoesNotFitType, .capoOutOfRange, .descriptionTooLong, .summaryTooLong: true
+        case .noSong, .noDifficulty, .noTuning, .tuningDoesNotFitType, .capoOutOfRange, .noDescription, .descriptionTooLong, .summaryTooLong: true
         case .songNotLoaded, .noContent, .nothingChanged, .tabNotLoaded: false
         }
     }

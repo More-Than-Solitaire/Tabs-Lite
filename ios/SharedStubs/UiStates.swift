@@ -589,6 +589,8 @@ public struct DocumentEditorState: Hashable, Sendable {
     public var selection: DocSelection? = nil
     public var composition: TextSelection? = nil
     public var focusRequest = 0
+    /// Whether undo or redo moved the cursor last, which should only take the focus if the keyboard is open already
+    public var cursorFromHistory = false
     public var fretPadOpen = false
     public var staffAsText = false
     public var revision = 0

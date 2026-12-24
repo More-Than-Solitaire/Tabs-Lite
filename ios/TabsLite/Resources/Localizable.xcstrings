@@ -457,6 +457,54 @@
         }
       }
     },
+    "action_change_instrument_or_tuning": {
+      "comment": "Menu item on a block of tablature in the tab editor, and the title of the sheet it opens: choose the instrument and tuning the tablature is for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change instrument or tuning"
+          }
+        }
+      }
+    },
+    "action_change_only_this_tablature": {
+      "comment": "Button that changes the instrument or tuning of just the block of tablature whose menu was opened",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only this tablature"
+          }
+        }
+      }
+    },
+    "action_change_tuning": {
+      "comment": "Menu item on a block of tablature in the tab editor, and the title of the sheet it opens, when the instrument can’t be changed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change tuning"
+          }
+        }
+      }
+    },
+    "action_change_whole_tab": {
+      "comment": "Button that changes the instrument and tuning of the tab and all the tablature in it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change the whole tab"
+          }
+        }
+      }
+    },
     "action_chord_options": {
       "comment": "Accessibility label for holding a chord in the visual tab editor: opens a menu to change, move or delete the chord",
       "extractionState": "manual",
@@ -549,6 +597,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete tablature"
+          }
+        }
+      }
+    },
+    "action_difficulty_info": {
+      "comment": "Accessibility label of the small (i) button beside the Difficulty title when creating a tab, which shows or hides what each difficulty level means",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What the levels mean"
           }
         }
       }
@@ -3048,6 +3108,42 @@
         }
       }
     },
+    "description_difficulty_advanced": {
+      "comment": "What the Advanced difficulty level means, shown under it when creating a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Many different chords, with extended or slash chords all over the neck. Long or fast solos, and full fingerstyle arrangements."
+          }
+        }
+      }
+    },
+    "description_difficulty_intermediate": {
+      "comment": "What the Intermediate difficulty level means, shown under it when creating a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More chords or faster changes, with some barre or seventh chords. Tablature with hammer-ons, slides or bends, or several notes at once."
+          }
+        }
+      }
+    },
+    "description_difficulty_novice": {
+      "comment": "What the Novice difficulty level means, shown under it when creating a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A few common open chords, such as G, C, D and Em, or a short riff or melody played one note at a time."
+          }
+        }
+      }
+    },
     "description_edit_own_tab": {
       "comment": "Explains the Edit your tab option in the Edit this tab dialog, shown for the user's own private tab or their own tab waiting for review",
       "extractionState": "manual",
@@ -3910,6 +4006,18 @@
         }
       }
     },
+    "hint_change_staff_tuning": {
+      "comment": "The help text of the sheet that changes the instrument or tuning of a block of tablature",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renames the strings and keeps the frets as written. Strings the new instrument doesn't have are removed."
+          }
+        }
+      }
+    },
     "hint_create_tab_capo": {
       "comment": "The help text under the Capo title when creating a new tab, explaining what to pick",
       "extractionState": "manual",
@@ -3965,7 +4073,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Optional. Background on the song and notes on this version. Keep these out of the tab content."
+            "value": "What makes this version different than other versions of this song?"
           }
         }
       }
@@ -6067,6 +6175,18 @@
         }
       }
     },
+    "message_other_tablature_has_notes": {
+      "comment": "Warning in the sheet that changes the instrument or tuning of a block of tablature, when other blocks in the tab have notes too",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other tablature in this tab already has notes. Changing the whole tab renames its strings too, but doesn't move its notes."
+          }
+        }
+      }
+    },
     "message_own_fix_declined": {
       "comment": "Under the reason moderators declined the fix the user suggested to a tab. The tab is still shown with the user's changes, to them only.",
       "extractionState": "manual",
@@ -7903,6 +8023,18 @@
         }
       }
     },
+    "problem_no_description": {
+      "comment": "Listed when reviewing a new version of a tab before submitting it, when its description is empty",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Describe what makes this version different"
+          }
+        }
+      }
+    },
     "problem_no_difficulty": {
       "comment": "Shown on the review sheet before submitting a tab while no difficulty is chosen",
       "extractionState": "manual",
@@ -9521,7 +9653,7 @@
       }
     },
     "tab_guide_music_no": {
-      "comment": "In the picture on page 2 of the guide to writing tabs, after a cross: what doesn't belong in a tab",
+      "comment": "In the picture on page 2 of the guide to writing tabs, after a cross: what doesn’t belong in a tab",
       "extractionState": "manual",
       "localizations": {
         "en": {

@@ -51,7 +51,7 @@ fun SubmitProblem.detail(): TabDetail? = when (this) {
     SubmitProblem.NoDifficulty -> TabDetail.Difficulty
     SubmitProblem.NoTuning, SubmitProblem.TuningDoesNotFitType -> TabDetail.Tuning
     SubmitProblem.CapoOutOfRange -> TabDetail.Capo
-    SubmitProblem.DescriptionTooLong -> TabDetail.Description
+    SubmitProblem.NoDescription, SubmitProblem.DescriptionTooLong -> TabDetail.Description
     SubmitProblem.SummaryTooLong -> TabDetail.Summary
     SubmitProblem.NoSong -> TabDetail.Song
     SubmitProblem.SongNotLoaded, SubmitProblem.NoContent, SubmitProblem.NothingChanged, SubmitProblem.TabNotLoaded -> null
@@ -67,6 +67,7 @@ private fun SubmitProblem.message(): String = stringResource(
         SubmitProblem.NoTuning -> R.string.problem_no_tuning
         SubmitProblem.TuningDoesNotFitType -> R.string.problem_tuning_does_not_fit_type
         SubmitProblem.CapoOutOfRange -> R.string.problem_capo_out_of_range
+        SubmitProblem.NoDescription -> R.string.problem_no_description
         SubmitProblem.DescriptionTooLong -> R.string.problem_description_too_long
         SubmitProblem.SummaryTooLong -> R.string.problem_summary_too_long
         SubmitProblem.NothingChanged -> R.string.problem_nothing_changed
