@@ -2,7 +2,8 @@ import type { ComponentChildren } from 'preact';
 import { artistUrl } from '../../data/songs';
 import { useEntryState } from '../../router';
 import { ratingSummary } from '../../model/rating';
-import { versionKind, type SearchSong, type SearchVersion } from '../../model/songSearch';
+import type { SearchSong, SearchVersion } from '../../model/songSearch';
+import { typeOf } from '../../model/versions';
 import { capitalize } from '../text';
 import { tabUrl } from '../routes';
 import { Icon } from './Icon';
@@ -81,7 +82,7 @@ function SongResult({ song }: { song: SearchSong }) {
 }
 
 /** What a version is, e.g. "Chords" or "Tabs · Solo". */
-const kindAndPart = (v: SearchVersion): string => versionKind(v) + (v.part ? ` · ${capitalize(v.part)}` : '');
+const kindAndPart = (v: SearchVersion): string => typeOf(v) + (v.part ? ` · ${capitalize(v.part)}` : '');
 
 /** The row's second line, with dots between the parts there are; nothing without any. */
 function Details({ children }: { children: ComponentChildren[] }) {

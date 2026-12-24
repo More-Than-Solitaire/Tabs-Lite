@@ -163,3 +163,28 @@ final class ChordTextTouchTests: XCTestCase {
         XCTAssertEqual(view.selectedRange, NSRange(location: 14, length: 0))
     }
 }
+
+/// Shaking the phone, the three-finger swipe and ⌘Z, which the system sends to the undo manager of the text view
+@MainActor
+final class EditorUndoManagerTests: XCTestCase {
+    func testTheSystemsUndoIsTheEditors() {
+        var calls: [String] = []
+        let chordText = ChordTextUIView()
+        let staffText = ContentTextView()
+        let history = EditorUndoRedo(canUndo: true, canRedo: false, undo: { calls.append("undo") }, redo: { calls.append("redo") })
+        chordText.editorUndoManager.history = history
+        staffText.editorUndoManager.history = history
+
+        for view in [chordText, staffText] as [UITextView] {
+            // the text view's own undo steps are ignored
+            view.text = "first"
+            view.insertText(" line")
+            XCTAssertEqual(view.undoManager?.canUndo, true)
+            XCTAssertEqual(view.undoManager?.canRedo, false)
+            view.undoManager?.undo()
+            view.undoManager?.redo()
+            XCTAssertEqual(view.text, "first line")
+        }
+        XCTAssertEqual(calls, ["undo", "redo", "undo", "redo"])
+    }
+}

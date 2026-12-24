@@ -2,13 +2,22 @@ package com.gbros.tabslite.scenarios
 
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.text.TextRange
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestCreateTabScreen
@@ -75,6 +84,47 @@ class EditorClipboardTest {
         field.performSemanticsAction(SemanticsActions.PasteText)
         compose.waitForIdle()
         assertEquals("[tab]{ch:C}one {ch:F}two[/tab]\n[tab]{ch:G}three[/tab]", screen.state.shown().content)
+    }
+
+    @Test
+    fun undoingACutBringsItsChordsBack() = app.scenario {
+        val markup = "[tab]{ch:C}one {ch:F}two[/tab]\n[tab]{ch:G}three[/tab]"
+        val screen = editorOf(markup)
+        select(screen, "one two\n")
+        field.performSemanticsAction(SemanticsActions.CutText)
+        compose.waitForIdle()
+        assertEquals("[tab]{ch:G}three[/tab]", screen.state.shown().content)
+
+        compose.onNodeWithContentDescription("Undo").performClick()
+        compose.waitForIdle()
+        assertEquals(markup, screen.state.shown().content)
+        field.assertTextEquals("one two\nthree")
+        compose.onNodeWithContentDescription("Redo").performClick()
+        compose.waitForIdle()
+        assertEquals("[tab]{ch:G}three[/tab]", screen.state.shown().content)
+        compose.onNodeWithContentDescription("Redo").assertIsNotEnabled()
+    }
+
+    @Test
+    fun theKeyboardShortcutsUndoAndRedo() = app.scenario {
+        val screen = editorOf("[tab]{ch:C}one[/tab]")
+        moveTo(3)
+        field.performTextInput("!")
+        compose.waitForIdle()
+        screen.addChordAtCursor("G")
+        val both = screen.state.shown().content
+
+        field.performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) } }
+        compose.waitForIdle()
+        assertEquals("[tab]{ch:C}one![/tab]", screen.state.shown().content)
+        field.performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) } }
+        compose.waitForIdle()
+        assertEquals("[tab]{ch:C}one[/tab]", screen.state.shown().content)
+        field.assertTextEquals("one")
+        field.performKeyInput { withKeyDown(Key.CtrlLeft) { withKeyDown(Key.ShiftLeft) { pressKey(Key.Z) } } }
+        field.performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.Y) } }
+        compose.waitForIdle()
+        assertEquals(both, screen.state.shown().content)
     }
 
     @Test

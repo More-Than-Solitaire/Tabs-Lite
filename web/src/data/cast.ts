@@ -157,10 +157,9 @@ function init() {
         connected(sessionState === 'SESSION_STARTED');
         break;
       case 'SESSION_START_FAILED':
+        ended();
         // closing the device picker isn't a failure
-        if (errorCode === 'cancel') ended();
-        else {
-          ended();
+        if (errorCode !== 'cancel') {
           update({ status: { kind: 'error', message: "Couldn't connect to the TV" } });
           countMetric('cast.session', { outcome: 'error' });
         }

@@ -14,6 +14,26 @@ struct DocumentEditorView: View {
 
     private var selectedSection: Int? { state.editor.selection.flatMap { content.sectionIndexOf($0.start) } }
 
+    private var history: EditorUndoRedo {
+        EditorUndoRedo(
+            canUndo: state.editor.canUndo,
+            canRedo: state.editor.canRedo,
+            undo: {
+                finishComposing()
+                actions.undo()
+            },
+            redo: {
+                finishComposing()
+                actions.redo()
+            }
+        )
+    }
+
+    /// A text field keeps its own text while the keyboard is composing a word, so it wouldn't show what was undone
+    private func finishComposing() {
+        UIApplication.shared.sendAction(#selector(UITextInput.unmarkText), to: nil, from: nil, for: nil)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             GeometryReader { viewport in
@@ -41,10 +61,11 @@ struct DocumentEditorView: View {
 
             Divider()
             if state.editor.fretPadOpen {
-                FretPadView(onKey: { actions.fretPadKey(key: $0) }, onDone: { actions.closeFretPad() })
+                FretPadView(history: history, onKey: { actions.fretPadKey(key: $0) }, onDone: { actions.closeFretPad() })
                     .transition(.move(edge: .bottom))
             } else {
                 EditorChordBar(
+                    history: history,
                     usedChords: content.usedChords,
                     onInsertChord: { actions.addChordAtCursor(name: $0) },
                     onNewChord: { chordPicker = .addAtCursor },
@@ -94,6 +115,7 @@ struct DocumentEditorView: View {
                 marks: ChordMark.marks(content, section),
                 showPlaceholder: content.sections.count == 1,
                 focus: focus,
+                history: history,
                 onChange: onChange,
                 onCopy: { actions.textCopied() },
                 onChangeChord: { mark in chordPicker = .rename(line: mark.line, chordIndex: mark.chordIndex, current: mark.name) },
@@ -103,7 +125,7 @@ struct DocumentEditorView: View {
             )
         case .staff:
             if showsField {
-                StaffTextEditor(text: text, selection: selection, revision: revision, focus: focus, onChange: onChange)
+                StaffTextEditor(text: text, selection: selection, revision: revision, focus: focus, history: history, onChange: onChange)
             } else {
                 let lines = (section.start..<section.end).map { content.lines[$0].line.text }
                 TabStaffGrid(
@@ -140,6 +162,32 @@ struct FocusRequest: Equatable {
     var request: Int
     var wanted: Bool
     var resign: Bool
+}
+
+/// The editor's undo and redo, and whether there's anything for them to do
+struct EditorUndoRedo {
+    var canUndo = false
+    var canRedo = false
+    var undo: () -> Void = {}
+    var redo: () -> Void = {}
+}
+
+/// The undo manager of the editor's text views: the system's undo and redo (shaking the phone, the three-finger swipe,
+/// ⌘Z) go to the editor's own history, since a text view's only knows its text and not the chords above it
+final class EditorUndoManager: UndoManager {
+    var history = EditorUndoRedo()
+
+    override init() {
+        super.init()
+        disableUndoRegistration()
+    }
+
+    override var canUndo: Bool { history.canUndo }
+    override var canRedo: Bool { history.canRedo }
+    override func undo() { history.undo() }
+    override func redo() { history.redo() }
+    // would turn registration back on
+    override func removeAllActions() {}
 }
 
 /// Font metrics shared by the editor's text, staves and chords
@@ -203,6 +251,7 @@ struct ChordTextEditor: UIViewRepresentable {
     let marks: [ChordMark]
     let showPlaceholder: Bool
     let focus: FocusRequest
+    let history: EditorUndoRedo
     let onChange: (String, Range<Int>, Range<Int>?) -> Void
     /// The selected text is about to be copied or cut
     let onCopy: () -> Void
@@ -224,6 +273,7 @@ struct ChordTextEditor: UIViewRepresentable {
         coordinator.onChange = onChange
         coordinator.onFocus = onFocused
         view.onCopy = onCopy
+        view.editorUndoManager.history = history
         view.placeholder = showPlaceholder ? L.s("hint_visual_editor_line") : nil
         coordinator.sync(view, text: text, selection: selection, revision: revision) { view.setStyledText($0) }
         view.setMarks(marks) { [weak view] mark in
@@ -261,6 +311,8 @@ final class ChordTextUIView: UITextView, ContentTextInput {
             updatePlaceholder()
         }
     }
+    let editorUndoManager = EditorUndoManager()
+    override var undoManager: UndoManager? { editorUndoManager }
     private let placeholderLabel = UILabel()
     private var marks: [ChordMark] = []
     private var buttons: [UIButton] = []
@@ -447,7 +499,10 @@ final class ChordTextUIView: UITextView, ContentTextInput {
 protocol ContentTextInput: UITextView {}
 
 /// A plain text view the content is written in
-final class ContentTextView: UITextView, ContentTextInput {}
+final class ContentTextView: UITextView, ContentTextInput {
+    let editorUndoManager = EditorUndoManager()
+    override var undoManager: UndoManager? { editorUndoManager }
+}
 
 /// Reports a text view's text, selection and the text the keyboard is composing (its marked text), and keeps the
 /// view in step with the state without disturbing that composition
@@ -480,11 +535,7 @@ final class EditorTextCoordinator: NSObject, UITextViewDelegate {
         reported = nil
         isUpdating = true
         defer { isUpdating = false }
-        if view.text != text {
-            setText(text)
-            // the undo stack's ranges are in the old text
-            view.undoManager?.removeAllActions()
-        }
+        if view.text != text { setText(text) }
         if let selection {
             let length = (text as NSString).length
             let start = min(selection.lowerBound, length)
@@ -565,11 +616,12 @@ struct StaffTextEditor: View {
     let selection: Range<Int>?
     let revision: Int
     let focus: FocusRequest
+    let history: EditorUndoRedo
     let onChange: (String, Range<Int>, Range<Int>?) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            StaffTextView(text: text, selection: selection, revision: revision, focus: focus, onChange: onChange)
+            StaffTextView(text: text, selection: selection, revision: revision, focus: focus, history: history, onChange: onChange)
                 .padding(8)
         }
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 6))
@@ -582,6 +634,7 @@ private struct StaffTextView: UIViewRepresentable {
     let selection: Range<Int>?
     let revision: Int
     let focus: FocusRequest
+    let history: EditorUndoRedo
     let onChange: (String, Range<Int>, Range<Int>?) -> Void
 
     func makeUIView(context: Context) -> ContentTextView {
@@ -604,6 +657,7 @@ private struct StaffTextView: UIViewRepresentable {
 
     func updateUIView(_ view: ContentTextView, context: Context) {
         context.coordinator.onChange = onChange
+        view.editorUndoManager.history = history
         view.font = EditorFont.mono()
         context.coordinator.sync(view, text: text, selection: selection, revision: revision) { view.text = $0 }
         context.coordinator.syncFocus(view, focus)
@@ -705,12 +759,14 @@ private extension String {
 /// Keys for writing tablature, shown instead of the keyboard while a staff has the cursor (`FretPad.kt`): frets,
 /// techniques, moving the cursor, and adding or removing columns
 struct FretPadView: View {
+    let history: EditorUndoRedo
     let onKey: (FretPadKey) -> Void
     let onDone: () -> Void
 
     var body: some View {
         VStack(spacing: 6) {
             HStack {
+                UndoRedoButtons(history: history)
                 Text(L.s("message_fret_pad_hint"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -789,9 +845,36 @@ private struct PadKeyStyle: ButtonStyle {
     }
 }
 
-/// The bar under the editor (`EditorChordBar`): a section heading, the chords already in the tab, a new chord, or a
-/// staff of tablature, each added at the cursor
+/// Undo and Redo, each disabled while there's nothing for it to do
+private struct UndoRedoButtons: View {
+    let history: EditorUndoRedo
+
+    var body: some View {
+        HStack(spacing: 0) {
+            button("generic_action_undo", systemImage: "arrow.uturn.backward", action: history.undo)
+                .keyboardShortcut("z", modifiers: .command)
+                .disabled(!history.canUndo)
+            button("generic_action_redo", systemImage: "arrow.uturn.forward", action: history.redo)
+                .keyboardShortcut("z", modifiers: [.command, .shift])
+                .disabled(!history.canRedo)
+        }
+    }
+
+    private func button(_ key: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(L.s(key))
+    }
+}
+
+/// The bar under the editor (`EditorChordBar`): Undo and Redo, which stay put, and beside them a section heading, the
+/// chords already in the tab, a new chord, or a staff of tablature, each added at the cursor
 struct EditorChordBar: View {
+    let history: EditorUndoRedo
     let usedChords: [String]
     let onInsertChord: (String) -> Void
     let onNewChord: () -> Void
@@ -801,28 +884,33 @@ struct EditorChordBar: View {
     static let sectionKeys = ["section_intro", "section_verse", "section_pre_chorus", "section_chorus", "section_bridge", "section_solo", "section_outro"]
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Menu {
-                    ForEach(Self.sectionKeys, id: \.self) { key in
-                        Button(L.s(key)) { onInsertSection(L.s(key)) }
+        HStack(spacing: 0) {
+            UndoRedoButtons(history: history)
+                .padding(.leading, 4)
+            Divider().frame(height: 24)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    Menu {
+                        ForEach(Self.sectionKeys, id: \.self) { key in
+                            Button(L.s(key)) { onInsertSection(L.s(key)) }
+                        }
+                    } label: {
+                        Label(L.s("action_add_section"), systemImage: "plus")
                     }
-                } label: {
-                    Label(L.s("action_add_section"), systemImage: "plus")
-                }
-                ForEach(usedChords, id: \.self) { chord in
-                    Button { onInsertChord(chord) } label: {
-                        Text(verbatim: chord).bold().foregroundStyle(.tint)
+                    ForEach(usedChords, id: \.self) { chord in
+                        Button { onInsertChord(chord) } label: {
+                            Text(verbatim: chord).bold().foregroundStyle(.tint)
+                        }
+                        .accessibilityLabel(L.s("action_insert_chord") + " " + chord)
                     }
-                    .accessibilityLabel(L.s("action_insert_chord") + " " + chord)
+                    Button(action: onNewChord) { Label(L.s("label_create_tab_chord"), systemImage: "plus") }
+                    Button(action: onInsertTablature) { Label(L.s("action_add_tablature"), systemImage: "plus") }
                 }
-                Button(action: onNewChord) { Label(L.s("label_create_tab_chord"), systemImage: "plus") }
-                Button(action: onInsertTablature) { Label(L.s("action_add_tablature"), systemImage: "plus") }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .padding(.horizontal)
-            .padding(.vertical, 8)
         }
         .background(.bar)
     }
@@ -834,5 +922,5 @@ struct EditorChordBar: View {
 }
 
 #Preview("Fret pad") {
-    FretPadView(onKey: { _ in }, onDone: {})
+    FretPadView(history: EditorUndoRedo(canUndo: true), onKey: { _ in }, onDone: {})
 }

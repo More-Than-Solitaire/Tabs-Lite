@@ -34,8 +34,7 @@ import {
   type SongInfo,
   type SubmitProblem,
 } from '../model/newTab';
-import { contentToMarkup } from '../model/editorContent';
-import { addedStaff, documentEditorState, insertTablature, startEditing, type DocumentEditorState } from '../model/documentEditor';
+import { addedStaff, documentEditorState, insertTablature, redo, replaceContent, startEditing, undo, type DocumentEditorState } from '../model/documentEditor';
 import { importedSongMatch, NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
 import { isFavorite, toggleFavorite } from '../model/playlists';
 import { changedSinceDraft, draftKey, sameDraft, type TabDraft } from '../model/tabDraft';
@@ -261,10 +260,17 @@ export function CreateTabPage({
     setDocState(next);
   };
 
-  /** Replace the content, showing it in the editor */
+  /** Fill in the content, with nothing to undo */
   const setContent = (content: string) => {
     setMarkupState(content);
     setDoc(startEditing(docRef.current, content));
+  };
+
+  /** Show the editor as `update` makes it, such as before the last edit, whatever staves of tablature that brings */
+  const showDoc = (update: (state: DocumentEditorState) => DocumentEditorState) => {
+    const next = update(docRef.current);
+    setDoc(next);
+    setMarkupState(next.markup);
   };
 
   /** A change made in the editor, with the tuning as it is now (just chosen, if `tuning` is given) */
@@ -273,7 +279,7 @@ export function CreateTabPage({
     const next = update(before);
     if (next === before) return;
     setDoc(next);
-    if (next.content !== before.content) setMarkupState(contentToMarkup(next.content));
+    setMarkupState(next.markup);
     // tablature needs a tuning, to name its strings
     if (addedStaff(before, next) && !tuningFits(type, tuning)) {
       setTuningRequest('tablature');
@@ -589,7 +595,7 @@ export function CreateTabPage({
    * picked yet
    */
   const applyImport = ({ imported, song: fileSong }: FileImport) => {
-    setContent(imported.content);
+    showDoc((s) => replaceContent(s, imported.content));
     const capo =
       imported.capo !== null && imported.capo >= 0 && imported.capo <= MAX_CAPO && details.capo === startedWith.current.capo ? imported.capo : details.capo;
     setDetails((d) => ({ ...d, capo }));
@@ -812,7 +818,7 @@ export function CreateTabPage({
             </div>
           </>
         ) : (
-          <DocumentEditor state={doc} onChange={changeDoc} onMoveCursor={moveCursorInDoc} onInsertTablature={addTablature} footerEnd={reviewButton} />
+          <DocumentEditor state={doc} onChange={changeDoc} onMoveCursor={moveCursorInDoc} onInsertTablature={addTablature} onUndo={() => showDoc(undo)} onRedo={() => showDoc(redo)} footerEnd={reviewButton} />
         )}
       </div>
 

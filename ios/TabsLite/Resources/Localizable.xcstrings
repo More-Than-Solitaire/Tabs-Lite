@@ -3733,6 +3733,18 @@
         }
       }
     },
+    "generic_action_redo": {
+      "comment": "Button in the tab editor that does again what Undo just reversed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redo"
+          }
+        }
+      }
+    },
     "generic_action_reload": {
       "extractionState": "manual",
       "localizations": {
@@ -3779,7 +3791,7 @@
       }
     },
     "generic_action_undo": {
-      "comment": "Button on a message that reverses what was just done",
+      "comment": "Button that reverses what was just done, on a message or in the tab editor",
       "extractionState": "manual",
       "localizations": {
         "en": {

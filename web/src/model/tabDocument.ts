@@ -1,5 +1,3 @@
-import { parseLine, serializeLine } from './tabMarkup';
-
 /**
  * Structured representation of tab content markup, used by the visual tab editor. Port of the
  * app's `TabDocument.kt` and `TabDocumentOps.kt`.
@@ -9,7 +7,6 @@ import { parseLine, serializeLine } from './tabMarkup';
  * or outside one (chords drawn inline). Each block holds one or more lines.
  *
  * Use `parseMarkup` and `serializeMarkup` (tabMarkup.ts) to convert to and from the stored string.
- * Every operation returns a new document; an invalid address returns the document unchanged.
  */
 
 /** A chord drawn above the character at `offset`. At or past the end of the text, it sits after the last character. */
@@ -36,17 +33,6 @@ export interface TabDocument {
   blocks: EditorBlock[];
 }
 
-export interface LineAddress {
-  block: number;
-  line: number;
-}
-
-export interface LineRef {
-  address: LineAddress;
-  line: EditorLine;
-  inTab: boolean;
-}
-
 export function chordLine(text: string, chords: PlacedChord[] = []): EditorLine {
   return { kind: 'chord', text, chords };
 }
@@ -59,19 +45,6 @@ export function rawLine(text: string): EditorLine {
 export function emptyDocument(): TabDocument {
   return { blocks: [{ inTab: true, lines: [chordLine('')] }] };
 }
-
-/** Every line in the document in display order, with its address. */
-export function documentLines(document: TabDocument): LineRef[] {
-  return document.blocks.flatMap((block, b) => block.lines.map((line, l) => ({ address: { block: b, line: l }, line, inTab: block.inTab })));
-}
-
-/** The distinct chord names used anywhere in the document, in order of first appearance. */
-export function usedChords(document: TabDocument): string[] {
-  const names = document.blocks.flatMap((b) => b.lines.flatMap((l) => (l.kind === 'chord' ? l.chords.map((c) => c.name) : [])));
-  return [...new Set(names)];
-}
-
-const SECTION_HEADER = /^\[[^[\]]+\]$/;
 
 /**
  * The column each chord is drawn at in the editor, by index into `chords`. A chord sits above
@@ -90,17 +63,8 @@ export function chordColumns(chords: PlacedChord[]): number[] {
   return columns;
 }
 
-/** Whether a line looks like a section header such as `[Chorus]`. */
-export function isSectionHeader(line: EditorLine): boolean {
-  return line.kind === 'chord' && line.chords.length === 0 && SECTION_HEADER.test(line.text.trim());
-}
-
 export function isBlankLine(line: EditorLine): boolean {
   return !/\S/.test(line.text) && (line.kind !== 'chord' || line.chords.length === 0);
-}
-
-export function sameAddress(a: LineAddress | null | undefined, b: LineAddress | null | undefined): boolean {
-  return !!a && !!b && a.block === b.block && a.line === b.line;
 }
 
 /** Remove characters that would break the chord markup from a chord name. */
@@ -122,56 +86,6 @@ export function chordSuggestions(typed: string, used: string[]): string[] {
   return [...new Set([...used, ...COMMON_CHORDS])].filter((c) => c.toLowerCase().startsWith(prefix)).slice(0, MAX_CHORD_SUGGESTIONS);
 }
 
-const byOffset =(a: PlacedChord, b: PlacedChord) => a.offset - b.offset;
-
-export function addChord(document: TabDocument, address: LineAddress, offset: number, name: string): TabDocument {
-  const cleanName = sanitizeChordName(name);
-  if (!cleanName) return document;
-  return updateChordLine(document, address, (line) => ({
-    ...line,
-    chords: [...line.chords, { offset: Math.max(0, offset), name: cleanName }].sort(byOffset),
-  }));
-}
-
-export function renameChord(document: TabDocument, address: LineAddress, chordIndex: number, name: string): TabDocument {
-  const cleanName = sanitizeChordName(name);
-  if (!cleanName) return document;
-  return updateChordLine(document, address, (line) => {
-    if (!inRange(chordIndex, line.chords)) return line;
-    return { ...line, chords: line.chords.map((c, i) => (i === chordIndex ? { ...c, name: cleanName } : c)) };
-  });
-}
-
-/** Move a chord by `delta` characters (negative moves left). Offsets never go below zero. */
-export function moveChord(document: TabDocument, address: LineAddress, chordIndex: number, delta: number): TabDocument {
-  return updateChordLine(document, address, (line) => {
-    if (!inRange(chordIndex, line.chords)) return line;
-    const moved = line.chords.map((c, i) => (i === chordIndex ? { ...c, offset: Math.max(0, c.offset + delta) } : c));
-    return { ...line, chords: moved.sort(byOffset) };
-  });
-}
-
-export function removeChord(document: TabDocument, address: LineAddress, chordIndex: number): TabDocument {
-  return updateChordLine(document, address, (line) => {
-    if (!inRange(chordIndex, line.chords)) return line;
-    return { ...line, chords: line.chords.filter((_, i) => i !== chordIndex) };
-  });
-}
-
-/**
- * Replace a line's text, keeping each chord above the same character where possible.
- *
- * The edit is located by the common prefix and suffix of the old and new text. Chords before the
- * edit stay put, chords after it shift by the change in length, and chords inside a replaced range
- * move to its start. Chords at or past the end of the line stay put when the edit is at the end of
- * the line, so typing after a chord placed at the end of the text puts the new characters under it.
- */
-export function editLineText(document: TabDocument, address: LineAddress, newText: string): TabDocument {
-  return updateLine(document, address, (line) =>
-    line.kind === 'raw' ? { ...line, text: newText } : { ...line, text: newText, chords: shiftChords(line.text, newText, line.chords) },
-  );
-}
-
 /**
  * The lengths of the start and (not overlapping it) end two strings have in common, the longest start first.
  * Which of several equal characters (spaces, line breaks) was typed or deleted only shows from `cursor`, where it
@@ -188,7 +102,14 @@ export function commonAffix(oldText: string, newText: string, cursor?: number): 
   return [prefix, suffix];
 }
 
-/** The chords of a line whose text changed; the edit kept its first and last characters, as many as `affix` says */
+/**
+ * The chords of a line whose text changed, each above the same character where possible.
+ *
+ * The edit kept the line's first and last characters, as many as `affix` says. Chords before the
+ * edit stay put, chords after it shift by the change in length, and chords inside a replaced range
+ * move to its start. Chords at or past the end of the line stay put when the edit is at the end of
+ * the line, so typing after a chord placed at the end of the text puts the new characters under it.
+ */
 export function shiftChords(oldText: string, newText: string, chords: PlacedChord[], affix = commonAffix(oldText, newText)): PlacedChord[] {
   if (oldText === newText) return chords;
   const [prefix, suffix] = affix;
@@ -202,121 +123,4 @@ export function shiftChords(oldText: string, newText: string, chords: PlacedChor
     else newOffset = prefix;
     return { ...chord, offset: Math.max(0, newOffset) };
   });
-}
-
-/** Split a line in two at `offset`. Chords at or after the split point move to the new line. */
-export function splitLine(document: TabDocument, address: LineAddress, offset: number): TabDocument {
-  const block = document.blocks[address.block];
-  const line = block?.lines[address.line];
-  if (!block || !line) return document;
-  const at = Math.min(Math.max(offset, 0), line.text.length);
-  const [first, second]: [EditorLine, EditorLine] =
-    line.kind === 'raw'
-      ? [rawLine(line.text.substring(0, at)), rawLine(line.text.substring(at))]
-      : [
-          chordLine(
-            line.text.substring(0, at),
-            line.chords.filter((c) => c.offset < at),
-          ),
-          chordLine(
-            line.text.substring(at),
-            line.chords.filter((c) => c.offset >= at).map((c) => ({ ...c, offset: c.offset - at })),
-          ),
-        ];
-  const newLines = [...block.lines];
-  newLines.splice(address.line, 1, first, second);
-  return replaceBlock(document, address.block, { ...block, lines: newLines });
-}
-
-/**
- * Append a line to the end of the line before it (in the same block, or the last line of the
- * previous block) and remove it. Returns the document unchanged for the first line.
- */
-export function mergeWithPrevious(document: TabDocument, address: LineAddress): TabDocument {
-  const previous = previousAddress(document, address);
-  if (!previous) return document;
-  const line = document.blocks[address.block]?.lines[address.line];
-  if (!line) return document;
-  const previousLine = document.blocks[previous.block].lines[previous.line];
-  // round-trip through markup so the merged line is re-classified (e.g. tablature) and chords are re-positioned
-  const merged = parseLine(serializeLine(previousLine) + serializeLine(line));
-  return deleteLine(
-    updateLine(document, previous, () => merged),
-    address,
-  );
-}
-
-export function previousAddress(document: TabDocument, address: LineAddress): LineAddress | null {
-  if (address.line > 0) return { ...address, line: address.line - 1 };
-  for (let b = address.block - 1; b >= 0; b--) {
-    if (document.blocks[b].lines.length > 0) return { block: b, line: document.blocks[b].lines.length - 1 };
-  }
-  return null;
-}
-
-/** Insert `newLine` directly after `address`, in the same block. */
-export function insertLineAfter(document: TabDocument, address: LineAddress, newLine: EditorLine): TabDocument {
-  const block = document.blocks[address.block];
-  if (!block) return document;
-  const insertAt = Math.min(address.line + 1, block.lines.length);
-  const newLines = [...block.lines];
-  newLines.splice(insertAt, 0, newLine);
-  return replaceBlock(document, address.block, { ...block, lines: newLines });
-}
-
-/** Insert a section header (e.g. `[Chorus]`) followed by an empty line after `address`. */
-export function insertSectionAfter(document: TabDocument, address: LineAddress, sectionName: string): TabDocument {
-  return insertLineAfter(insertLineAfter(document, address, chordLine('')), address, chordLine(`[${sectionName}]`));
-}
-
-export function deleteLine(document: TabDocument, address: LineAddress): TabDocument {
-  const block = document.blocks[address.block];
-  if (!block || !inRange(address.line, block.lines)) return document;
-  const newLines = block.lines.filter((_, i) => i !== address.line);
-  const newBlocks =
-    newLines.length === 0
-      ? document.blocks.filter((_, i) => i !== address.block)
-      : document.blocks.map((b, i) => (i === address.block ? { ...block, lines: newLines } : b));
-  return newBlocks.length === 0 ? emptyDocument() : { blocks: newBlocks };
-}
-
-/** Append a new block at the end of the document. */
-export function appendBlock(document: TabDocument, block: EditorBlock): TabDocument {
-  return { blocks: [...document.blocks, block] };
-}
-
-/** Append an empty line to the end of the last block (or a new chords-above block if the document has none). */
-export function appendEmptyLine(document: TabDocument): TabDocument {
-  if (document.blocks.length === 0) return emptyDocument();
-  const lastIndex = document.blocks.length - 1;
-  const last = document.blocks[lastIndex];
-  return replaceBlock(document, lastIndex, { ...last, lines: [...last.lines, chordLine('')] });
-}
-
-/** A block of empty standard-tuning tablature staff lines. */
-export function emptyTablatureBlock(): EditorBlock {
-  const staff = '|' + '-'.repeat(24) + '|';
-  return { inTab: true, lines: ['e', 'B', 'G', 'D', 'A', 'E'].map((s) => rawLine(s + staff)) };
-}
-
-function inRange(index: number, list: unknown[]): boolean {
-  return Number.isInteger(index) && index >= 0 && index < list.length;
-}
-
-function updateLine(document: TabDocument, address: LineAddress, transform: (line: EditorLine) => EditorLine): TabDocument {
-  const block = document.blocks[address.block];
-  const line = block?.lines[address.line];
-  if (!block || !line) return document;
-  const newLines = block.lines.map((l, i) => (i === address.line ? transform(line) : l));
-  return replaceBlock(document, address.block, { ...block, lines: newLines });
-}
-
-type ChordLine = Extract<EditorLine, { kind: 'chord' }>;
-
-function updateChordLine(document: TabDocument, address: LineAddress, transform: (line: ChordLine) => EditorLine): TabDocument {
-  return updateLine(document, address, (line) => (line.kind === 'chord' ? transform(line) : line));
-}
-
-function replaceBlock(document: TabDocument, index: number, block: EditorBlock): TabDocument {
-  return { blocks: document.blocks.map((b, i) => (i === index ? block : b)) };
 }

@@ -3,6 +3,9 @@ package com.gbros.tabslite.scenarios
 import androidx.lifecycle.SavedStateHandle
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.tab.TabContent
+import com.gbros.tabslite.data.tab.editor.DocPosition
+import com.gbros.tabslite.data.tab.editor.DocSelection
+import com.gbros.tabslite.data.tab.editor.EditorSection
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.create.ArtistMatch
@@ -16,12 +19,12 @@ import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.TabType
-import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -425,6 +428,134 @@ class CreateTest {
         val restored = screen.state.shown().content
         assertTrue(restored, restored.contains("[tab]e|--0--|\nB|--1--|[/tab]"))
         assertTrue(restored, restored.contains("The end"))
+    }
+
+    @Test
+    fun editsCanBeUndoneAndRedone() = app.scenario {
+        val screen = newCreateTab()
+        screen.tuningUpdated(TabTuning.Standard)
+        val edits = listOf<() -> Unit>(
+            { screen.writeInEditor("Today is gonna be the day", cursor = 0) },
+            { screen.addChordAtCursor("Em7") },
+            { screen.moveChord(0, 0, 3) },
+            { screen.renameChord(0, 0, "G") },
+            { screen.insertSectionHeader("Chorus") },
+            { screen.insertTablature() },
+            { screen.fretPadKey(FretPadKey.Digit(3)) },
+            { screen.deleteStaff(screen.state.value.editor.content.sections.indexOfFirst { it.kind == EditorSection.Kind.Staff }) },
+            { screen.removeChord(0, 0) },
+        )
+        assertFalse(screen.state.shown().editor.canUndo)
+        val contents = listOf(screen.state.shown().content) + edits.map { edit ->
+            edit()
+            screen.state.shown().content
+        }
+        contents.zipWithNext { before, after -> assertNotEquals(before, after) }
+
+        for (before in contents.dropLast(1).reversed()) {
+            assertTrue(screen.state.shown().editor.canUndo)
+            screen.undo()
+            assertEquals(before, screen.state.shown().content)
+        }
+        assertFalse(screen.state.shown().editor.canUndo)
+        for (after in contents.drop(1)) {
+            assertTrue(screen.state.shown().editor.canRedo)
+            screen.redo()
+            assertEquals(after, screen.state.shown().content)
+        }
+        assertFalse(screen.state.shown().editor.canRedo)
+
+        // what was undone can't come back over a later edit
+        screen.undo()
+        screen.addChordAtCursor("C")
+        assertFalse(screen.state.shown().editor.canRedo)
+    }
+
+    @Test
+    fun undoPutsTheCursorBack() = app.scenario {
+        val screen = newCreateTab()
+        screen.tuningUpdated(TabTuning.Standard)
+        screen.writeInEditor("Today", cursor = 2)
+        screen.insertTablature()
+        val withStaff = screen.state.shown().editor
+
+        screen.undo()
+        val undone = screen.state.shown().editor
+        assertEquals(DocSelection(DocPosition(0, 2)), undone.selection)
+        assertFalse(undone.fretPadOpen)
+        // the keyboard would open under the finger that tapped Undo
+        assertEquals(withStaff.focusRequest, undone.focusRequest)
+        assertTrue(undone.revision > withStaff.revision)
+    }
+
+    @Test
+    fun aChordDeletedWithBackspaceIsUndoneButMovingTheCursorIsNoStep() = app.scenario {
+        val content = "{ch:Ab} {ch:Fm} {ch:Eb}\nlyrics"
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = content)
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        // makes room for the cursor in the row of chords
+        screen.writeInEditor("  \nlyrics", cursor = 2)
+        assertFalse(screen.state.shown().editor.canUndo)
+
+        screen.writeInEditor(" ".repeat(11) + "\nlyrics", cursor = 11)
+        assertFalse(screen.state.shown().content.contains("Eb"))
+        screen.undo()
+        val undone = screen.state.shown()
+        assertEquals(content, undone.content)
+        assertEquals(DocPosition(0, 12), undone.editor.selection?.start)
+        assertFalse(undone.editor.canUndo)
+        assertTrue(SubmitProblem.NothingChanged in undone.problems)
+    }
+
+    @Test
+    fun aTwoDigitFretIsUndoneAtOnce() = app.scenario {
+        val screen = newCreateTab()
+        screen.tuningUpdated(TabTuning.Standard)
+        screen.insertTablature()
+        val empty = screen.state.shown().content
+        screen.fretPadKey(FretPadKey.Digit(1))
+        screen.fretPadKey(FretPadKey.Digit(2))
+        assertTrue(screen.state.shown().content.contains("e|12"))
+
+        screen.undo()
+        assertEquals(empty, screen.state.shown().content)
+        assertTrue(screen.state.shown().editor.fretPadOpen)
+        // a digit typed next is a fret of its own
+        screen.fretPadKey(FretPadKey.Digit(3))
+        assertTrue(screen.state.shown().content.contains("e|3-"))
+    }
+
+    @Test
+    fun undoingADeletedStaffTakesItsMessageAway() = app.scenario {
+        val screen = newCreateTab()
+        screen.typeContent("Intro\n[tab]e|--0--|\nB|--1--|[/tab]\nOutro")
+        val before = screen.state.shown().content
+        screen.deleteStaff(1)
+        assertEquals(Message.TablatureDeleted, screen.state.shown().userMessage?.message)
+
+        screen.undo()
+        assertEquals(before, screen.state.shown().content)
+        assertEquals(null, screen.state.shown().userMessage)
+        // tapped just as it went away
+        screen.onUserMessageAction(UserMessage.Action.UndoDelete)
+        assertEquals(before, screen.state.shown().content)
+    }
+
+    @Test
+    fun aFixWithEveryEditUndoneChangesNothing() = app.scenario {
+        signIn("alice")
+        // the editor would write these lines in a block each
+        val content = "[tab]{ch:Em7}Today is\ngonna be {ch:G}the day[/tab]"
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = content, difficulty = "novice")
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        assertFalse("loading the tab isn't an edit", screen.state.shown().editor.canUndo)
+
+        screen.removeChord(0, 0)
+        assertFalse(SubmitProblem.NothingChanged in screen.state.shown().problems)
+        screen.undo()
+        assertEquals(content, screen.state.shown().content)
+        assertTrue(SubmitProblem.NothingChanged in screen.state.shown().problems)
+        assertFalse(screen.state.shown().hasUnsavedChanges)
     }
 
     @Test

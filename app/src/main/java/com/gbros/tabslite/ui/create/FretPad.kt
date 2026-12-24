@@ -167,10 +167,10 @@ fun TabStaffGrid(
 
 /**
  * Keys for writing tablature, shown instead of the keyboard while a staff has the cursor: frets, techniques,
- * moving the cursor, and adding or removing columns
+ * moving the cursor, and adding or removing columns. [undoRedo] goes in its top row, beside Done.
  */
 @Composable
-fun FretPad(onKey: (FretPadKey) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
+fun FretPad(onKey: (FretPadKey) -> Unit, onDone: () -> Unit, undoRedo: @Composable () -> Unit, modifier: Modifier = Modifier) {
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier
@@ -179,6 +179,7 @@ fun FretPad(onKey: (FretPadKey) -> Unit, onDone: () -> Unit, modifier: Modifier 
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            undoRedo()
             Text(
                 text = stringResource(id = R.string.message_fret_pad_hint),
                 style = MaterialTheme.typography.bodySmall,
@@ -243,6 +244,6 @@ private fun RowScope.PadKey(onClick: () -> Unit, label: String? = null, icon: Im
 @Composable
 private fun FretPadPreview() {
     AppTheme {
-        FretPad(onKey = {}, onDone = {})
+        FretPad(onKey = {}, onDone = {}, undoRedo = {})
     }
 }
