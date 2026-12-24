@@ -526,7 +526,11 @@ private fun SignedInContent(
     } else {
         InfoCard(text = stringResource(id = R.string.account_plus_inactive))
         PlusBenefits()
-        SubscribeButton(price = state.plusPrice, offersWebPurchase = state.offersWebPurchase, purchaseFailed = state.purchaseFailed, onSubscribe = onSubscribe, enabled = !state.isBusy)
+        if (state.proNotSoldHere) {
+            InfoCard(text = stringResource(id = R.string.plus_not_sold_here))
+        } else {
+            SubscribeButton(price = state.plusPrice, offersWebPurchase = state.offersWebPurchase, purchaseFailed = state.purchaseFailed, onSubscribe = onSubscribe, enabled = !state.isBusy)
+        }
     }
 
     if (state.isPlus) {

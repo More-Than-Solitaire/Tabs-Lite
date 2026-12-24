@@ -35,7 +35,7 @@ scripts/check-foss-deps.sh
    ```
 3. The Release workflow starts by itself. It builds the full edition's signed AAB and APK, the foss edition's signed APK and the Fire TV APK, uploads the full and Fire TV builds' mapping files and source context to Sentry, attaches the commits since the last release to the Sentry release (a failure there doesn't stop the release), publishes a GitHub Release with the files as a **pre-release**, and uploads the full AAB to the Play **internal** track.
 4. Promote the build from internal to production in the Play Console, then edit the GitHub Release and untick *Set as a pre-release* (ticking *Set as the latest release*).
-5. Upload `tabslite-amazon-<version>.apk` from the GitHub Release to the Amazon Appstore (see [Fire TV](#fire-tv-amazon-appstore)).
+5. Upload `tabslite-amazon-<version>.apk` from the GitHub Release to the Amazon Appstore, as an update to the app there (see [Fire TV](#fire-tv-amazon-appstore)).
 6. F-Droid picks up the new tag by itself (see [F-Droid](#f-droid)) and builds the foss flavor within a few days.
 
 **Dry run:** Actions → Release → *Run workflow* with `dry_run` checked builds and signs the app and uploads the files as a workflow artifact only: no GitHub Release, no Play upload, no Sentry upload.
@@ -70,10 +70,14 @@ Once, before the first release:
    adb install app/build/outputs/apk/amazon/debug/app-amazon-debug.apk
    ```
    A phone with the full build should then list the Fire TV in its Cast picker, and picking it should open the app and the tab. If the TV isn't listed, `GET <Application-URL>/TabsLite` most likely answers 404, and the name has to be registered once the registry is back. To check the app's end without a phone, open the app on the TV and run `node scripts/fake-phone.mjs <the TV's IP address> 8791`.
-2. **Create an [Amazon Developer](https://developer.amazon.com/apps-and-games) account**, add an Android app and upload the `tabslite-amazon` APK. For devices, choose Fire TV only: the manifest requires `android.software.leanback`, so tablets are left out.
-3. **Allow Amazon's signature.** The Appstore signs the app again with its own certificate (its SHA-1 is on the app's page in the developer console). If the Firebase API key is restricted to Android apps (Google Cloud console → APIs & Services → Credentials), add `com.gbros.tabslite` with that SHA-1, or every Firebase call from the Appstore's build is refused.
-4. **Fill in the listing**: the description in `fastlane/metadata`, without what it says about Google Cast; `tvBanner.png` and the screenshots in `tvScreenshots` there; the privacy policy `https://tabslite.com/privacy`; and the content rating questions. Say in the testing notes that casting needs a phone with Tabs Lite Pro, and that everything else works with the remote.
-5. **Check the account screen against Amazon's in-app purchase policy.** Signed in without Pro, it links to buying it on tabslite.com, and says so in words about Google Play.
+2. **Create an [Amazon Developer](https://developer.amazon.com/apps-and-games) account**, choose **Add a New App** and Android, and fill in the first four steps with what's in `app/src/amazon/store/`: `listing.md` has every text and answer, and the images are beside it.
+3. **Upload the APK** in Release Details, `tabslite-amazon-<version>.apk` from the GitHub Release. It must be newer than 5.0.9 (see the payment rule below). For devices, leave only Fire TV: the manifest requires `android.software.leanback`, which should leave tablets out.
+4. **Allow Amazon's signature before submitting.** The Appstore signs the app again with its own certificate, whose SHA-1 is at the top of the App files section, under Appstore Certificate Hashes. If the Firebase API key is restricted to Android apps (Google Cloud console → APIs & Services → Credentials), add `com.gbros.tabslite` with that SHA-1, or every Firebase call from the Appstore's build is refused, for Amazon's testers too.
+5. **Submit for review.**
+
+**Amazon's payment rule.** Its [monetization policy](https://developer.amazon.com/docs/policy-center/monetization) and developer agreement say an app may not direct customers to other ways of paying for digital content than Amazon's In-App Purchasing. So the Fire TV app only says that Pro can't be bought in it (`ProPurchases.sellsPro`), and neither it nor the listing may say where Pro is sold. Selling it on Fire TV would need Amazon's In-App Purchasing.
+
+Amazon's [App Submission API](https://developer.amazon.com/docs/app-submission-api/overview.html) can upload updates from the release workflow once the app is published. It isn't set up.
 
 A build installed with adb can't be updated from the Appstore, since they're signed differently; uninstall it first.
 

@@ -24,6 +24,7 @@ class NoAccountsTest {
     @Test
     fun proCantBeBought() {
         NoProPurchases.start()
+        assertFalse(NoProPurchases.sellsPro)
         assertNull(NoProPurchases.product.value)
         assertNull(NoProPurchases.purchase.value)
         assertFalse(NoProPurchases.purchaseFailed.value)

@@ -254,6 +254,9 @@ class AccountRepository(
     /** Progress of linking this device's store purchase to the signed in account */
     val linkState: StateFlow<LinkState> = _linkState.asStateFlow()
 
+    /** Whether this build has a store to sell Pro in; one that doesn't may not point to other ways to pay */
+    val sellsPro: Boolean get() = purchases.sellsPro
+
     /** Whether this device has the store that sells Pro, even if it can't be reached now */
     val isStoreInstalled: Boolean get() = purchases.isStoreInstalled
 

@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.asStateFlow
  * shown, unless [userCancels] or [purchasesFail].
  */
 class FakePlayStore : ProPurchases {
+    override var sellsPro = true
+        private set
+
     override var isStoreInstalled = true
         private set
 
@@ -48,6 +51,12 @@ class FakePlayStore : ProPurchases {
     fun uninstall() {
         isStoreInstalled = false
         _product.value = null
+    }
+
+    /** This build has no store to sell Pro in, as on Fire TV */
+    fun neverSellsPro() {
+        sellsPro = false
+        uninstall()
     }
 
     /**
