@@ -33,11 +33,21 @@ export interface ProOwner {
   isSponsor?: boolean;
   /** When the account's own Pro ends, from whichever other source lasts longest; null if it has none */
   ownProUntil?: Date | null;
+  /** Whether a store subscription may renew it, which earns it `RENEWAL_GRACE_MS`. Missing in ones saved before it existed. */
+  renews?: boolean;
+}
+
+/** How long past its end a renewing subscription still gives Pro, in ms (the app's `RENEWAL_GRACE`) */
+export const RENEWAL_GRACE_MS = 10 * 60 * 1000;
+
+/** When Pro paid until `end` goes off: a renewing subscription's renewal takes a while to arrive, and Pro stays on meanwhile */
+export function proEndsAt(end: Date, renews = false): Date {
+  return renews ? new Date(end.getTime() + RENEWAL_GRACE_MS) : end;
 }
 
 /** Whether the account has Pro only because someone sponsors it for everyone */
 export function isOnlySponsored(e: ProOwner | null, now = new Date()): boolean {
-  return !!e?.sponsoredUntil && e.sponsoredUntil > now && !(e.ownProUntil && e.ownProUntil > now);
+  return !!e?.sponsoredUntil && e.sponsoredUntil > now && !(e.ownProUntil && proEndsAt(e.ownProUntil, e.renews) > now);
 }
 
 /** The date to show for its end: while a renewal is late, the paid year is already over but Pro isn't */

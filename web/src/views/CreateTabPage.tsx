@@ -38,7 +38,7 @@ import { contentToMarkup } from '../model/editorContent';
 import { addedStaff, documentEditorState, insertTablature, startEditing, type DocumentEditorState } from '../model/documentEditor';
 import { importedSongMatch, NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
 import { isFavorite, toggleFavorite } from '../model/playlists';
-import { draftKey, sameDraft, type TabDraft } from '../model/tabDraft';
+import { changedSinceDraft, draftKey, sameDraft, type TabDraft } from '../model/tabDraft';
 import {
   MAX_TAB_FILE_BYTES,
   readTabFile,
@@ -48,14 +48,16 @@ import {
   type ImportedTab,
   type TabFileSong,
 } from '../model/tabFile';
+import { typeOf } from '../model/versions';
 import { goBack, guardNavigation, navigate } from '../router';
 import { updateLibrary } from '../store/library';
 import { deleteSavedDraft, keepWorkingDraft, savedDraft, saveDraft, workingDraft } from '../store/tabDrafts';
 import { DocumentEditor } from './components/DocumentEditor';
 import { FeedbackButton } from './components/Feedback';
 import { Modal } from './components/Modal';
-import { showSnackbar } from './components/Snackbar';
+import { SignInLink } from './components/SignInLink';
 import { SignInToSubmit } from './components/SignInToSubmit';
+import { showSnackbar } from './components/Snackbar';
 import { TabGuideCard } from './components/TabGuideCard';
 import { TabPreview } from './components/TabPreview';
 import { useTitle } from './components/useTitle';
@@ -205,6 +207,10 @@ export function CreateTabPage({
   const [submission, setSubmission] = useState<Submission>({ kind: 'idle' });
   /** When fixing or editing a tab: the tab as it is, to tell whether anything was changed */
   const [original, setOriginal] = useState<NewTabFields | null>(null);
+  /** When fixing or editing a tab: the tab as it was when what's written here was started from it, maybe in an earlier draft */
+  const [writtenFrom, setWrittenFrom] = useState(start?.original);
+  /** The tab has changed since the draft was written, so submitting it would undo that */
+  const [tabChanged, setTabChanged] = useState(false);
   /** When fixing a tab: the user's earlier fix is still waiting for review, and was filled in instead */
   const [hasPendingFix, setHasPendingFix] = useState(false);
   /** When fixing a tab: the user has an earlier fix, waiting for review or declined, that isn't filled in here, so submitting replaces it */
@@ -216,7 +222,7 @@ export function CreateTabPage({
   /** When editing your own tab: the tab as it is */
   const [ownTab, setOwnTab] = useState<Tab | null>(null);
   /** Whether submitting publishes at once, without waiting for review: a moderator's does, unless the tab is private */
-  const publishes = account.isModerator && (mode === 'edit' ? ownTab?.status !== PRIVATE : mode === 'fix' || !keepPrivate);
+  const publishes = account.isModerator && (mode === 'edit' ? !!ownTab && ownTab.status !== PRIVATE : mode === 'fix' || !keepPrivate);
   /** The page is carrying on from the draft the user saved */
   const [isSavedDraft, setIsSavedDraft] = useState(restored?.isSavedDraft ?? false);
   /** The fields as the page filled them in, before the user changed anything (the app's baseline) */
@@ -241,12 +247,13 @@ export function CreateTabPage({
   /** Leaving with changes: goes where the user was going, once they say what to do with the changes */
   const [leaving, setLeaving] = useState<{ leave: () => void } | null>(null);
   const [askToDiscardDraft, setAskToDiscardDraft] = useState(false);
+  const [askToLoadLatest, setAskToLoadLatest] = useState(false);
   const [draftError, setDraftError] = useState('');
   const [songPickerQuery, setSongPickerQuery] = useState(songQuery);
 
   useTitle(text.title);
 
-  const fieldsNow = (): TabDraft => ({ fields: { content: markup, ...details }, kind: tabKind, summary, picked, keepPrivate });
+  const fieldsNow = (): TabDraft => ({ fields: { content: markup, ...details }, kind: tabKind, summary, picked, keepPrivate, original: writtenFrom });
   const snapshot = fieldsNow();
 
   const setDoc = (next: DocumentEditorState) => {
@@ -272,6 +279,12 @@ export function CreateTabPage({
       setTuningRequest('tablature');
       setOpenDetail('tuning');
     }
+  };
+
+  /** Move the cursor, which can space out the chords it's in, but isn't an edit to save */
+  const moveCursorInDoc = (update: (state: DocumentEditorState) => DocumentEditorState) => {
+    const next = update(docRef.current);
+    if (next !== docRef.current) setDoc(next);
   };
 
   /** Fill in the page from a tab (or the fields of a fix waiting for review), which counts as no change */
@@ -314,7 +327,7 @@ export function CreateTabPage({
             setPrefillError('That tab wasn’t found.');
             return;
           }
-          const kind = kindOfType(tab.type);
+          const kind = kindOfType(typeOf(tab));
           // a tuning for another instrument (from a ukulele tab, now Chords) is dropped, as switching the type does
           const tuning = tuningFromString(tab.tuning, kindType(kind)) ?? '';
           fillIn({ content: tab.content, versionDescription: '', difficulty: '', tuning: tuningFits(kindType(kind), tuning) ? tuning : '', capo: toCapo(tab.capo) }, '', kind);
@@ -347,9 +360,11 @@ export function CreateTabPage({
     if (!baseTabId || !account.ready || prefilled.current === prefillKey) return;
     let cancelled = false;
     // as it is on the server: starting from an older saved copy would undo changes made since
+    let isLatest = true;
     const current = refreshTab(baseTabId).catch((e) => {
-      if (e instanceof OfflineError) return fetchTab(baseTabId);
-      throw e;
+      if (!(e instanceof OfflineError)) throw e;
+      isLatest = false;
+      return fetchTab(baseTabId);
     });
     Promise.all([current, mode === 'fix' ? fetchMyTabFix(baseTabId).catch(() => undefined) : null]).then(
       ([tab, pending]) => {
@@ -365,15 +380,20 @@ export function CreateTabPage({
           }
           setOwnTab(tab);
         }
+        const tabType = typeOf(tab);
         const tabFields: NewTabFields = {
           content: tab.content,
           versionDescription: tab.versionDescription,
           difficulty: toDifficulty(tab.difficulty),
-          tuning: tuningFromString(tab.tuning, tab.type) ?? tab.tuning,
+          tuning: tuningFromString(tab.tuning, tabType) ?? tab.tuning,
           capo: toCapo(tab.capo),
         };
-        setBaseTabType(tab.type);
+        setPrefillError('');
+        setBaseTabType(tabType);
         setOriginal(tabFields);
+        setWrittenFrom((from) => from ?? tabFields);
+        // the copy saved on this device can be older than the draft
+        setTabChanged(isLatest && changedSinceDraft(start, tabFields));
         setHasPendingFix(!!pending);
         // undefined if it couldn't be checked, which submitting then does
         if (uid && pending !== undefined) earlierFixCheckedFor.current = uid;
@@ -432,7 +452,7 @@ export function CreateTabPage({
   useEffect(() => {
     if (mayLeave.current) return;
     keepWorkingDraft(key, changed && submission.kind !== 'done' ? { draft: snapshot, isSavedDraft } : null);
-  }, [key, markup, details, tabKind, summary, picked, keepPrivate, changed, isSavedDraft, submission.kind]);
+  }, [key, markup, details, tabKind, summary, picked, keepPrivate, writtenFrom, changed, isSavedDraft, submission.kind]);
 
   // Ask before leaving the page (a link, Back) with changes, offering to save them as a draft; the
   // browser asks before reloading or closing it.
@@ -489,6 +509,22 @@ export function CreateTabPage({
     }
   };
 
+  /** Replaces the draft with the tab as it is now, which has changed since the draft was written */
+  const loadLatestVersion = () => {
+    if (!original) return;
+    deleteSavedDraft(key);
+    setSaved(null);
+    setIsSavedDraft(false);
+    fillIn(original);
+    setWrittenFrom(original);
+    setTabChanged(false);
+    if (mode !== 'fix') return;
+    // the user's earlier fix was just replaced by the tab
+    setReplacesEarlierFix((replaces) => replaces || hasPendingFix || declinedReason !== null);
+    setHasPendingFix(false);
+    setDeclinedReason(null);
+  };
+
   const discardAndLeave = (leave: () => void) => {
     forgetSavedDraft();
     leaveWith(leave);
@@ -505,7 +541,7 @@ export function CreateTabPage({
     if (!songId || !fixTabId) return;
     const kind = kindOfType(baseTabType);
     const tuning = tuningFits(kindType(kind), details.tuning) ? details.tuning : '';
-    const draft: TabDraft = { ...snapshot, fields: { ...snapshot.fields, tuning }, kind, summary: '', keepPrivate: false };
+    const draft: TabDraft = { ...snapshot, fields: { ...snapshot.fields, tuning }, kind, summary: '', keepPrivate: false, original: undefined };
     const versionKey = draftKey({ songId, fromTabId: fixTabId });
     let isSaved = false;
     if (!savedDraft(versionKey)) {
@@ -654,6 +690,22 @@ export function CreateTabPage({
       return <p class="status error">Couldn’t load this song. Check your connection and try again.</p>;
   }
 
+  // what's typed before the tab is filled in would be replaced by it, and without the tab a fix or an edit can't be submitted
+  if (mode !== 'new' && !baseline && !restored && (baseTabId || !prefillError)) {
+    if (!prefillError) return <p class="status">Loading…</p>;
+    return (
+      <p class="status error" role="alert">
+        Couldn’t prefill the tab. {prefillError}
+        {mode === 'edit' && account.ready && !uid && (
+          <>
+            {' '}
+            If it’s yours, <SignInLink>sign in</SignInLink>.
+          </>
+        )}
+      </p>
+    );
+  }
+
   const openReview = () => {
     setReviewed(true);
     setShowReview(true);
@@ -687,7 +739,16 @@ export function CreateTabPage({
       {hasPendingFix && <p class="notice">You already suggested a fix to this tab, and it’s waiting for review. It’s filled in below; submitting again replaces it.</p>}
       {replacesEarlierFix && <p class="notice">{REPLACES_EARLIER_FIX}</p>}
       {declinedReason !== null && <p class="notice">{declinedReason ? `Not approved: ${declinedReason}` : 'Not approved'}</p>}
-      {isSavedDraft && (
+      {tabChanged && (
+        <div class="notice notice-action">
+          <span>This tab has changed since you saved this draft.</span>
+          <button type="button" class="link-button" onClick={() => setAskToLoadLatest(true)}>
+            Load latest version
+          </button>
+        </div>
+      )}
+      {/* a tab that changed says it's a draft too */}
+      {isSavedDraft && !tabChanged && (
         <div class="notice notice-action">
           <span>You’re carrying on from your saved draft.</span>
           <button type="button" class="link-button" onClick={() => setAskToDiscardDraft(true)}>
@@ -698,7 +759,7 @@ export function CreateTabPage({
       {draftError && <p class="status error">{draftError}</p>}
 
       {/* one card at a time */}
-      {mode !== 'edit' && !hasPendingFix && !replacesEarlierFix && declinedReason === null && !isSavedDraft && <TabGuideCard />}
+      {mode !== 'edit' && !hasPendingFix && !replacesEarlierFix && declinedReason === null && !isSavedDraft && !tabChanged && <TabGuideCard />}
 
       <div class="detail-chips" role="toolbar" aria-label="Tab details">
         {canChangeSong && (
@@ -751,7 +812,7 @@ export function CreateTabPage({
             </div>
           </>
         ) : (
-          <DocumentEditor state={doc} onChange={changeDoc} onInsertTablature={addTablature} footerEnd={reviewButton} />
+          <DocumentEditor state={doc} onChange={changeDoc} onMoveCursor={moveCursorInDoc} onInsertTablature={addTablature} footerEnd={reviewButton} />
         )}
       </div>
 
@@ -876,6 +937,26 @@ export function CreateTabPage({
                 setIsSavedDraft(false);
                 setSaved(null);
                 discardAndLeave(leavePage);
+              }}
+            >
+              Discard
+            </button>
+          </div>
+        </Modal>
+      )}
+      {askToLoadLatest && (
+        <Modal title="Discard changes?" onClose={() => setAskToLoadLatest(false)}>
+          <p>What you’ve written in this tab will be lost.</p>
+          <div class="actions">
+            <button type="button" onClick={() => setAskToLoadLatest(false)}>
+              Keep editing
+            </button>
+            <button
+              type="button"
+              class="primary"
+              onClick={() => {
+                setAskToLoadLatest(false);
+                loadLatestVersion();
               }}
             >
               Discard

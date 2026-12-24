@@ -1359,11 +1359,27 @@ function usePinchedText(article: RefObject<HTMLElement | null>, fontSize: number
 function usePageTurner(mode: Preferences['pageTurnerMode'], fontSize: number, article: RefObject<HTMLElement | null>, toggleAutoscroll: () => void) {
   const toggleRef = useRef(toggleAutoscroll);
   toggleRef.current = toggleAutoscroll;
+  /** Whether focus was last moved by a click or tap, which leaves it on a control nobody means to use with the keyboard */
+  const focusByPointer = useRef(false);
+  useEffect(() => {
+    const onPointer = () => void (focusByPointer.current = true);
+    const onTab = (event: KeyboardEvent) => {
+      if (event.key === 'Tab') focusByPointer.current = false;
+    };
+    window.addEventListener('pointerdown', onPointer, true);
+    window.addEventListener('keydown', onTab, true);
+    return () => {
+      window.removeEventListener('pointerdown', onPointer, true);
+      window.removeEventListener('keydown', onTab, true);
+    };
+  }, []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
-      if (target?.closest(`${TYPING_SELECTOR}, button, a, dialog`)) return;
+      if (target?.closest(`${TYPING_SELECTOR}, dialog`)) return;
+      // the arrows, Space and Enter are a control's own when it was reached with the keyboard (or a screen reader)
+      if (!focusByPointer.current && target?.closest('button, a, input')) return;
       // a line of lyrics with its chords above it
       const lineHeight = fontSize * TAB_LINE_HEIGHT * 2;
       // the phone's bars cover part of the screen, so a page is what shows between them
