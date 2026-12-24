@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -434,26 +436,28 @@ private fun MicrophoneCard(
 ) {
     Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer), shape = MaterialTheme.shapes.extraLarge) {
         Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(12.dp))
-            if (microphoneError && permission == MicrophonePermission.Granted) {
-                Text(stringResource(R.string.tuner_microphone_error), textAlign = TextAlign.Center)
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = onRetryMicrophone) { Text(stringResource(R.string.generic_action_try_again)) }
-                return@Column
+            val hasError = microphoneError && permission == MicrophonePermission.Granted
+            // only the text scrolls: large text would push the button out of the card, or out of sight
+            Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(12.dp))
+                if (hasError) {
+                    Text(stringResource(R.string.tuner_microphone_error), textAlign = TextAlign.Center)
+                } else {
+                    Text(stringResource(R.string.tuner_permission_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(if (permission == MicrophonePermission.NotRequested) R.string.tuner_permission_body else R.string.tuner_permission_denied_body),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
-            Text(stringResource(R.string.tuner_permission_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(if (permission == MicrophonePermission.NotRequested) R.string.tuner_permission_body else R.string.tuner_permission_denied_body),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyMedium
-            )
             Spacer(Modifier.height(16.dp))
-            if (permission == MicrophonePermission.PermanentlyDenied) {
-                OutlinedButton(onClick = onOpenAppSettings) { Text(stringResource(R.string.tuner_permission_open_settings)) }
-            } else {
-                Button(onClick = onRequestPermission) { Text(stringResource(R.string.tuner_permission_action)) }
+            when {
+                hasError -> Button(onClick = onRetryMicrophone) { Text(stringResource(R.string.generic_action_try_again)) }
+                permission == MicrophonePermission.PermanentlyDenied -> OutlinedButton(onClick = onOpenAppSettings) { Text(stringResource(R.string.tuner_permission_open_settings)) }
+                else -> Button(onClick = onRequestPermission) { Text(stringResource(R.string.tuner_permission_action)) }
             }
         }
     }

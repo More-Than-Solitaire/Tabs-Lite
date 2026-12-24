@@ -152,6 +152,13 @@ sealed interface CastTvMessage {
     @SerialName("NotInstalled")
     data object NotInstalled : CastTvMessage
 
+    /**
+     * Another phone took over the TV, so this one shouldn't connect again, which would take it back. Only sent over the Wi-Fi
+     * ([LanCastReceiverTransport]; the Roku app writes this name by hand), and handled by [LanCastTransport].
+     */
+    @Serializable
+    data object Replaced : CastTvMessage
+
     /** A message this app doesn't know, from a newer app */
     @Serializable
     data object Unknown : CastTvMessage

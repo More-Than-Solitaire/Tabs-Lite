@@ -260,6 +260,21 @@ export function addChordAt(content: EditorContent, line: number, column: number,
   return updateChordLine(chordsAbove(content, line), line, (l) => ({ ...l, chords: [...l.chords, { offset: characterStart(l.text, Math.max(0, column)), name: cleanName }].sort(byOffset) }));
 }
 
+/**
+ * The content with a line of text to put a chord on, and where on it: `position` itself if it's on text, or else the line
+ * below its staff (a new one, unless an empty one is there already) or a new line at the end.
+ */
+export function withTextLineAt(content: EditorContent, position: DocPosition): [EditorContent, DocPosition] {
+  const current = content.lines[position.line]?.line;
+  if (current?.kind === 'chord') return [content, position];
+  const at = current ? indexBelow(content, position.line) : content.lines.length;
+  const below = content.lines[at]?.line;
+  if (below?.kind === 'chord' && isBlankLine(below)) return [content, { line: at, column: 0 }];
+  const lines = [...content.lines];
+  lines.splice(at, 0, { line: chordLine(''), origin: neighbourOrigin(content, at) });
+  return [editorContent(lines), { line: at, column: 0 }];
+}
+
 /** Whether `column` of `text` is between the two halves of a character such as an emoji, which a chord written there would break */
 const splitsCharacter = (text: string, column: number) => /^[\uD800-\uDBFF][\uDC00-\uDFFF]$/.test(text.slice(Math.max(0, column - 1), column + 1));
 

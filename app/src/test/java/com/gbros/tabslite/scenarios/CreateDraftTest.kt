@@ -25,6 +25,7 @@ import com.gbros.tabslite.ui.create.CreateTabUiState
 import com.gbros.tabslite.ui.create.DocumentEditorState
 import com.gbros.tabslite.ui.create.NewTabKind
 import com.gbros.tabslite.ui.create.SubmitProblem
+import com.gbros.tabslite.ui.create.TabLoad
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -263,7 +264,9 @@ class CreateDraftTest {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "Today is gona be the day", capo = 2, difficulty = "intermediate")
         backend.failure = FakeTabsBackend.Failure.Offline
         val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        // written in an empty editor, it would replace the whole tab once that loaded
         screen.typeContent("Today is gonna be the day")
+        assertEquals("", screen.state.shown().content)
         screen.difficultyUpdated(TabDifficulty.novice)
         screen.tuningUpdated(TabTuning.Standard)
         screen.saveDraft()
@@ -278,7 +281,7 @@ class CreateDraftTest {
         backend.failure = null
         val reopened = newSuggestFix(wonderwall.songId, wonderwall.tabId)
         val shown = reopened.state.shown()
-        assertEquals("Today is gonna be the day", shown.content)
+        assertEquals("Today is gona be the day", shown.content)
         assertEquals(TabDifficulty.novice, shown.difficulty)
         // what the user hadn't written is filled in, which isn't a change to lose
         assertEquals(2, shown.capo)
@@ -623,6 +626,98 @@ class CreateDraftTest {
         assertEquals("[Em7]Today is gonna be the day, I said", restored.content)
         assertEquals(5, restored.state.shown().capo)
         assertEquals(1, reads)
+    }
+
+    @Test
+    fun nothingIsWrittenBeforeTheTabHasLoaded() = app.scenario {
+        signIn("alice")
+        val own = backend.addPrivateTab(songName = "Wonderwall", author = "alice", content = "Today is gona be the day")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "Today is gona be the day")
+        // the new version first: it starts from the stored tab, if there is one
+        val screens = listOf({ newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId) }, { newSuggestFix(wonderwall.songId, wonderwall.tabId) }, { newEditOwnTab(own.songId, own.tabId) })
+        for (open in screens) {
+            backend.failure = FakeTabsBackend.Failure.Late
+            val screen = open()
+            assertEquals(TabLoad.Loading, screen.state.shown().tabLoad)
+            screen.typeContent("x")
+            screen.insertSectionHeader("Chorus")
+            screen.insertTablature()
+            screen.addChordAtCursor("G")
+            assertEquals("", screen.state.shown().content)
+
+            backend.failure = null
+            settle()
+            val loaded = screen.state.shown()
+            assertEquals(TabLoad.Done, loaded.tabLoad)
+            assertEquals("Today is gona be the day", loaded.content)
+            assertFalse(loaded.editor.canUndo)
+            screen.typeContent("Today is gonna be the day")
+            assertEquals("Today is gonna be the day", screen.state.shown().content)
+            close(screen)
+        }
+    }
+
+    @Test
+    fun aTabThatFailedToLoadCanBeLoadedAgain() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "Today is gona be the day")
+        backend.failure = FakeTabsBackend.Failure.Offline
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        val failed = screen.state.shown()
+        assertEquals(TabLoad.Failed, failed.tabLoad)
+        assertTrue(failed.submissionStatus is LoadingState.Error)
+
+        backend.failure = null
+        screen.retryTabLoad()
+
+        val loaded = screen.state.shown()
+        assertEquals(TabLoad.Done, loaded.tabLoad)
+        assertEquals(LoadingState.NotStarted, loaded.submissionStatus)
+        assertEquals("Today is gona be the day", loaded.content)
+        assertFalse(loaded.hasUnsavedChanges)
+    }
+
+    @Test
+    fun aTabThatDidNotLoadOffersToTryAgainInPlaceOfTheEditor() {
+        var retried = 0
+        val actions = object : CreateTabActions by NoActions {
+            override fun retryTabLoad() {
+                retried++
+            }
+        }
+        compose.setContent {
+            AppTheme {
+                CreateTabContentScreen(state = CreateTabUiState(tabLoad = TabLoad.Failed), actions = actions, navigateBack = {}, navigateToTabByTabId = {}, onSignIn = {}, onOpenGuide = {})
+            }
+        }
+        compose.onNodeWithText("Tablature").assertDoesNotExist()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(1, retried)
+    }
+
+    @Test
+    fun chordsAfterTablatureGoOnALineBelowIt() = app.scenario {
+        val screen = newCreateTab()
+        screen.tuningUpdated(TabTuning.Standard)
+        screen.writeInEditor("Intro")
+        screen.insertTablature()
+        screen.closeFretPad()
+
+        screen.addChordAtCursor(" ")
+        assertFalse("{ch:" in screen.content)
+        screen.addChordAtCursor("G")
+        screen.addChordAtCursor("C")
+
+        val editor = screen.state.shown().editor
+        // the word, 6 strings, and one line for both chords
+        assertEquals(8, editor.content.lines.size)
+        assertEquals(listOf("G", "C"), editor.content.usedChords)
+        // past both, each with its room
+        assertEquals(DocSelection(DocPosition(7, 6)), editor.selection)
+
+        // undoing the first chord takes its line along
+        screen.undo()
+        screen.undo()
+        assertEquals(7, screen.state.shown().editor.content.lines.size)
     }
 
     @Test

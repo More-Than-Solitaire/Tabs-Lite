@@ -55,10 +55,12 @@ sub RunServer()
     end while
 end sub
 
-' Takes a phone that connects, in place of any there was
+' Takes a phone that connects, in place of any there was, which is told so it doesn't connect again
 sub AcceptPhone(link as object)
     phone = link.listener.Accept()
     if phone = invalid then return
+    if link.phone <> invalid then Send(link, CastReplacedLine() + Chr(10))
+    ' unless sending found that it had already gone
     if link.phone <> invalid then link.phone.Close()
     phone.SetMessagePort(link.sockets)
     phone.NotifyReadable(true)

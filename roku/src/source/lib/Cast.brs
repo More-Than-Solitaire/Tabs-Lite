@@ -54,6 +54,11 @@ function EmptyCastState() as object
     return { tabId: invalid, title: invalid, transpose: 0, simplify: false, autoscroll: false, progress: 0, fontSizeSp: 0, autoscrollSpeed: invalid, useFlats: invalid, chords: invalid, simplifyLevel: invalid, position: invalid }
 end function
 
+' The line that tells a phone another one took over, so it doesn't connect again and take the TV back
+function CastReplacedLine() as string
+    return FormatJson({ "v": CastVersion(), "message": { "type": "com.gbros.tabslite.data.cast.CastTvMessage.Replaced" } })
+end function
+
 ' The line that asks the phone for a tab the TV can't load itself, as a private one
 function CastNeedsContentLine(tabId as string) as string
     return FormatJson({ "v": CastVersion(), "message": { "type": "com.gbros.tabslite.data.cast.CastTvMessage.NeedsContent", "tabId": tabId } })

@@ -173,6 +173,7 @@ sub TestCastState()
     ' names in their case, and nothing outside ASCII, which could be cut in half on its way
     Check([Instr(1, line, """fontSizeSp""") > 0, Instr(1, line, """type"":""com.gbros.tabslite.data.cast.CastTvMessage.State""") > 0, Instr(1, line, Chr(233))], [true, true, 0])
     Check(ReadJson(line).message.title, state.title)
+    Check(ReadJson(CastReplacedLine()).message.type, "com.gbros.tabslite.data.cast.CastTvMessage.Replaced")
 end sub
 
 sub TestQr()

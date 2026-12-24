@@ -52,6 +52,30 @@ class EditorContentTest {
     }
 
     @Test
+    fun aChordInAStaffGetsALineOfTextBelowIt() {
+        fun chordAt(content: EditorContent, line: Int): Pair<EditorContent, Int> {
+            val (withLine, at) = content.withTextLineAt(DocPosition(line, 2))
+            return withLine.addChord(at.line, at.column, "G") to at.line
+        }
+        // a line of its own, above the words that follow
+        val (above, aboveAt) = chordAt(content("e|--0--|", "B|--1--|", "words"), 0)
+        assertEquals("[tab]e|--0--|\nB|--1--|[/tab]\n[tab]{ch:G}\nwords[/tab]", markupOf(above))
+        assertEquals(2, aboveAt)
+        // or the empty line that's there already
+        assertEquals("[tab]e|--0--|[/tab]\n[tab]{ch:G}\nwords[/tab]", markupOf(chordAt(content("e|--0--|", "", "words"), 0).first))
+        // below a staff that ends the tab, with the cursor in it or in the empty section after it
+        for (line in listOf(1, 2)) {
+            val (atEnd, at) = chordAt(content("e|--0--|", "B|--1--|"), line)
+            assertEquals("[tab]e|--0--|\nB|--1--|[/tab]\n[tab]{ch:G}[/tab]", markupOf(atEnd))
+            assertEquals(2, at)
+            assertEquals(atEnd.lines.map { it.line }, EditorContent.fromMarkup(markupOf(atEnd)).lines.map { it.line })
+        }
+        // text is left as it is
+        val text = content("one", "two")
+        assertEquals(text to DocPosition(1, 2), text.withTextLineAt(DocPosition(1, 2)))
+    }
+
+    @Test
     fun aStaffAtTheEndLeavesAnEmptySectionToTypeIn() {
         val content = content("lyrics", "e|--0--|", "B|--1--|")
         assertEquals(EditorSection(Kind.Text, 3, 3), content.sections.last())

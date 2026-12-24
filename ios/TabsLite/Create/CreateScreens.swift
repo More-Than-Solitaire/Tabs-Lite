@@ -100,7 +100,16 @@ struct CreateTabContentScreen: View {
                         .padding()
                 }
             } else {
-                DocumentEditorView(state: state, actions: viewModel)
+                switch state.tabLoad {
+                case .done: DocumentEditorView(state: state, actions: viewModel)
+                case .loading: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                case .failed:
+                    ContentUnavailableView {
+                        Label(L.s("message_tab_to_change_not_loaded"), systemImage: "exclamationmark.triangle")
+                    } actions: {
+                        Button(L.s("generic_action_try_again")) { viewModel.retryTabLoad() }
+                    }
+                }
             }
         }
         .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
