@@ -7,6 +7,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.gbros.tabslite.data.TvSignInState
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -15,6 +18,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 
@@ -37,6 +42,28 @@ class AccountScreenTest {
         val pro = compose.onNodeWithText("Tabs Lite Pro").getUnclippedBoundsInRoot()
         assertTrue(free.bottom <= signIn.top)
         assertTrue(signIn.bottom <= pro.top)
+    }
+
+    @Test
+    fun signingInLinksToTheTerms() {
+        var state by mutableStateOf(AccountUiState())
+        show { state }
+        compose.onNodeWithText("Terms of use").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals("https://tabslite.com/terms", openedPage()) }
+
+        // finishing with an emailed link is signing in too
+        state = AccountUiState(needsEmailToFinishSignIn = true)
+        compose.onNodeWithText("Terms of use").assertExists()
+
+        state = AccountUiState(isSignedIn = true)
+        compose.onNodeWithText("Terms of use").assertDoesNotExist()
+    }
+
+    @Test
+    fun aTvSaysWhereTheTermsAre() {
+        compose.setContent { AppTheme { TvSignInCard(state = TvSignInState.ShowCode("BCDFGHJK"), onNewCode = {}) } }
+
+        compose.onNodeWithText("tabslite.com/terms", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -102,11 +129,17 @@ class AccountScreenTest {
         assertNull(ShadowToast.getLatestToast())
     }
 
+    /** The address of the web page opened last, or null */
+    private fun openedPage() = shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity?.dataString
+
     /** Shows the screen with [state] */
-    private fun show(state: AccountUiState) = compose.setContent {
+    private fun show(state: AccountUiState) = show { state }
+
+    /** Shows the screen with the state [state] returns, as it changes */
+    private fun show(state: () -> AccountUiState) = compose.setContent {
         AppTheme {
             AccountScreen(
-                state = state,
+                state = state(),
                 isGoogleSignInAvailable = true,
                 onNavigateBack = {}, onSubscribe = {}, onSignInWithGoogle = {}, onSendEmailLink = {}, onFinishEmailSignIn = {},
                 onRetryLink = {}, onSignOut = {}, onDeleteAccount = {}, onDismissError = {},

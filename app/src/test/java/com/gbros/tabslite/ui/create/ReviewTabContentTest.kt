@@ -29,11 +29,14 @@ class ReviewTabContentTest {
         }
         compose.onNodeWithText("Ready to save?").assertIsDisplayed()
         compose.onNodeWithText("Save private tab").assertExists()
+        // private tabs are covered by the terms too
+        compose.onNodeWithText("Terms of use").assertExists()
 
         state = state.copy(keepPrivate = false)
 
         compose.onNodeWithText("Ready to submit?").assertIsDisplayed()
         compose.onNodeWithText("Submit for review").assertExists()
+        compose.onNodeWithText("Terms of use").assertExists()
 
         // an admin's isn't reviewed
         state = state.copy(isAdmin = true)

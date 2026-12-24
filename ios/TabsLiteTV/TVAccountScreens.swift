@@ -151,6 +151,8 @@ private struct TVSignInCode: View {
                     Text(L.s("tv_sign_in_instructions", site))
                     Text(code).font(.system(size: 90, weight: .bold, design: .monospaced)).foregroundStyle(Color.accentColor)
                     Text(L.s("tv_sign_in_waiting")).font(.callout).foregroundStyle(.secondary)
+                    // the address, since a TV has no browser to open a link in
+                    Text(L.s("tv_terms_agree_sign_in", "tabslite.com/terms")).font(.caption).foregroundStyle(.secondary)
                 }
             }
             Spacer()

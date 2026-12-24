@@ -30,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,13 +38,13 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.InfoCard
+import com.gbros.tabslite.ui.common.NoticeWithLink
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.ui.common.label
 import com.gbros.tabslite.ui.common.tabKindLabel
 import com.gbros.tabslite.ui.tab.capoText
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.AppLinks
-import com.gbros.tabslite.utilities.openWebPage
 
 /** Where to go to fix a [SubmitProblem]: a detail sheet, or null for the editor itself */
 fun SubmitProblem.detail(): TabDetail? = when (this) {
@@ -249,20 +248,20 @@ private fun BigFixCard(publishes: Boolean, onMakeNewVersion: () -> Unit) {
     }
 }
 
-/** Asks for only tabs the user may share, with a link to the website's copyright policy */
+/** Asks for only tabs the user may share, and says that saving agrees to the terms, with links to the website's copyright policy and terms */
 @Composable
 private fun RightsNotice() {
-    val context = LocalContext.current
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        Text(
+    Column(modifier = Modifier.padding(bottom = 8.dp)) {
+        NoticeWithLink(
             text = stringResource(id = R.string.create_tab_rights_notice),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
+            linkText = stringResource(id = R.string.create_tab_copyright_policy),
+            url = AppLinks.COPYRIGHT_POLICY,
         )
-        TextButton(onClick = { context.openWebPage(AppLinks.COPYRIGHT_POLICY) }) {
-            Text(text = stringResource(id = R.string.create_tab_copyright_policy), style = MaterialTheme.typography.bodySmall)
-        }
+        NoticeWithLink(
+            text = stringResource(id = R.string.terms_agree_submit),
+            linkText = stringResource(id = R.string.terms_of_use),
+            url = AppLinks.TERMS_OF_USE,
+        )
     }
 }
 

@@ -84,6 +84,7 @@ import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
 import com.gbros.tabslite.ui.common.ErrorCard
 import com.gbros.tabslite.ui.common.InfoCard
+import com.gbros.tabslite.ui.common.NoticeWithLink
 import com.gbros.tabslite.ui.common.SizeClass
 import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.common.formatLongDate
@@ -334,6 +335,7 @@ private fun FinishEmailSignIn(isBusy: Boolean, onFinishEmailSignIn: (email: Stri
             Text(text = stringResource(id = R.string.account_action_finish_sign_in))
         }
     }
+    SignInTerms()
 }
 
 /** The signed-out content: Pro's benefits and the ways to sign in, or the email field that finishes an email link sign-in */
@@ -397,10 +399,19 @@ private fun SignInOptions(
             Text(text = stringResource(id = R.string.account_action_send_email_link))
         }
     }
+    SignInTerms()
     state.emailLinkSentTo?.let { sentTo ->
         InfoCard(text = stringResource(id = R.string.account_email_link_sent, sentTo))
     }
 }
+
+/** Says that signing in agrees to the terms, with a link to them */
+@Composable
+private fun SignInTerms() = NoticeWithLink(
+    text = stringResource(id = R.string.terms_agree_sign_in),
+    linkText = stringResource(id = R.string.terms_of_use),
+    url = AppLinks.TERMS_OF_USE,
+)
 
 /** Whether [email] could be an address (has an `@`), to enable its button */
 private fun isPlausibleEmail(email: String) = email.contains('@')
