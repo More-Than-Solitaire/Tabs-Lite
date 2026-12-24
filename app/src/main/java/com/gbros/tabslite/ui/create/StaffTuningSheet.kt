@@ -1,8 +1,9 @@
 package com.gbros.tabslite.ui.create
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.ui.common.InfoCard
+import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /** Asks which instrument and tuning a staff of tablature is for, and whether the rest of the tab is too */
@@ -78,6 +80,7 @@ internal fun ColumnScope.StaffTuningContent(
             text = stringResource(id = if (canChangeInstrument) R.string.action_change_instrument_or_tuning else R.string.action_change_tuning),
             description = stringResource(id = R.string.hint_change_staff_tuning),
         )
+        if (otherStavesHaveNotes) InfoCard(stringResource(id = R.string.message_other_tablature_has_notes))
         if (canChangeInstrument) {
             ChoicesTitle(stringResource(id = R.string.label_create_tab_instrument))
             Choices(
@@ -103,13 +106,17 @@ internal fun ColumnScope.StaffTuningContent(
         }
     }
     // below the list, so they're in sight whichever tuning is picked
-    Column(modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp)) {
-        if (otherStavesHaveNotes) InfoCard(stringResource(id = R.string.message_other_tablature_has_notes))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // beside each other on a phone held sideways, where the list needs the height
+        maxItemsInEachRow = if (currentWindowSize().isShortAndWide) 2 else 1,
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp),
+    ) {
         val change = { wholeTab: Boolean -> onChange(instrument, chosenTuning.takeIf { options.isNotEmpty() }, wholeTab) }
-        Button(onClick = { change(true) }, enabled = fits, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { change(true) }, enabled = fits, modifier = Modifier.weight(1f)) {
             Text(stringResource(id = R.string.action_change_whole_tab))
         }
-        OutlinedButton(onClick = { change(false) }, enabled = fits, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { change(false) }, enabled = fits, modifier = Modifier.weight(1f)) {
             Text(stringResource(id = R.string.action_change_only_this_tablature))
         }
     }

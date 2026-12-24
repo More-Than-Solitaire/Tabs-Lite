@@ -128,15 +128,20 @@ import com.gbros.tabslite.data.tab.editor.StaffCursor
 import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.tab.ChordName
 import com.gbros.tabslite.ui.theme.AppTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlin.time.Duration.Companion.milliseconds
 
 /** The font size of the editor's text and chords, in sp */
 private const val EDITOR_FONT_SIZE_SP = 16f
 
 /** How tall each line of text is, as a multiple of the font size: the room above the letters holds the chords */
 private const val LINE_HEIGHT_EM = 2.4f
+
+/** How long the editor's height has to stay the same for the keyboard to have finished opening */
+private val KEYBOARD_SETTLED = 80.milliseconds
 
 /** Undoes or redoes for Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y, and returns whether [event] was one of them */
 private fun IDocumentEditorActions.onUndoShortcut(event: KeyEvent): Boolean {
@@ -531,10 +536,18 @@ private fun Modifier.showsCursor(layout: () -> TextLayoutResult?, offset: Int, v
     val currentOffset by rememberUpdatedState(offset)
     suspend fun show() {
         val textLayout = snapshotFlow(layout).filterNotNull().first()
-        requester.bringIntoView(textLayout.getCursorRect(currentOffset.coerceIn(0, textLayout.layoutInput.text.length)))
+        val cursor = textLayout.getCursorRect(currentOffset.coerceIn(0, textLayout.layoutInput.text.length))
+        // with some of the line below it
+        requester.bringIntoView(cursor.copy(bottom = cursor.bottom + cursor.height / 2))
     }
     // the field itself only follows its cursor when that moves, not when the keyboard then opens over it
-    LaunchedEffect(requester) { snapshotFlow(viewportHeight).collectLatest { if (isFocused) show() } }
+    LaunchedEffect(requester) {
+        snapshotFlow(viewportHeight).collectLatest {
+            // it changes with every frame the keyboard slides, and scrolling along with it ends up too far
+            delay(KEYBOARD_SETTLED)
+            if (isFocused) show()
+        }
+    }
     LaunchedEffect(undoneAt) { if (undoneAt != null) show() }
     return bringIntoViewRequester(requester).onFocusChanged { isFocused = it.isFocused }
 }
