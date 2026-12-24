@@ -416,7 +416,6 @@ export async function inviteToTab(tab: Tab): Promise<string> {
     const { secret } = await createInvite(doc(db, 'tabs', tab.id), uid);
     return inviteLink('tab', tab.id, secret);
   } catch (e) {
-    if (e instanceof ShareError) throw e;
     console.warn(`Couldn't invite people to tab ${tab.id}`, e);
     throw new ShareError("Couldn't create the invite. Check your internet connection and try again.");
   }

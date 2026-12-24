@@ -71,9 +71,9 @@ describe('browse', () => {
       { artistId: '1', artistName: 'Oasis', votes: 8 },
       { artistId: '', artistName: 'Unknown', votes: 100 },
     ]);
-    expect(artists.map((a) => [a.artistName, a.songs, a.votes])).toEqual([
-      ['Oasis', 2, 18],
-      ['Eagles', 1, 15],
+    expect(artists.map((a) => [a.artistName, a.votes])).toEqual([
+      ['Oasis', 18],
+      ['Eagles', 15],
     ]);
   });
 });

@@ -76,17 +76,11 @@ function getSignaling(): Promise<Signaling> {
   return signaling;
 }
 
-/** The apps whose Firestore is already pointed at the emulator, which may only be done once */
-const onEmulator = new WeakSet<FirebaseApp>();
-
 /** The full SDK's Firestore for `firebaseApp`, on the emulator in development */
 function firestoreFor(firebaseApp: FirebaseApp): Firestore {
   const db = getFirestore(firebaseApp);
   // the TV page doesn't load livePlaylists.ts, the only other module that connects it
-  if (useEmulators && !onEmulator.has(firebaseApp)) {
-    onEmulator.add(firebaseApp);
-    connectFirestoreEmulator(db, EMULATOR.host, EMULATOR.firestorePort);
-  }
+  if (useEmulators) connectFirestoreEmulator(db, EMULATOR.host, EMULATOR.firestorePort);
   return db;
 }
 
