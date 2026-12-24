@@ -130,6 +130,8 @@ export function SettingsPage() {
           ·{' '}
           <a href="/Privacy">Privacy policy</a>{' '}
           ·{' '}
+          <a href="/terms">Terms of use</a>{' '}
+          ·{' '}
           <a href="/dmca">Copyright</a>{' '}
           ·{' '}
           <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer">

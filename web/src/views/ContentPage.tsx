@@ -9,6 +9,7 @@ const PAGES = {
   'delete-account': { title: 'Delete your account', heading: null, load: () => import('../content/delete-account.md?raw') },
   acknowledgements: { title: 'Acknowledgements', heading: 'Acknowledgements', load: () => import('../content/acknowledgements.md?raw') },
   dmca: { title: 'Copyright and DMCA policy', heading: 'Copyright and DMCA policy', load: () => import('../content/dmca.md?raw') },
+  terms: { title: 'Terms of use', heading: 'Terms of use', load: () => import('../content/terms.md?raw') },
 } as const;
 
 export type ContentPageId = keyof typeof PAGES;
