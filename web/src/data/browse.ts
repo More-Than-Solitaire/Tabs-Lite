@@ -30,11 +30,19 @@ interface StreamState<T> {
   done: boolean;
 }
 
+/** A list that loads a page at a time */
+export interface Pages<T> {
+  /** Whether everything has been returned */
+  readonly done: boolean;
+  /** The next items to show, or an empty array when there are no more. A failed page can be asked for again. */
+  next(): Promise<T[]>;
+}
+
 /**
  * Pages through one or more sorted queries, merging them in name order (see `takeMerged`).
  * Each `next()` returns the next items to show, or an empty array when there are no more.
  */
-export class Pager<T> {
+export class Pager<T> implements Pages<T> {
   private streams: StreamState<T>[];
 
   constructor(

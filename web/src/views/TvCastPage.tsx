@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { answerOffer, type CastConnection } from '../data/castConnection';
 import { createPairing, deletePairing, listenForOffer, sendAnswer, type Pairing } from '../data/castPairing';
 import { fetchTab } from '../data/tabs';
+import { MAX_FRAME_MS } from '../model/autoscroll';
 import { contentPositionAt, EMPTY_TV_STATE, yForContentPosition, type BlockSpan, type CastCommand, type TvState } from '../model/cast';
 import { formatCastCode, msUntilRenew } from '../model/castCode';
 import { CastReceiver, type OpenTab } from '../model/castReceiver';
@@ -339,7 +340,8 @@ function TvTab({ tabId, receiver }: { tabId: string; receiver: CastReceiver }) {
           window.scrollTo({ top: y ?? command.percent * scrollable, behavior: 'instant' });
         } else if (command.type === 'ScrollBy') {
           const px = (command.pages ?? 0) * window.innerHeight + (command.lines ?? 0) * fontPxRef.current * TAB_LINE_HEIGHT;
-          window.scrollBy({ top: px, behavior: 'smooth' });
+          // at once: autoscroll's next frame would stop a smooth scroll, and so would the next page of two quick presses
+          window.scrollBy({ top: px, behavior: 'instant' });
         } else {
           setView((v) => applyCommand(v, command));
         }
@@ -463,7 +465,7 @@ function useAutoscroll(active: boolean, pxPerSecond: number) {
     let last = performance.now();
     let carry = 0; // sub-pixel distance not scrolled yet
     const step = (now: number) => {
-      carry += ((now - last) / 1000) * speed.current;
+      carry += (Math.min(MAX_FRAME_MS, now - last) / 1000) * speed.current;
       last = now;
       const px = Math.floor(carry);
       if (px > 0) {

@@ -8,18 +8,21 @@ import { capitalize } from '../text';
 import { tabUrl } from '../routes';
 import { Icon } from './Icon';
 
-/** Songs from search or Popular: each opens its best version, and has a button that lists its others. */
-export function SongResults({ songs }: { songs: SearchSong[] }) {
+/**
+ * Songs from search or Popular: each opens its best version, and has a button that lists its others. `showArtist` is off
+ * for a list of one artist's songs.
+ */
+export function SongResults({ songs, showArtist = true }: { songs: SearchSong[]; showArtist?: boolean }) {
   return (
     <ol class="song-results">
       {songs.map((song) => (
-        <SongResult key={song.id} song={song} />
+        <SongResult key={song.id} song={song} showArtist={showArtist} />
       ))}
     </ol>
   );
 }
 
-function SongResult({ song }: { song: SearchSong }) {
+function SongResult({ song, showArtist }: { song: SearchSong; showArtist: boolean }) {
   const [expanded, setExpanded] = useEntryState(`expanded:${song.id}`, false);
   const [best, ...others] = song.versions;
   const othersLabel = `${others.length === 1 ? '1 more version' : `${others.length} more versions`} of ${song.songName}`;
@@ -38,7 +41,7 @@ function SongResult({ song }: { song: SearchSong }) {
             )}
           </h3>
           <Details>
-            {song.artistName && (
+            {showArtist && song.artistName && (
               <a class="song-artist" href={artistUrl(song.artistId, song.artistName)}>
                 <bdi>{song.artistName}</bdi>
               </a>

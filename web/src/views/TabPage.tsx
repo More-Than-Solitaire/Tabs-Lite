@@ -52,7 +52,7 @@ import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
 import { DEFAULT_FONT_SIZE, loadTabSettings, saveTabSettings, usePreferences, type Preferences, type SortBy, type TabSettings } from '../store/settings';
-import { autoscrollStep } from '../model/autoscroll';
+import { autoscrollStep, MAX_FRAME_MS } from '../model/autoscroll';
 import { chordChoice, FIRESTORE_IDS, isStringInstrument } from '../model/chordInstruments';
 import { sendToTv, type CastState } from '../data/cast';
 import { tvAutoscrollSpeed } from '../model/cast';
@@ -561,10 +561,11 @@ function TabView({
       <TabActions tab={tab} actions={actions} />
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
-      <div class={pinnedAbove ? 'tab-controls pinned' : 'tab-controls'}>
+      <div class={pinnedAbove ? 'tab-controls pinned' : 'tab-controls'} data-covers={pinnedAbove ? '' : undefined}>
         {hasChords && railWidth === 0 && <ChordStrip {...chordStrip} />}
         <TabToolbar
           toolbarRef={toolbar}
+          covers={!pinnedAbove}
           transpose={transpose}
           onTranspose={setTranspose}
           simplifyLabel={simplifyText}
@@ -939,6 +940,7 @@ function SpeedSlider({ speed, onChange }: { speed: number; onChange: (speed: num
 /** The sticky row of controls over the tab on tablets and computers: transpose, simplify, flats, text size, autoscroll, Cast and print. */
 function TabToolbar({
   toolbarRef,
+  covers,
   transpose,
   onTranspose,
   simplifyLabel,
@@ -956,6 +958,8 @@ function TabToolbar({
   castButton,
 }: {
   toolbarRef: RefObject<HTMLDivElement | null>;
+  /** Whether it sticks over the tab by itself, which a page turner's page leaves out */
+  covers: boolean;
   transpose: number;
   onTranspose: (change: (current: number) => number) => void;
   /** What the simplify button says, or null to leave it out (a tab without chords) */
@@ -977,7 +981,7 @@ function TabToolbar({
   castButton: ComponentChildren;
 }) {
   return (
-    <div ref={toolbarRef} class="toolbar" role="toolbar" aria-label="Tab controls">
+    <div ref={toolbarRef} class="toolbar" data-covers={covers ? '' : undefined} role="toolbar" aria-label="Tab controls">
       <TransposeButtons transpose={transpose} onTranspose={onTranspose} />
       {simplifyLabel !== null && (
         <button type="button" title="Simplify chords" aria-pressed={simplified} onClick={onSimplify}>
@@ -1382,7 +1386,7 @@ function usePageTurner(mode: Preferences['pageTurnerMode'], fontSize: number, ar
       if (!focusByPointer.current && target?.closest('button, a, input')) return;
       // a line of lyrics with its chords above it
       const lineHeight = fontSize * TAB_LINE_HEIGHT * 2;
-      // the phone's bars cover part of the screen, so a page is what shows between them
+      // the bars and pinned chords cover part of the screen, so a page is what shows between them
       const covering = [...(article.current?.querySelectorAll<HTMLElement>('[data-covers]') ?? [])];
       const readable = window.innerHeight - covering.reduce((sum, bar) => sum + bar.offsetHeight, 0);
       const action = pageTurnerAction(event.key, event.repeat, mode, readable, lineHeight);
@@ -1463,9 +1467,6 @@ function useTabShortcuts(actions: TabShortcutActions) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 }
-
-/** The longest pause between frames autoscroll makes up for, in ms: after a longer one (another browser tab) it carries on from where it was */
-const MAX_FRAME_MS = 100;
 
 /** Scrolls the window at `speed` (CSS px per second) while `active`; the tab in `article` is drawn up to a pixel further along, to move smoothly. */
 function useAutoscroll(active: boolean, speed: number, article: RefObject<HTMLElement | null>, onEnd: () => void) {

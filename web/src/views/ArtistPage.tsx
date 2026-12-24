@@ -1,49 +1,25 @@
-import { useEffect, useState } from 'preact/hooks';
-import { useEntryState } from '../router';
-import { reportError } from '../sentry';
-import { fetchArtistSongs, type Song } from '../data/songs';
-import { SongList } from './components/SongList';
+import { artistSongsPages } from '../data/search';
 import { LoadProblem } from './components/LoadProblem';
 import { NotFound } from './components/NotFound';
+import { PagedList, usePager } from './components/PagedList';
 import { ListPagePlaceholder } from './components/Placeholders';
+import { SongResults } from './components/SongResults';
 import { useTitle } from './components/useTitle';
 
-type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'loaded'; artistName: string; songs: Song[] };
-
-/** An artist's songs, like the app's artist song list. */
+/** An artist's songs, most voted first, like the app's artist song list. */
 export function ArtistPage({ artistId }: { artistId: string }) {
-  const [state, setState] = useEntryState<State>('artist', { kind: 'loading' });
-  /** Goes up to load the artist again after it failed */
-  const [attempt, setAttempt] = useState(0);
+  const list = usePager(() => artistSongsPages(artistId), 'artist.load');
+  const { items: songs } = list;
+  const artistName = songs[0]?.artistName;
+  useTitle(artistName || null);
 
-  useEffect(() => {
-    if (state.kind === 'loaded') return; // came back to it
-    let cancelled = false;
-    setState({ kind: 'loading' });
-    fetchArtistSongs(artistId).then(
-      ({ artistName, songs }) => {
-        if (cancelled) return;
-        setState({ kind: 'loaded', artistName, songs });
-      },
-      (e) => {
-        reportError(e, 'artist.load', { artist_id: artistId });
-        if (!cancelled) setState({ kind: 'error' });
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [artistId, attempt]);
-  useTitle((state.kind === 'loaded' && state.artistName) || null);
-
-  if (state.kind === 'loading') return <ListPagePlaceholder />;
-  if (state.kind === 'error') return <LoadProblem onRetry={() => setAttempt((n) => n + 1)}>Couldn't load this artist. Check your connection and try again.</LoadProblem>;
-  if (state.songs.length === 0) return <NotFound title="No songs were found for this artist" />;
+  if (list.loading && songs.length === 0) return <ListPagePlaceholder />;
+  if (list.error && songs.length === 0) return <LoadProblem onRetry={list.more}>Couldn't load this artist. Check your connection and try again.</LoadProblem>;
+  if (list.done && songs.length === 0) return <NotFound title="No songs were found for this artist" />;
   return (
     <section>
-      <h1>{state.artistName}</h1>
-      <p class="hint">{state.songs.length === 1 ? '1 song' : `${state.songs.length} songs`}</p>
-      <SongList songs={state.songs} />
+      <h1>{artistName || 'Artist'}</h1>
+      <PagedList list={list} render={(shown) => <SongResults songs={shown} showArtist={false} />} />
     </section>
   );
 }

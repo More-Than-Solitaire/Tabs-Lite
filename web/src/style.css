@@ -1802,55 +1802,6 @@ span.more-versions {
   font-variant-numeric: tabular-nums;
 }
 
-/* Printing: just the song */
-
-@media print {
-  .toolbar,
-  .pin-button,
-  .tab-actions,
-  .tab-bar > :not(.tab-title),
-  .tab-meta .icon,
-  .version-button .icon,
-  .version-menu,
-  .tab-note-card,
-  .tab-bottom,
-  .tab-float,
-  .phone-header,
-  .phone-nav,
-  .snackbar-area,
-  .tab-rating,
-  .tab-note,
-  .playlist-nav,
-  .site-header,
-  .app-banner,
-  .cast-bar,
-  .cast-problem {
-    display: none;
-  }
-
-  .tab-controls.pinned,
-  .tab-top {
-    position: static;
-  }
-
-  .version-button {
-    padding: 0;
-    border: none;
-    background: none;
-  }
-
-  .chord-strip-list {
-    flex-wrap: wrap;
-    overflow: visible;
-  }
-
-  :root {
-    --chord: #000;
-    --fg: #000;
-    --bg: #fff;
-  }
-}
-
 /* Page headings with actions */
 
 .page-title {
@@ -3805,20 +3756,6 @@ fieldset.card legend {
   overflow-y: auto;
 }
 
-@media print {
-  .tab-body {
-    display: block;
-  }
-
-  .chord-rail-wrapper {
-    position: static;
-  }
-
-  .chord-rail-handle {
-    display: none;
-  }
-}
-
 /* Touch screens (tablets and phones): controls are at least 44px tall, the smallest comfortable touch target in
    Apple's and Material's guidelines, and list rows 48px. Last, so it wins over the phone toolbar's smaller padding. */
 @media (pointer: coarse) {
@@ -5098,5 +5035,71 @@ fieldset.card legend {
   from {
     opacity: 0;
     transform: translateX(calc(var(--page-shift) * var(--page-shift-sign, 1)));
+  }
+}
+
+/* ---- Printing: just the song ---- */
+
+/* Last, so it wins over the same elements' styles on screen */
+@media print {
+  .toolbar,
+  .pin-button,
+  .tab-actions,
+  .tab-bar > :not(.tab-title),
+  .tab-meta .icon,
+  .version-button .icon,
+  .version-menu,
+  .tab-note-card,
+  .tab-bottom,
+  .tab-float,
+  .phone-header,
+  .phone-nav,
+  .snackbar-area,
+  .tab-rating,
+  .tab-note,
+  .playlist-nav,
+  .site-header,
+  .site-footer,
+  .app-banner,
+  .cast-bar,
+  .cast-problem,
+  .chord-rail-handle {
+    display: none;
+  }
+
+  .tab-controls.pinned,
+  .chord-rail-wrapper,
+  .tab-top {
+    position: static;
+  }
+
+  .version-button {
+    padding: 0;
+    border: none;
+    background: none;
+  }
+
+  .chord-strip-list {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  :root {
+    --chord: #000;
+    --fg: #000;
+    --bg: #fff;
+  }
+  .tab-body {
+    display: block;
+  }
+
+  main {
+    max-width: none;
+    padding: 0;
+  }
+
+  /* The size tablature is cut into rows for (`PRINT_FONT_PX` in TabContentBlocks), over the size chosen for the screen */
+  .tab-content {
+    font-size: 10pt !important;
   }
 }
