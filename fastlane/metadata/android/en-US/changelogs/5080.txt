@@ -1,0 +1,9 @@
+Tabs Lite 5.0.8: fixes and small improvements.
+- Tab editor: undo and redo, copy chords between tabs, and chords stay above their words
+- Rows of chords: move past them, and delete them with Backspace
+- Autoscroll is back to its 4.2.0 speeds
+- Add to a playlist with one tap
+- Shapes for more chords
+- See your suggested fixes, and when a review takes longer
+- Tabs you submitted from 4.2.0 come back when you sign in
+- A much smaller download
