@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.create
 
 import android.content.ClipboardManager
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -21,6 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -53,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -81,6 +85,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -113,6 +118,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.ChordLine
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
@@ -122,6 +128,9 @@ import com.gbros.tabslite.data.tab.editor.StaffCursor
 import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.tab.ChordName
 import com.gbros.tabslite.ui.theme.AppTheme
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 
 /** The font size of the editor's text and chords, in sp */
 private const val EDITOR_FONT_SIZE_SP = 16f
@@ -153,11 +162,16 @@ private sealed interface ChordPickerRequest {
  * The visual tab editor: the content as one document to write in, with chords drawn above the text and tablature
  * in staves of its own, and a bar of chords and sections to insert at the cursor
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DocumentEditor(
     state: DocumentEditorState,
     actions: IDocumentEditorActions,
     modifier: Modifier = Modifier,
+    /** What a staff's menu calls [onChangeStaffTuning], or null to leave it out */
+    changeTuningLabel: String? = null,
+    /** Asks which instrument and tuning the staff at this section is for */
+    onChangeStaffTuning: (sectionIndex: Int) -> Unit = {},
 ) {
     val content = state.content
     val selection = state.selection
@@ -179,6 +193,9 @@ fun DocumentEditor(
             keyboardController?.hide()
         }
     }
+    // with a keyboard attached there's none on screen, but the user is typing all the same
+    val hasKeyboard = LocalConfiguration.current.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
+    val keyboardIsOpen by rememberUpdatedState(WindowInsets.isImeVisible || hasKeyboard)
     val monoFont = remember { Font(R.font.roboto_mono_regular).toFontFamily() }
     val textStyle = TextStyle(
         fontFamily = monoFont,
@@ -253,8 +270,11 @@ fun DocumentEditor(
                             )
                         }
                         LaunchedEffect(state.focusRequest, showsField) {
-                            if (state.focusRequest > 0 && holdsSelection && showsField && !state.fretPadOpen) focusRequester.requestFocus()
+                            // taking the focus would open the keyboard, which Undo shouldn't
+                            val opensKeyboard = state.cursorFromHistory && !keyboardIsOpen
+                            if (state.focusRequest > 0 && holdsSelection && showsField && !state.fretPadOpen && !opensKeyboard) focusRequester.requestFocus()
                         }
+                        val undoneAt = state.focusRequest.takeIf { state.cursorFromHistory && holdsSelection }
                         // left to right whatever the phone's language, as the tab screen shows it
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { when (section.kind) {
                             EditorSection.Kind.Text -> ChordTextField(
@@ -265,6 +285,8 @@ fun DocumentEditor(
                                 charWidthPx = charWidthPx,
                                 showPlaceholder = content.sections.size == 1,
                                 focusRequester = focusRequester,
+                                viewportHeight = { scrollState.viewportSize },
+                                undoneAt = undoneAt,
                                 onValueChange = onValueChange,
                                 onChangeChord = { line, chordIndex, name -> chordPicker = ChordPickerRequest.Rename(line, chordIndex, name) },
                                 onMoveChord = actions::moveChord,
@@ -277,6 +299,8 @@ fun DocumentEditor(
                                     value = value,
                                     textStyle = textStyle,
                                     focusRequester = focusRequester,
+                                    viewportHeight = { scrollState.viewportSize },
+                                    undoneAt = undoneAt,
                                     onValueChange = onValueChange,
                                 )
                             } else {
@@ -288,6 +312,8 @@ fun DocumentEditor(
                                     onCellTapped = { line, column -> actions.staffCellTapped(index, line, column) },
                                     onEditAsText = { actions.editStaffAsText(index) },
                                     onDelete = { actions.deleteStaff(index) },
+                                    changeTuningLabel = changeTuningLabel,
+                                    onChangeTuning = { onChangeStaffTuning(index) },
                                 )
                             }
                         } }
@@ -371,6 +397,10 @@ private fun ChordTextField(
     charWidthPx: Float,
     showPlaceholder: Boolean,
     focusRequester: FocusRequester,
+    /** As in [showsCursor] */
+    viewportHeight: () -> Int,
+    /** As in [showsCursor] */
+    undoneAt: Int?,
     onValueChange: (TextFieldValue) -> Unit,
     onChangeChord: (line: Int, chordIndex: Int, name: String) -> Unit,
     onMoveChord: (line: Int, chordIndex: Int, delta: Int) -> Unit,
@@ -429,6 +459,7 @@ private fun ChordTextField(
                 .fillMaxWidth()
                 .focusRequester(focusRequester)
                 .onFocusChanged { if (it.isFocused) onFocused() }
+                .showsCursor({ layout }, value.selection.end, viewportHeight, undoneAt)
         )
 
         Layout(
@@ -489,6 +520,25 @@ private fun ChordTextField(
     }
 }
 
+/**
+ * Scrolls a text field so its cursor (at [offset] of its text, laid out as [layout]) is in sight: when the keyboard
+ * leaves less room than before, and when undo or redo moves it, which [undoneAt] changes for.
+ */
+@Composable
+private fun Modifier.showsCursor(layout: () -> TextLayoutResult?, offset: Int, viewportHeight: () -> Int, undoneAt: Int?): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    var isFocused by remember { mutableStateOf(false) }
+    val currentOffset by rememberUpdatedState(offset)
+    suspend fun show() {
+        val textLayout = snapshotFlow(layout).filterNotNull().first()
+        requester.bringIntoView(textLayout.getCursorRect(currentOffset.coerceIn(0, textLayout.layoutInput.text.length)))
+    }
+    // the field itself only follows its cursor when that moves, not when the keyboard then opens over it
+    LaunchedEffect(requester) { snapshotFlow(viewportHeight).collectLatest { if (isFocused) show() } }
+    LaunchedEffect(undoneAt) { if (undoneAt != null) show() }
+    return bringIntoViewRequester(requester).onFocusChanged { isFocused = it.isFocused }
+}
+
 /** The visual line a chord above character [offset] (or [extraColumns] past it) is drawn above, and how far from the left */
 private fun chordPlace(layout: TextLayoutResult, offset: Int, extraColumns: Int, charWidthPx: Float): Pair<Int, Float> {
     val anchor = offset.coerceIn(0, layout.layoutInput.text.length)
@@ -547,8 +597,13 @@ private fun StaffField(
     value: TextFieldValue,
     textStyle: TextStyle,
     focusRequester: FocusRequester,
+    /** As in [showsCursor] */
+    viewportHeight: () -> Int,
+    /** As in [showsCursor] */
+    undoneAt: Int?,
     onValueChange: (TextFieldValue) -> Unit,
 ) {
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -562,9 +617,11 @@ private fun StaffField(
             onValueChange = onValueChange,
             textStyle = textStyle,
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            onTextLayout = { layout = it },
             modifier = Modifier
                 .widthIn(min = 200.dp)
                 .focusRequester(focusRequester)
+                .showsCursor({ layout }, value.selection.end, viewportHeight, undoneAt)
         )
     }
 }
@@ -776,6 +833,7 @@ private fun DocumentEditorPreview() {
                 override fun closeFretPad() {}
                 override fun editStaffAsText(sectionIndex: Int) {}
                 override fun deleteStaff(sectionIndex: Int) {}
+                override fun changeStaffTuning(sectionIndex: Int, kind: NewTabKind, tuning: TabTuning?, wholeTab: Boolean) {}
                 override fun undo() {}
                 override fun redo() {}
             },

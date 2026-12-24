@@ -579,7 +579,20 @@ class CreateTest {
         assertEquals(CreateTabMode.NewVersion, screen.state.shown().mode)
         assertEquals("[Intro]\n{ch:Em7} {ch:G}", screen.content)
         assertEquals(2, screen.state.shown().capo)
-        assertEquals("Played with a capo on 2", screen.description)
+        // the user says what makes theirs different
+        assertEquals("", screen.description)
+        assertTrue(SubmitProblem.NoDescription in screen.state.shown().problems)
+        screen.versionDescriptionUpdated("With the solo")
+        assertFalse(SubmitProblem.NoDescription in screen.state.shown().problems)
+    }
+
+    @Test
+    fun onlyANewVersionNeedsADescription() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        for (screen in listOf(newCreateTab(wonderwall.songId), newSuggestFix(wonderwall.songId, wonderwall.tabId))) {
+            assertFalse(SubmitProblem.NoDescription in screen.state.shown().problems)
+        }
     }
 
     @Test
@@ -679,8 +692,7 @@ class CreateTest {
         assertEquals("[Verse]\n[tab]{ch:Em7}Today is gonna be the {ch:G}day[/tab]", screen.content)
         assertEquals(4, shown.capo)
         assertEquals(listOf("[Verse]", "Today is gonna be the day"), shown.preview.map { it.content.text })
-        // the rest still comes from the version it started from
-        assertEquals("Played with a capo on 2", screen.description)
+        assertEquals("", screen.description)
     }
 
     @Test
@@ -934,7 +946,9 @@ class CreateTest {
         assertEquals(0, shown.capo)
         assertEquals(NewTabKind.GuitarTabs, shown.kind)
         assertFalse(shown.keepPrivate)
-        assertEquals(emptyList<SubmitProblem>(), shown.problems)
+        assertEquals(listOf(SubmitProblem.NoDescription), shown.problems)
+        version.versionDescriptionUpdated("In an easier key")
+        assertEquals(emptyList<SubmitProblem>(), version.state.shown().problems)
         version.submitTab()
         assertEquals(LoadingState.Success, version.state.shown().submissionStatus)
 
@@ -978,6 +992,89 @@ class CreateTest {
     }
 
     @Test
+    fun aVersionMadeFromAFixKeepsOnlyADescriptionTheUserWrote() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", versionDescription = "As on the record")
+        newSuggestFix(wonderwall.songId, wonderwall.tabId).run {
+            typeContent("[Verse]\nAnother layout")
+            makeNewVersion(openReview = false)
+            state.shown()
+        }
+        newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).run {
+            assertEquals("", state.shown().versionDescription)
+            discardDraft()
+        }
+
+        newSuggestFix(wonderwall.songId, wonderwall.tabId).run {
+            typeContent("[Verse]\nAnother layout")
+            versionDescriptionUpdated("Acoustic")
+            makeNewVersion(openReview = false)
+            state.shown()
+        }
+        assertEquals("Acoustic", newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).state.shown().versionDescription)
+    }
+
+    @Test
+    fun aStaffsMenuChangesTheTuningOfTheWholeTab() = app.scenario {
+        val screen = newCreateTab()
+        screen.kindUpdated(NewTabKind.GuitarTabs)
+        screen.tuningUpdated(TabTuning.Standard)
+        screen.typeContent("[tab]${STANDARD_STAFF}[/tab]\nwords\n[tab]${STANDARD_STAFF}[/tab]")
+        val before = screen.state.shown()
+
+        screen.changeStaffTuning(0, NewTabKind.BassTabs, TabTuning.BassDropD, wholeTab = true)
+        val changed = screen.state.shown()
+        assertEquals(NewTabKind.BassTabs, changed.kind)
+        assertEquals(TabType.Bass, changed.type)
+        assertEquals(TabTuning.BassDropD, changed.tuning)
+        assertEquals(2, Regex("G\\|--0--\\|\nD\\|-----\\|\nA\\|-----\\|\nD\\|--3--\\|").findAll(changed.content).count())
+        assertFalse(changed.content.contains("B|"))
+
+        // one step, with the tab's details
+        screen.undo()
+        val undone = screen.state.shown()
+        assertEquals(before.content, undone.content)
+        assertEquals(NewTabKind.GuitarTabs, undone.kind)
+        assertEquals(TabTuning.Standard, undone.tuning)
+        screen.redo()
+        assertEquals(changed.content, screen.state.shown().content)
+        assertEquals(TabTuning.BassDropD, screen.state.shown().tuning)
+    }
+
+    @Test
+    fun aStaffsTuningCanChangeByItself() = app.scenario {
+        val screen = newCreateTab()
+        screen.tuningUpdated(TabTuning.Standard)
+        screen.typeContent("[tab]${STANDARD_STAFF}[/tab]\nwords\n[tab]${STANDARD_STAFF}[/tab]")
+        val staves = screen.state.shown().editor.content.sections.withIndex().filter { it.value.kind == EditorSection.Kind.Staff }.map { it.index }
+
+        screen.changeStaffTuning(staves[1], NewTabKind.GuitarTabs, TabTuning.DropD, wholeTab = false)
+        val changed = screen.state.shown()
+        assertEquals(TabTuning.Standard, changed.tuning)
+        assertEquals(NewTabKind.Chords, changed.kind)
+        assertTrue(changed.content.contains("E|--3--|"))
+        assertTrue(changed.content.contains("D|--3--|"))
+
+        // undoing it leaves a tuning chosen since alone
+        screen.tuningUpdated(TabTuning.OpenG)
+        screen.undo()
+        assertEquals(TabTuning.OpenG, screen.state.shown().tuning)
+        assertFalse(screen.state.shown().content.contains("D|--3--|"))
+    }
+
+    @Test
+    fun aFixCantChangeTheInstrumentOfTheTab() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Tabs", content = "[tab]${STANDARD_STAFF}[/tab]")
+        val fix = newSuggestFix(wonderwall.songId, wonderwall.tabId)
+        val before = fix.state.shown().content
+
+        fix.changeStaffTuning(0, NewTabKind.BassTabs, TabTuning.BassStandard, wholeTab = true)
+        assertEquals(before, fix.state.shown().content)
+        fix.changeStaffTuning(0, NewTabKind.GuitarTabs, TabTuning.DropD, wholeTab = true)
+        assertEquals(TabTuning.DropD, fix.state.shown().tuning)
+        assertTrue(fix.state.shown().content.contains("D|--3--|"))
+    }
+
+    @Test
     fun makingABigFixANewVersionKeepsAnEarlierDraftOfOne() = app.scenario {
         signIn("alice")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
@@ -997,5 +1094,11 @@ class CreateTest {
         assertEquals("[Verse]\nFrom the fix", fromTheFix.state.shown().content)
         fromTheFix.discardDraft()
         assertEquals("[Verse]\nMy own version", newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).state.shown().content)
+    }
+
+    /** What the tests write */
+    private companion object {
+        /** A guitar staff in standard tuning with a note on its G string and its lowest */
+        const val STANDARD_STAFF = "e|-----|\nB|-----|\nG|--0--|\nD|-----|\nA|-----|\nE|--3--|"
     }
 }

@@ -81,6 +81,9 @@ fun TabStaffGrid(
     onCellTapped: (line: Int, column: Int) -> Unit,
     onEditAsText: () -> Unit,
     onDelete: () -> Unit,
+    /** What the menu calls [onChangeTuning], or null to leave it out */
+    changeTuningLabel: String? = null,
+    onChangeTuning: () -> Unit = {},
 ) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val scroll = rememberScrollState()
@@ -157,6 +160,12 @@ fun TabStaffGrid(
                     text = { Text(stringResource(id = R.string.action_edit_as_text)) },
                     onClick = { menuExpanded = false; onEditAsText() }
                 )
+                if (changeTuningLabel != null) {
+                    DropdownMenuItem(
+                        text = { Text(changeTuningLabel) },
+                        onClick = { menuExpanded = false; onChangeTuning() }
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text(stringResource(id = R.string.action_delete_tablature)) },
                     onClick = { menuExpanded = false; onDelete() }

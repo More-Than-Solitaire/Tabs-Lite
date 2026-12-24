@@ -375,6 +375,26 @@ public struct EditorContent: Hashable, Sendable {
         return EditorContent(lines: newLines)
     }
 
+    /// The text of each line of the staff at `sectionIndex`, or nil if that isn't a staff
+    private func staffLines(_ sectionIndex: Int) -> [String]? {
+        guard sections.indices.contains(sectionIndex), sections[sectionIndex].kind == .staff else { return nil }
+        return lines[sections[sectionIndex].start..<sections[sectionIndex].end].map(\.line.text)
+    }
+
+    /// Whether a staff other than the one at `sectionIndex` has notes written in it
+    public func hasNotesOutside(sectionIndex: Int) -> Bool {
+        sections.indices.contains { $0 != sectionIndex && (staffLines($0).map(TabStaff.hasNotes) ?? false) }
+    }
+
+    /// The staves at `sectionIndex`, or all of them if it's nil, with their strings renamed to `strings` (lowest first)
+    public func renameStrings(to strings: [String], sectionIndex: Int?) -> EditorContent {
+        EditorContent(lines: sections.indices.flatMap { index -> [DocLine] in
+            let old = Array(lines[sections[index].start..<sections[index].end])
+            guard sectionIndex == nil || sectionIndex == index, let texts = staffLines(index), let origin = old.first?.origin else { return old }
+            return TabStaff.renameStrings(texts, to: strings).map { DocLine(line: .raw(RawLine($0)), origin: origin) }
+        })
+    }
+
     public func removeLines(start: Int, end: Int) -> EditorContent {
         guard start >= 0, start <= end, end <= lines.count else { return self }
         return EditorContent(lines: Array(lines[0..<start]) + Array(lines[end...]))
@@ -850,6 +870,32 @@ public enum TabStaff {
         var last = line
         while last < lines.count - 1 && isStringLine(lines[last + 1]) { last += 1 }
         return first...last
+    }
+
+    /// Whether anything is written on the strings in `lines`, besides dashes and bars
+    public static func hasNotes(_ lines: [String]) -> Bool {
+        lines.contains { isStringLine($0) && $0.dropFirst(firstColumn($0)).contains { $0.isLetter || $0.isNumber } }
+    }
+
+    /// `lines` with each staff's strings named after `strings` (lowest first), counted from the lowest one. Simpler than
+    /// Kotlin's, which also knows staves with only some of the strings: only the fakes run this.
+    public static func renameStrings(_ lines: [String], to strings: [String]) -> [String] {
+        let names = stringNames(strings)
+        var renamed: [String] = []
+        var i = 0
+        while i < lines.count {
+            let staff = Array(lines[staffOf(lines, i)])
+            i += staff.count
+            guard isStringLine(staff[0]) else {
+                renamed += staff
+                continue
+            }
+            let bodies = staff.map { String(bar) + $0.dropFirst(firstColumn($0)) }
+            let empty = String(bodies[0].map { $0 == bar ? bar : filler })
+            let kept = Array(repeating: empty, count: max(0, names.count - bodies.count)) + bodies.suffix(names.count)
+            renamed += zip(names, kept).map { $0 + $1 }
+        }
+        return renamed
     }
 
     public static func clamp(_ lines: [String], _ cursor: StaffCursor) -> StaffCursor {

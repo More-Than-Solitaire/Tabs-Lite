@@ -5,6 +5,7 @@ import { useAccount } from '../account/account';
 import { createTab, fetchSongInfo, songWriter, submitTabFix, updateOwnTab } from '../data/create';
 import { fetchTab, refreshTab, type Tab } from '../data/tabs';
 import { OfflineError } from '../model/errors';
+import { hasNotesOutside } from '../model/editorContent';
 import { FIX_REMINDER_TEXT, fixLimitOf } from '../model/fixLimit';
 import { isBigChange } from '../model/fixSize';
 import { canEditDirectly } from '../model/sharing';
@@ -15,6 +16,7 @@ import {
   DEFAULT_TAB_KIND,
   hasTunings,
   DIFFICULTIES,
+  DIFFICULTY_TEXT,
   MAX_CAPO,
   MAX_DESCRIPTION_LENGTH,
   MAX_SUMMARY_LENGTH,
@@ -23,8 +25,11 @@ import {
   kindOfType,
   kindType,
   NEW_TAB_KINDS,
+  NO_TUNING,
   PROBLEM_TEXT,
+  staffStrings,
   submitProblems,
+  toNewTabKind,
   tuningFits,
   tuningFromString,
   tuningLabel,
@@ -35,7 +40,7 @@ import {
   type SongInfo,
   type SubmitProblem,
 } from '../model/newTab';
-import { addedStaff, documentEditorState, insertTablature, redo, replaceContent, startEditing, undo, type DocumentEditorState } from '../model/documentEditor';
+import { addedStaff, changeStaffStrings, documentEditorState, instrumentAfter, insertTablature, redo, replaceContent, startEditing, undo, type DocumentEditorState } from '../model/documentEditor';
 import { importedSongMatch, NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
 import { isFavorite, toggleFavorite } from '../model/playlists';
 import { changedSinceDraft, draftKey, sameDraft, type TabDraft } from '../model/tabDraft';
@@ -54,6 +59,7 @@ import { updateLibrary } from '../store/library';
 import { deleteSavedDraft, keepWorkingDraft, savedDraft, saveDraft, workingDraft } from '../store/tabDrafts';
 import { DocumentEditor } from './components/DocumentEditor';
 import { FeedbackButton } from './components/Feedback';
+import { Icon } from './components/Icon';
 import { Modal } from './components/Modal';
 import { SignInLink } from './components/SignInLink';
 import { SignInToSubmit } from './components/SignInToSubmit';
@@ -96,6 +102,7 @@ const PROBLEM_DETAIL: Record<SubmitProblem, Detail | null> = {
   noTuning: 'tuning',
   tuningDoesNotFitType: 'tuning',
   capoOutOfRange: 'capo',
+  noDescription: 'description',
   descriptionTooLong: 'description',
   summaryTooLong: 'summary',
   nothingChanged: null,
@@ -243,6 +250,8 @@ export function CreateTabPage({
   const [openDetail, setOpenDetail] = useState<Detail | null>(canChangeSong && !songId && !start && (songQuery !== '' || newSong) ? 'song' : null);
   /** Why the tuning dialog opened without the user asking: to add tablature once there's a tuning, or tablature was typed */
   const [tuningRequest, setTuningRequest] = useState<'insertTablature' | 'tablature' | null>(null);
+  /** The section of the staff whose instrument or tuning is being changed, or null */
+  const [tuningStaff, setTuningStaff] = useState<number | null>(null);
   const [showReview, setShowReview] = useState(startInReview);
   /** Whether the user has tried to submit, from when the details still missing are marked */
   const [reviewed, setReviewed] = useState(false);
@@ -274,6 +283,28 @@ export function CreateTabPage({
     const next = update(docRef.current);
     setDoc(next);
     setMarkupState(next.markup);
+  };
+
+  /** Undo or redo the last edit, with the tab's instrument and tuning if it changed those too */
+  const goThroughHistory = (step: 'undo' | 'redo') => {
+    const instrument = instrumentAfter(docRef.current, step);
+    showDoc((s) => (step === 'undo' ? undo : redo)(s, { kind: tabKind, tuning: details.tuning }));
+    if (!instrument) return;
+    setTabKind(instrument.kind);
+    setDetails((d) => ({ ...d, tuning: instrument.tuning }));
+  };
+
+  /** Change the instrument and tuning of the staff at `sectionIndex`, or of the whole tab */
+  const changeStaffTuning = (sectionIndex: number, kind: NewTabKind, tuning: string, wholeTab: boolean) => {
+    // a chords tab with a staff in it is for guitar already
+    const newKind = kind === 'guitarTabs' && tabKind === 'chords' ? tabKind : kind;
+    const newType = creating ? kindType(newKind) : type;
+    const was = wholeTab ? { kind: tabKind, tuning: details.tuning } : undefined;
+    changeDoc((s) => changeStaffStrings(s, wholeTab ? null : sectionIndex, staffStrings(type, details.tuning), staffStrings(newType, tuning), was), tuning);
+    setTuningStaff(null);
+    if (!wholeTab) return;
+    if (creating) setTabKind(newKind);
+    setDetails((d) => ({ ...d, tuning }));
   };
 
   /** A change made in the editor, with the tuning as it is now (just chosen, if `tuning` is given) */
@@ -559,7 +590,9 @@ export function CreateTabPage({
     }
     const kind = kindOfType(baseTabType);
     const tuning = tuningFits(kindType(kind), details.tuning) ? details.tuning : '';
-    const draft: TabDraft = { ...snapshot, fields: { ...snapshot.fields, tuning }, kind, summary: '', keepPrivate: false, original: undefined };
+    // the tab's own description doesn't say what makes the version different
+    const versionDescription = details.versionDescription === original?.versionDescription ? '' : details.versionDescription;
+    const draft: TabDraft = { ...snapshot, fields: { ...snapshot.fields, versionDescription, tuning }, kind, summary: '', keepPrivate: false, original: undefined };
     const versionKey = draftKey({ songId, fromTabId: fixTabId });
     let isSaved = false;
     if (!savedDraft(versionKey)) {
@@ -581,7 +614,7 @@ export function CreateTabPage({
   const problems = submitProblems(
     mode === 'fix' || mode === 'edit'
       ? { fields, summary, original: original && (mode === 'fix' || ownTab) ? original : null, type }
-      : { fields, summary: '', song: song ?? (songId && songState.kind !== 'notFound' ? { songName: '', artistName: '' } : null), type },
+      : { fields, summary: '', song: song ?? (songId && songState.kind !== 'notFound' ? { songName: '', artistName: '' } : null), type, isVersion: mode === 'version' },
   );
 
   /** Add a staff of tablature at the cursor, asking for the tuning first if there's none */
@@ -814,7 +847,7 @@ export function CreateTabPage({
           </DetailChip>
         )}
         <DetailChip onClick={() => setOpenDetail('capo')}>Capo: {capoText(details.capo)}</DetailChip>
-        <DetailChip onClick={() => setOpenDetail('description')}>{details.versionDescription.trim() ? 'Description' : 'Add description'}</DetailChip>
+        <DetailChip needsAttention={reviewed && problems.includes('noDescription')} onClick={() => setOpenDetail('description')}>{details.versionDescription.trim() ? 'Description' : 'Add description'}</DetailChip>
         <button
           type="button"
           class="detail-chip"
@@ -854,9 +887,11 @@ export function CreateTabPage({
             onMoveCursor={moveCursorInDoc}
             onInsertTablature={addTablature}
             // their keys work from anywhere on the page, which `inert` doesn't stop
-            onUndo={() => !submitting && showDoc(undo)}
-            onRedo={() => !submitting && showDoc(redo)}
+            onUndo={() => !submitting && goThroughHistory('undo')}
+            onRedo={() => !submitting && goThroughHistory('redo')}
             footerEnd={reviewButton}
+            changeTuningLabel={creating ? 'Change instrument or tuning' : hasTunings(type) ? 'Change tuning' : null}
+            onChangeStaffTuning={setTuningStaff}
           />
         )}
       </div>
@@ -898,6 +933,17 @@ export function CreateTabPage({
             setOpenDetail(null);
             setTuningRequest(null);
           }}
+        />
+      )}
+
+      {tuningStaff !== null && (
+        <StaffTuningDialog
+          tabKind={creating ? tabKind : null}
+          type={type}
+          tuning={details.tuning}
+          otherStavesHaveNotes={hasNotesOutside(doc.content, tuningStaff)}
+          onChange={(kind, tuning, wholeTab) => changeStaffTuning(tuningStaff, kind ?? tabKind, tuning, wholeTab)}
+          onClose={() => setTuningStaff(null)}
         />
       )}
 
@@ -1084,6 +1130,7 @@ function DetailDialog({
 }) {
   const { title, hint } = DETAIL_TEXT[detail];
   const { tuning, capo } = details;
+  const [showDifficulties, setShowDifficulties] = useState(false);
   // a tuning the list doesn't have (from an existing tab) stays selectable
   const tunings = !tuning || typeTunings.some((t) => t.value === tuning) ? typeTunings : [...typeTunings, { value: tuning, label: tuningLabel(tuning) }];
   const done = (
@@ -1095,7 +1142,21 @@ function DetailDialog({
   );
   return (
     <Modal title={title} onClose={onClose}>
-      <p class="hint">{hint}</p>
+      <div class="detail-hint">
+        <p class="hint">{hint}</p>
+        {detail === 'difficulty' && (
+          <button
+            type="button"
+            class="icon-button"
+            title="What the levels mean"
+            aria-label="What the levels mean"
+            aria-expanded={showDifficulties}
+            onClick={() => setShowDifficulties((show) => !show)}
+          >
+            <Icon name="info" />
+          </button>
+        )}
+      </div>
       {detail === 'type' && (
         <>
           <Choices
@@ -1123,7 +1184,7 @@ function DetailDialog({
       )}
       {detail === 'difficulty' && (
         <Choices
-          options={DIFFICULTIES.map((d) => ({ value: d, label: capitalize(d) }))}
+          options={DIFFICULTIES.map((d) => ({ value: d, label: capitalize(d), supporting: showDifficulties ? DIFFICULTY_TEXT[d] : undefined }))}
           selected={details.difficulty}
           onSelect={(difficulty) => {
             onDetailsChange({ difficulty: difficulty as Difficulty });
@@ -1176,6 +1237,68 @@ function DetailDialog({
           {done}
         </>
       )}
+    </Modal>
+  );
+}
+
+/** Asks which instrument and tuning a staff of tablature is for, and whether the rest of the tab is too (the app's `StaffTuningSheet`) */
+function StaffTuningDialog({
+  tabKind,
+  type,
+  tuning,
+  otherStavesHaveNotes,
+  onChange,
+  onClose,
+}: {
+  /** What a new tab is; null for a fix or an edit, which can only change the tuning */
+  tabKind: NewTabKind | null;
+  /** The tab's type now */
+  type: string;
+  /** The tab's tuning now, or empty */
+  tuning: string;
+  /** Whether changing the whole tab renames the strings under other notes */
+  otherStavesHaveNotes: boolean;
+  /** `kind` is null if only the tuning can change */
+  onChange: (kind: NewTabKind | null, tuning: string, wholeTab: boolean) => void;
+  onClose: () => void;
+}) {
+  // tablature in a chords tab is for guitar
+  const [kind, setKind] = useState<NewTabKind | null>(tabKind === 'chords' ? 'guitarTabs' : tabKind);
+  const [chosen, setChosen] = useState(tuning);
+  const newType = kind ? kindType(kind) : type;
+  const fits = tuningFits(newType, chosen);
+  return (
+    <Modal title={kind ? 'Change instrument or tuning' : 'Change tuning'} onClose={onClose}>
+      <p class="hint">Renames the strings and keeps the frets as written. Strings the new instrument doesn’t have are removed.</p>
+      {kind && (
+        <>
+          <h3 class="choices-title">Instrument</h3>
+          <Choices
+            options={NEW_TAB_KINDS.filter((k) => isTabsKind(k.value)).map((k) => ({ value: k.value, label: k.instrument }))}
+            selected={kind}
+            onSelect={(value) => {
+              const next = toNewTabKind(value);
+              setKind(next);
+              if (!tuningFits(kindType(next), chosen)) setChosen(tuningsForType(kindType(next))[0]?.value ?? NO_TUNING);
+            }}
+          />
+        </>
+      )}
+      {hasTunings(newType) && (
+        <>
+          {kind && <h3 class="choices-title">Tuning</h3>}
+          <Choices options={tuningsForType(newType).map((t) => ({ value: t.value, label: t.label, supporting: t.value }))} selected={chosen} onSelect={setChosen} />
+        </>
+      )}
+      {otherStavesHaveNotes && <p class="notice">Other tablature in this tab already has notes. Changing the whole tab renames its strings too, but doesn’t move its notes.</p>}
+      <div class="actions">
+        <button type="button" disabled={!fits} onClick={() => onChange(kind, chosen, false)}>
+          Only this tablature
+        </button>
+        <button type="button" class="primary" disabled={!fits} onClick={() => onChange(kind, chosen, true)}>
+          Change the whole tab
+        </button>
+      </div>
     </Modal>
   );
 }

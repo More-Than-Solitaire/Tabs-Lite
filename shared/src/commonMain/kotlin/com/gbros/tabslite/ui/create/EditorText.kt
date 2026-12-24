@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.create
 
+import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
@@ -28,6 +29,8 @@ data class DocumentEditorState(
     val composition: TextSelection? = null,
     /** Goes up whenever the cursor should take the focus */
     val focusRequest: Int = 0,
+    /** Whether undo or redo moved the cursor last, which should only take the focus if the keyboard is open already */
+    val cursorFromHistory: Boolean = false,
     /** Whether the fret pad is open, writing in the staff with the cursor */
     val fretPadOpen: Boolean = false,
     /** The staff with the cursor shows as text to type in, instead of with the fret pad */
@@ -76,6 +79,11 @@ interface IDocumentEditorActions {
     fun editStaffAsText(sectionIndex: Int)
     /** Removes the staff at [sectionIndex] */
     fun deleteStaff(sectionIndex: Int)
+    /**
+     * Renames the strings of the staff at [sectionIndex] for an instrument and [tuning] (null for drums). With [wholeTab],
+     * every staff's, and the tab's type and tuning change too. Ignored if the tab can't be of that [kind].
+     */
+    fun changeStaffTuning(sectionIndex: Int, kind: NewTabKind, tuning: TabTuning?, wholeTab: Boolean)
 
     /** Puts the content and cursor back to before the last edit; does nothing if there's none */
     fun undo()

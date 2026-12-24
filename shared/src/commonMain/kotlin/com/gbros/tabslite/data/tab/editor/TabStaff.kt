@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data.tab.editor
 
 import com.gbros.tabslite.data.tab.TablatureTranspose
+import com.gbros.tabslite.data.tab.TabTuning
 import kotlin.math.abs
 
 /** [line] is a line of a staff section (one string of a staff) and [column] a character in it */
@@ -22,6 +23,15 @@ object TabStaff {
     /** Hammer-on, pull-off, slides, bend, release, vibrato, muted */
     const val SYMBOLS = "hp/\\br~x"
 
+    /** The lines of a new drum staff, lowest first like a tuning's strings: bass drum, snare, hi-hat, crash */
+    val DRUM_LINES = listOf("B", "S", "HH", "C")
+
+    /** A string's name at the start of its line: before a bar (`F# |`, or a drum's `HH|`), or a note before a space */
+    private val STRING_NAME = Regex("^\\s*[A-Za-z][A-Za-z#]?\\s*(?=[|:])|^\\s*[A-Ga-g][#b]?(?=\\s)")
+
+    /** The names on the lines of a whole staff, in each tuning and for drums, as [namesOf] gives them */
+    private val WHOLE_STAVES: Set<List<String>> by lazy { (TabTuning.entries.map { it.strings } + listOf(DRUM_LINES)).map { namesOf(emptyStaff(stringNames(it))) }.toSet() }
+
     /** Whether [line] is a string of a staff, and so editable as a grid */
     fun isStringLine(line: String): Boolean = TablatureTranspose.isStaffLine(line)
 
@@ -38,6 +48,56 @@ object TabStaff {
 
     /** An empty staff for strings named [names] (see [stringNames]), [width] columns wide */
     fun emptyStaff(names: List<String>, width: Int = 24): List<String> = names.map { it + BAR + FILLER.toString().repeat(width) + BAR }
+
+    /** Whether anything is written on the strings in [lines], besides dashes and bars */
+    fun hasNotes(lines: List<String>): Boolean = lines.any { isStringLine(it) && bodyOf(it).any(Char::isLetterOrDigit) }
+
+    /**
+     * [lines] with their staves changed from the strings [from] to [to] (both lowest first). What's written stays on its
+     * string, counted from the lowest one: strings are added or removed at the top. A staff that doesn't fit [from] stays.
+     */
+    fun renameStrings(lines: List<String>, from: List<String>, to: List<String>): List<String> {
+        val renamed = mutableListOf<String>()
+        var i = 0
+        while (i < lines.size) {
+            val staff = lines.slice(staffOf(lines, i))
+            val isSeveral = from.isNotEmpty() && staff.size > from.size && staff.size % from.size == 0
+            when {
+                !isStringLine(staff.first()) -> renamed += staff
+                // staves without an empty line between them
+                isSeveral -> staff.chunked(from.size).forEach { renamed += renameStaff(it, from, to) }
+                else -> renamed += renameStaff(staff, from, to)
+            }
+            i += staff.size
+        }
+        return renamed
+    }
+
+    /** [renameStrings] of one [staff] */
+    private fun renameStaff(staff: List<String>, from: List<String>, to: List<String>): List<String> {
+        val names = stringNames(to)
+        val bodies = staff.map { line -> bodyOf(line).let { if (it.firstOrNull() in listOf(BAR, ':', ' ')) it else BAR + it } }
+        if (staff.size == names.size) return names.zip(bodies) { name, body -> name + body }
+        if (staff.size == from.size || namesOf(staff) in WHOLE_STAVES) {
+            val added = List((names.size - staff.size).coerceAtLeast(0)) { bodies.first().map { if (it == BAR || it == ':' || it == ' ') it else FILLER }.joinToString("") }
+            return names.zip(added + bodies.takeLast(names.size)) { name, body -> name + body }
+        }
+        // only some of the strings, as a riff can be written: each keeps its place in the tuning
+        if (from.size != to.size) return staff
+        val fromNames = stringNames(from).map { it.trim().lowercase() }
+        var next = 0
+        return namesOf(staff).zip(bodies) { name, body ->
+            val string = (next..fromNames.lastIndex).firstOrNull { fromNames[it] == name } ?: return staff
+            next = string + 1
+            names[string] + body
+        }
+    }
+
+    /** The names of the strings in [lines], in lower case; empty for one without a name */
+    private fun namesOf(lines: List<String>): List<String> = lines.map { STRING_NAME.find(it)?.value.orEmpty().trim().lowercase() }
+
+    /** [line] without its string's name */
+    private fun bodyOf(line: String): String = line.substring(STRING_NAME.find(line)?.value?.length ?: 0)
 
     /** The first column of [line] that holds notes: just after its first bar, or 0 if it has none */
     fun firstColumn(line: String): Int = line.indexOf(BAR).let { if (it == -1) 0 else it + 1 }

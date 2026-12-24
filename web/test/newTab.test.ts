@@ -102,6 +102,13 @@ describe('submitProblems for a new tab', () => {
     expect(problems(fields)).toEqual([]);
   });
 
+  it('asks what makes a new version different', () => {
+    const version = (versionDescription: string) => submitProblems({ fields: { ...fields, versionDescription }, summary: '', song, isVersion: true });
+    expect(version(' ')).toEqual(['noDescription']);
+    expect(version('With the solo')).toEqual([]);
+    expect(problems({ ...fields, versionDescription: '' })).toEqual([]);
+  });
+
   it('lists missing or out-of-range fields in the order the review shows them', () => {
     expect(problems({ ...fields, content: ' \n ' })).toEqual(['noContent']);
     expect(problems({ ...fields, difficulty: '' })).toEqual(['noDifficulty']);

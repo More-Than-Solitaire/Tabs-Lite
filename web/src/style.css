@@ -2841,7 +2841,29 @@ fieldset.card legend {
   font-family: var(--mono);
 }
 
+/* the keys that move the cursor stand out from those that write */
+.fret-pad-row button.arrow {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
 /* The detail dialogs */
+.detail-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.detail-hint .hint {
+  flex: 1;
+}
+
+.choices-title {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.95rem;
+}
+
 .choices {
   display: flex;
   flex-direction: column;

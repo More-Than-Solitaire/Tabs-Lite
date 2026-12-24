@@ -339,6 +339,24 @@ data class EditorContent(val lines: List<DocLine>) {
         return EditorContent(newLines)
     }
 
+    /** The staves at [sectionIndex], or all of them if it's null, changed from the strings [from] to [to] as [TabStaff.renameStrings] does */
+    fun renameStrings(from: List<String>, to: List<String>, sectionIndex: Int? = null): EditorContent = EditorContent(
+        sections.flatMapIndexed { index, section ->
+            val old = lines.subList(section.start, section.end)
+            if (section.kind != EditorSection.Kind.Staff || (sectionIndex != null && sectionIndex != index)) return@flatMapIndexed old
+            val texts = TabStaff.renameStrings(old.map { it.line.text }, from, to)
+            texts.mapIndexed { i, text ->
+                val origin = if (texts.size == old.size) old[i].origin else old.first().origin
+                DocLine(if (text.isBlank()) ChordLine(text) else RawLine(text), origin)
+            }
+        }
+    )
+
+    /** Whether a staff other than the one at [sectionIndex] has notes written in it */
+    fun hasNotesOutside(sectionIndex: Int): Boolean = sections.withIndex().any { (index, section) ->
+        index != sectionIndex && section.kind == EditorSection.Kind.Staff && TabStaff.hasNotes(lines.subList(section.start, section.end).map { it.line.text })
+    }
+
     /** Removes the lines from [start] up to, not including, [end]; nothing changes if that isn't a valid range */
     fun removeLines(start: Int, end: Int): EditorContent {
         if (start !in 0..end || end > lines.size) return this

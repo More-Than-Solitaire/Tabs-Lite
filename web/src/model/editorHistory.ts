@@ -3,6 +3,13 @@
  * tests: change both together.
  */
 import type { DocPosition, EditorContent } from './editorContent';
+import type { NewTabKind } from './newTab';
+
+/** What the tab is written for, as its details have it */
+export interface TabInstrument {
+  kind: NewTabKind;
+  tuning: string;
+}
 
 /** What the tab editor had at one moment, which undo and redo go back to */
 export interface EditorSnapshot {
@@ -14,6 +21,8 @@ export interface EditorSnapshot {
   markup: string;
   /** Whether the staff with the cursor was shown as text to type in */
   staffAsText: boolean;
+  /** What the whole tab was written for, or missing if the edit left that alone */
+  instrument?: TabInstrument;
 }
 
 /** Letters typed or deleted one after another, which are undone together */
@@ -75,14 +84,17 @@ export function typed(history: EditorHistory, before: EditorSnapshot, after: Edi
 /** The editor before the last edit and the history then, given the editor as it is now, or null if there's nothing to undo */
 export function undoStep(history: EditorHistory, current: EditorSnapshot): [EditorSnapshot, EditorHistory] | null {
   const step = history.undoSteps.at(-1);
-  return step ? [step, { undoSteps: history.undoSteps.slice(0, -1), redoSteps: [...history.redoSteps, current], run: null }] : null;
+  return step ? [step, { undoSteps: history.undoSteps.slice(0, -1), redoSteps: [...history.redoSteps, asChangedWith(current, step)], run: null }] : null;
 }
 
 /** The editor after the edit undone last and the history then, given the editor as it is now, or null if there's nothing to redo */
 export function redoStep(history: EditorHistory, current: EditorSnapshot): [EditorSnapshot, EditorHistory] | null {
   const step = history.redoSteps.at(-1);
-  return step ? [step, { undoSteps: [...history.undoSteps, current], redoSteps: history.redoSteps.slice(0, -1), run: null }] : null;
+  return step ? [step, { undoSteps: [...history.undoSteps, asChangedWith(current, step)], redoSteps: history.redoSteps.slice(0, -1), run: null }] : null;
 }
+
+/** `current`, leaving the instrument alone unless the step to `other` changes it */
+const asChangedWith = (current: EditorSnapshot, other: EditorSnapshot): EditorSnapshot => (other.instrument ? current : { ...current, instrument: undefined });
 
 /** The text from `start` to `end` of the document, and what was `inserted` in its place; `startsWord` if a word begins in it */
 interface TextChange {

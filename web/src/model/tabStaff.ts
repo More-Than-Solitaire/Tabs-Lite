@@ -6,6 +6,7 @@
  * (inserting, deleting, widening for a two-digit fret) apply to every string of the staff, so it stays
  * aligned. Nothing assumes six strings: a staff has as many lines as its tuning has strings.
  */
+import { STAFF_KINDS } from './newTab';
 import { isStaffLine } from './tablature';
 
 /** A cell of tablature: `line` is a line of a staff section (one string of a staff) and `column` a character in it */
@@ -44,6 +45,64 @@ export function stringNames(strings: string[]): string[] {
 /** An empty staff for strings named `names` (see `stringNames`), `width` columns wide */
 export function emptyStaff(names: string[], width = 24): string[] {
   return names.map((name) => name + BAR + FILLER.repeat(width) + BAR);
+}
+
+/** A string's name at the start of its line: before a bar (`F# |`, or a drum's `HH|`), or a note before a space */
+const STRING_NAME = /^\s*[A-Za-z][A-Za-z#]?\s*(?=[|:])|^\s*[A-Ga-g][#b]?(?=\s)/;
+
+/** The names of the strings in `lines`, in lower case; empty for one without a name */
+const namesOf = (lines: string[]): string[] => lines.map((line) => (STRING_NAME.exec(line)?.[0] ?? '').trim().toLowerCase());
+
+/** `line` without its string's name */
+const bodyOf = (line: string): string => line.slice(STRING_NAME.exec(line)?.[0].length ?? 0);
+
+/** Whether `lines` are named as a whole staff is, in any tuning or for drums */
+const isWholeStaff = (lines: string[]): boolean => STAFF_KINDS.some((strings) => namesOf(emptyStaff(stringNames(strings))).join() === namesOf(lines).join());
+
+/** Whether anything is written on the strings in `lines`, besides dashes and bars */
+export const hasNotes = (lines: string[]): boolean => lines.some((line) => isStringLine(line) && /[a-z0-9]/i.test(bodyOf(line)));
+
+/**
+ * `lines` with their staves changed from the strings `from` to `to` (both lowest first). What's written stays on its
+ * string, counted from the lowest one: strings are added or removed at the top. A staff that doesn't fit `from` stays.
+ */
+export function renameStrings(lines: string[], from: string[], to: string[]): string[] {
+  const renamed: string[] = [];
+  for (let i = 0; i < lines.length; ) {
+    const [first, last] = staffOf(lines, i);
+    const staff = lines.slice(first, last + 1);
+    if (!isStringLine(staff[0])) renamed.push(...staff);
+    else if (from.length > 0 && staff.length > from.length && staff.length % from.length === 0) {
+      // staves without an empty line between them
+      for (let at = 0; at < staff.length; at += from.length) renamed.push(...renameStaff(staff.slice(at, at + from.length), from, to));
+    } else renamed.push(...renameStaff(staff, from, to));
+    i += staff.length;
+  }
+  return renamed;
+}
+
+/** `renameStrings` of one `staff` */
+function renameStaff(staff: string[], from: string[], to: string[]): string[] {
+  const names = stringNames(to);
+  const bodies = staff.map(bodyOf).map((body) => (/^[|: ]/.test(body) ? body : BAR + body));
+  if (staff.length === names.length) return names.map((name, i) => name + bodies[i]);
+  if (staff.length === from.length || isWholeStaff(staff)) {
+    const added = Array<string>(Math.max(0, names.length - staff.length)).fill(bodies[0].replace(/[^|: ]/g, FILLER));
+    const kept = [...added, ...bodies.slice(-names.length)];
+    return names.map((name, i) => name + kept[i]);
+  }
+  // only some of the strings, as a riff can be written: each keeps its place in the tuning
+  if (from.length !== to.length) return staff;
+  const fromNames = stringNames(from).map((name) => name.trim().toLowerCase());
+  const renamed: string[] = [];
+  let next = 0;
+  for (const [i, name] of namesOf(staff).entries()) {
+    const string = fromNames.indexOf(name, next);
+    if (string === -1) return staff;
+    next = string + 1;
+    renamed.push(names[string] + bodies[i]);
+  }
+  return renamed;
 }
 
 /** The first column of `line` that holds notes: just after the bar following the string name */

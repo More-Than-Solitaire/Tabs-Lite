@@ -113,6 +113,13 @@ export function tuningFromString(tuning: string, type: string = 'Chords'): strin
 export const DIFFICULTIES = ['novice', 'intermediate', 'advanced'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 
+/** What each difficulty means, for choosing one (the app's `description_difficulty_…` strings) */
+export const DIFFICULTY_TEXT: Record<Difficulty, string> = {
+  novice: 'A few common open chords, such as G, C, D and Em, or a short riff or melody played one note at a time.',
+  intermediate: 'More chords or faster changes, with some barre or seventh chords. Tablature with hammer-ons, slides or bends, or several notes at once.',
+  advanced: 'Many different chords, with extended or slash chords all over the neck. Long or fast solos, and full fingerstyle arrangements.',
+};
+
 export const MAX_CAPO = 30;
 export const MAX_DESCRIPTION_LENGTH = 10000;
 /** The longest "What did you change?" note on a suggested fix (the rules' limit). */
@@ -176,6 +183,12 @@ export interface NewTabFields {
   capo: number;
 }
 
+/** The strings of a staff in a tab of `type`, lowest first: the kit's lines for drums, and none until there's a `tuning` */
+export const staffStrings = (type: string, tuning: string): string[] => (hasTunings(type) ? tuningStrings(tuning) : DRUM_LINES);
+
+/** Every tuning's strings, and a drum kit's, lowest first */
+export const STAFF_KINDS: string[][] = [...[...TUNINGS, ...BASS_TUNINGS, ...UKULELE_TUNINGS].map((t) => tuningStrings(t.value)), DRUM_LINES];
+
 /** Whether two tabs' fields are the same, to tell whether a fix or an edit changed anything */
 export function sameFields(a: NewTabFields, b: NewTabFields): boolean {
   return a.content === b.content && a.versionDescription === b.versionDescription && a.difficulty === b.difficulty && a.tuning === b.tuning && a.capo === b.capo;
@@ -206,6 +219,8 @@ export type SubmitProblem =
   /** The tuning is for another instrument than the tab's type, as a tab from elsewhere can have */
   | 'tuningDoesNotFitType'
   | 'capoOutOfRange'
+  /** A new version has to say what makes it different */
+  | 'noDescription'
   | 'descriptionTooLong'
   | 'summaryTooLong'
   /** Suggesting a fix or editing the user's own tab, but nothing differs from the tab */
@@ -221,6 +236,7 @@ export const PROBLEM_TEXT: Record<SubmitProblem, string> = {
   noTuning: 'Choose a tuning',
   tuningDoesNotFitType: 'Choose a tuning for this type of tab',
   capoOutOfRange: `The capo must be between fret 0 and ${MAX_CAPO}`,
+  noDescription: 'Describe what makes this version different',
   descriptionTooLong: 'Shorten the description',
   summaryTooLong: 'Shorten what you changed',
   nothingChanged: 'Change something in the tab to suggest a fix',
@@ -241,10 +257,12 @@ export interface SubmitCheck {
   original?: NewTabFields | null;
   /** The tab's type, whose instrument the tuning must be for */
   type?: string;
+  /** Whether this is a new version of a song, which needs a description */
+  isVersion?: boolean;
 }
 
 /** What stops a tab from being submitted (`CreateTabViewModel.problemsOf`), in the order the review lists it */
-export function submitProblems({ fields, summary, song, original, type = 'Chords' }: SubmitCheck): SubmitProblem[] {
+export function submitProblems({ fields, summary, song, original, type = 'Chords', isVersion = false }: SubmitCheck): SubmitProblem[] {
   const changesExistingTab = original !== undefined;
   const problems: SubmitProblem[] = [];
   if (changesExistingTab) {
@@ -256,6 +274,7 @@ export function submitProblems({ fields, summary, song, original, type = 'Chords
   if (!fields.difficulty) problems.push('noDifficulty');
   if (!tuningFits(type, fields.tuning)) problems.push(fields.tuning && tuningFromString(fields.tuning) ? 'tuningDoesNotFitType' : 'noTuning');
   if (!Number.isInteger(fields.capo) || fields.capo < 0 || fields.capo > MAX_CAPO) problems.push('capoOutOfRange');
+  if (isVersion && !fields.versionDescription.trim()) problems.push('noDescription');
   if (fields.versionDescription.length > MAX_DESCRIPTION_LENGTH) problems.push('descriptionTooLong');
   if (summary.length > MAX_SUMMARY_LENGTH) problems.push('summaryTooLong');
   if (original && sameFields(fields, original)) problems.push('nothingChanged');

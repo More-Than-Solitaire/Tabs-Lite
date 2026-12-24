@@ -1,6 +1,9 @@
 package com.gbros.tabslite.ui.create
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -8,6 +11,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -16,7 +21,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
+import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.DocPosition
+import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -54,9 +61,11 @@ class DocumentEditorTouchTest {
     /** The chord above the text, rather than the one in the bar */
     private val chord get() = compose.onAllNodesWithText("Am").onFirst()
 
+    /** What the editor shows */
+    private var state by mutableStateOf(DocumentEditorState(EditorContent.fromMarkup(lines.joinToString("\n")), selection = null, composition = null, focusRequest = 0))
+
     @Before
     fun showEditor() {
-        val state = DocumentEditorState(EditorContent.fromMarkup(lines.joinToString("\n")), selection = null, composition = null, focusRequest = 0)
         val recordHaptics = object : HapticFeedback {
             override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
                 haptics += hapticFeedbackType
@@ -67,6 +76,15 @@ class DocumentEditorTouchTest {
                 CompositionLocalProvider(LocalHapticFeedback provides recordHaptics) { DocumentEditor(state = state, actions = actions) }
             }
         }
+    }
+
+    @Test
+    fun undoDoesntOpenTheKeyboard() {
+        val cursor = DocSelection(DocPosition(0, 2))
+        compose.runOnIdle { state = state.copy(selection = cursor, focusRequest = 1, cursorFromHistory = true) }
+        field.assertIsNotFocused()
+        compose.runOnIdle { state = state.copy(selection = cursor, focusRequest = 2, cursorFromHistory = false) }
+        field.assertIsFocused()
     }
 
     @Test
@@ -171,6 +189,7 @@ class DocumentEditorTouchTest {
         override fun closeFretPad() {}
         override fun editStaffAsText(sectionIndex: Int) {}
         override fun deleteStaff(sectionIndex: Int) {}
+        override fun changeStaffTuning(sectionIndex: Int, kind: NewTabKind, tuning: TabTuning?, wholeTab: Boolean) {}
         override fun undo() {}
         override fun redo() {}
     }

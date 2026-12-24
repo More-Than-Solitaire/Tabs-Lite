@@ -94,6 +94,26 @@ final class FakeCreateTabTests: XCTestCase {
     private func ready(_ create: FakeCreateTabViewModel) {
         create.difficultyUpdated(difficulty: .novice)
         create.tuningUpdated(tuning: .standard)
+        create.versionDescriptionUpdated(versionDescription: "With the solo")
+    }
+
+    func testANewVersionNeedsADescription() {
+        let version = FakeCreateTabViewModel(store: FakeStore(), songId: "song-amazing-grace", tabId: "sample-amazing-grace")
+        ready(version)
+        XCTAssertTrue(version.state.canSubmit)
+        version.versionDescriptionUpdated(versionDescription: " ")
+        XCTAssertEqual(version.state.problems, [.noDescription])
+    }
+
+    func testAStaffsTuningChangesTheWholeTab() {
+        let create = FakeCreateTabViewModel(store: FakeStore(), songId: "song-amazing-grace")
+        create.tuningUpdated(tuning: .standard)
+        create.insertTablature()
+        let staff = create.state.editor.content.sections.firstIndex { $0.kind == .staff } ?? 0
+        create.changeStaffTuning(sectionIndex: staff, kind: .bassTabs, tuning: .bassDropD, wholeTab: true)
+        XCTAssertEqual(create.state.kind, .bassTabs)
+        XCTAssertEqual(create.state.tuning, .bassDropD)
+        XCTAssertEqual(create.state.editor.content.lines.map(\.line.text).filter { TabStaff.isStringLine($0) }.map { $0.prefix(1) }, ["G", "D", "A", "D"])
     }
 
     func testANewTabIsKeptPrivateUnlessTheUserSubmitsItForReview() throws {

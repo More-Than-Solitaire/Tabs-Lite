@@ -220,6 +220,8 @@ fun CreateTabContentScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     var showPreview by rememberSaveable { mutableStateOf(false) }
     var openDetail by rememberSaveable { mutableStateOf<TabDetail?>(null) }
+    // the section of the staff whose instrument or tuning is being changed
+    var tuningStaff by rememberSaveable { mutableStateOf<Int?>(null) }
     var showReview by rememberSaveable { mutableStateOf(openReview) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     KeepScreenOn()
@@ -492,6 +494,7 @@ fun CreateTabContentScreen(
                 songName = if (state.canChangeSong) state.songName else null,
                 kind = if (state.canChangeType) state.kind else null,
                 hasTuning = state.tunings.isNotEmpty(),
+                needsDescription = state.needsDescription,
             )
             HorizontalDivider()
         }
@@ -529,7 +532,13 @@ fun CreateTabContentScreen(
                 DocumentEditor(
                     state = state.editor,
                     actions = actions,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    changeTuningLabel = when {
+                        state.canChangeType -> stringResource(id = R.string.action_change_instrument_or_tuning)
+                        state.tunings.isNotEmpty() -> stringResource(id = R.string.action_change_tuning)
+                        else -> null
+                    },
+                    onChangeStaffTuning = { tuningStaff = it },
                 )
             }
         }
@@ -566,6 +575,21 @@ fun CreateTabContentScreen(
                 if (detail == TabDetail.Tuning) actions.tuningSheetClosed()
                 openDetail = null
             },
+        )
+    }
+
+    tuningStaff?.let { sectionIndex ->
+        StaffTuningSheet(
+            kind = state.kind,
+            tuning = state.tuning,
+            tunings = state.tunings,
+            canChangeInstrument = state.canChangeType,
+            otherStavesHaveNotes = state.editor.content.hasNotesOutside(sectionIndex),
+            onChange = { kind, tuning, wholeTab ->
+                tuningStaff = null
+                actions.changeStaffTuning(sectionIndex, kind, tuning, wholeTab)
+            },
+            onDismiss = { tuningStaff = null },
         )
     }
 

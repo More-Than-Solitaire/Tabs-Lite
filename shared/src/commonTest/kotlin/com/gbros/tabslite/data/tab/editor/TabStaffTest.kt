@@ -2,6 +2,7 @@ package com.gbros.tabslite.data.tab.editor
 
 import com.gbros.tabslite.data.tab.TabTuning
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
@@ -125,5 +126,51 @@ class TabStaffTest {
     @Test
     fun movingBetweenStringsKeepsTheColumn() {
         assertEquals(StaffCursor(2, 5), TabStaff.move(staff, StaffCursor(0, 5), columns = 0, strings = 2).cursor)
+    }
+
+    /** A guitar staff with a note on its top and bottom strings, its strings named [names] (highest first) */
+    private fun guitar(vararg names: String) = names.mapIndexed { i, name -> name + if (i == 0 || i == 5) "|--${i}--|" else "|-----|" }
+
+    @Test
+    fun changingTheTuningRenamesTheStrings() {
+        val standard = guitar("e", "B", "G", "D", "A", "E")
+        assertEquals(guitar("E", "B", "G", "D", "A", "D"), TabStaff.renameStrings(standard, TabTuning.Standard.strings, TabTuning.DropD.strings))
+        // names stay as wide as each other, so the strings line up
+        assertEquals(guitar("d ", "A ", "F#", "D ", "A ", "D "), TabStaff.renameStrings(standard, TabTuning.Standard.strings, TabTuning.OpenD.strings))
+        assertEquals(standard, TabStaff.renameStrings(guitar("d ", "A ", "F#", "D ", "A ", "D "), TabTuning.OpenD.strings, TabTuning.Standard.strings))
+    }
+
+    @Test
+    fun changingTheInstrumentKeepsTheLowestStrings() {
+        val standard = guitar("e", "B", "G", "D", "A", "E")
+        val bass = listOf("G|-----|", "D|-----|", "A|-----|", "E|--5--|")
+        assertEquals(bass, TabStaff.renameStrings(standard, TabTuning.Standard.strings, TabTuning.BassStandard.strings))
+        assertEquals(listOf("e|-----|", "B|-----|") + bass, TabStaff.renameStrings(bass, TabTuning.BassStandard.strings, TabTuning.Standard.strings))
+        // a bass staff in a guitar tab is still a whole staff
+        assertEquals(listOf("e|-----|", "B|-----|") + bass, TabStaff.renameStrings(bass, TabTuning.Standard.strings, TabTuning.Standard.strings))
+        assertEquals(listOf("C |-----|", "HH|-----|", "S |-----|", "B |--5--|"), TabStaff.renameStrings(bass, TabTuning.BassStandard.strings, TabStaff.DRUM_LINES))
+    }
+
+    @Test
+    fun renamingLeavesWhatDoesntFitTheTuning() {
+        val from = TabTuning.Standard.strings
+        // a riff on two of the strings
+        assertEquals(listOf("A|--3--|", "D|--0--|"), TabStaff.renameStrings(listOf("A|--3--|", "E|--0--|"), from, TabTuning.DropD.strings))
+        assertEquals(listOf("A|--3--|", "E|--0--|"), TabStaff.renameStrings(listOf("A|--3--|", "E|--0--|"), from, TabTuning.BassStandard.strings))
+        // two staves, with and without a line between them
+        val standard = guitar("e", "B", "G", "D", "A", "E")
+        val dropD = guitar("E", "B", "G", "D", "A", "D")
+        assertEquals(dropD + "" + dropD, TabStaff.renameStrings(standard + "" + standard, from, TabTuning.DropD.strings))
+        assertEquals(dropD + dropD, TabStaff.renameStrings(standard + standard, from, TabTuning.DropD.strings))
+        // strings without names get them
+        assertEquals(dropD, TabStaff.renameStrings(guitar("", "", "", "", "", ""), from, TabTuning.DropD.strings))
+    }
+
+    @Test
+    fun onlyWrittenStavesHaveNotes() {
+        assertTrue(TabStaff.hasNotes(staff))
+        assertTrue(TabStaff.hasNotes(listOf("HH|--x--|")))
+        assertFalse(TabStaff.hasNotes(TabStaff.emptyStaff(TabStaff.stringNames(TabTuning.Standard.strings))))
+        assertFalse(TabStaff.hasNotes(TabStaff.emptyStaff(TabStaff.stringNames(TabStaff.DRUM_LINES))))
     }
 }

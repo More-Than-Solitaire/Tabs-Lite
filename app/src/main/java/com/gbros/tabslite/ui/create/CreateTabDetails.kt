@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Warning
@@ -25,6 +26,7 @@ import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -36,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +65,15 @@ fun TabDifficulty.label(): String = when (this) {
     TabDifficulty.advanced -> stringResource(id = R.string.difficulty_advanced)
 }
 
+/** What this difficulty means, for choosing one; null if it's [TabDifficulty.NotSet] */
+@Composable
+private fun TabDifficulty.description(): String? = when (this) {
+    TabDifficulty.NotSet -> null
+    TabDifficulty.novice -> stringResource(id = R.string.description_difficulty_novice)
+    TabDifficulty.intermediate -> stringResource(id = R.string.description_difficulty_intermediate)
+    TabDifficulty.advanced -> stringResource(id = R.string.description_difficulty_advanced)
+}
+
 /** What a new tab is, as its chip and the review sheet show it */
 @Composable
 fun NewTabKind.label(): String = stringResource(
@@ -74,9 +86,9 @@ fun NewTabKind.label(): String = stringResource(
     }
 )
 
-/** The instrument a kind of tablature is for, as the Type sheet lists them under Tabs */
+/** The instrument a kind of tablature is for, as the Type sheet lists them under Tabs, and the sheet of a staff */
 @Composable
-private fun NewTabKind.instrumentLabel(): String = stringResource(
+internal fun NewTabKind.instrumentLabel(): String = stringResource(
     when (this) {
         NewTabKind.Chords, NewTabKind.GuitarTabs -> R.string.create_tab_instrument_guitar
         NewTabKind.BassTabs -> R.string.create_tab_instrument_bass
@@ -129,6 +141,8 @@ fun TabDetailChips(
     kind: NewTabKind? = null,
     /** False hides the tuning chip, for drums, which have no tuning */
     hasTuning: Boolean = true,
+    /** Whether the tab can't be submitted without a description */
+    needsDescription: Boolean = false,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -162,11 +176,15 @@ fun TabDetailChips(
             DetailChip(label = tuning?.label() ?: stringResource(id = R.string.action_set_tuning), needsAttention = tuning == null, onClick = { onOpen(TabDetail.Tuning) })
         }
         AssistChip(onClick = { onOpen(TabDetail.Capo) }, label = { Text(stringResource(id = R.string.tab_capo, capoText(capo))) })
-        AssistChip(
-            onClick = { onOpen(TabDetail.Description) },
-            label = { Text(stringResource(id = if (hasDescription) R.string.label_create_tab_version_description else R.string.action_add_description)) },
-            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Notes, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
-        )
+        if (needsDescription && !hasDescription) {
+            DetailChip(label = stringResource(id = R.string.action_add_description), needsAttention = true, onClick = { onOpen(TabDetail.Description) })
+        } else {
+            AssistChip(
+                onClick = { onOpen(TabDetail.Description) },
+                label = { Text(stringResource(id = if (hasDescription) R.string.label_create_tab_version_description else R.string.action_add_description)) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Notes, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+            )
+        }
     }
 }
 
@@ -253,11 +271,17 @@ fun TabDetailSheet(
                     }
                 }
                 TabDetail.Difficulty -> {
-                    SheetTitle(stringResource(id = R.string.label_create_tab_difficulty), stringResource(id = R.string.hint_create_tab_difficulty))
+                    var showDescriptions by rememberSaveable { mutableStateOf(false) }
+                    SheetTitle(stringResource(id = R.string.label_create_tab_difficulty), stringResource(id = R.string.hint_create_tab_difficulty)) {
+                        IconButton(onClick = { showDescriptions = !showDescriptions }) {
+                            Icon(Icons.Default.Info, contentDescription = stringResource(id = R.string.action_difficulty_info), tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                     Choices(
                         options = TabDifficulty.entries.filter { it != TabDifficulty.NotSet },
                         selected = difficulty,
                         label = { it.label() },
+                        supportingText = { if (showDescriptions) it.description() else null },
                         onSelect = { actions.difficultyUpdated(it); onDismiss() },
                     )
                 }
@@ -309,10 +333,13 @@ fun TabDetailSheet(
     }
 }
 
-/** A detail sheet's title, with a description under it */
+/** A detail sheet's title, with an optional [action] button beside it and a description under it */
 @Composable
-private fun SheetTitle(text: String, description: String) {
-    Text(text = text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 4.dp))
+internal fun SheetTitle(text: String, description: String, action: @Composable () -> Unit = {}) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text = text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 4.dp))
+        action()
+    }
     Text(
         text = description,
         style = MaterialTheme.typography.bodyMedium,
@@ -321,14 +348,14 @@ private fun SheetTitle(text: String, description: String) {
     )
 }
 
-/** Radio buttons for [options], with [selected] checked; [onSelect] is called when one is tapped */
+/** Radio buttons for [options], with [selected] checked and any [supportingText] under each; [onSelect] is called when one is tapped */
 @Composable
-private fun <T> Choices(
+internal fun <T> Choices(
     options: List<T>,
     selected: T?,
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
-    supportingText: ((T) -> String)? = null,
+    supportingText: @Composable (T) -> String? = { null },
 ) {
     Column(modifier = Modifier.selectableGroup()) {
         options.forEach { option ->
@@ -342,8 +369,8 @@ private fun <T> Choices(
                 RadioButton(selected = option == selected, onClick = null)
                 Column(modifier = Modifier.padding(start = 16.dp)) {
                     Text(label(option), style = MaterialTheme.typography.bodyLarge)
-                    if (supportingText != null) {
-                        Text(supportingText(option), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    supportingText(option)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

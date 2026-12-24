@@ -36,6 +36,7 @@ import com.gbros.tabslite.data.tab.editor.EditorClipboard
 import com.gbros.tabslite.data.tab.editor.EditorContent
 import com.gbros.tabslite.data.tab.editor.EditorHistory
 import com.gbros.tabslite.data.tab.editor.EditorSnapshot
+import com.gbros.tabslite.data.tab.editor.TabInstrument
 import com.gbros.tabslite.data.tab.editor.TabMarkup
 import com.gbros.tabslite.data.tab.editor.EditorSection
 import com.gbros.tabslite.data.tab.editor.StaffCursor
@@ -141,6 +142,9 @@ enum class SubmitProblem {
     /** The tuning isn't one for the tab type's instrument, as a tab from elsewhere can have */
     TuningDoesNotFitType,
     CapoOutOfRange,
+
+    /** A new version has to say what makes it different */
+    NoDescription,
     DescriptionTooLong,
     SummaryTooLong,
     NothingChanged,
@@ -289,6 +293,9 @@ data class CreateTabUiState(
         CreateTabMode.SuggestFix -> true
         CreateTabMode.EditOwn -> !isOwnTabPrivate
     }
+
+    /** Whether the tab can't be submitted without a description */
+    val needsDescription: Boolean get() = mode == CreateTabMode.NewVersion
 
     /** Whether nothing in [problems] stops the tab from being submitted */
     val canSubmit: Boolean get() = problems.isEmpty()
@@ -809,6 +816,7 @@ class CreateTabViewModel(
         if (tunings.isNotEmpty() && form.tuning == null) add(SubmitProblem.NoTuning)
         if (form.tuning != null && form.tuning !in tunings) add(SubmitProblem.TuningDoesNotFitType)
         if (form.capo !in CAPO_RANGE) add(SubmitProblem.CapoOutOfRange)
+        if (mode == CreateTabMode.NewVersion && details.versionDescription.isBlank()) add(SubmitProblem.NoDescription)
         if (details.versionDescription.length > MAX_DESCRIPTION_LENGTH) add(SubmitProblem.DescriptionTooLong)
         if (details.summary.length > MAX_SUMMARY_LENGTH) add(SubmitProblem.SummaryTooLong)
         // until the tab has loaded there's nothing to compare with, or to send changes to
@@ -1019,6 +1027,7 @@ class CreateTabViewModel(
             selection = DocSelection(start, EditorContent.positionIn(text, section.start, selection.max)),
             composition = if (movedIntoStaff) null else composition,
             focusRequest = if (movedIntoStaff) before.focusRequest + 1 else before.focusRequest,
+            cursorFromHistory = before.cursorFromHistory && !movedIntoStaff,
             fretPadOpen = false,
             staffAsText = when {
                 movedIntoStaff -> true
@@ -1129,6 +1138,7 @@ class CreateTabViewModel(
                 fretPadOpen = false,
                 staffAsText = true,
                 focusRequest = it.focusRequest + 1,
+                cursorFromHistory = false,
             )
         }
     }
@@ -1151,6 +1161,33 @@ class CreateTabViewModel(
         deletedStaff = DeletedStaff(section.start, removed, remaining)
         userMessage.value = UserMessage(Message.TablatureDeleted, action = UserMessage.Action.UndoDelete)
     }
+
+    override fun changeStaffTuning(sectionIndex: Int, kind: NewTabKind, tuning: TabTuning?, wholeTab: Boolean) {
+        val current = form.value
+        // a chords tab with a staff in it is for guitar already
+        val newKind = if (kind == NewTabKind.GuitarTabs && current.kind == NewTabKind.Chords) current.kind else kind
+        val changesKind = newKind != current.kind
+        val type = if (changesKind) newKind.type else current.type
+        if (wholeTab && changesKind && (!canChangeType || current.keepsWhatWasSent)) return
+        if (editor.sections.getOrNull(sectionIndex)?.kind != EditorSection.Kind.Staff) return
+        val tunings = TabTuning.forType(type)
+        if (tunings.isNotEmpty() && tuning !in tunings) return
+        val newTuning = tuning?.takeIf { it in tunings }
+
+        val renamed = editor.renameStrings(staffStrings(current.type, current.tuning), staffStrings(type, newTuning), sectionIndex.takeUnless { wholeTab })
+        val before = editorSnapshot().let { if (wholeTab) it.copy(instrument = tabInstrument()) else it }
+        if (wholeTab) form.update { it.copy(kind = newKind, type = type, tuning = newTuning) }
+        updateEditor { it.copy(content = renamed, selection = null, composition = null, fretPadOpen = false, staffAsText = false) }
+        lastDigit = null
+        onEdited(before)
+    }
+
+    /** What the tab is written for now */
+    private fun tabInstrument() = form.value.let { TabInstrument(it.kind, it.type, it.tuning) }
+
+    /** The strings of a staff in a tab of [type], lowest first: the kit's lines for drums, and none until there's a [tuning] */
+    private fun staffStrings(type: TabType, tuning: TabTuning?): List<String> =
+        if (TabTuning.forType(type).isEmpty()) TabStaff.DRUM_LINES else tuning?.strings.orEmpty()
 
     /** [lines] that were at [index], and the content without them, to tell where they go if it's edited since */
     private data class DeletedStaff(val index: Int, val lines: List<DocLine>, val remaining: EditorContent)
@@ -1218,7 +1255,7 @@ class CreateTabViewModel(
         if (form.value.tabLoad != TabLoad.Done) return
         // the staff's strings are named after the tuning, so choose that first; drums have none, so their lines are the kit's
         val lines = if (TabTuning.forType(form.value.type).isEmpty()) {
-            DRUM_LINES
+            TabStaff.DRUM_LINES
         } else {
             (form.value.tuning ?: return form.update { it.copy(tuningRequest = TuningRequest.InsertTablature) }).strings
         }
@@ -1233,7 +1270,7 @@ class CreateTabViewModel(
 
     /** The editor showing [newContent] with the cursor moved to [cursor], which takes the focus */
     private fun DocumentEditorState.withCursorMovedTo(cursor: DocPosition, newContent: EditorContent) =
-        copy(content = newContent, selection = DocSelection(cursor), composition = null, focusRequest = focusRequest + 1)
+        copy(content = newContent, selection = DocSelection(cursor), composition = null, focusRequest = focusRequest + 1, cursorFromHistory = false)
 
     /** The cursor in the editor, or the end of the content if it hasn't been placed */
     private fun cursorOrEnd(): DocPosition = editorSelection?.start ?: editor.lines.lastIndex.coerceAtLeast(0).let { line ->
@@ -1254,9 +1291,9 @@ class CreateTabViewModel(
         setHistory(history.record())
     }
 
-    override fun undo() = goTo(history.undo(editorSnapshot()))
+    override fun undo() = goTo(history.undo(editorSnapshot().copy(instrument = tabInstrument())))
 
-    override fun redo() = goTo(history.redo(editorSnapshot()))
+    override fun redo() = goTo(history.redo(editorSnapshot().copy(instrument = tabInstrument())))
 
     /** Shows the editor as it was at a [step] of the history, if there is one */
     private fun goTo(step: Pair<EditorSnapshot, EditorHistory>?) {
@@ -1277,7 +1314,11 @@ class CreateTabViewModel(
                 staffAsText = snapshot.staffAsText && isInStaff && !it.fretPadOpen,
                 // closing the fret pad leaves the keyboard closed, which would open under a finger still tapping Undo
                 focusRequest = if (section != sectionBefore && !it.fretPadOpen) it.focusRequest + 1 else it.focusRequest,
+                cursorFromHistory = true,
             )
+        }
+        snapshot.instrument?.let { instrument ->
+            form.update { if (it.keepsWhatWasSent && it.kind != instrument.kind) it else it.copy(kind = instrument.kind, type = instrument.type, tuning = instrument.tuning) }
         }
         markup.value = snapshot.markup
         setHistory(historyThen)
@@ -1721,7 +1762,8 @@ class CreateTabViewModel(
                 fillIn(
                     baseline.value.copy(
                         content = startingTab.content,
-                        versionDescription = startingTab.versionDescription,
+                        // the user says what makes theirs different instead
+                        versionDescription = "",
                         capo = startingTab.capo,
                         tuning = TabTuning.fromStringOrNull(startingTab.tuning)?.takeIf { it in TabTuning.forType(kind.type) },
                         kind = kind,
@@ -1903,13 +1945,15 @@ class CreateTabViewModel(
         }
 
         val kind = NewTabKind.of(current.type)
+        // the tab's own description doesn't say what makes the version different
+        val description = versionDescription.takeUnless { it == original.versionDescription }.orEmpty()
         fun Snapshot.asVersion() = copy(summary = "", type = kind.type, kind = kind, tuning = tuning?.takeIf { it in TabTuning.forType(kind.type) })
-        val editing = snapshotOf(current, markup.value, details.value).asVersion()
+        val editing = snapshotOf(current, markup.value, details.value).copy(versionDescription = description).asVersion()
         val draft = Draft(
             editing = editing,
             baseline = editing.copy(
                 content = "",
-                versionDescription = original.versionDescription,
+                versionDescription = "",
                 difficulty = original.difficulty,
                 tuning = original.tuning,
                 capo = original.capo,
@@ -2104,9 +2148,6 @@ class CreateTabViewModel(
 
         /** How soon, in milliseconds, a second digit has to follow the first to make a two-digit fret */
         private const val TWO_DIGIT_WINDOW_MS = 1000L
-
-        /** The lines of a new drum staff, lowest first like a tuning's strings: bass drum, snare, hi-hat, crash */
-        private val DRUM_LINES = listOf("B", "S", "HH", "C")
 
         /** Song queries shorter than this, once trimmed, aren't searched for */
         private const val MIN_SONG_QUERY_LENGTH = 2
