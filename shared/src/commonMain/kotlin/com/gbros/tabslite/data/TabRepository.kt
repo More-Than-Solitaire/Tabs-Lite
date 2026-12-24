@@ -72,6 +72,8 @@ class TabRepository(
     private val recordingStore: ChordFollowRecordingStore = ChordFollowRecordingStore.None,
     /** Picks which sessions are recorded */
     private val random: Random = Random,
+    /** Whether the user can open everyone's private and taken-down tabs now ([AccountRepository.awaitIsAdmin]) */
+    private val isAdmin: suspend () -> Boolean = { false },
 ) {
 
     /** Whether the tab with [tabId] is stored with its content */
@@ -93,7 +95,7 @@ class TabRepository(
         AppLog.d(TAG, "Fetching tab $tabId from internet (force = $forceDownload, private = ${stored?.isPrivate})")
         return try {
             // the author's own copy is worth showing without a long wait for a server that doesn't answer
-            val fetched = if (own != null && !forceDownload) withTimeoutOrNull(OWN_TAB_RECHECK_TIMEOUT_MS) { backend.fetchTab(tabId) } ?: return own else backend.fetchTab(tabId)
+            val fetched = if (own != null && !forceDownload) withTimeoutOrNull(OWN_TAB_RECHECK_TIMEOUT_MS) { backend.fetchTab(tabId) } ?: return own else fetchToOpen(tabId)
             store(fetched)
         } catch (ex: CancellationException) {
             throw ex
@@ -102,7 +104,7 @@ class TabRepository(
             // a private tab whose content was already forgotten (e.g. the user left it) is still known
             val known = stored ?: dataAccess.getTabs(listOf(tabId)).firstOrNull()
             if (known?.isHiddenFrom(viewerUid) != true) throw ex
-            // the author stopped sharing it, or the user signed out or isn't an admin any more: keep only what search results would show
+            // the author stopped sharing it, or the user signed out or isn't an admin any more (or turned admin mode off): keep only what search results would show
             AppLog.i(TAG, "The ${known.status} tab $tabId isn't readable any more; forgetting its content")
             dataAccess.upsert(known.copy(content = "", readers = emptyList(), sharedVia = emptyList()))
             throw AccessLostException("The ${known.status} tab $tabId isn't readable any more", ex)
@@ -117,6 +119,14 @@ class TabRepository(
                 throw ex
             }
         }
+    }
+
+    /** The tab from the server, for showing it. Only this looks with an admin's access: joining a tab has to see whether it's shared with them. */
+    private suspend fun fetchToOpen(tabId: String): Tab = try {
+        backend.fetchTab(tabId)
+    } catch (ex: NotFoundException) {
+        if (!isAdmin()) throw ex
+        backend.fetchTabAsAdmin(tabId)
     }
 
     /** Whether only some accounts can read this tab, and being its author isn't why [viewerUid] could */

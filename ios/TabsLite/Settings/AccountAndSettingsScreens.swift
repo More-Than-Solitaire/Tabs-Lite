@@ -51,6 +51,14 @@ struct AdvancedSettingsScreen: View {
                 Text(L.s("chord_notation_description"))
             }
 
+            if state.showAdminMode {
+                Section {
+                    Toggle(L.s("admin_mode_title"), isOn: Binding(get: { state.adminMode }, set: { viewModel.setAdminMode(on: $0) }))
+                } footer: {
+                    Text(L.s("admin_mode_description"))
+                }
+            }
+
             Section {
                 Link(destination: URL(string: "https://tabslite.com/dmca")!) {
                     VStack(alignment: .leading) {

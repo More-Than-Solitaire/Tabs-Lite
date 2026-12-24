@@ -196,6 +196,73 @@ class AdminTest {
     }
 
     @Test
+    fun adminModeIsOffUntilAnAdminTurnsItOn() = app.scenario {
+        val privateTab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        signInAsAdmin("mod", adminMode = false)
+        assertTrue(newAdvancedSettings().state.shown().showAdminMode)
+        assertFalse(newAdvancedSettings().state.shown().adminMode)
+
+        // like anyone's account
+        assertTrue(newTabScreen(privateTab.tabId).state.shown().loadingState is LoadingState.Error)
+        val writing = writePublicTab(wonderwall.songId)
+        assertFalse(writing.state.shown().publishes)
+        writing.submitTab()
+        assertEquals(Tab.STATUS_PENDING, backend.tab(writing.state.shown().createdTabId!!)?.status)
+
+        newAdvancedSettings().setAdminMode(true)
+        assertTrue(newAdvancedSettings().state.shown().adminMode)
+        assertEquals(LoadingState.Success, newTabScreen(privateTab.tabId).state.shown().loadingState)
+        assertTrue(writePublicTab(wonderwall.songId).state.shown().publishes)
+    }
+
+    @Test
+    fun turningAdminModeOffForgetsOthersPrivateTabs() = app.scenario {
+        val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
+        signInAsAdmin("mod")
+        assertEquals(LoadingState.Success, newTabScreen(tab.tabId).state.shown().loadingState)
+
+        newAdvancedSettings().setAdminMode(false)
+
+        val state = newTabScreen(tab.tabId).state.shown()
+        assertEquals(LoadingState.Error(Message.TabAccessLost), state.loadingState)
+        assertTrue(state.content.isEmpty())
+    }
+
+    @Test
+    fun onlyAdminsGetAdminMode() = app.scenario {
+        // left on by an admin who used this phone before
+        signInAsAdmin("mod")
+        val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
+        signIn("bob")
+
+        val settings = newAdvancedSettings()
+        settings.setAdminMode(true)
+        assertFalse(settings.state.shown().showAdminMode)
+        assertFalse(settings.state.shown().adminMode)
+        assertFalse(account.isAdmin.value)
+        assertTrue(newTabScreen(tab.tabId).state.shown().loadingState is LoadingState.Error)
+    }
+
+    @Test
+    fun anAdminJoinsATabTheyreInvitedToLikeAnyone() = app.scenario {
+        val tab = backend.addPrivateTab(songName = "Secret Song", author = "alice")
+        signInWithPro("alice")
+        newTabScreen(tab.tabId).state.shown()
+        val share = newTabShareDialog(tab.tabId)
+        share.createInvite()
+        signInAsAdmin("mod")
+
+        val sheet = newJoin(share.state.shown().inviteLink!!)
+        sheet.typeName("Mod")
+        sheet.join()
+        sheet.state.shown()
+
+        assertEquals(listOf("alice", "mod"), backend.tab(tab.tabId)?.readers)
+        assertTrue(newTabScreen(tab.tabId).state.shown().sharesPrivateTab)
+    }
+
+    @Test
     fun anAdminHasNoProUntilTheyGetSome() = app.scenario {
         signInAsAdmin("mod")
         assertFalse(account.isPlus.value)

@@ -1041,8 +1041,10 @@ class TabViewModel(
         val signedInUid: String?,
         /** The signed-in account's email address, or null */
         val email: String?,
-        /** Whether the signed-in account is an admin */
+        /** Whether the signed-in account is an admin with admin mode on */
         val isAdmin: Boolean,
+        /** Whether the signed-in account is an admin, with admin mode on or off */
+        val hasAdminRole: Boolean,
         /** The user's own playlists (not Favorites or Popular) */
         val playlists: List<Playlist>,
     )
@@ -1051,10 +1053,10 @@ class TabViewModel(
     private val userPart: Flow<UserPart> = combine(
         settings.settings,
         account.isPlus,
-        combine(account.signedInUid, account.isAdmin, ::Pair),
+        combine(account.signedInUid, account.isAdmin, account.hasAdminRole, ::Triple),
         playlists.observePlaylists(),
         account.currentUser,
-    ) { settings, isPlus, (uid, isAdmin), allPlaylists, user ->
+    ) { settings, isPlus, (uid, isAdmin, hasAdminRole), allPlaylists, user ->
         UserPart(
             fontStyle = settings.fontStyle,
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
@@ -1063,6 +1065,7 @@ class TabViewModel(
             signedInUid = uid,
             email = user?.email,
             isAdmin = isAdmin,
+            hasAdminRole = hasAdminRole,
             playlists = allPlaylists,
         )
     }.distinctUntilChanged()
@@ -1145,7 +1148,7 @@ class TabViewModel(
             isOwnTab = tab?.isWrittenBy(user.signedInUid) == true,
             canEditOwn = tab?.isEditableBy(user.signedInUid) == true,
             isAdmin = user.isAdmin,
-            isSeenAsAdmin = user.isAdmin && tab?.isPrivate == true && user.signedInUid !in tab.readers,
+            isSeenAsAdmin = user.hasAdminRole && tab?.isPrivate == true && user.signedInUid !in tab.readers,
             isChangingStatus = screen.changingStatus,
             isTabDeleted = screen.deleted,
             fontSizeSp = screen.fontSizeSp,

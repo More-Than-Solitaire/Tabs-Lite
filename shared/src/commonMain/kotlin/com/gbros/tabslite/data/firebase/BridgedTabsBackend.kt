@@ -401,43 +401,27 @@ class BridgedTabsBackend internal constructor(
         }
     }
 
-    /** The uid [isAdmin] last looked up, and its answer, so tabs that don't exist aren't a billed read each time */
-    @Volatile
-    private var knownAdmin: Pair<String, Boolean>? = null
-
-    /** Whether the signed-in account [uid] is an admin, who can read everyone's private and taken-down tabs; false if that can't be checked */
-    private suspend fun isAdmin(uid: String): Boolean {
-        knownAdmin?.let { (known, isAdmin) -> if (known == uid) return isAdmin }
-        return try {
-            (firestore.get("$ENTITLEMENTS/$uid", serverOnly = true)?.fields?.get("admin") == true).also { knownAdmin = uid to it }
-        } catch (ex: FirebaseBridgeException) {
-            AppLog.w(TAG, "Couldn't check whether the account is an admin (${ex.code})", ex)
-            false
-        }
-    }
-
-    /** Others' private and taken-down tabs among [tabIds], if the signed-in account is an admin */
-    private suspend fun fetchTabsAsAdmin(tabIds: List<String>, uid: String?): List<FirestoreDocument> {
-        if (tabIds.isEmpty() || uid == null || !isAdmin(uid)) return emptyList()
-        return try {
-            firestore.get(
-                FirestoreQuery(
-                    TABS,
-                    FirestoreFilter.And(
-                        listOf(
-                            FirestoreFilter.InArray("status", listOf(Tab.STATUS_PRIVATE, Tab.STATUS_TAKEDOWN)),
-                            FirestoreFilter.InArray("id", tabIds),
-                        ),
-                    ),
-                    limit = tabIds.size,
+    override suspend fun fetchTabAsAdmin(tabId: String): Tab {
+        val query = FirestoreQuery(
+            TABS,
+            FirestoreFilter.And(
+                listOf(
+                    // must filter so the rules know the query is allowed
+                    FirestoreFilter.InArray("status", listOf(Tab.STATUS_PRIVATE, Tab.STATUS_TAKEDOWN)),
+                    FirestoreFilter.InArray("id", listOf(tabId)),
                 ),
-                serverOnly = true,
-            ).documents
+            ),
+            limit = 1,
+        )
+        val documents = try {
+            serverDocuments(query, listOf(tabId))
         } catch (ex: FirebaseBridgeException) {
             // refused once they're no longer an admin
-            AppLog.w(TAG, "Couldn't fetch private and taken-down tabs as an admin (${ex.code})", ex)
-            emptyList()
+            if (ex.isRefused) throw NotFoundException("Tab $tabId isn't readable as an admin (${ex.code})", ex)
+            throw ex
         }
+        if (documents.isEmpty()) throw NotFoundException("Tab $tabId isn't a private or taken-down tab")
+        return FetchedDocuments.tabs(documents, "from Firestore as an admin", TAG).first()
     }
 
     override suspend fun fetchTabs(tabIds: List<String>): List<Tab> {
@@ -445,8 +429,7 @@ class BridgedTabsBackend internal constructor(
         val uid = signedInUid()
         val documents = tabIds.distinct().chunked(if (uid == null) SIGNED_OUT_TABS_PER_QUERY else TabsBackend.MAX_TABS_PER_FETCH).flatMap { chunk ->
             val readable = if (uid == null) fetchPublicTabs(chunk) else fetchReadableTabs(chunk, uid)
-            val own = readable + fetchOwnHiddenTabs(chunk - readable.tabIds())
-            own + fetchTabsAsAdmin(chunk - own.tabIds(), uid)
+            readable + fetchOwnHiddenTabs(chunk - readable.tabIds())
         }
         if (documents.isEmpty()) throw NotFoundException("Tabs (${tabIds.joinToString()}) not found in database")
         return FetchedDocuments.tabs(documents, "from Firestore", TAG)
@@ -827,8 +810,6 @@ class BridgedTabsBackend internal constructor(
     internal companion object {
         /** The tabs collection */
         const val TABS = "tabs"
-        /** The entitlements collection: each account's Pro, and whether it's an admin */
-        const val ENTITLEMENTS = "entitlements"
         /** The songs collection */
         const val SONGS = "songs"
         /** The artists collection */
