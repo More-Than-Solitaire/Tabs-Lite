@@ -80,6 +80,7 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -292,6 +293,7 @@ fun DocumentEditor(
                                 focusRequester = focusRequester,
                                 viewportHeight = { scrollState.viewportSize },
                                 undoneAt = undoneAt,
+                                onAim = { offset -> value = value.copy(selection = TextRange(offset)) },
                                 onValueChange = onValueChange,
                                 onChangeChord = { line, chordIndex, name -> chordPicker = ChordPickerRequest.Rename(line, chordIndex, name) },
                                 onMoveChord = actions::moveChord,
@@ -406,6 +408,8 @@ private fun ChordTextField(
     viewportHeight: () -> Int,
     /** As in [showsCursor] */
     undoneAt: Int?,
+    /** Puts the cursor of the field, which doesn't have the focus yet, at this offset of its text without telling the ViewModel */
+    onAim: (offset: Int) -> Unit,
     onValueChange: (TextFieldValue) -> Unit,
     onChangeChord: (line: Int, chordIndex: Int, name: String) -> Unit,
     onMoveChord: (line: Int, chordIndex: Int, delta: Int) -> Unit,
@@ -427,10 +431,20 @@ private fun ChordTextField(
     val marks = chordMarks(content, section)
     val currentText by rememberUpdatedState(value.text)
     val keyboardController = LocalSoftwareKeyboardController.current
+    var isFocused by remember { mutableStateOf(false) }
+    val currentOnAim by rememberUpdatedState(onAim)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .onFocusChanged { isFocused = it.hasFocus }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    // a tap gives the field the focus before it moves the cursor, and the field scrolls to where its cursor is then
+                    if (!isFocused) layout?.let { currentOnAim(it.getOffsetForPosition(down.position)) }
+                }
+            }
             .drawBehind {
                 val textLayout = layout ?: return@drawBehind
                 val (offset, extraColumns) = dropTarget ?: return@drawBehind
@@ -543,7 +557,7 @@ private fun Modifier.showsCursor(layout: () -> TextLayoutResult?, offset: Int, v
     // the field itself only follows its cursor when that moves, not when the keyboard then opens over it
     LaunchedEffect(requester) {
         snapshotFlow(viewportHeight).collectLatest {
-            // it changes with every frame the keyboard slides, and scrolling along with it ends up too far
+            // it changes with every frame the keyboard slides, so scroll once, when it's there
             delay(KEYBOARD_SETTLED)
             if (isFocused) show()
         }
