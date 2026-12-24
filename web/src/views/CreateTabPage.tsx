@@ -825,7 +825,16 @@ export function CreateTabPage({
             </div>
           </>
         ) : (
-          <DocumentEditor state={doc} onChange={changeDoc} onMoveCursor={moveCursorInDoc} onInsertTablature={addTablature} onUndo={() => showDoc(undo)} onRedo={() => showDoc(redo)} footerEnd={reviewButton} />
+          <DocumentEditor
+            state={doc}
+            onChange={changeDoc}
+            onMoveCursor={moveCursorInDoc}
+            onInsertTablature={addTablature}
+            // their keys work from anywhere on the page, which `inert` doesn't stop
+            onUndo={() => !submitting && showDoc(undo)}
+            onRedo={() => !submitting && showDoc(redo)}
+            footerEnd={reviewButton}
+          />
         )}
       </div>
 
