@@ -38,12 +38,36 @@ describe('lookupName', () => {
     });
   });
 
+  it('finds chords that were reported as missing', () => {
+    lookups({
+      'Fadd#11': 'Fadd#11',
+      'Dmadd4': 'Dmadd11',
+      'Dm7add4': 'Dm7add11',
+      'Dadd4add9': 'Dadd9add11',
+      'A6sus': 'A6sus4',
+      'Dmmaj7add9': 'Dm(maj9)',
+      'GmM13': 'Gm(maj13)',
+      'E7+5-9': 'E7#5b9',
+      'Aaddb6': 'Aaddb6',
+      'Em7/9': 'Em9',
+      'D7/9': 'D9',
+      'Cadd9/#11': 'Cadd9#11',
+      'D#ma7': 'D#maj7',
+      'Cma7': 'Cmaj7',
+      'Cmadd9': 'Cmadd9',
+      'A#º': 'A#dim',
+      'Dm#5': 'Dm#5',
+      'Emmaj9': 'Em(maj9)',
+    });
+  });
+
   it('keeps bass notes', () => {
     lookups({ 'D/F#': 'D/F#', 'E7sus/B': 'E7sus4/B', 'C/C': 'C', 'C6/9': 'C6/9', 'Amaj7sus2/E': 'Amaj7sus2/E' });
+    lookups({ 'F#mmaj7/E#': 'F#m(maj7)/E#', 'D6add9/A': 'D6/9/A', 'Em7/9/D': 'Em9/D' });
   });
 
   it('looks up names with no kind as written', () => {
-    lookups({ 'N.C.': 'N.C.', 'C7#9b13': 'C7#9b13', Cfoo: 'Cfoo' });
+    lookups({ 'N.C.': 'N.C.', 'C13#9': 'C13#9', 'Fm#': 'Fm#', Cfoo: 'Cfoo' });
   });
 });
 

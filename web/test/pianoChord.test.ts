@@ -51,6 +51,10 @@ describe('pianoVoicings', () => {
     expect(notes('Cmadd9')).toEqual(['C', 'D#', 'G', 'D']);
     expect(notes('C6/9')).toEqual(['C', 'E', 'G', 'A', 'D']);
     expect(notes('C69')).toEqual(['C', 'E', 'G', 'A', 'D']);
+    expect(notes('Cadd#11')).toEqual(['C', 'E', 'G', 'F#']);
+    expect(notes('Caddb6')).toEqual(['C', 'E', 'G', 'G#']);
+    expect(notes('C7/9')).toEqual(['C', 'E', 'G', 'A#', 'D']);
+    expect(notes('Cadd9/#11')).toEqual(['C', 'E', 'G', 'D', 'F#']);
   });
 
   it('builds extended chords', () => {
@@ -86,6 +90,8 @@ describe('pianoVoicings', () => {
   it('rejects malformed numbers without throwing', () => {
     for (const chord of [
       'C12345678901',
+      'C7/8',
+      'Cadd#',
       'Cm99999999999999999999',
       'Cmaj12345678901',
       'Cadd12345678901',

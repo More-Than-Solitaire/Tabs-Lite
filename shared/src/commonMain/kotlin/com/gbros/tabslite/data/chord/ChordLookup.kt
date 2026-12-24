@@ -11,14 +11,16 @@ object ChordLookup {
         "dim", "dim7", "m7b5", "aug", "aug7", "11", "13", "5",
     )
 
-    /** The kinds the server only has without a separate bass note, most useful first */
-    private val PLAIN_KINDS = listOf(
+    /** The kinds the server only has plain and over their own notes and the minor 7th, most useful first */
+    private val RARER_KINDS = listOf(
         "madd9", "7sus2", "9sus4", "13sus4", "maj7sus2", "maj7sus4", "6/9", "add11", "m(maj7)", "m11", "m13", "maj11", "maj13",
+        "6sus2", "6sus4", "m6/9", "madd11", "m7add11", "7add11", "add#11", "6#11", "add9add11", "add9#11", "m(maj9)", "m(maj13)",
+        "m#5", "addb6", "7#9b13", "7#5b9",
         "(b5)", "7b5", "7b9", "7#9", "7#11", "7b13", "maj7b5", "maj7#5", "maj7#11",
     )
 
-    /** Every kind the server has shapes for: [KINDS_WITH_BASS], then [PLAIN_KINDS] */
-    internal val KINDS: List<String> = KINDS_WITH_BASS + PLAIN_KINDS
+    /** Every kind the server has shapes for: [KINDS_WITH_BASS], then [RARER_KINDS] */
+    internal val KINDS: List<String> = KINDS_WITH_BASS + RARER_KINDS
 
     /** In semitones above the root */
     private val notesByKind: Map<String, Set<Int>> by lazy { KINDS.associateWith { kind -> intervals(PianoChord.notes("C$kind")!!) } }

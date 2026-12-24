@@ -70,7 +70,8 @@ object PianoChord {
     /** Null if the name couldn't be understood */
     internal fun notes(chordName: String): Notes? {
         val name = chordName.trim().replace("6/9", "69")
-        val slashIndex = name.indexOf('/')
+        // a slash before a number adds to the chord (Em7/9, Cadd9/#11), so only one before anything else is a bass note's
+        val slashIndex = name.indices.firstOrNull { name[it] == '/' && !ADDED_AFTER_SLASH.matchesAt(name, it) } ?: -1
         val chordPart = if (slashIndex >= 0) name.substring(0, slashIndex) else name
 
         val bassPitchClass = if (slashIndex >= 0) {
@@ -126,6 +127,16 @@ object PianoChord {
             return true
         }
 
+        // the semitones above the root of a number after "add" or a slash, or null if chords don't add it
+        fun addedInterval(number: Int?): Int? = when (number) {
+            2 -> 2
+            4 -> 5
+            6, 13 -> 9
+            9 -> 14
+            11 -> 17
+            else -> null
+        }
+
         // A number too long for an Int is returned as -1, so it's rejected like any other unknown number
         // (as the web's port does) instead of looking like no number at all
         fun readNumber(): Int? {
@@ -135,14 +146,17 @@ object PianoChord {
             return digits.toIntOrNull() ?: -1
         }
 
-        val majorPrefixes = listOf("maj", "Maj", "MAJ", "M", "Δ", "^")
+        // "ma" only counts before a number (Cma7), or Cmadd9 would be read as major
+        fun atMa() = at("ma") && suffix.getOrNull(i + 2)?.isAsciiDigit() == true
+
+        val majorPrefixes = listOf("maj", "Maj", "MAJ", "Ma", "M", "Δ", "^")
         when {
-            majorPrefixes.any { at(it) } -> { /* major extension, handled in the loop */ }
+            atMa() || majorPrefixes.any { at(it) } -> { /* major extension, handled in the loop */ }
             at("min") -> { third = 3; i += 3 }
             at("mi") -> { third = 3; i += 2 }
             at("m") || at("-") -> { third = 3; i += 1 }
             at("dim") -> { third = 3; fifth = 6; diminished = true; i += 3 }
-            at("°") || at("o") -> { third = 3; fifth = 6; diminished = true; i += 1 }
+            at("°") || at("º") || at("o") -> { third = 3; fifth = 6; diminished = true; i += 1 }
             at("ø") -> { third = 3; fifth = 6; seventh = 10; i += 1 }
             at("aug") -> { fifth = 8; i += 3 }
             // C+7 is Caug7. C+5 is read in the loop.
@@ -153,15 +167,18 @@ object PianoChord {
             when {
                 at("add") -> {
                     i += 3
-                    val added = when (readNumber()) {
-                        2 -> 2
-                        4 -> 5
-                        6, 13 -> 9
-                        9 -> 14
-                        11 -> 17
-                        else -> return null
+                    val shift = when {
+                        at("b") -> -1
+                        at("#") -> 1
+                        else -> 0
                     }
-                    extras.add(added)
+                    if (shift != 0) i += 1
+                    extras.add((addedInterval(readNumber()) ?: return null) + shift)
+                }
+                at("/") -> {
+                    i += 1
+                    // an altered number (the #11 of Cadd9/#11) is read as it is without the slash
+                    if (suffix.getOrNull(i)?.isAsciiDigit() == true) extras.add(addedInterval(readNumber()) ?: return null)
                 }
                 at("sus") -> {
                     i += 3
@@ -173,9 +190,9 @@ object PianoChord {
                 }
                 at("no3") -> { third = null; i += 3 }
                 at("no5") -> { fifth = null; i += 3 }
-                !hasExtension && majorPrefixes.any { at(it) } -> {
+                !hasExtension && (atMa() || majorPrefixes.any { at(it) }) -> {
                     val isDelta = at("Δ") || at("^")
-                    i += majorPrefixes.first { at(it) }.length
+                    i += if (atMa()) 2 else majorPrefixes.first { at(it) }.length
                     val number = readNumber()
                     if (number != null) {
                         if (!applyExtension(number, major = true)) return null
@@ -189,14 +206,16 @@ object PianoChord {
                     if (!applyExtension(number, major = false)) return null
                 }
                 at("b") || at("-") || at("#") || at("+") -> {
-                    val flat = at("b") || at("-")
+                    val sign = suffix[i]
+                    val flat = sign == 'b' || sign == '-'
                     i += 1
                     when (readNumber()) {
                         5 -> fifth = if (flat) 6 else 8
                         9 -> extras.add(if (flat) 13 else 15)
                         11 -> extras.add(if (flat) 16 else 18)
                         13 -> extras.add(if (flat) 20 else 22)
-                        null -> if (!flat) fifth = 8 else return null  // a trailing + means augmented
+                        // a trailing + means augmented; a trailing # is a misplaced sharp (Fm# for F#m)
+                        null -> if (sign == '+') fifth = 8 else return null
                         else -> return null
                     }
                 }
@@ -211,6 +230,9 @@ object PianoChord {
 
     /** Only 0-9 are digits in chord names, as in the web's port, so other scripts' digits aren't read as numbers */
     private fun Char.isAsciiDigit() = this in '0'..'9'
+
+    /** A slash with a number a chord adds after it, altered or not, as in C7/9 and Cadd9/#11 */
+    private val ADDED_AFTER_SLASH = Regex("/[#b+-]?[0-9]")
 
     /** The extensions an augmented chord's + can come right before, as in C+7 */
     private val AUGMENTED_EXTENSIONS = setOf("7", "9", "11", "13")

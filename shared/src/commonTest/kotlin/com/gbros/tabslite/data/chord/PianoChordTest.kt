@@ -60,6 +60,10 @@ class PianoChordTest {
         assertEquals(listOf("C", "D#", "G", "D"), notes("Cmadd9"))
         assertEquals(listOf("C", "E", "G", "A", "D"), notes("C6/9"))
         assertEquals(listOf("C", "E", "G", "A", "D"), notes("C69"))
+        assertEquals(listOf("C", "E", "G", "F#"), notes("Cadd#11"))
+        assertEquals(listOf("C", "E", "G", "G#"), notes("Caddb6"))
+        assertEquals(listOf("C", "E", "G", "A#", "D"), notes("C7/9"))
+        assertEquals(listOf("C", "E", "G", "D", "F#"), notes("Cadd9/#11"))
     }
 
     @Test
@@ -159,6 +163,8 @@ class PianoChordTest {
         assertNull(PianoChord.voicings("C0"))
         assertNull(PianoChord.voicings("Cadd0"))
         assertNull(PianoChord.voicings("Cb0"))
+        assertNull(PianoChord.voicings("C7/8"))
+        assertNull(PianoChord.voicings("Cadd#"))
         assertNull(PianoChord.voicings("C7 9 11"))
         // stray symbols
         assertNull(PianoChord.voicings("C+-"))

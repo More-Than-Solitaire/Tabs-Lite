@@ -12,8 +12,10 @@ export const KINDS = [
   // plain and over every bass note
   ...['', 'm', '7', 'm7', 'maj7', 'sus4', 'sus2', '6', 'm6', 'add9', '9', 'm9', 'maj9', '7sus4'],
   ...['dim', 'dim7', 'm7b5', 'aug', 'aug7', '11', '13', '5'],
-  // only without a separate bass note
+  // plain and over their own notes and the minor 7th
   ...['madd9', '7sus2', '9sus4', '13sus4', 'maj7sus2', 'maj7sus4', '6/9', 'add11', 'm(maj7)', 'm11', 'm13', 'maj11', 'maj13'],
+  ...['6sus2', '6sus4', 'm6/9', 'madd11', 'm7add11', '7add11', 'add#11', '6#11', 'add9add11', 'add9#11', 'm(maj9)', 'm(maj13)'],
+  ...['m#5', 'addb6', '7#9b13', '7#5b9'],
   ...['(b5)', '7b5', '7b9', '7#9', '7#11', '7b13', 'maj7b5', 'maj7#5', 'maj7#11'],
 ];
 
