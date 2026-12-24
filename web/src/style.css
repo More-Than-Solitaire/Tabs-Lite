@@ -2580,6 +2580,11 @@ fieldset.card legend {
   margin: 0.75rem 0;
 }
 
+/* While the tab is being submitted */
+.create-tab [inert] {
+  opacity: 0.5;
+}
+
 .detail-chips {
   display: flex;
   flex-wrap: wrap;
