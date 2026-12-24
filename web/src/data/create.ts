@@ -154,7 +154,8 @@ export async function updateOwnTab(tab: Tab, fields: NewTabFields): Promise<Tab>
   if (tab.contributorUid !== uid) throw new Error('Only the author can edit this tab.');
   const change = { ...ownTabUpdate(fields), updated_at: serverTimestamp() };
   const resubmit = tab.status === REJECTED;
-  if (resubmit) {
+  // it's reviewed from the start as it is now, so what was said about it before is forgotten
+  if (resubmit || tab.status === PENDING) {
     const batch = writeBatch(db);
     batch.update(doc(db, 'tabs', tab.id), { ...change, status: PENDING });
     batch.delete(reviewResponseDoc(uid, tab.id));

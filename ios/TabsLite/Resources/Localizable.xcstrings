@@ -6055,6 +6055,30 @@
         }
       }
     },
+    "message_own_fix_slow_review": {
+      "comment": "Shown instead of message_own_fix_pending while a person still has to decide about the fix, which takes longer. The tab is shown with the user's changes, to them only.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your suggested fix is taking longer than normal to review. This is the tab with your fix. Only you see it until it's approved."
+          }
+        }
+      }
+    },
+    "message_own_tab_slow_review": {
+      "comment": "Shown above the user's own tab that's waiting for review while a person still has to decide about it, which takes longer",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your tab is taking longer than normal to review. You don't need to do anything."
+          }
+        }
+      }
+    },
     "message_pdf_export_failed": {
       "comment": "Error message shown when exporting a tab to a PDF file failed",
       "extractionState": "manual",

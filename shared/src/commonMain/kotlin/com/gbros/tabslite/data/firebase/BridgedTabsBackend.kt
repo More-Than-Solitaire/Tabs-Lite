@@ -187,16 +187,14 @@ class BridgedTabsBackend internal constructor(
         return online["status"] == Tab.STATUS_APPROVED && online["content"] == tab.content && (online["contributor"] as? Map<*, *>)?.get("user_id") == uid
     }
 
-    override suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean) {
+    override suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean, forgetAnswer: Boolean) {
         signedInUidForSubmitting()
         val path = "$TABS/${update.tab_id}"
-        if (resubmit) {
-            firestore.batch(
-                FirestoreWrite.Update(path, ownTabFields(update) + ("status" to Tab.STATUS_PENDING)),
-                FirestoreWrite.Delete(myReviewResponse(update.tab_id)),
-            )
+        val fields = if (resubmit) ownTabFields(update) + ("status" to Tab.STATUS_PENDING) else ownTabFields(update)
+        if (forgetAnswer) {
+            firestore.batch(FirestoreWrite.Update(path, fields), FirestoreWrite.Delete(myReviewResponse(update.tab_id)))
         } else {
-            firestore.update(path, ownTabFields(update))
+            firestore.update(path, fields)
         }
         AppLog.v(TAG, "Updated own tab ${update.tab_id}")
     }
@@ -544,7 +542,7 @@ class BridgedTabsBackend internal constructor(
         val uid = signedInUid() ?: return emptyList()
         val query = FirestoreQuery(
             reviewResponses(uid),
-            FirestoreFilter.InArray("decision", listOf(DECISION_APPROVE, DECISION_REJECT)),
+            FirestoreFilter.InArray("decision", listOf(DECISION_APPROVE, DECISION_REJECT, DECISION_ESCALATE)),
             limit = MAX_REVIEW_RESPONSES,
         )
         return firestoreCall { firestore.get(query, serverOnly = true) }.documents.map { document ->
@@ -556,6 +554,7 @@ class BridgedTabsBackend internal constructor(
                 accountUid = uid,
                 isFix = fields["kind"] == "fix",
                 isApproved = fields["decision"] == DECISION_APPROVE,
+                isEscalated = fields["decision"] == DECISION_ESCALATE,
                 reason = fields.string("reason"),
                 reviewedAt = (fields["reviewed_at"] as? Number)?.toLong() ?: 0,
                 isRead = fields["read"] == true,
@@ -803,6 +802,9 @@ class BridgedTabsBackend internal constructor(
 
         /** The `decision` of one they declined */
         private const val DECISION_REJECT = "reject"
+
+        /** The `decision` of one that a person still has to decide about */
+        private const val DECISION_ESCALATE = "escalate"
 
         /** The most answers fetched; there's one for each tab the user hasn't finished with, so far fewer in practice */
         private const val MAX_REVIEW_RESPONSES = 50

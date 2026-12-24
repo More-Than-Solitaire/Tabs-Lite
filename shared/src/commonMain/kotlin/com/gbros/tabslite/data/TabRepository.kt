@@ -552,8 +552,9 @@ class TabRepository(
         sendOwn("tab.save_late", "Couldn't save changes to own tab ${update.tab_id} after waiting for the server") {
             val status = dataAccess.getTabs(listOf(update.tab_id)).firstOrNull()?.status
             val resubmit = status == Tab.STATUS_REJECTED
-            backend.updateOwnTab(update, resubmit)
-            if (resubmit) dataAccess.deleteReviewResponse(update.tab_id)
+            val waits = resubmit || status == Tab.STATUS_PENDING
+            backend.updateOwnTab(update, resubmit, forgetAnswer = waits)
+            if (waits) dataAccess.deleteReviewResponse(update.tab_id)
             changeStored(update.tab_id) {
                 it.copy(
                     status = if (resubmit) Tab.STATUS_PENDING else it.status,
@@ -565,7 +566,6 @@ class TabRepository(
                     capo = update.capo,
                 )
             }
-            val waits = resubmit || status == Tab.STATUS_PENDING
             (publish && waits && publishTab(update.tab_id)).also { onSent(it) }
         }
 

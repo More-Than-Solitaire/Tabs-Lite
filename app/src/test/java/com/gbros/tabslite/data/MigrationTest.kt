@@ -304,11 +304,12 @@ class MigrationTest {
         val fix = TabEditRequestType(tab_id = "favorite", content = "[ch]G[/ch]", summary = "typo")
         val declined = ReviewResponse("favorite", accountUid = "alice", isFix = true, isApproved = false, reason = "Say why.", fix = fix)
         val approved = ReviewResponse("submitted", accountUid = "alice", isFix = false, isApproved = true)
+        val escalated = ReviewResponse("another", accountUid = "alice", isFix = false, isApproved = false, isEscalated = true)
 
         val dataAccess = open().dataAccess()
-        dataAccess.replaceReviewResponses(listOf(declined, approved))
+        dataAccess.replaceReviewResponses(listOf(declined, approved, escalated))
 
-        assertEquals(setOf(declined, approved), dataAccess.getReviewResponses("alice").toSet())
+        assertEquals(setOf(declined, approved, escalated), dataAccess.getReviewResponses("alice").toSet())
         assertEquals("[ch]Am[/ch]", dataAccess.getTabInstance("submitted").content)
     }
 

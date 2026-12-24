@@ -12,6 +12,8 @@ export interface ReviewResponse {
   isFix: boolean;
   /** Whether the tab or fix was approved, rather than declined */
   isApproved: boolean;
+  /** Whether nothing is decided yet and a person has to, which takes longer than normal; then it isn't approved, but not declined either */
+  isEscalated: boolean;
   /** Why it was declined, in the moderators' words; empty for an approval */
   reason: string;
   /** When it was reviewed (epoch ms) */
@@ -43,6 +45,7 @@ export function parseReviewResponse(tabId: string, d: Record<string, unknown>, r
     tabId,
     isFix: d.kind === 'fix',
     isApproved: d.decision === 'approve',
+    isEscalated: d.decision === 'escalate',
     reason: str(d.reason),
     reviewedAt,
     isRead: d.read === true,

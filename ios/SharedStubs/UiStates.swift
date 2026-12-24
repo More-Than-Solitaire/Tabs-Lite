@@ -429,6 +429,8 @@ public struct TabUiState: Hashable, Sendable {
     public var reviewCard: ReviewCardUiState? = nil
     /// `tab` is shown with the fix the signed-in user suggested, which only they see; nil if it's as everyone sees it
     public var ownFix: OwnFixStatus? = nil
+    /// The review of the user's own tab, or of the fix `tab` is shown with, is taking longer than normal
+    public var isReviewSlow = false
     public var fontSizeSp: Double = 14
     public var fontStyle: FontStyle = .modern
     public var pageTurnerMode: PageTurnerMode = .off
