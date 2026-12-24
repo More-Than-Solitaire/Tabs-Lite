@@ -40,10 +40,12 @@ class ReviewResponseRepository(
     /** The time, for [refreshIfDue] */
     private val clock: Clock = Clock.System,
 ) {
-    /** Every answer to the signed in user, latest first; empty when signed out */
-    val responses: Flow<List<ReviewResponse>> = signedInUid
+    /** Everything stored about the signed in user's tabs and fixes, latest first, with those a person still has to decide about */
+    private val stored: Flow<List<ReviewResponse>> = signedInUid
         .flatMapLatest { uid -> if (uid == null) flowOf(emptyList()) else dataAccess.observeReviewResponses(uid) }
-        .distinctUntilChanged()
+
+    /** Every answer to the signed in user, latest first; empty when signed out */
+    val responses: Flow<List<ReviewResponse>> = stored.map { all -> all.filterNot { it.isEscalated } }.distinctUntilChanged()
 
     /** Those of [responses] the user hasn't seen */
     val unread: Flow<List<ReviewResponse>> = responses.map { all -> all.filterNot { it.isRead } }.distinctUntilChanged()
@@ -63,8 +65,13 @@ class ReviewResponseRepository(
     /** The answer about the tab with [tabId], or null if there's none */
     fun observe(tabId: String): Flow<ReviewResponse?> = responses.map { all -> all.firstOrNull { it.tabId == tabId } }.distinctUntilChanged()
 
+    /** What's stored about the tab with [tabId], or the user's fix to it, while a person still has to decide, or null */
+    fun observeEscalated(tabId: String): Flow<ReviewResponse?> =
+        stored.map { all -> all.firstOrNull { it.tabId == tabId && it.isEscalated } }.distinctUntilChanged()
+
     /** The stored answer to the signed in user about the tab with [tabId], or null if there's none */
-    suspend fun find(tabId: String): ReviewResponse? = dataAccess.getReviewResponse(tabId)?.takeIf { it.accountUid == signedInUid.value }
+    suspend fun find(tabId: String): ReviewResponse? =
+        dataAccess.getReviewResponse(tabId)?.takeIf { it.accountUid == signedInUid.value && !it.isEscalated }
 
     /** Fetches the answers whenever an account signs in, and forgets them when it signs out */
     fun start() {
@@ -107,7 +114,8 @@ class ReviewResponseRepository(
             val before = changes.load()
             val fetched = backend.fetchReviewResponses()
             val known = dataAccess.getReviewResponses(uid).associate { it.tabId to it.reviewedAt }
-            val new = fetched.filter { known[it.tabId] != it.reviewedAt }
+            // an escalated tab or fix hasn't changed, and still waits for review
+            val new = fetched.filter { !it.isEscalated && known[it.tabId] != it.reviewedAt }
             val reviewedFixes = new.filter { it.isFix }.mapNotNull { dataAccess.getSuggestedFix(it.tabId, uid) }
             tabs.refresh(new.map { it.tabId })
             if (signedInUid.value != uid) return

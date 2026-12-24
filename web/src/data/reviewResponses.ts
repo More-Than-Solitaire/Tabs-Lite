@@ -47,17 +47,22 @@ function save(next: Stored) {
   listeners.forEach((l) => l());
 }
 
-/** What moderators answered the signed-in user about their tabs and fixes, latest first; empty when signed out. */
-export function getReviewResponses(): ReviewResponse[] {
+/** Everything stored about the signed-in user's tabs and fixes, latest first, with those a person still has to decide about. */
+function getStored(): ReviewResponse[] {
   const { uid, responses } = load();
   return uid && uid === getAccount().user?.uid ? responses : [];
 }
 
-/** [getReviewResponses], re-rendering when they change. */
-export function useReviewResponses(): ReviewResponse[] {
-  const [responses, setResponses] = useState(getReviewResponses);
+const isAnswer = (r: ReviewResponse) => !r.isEscalated;
+
+/** What moderators answered the signed-in user about their tabs and fixes, latest first; empty when signed out. */
+export const getReviewResponses = (): ReviewResponse[] => getStored().filter(isAnswer);
+
+/** [getStored], re-rendering when they change. */
+function useStored(): ReviewResponse[] {
+  const [responses, setResponses] = useState(getStored);
   useEffect(() => {
-    const update = () => setResponses(getReviewResponses());
+    const update = () => setResponses(getStored());
     update();
     listeners.add(update);
     const unsubscribe = subscribeAccount(update);
@@ -68,6 +73,13 @@ export function useReviewResponses(): ReviewResponse[] {
   }, []);
   return responses;
 }
+
+/** [getReviewResponses], re-rendering when they change. */
+export const useReviewResponses = (): ReviewResponse[] => useStored().filter(isAnswer);
+
+/** Whether a person still has to decide about the user's own tab with `tabId`, or about their fix to it if `isFix`, so its review takes longer than normal. */
+export const useIsEscalated = (tabId: string, isFix: boolean): boolean =>
+  useStored().some((r) => r.tabId === tabId && r.isEscalated && r.isFix === isFix);
 
 /** Those of [useReviewResponses] the user hasn't seen. */
 export const useNewResponses = (): ReviewResponse[] => useReviewResponses().filter((r) => !r.isRead);
@@ -89,14 +101,15 @@ async function refresh(force = false): Promise<void> {
   try {
     await loadAuth();
     const changesBefore = changes;
-    const found = await getDocs(query(collection(db, 'reviewResponses', uid, 'tabs'), where('decision', 'in', ['approve', 'reject']), limit(MAX_RESPONSES)));
+    const found = await getDocs(query(collection(db, 'reviewResponses', uid, 'tabs'), where('decision', 'in', ['approve', 'reject', 'escalate']), limit(MAX_RESPONSES)));
     const responses = latestFirst(
       found.docs.map((d) => {
         const data = d.data();
         return parseReviewResponse(d.id, data, data.reviewed_at instanceof Timestamp ? data.reviewed_at.toMillis() : 0);
       }),
     );
-    const changed = responses.filter((r) => known.find((k) => k.tabId === r.tabId)?.reviewedAt !== r.reviewedAt);
+    // an escalated tab hasn't changed, and still waits for review
+    const changed = responses.filter((r) => isAnswer(r) && known.find((k) => k.tabId === r.tabId)?.reviewedAt !== r.reviewedAt);
     if (changed.length > 0) await refreshTabs(changed.map((r) => r.tabId));
     // someone else signed in, or an answer was seen meanwhile: the next check fetches them again
     if (getAccount().user?.uid !== uid || changes !== changesBefore) return;

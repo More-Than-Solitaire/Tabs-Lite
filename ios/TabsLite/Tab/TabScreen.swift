@@ -297,7 +297,10 @@ struct TabScreen: View {
                     status.font(.footnote.weight(.medium)).foregroundStyle(.secondary)
                 }
                 if state.ownFix == .pending {
-                    Label(L.s("message_own_fix_pending"), systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
+                    Label(L.s(state.isReviewSlow ? "message_own_fix_slow_review" : "message_own_fix_pending"), systemImage: "info.circle")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } else if state.isReviewSlow {
+                    Label(L.s("message_own_tab_slow_review"), systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
                 }
                 if state.sharesPrivateTab && tab.isSharedWithOthers {
                     // how many people a private tab is shared with, besides its author (TabStatusRow.kt)

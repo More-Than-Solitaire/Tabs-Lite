@@ -7,6 +7,7 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestCreateTabScreen
+import com.gbros.tabslite.ui.tab.OwnFixStatus
 import com.gbros.tabslite.ui.tab.ReviewCardUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -157,6 +158,64 @@ class ReviewResponsesTest {
         val approved = newTabScreen(tab.tabId).state.shown()
         assertEquals(ReviewCardUiState(ReviewOutcome.FixApproved), approved.reviewCard)
         assertEquals("[Verse]\nBetter words", approved.tab?.content)
+    }
+
+    @Test
+    fun aFixAPersonHasToDecideAboutIsSaidToTakeLonger() = app.scenario {
+        val tab = tabAliceFixed()
+        val screen = newTabScreen(tab.tabId)
+        assertFalse(screen.state.shown().isReviewSlow)
+
+        backend.escalate(tab.tabId, uid = "alice")
+        nextDay()
+
+        val shown = screen.state.shown()
+        assertTrue(shown.isReviewSlow)
+        // it still waits: the tab has the fix, and nothing was answered
+        assertEquals(OwnFixStatus.Pending, shown.ownFix)
+        assertEquals("[Verse]\nFixed words", shown.tab?.content)
+        assertNull(shown.reviewCard)
+        assertEquals(emptyList<Any>(), newHome().state.shown().newResponses)
+        assertEquals(emptyList<Any>(), newReviewResponses().responses)
+        val editor = newSuggestFix(tab.songId, tab.tabId)
+        assertTrue(editor.state.shown().hasPendingFix)
+        assertNull(editor.state.shown().declinedReason)
+
+        // changed, it's reviewed from the start
+        editor.submit("[Verse]\nBetter words")
+        assertFalse(screen.state.shown().isReviewSlow)
+
+        backend.escalate(tab.tabId, uid = "alice")
+        nextDay()
+        assertTrue(screen.state.shown().isReviewSlow)
+        backend.answerFix(tab.tabId, uid = "alice")
+        nextDay()
+        assertFalse(screen.state.shown().isReviewSlow)
+        assertEquals(ReviewOutcome.FixApproved, screen.state.shown().reviewCard?.outcome)
+    }
+
+    @Test
+    fun aTabAPersonHasToDecideAboutIsSaidToTakeLonger() = app.scenario {
+        val tab = alicesPendingTab()
+        backend.escalate(tab.tabId, uid = "alice")
+        nextDay()
+
+        val screen = newTabScreen(tab.tabId)
+        assertTrue(screen.state.shown().isReviewSlow)
+        assertNull(screen.state.shown().reviewCard)
+        assertEquals(emptyList<Any>(), newHome().state.shown().newResponses)
+
+        // changed while it waits, it's reviewed from the start
+        newEditOwnTab(tab.songId, tab.tabId).submit("[Verse]\nBetter words")
+        assertFalse(screen.state.shown().isReviewSlow)
+        assertNull(backend.responseTo("alice", tab.tabId))
+
+        backend.escalate(tab.tabId, uid = "alice")
+        nextDay()
+        assertTrue(screen.state.shown().isReviewSlow)
+        screen.keepPrivate()
+        settle()
+        assertFalse(screen.state.shown().isReviewSlow)
     }
 
     @Test

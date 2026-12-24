@@ -239,6 +239,17 @@ class BridgedTabsBackendTest {
     }
 
     @Test
+    fun changingATabThatWaitsForReviewForgetsThatItTakesLonger() = runTest {
+        uid = "u1"
+
+        backend.updateOwnTab(TabEditRequestType(tab_id = "t1", content = "better"), forgetAnswer = true)
+
+        val (update, delete) = firestore.batches.single()
+        assertFalse("status" in (update as FirestoreWrite.Update).fields)
+        assertEquals(FirestoreWrite.Delete("reviewResponses/u1/tabs/t1"), delete)
+    }
+
+    @Test
     fun suggestingAFixForgetsTheAnswerToAnEarlierOne() = runTest {
         uid = "u1"
 
@@ -263,9 +274,11 @@ class BridgedTabsBackendTest {
             "song_name" to "Wonderwall", "artist_name" to "Oasis", "fix" to mapOf("content" to "better", "capo" to 2L, "summary" to "typo"),
         )
         val approved = mapOf("kind" to "tab", "decision" to "approve", "reason" to "", "reviewed_at" to 6L, "read" to false)
-        firestore.queryResult = { FirestoreQuerySnapshot(listOf(FirestoreDocument("t1", declined), FirestoreDocument("t2", approved)), isFromCache = false) }
+        val escalated = mapOf("kind" to "fix", "decision" to "escalate", "reason" to "", "reviewed_at" to 7L, "read" to true)
+        val documents = listOf(FirestoreDocument("t1", declined), FirestoreDocument("t2", approved), FirestoreDocument("t3", escalated))
+        firestore.queryResult = { FirestoreQuerySnapshot(documents, isFromCache = false) }
 
-        val (fix, tab) = backend.fetchReviewResponses()
+        val (fix, tab, waiting) = backend.fetchReviewResponses()
 
         assertEquals(
             ReviewResponse(
@@ -275,6 +288,7 @@ class BridgedTabsBackendTest {
             fix,
         )
         assertEquals(ReviewResponse(tabId = "t2", accountUid = "u1", isFix = false, isApproved = true, reviewedAt = 6), tab)
+        assertEquals(ReviewResponse(tabId = "t3", accountUid = "u1", isFix = true, isApproved = false, isEscalated = true, reviewedAt = 7, isRead = true), waiting)
         val (query, serverOnly) = firestore.queries.single()
         assertEquals("reviewResponses/u1/tabs", query.collectionPath)
         assertTrue(query.limit > 0 && query.filter != null && serverOnly)

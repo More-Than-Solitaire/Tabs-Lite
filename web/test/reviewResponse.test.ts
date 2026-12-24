@@ -9,7 +9,7 @@ const declinedFix = {
 describe('parseReviewResponse', () => {
   it('reads a declined fix with what the user wrote', () => {
     expect(parseReviewResponse('t1', declinedFix, 5)).toEqual({
-      tabId: 't1', isFix: true, isApproved: false, reason: 'Say why.', reviewedAt: 5, isRead: true, songName: 'Wonderwall', artistName: 'Oasis',
+      tabId: 't1', isFix: true, isApproved: false, isEscalated: false, reason: 'Say why.', reviewedAt: 5, isRead: true, songName: 'Wonderwall', artistName: 'Oasis',
       fix: { content: '[ch]G[/ch]', versionDescription: 'notes', difficulty: 'novice', tuning: 'E A D G B E', capo: 2, summary: 'typo' },
     });
   });
@@ -17,6 +17,11 @@ describe('parseReviewResponse', () => {
   it('reads an approved tab, which has no reason or fix', () => {
     const approved = parseReviewResponse('t1', { kind: 'tab', decision: 'approve', reason: '', read: false }, 0);
     expect(approved).toMatchObject({ isFix: false, isApproved: true, isRead: false, reason: '', fix: null });
+  });
+
+  it('reads one that a person still has to decide about, which is neither approved nor declined', () => {
+    const escalated = parseReviewResponse('t1', { kind: 'fix', decision: 'escalate', reason: '', read: true }, 0);
+    expect(escalated).toMatchObject({ isFix: true, isApproved: false, isEscalated: true, isRead: true, fix: null });
   });
 });
 
