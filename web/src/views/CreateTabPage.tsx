@@ -275,6 +275,12 @@ export function CreateTabPage({
     }
   };
 
+  /** Move the cursor, which can space out the chords it's in, but isn't an edit to save */
+  const moveCursorInDoc = (update: (state: DocumentEditorState) => DocumentEditorState) => {
+    const next = update(docRef.current);
+    if (next !== docRef.current) setDoc(next);
+  };
+
   /** Fill in the page from a tab (or the fields of a fix waiting for review), which counts as no change */
   const fillIn = (fields: NewTabFields, fixSummary = '', kind: NewTabKind = DEFAULT_TAB_KIND) => {
     setContent(fields.content);
@@ -749,7 +755,7 @@ export function CreateTabPage({
             </div>
           </>
         ) : (
-          <DocumentEditor state={doc} onChange={changeDoc} onInsertTablature={addTablature} footerEnd={reviewButton} />
+          <DocumentEditor state={doc} onChange={changeDoc} onMoveCursor={moveCursorInDoc} onInsertTablature={addTablature} footerEnd={reviewButton} />
         )}
       </div>
 

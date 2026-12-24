@@ -935,9 +935,24 @@ class CreateTabViewModel(
         val section = before.content.sections.getOrNull(sectionIndex) ?: return
         val textsBefore = before.content.sections.map(before.content::textOf)
         val textChanged = text != textsBefore[sectionIndex]
+        if (textChanged) {
+            before.content.backspaceChord(sectionIndex, text, before.selection, selection.max)?.let { (content, cursor) ->
+                // the field deleted a character instead, so it needs a new revision even if the content's text is the same
+                editorState.value = before.copy(content = content, selection = DocSelection(cursor), composition = null, revision = before.revision + 1)
+                writeEditorContent()
+                return
+            }
+        } else if (selection.min == selection.max && composition == null && section.kind == EditorSection.Kind.Text) {
+            val (content, cursor) = before.content.spreadChordRow(EditorContent.positionIn(text, section.start, selection.min))
+            if (content != before.content) {
+                // not written to the markup: moving the cursor isn't an edit
+                updateEditor { it.copy(content = content, selection = DocSelection(cursor), composition = null, fretPadOpen = false, staffAsText = false) }
+                return
+            }
+        }
         // a word the keyboard is still composing was typed, even if it's the one that was copied
         val clip = clipboard.copied?.takeIf { composition == null }?.let { ClipState(it, before.selection, selection.max) }
-        val content = if (textChanged) before.content.editSection(sectionIndex, text, clip) else before.content
+        val content = if (textChanged) before.content.editSection(sectionIndex, text, clip, selection.max) else before.content
         // the edited section's lines start where they did, so the field's selection maps onto them directly
         val start = EditorContent.positionIn(text, section.start, selection.min)
         val cursorLeftSection = content.sectionIndexOf(start) != sectionIndex
@@ -1101,15 +1116,27 @@ class CreateTabViewModel(
 
     override fun addChordAtCursor(name: String) {
         if (form.value.tabLoad != TabLoad.Done || sanitizeChordName(name).isEmpty()) return
-        val cursor = cursorOrEnd()
-        val (withLine, at) = editor.withTextLineAt(cursor)
-        val newContent = withLine.addChord(at.line, at.column, name)
+        val before = cursorOrEnd()
+        val (withLine, at) = editor.withTextLineAt(before)
+        val (content, cursor) = withLine.addChordAtCursor(at, name)
         updateEditor {
-            // the cursor goes along to a new line, so the next chord goes there too
-            if (at == cursor) it.copy(content = newContent)
-            else it.copy(content = newContent, selection = DocSelection(at), composition = null, staffAsText = false)
+            when {
+                cursor == before -> it.copy(content = content)
+                // still on its line, past the chord
+                at == before -> it.copy(content = content, selection = DocSelection(cursor))
+                // the cursor goes along to the line below the staff, so the next chord goes there too
+                else -> it.copy(content = content, selection = DocSelection(cursor), composition = null, staffAsText = false)
+            }
         }
         writeEditorContent()
+    }
+
+    override fun placeCursorAtEnd() {
+        updateEditor {
+            val (content, cursor) = it.content.spreadChordRow(it.content.end())
+            it.withCursorMovedTo(cursor, content).copy(fretPadOpen = false, staffAsText = false)
+        }
+        lastDigit = null
     }
 
     override fun renameChord(line: Int, chordIndex: Int, name: String) = editEditor { it.renameChord(line, chordIndex, name) }

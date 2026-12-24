@@ -178,6 +178,143 @@ class EditorContentTest {
         assertEquals(listOf(PlacedChord(0, "C"), PlacedChord(2, "G")), edited.chordLine(0).chords)
     }
 
+    /** This content after Backspace at [cursor], as the text field reports it, and where the cursor goes */
+    private fun EditorContent.backspace(cursor: DocPosition): Pair<EditorContent, DocPosition> {
+        val offset = offsetIn(sections[0], cursor)
+        val text = textOf(sections[0]).removeRange(offset - 1, offset)
+        return backspaceChord(0, text, DocSelection(cursor), offset - 1)
+            ?: (editSection(0, text, cursor = offset - 1) to EditorContent.positionIn(text, 0, offset - 1))
+    }
+
+    /** This content with each of [names] added at the cursor in turn, starting at [cursor], and where the cursor ends up */
+    private fun EditorContent.addAll(cursor: DocPosition, vararg names: String): Pair<EditorContent, DocPosition> =
+        names.fold(this to cursor) { (content, at), name -> content.addChordAtCursor(at, name) }
+
+    @Test
+    fun theFirstChordOnALineLeavesTheCursorUnderItForLyrics() {
+        val (content, cursor) = content("").addAll(DocPosition(0, 0), "Ab")
+        assertEquals(DocPosition(0, 0), cursor)
+        assertEquals(listOf(PlacedChord(0, "Ab")), content.editSection(0, "Today", cursor = 5).chordLine(0).chords)
+    }
+
+    @Test
+    fun chordsAddedInARowPutTheCursorPastEachOne() {
+        val (content, cursor) = content("").addAll(DocPosition(0, 0), "Ab", "A#m", "Fm")
+        assertEquals(listOf(PlacedChord(0, "Ab"), PlacedChord(4, "A#m"), PlacedChord(9, "Fm")), content.chordLine(0).chords)
+        assertEquals(DocPosition(0, 13), cursor)
+        assertEquals(13, content.chordLine(0).text.length)
+
+        // text typed there goes after the chords
+        val typed = content.editSection(0, content.chordLine(0).text + "x12", cursor = 16)
+        assertEquals("[tab]{ch:Ab}    {ch:A#m}     {ch:Fm}    x12[/tab]", markupOf(typed))
+    }
+
+    @Test
+    fun aChordAddedInsideARowPushesTheOnesAfterIt() {
+        val (content, cursor) = content("{ch:Ab}    {ch:Eb}    ").addAll(DocPosition(0, 2), "Fm")
+        assertEquals(listOf(PlacedChord(0, "Ab"), PlacedChord(4, "Fm"), PlacedChord(8, "Eb")), content.chordLine(0).chords)
+        assertEquals(DocPosition(0, 8), cursor)
+    }
+
+    @Test
+    fun chordsWithWordsBetweenThemAreNotARow() {
+        val (content, cursor) = content("{ch:C}Hello ").addAll(DocPosition(0, 6), "G")
+        assertEquals(DocPosition(0, 6), cursor)
+        assertEquals("[tab]{ch:C}Hello {ch:G}[/tab]", markupOf(content))
+        assertEquals(content to DocPosition(0, 6), content.spreadChordRow(DocPosition(0, 6)))
+    }
+
+    @Test
+    fun placingTheCursorInACrowdedRowMakesRoomForItsChords() {
+        val crowded = content("{ch:Ab} {ch:A#m} {ch:Fm}", "lyrics")
+        val (atEnd, end) = crowded.spreadChordRow(DocPosition(0, 2))
+        assertEquals(listOf(0, 4, 9), atEnd.chordLine(0).chords.map { it.offset })
+        assertEquals(DocPosition(0, 13), end)
+        // under the letter of the chord it was under
+        assertEquals(DocPosition(0, 4), crowded.spreadChordRow(DocPosition(0, 1)).second)
+        // and nothing more to do
+        assertEquals(atEnd to end, atEnd.spreadChordRow(end))
+        assertEquals(crowded to DocPosition(1, 3), crowded.spreadChordRow(DocPosition(1, 3)))
+    }
+
+    @Test
+    fun theChordsAfterWordsAreARowToo() {
+        val (content, end) = content("when we come{ch:Ab}{ch:Fm}").spreadChordRow(DocPosition(0, 12))
+        assertEquals(listOf(PlacedChord(12, "Ab"), PlacedChord(16, "Fm")), content.chordLine(0).chords)
+        assertEquals(DocPosition(0, 20), end)
+    }
+
+    @Test
+    fun backspaceDeletesTheChordsOfARowOneByOneThenTheLine() {
+        var (content, cursor) = content("when we come", "", "[Verse 2]").addAll(DocPosition(1, 0), "Ab", "Fm")
+        val names = mutableListOf<List<String>>()
+        repeat(2) {
+            content.backspace(cursor).let { content = it.first; cursor = it.second }
+            names += content.chordLine(1).chords.map { it.name }
+        }
+        assertEquals(listOf(listOf("Ab"), listOf()), names)
+        assertEquals(DocPosition(1, 0), cursor)
+        assertEquals(listOf("when we come", "", "[Verse 2]"), content.lines.map { it.line.text })
+
+        val (joined, end) = content.backspace(cursor)
+        assertEquals(listOf("when we come", "[Verse 2]"), joined.lines.map { it.line.text })
+        assertEquals(DocPosition(0, 12), end)
+    }
+
+    @Test
+    fun backspaceDeletesTheChordTheCursorIsJustAfter() {
+        val (content, cursor) = content("{ch:Ab}    {ch:Fm}    {ch:Eb}    ").backspace(DocPosition(0, 8))
+        assertEquals(listOf(PlacedChord(0, "Ab"), PlacedChord(4, "Eb")), content.chordLine(0).chords)
+        assertEquals(DocPosition(0, 4), cursor)
+    }
+
+    @Test
+    fun backspaceDeletesTheOnlyChordOfALineWithoutWords() {
+        val (content, cursor) = content("lyrics", "{ch:Ab}", "more").backspace(DocPosition(1, 0))
+        assertEquals(listOf("lyrics", "", "more"), content.lines.map { it.line.text })
+        assertTrue(content.chordLine(1).chords.isEmpty())
+        assertEquals(DocPosition(1, 0), cursor)
+    }
+
+    @Test
+    fun backspaceDeletesTextThatIsNotJustAfterAChord() {
+        // a letter, a space after the only chord after words, and a space typed past a chord's own
+        assertEquals("[tab]{ch:C}Hell[/tab]", markupOf(content("{ch:C}Hello").backspace(DocPosition(0, 5)).first))
+        assertEquals("[tab]come{ch:Ab} [/tab]", markupOf(content("come{ch:Ab}").editSection(0, "come  ", cursor = 6).backspace(DocPosition(0, 6)).first))
+        assertEquals("[tab]{ch:Ab}     [/tab]", markupOf(content("{ch:Ab}").editSection(0, " ".repeat(6), cursor = 6).backspace(DocPosition(0, 6)).first))
+    }
+
+    @Test
+    fun theCursorTellsWhichLineBreakWasDeleted() {
+        val content = content("above", "{ch:G}", "", "below")
+        val text = "above\n\nbelow"
+        // joined to the line above, or the empty line below joined to it
+        assertEquals(listOf(PlacedChord(5, "G")), content.editSection(0, text, cursor = 5).chordLine(0).chords)
+        assertEquals(listOf(PlacedChord(0, "G")), content.editSection(0, text, cursor = 6).chordLine(1).chords)
+    }
+
+    @Test
+    fun deletingASelectedLineBreakIsTheSameAsTheTextFieldDeletingIt() {
+        // a cut is told from other edits by comparing the two
+        val content = content("above", "{ch:G}", "", "below")
+        val first = DocSelection(DocPosition(0, 5), DocPosition(1, 0))
+        assertEquals(content.editSection(0, "above\n\nbelow", cursor = 5), content.withoutText(first))
+        assertEquals(listOf(PlacedChord(5, "G")), content.withoutText(first).chordLine(0).chords)
+    }
+
+    @Test
+    fun theCursorTellsWhichSpaceWasTyped() {
+        val (content, _) = content("").addAll(DocPosition(0, 0), "Ab", "Fm")
+        assertEquals(listOf(PlacedChord(0, "Ab"), PlacedChord(5, "Fm")), content.editSection(0, " ".repeat(9), cursor = 3).chordLine(0).chords)
+        assertEquals(listOf(PlacedChord(0, "Ab"), PlacedChord(4, "Fm")), content.editSection(0, " ".repeat(9), cursor = 9).chordLine(0).chords)
+    }
+
+    @Test
+    fun anAutocorrectedWordBeforeTheCursorKeepsTheChordsAfterIt() {
+        val edited = content("teh {ch:G}cat").editSection(0, "the cat", cursor = 7)
+        assertEquals(listOf(PlacedChord(4, "G")), edited.chordLine(0).chords)
+    }
+
     @Test
     fun newLinesJoinTheBlockOfTheLineTheyWereTypedOn() {
         val content = EditorContent.fromMarkup("Intro: {ch:C}\n[tab]{ch:G}lyrics[/tab]")

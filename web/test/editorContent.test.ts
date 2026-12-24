@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   addChordAt,
+  addChordAtCursorOf,
+  backspaceChord,
   contentChords,
   contentFromMarkup,
   contentToMarkup,
@@ -14,7 +16,9 @@ import {
   positionIn,
   removeChordAt,
   renameChordAt,
+  spreadChordRow,
   textOf,
+  type DocPosition,
   type EditorContent,
 } from '../src/model/editorContent';
 import { parseTabContent } from '../src/model/tabContent';
@@ -157,6 +161,116 @@ describe('editorContent', () => {
       const c = contentFromMarkup('Intro: {ch:C}\n[tab]{ch:G}lyrics[/tab]');
       const edited = editSection(c, 0, 'Intro: \nnotes\nlyrics');
       expect(contentToMarkup(edited)).toBe('Intro: {ch:C}\n[tab]notes[/tab]\n[tab]{ch:G}lyrics[/tab]');
+    });
+  });
+
+  describe('a row of chords', () => {
+    const at = (line: number, column: number): DocPosition => ({ line, column });
+    const chords = (c: EditorContent, line: number) => {
+      const { line: l } = c.lines[line];
+      return l.kind === 'chord' ? l.chords.map(({ offset, name }) => `${name}@${offset}`) : [];
+    };
+    const texts = (c: EditorContent) => c.lines.map(({ line }) => line.text);
+    const addAll = (start: EditorContent, cursor: DocPosition, ...names: string[]) =>
+      names.reduce<[EditorContent, DocPosition]>(([c, position], name) => addChordAtCursorOf(c, position, name), [start, cursor]);
+    /** Backspace at `cursor`, as the text field reports it */
+    const backspace = (c: EditorContent, cursor: DocPosition): [EditorContent, DocPosition] => {
+      const offset = offsetIn(c, c.sections[0], cursor);
+      const before = textOf(c, c.sections[0]);
+      const text = before.substring(0, offset - 1) + before.substring(offset);
+      return backspaceChord(c, 0, text, { start: cursor, end: cursor }, offset - 1) ?? [editSection(c, 0, text, undefined, offset - 1), positionIn(text, 0, offset - 1)];
+    };
+
+    it('leaves the cursor under the first chord on a line, for lyrics', () => {
+      const [c, cursor] = addAll(content(''), at(0, 0), 'Ab');
+      expect(cursor).toEqual(at(0, 0));
+      expect(chords(editSection(c, 0, 'Today', undefined, 5), 0)).toEqual(['Ab@0']);
+    });
+
+    it('puts the cursor past each chord added to it', () => {
+      const [c, cursor] = addAll(content(''), at(0, 0), 'Ab', 'A#m', 'Fm');
+      expect(chords(c, 0)).toEqual(['Ab@0', 'A#m@4', 'Fm@9']);
+      expect(cursor).toEqual(at(0, 13));
+      const typed = editSection(c, 0, `${texts(c)[0]}x12`, undefined, 16);
+      expect(contentToMarkup(typed)).toBe('[tab]{ch:Ab}    {ch:A#m}     {ch:Fm}    x12[/tab]');
+    });
+
+    it('pushes the chords after one added inside it', () => {
+      const [c, cursor] = addAll(content('{ch:Ab}    {ch:Eb}    '), at(0, 2), 'Fm');
+      expect(chords(c, 0)).toEqual(['Ab@0', 'Fm@4', 'Eb@8']);
+      expect(cursor).toEqual(at(0, 8));
+    });
+
+    it('has no words between its chords', () => {
+      const [c, cursor] = addAll(content('{ch:C}Hello '), at(0, 6), 'G');
+      expect(cursor).toEqual(at(0, 6));
+      expect(contentToMarkup(c)).toBe('[tab]{ch:C}Hello {ch:G}[/tab]');
+      expect(spreadChordRow(c, at(0, 6))[0]).toBe(c);
+    });
+
+    it('gets room for its chords when the cursor is put in it', () => {
+      const crowded = content('{ch:Ab} {ch:A#m} {ch:Fm}', 'lyrics');
+      const [spaced, end] = spreadChordRow(crowded, at(0, 2));
+      expect(chords(spaced, 0)).toEqual(['Ab@0', 'A#m@4', 'Fm@9']);
+      expect(end).toEqual(at(0, 13));
+      expect(spreadChordRow(crowded, at(0, 1))[1]).toEqual(at(0, 4));
+      expect(spreadChordRow(spaced, end)[0]).toBe(spaced);
+      expect(spreadChordRow(crowded, at(1, 3))[0]).toBe(crowded);
+    });
+
+    it('can follow words', () => {
+      const [c, end] = spreadChordRow(content('when we come{ch:Ab}{ch:Fm}'), at(0, 12));
+      expect(chords(c, 0)).toEqual(['Ab@12', 'Fm@16']);
+      expect(end).toEqual(at(0, 20));
+    });
+
+    it('is deleted chord by chord with backspace, and then its line', () => {
+      const [row, cursor] = addAll(content('when we come', '', '[Verse 2]'), at(1, 0), 'Ab', 'Fm');
+      const [one, afterOne] = backspace(row, cursor);
+      expect(chords(one, 1)).toEqual(['Ab@0']);
+      const [none, afterNone] = backspace(one, afterOne);
+      expect(chords(none, 1)).toEqual([]);
+      expect(afterNone).toEqual(at(1, 0));
+      expect(texts(none)).toEqual(['when we come', '', '[Verse 2]']);
+      const [joined, end] = backspace(none, afterNone);
+      expect(texts(joined)).toEqual(['when we come', '[Verse 2]']);
+      expect(end).toEqual(at(0, 12));
+    });
+
+    it('loses the chord the cursor is just after with backspace', () => {
+      const [c, cursor] = backspace(content('{ch:Ab}    {ch:Fm}    {ch:Eb}    '), at(0, 8));
+      expect(chords(c, 0)).toEqual(['Ab@0', 'Eb@4']);
+      expect(cursor).toEqual(at(0, 4));
+    });
+
+    it('loses its only chord with backspace, on a line without words', () => {
+      const [c, cursor] = backspace(content('lyrics', '{ch:Ab}', 'more'), at(1, 0));
+      expect(texts(c)).toEqual(['lyrics', '', 'more']);
+      expect(chords(c, 1)).toEqual([]);
+      expect(cursor).toEqual(at(1, 0));
+    });
+
+    it('leaves backspace alone anywhere but just after a chord', () => {
+      expect(contentToMarkup(backspace(content('{ch:C}Hello'), at(0, 5))[0])).toBe('[tab]{ch:C}Hell[/tab]');
+      expect(contentToMarkup(backspace(editSection(content('come{ch:Ab}'), 0, 'come  ', undefined, 6), at(0, 6))[0])).toBe('[tab]come{ch:Ab} [/tab]');
+      expect(contentToMarkup(backspace(editSection(content('{ch:Ab}'), 0, ' '.repeat(6), undefined, 6), at(0, 6))[0])).toBe('[tab]{ch:Ab}     [/tab]');
+    });
+
+    it('knows from the cursor which line break was deleted', () => {
+      const c = content('above', '{ch:G}', '', 'below');
+      const text = 'above\n\nbelow';
+      expect(chords(editSection(c, 0, text, undefined, 5), 0)).toEqual(['G@5']);
+      expect(chords(editSection(c, 0, text, undefined, 6), 1)).toEqual(['G@0']);
+    });
+
+    it('knows from the cursor which space was typed', () => {
+      const [c] = addAll(content(''), at(0, 0), 'Ab', 'Fm');
+      expect(chords(editSection(c, 0, ' '.repeat(9), undefined, 3), 0)).toEqual(['Ab@0', 'Fm@5']);
+      expect(chords(editSection(c, 0, ' '.repeat(9), undefined, 9), 0)).toEqual(['Ab@0', 'Fm@4']);
+    });
+
+    it('keeps the chords after a word corrected before the cursor', () => {
+      expect(chords(editSection(content('teh {ch:G}cat'), 0, 'the cat', undefined, 7), 0)).toEqual(['G@4']);
     });
   });
 

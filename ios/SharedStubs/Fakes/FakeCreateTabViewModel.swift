@@ -308,6 +308,16 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         store.copiedText = editorSelection.flatMap { editor.copyText($0) }
     }
 
+    public func placeCursorAtEnd() {
+        guard let section = editor.sections.last else { return }
+        let text = editor.textOf(section)
+        editorSelection = DocSelection(start: EditorContent.positionIn(text, firstLine: section.start, offset: text.utf16.count))
+        editorComposition = nil
+        fretPadOpen = false
+        staffAsText = false
+        editorFocusRequest += 1
+    }
+
     public func staffCellTapped(sectionIndex: Int, line: Int, column: Int) {
         guard let section = editor.sections[safe: sectionIndex], section.kind == .staff else { return }
         let lines = staffLines(section)

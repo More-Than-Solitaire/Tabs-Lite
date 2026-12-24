@@ -710,7 +710,8 @@ class CreateDraftTest {
         // the word, 6 strings, and one line for both chords
         assertEquals(8, editor.content.lines.size)
         assertEquals(listOf("G", "C"), editor.content.usedChords)
-        assertEquals(DocSelection(DocPosition(7, 0)), editor.selection)
+        // past both, each with its room
+        assertEquals(DocSelection(DocPosition(7, 6)), editor.selection)
     }
 
     @Test
