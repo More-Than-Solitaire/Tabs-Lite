@@ -66,6 +66,18 @@ export function tabShortcut(press: KeyPress, apple: boolean): TabShortcut | null
   return null;
 }
 
+/** What a key press in the tab editor asks for */
+export type EditorShortcut = 'undo' | 'redo';
+
+/** The tab editor shortcut a key press is, or null: Ctrl/⌘ Z to undo, Ctrl/⌘ Shift Z or Ctrl Y to redo */
+export function editorShortcut(press: KeyPress, apple: boolean): EditorShortcut | null {
+  if (!primaryOnly(press, apple)) return null;
+  const key = press.key.toLowerCase();
+  if (key === 'z') return press.shiftKey ? 'redo' : 'undo';
+  // ⌘ Y opens the history in Safari
+  return key === 'y' && !press.shiftKey && !apple ? 'redo' : null;
+}
+
 export type SearchShortcut = 'find' | 'slash';
 
 /**

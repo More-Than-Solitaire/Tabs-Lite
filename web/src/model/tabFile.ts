@@ -101,12 +101,6 @@ export function songOfTabFile(text: string): TabFileSong | null {
   return title === null ? null : { title, artist };
 }
 
-/** The song a tab file names as a search for it: its title, followed by its artist if it has one. */
-export function songSearchOfTabFile(text: string): string | null {
-  const song = songOfTabFile(text);
-  return song && [song.title, song.artist].filter((part) => part !== null).join(' ');
-}
-
 function isChordPro(text: string): boolean {
   return text.split('\n').some(
     (line) =>

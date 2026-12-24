@@ -82,8 +82,6 @@ export function takeMerged<T>(streams: Stream<T>[], nameOf: (item: T) => string)
 export interface ArtistSummary {
   artistId: string;
   artistName: string;
-  /** Songs among the ones counted */
-  songs: number;
   votes: number;
 }
 
@@ -92,8 +90,7 @@ export function artistsOf(songs: { artistId?: string; artistName: string; votes:
   const byId = new Map<string, ArtistSummary>();
   for (const song of songs) {
     if (!song.artistId) continue;
-    const artist = byId.get(song.artistId) ?? { artistId: song.artistId, artistName: song.artistName, songs: 0, votes: 0 };
-    artist.songs += 1;
+    const artist = byId.get(song.artistId) ?? { artistId: song.artistId, artistName: song.artistName, votes: 0 };
     artist.votes += song.votes;
     byId.set(song.artistId, artist);
   }

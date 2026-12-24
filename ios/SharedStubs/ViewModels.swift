@@ -256,6 +256,10 @@ public protocol DocumentEditorActions: AnyObject {
     /// Type in the staff at `sectionIndex` as plain text instead of with the fret pad
     func editStaffAsText(sectionIndex: Int)
     func deleteStaff(sectionIndex: Int)
+    /// Put the content and cursor back to before the last edit
+    func undo()
+    /// Make the edit undone last again
+    func redo()
 }
 
 /// `ui.create.CreateTabViewModel`: its `CreateTabActions` (the details and submitting) and
