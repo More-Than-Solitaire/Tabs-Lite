@@ -24,7 +24,7 @@ kotlin {
         minSdk = libs.versions.minSdk.get().toInt()
 
         compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_21)
+            jvmTarget.set(JvmTarget.JVM_25)
         }
 
         // JVM unit tests (commonTest and androidHostTest), run by testFullDebugUnitTest and testFossDebugUnitTest below
