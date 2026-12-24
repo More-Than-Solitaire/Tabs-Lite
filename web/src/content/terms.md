@@ -23,9 +23,22 @@ We may limit or close an account that breaks these terms.
 
 ## <a name="content"></a> Tabs you submit
 
-What you write stays yours. When you submit a tab, or a fix to one, you give us permission to store, copy, change the format of, edit and show it, for free and worldwide, so that we can run Tabs Lite and other people can find, play and improve it. For a private tab, that permission only covers showing it to you and the people you share it with, and running Tabs Lite as our [privacy policy](/privacy) describes.
+"Submitting" means saving a tab to your account, whether you keep it private or send it for review, or suggesting a fix to a tab.
 
-Only submit tabs you wrote or have the right to share. New public tabs and fixes are reviewed, and we may decline, correct or remove any of them.
+**By submitting a tab or a fix, you give up your rights in it to us, even if the tab is private.** That means:
+
+- **Transfer.** You assign to More Than Solitaire, Inc all the rights, title and interest you have in it, anywhere in the world, including copyright and the right to act against anyone who infringes it, before or after the transfer. We owe you no payment for it.
+- **License.** If the law doesn't let you transfer a right, or a transfer doesn't take effect, you instead give us an exclusive, perpetual, irrevocable, worldwide, royalty-free license to it, which we can transfer and sublicense, to use, copy, change, publish, perform, show, distribute, sell and make new works from what you submitted, in any form and for any purpose.
+- **Moral rights.** As far as the law allows, you waive any moral rights in it, such as being named as its author, and agree not to enforce them against us or anyone we allow to use it.
+- **It's permanent.** This stays in effect after you delete the tab or your account, or stop using Tabs Lite.
+
+You can only give us the rights you have. The song itself still belongs to its songwriters and publishers.
+
+**Private tabs.** We get the same rights in a private tab as in a public one. That doesn't change who can see it, or what we delete when you delete your account, which our [privacy policy](/privacy) describes.
+
+**Using your own tabs.** We give you a personal, non-exclusive license to keep using the tabs you submitted, including to play, teach and perform from them.
+
+Only submit a tab or a fix if you wrote it, or have the right to submit it and to give us these rights. New public tabs and fixes are reviewed, and we may decline, correct or remove any of them.
 
 ## <a name="copyright"></a> Copyright
 
@@ -55,6 +68,12 @@ Tabs are written by players and can have mistakes. We provide Tabs Lite "as is" 
 As far as the law allows, we aren't liable for indirect, incidental, special or consequential damages, or for lost data or profits, that come from using Tabs Lite, and our total liability to you is limited to what you paid us for it in the 12 months before the claim.
 
 Some places don't allow some of these limits, so they may not all apply to you. Nothing in these terms takes away rights that the law says can't be waived.
+
+## <a name="subrogation"></a> Subrogation
+
+If we pay for a claim, loss or cost that comes from something you submitted, or from how you used Tabs Lite, we are subrogated to your rights, up to the amount we paid. That means we take over any right you have to recover that amount from someone else who is responsible for it, including an insurer, and can use that right in your name.
+
+You agree to help us do that, such as by signing documents and giving us information we reasonably ask for, and not to do anything that would weaken those rights, such as waiving them or settling with the other party without our written agreement.
 
 ## <a name="other"></a> Other companies' services
 
