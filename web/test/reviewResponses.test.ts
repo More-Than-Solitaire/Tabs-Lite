@@ -72,7 +72,7 @@ it('fetches the account’s answers with a limit, and downloads their tabs again
   await vi.waitFor(() => expect(getReviewResponses().map((r) => r.tabId)).toEqual(['t1']));
   const asked = firestore.getDocs.mock.calls[0][0] as { path: string; rest: unknown[] };
   expect(asked.path).toBe('reviewResponses/alice/tabs');
-  expect(asked.rest).toEqual([['decision', 'in', ['approve', 'reject']], 50]);
+  expect(asked.rest).toEqual([['decision', 'in', ['approve', 'reject', 'escalate']], 50]);
   expect(refreshTabs).toHaveBeenCalledWith(['t1']);
 });
 
@@ -102,6 +102,17 @@ it('keeps a declined answer once it’s seen, and forgets an approval', async ()
     expect(firestore.updateDoc).toHaveBeenCalledWith('reviewResponses/alice/tabs/t1', { read: true });
     expect(firestore.deleteDoc).toHaveBeenCalledWith('reviewResponses/alice/tabs/t2');
   });
+});
+
+it('doesn’t count a review that takes longer as an answer', async () => {
+  answers({ t1: declined, t2: { ...approved, decision: 'escalate', read: true } });
+  const { getReviewResponses } = await open('alice');
+
+  await vi.waitFor(() => expect(getReviewResponses().map((r) => r.tabId)).toEqual(['t1']));
+  // it's as it was, so it isn't downloaded again
+  expect(refreshTabs).toHaveBeenCalledWith(['t1']);
+  // but it's kept, for its tab to say so
+  expect(storage.get('tabslite:reviewResponses')).toContain('"t2"');
 });
 
 it('shows an account only its own answers, and forgets them at sign-out', async () => {

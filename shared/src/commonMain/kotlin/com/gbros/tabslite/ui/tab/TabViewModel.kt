@@ -424,6 +424,8 @@ data class TabUiState(
     val isOwnTab: Boolean = false,
     /** Whether [tab] is shown with the fix the signed-in user suggested, which only they see, or null if it's as everyone sees it */
     val ownFix: OwnFixStatus? = null,
+    /** Whether the review of the signed-in user's own tab, or of the fix [tab] is shown with, is taking longer than normal */
+    val isReviewSlow: Boolean = false,
 
     /** Their own private, pending or declined tab, which they change in place rather than suggesting a fix */
     val canEditOwn: Boolean = false,
@@ -711,6 +713,9 @@ class TabViewModel(
     private val storedResponse: StateFlow<ReviewResponse?> = shownTabId
         .flatMapLatest { id -> if (id == null) flowOf(null) else reviews.observe(id) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** What's stored about the tab, or the user's fix to it, while a person still has to decide, or null */
+    private val escalated: Flow<ReviewResponse?> = shownTabId.flatMapLatest { id -> if (id == null) flowOf(null) else reviews.observeEscalated(id) }
 
     /** A fix to show the tab with */
     private data class OwnFix(val fix: SuggestedFix, val status: OwnFixStatus)
@@ -1196,6 +1201,13 @@ class TabViewModel(
         }
     }
 
+    /** Whether the submission [escalated] is about still waits for review on [base]'s tab, rather than decided or taken back since */
+    private fun isReviewSlow(base: TabUiState, escalated: ReviewResponse?): Boolean = when {
+        escalated == null -> false
+        escalated.isFix -> base.ownFix == OwnFixStatus.Pending
+        else -> base.isOwnTab && base.tab?.status == Tab.STATUS_PENDING
+    }
+
     /** The user can see [TabUiState.reviewCard], so it's no longer a new answer */
     fun onReviewCardShown() {
         val response = storedResponse.value ?: return
@@ -1214,9 +1226,10 @@ class TabViewModel(
     }
 
     /** What the tab screen shows */
-    val state: StateFlow<TabUiState> = combine(baseState, castPart, copyFromPhone, shownResponse) { base, remote, copy, response ->
+    val state: StateFlow<TabUiState> = combine(baseState, castPart, copyFromPhone, shownResponse, escalated) { base, remote, copy, response, escalated ->
         base.copy(
             reviewCard = reviewCard(base, response),
+            isReviewSlow = isReviewSlow(base, escalated),
             isCopyFromPhone = copy != null && base.tab == copy,
             cast = TabCastUiState(available = cast?.available == true && base.chords.isPlus, remote = remote),
         )

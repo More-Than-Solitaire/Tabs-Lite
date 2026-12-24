@@ -23,6 +23,8 @@ data class ReviewResponse(
     @ColumnInfo(name = "is_fix") val isFix: Boolean,
     /** Whether the tab or fix was approved, rather than declined */
     @ColumnInfo(name = "is_approved") val isApproved: Boolean,
+    /** Whether nothing is decided yet and a person has to, which takes longer than normal; then it isn't approved, but not declined either */
+    @ColumnInfo(name = "is_escalated", defaultValue = "0") val isEscalated: Boolean = false,
     /** Why it was declined, in the moderators' words; empty for an approval */
     @ColumnInfo(name = "reason") val reason: String = "",
     /** When it was reviewed, in epoch milliseconds */
@@ -36,7 +38,7 @@ data class ReviewResponse(
     /** The declined fix as the user wrote it, to start from when they try again; null for anything else */
     @Embedded(prefix = "fix_") val fix: TabEditRequestType? = null,
 ) {
-    /** What was decided about what */
+    /** What was decided about what; only for an answer that isn't [isEscalated] */
     val outcome: ReviewOutcome get() = when {
         isFix -> if (isApproved) ReviewOutcome.FixApproved else ReviewOutcome.FixDeclined
         else -> if (isApproved) ReviewOutcome.TabApproved else ReviewOutcome.TabDeclined

@@ -1110,7 +1110,11 @@ fun TabScreen(
                         showsOwnFix = state.ownFix == OwnFixStatus.Declined,
                     )
                 }
-                if (state.ownFix == OwnFixStatus.Pending) InfoCard(stringResource(R.string.message_own_fix_pending))
+                if (state.ownFix == OwnFixStatus.Pending) {
+                    InfoCard(stringResource(if (state.isReviewSlow) R.string.message_own_fix_slow_review else R.string.message_own_fix_pending))
+                } else if (state.isReviewSlow) {
+                    InfoCard(stringResource(R.string.message_own_tab_slow_review))
+                }
                 TabStatusRow(
                     status = tab.status,
                     isOwnTab = state.isOwnTab,

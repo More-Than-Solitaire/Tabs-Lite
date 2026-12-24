@@ -13,6 +13,7 @@ import { canEditDirectly, isAuthor, isPrivate, isSecret } from '../model/sharing
 import { APPROVED, PENDING, PRIVATE, REJECTED } from '../model/tab';
 import { applyFix } from '../model/ownFix';
 import { useOwnFix } from '../data/ownFixes';
+import { useIsEscalated } from '../data/reviewResponses';
 import { ReviewResponseCard } from './components/ReviewResponses';
 import { replacePage } from '../router';
 import {
@@ -257,6 +258,8 @@ function TabView({
   const { isPlus, user } = useAccount();
   const uid = user?.uid ?? null;
   const ownFix = useOwnFix(storedTab.id, uid, onTabChange);
+  const isFixSlow = useIsEscalated(storedTab.id, true);
+  const isTabSlow = useIsEscalated(storedTab.id, false);
   /** The tab as the user sees it: with their own fix, if they suggested one. Anything saved starts from `storedTab`. */
   const tab = useMemo(() => (ownFix ? applyFix(storedTab, ownFix.fix) : storedTab), [storedTab, ownFix?.fix]);
   const library = useLibrary();
@@ -371,7 +374,16 @@ function TabView({
   const reviewResponse = (
     <>
       <ReviewResponseCard tab={storedTab} uid={uid} busy={actions.statusBusy} onKeepPrivate={actions.changeStatus} showsOwnFix={ownFix?.declined === true} />
-      {ownFix && !ownFix.declined && <p class="notice own-fix">This is the tab with your suggested fix, which is waiting for review. Only you see it until it’s approved.</p>}
+      {ownFix && !ownFix.declined && (
+        <p class="notice own-fix">
+          {isFixSlow
+            ? 'Your suggested fix is taking longer than normal to review. This is the tab with your fix. Only you see it until it’s approved.'
+            : 'This is the tab with your suggested fix, which is waiting for review. Only you see it until it’s approved.'}
+        </p>
+      )}
+      {isTabSlow && storedTab.status === PENDING && isAuthor(storedTab, uid) && (
+        <p class="notice">Your tab is taking longer than normal to review. You don’t need to do anything.</p>
+      )}
     </>
   );
 

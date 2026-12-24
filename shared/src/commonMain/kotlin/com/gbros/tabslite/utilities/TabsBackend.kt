@@ -93,9 +93,10 @@ interface TabsBackend {
 
     /**
      * [resubmit] submits a declined tab for review again with the change, which is the only way to change one.
+     * [forgetAnswer] forgets what moderators said about the tab as it was, for one that's reviewed again.
      * [TabEditRequestType.summary] isn't used. Throws [IllegalStateException] if nobody is signed in.
      */
-    suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean = false)
+    suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean = false, forgetAnswer: Boolean = resubmit)
 
     /**
      * Makes the signed in moderator's tab with [tabId], or their fix to it ([isFix]), public without a review. It must be

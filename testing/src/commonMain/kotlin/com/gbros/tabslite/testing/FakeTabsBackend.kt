@@ -246,6 +246,16 @@ class FakeTabsBackend : TabsBackend {
         respondTo(uid, tabId, isFix = true, declinedFor, fix = fix.takeIf { declinedFor != null })
     }
 
+    /** The review of [uid]'s own tab with [tabId], or of their fix to it, is left to a person, and they're told it takes longer */
+    @Synchronized
+    fun escalate(tabId: String, uid: String) {
+        val tab = tabs.getValue(tabId)
+        responses[uid to tabId] = ReviewResponse(
+            tabId = tabId, accountUid = uid, isFix = (uid to tabId) in edits, isApproved = false, isEscalated = true,
+            reviewedAt = ++reviewCount, isRead = true, songName = tab.songName, artistName = tab.artistName,
+        )
+    }
+
     /** Stores the moderators' answer to [uid], as submitReview in the backend does */
     private fun respondTo(uid: String, tabId: String, isFix: Boolean, declinedFor: String?, fix: TabEditRequestType?) {
         val tab = tabs.getValue(tabId)
@@ -469,7 +479,7 @@ class FakeTabsBackend : TabsBackend {
         created
     }
 
-    override suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean): Unit = respond {
+    override suspend fun updateOwnTab(update: TabEditRequestType, resubmit: Boolean, forgetAnswer: Boolean): Unit = respond {
         // like firestore.rules: only the author, while the tab is private or pending, or to submit a declined one again
         val tab = ownEditableTab(update.tab_id)
         if (tab.status == Tab.STATUS_REJECTED && !resubmit) throw IllegalStateException("Fake server: permission-denied")
@@ -483,7 +493,7 @@ class FakeTabsBackend : TabsBackend {
             capo = update.capo,
             status = if (resubmit) Tab.STATUS_PENDING else tab.status,
         )
-        if (resubmit) responses.remove(submitter() to tab.tabId)
+        if (forgetAnswer) responses.remove(submitter() to tab.tabId)
         Unit
     }
 

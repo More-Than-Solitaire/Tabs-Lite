@@ -30,7 +30,7 @@ import kotlin.time.Clock
 const val DATABASE_NAME = "local-tabs-db"
 
 /** The app's Room database; each platform opens it with [MIGRATIONS] */
-@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, ReviewResponse::class, SuggestedFix::class], version = 29)
+@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, ReviewResponse::class, SuggestedFix::class], version = 30)
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -522,6 +522,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds whether a person still has to decide about a tab or fix */
+        private val MIGRATION_29_30 = object : Migration(29, 30) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE review_response ADD COLUMN is_escalated INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         /**
          * Each runs plain SQL on the connection, so the same migrations work with Android's SQLite
          * and with a bundled SQLite driver.
@@ -533,6 +540,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19,
             MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23,
             MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29,
+            MIGRATION_29_30,
         )
     }
 }
