@@ -106,15 +106,15 @@ final class FakeCreateTabTests: XCTestCase {
     }
 
     func testTablatureCanBeForAnyInstrument() {
-        for kind in NewTabKind.allCases where kind.isTabs {
+        for kind in SharedStubs.NewTabKind.allCases where kind.isTabs {
             let create = FakeCreateTabViewModel(store: FakeStore(), songId: "song-amazing-grace")
             create.kindUpdated(kind: kind)
             XCTAssertEqual(create.state.tunings, kind.tunings)
             // one tuning needs no choice
             XCTAssertEqual(create.state.tuning, kind.tunings.count == 1 ? kind.tunings[0] : nil)
-            XCTAssertEqual(NewTabKind.of(kind.type, instrumentId: kind.instrumentId), kind)
+            XCTAssertEqual(SharedStubs.NewTabKind.of(kind.type, instrumentId: kind.instrumentId), kind)
         }
-        XCTAssertEqual(TabStaff.stringNames(TabTuning.banjoOpenG.strings), ["d", "B", "G", "D", "g"])
+        XCTAssertEqual(SharedStubs.TabStaff.stringNames(SharedStubs.TabTuning.banjoOpenG.strings), ["d", "B", "G", "D", "g"])
     }
 
     func testAStaffsTuningChangesTheWholeTab() {
