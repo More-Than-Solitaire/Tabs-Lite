@@ -1,0 +1,7 @@
+Tabs Lite 5.0.9: fixes and small improvements.
+- Tab editor: change a tablature's instrument or tuning, now with 7-string guitar, ukulele and banjo
+- More banjo tunings
+- Tab editor: the cursor stays in sight, and your first tap lands where you meant
+- Editing a tab: post your own version, or suggest a fix
+- One simpler transpose control, and a clearer version menu
+- Notes and ratings load by themselves once you're back online
