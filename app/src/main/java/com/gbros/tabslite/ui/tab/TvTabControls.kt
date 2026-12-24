@@ -384,7 +384,7 @@ private fun VersionItem(version: Tab, marks: VersionMarks?, onClick: () -> Unit)
                     VersionMarkIcons(marks)
                 }
                 val details = versionMenuDetails(version)
-                if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },

@@ -162,40 +162,44 @@ private fun VersionPicker(
 /** What the version menu says about [version], which a screen reader calls selected if it's the [current] one */
 @Composable
 private fun VersionOption(version: Tab, marks: VersionMarks?, current: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp).semantics { selected = current }) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics { selected = current }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                 Text(versionTitle(version), modifier = Modifier.weight(1f, fill = false))
                 VersionMarkIcons(marks)
+                VersionStatusIcon(version.status)
             }
-            val details = versionMenuDetails(version)
-            if (details.isNotBlank()) {
-                Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (version.votes > 0) {
+                val stars = String.format(LocalConfiguration.current.locales[0], "%.1f", version.rating)
+                Text(stars, modifier = Modifier.padding(start = 12.dp, end = 4.dp))
+                ProportionallyFilledStar(fillPercentage = (version.rating / 5.0).toFloat().coerceIn(0f, 1f), modifier = Modifier.width(18.dp))
+                Text("(${roundToThousands(version.votes)})", modifier = Modifier.padding(start = 4.dp))
             }
         }
-        // versions only some people can see, or that aren't approved yet
-        val statusIcon = when (version.status) {
-            Tab.STATUS_PRIVATE -> Icons.Default.Lock to R.string.label_private_tab
-            Tab.STATUS_PENDING -> Icons.Default.HourglassTop to R.string.label_tab_under_review
-            Tab.STATUS_REJECTED -> Icons.Default.Info to R.string.label_tab_not_approved
-            Tab.STATUS_TAKEDOWN -> Icons.Default.Block to R.string.label_tab_taken_down
-            else -> null
-        }
-        if (statusIcon != null) {
-            Icon(
-                imageVector = statusIcon.first,
-                contentDescription = stringResource(statusIcon.second),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 6.dp).size(18.dp),
-            )
-        }
-        if (version.votes > 0) {
-            val stars = String.format(LocalConfiguration.current.locales[0], "%.1f", version.rating)
-            Text(stars, modifier = Modifier.padding(start = 12.dp, end = 4.dp))
-            ProportionallyFilledStar(fillPercentage = (version.rating / 5.0).toFloat().coerceIn(0f, 1f), modifier = Modifier.width(18.dp))
-            Text("(${roundToThousands(version.votes)})", modifier = Modifier.padding(start = 4.dp))
+        val details = versionMenuDetails(version)
+        if (details.isNotBlank()) {
+            // one line under the rating too, so a song's menu usually fits below its button
+            Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+/** An icon for a version only some people can see or that isn't approved yet, from its [status]; nothing for others */
+@Composable
+private fun VersionStatusIcon(status: String) {
+    val (icon, label) = when (status) {
+        Tab.STATUS_PRIVATE -> Icons.Default.Lock to R.string.label_private_tab
+        Tab.STATUS_PENDING -> Icons.Default.HourglassTop to R.string.label_tab_under_review
+        Tab.STATUS_REJECTED -> Icons.Default.Info to R.string.label_tab_not_approved
+        Tab.STATUS_TAKEDOWN -> Icons.Default.Block to R.string.label_tab_taken_down
+        else -> return
+    }
+    Icon(
+        imageVector = icon,
+        contentDescription = stringResource(label),
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 6.dp).size(18.dp),
+    )
 }
 
 /** [number] in the locale's short form (like 12K), rounded down to whole thousands from 1000. */
