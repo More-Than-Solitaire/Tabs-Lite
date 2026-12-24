@@ -255,7 +255,8 @@ describe('tunings by tab type', () => {
   });
 
   it('offers every instrument its tunings with chord shapes, and names a banjo’s short string', () => {
-    expect(tuningsForType('Banjo Tabs')).toEqual([{ value: 'G D G B D', label: 'Open G' }]);
+    expect(tuningsForType('Banjo Tabs').map((t) => t.label)).toEqual(['Open G', 'Double C', 'Drop C', 'Sawmill', 'Open D', 'Double D']);
+    expect(tuningStrings('F# D F# A D')).toEqual(['f#', 'D', 'F#', 'A', 'D']);
     expect(tuningsForType('7-String Guitar Tabs')).toHaveLength(5);
     expect(tuningFits('Banjo Tabs', STANDARD_TUNING)).toBe(false);
     expect(tuningFits('Ukulele Tabs', STANDARD_TUNING)).toBe(false);

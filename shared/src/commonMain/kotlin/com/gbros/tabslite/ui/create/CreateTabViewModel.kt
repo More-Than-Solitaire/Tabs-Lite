@@ -863,8 +863,7 @@ class CreateTabViewModel(
 
     override fun kindUpdated(kind: NewTabKind) {
         if (canChangeType && !form.value.keepsWhatWasSent) {
-            // an instrument with one tuning needs no choice
-            form.update { it.copy(kind = kind, type = kind.type, instrumentId = kind.instrumentId, tuning = it.tuning?.takeIf(kind.tunings::contains) ?: kind.tunings.singleOrNull()) }
+            form.update { it.copy(kind = kind, type = kind.type, instrumentId = kind.instrumentId, tuning = it.tuning?.takeIf(kind.tunings::contains)) }
         }
     }
 
@@ -1802,7 +1801,7 @@ class CreateTabViewModel(
                         // the user says what makes theirs different instead
                         versionDescription = "",
                         capo = startingTab.capo,
-                        tuning = TabTuning.fromStringOrNull(startingTab.tuning)?.takeIf { it in kind.tunings } ?: kind.tunings.singleOrNull(),
+                        tuning = TabTuning.fromStringOrNull(startingTab.tuning)?.takeIf { it in kind.tunings },
                         kind = kind,
                         type = kind.type,
                         instrumentId = kind.instrumentId,

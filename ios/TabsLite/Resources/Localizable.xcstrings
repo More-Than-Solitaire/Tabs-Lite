@@ -11754,6 +11754,18 @@
         }
       }
     },
+    "tuner_tuning_double_d": {
+      "comment": "Name of a banjo tuning. Usually left untranslated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double D"
+          }
+        }
+      }
+    },
     "tuner_tuning_drop_a": {
       "comment": "Name of a 7-string guitar tuning where the lowest string is lowered to A. Usually left untranslated.",
       "extractionState": "manual",
@@ -11838,6 +11850,18 @@
         }
       }
     },
+    "tuner_tuning_irish": {
+      "comment": "Name of the tenor banjo tuning used for Irish music",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Irish"
+          }
+        }
+      }
+    },
     "tuner_tuning_label": {
       "comment": "Button showing the selected instrument and tuning. %1$@ is the instrument, %2$@ is the tuning name",
       "extractionState": "manual",
@@ -11918,6 +11942,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open G"
+          }
+        }
+      }
+    },
+    "tuner_tuning_sawmill": {
+      "comment": "Name of a banjo tuning. Usually left untranslated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sawmill"
           }
         }
       }

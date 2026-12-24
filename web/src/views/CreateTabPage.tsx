@@ -922,7 +922,7 @@ export function CreateTabPage({
           onTabKind={(kind, done) => {
             setTabKind(kind);
             // a tuning for the old type's instrument doesn't fit the new one
-            setDetails((d) => (tuningFits(kindType(kind), d.tuning) ? d : { ...d, tuning: onlyTuning(kind) }));
+            setDetails((d) => (tuningFits(kindType(kind), d.tuning) ? d : { ...d, tuning: '' }));
             if (done) setOpenDetail(null);
           }}
           summary={summary}
@@ -1236,12 +1236,6 @@ function DetailDialog({
       )}
     </Modal>
   );
-}
-
-/** The tuning of an instrument that only has one, which needs no choice; otherwise empty */
-function onlyTuning(kind: NewTabKind): string {
-  const tunings = tuningsForType(kindType(kind));
-  return tunings.length === 1 ? tunings[0].value : '';
 }
 
 /** Picks the instrument and tuning tablature is for, as chords' are picked (the app's `TablatureInstrumentPicker`) */

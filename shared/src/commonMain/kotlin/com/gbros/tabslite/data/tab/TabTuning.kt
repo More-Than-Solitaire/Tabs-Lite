@@ -40,8 +40,14 @@ enum class TabTuning(val notes: String, val instrument: Instrument = Instrument.
     SevenStringRussianOpenG("D G B D G B D", Instrument.SevenStringGuitar),
 
     BanjoOpenG("G D G B D", Instrument.Banjo),
+    BanjoDoubleC("G C G C D", Instrument.Banjo),
+    BanjoDropC("G C G B D", Instrument.Banjo),
+    BanjoSawmill("G D G C D", Instrument.Banjo),
+    BanjoOpenD("F# D F# A D", Instrument.Banjo),
+    BanjoDoubleD("A D A D E", Instrument.Banjo),
 
     TenorBanjoStandard("C G D A", Instrument.TenorBanjo),
+    TenorBanjoIrish("G D A E", Instrument.TenorBanjo),
     ;
 
     override fun toString(): String = notes

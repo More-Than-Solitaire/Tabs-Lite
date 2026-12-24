@@ -110,8 +110,7 @@ final class FakeCreateTabTests: XCTestCase {
             let create = FakeCreateTabViewModel(store: FakeStore(), songId: "song-amazing-grace")
             create.kindUpdated(kind: kind)
             XCTAssertEqual(create.state.tunings, kind.tunings)
-            // one tuning needs no choice
-            XCTAssertEqual(create.state.tuning, kind.tunings.count == 1 ? kind.tunings[0] : nil)
+            XCTAssertNil(create.state.tuning)
             XCTAssertEqual(SharedStubs.NewTabKind.of(kind.type, instrumentId: kind.instrumentId), kind)
         }
         XCTAssertEqual(SharedStubs.TabStaff.stringNames(SharedStubs.TabTuning.banjoOpenG.strings), ["d", "B", "G", "D", "g"])

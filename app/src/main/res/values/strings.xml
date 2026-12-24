@@ -827,6 +827,9 @@
     <string name="tuner_tuning_russian_open_g" translation_description="Name of the Russian 7-string guitar tuning, D G B D G B D, an open tuning that plays a G chord. Separate from the 6-string Open G so it can be named differently if needed.">Open G</string>
     <string name="tuner_tuning_baritone" translation_description="Name of the baritone ukulele tuning">Baritone</string>
     <string name="tuner_tuning_double_c" translation_description="Name of a banjo tuning. Usually left untranslated.">Double C</string>
+    <string name="tuner_tuning_double_d" translation_description="Name of a banjo tuning. Usually left untranslated.">Double D</string>
+    <string name="tuner_tuning_sawmill" translation_description="Name of a banjo tuning. Usually left untranslated.">Sawmill</string>
+    <string name="tuner_tuning_irish" translation_description="Name of the tenor banjo tuning used for Irish music">Irish</string>
     <string name="tuner_tuning_label" translation_description="Button showing the selected instrument and tuning. %1$s is the instrument, %2$s is the tuning name">%1$s · %2$s</string>
     <string name="tuner_mode_auto" translation_description="Tuner mode that detects which string is being played">Auto</string>
     <string name="tuner_mode_manual" translation_description="Tuner mode where the user picks which string they're tuning">Manual</string>

@@ -182,12 +182,12 @@ extension TabTuning {
         case .dropD: L.s("tuner_tuning_drop_d")
         case .celtic: L.s("tuner_tuning_dadgad")
         case .openG, .banjoOpenG: L.s("tuner_tuning_open_g")
-        case .openD: L.s("tuner_tuning_open_d")
+        case .openD, .banjoOpenD: L.s("tuner_tuning_open_d")
         case .halfStepDown: L.s("tuner_tuning_half_step_down")
         case .doubleDropD: L.s("tuning_double_drop_d")
         case .openC: L.s("tuning_open_c")
         case .openE: L.s("tuner_tuning_open_e")
-        case .dropC: L.s("tuner_tuning_drop_c")
+        case .dropC, .banjoDropC: L.s("tuner_tuning_drop_c")
         case .cSharpStandard: L.s("tuner_tuning_c_sharp_standard")
         case .cStandard: L.s("tuner_tuning_c_standard")
         case .bStandard: L.s("tuner_tuning_b_standard")
@@ -202,6 +202,10 @@ extension TabTuning {
         case .sevenStringFullStepDown: L.s("tuner_tuning_full_step_down")
         case .sevenStringLowC: L.s("tuner_tuning_low_c")
         case .sevenStringRussianOpenG: L.s("tuner_tuning_russian_open_g")
+        case .banjoDoubleC: L.s("tuner_tuning_double_c")
+        case .banjoSawmill: L.s("tuner_tuning_sawmill")
+        case .banjoDoubleD: L.s("tuner_tuning_double_d")
+        case .tenorBanjoIrish: L.s("tuner_tuning_irish")
         }
     }
 }

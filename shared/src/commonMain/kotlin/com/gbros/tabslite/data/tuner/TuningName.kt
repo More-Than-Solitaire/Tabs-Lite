@@ -9,6 +9,7 @@ enum class TuningName(val key: String) {
     CStandard("tuner_tuning_c_standard"),
     Dadgad("tuner_tuning_dadgad"),
     DoubleC("tuner_tuning_double_c"),
+    DoubleD("tuner_tuning_double_d"),
     DoubleDropD("tuning_double_drop_d"),
     DropA("tuner_tuning_drop_a"),
     DropB("tuner_tuning_drop_b"),
@@ -17,6 +18,7 @@ enum class TuningName(val key: String) {
     DropD("tuner_tuning_drop_d"),
     FullStepDown("tuner_tuning_full_step_down"),
     HalfStepDown("tuner_tuning_half_step_down"),
+    Irish("tuner_tuning_irish"),
     LowC("tuner_tuning_low_c"),
     LowG("tuner_tuning_low_g"),
     OpenC("tuning_open_c"),
@@ -24,5 +26,6 @@ enum class TuningName(val key: String) {
     OpenE("tuner_tuning_open_e"),
     OpenG("tuner_tuning_open_g"),
     RussianOpenG("tuner_tuning_russian_open_g"),
+    Sawmill("tuner_tuning_sawmill"),
     Standard("tuner_tuning_standard"),
 }

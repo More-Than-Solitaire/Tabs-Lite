@@ -174,7 +174,8 @@ public enum TabTuning: String, CaseIterable, Hashable, Sendable {
     case bassStandard, bassDropD, bassHalfStepDown, bassDropC
     case ukuleleStandard, ukuleleBaritone
     case sevenStringStandard, sevenStringDropA, sevenStringFullStepDown, sevenStringLowC, sevenStringRussianOpenG
-    case banjoOpenG, tenorBanjoStandard
+    case banjoOpenG, banjoDoubleC, banjoDropC, banjoSawmill, banjoOpenD, banjoDoubleD
+    case tenorBanjoStandard, tenorBanjoIrish
 
     /// `TabTuning.NO_TUNING`: what's sent as the tuning of a drum tab
     public static let noTuning = ""
@@ -209,7 +210,13 @@ public enum TabTuning: String, CaseIterable, Hashable, Sendable {
         case .sevenStringLowC: "C E A D G B E"
         case .sevenStringRussianOpenG: "D G B D G B D"
         case .banjoOpenG: "G D G B D"
+        case .banjoDoubleC: "G C G C D"
+        case .banjoDropC: "G C G B D"
+        case .banjoSawmill: "G D G C D"
+        case .banjoOpenD: "F# D F# A D"
+        case .banjoDoubleD: "A D A D E"
         case .tenorBanjoStandard: "C G D A"
+        case .tenorBanjoIrish: "G D A E"
         }
     }
 
@@ -230,8 +237,8 @@ public enum TabTuning: String, CaseIterable, Hashable, Sendable {
         case "bass": forType(.bass)
         case "ukulele": forType(.ukulele)
         case "7-string guitar": [.sevenStringStandard, .sevenStringDropA, .sevenStringFullStepDown, .sevenStringLowC, .sevenStringRussianOpenG]
-        case "banjo": [.banjoOpenG]
-        case "tenor banjo": [.tenorBanjoStandard]
+        case "banjo": [.banjoOpenG, .banjoDoubleC, .banjoDropC, .banjoSawmill, .banjoOpenD, .banjoDoubleD]
+        case "tenor banjo": [.tenorBanjoStandard, .tenorBanjoIrish]
         default: []
         }
     }
@@ -239,7 +246,7 @@ public enum TabTuning: String, CaseIterable, Hashable, Sendable {
     /// `TabTuning.strings`: the string names, lowest first; a 5-string banjo's short string, the first, is in lower case
     public var strings: [String] {
         let names = notes.split(separator: " ").map(String.init)
-        return self == .banjoOpenG ? [names[0].lowercased()] + names.dropFirst() : names
+        return Self.forInstrument("banjo").contains(self) ? [names[0].lowercased()] + names.dropFirst() : names
     }
 }
 

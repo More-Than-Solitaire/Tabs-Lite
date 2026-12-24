@@ -104,8 +104,6 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         form.kind = kind
         form.type = kind.type
         if let tuning = form.tuning, !kind.tunings.contains(tuning) { form.tuning = nil }
-        // an instrument with one tuning needs no choice
-        if form.tuning == nil && kind.tunings.count == 1 { form.tuning = kind.tunings[0] }
     }
     public func capoUpdated(capo: Int) { form.capo = capo }
 
