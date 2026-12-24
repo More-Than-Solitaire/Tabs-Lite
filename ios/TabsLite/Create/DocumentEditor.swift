@@ -197,24 +197,14 @@ private struct StaffTuningSheet: View {
         _tuning = State(initialValue: tuning)
     }
 
-    private var options: [TabTuning] { instrument == currentInstrument ? tunings : TabTuning.forType(instrument.type) }
+    private var options: [TabTuning] { instrument == currentInstrument ? tunings : instrument.tunings }
     private var fits: Bool { options.isEmpty || options.contains { $0 == tuning } }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    if canChangeInstrument {
-                        Picker(L.s("label_create_tab_instrument"), selection: $instrument) {
-                            ForEach(NewTabKind.allCases.filter(\.isTabs), id: \.self) { Text($0.instrumentLabel).tag($0) }
-                        }
-                    }
-                    if !options.isEmpty {
-                        Picker(L.s("label_create_tab_tuning"), selection: $tuning) {
-                            if !fits { Text(L.s("action_set_tuning")).tag(tuning) }
-                            ForEach(options, id: \.self) { Text($0.label).tag(TabTuning?.some($0)) }
-                        }
-                    }
+                    TablatureInstrumentPickers(kind: $instrument, tuning: $tuning, tunings: options, canChangeInstrument: canChangeInstrument)
                 } footer: {
                     Text(L.s("hint_change_staff_tuning"))
                 }

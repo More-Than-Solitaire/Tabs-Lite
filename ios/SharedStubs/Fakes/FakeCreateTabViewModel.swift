@@ -49,11 +49,11 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
             form.content = prefill.content
             form.capo = prefill.capo
             form.difficulty = TabDifficulty(rawValue: prefill.difficulty) ?? .notSet
-            form.kind = NewTabKind.of(prefill.tabType)
+            form.kind = NewTabKind.of(prefill.tabType, instrumentId: prefill.instrument)
             form.type = editTabId != nil ? prefill.tabType ?? .chords : form.kind.type
             // a fix keeps a tuning that doesn't fit its type, for the review sheet to flag; a new version drops it
             let tuning = TabTuning.allCases.first { $0.notes == prefill.tuning }
-            form.tuning = TabTuning.forType(form.type).isEmpty || (editTabId == nil && !TabTuning.forType(form.type).contains { $0 == tuning }) ? nil : tuning
+            form.tuning = tunings.isEmpty || (editTabId == nil && !tunings.contains { $0 == tuning }) ? nil : tuning
             if editTabId != nil { form.versionDescription = prefill.versionDescription }
         }
         original = form.content
@@ -66,14 +66,13 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         state.isSignedIn = store.isSignedIn
         state.fontStyle = store.settings.fontStyle
         state.askForTuning = tuningRequest != nil
-        state.tunings = TabTuning.forType(form.type)
+        state.tunings = tunings
         state.preview = TabContentParser.parse(form.content)
         var problems: [SubmitProblem] = []
         if songId == nil && !form.songIsNew { problems.append(.noSong) }
         else if form.songName.isEmpty || form.artistName.isEmpty { problems.append(.songNotLoaded) }
         if form.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { problems.append(.noContent) }
         if form.difficulty == .notSet { problems.append(.noDifficulty) }
-        let tunings = TabTuning.forType(form.type)
         if !tunings.isEmpty && form.tuning == nil { problems.append(.noTuning) }
         if let tuning = form.tuning, !tunings.contains(tuning) { problems.append(.tuningDoesNotFitType) }
         if !CreateTabUiState.capoRange.contains(form.capo) { problems.append(.capoOutOfRange) }
@@ -86,6 +85,9 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         state.isBigFix = form.mode == .suggestFix && form.content.count * 2 < original.count
         return state
     }
+
+    /// The tunings the tab can have: its kind's, or for a fix or the user's own tab, its type's
+    private var tunings: [TabTuning] { form.canChangeType ? form.kind.tunings : TabTuning.forType(form.type) }
 
     // MARK: CreateTabActions
 
@@ -101,7 +103,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         guard form.canChangeType else { return }
         form.kind = kind
         form.type = kind.type
-        if let tuning = form.tuning, !TabTuning.forType(kind.type).contains(tuning) { form.tuning = nil }
+        if let tuning = form.tuning, !kind.tunings.contains(tuning) { form.tuning = nil }
     }
     public func capoUpdated(capo: Int) { form.capo = capo }
 
@@ -110,7 +112,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     public func keepPrivateUpdated(keepPrivate: Bool) { form.keepPrivate = keepPrivate }
 
     public func tuningUpdated(tuning: TabTuning) {
-        guard TabTuning.forType(form.type).contains(tuning) else { return }
+        guard tunings.contains(tuning) else { return }
         let request = tuningRequest
         form.tuning = tuning
         tuningRequest = nil
@@ -120,7 +122,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     public func tuningSheetClosed() { tuningRequest = nil }
 
     /// `tuningToSend`: none for drums, which have no tuning
-    private var tuningToSend: String? { TabTuning.forType(form.type).isEmpty ? TabTuning.noTuning : form.tuning?.notes }
+    private var tuningToSend: String? { tunings.isEmpty ? TabTuning.noTuning : form.tuning?.notes }
 
     // MARK: Song picker
 
@@ -304,7 +306,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
                 editorFocusRequest += 1
             }
             let stavesAfter = editor.sections.filter { $0.kind == .staff }.count
-            if stavesAfter > stavesBefore && form.tuning == nil && !TabTuning.forType(form.type).isEmpty && tuningRequest == nil { tuningRequest = .tablature }
+            if stavesAfter > stavesBefore && form.tuning == nil && !tunings.isEmpty && tuningRequest == nil { tuningRequest = .tablature }
         }
         // the edit reshaped the sections (tablature moved into a staff, say): every field shows the new content
         var expected = textsBefore
@@ -421,7 +423,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         let newKind = kind == .guitarTabs && form.kind == .chords ? form.kind : kind
         if wholeTab && newKind != form.kind && !form.canChangeType { return }
         let type = newKind == form.kind ? form.type : newKind.type
-        let tunings = TabTuning.forType(type)
+        let tunings = newKind == form.kind ? self.tunings : newKind.tunings
         if !tunings.isEmpty && !tunings.contains(where: { $0 == tuning }) { return }
         let before = snapshot
         if wholeTab {
@@ -517,7 +519,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     public func insertTablature() {
         // the staff's strings are named after the tuning, so choose that first; drums have none, so their lines are the kit's
         let lines: [String]
-        if TabTuning.forType(form.type).isEmpty {
+        if tunings.isEmpty {
             lines = ["B", "S", "HH", "C"]
         } else {
             guard let tuning = form.tuning else { tuningRequest = .insertTablature; return }

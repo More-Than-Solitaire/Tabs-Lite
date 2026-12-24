@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { typeOf } from '../model/versions';
+import { fullTypeOf } from '../model/versions';
 import { isExpected } from '../model/errors';
 import { useEntryState } from '../router';
 import { reportError } from '../sentry';
@@ -241,7 +241,7 @@ function YourLibrary() {
                     <span class="song-name">{tab?.songName ?? (tabs ? entry.tabId : <TextPlaceholder width={14} label="Loading…" />)}</span>
                     {tab && <span class="song-artist">{tab.artistName}</span>}
                   </a>
-                  {tab && <span class="song-meta">{typeOf(tab)}</span>}
+                  {tab && <span class="song-meta">{fullTypeOf(tab)}</span>}
                 </li>
               );
             })}

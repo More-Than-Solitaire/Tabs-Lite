@@ -12,6 +12,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.ui.create.NewTabKind
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /** The name of this kind of tab, as shown to the user */
@@ -25,6 +26,28 @@ fun TabType.label(): String = stringResource(
         TabType.Drums -> R.string.tab_type_drums
     }
 )
+
+/** What a new tab is, as its chip and the review sheet show it */
+@Composable
+fun NewTabKind.label(): String = stringResource(
+    when (this) {
+        NewTabKind.Chords -> R.string.tab_type_chords
+        NewTabKind.GuitarTabs -> R.string.create_tab_kind_guitar_tabs
+        NewTabKind.SevenStringGuitarTabs -> R.string.create_tab_kind_seven_string_guitar_tabs
+        NewTabKind.BassTabs -> R.string.create_tab_kind_bass_tabs
+        NewTabKind.UkuleleTabs -> R.string.create_tab_kind_ukulele_tabs
+        NewTabKind.BanjoTabs -> R.string.create_tab_kind_banjo_tabs
+        NewTabKind.TenorBanjoTabs -> R.string.create_tab_kind_tenor_banjo_tabs
+        NewTabKind.DrumTabs -> R.string.create_tab_kind_drum_tabs
+    }
+)
+
+/** The name of a tab's kind, with its instrument if that has no type of its own ("Banjo tabs") */
+@Composable
+fun tabKindLabel(type: TabType, instrumentId: String): String {
+    val kind = NewTabKind.of(type, instrumentId)
+    return if (type == TabType.Tabs && kind != NewTabKind.GuitarTabs) kind.label() else type.label()
+}
 
 /** A small label, e.g. for the kind of a tab and how many versions of that kind a song has */
 @Composable

@@ -2859,11 +2859,6 @@ fieldset.card legend {
   flex: 1;
 }
 
-.choices-title {
-  margin: 0.75rem 0 0.25rem;
-  font-size: 0.95rem;
-}
-
 .choices {
   display: flex;
   flex-direction: column;

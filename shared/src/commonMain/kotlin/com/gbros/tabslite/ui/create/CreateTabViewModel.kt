@@ -22,6 +22,10 @@ import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
 import com.gbros.tabslite.data.sync.WriteQueuedException
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.tab.DRUMS
+import com.gbros.tabslite.data.tab.GUITAR
+import com.gbros.tabslite.data.tab.instrumentId
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabFile
@@ -76,9 +80,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNames
 import kotlin.time.TimeSource
 
 /** What the create tab screen is for */
@@ -92,37 +98,51 @@ enum class CreateTabMode {
 }
 
 /**
- * What a new tab is, as the create screen offers it: chords, or tablature for an instrument. Ukulele Chords is
- * being retired, so it's not offered.
+ * What a new tab is, as the create screen offers it: chords, or tablature for an instrument. Chords are only for guitar:
+ * Ukulele Chords is being retired. Piano isn't here, since it has no tablature.
  */
-enum class NewTabKind(val type: TabType) {
+@Serializable
+@OptIn(ExperimentalSerializationApi::class)
+enum class NewTabKind(
+    val type: TabType,
+    /** The instrument's ID, as in [com.gbros.tabslite.data.tab.instrumentId] */
+    val instrumentId: String,
+) {
     /** Chords above the lyrics */
-    Chords(TabType.Chords),
+    Chords(TabType.Chords, GUITAR),
 
-    /** Guitar tablature */
-    GuitarTabs(TabType.Tabs),
+    /** Guitar tablature. Drafts from before 5.0.9 could be for another instrument, which was saved as guitar. */
+    @JsonNames("OtherTabs")
+    GuitarTabs(TabType.Tabs, GUITAR),
 
-    /** Bass tablature */
-    BassTabs(TabType.Bass),
+    SevenStringGuitarTabs(TabType.Tabs, "7-string guitar"),
 
-    /** Drum tablature */
-    DrumTabs(TabType.Drums),
+    BassTabs(TabType.Bass, "bass"),
 
-    /** Tablature for another instrument, stored as plain Tabs until it has a type of its own */
-    OtherTabs(TabType.Tabs),
+    UkuleleTabs(TabType.Tabs, "ukulele"),
+
+    BanjoTabs(TabType.Tabs, "banjo"),
+
+    TenorBanjoTabs(TabType.Tabs, "tenor banjo"),
+
+    DrumTabs(TabType.Drums, DRUMS),
     ;
 
     /** Whether it's tablature, for which the Type picker also asks the instrument */
     val isTabs: Boolean get() = this != Chords
 
-    /** Picks the kind from a tab's type */
+    /** The instrument, as chords are shown for it; null for drums */
+    val instrument: Instrument? get() = Instrument.entries.firstOrNull { it.firestoreId == instrumentId }
+
+    /** The tunings it can have, the standard one first; empty for drums */
+    val tunings: List<TabTuning> get() = TabTuning.forInstrument(instrumentId)
+
+    /** Picks the kind from a tab's type and instrument */
     companion object {
-        /** The kind a new tab starts as when it's based on a tab of [type]; Chords for Ukulele Chords or none */
-        fun of(type: TabType?): NewTabKind = when (type) {
-            TabType.Tabs -> GuitarTabs
-            TabType.Bass -> BassTabs
-            TabType.Drums -> DrumTabs
+        /** The kind a new tab starts as when it's based on a tab of [type] for [instrumentId]; Chords for Ukulele Chords or none */
+        fun of(type: TabType?, instrumentId: String = type?.instrument ?: GUITAR): NewTabKind = when (type) {
             TabType.Chords, TabType.Ukulele, null -> Chords
+            TabType.Tabs, TabType.Bass, TabType.Drums -> entries.firstOrNull { it.isTabs && it.instrumentId == instrumentId } ?: GuitarTabs
         }
     }
 }
@@ -195,7 +215,9 @@ data class CreateTabUiState(
     val difficulty: TabDifficulty = TabDifficulty.NotSet,
     /** The tuning the tab is written for, or null until one is chosen or filled in */
     val tuning: TabTuning? = null,
-    /** The tunings [type] can have; empty for drums, which have no tuning to choose */
+    /** The instrument the tab is for, as in [com.gbros.tabslite.data.tab.instrumentId] */
+    val instrumentId: String = GUITAR,
+    /** The tunings a tab for [instrumentId] can have; empty for drums, which have no tuning to choose */
     val tunings: List<TabTuning> = TabTuning.forType(TabType.Chords),
     /** The capo fret; outside [CreateTabViewModel.CAPO_RANGE] it's a [SubmitProblem.CapoOutOfRange] */
     val capo: Int = 0,
@@ -448,6 +470,8 @@ class CreateTabViewModel(
         val type: TabType = TabType.Chords,
         /** What a new tab or version was picked to be */
         val kind: NewTabKind = NewTabKind.Chords,
+        /** The instrument's ID; empty only in drafts from before it was kept, until [withInstrument] fills it in */
+        val instrumentId: String = "",
         /** The difficulty */
         val difficulty: TabDifficulty = TabDifficulty.NotSet,
         /** The tuning, or null if none is chosen */
@@ -462,7 +486,10 @@ class CreateTabViewModel(
         val newSongName: String? = null,
         /** The new song's artist; null unless the picked song is new */
         val newSongArtist: String? = null,
-    )
+    ) {
+        /** This with its instrument, which a draft without one has from its type */
+        fun withInstrument() = if (instrumentId.isEmpty()) copy(instrumentId = if (kind.isTabs) kind.instrumentId else type.instrument ?: GUITAR) else this
+    }
 
     /** Tabs can be long, so each content is only stored where it differs. */
     @Serializable
@@ -529,6 +556,8 @@ class CreateTabViewModel(
         val type: TabType = TabType.Chords,
         /** As [CreateTabUiState.kind] */
         val kind: NewTabKind = NewTabKind.Chords,
+        /** As [CreateTabUiState.instrumentId] */
+        val instrumentId: String = GUITAR,
         /** As [CreateTabUiState.difficulty] */
         val difficulty: TabDifficulty = TabDifficulty.NotSet,
         /** As [CreateTabUiState.tuning] */
@@ -578,6 +607,9 @@ class CreateTabViewModel(
         /** The tab being changed as it was last loaded, for how much people rely on it */
         val baseTab: Tab? = null,
     ) {
+        /** As [CreateTabUiState.tunings] */
+        val tunings: List<TabTuning> get() = TabTuning.forInstrument(instrumentId)
+
         /** As [CreateTabUiState.isSavedDraft] */
         val isSavedDraft: Boolean get() = savedDraftEditor != null
 
@@ -623,7 +655,7 @@ class CreateTabViewModel(
      * As the screen filled them in, before the user changed anything. A file imported over them counts as a
      * change, since leaving would lose it.
      */
-    private val baseline = MutableStateFlow(Snapshot(songId = selectedSongId))
+    private val baseline = MutableStateFlow(Snapshot(instrumentId = GUITAR, songId = selectedSongId))
 
     /** The fields the user can change, as they are in [form], [markup] and [details] */
     private fun snapshotOf(form: Form, markup: String, details: Details) = Snapshot(
@@ -632,6 +664,7 @@ class CreateTabViewModel(
         summary = details.summary,
         type = form.type,
         kind = form.kind,
+        instrumentId = form.instrumentId,
         difficulty = form.difficulty,
         tuning = form.tuning,
         capo = form.capo,
@@ -738,7 +771,8 @@ class CreateTabViewModel(
             canChangeType = canChangeType && !form.partlySent,
             difficulty = form.difficulty,
             tuning = form.tuning,
-            tunings = TabTuning.forType(form.type),
+            instrumentId = form.instrumentId,
+            tunings = form.tunings,
             capo = form.capo,
             askForTuning = form.tuningRequest != null,
             preview = preview,
@@ -812,7 +846,7 @@ class CreateTabViewModel(
         }
         if (markup.isBlank()) add(SubmitProblem.NoContent)
         if (form.difficulty == TabDifficulty.NotSet) add(SubmitProblem.NoDifficulty)
-        val tunings = TabTuning.forType(form.type)
+        val tunings = form.tunings
         if (tunings.isNotEmpty() && form.tuning == null) add(SubmitProblem.NoTuning)
         if (form.tuning != null && form.tuning !in tunings) add(SubmitProblem.TuningDoesNotFitType)
         if (form.capo !in CAPO_RANGE) add(SubmitProblem.CapoOutOfRange)
@@ -829,7 +863,7 @@ class CreateTabViewModel(
 
     override fun kindUpdated(kind: NewTabKind) {
         if (canChangeType && !form.value.keepsWhatWasSent) {
-            form.update { it.copy(kind = kind, type = kind.type, tuning = it.tuning?.takeIf { tuning -> tuning in TabTuning.forType(kind.type) }) }
+            form.update { it.copy(kind = kind, type = kind.type, instrumentId = kind.instrumentId, tuning = it.tuning?.takeIf(kind.tunings::contains)) }
         }
     }
 
@@ -851,7 +885,7 @@ class CreateTabViewModel(
     }
 
     override fun tuningUpdated(tuning: TabTuning) {
-        if (tuning !in TabTuning.forType(form.value.type)) return
+        if (tuning !in form.value.tunings) return
         val request = form.value.tuningRequest
         form.update { it.copy(tuning = tuning, tuningRequest = null) }
         if (request == TuningRequest.InsertTablature) insertTablature()
@@ -1042,7 +1076,7 @@ class CreateTabViewModel(
             onEdited(snapshotBefore) { typed(snapshotBefore, editorSnapshot(), isComposing = composition != null || before.composition != null) }
             val stavesBefore = before.content.sections.count { it.kind == EditorSection.Kind.Staff }
             val stavesAfter = content.sections.count { it.kind == EditorSection.Kind.Staff }
-            if (stavesAfter > stavesBefore && form.value.tuning == null && TabTuning.forType(form.value.type).isNotEmpty()) {
+            if (stavesAfter > stavesBefore && form.value.tuning == null && form.value.tunings.isNotEmpty()) {
                 form.update { if (it.tuningRequest == null) it.copy(tuningRequest = TuningRequest.Tablature) else it }
             }
         }
@@ -1168,26 +1202,27 @@ class CreateTabViewModel(
         val newKind = if (kind == NewTabKind.GuitarTabs && current.kind == NewTabKind.Chords) current.kind else kind
         val changesKind = newKind != current.kind
         val type = if (changesKind) newKind.type else current.type
+        val instrumentId = if (changesKind) newKind.instrumentId else current.instrumentId
         if (wholeTab && changesKind && (!canChangeType || current.keepsWhatWasSent)) return
         if (editor.sections.getOrNull(sectionIndex)?.kind != EditorSection.Kind.Staff) return
-        val tunings = TabTuning.forType(type)
+        val tunings = TabTuning.forInstrument(instrumentId)
         if (tunings.isNotEmpty() && tuning !in tunings) return
         val newTuning = tuning?.takeIf { it in tunings }
 
-        val renamed = editor.renameStrings(staffStrings(current.type, current.tuning), staffStrings(type, newTuning), sectionIndex.takeUnless { wholeTab })
+        val renamed = editor.renameStrings(staffStrings(current.instrumentId, current.tuning), staffStrings(instrumentId, newTuning), sectionIndex.takeUnless { wholeTab })
         val before = editorSnapshot().let { if (wholeTab) it.copy(instrument = tabInstrument()) else it }
-        if (wholeTab) form.update { it.copy(kind = newKind, type = type, tuning = newTuning) }
+        if (wholeTab) form.update { it.copy(kind = newKind, type = type, instrumentId = instrumentId, tuning = newTuning) }
         updateEditor { it.copy(content = renamed, selection = null, composition = null, fretPadOpen = false, staffAsText = false) }
         lastDigit = null
         onEdited(before)
     }
 
     /** What the tab is written for now */
-    private fun tabInstrument() = form.value.let { TabInstrument(it.kind, it.type, it.tuning) }
+    private fun tabInstrument() = form.value.let { TabInstrument(it.kind, it.type, it.instrumentId, it.tuning) }
 
-    /** The strings of a staff in a tab of [type], lowest first: the kit's lines for drums, and none until there's a [tuning] */
-    private fun staffStrings(type: TabType, tuning: TabTuning?): List<String> =
-        if (TabTuning.forType(type).isEmpty()) TabStaff.DRUM_LINES else tuning?.strings.orEmpty()
+    /** The strings of a staff in a tab for [instrumentId], lowest first: the kit's lines for drums, and none until there's a [tuning] */
+    private fun staffStrings(instrumentId: String, tuning: TabTuning?): List<String> =
+        if (TabTuning.forInstrument(instrumentId).isEmpty()) TabStaff.DRUM_LINES else tuning?.strings.orEmpty()
 
     /** [lines] that were at [index], and the content without them, to tell where they go if it's edited since */
     private data class DeletedStaff(val index: Int, val lines: List<DocLine>, val remaining: EditorContent)
@@ -1254,7 +1289,7 @@ class CreateTabViewModel(
     override fun insertTablature() {
         if (form.value.tabLoad != TabLoad.Done) return
         // the staff's strings are named after the tuning, so choose that first; drums have none, so their lines are the kit's
-        val lines = if (TabTuning.forType(form.value.type).isEmpty()) {
+        val lines = if (form.value.tunings.isEmpty()) {
             TabStaff.DRUM_LINES
         } else {
             (form.value.tuning ?: return form.update { it.copy(tuningRequest = TuningRequest.InsertTablature) }).strings
@@ -1318,7 +1353,7 @@ class CreateTabViewModel(
             )
         }
         snapshot.instrument?.let { instrument ->
-            form.update { if (it.keepsWhatWasSent && it.kind != instrument.kind) it else it.copy(kind = instrument.kind, type = instrument.type, tuning = instrument.tuning) }
+            form.update { if (it.keepsWhatWasSent && it.kind != instrument.kind) it else it.copy(kind = instrument.kind, type = instrument.type, instrumentId = instrument.instrumentId, tuning = instrument.tuning) }
         }
         markup.value = snapshot.markup
         setHistory(historyThen)
@@ -1376,12 +1411,11 @@ class CreateTabViewModel(
             unansweredTab = unanswered
             keepUnansweredTabInSavedDraft()
             // the rules refuse the combined names ("Bass Tabs") on new tabs: Tabs + bass instead
-            val (typeForm, instrument) = TabType.split(current.type.serverName)
             val newTab = TabRequestType(
                 id = unanswered.id,
                 song_id = songId,
-                type = typeForm,
-                instrument = instrument.orEmpty(),
+                type = current.type.form,
+                instrument = current.instrumentId.takeUnless { it == GUITAR }.orEmpty(),
                 content = content,
                 version_description = versionDescription,
                 difficulty = current.difficulty.name,
@@ -1483,7 +1517,7 @@ class CreateTabViewModel(
     private suspend fun deleteSentDraft(sent: Sent) {
         val stored = storedDraft() ?: return
         try {
-            if (stored == sent.draft || draftJson.decodeFromString(Draft.serializer(), stored).editing == sent.snapshot) form.value.savedDraftEditor?.let { tabs.deleteDraft(it) }
+            if (stored == sent.draft || decodeDraft(stored).editing == sent.snapshot) form.value.savedDraftEditor?.let { tabs.deleteDraft(it) }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -1524,7 +1558,7 @@ class CreateTabViewModel(
     private suspend fun keepUnansweredTabInSavedDraft() {
         val editor = form.value.savedDraftEditor ?: return
         try {
-            val saved = tabs.draft(editor)?.let { draftJson.decodeFromString(Draft.serializer(), it) } ?: return
+            val saved = tabs.draft(editor)?.let { decodeDraft(it) } ?: return
             tabs.saveDraft(editor, draftJson.encodeToString(Draft.serializer(), saved.copy(unansweredTab = unansweredTab)))
         } catch (ex: CancellationException) {
             throw ex
@@ -1643,6 +1677,7 @@ class CreateTabViewModel(
             it.copy(
                 type = if (it.type == before.type) filled.type else it.type,
                 kind = if (it.kind == before.kind) filled.kind else it.kind,
+                instrumentId = if (it.instrumentId == before.instrumentId) filled.instrumentId else it.instrumentId,
                 difficulty = if (it.difficulty == before.difficulty) filled.difficulty else it.difficulty,
                 tuning = if (it.tuning == before.tuning) filled.tuning else it.tuning,
                 capo = if (it.capo == before.capo) filled.capo else it.capo,
@@ -1659,9 +1694,10 @@ class CreateTabViewModel(
         versionDescription = tab.versionDescription,
         summary = "",
         type = tab.tabType ?: TabType.Chords,
-        kind = NewTabKind.of(tab.tabType),
+        kind = NewTabKind.of(tab.tabType, tab.instrumentId),
+        instrumentId = tab.instrumentId,
         difficulty = difficultyOf(tab.difficulty),
-        tuning = tuningOf(tab.tabType ?: TabType.Chords, tab.tuning),
+        tuning = tuningOf(tab.instrumentId, tab.tuning),
         capo = tab.capo,
     )
 
@@ -1686,7 +1722,7 @@ class CreateTabViewModel(
                 versionDescription = it.version_description,
                 summary = it.summary,
                 difficulty = difficultyOf(it.difficulty),
-                tuning = tuningOf(asTheTabIs.type, it.tuning),
+                tuning = tuningOf(asTheTabIs.instrumentId, it.tuning),
                 capo = it.capo,
             )
         }
@@ -1717,15 +1753,15 @@ class CreateTabViewModel(
     }
 
     /**
-     * The tuning stored as [notes] on a tab of [type], kept if it doesn't fit so the review flags it; null for
+     * The tuning stored as [notes] on a tab for [instrumentId], kept if it doesn't fit so the review flags it; null for
      * drums, which have none (stored tabs say `E A D G B E` when the server gave none)
      */
-    private fun tuningOf(type: TabType, notes: String): TabTuning? =
-        if (TabTuning.forType(type).isEmpty()) null else TabTuning.fromStringOrNull(notes)
+    private fun tuningOf(instrumentId: String, notes: String): TabTuning? =
+        if (TabTuning.forInstrument(instrumentId).isEmpty()) null else TabTuning.fromStringOrNull(notes)
 
     /** The tuning sent for [current]: [TabTuning.NO_TUNING] for drums */
     private fun tuningToSend(current: Form): String =
-        if (TabTuning.forType(current.type).isEmpty()) TabTuning.NO_TUNING else requireNotNull(current.tuning).notes
+        if (current.tunings.isEmpty()) TabTuning.NO_TUNING else requireNotNull(current.tuning).notes
 
     /** The difficulty named [name], or [TabDifficulty.NotSet] if none is */
     private fun difficultyOf(name: String) = TabDifficulty.entries.firstOrNull { it != TabDifficulty.NotSet && it.name == name } ?: TabDifficulty.NotSet
@@ -1758,16 +1794,17 @@ class CreateTabViewModel(
                 prefillFix(tabs.loadLatest(editTabId, viewerUid = account.signedInUid.value))
             } else if (startingContentTabId != null) {
                 val startingTab = tabs.load(startingContentTabId)
-                val kind = NewTabKind.of(startingTab.tabType)
+                val kind = NewTabKind.of(startingTab.tabType, startingTab.instrumentId)
                 fillIn(
                     baseline.value.copy(
                         content = startingTab.content,
                         // the user says what makes theirs different instead
                         versionDescription = "",
                         capo = startingTab.capo,
-                        tuning = TabTuning.fromStringOrNull(startingTab.tuning)?.takeIf { it in TabTuning.forType(kind.type) },
+                        tuning = TabTuning.fromStringOrNull(startingTab.tuning)?.takeIf { it in kind.tunings },
                         kind = kind,
                         type = kind.type,
+                        instrumentId = kind.instrumentId,
                     )
                 )
             }
@@ -1824,6 +1861,7 @@ class CreateTabViewModel(
                 it.copy(
                     type = latest.type,
                     kind = latest.kind,
+                    instrumentId = latest.instrumentId,
                     difficulty = latest.difficulty,
                     tuning = latest.tuning,
                     capo = latest.capo,
@@ -1863,6 +1901,11 @@ class CreateTabViewModel(
                 form.update { if (it.songId == songId) it.copy(songName = songDetails.song_name, artistName = songDetails.artist_name, songLoadFailed = false) else it }
             }
         }
+    }
+
+    /** The draft stored as [encoded]; throws an exception if it can't be read */
+    private fun decodeDraft(encoded: String): Draft = draftJson.decodeFromString(Draft.serializer(), encoded).let {
+        it.copy(editing = it.editing.withInstrument(), baseline = it.baseline.withInstrument())
     }
 
     /** The draft to keep for these fields */
@@ -1944,10 +1987,10 @@ class CreateTabViewModel(
             return
         }
 
-        val kind = NewTabKind.of(current.type)
+        val kind = NewTabKind.of(current.type, current.instrumentId)
         // the tab's own description doesn't say what makes the version different
         val description = versionDescription.takeUnless { it == original.versionDescription }.orEmpty()
-        fun Snapshot.asVersion() = copy(summary = "", type = kind.type, kind = kind, tuning = tuning?.takeIf { it in TabTuning.forType(kind.type) })
+        fun Snapshot.asVersion() = copy(summary = "", type = kind.type, kind = kind, instrumentId = kind.instrumentId, tuning = tuning?.takeIf { it in kind.tunings })
         val editing = snapshotOf(current, markup.value, details.value).copy(versionDescription = description).asVersion()
         val draft = Draft(
             editing = editing,
@@ -2013,7 +2056,7 @@ class CreateTabViewModel(
         var editor: String? = null
         val draft = try {
             editor = tabs.latestDraftEditor(draftEditor)
-            editor?.let { tabs.draft(it) }?.let { draftJson.decodeFromString(Draft.serializer(), it) }
+            editor?.let { tabs.draft(it) }?.let { decodeDraft(it) }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -2045,6 +2088,7 @@ class CreateTabViewModel(
             newSongArtistId = draft.newSongArtistId,
             type = editing.type,
             kind = editing.kind,
+            instrumentId = editing.instrumentId,
             difficulty = editing.difficulty,
             tuning = editing.tuning,
             capo = editing.capo,
@@ -2087,7 +2131,7 @@ class CreateTabViewModel(
     init {
         val draft = savedState.get<String>(DRAFT_KEY)?.let { saved ->
             try {
-                draftJson.decodeFromString(Draft.serializer(), saved)
+                decodeDraft(saved)
             } catch (ex: Exception) {
                 AppLog.w(TAG, "Couldn't read the saved draft of a tab", ex)
                 null

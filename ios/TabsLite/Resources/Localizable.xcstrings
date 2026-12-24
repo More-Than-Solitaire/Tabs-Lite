@@ -2988,18 +2988,6 @@
         }
       }
     },
-    "create_tab_instrument_bass": {
-      "comment": "An instrument a new tab's tablature can be for, in the Type sheet when creating a tab",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bass"
-          }
-        }
-      }
-    },
     "create_tab_instrument_drums": {
       "comment": "An instrument a new tab's tablature can be for, in the Type sheet when creating a tab",
       "extractionState": "manual",
@@ -3012,26 +3000,14 @@
         }
       }
     },
-    "create_tab_instrument_guitar": {
-      "comment": "An instrument a new tab's tablature can be for, in the Type sheet when creating a tab",
+    "create_tab_kind_banjo_tabs": {
+      "comment": "What a new tab is, on its chip while writing it: tablature for this instrument",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guitar"
-          }
-        }
-      }
-    },
-    "create_tab_instrument_other": {
-      "comment": "Any other instrument a new tab's tablature can be for, in the Type sheet when creating a tab",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Other"
+            "value": "Banjo tabs"
           }
         }
       }
@@ -3072,14 +3048,38 @@
         }
       }
     },
-    "create_tab_kind_other_tabs": {
-      "comment": "What a new tab is, on its chip above the editor and on the review: tablature for another instrument",
+    "create_tab_kind_seven_string_guitar_tabs": {
+      "comment": "What a new tab is, on its chip while writing it: tablature for this instrument",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Other tabs"
+            "value": "7-string guitar tabs"
+          }
+        }
+      }
+    },
+    "create_tab_kind_tenor_banjo_tabs": {
+      "comment": "What a new tab is, on its chip while writing it: tablature for this instrument",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tenor banjo tabs"
+          }
+        }
+      }
+    },
+    "create_tab_kind_ukulele_tabs": {
+      "comment": "What a new tab is, on its chip while writing it: tablature for this instrument",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukulele tabs"
           }
         }
       }
@@ -4013,7 +4013,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Renames the strings and keeps the frets as written. Strings the new instrument doesn't have are removed."
+            "value": "Renames the strings and keeps the frets as written. Strings the new instrument doesn't have are removed, with their notes."
           }
         }
       }
@@ -11754,6 +11754,18 @@
         }
       }
     },
+    "tuner_tuning_double_d": {
+      "comment": "Name of a banjo tuning. Usually left untranslated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double D"
+          }
+        }
+      }
+    },
     "tuner_tuning_drop_a": {
       "comment": "Name of a 7-string guitar tuning where the lowest string is lowered to A. Usually left untranslated.",
       "extractionState": "manual",
@@ -11834,6 +11846,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Half step down"
+          }
+        }
+      }
+    },
+    "tuner_tuning_irish": {
+      "comment": "Name of the tenor banjo tuning used for Irish music",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Irish"
           }
         }
       }
@@ -11922,6 +11946,18 @@
         }
       }
     },
+    "tuner_tuning_sawmill": {
+      "comment": "Name of a banjo tuning. Usually left untranslated.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sawmill"
+          }
+        }
+      }
+    },
     "tuner_tuning_standard": {
       "comment": "Name of an instrument's standard tuning",
       "extractionState": "manual",
@@ -11930,18 +11966,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Standard"
-          }
-        }
-      }
-    },
-    "tuning_celtic": {
-      "comment": "Name of a guitar tuning (D A D G A D). Usually left untranslated.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Celtic"
           }
         }
       }

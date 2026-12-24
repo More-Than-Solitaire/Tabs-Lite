@@ -274,14 +274,14 @@
     <string name="label_create_tab_type" translation_description="The title of the sheet for choosing what kind of tab is being created (chords, guitar tabs, bass tabs or drum tabs)">Type</string>
     <string name="hint_create_tab_type" translation_description="The help text under the Type title when creating a new tab, explaining what to pick">Chords above the lyrics, or tablature. For tablature, also pick the instrument it\'s for.</string>
     <string name="label_create_tab_instrument" translation_description="Heading of the instruments to pick from once Tabs (tablature) is chosen as the type of a new tab">Instrument</string>
-    <string name="create_tab_instrument_guitar" translation_description="An instrument a new tab's tablature can be for, in the Type sheet when creating a tab">Guitar</string>
-    <string name="create_tab_instrument_bass" translation_description="An instrument a new tab's tablature can be for, in the Type sheet when creating a tab">Bass</string>
     <string name="create_tab_instrument_drums" translation_description="An instrument a new tab's tablature can be for, in the Type sheet when creating a tab">Drums</string>
-    <string name="create_tab_instrument_other" translation_description="Any other instrument a new tab's tablature can be for, in the Type sheet when creating a tab">Other</string>
     <string name="create_tab_kind_guitar_tabs" translation_description="What a new tab is, on its chip above the editor and on the review: guitar tablature">Guitar tabs</string>
     <string name="create_tab_kind_bass_tabs" translation_description="What a new tab is, on its chip above the editor and on the review: bass tablature">Bass tabs</string>
     <string name="create_tab_kind_drum_tabs" translation_description="What a new tab is, on its chip above the editor and on the review: drum tablature">Drum tabs</string>
-    <string name="create_tab_kind_other_tabs" translation_description="What a new tab is, on its chip above the editor and on the review: tablature for another instrument">Other tabs</string>
+    <string name="create_tab_kind_seven_string_guitar_tabs" translation_description="What a new tab is, on its chip while writing it: tablature for this instrument">7-string guitar tabs</string>
+    <string name="create_tab_kind_ukulele_tabs" translation_description="What a new tab is, on its chip while writing it: tablature for this instrument">Ukulele tabs</string>
+    <string name="create_tab_kind_banjo_tabs" translation_description="What a new tab is, on its chip while writing it: tablature for this instrument">Banjo tabs</string>
+    <string name="create_tab_kind_tenor_banjo_tabs" translation_description="What a new tab is, on its chip while writing it: tablature for this instrument">Tenor banjo tabs</string>
     <string name="label_create_tab_tuning" translation_description="The label for the Tuning field when creating a new tab">Tuning</string>
     <string name="label_create_tab_capo" translation_description="The label for the Capo field when creating a new tab">Capo</string>
     <string name="hint_create_tab_difficulty" translation_description="The help text under the Difficulty title when creating a new tab, explaining what to pick">How hard this version is to play, so players can find one at their level.</string>
@@ -312,7 +312,6 @@
     <string name="description_difficulty_intermediate" translation_description="What the Intermediate difficulty level means, shown under it when creating a tab">More chords or faster changes, with some barre or seventh chords. Tablature with hammer-ons, slides or bends, or several notes at once.</string>
     <string name="description_difficulty_advanced" translation_description="What the Advanced difficulty level means, shown under it when creating a tab">Many different chords, with extended or slash chords all over the neck. Long or fast solos, and full fingerstyle arrangements.</string>
     <string name="action_set_difficulty" translation_description="Button in the create-tab editor, shown while the tab has no difficulty yet, that opens the difficulty choices">Set difficulty</string>
-    <string name="tuning_celtic" translation_description="Name of a guitar tuning (D A D G A D). Usually left untranslated.">Celtic</string>
     <string name="tuning_double_drop_d" translation_description="Name of a guitar tuning where both E strings are lowered to D. Usually left untranslated.">Double drop D</string>
     <string name="tuning_open_c" translation_description="Name of an open tuning that plays a C chord. Usually left untranslated.">Open C</string>
     <string name="action_lower_capo" translation_description="Accessibility label for the button in the create-tab editor that moves the capo down one fret">Lower capo</string>
@@ -384,7 +383,7 @@
     <string name="action_edit_as_text" translation_description="Menu item on a block of guitar tablature in the tab editor: edit it by typing instead of with the fret pad">Edit as text</string>
     <string name="action_change_instrument_or_tuning" translation_description="Menu item on a block of tablature in the tab editor, and the title of the sheet it opens: choose the instrument and tuning the tablature is for">Change instrument or tuning</string>
     <string name="action_change_tuning" translation_description="Menu item on a block of tablature in the tab editor, and the title of the sheet it opens, when the instrument can’t be changed">Change tuning</string>
-    <string name="hint_change_staff_tuning" translation_description="The help text of the sheet that changes the instrument or tuning of a block of tablature">Renames the strings and keeps the frets as written. Strings the new instrument doesn\'t have are removed.</string>
+    <string name="hint_change_staff_tuning" translation_description="The help text of the sheet that changes the instrument or tuning of a block of tablature">Renames the strings and keeps the frets as written. Strings the new instrument doesn\'t have are removed, with their notes.</string>
     <string name="message_other_tablature_has_notes" translation_description="Warning in the sheet that changes the instrument or tuning of a block of tablature, when other blocks in the tab have notes too">Other tablature in this tab already has notes. Changing the whole tab renames its strings too, but doesn\'t move its notes.</string>
     <string name="action_change_whole_tab" translation_description="Button that changes the instrument and tuning of the tab and all the tablature in it">Change the whole tab</string>
     <string name="action_change_only_this_tablature" translation_description="Button that changes the instrument or tuning of just the block of tablature whose menu was opened">Only this tablature</string>
@@ -828,6 +827,9 @@
     <string name="tuner_tuning_russian_open_g" translation_description="Name of the Russian 7-string guitar tuning, D G B D G B D, an open tuning that plays a G chord. Separate from the 6-string Open G so it can be named differently if needed.">Open G</string>
     <string name="tuner_tuning_baritone" translation_description="Name of the baritone ukulele tuning">Baritone</string>
     <string name="tuner_tuning_double_c" translation_description="Name of a banjo tuning. Usually left untranslated.">Double C</string>
+    <string name="tuner_tuning_double_d" translation_description="Name of a banjo tuning. Usually left untranslated.">Double D</string>
+    <string name="tuner_tuning_sawmill" translation_description="Name of a banjo tuning. Usually left untranslated.">Sawmill</string>
+    <string name="tuner_tuning_irish" translation_description="Name of the tenor banjo tuning used for Irish music">Irish</string>
     <string name="tuner_tuning_label" translation_description="Button showing the selected instrument and tuning. %1$s is the instrument, %2$s is the tuning name">%1$s · %2$s</string>
     <string name="tuner_mode_auto" translation_description="Tuner mode that detects which string is being played">Auto</string>
     <string name="tuner_mode_manual" translation_description="Tuner mode where the user picks which string they're tuning">Manual</string>

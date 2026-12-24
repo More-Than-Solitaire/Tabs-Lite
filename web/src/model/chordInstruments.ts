@@ -68,8 +68,15 @@ export const TUNINGS: Record<StringInstrument, ChordTuning[]> = {
   ],
   bass: [free('E A D G', 'Standard'), pro('D A D G', 'Drop D'), pro('Eb Ab Db Gb', 'Half step down'), pro('C G C F', 'Drop C')],
   ukulele: [free('G C E A', 'Standard'), pro('D G B E', 'Baritone')],
-  banjo: [free('G D G B D', 'Open G')],
-  tenorBanjo: [free('C G D A', 'Standard')],
+  banjo: [
+    free('G D G B D', 'Open G'),
+    pro('G C G C D', 'Double C'),
+    pro('G C G B D', 'Drop C'),
+    pro('G D G C D', 'Sawmill'),
+    pro('F# D F# A D', 'Open D'),
+    pro('A D A D E', 'Double D'),
+  ],
+  tenorBanjo: [free('C G D A', 'Standard'), pro('G D A E', 'Irish')],
 };
 
 export const isStringInstrument = (i: ChordInstrument): i is StringInstrument => i !== 'piano';

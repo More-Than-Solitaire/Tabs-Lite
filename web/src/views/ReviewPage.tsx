@@ -10,7 +10,7 @@ import {
   type ReviewedFields,
 } from '../data/reviews';
 import { tuningLabel } from '../model/newTab';
-import { typeOf } from '../model/versions';
+import { fullTypeOf } from '../model/versions';
 import { useBackToClose } from '../router';
 import { reportError } from '../sentry';
 import { LoadProblem } from './components/LoadProblem';
@@ -213,7 +213,7 @@ function Review({
           </label>
         </fieldset>
       )}
-      {review.kind === 'fix' ? <FixDetails fix={review} /> : <TabDetails tab={review.tab} type={typeOf(review.tab)} />}
+      {review.kind === 'fix' ? <FixDetails fix={review} /> : <TabDetails tab={review.tab} type={fullTypeOf(review.tab)} />}
       <div class="review-bar">
         {error && (
           <p class="status error" role="alert">

@@ -123,7 +123,7 @@ struct TabHeader: View {
 
     /// A version in the versions menu: its type, number and rating
     private static func versionLabel(_ version: Tab) -> String {
-        let type = version.tabType?.label ?? version.type
+        let type = version.tabType == nil ? version.type : version.kindLabel
         let number = L.s("tab_version_number", version.version)
         let rating = version.rating.formatted(.number.precision(.fractionLength(1)))
         return "\(type) · \(number) · ★ \(rating)"

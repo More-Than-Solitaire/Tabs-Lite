@@ -142,14 +142,30 @@ extension TabType {
 }
 
 extension NewTabKind {
-    /// The instrument a kind of tablature is for, in the create form's Instrument picker
-    var instrumentLabel: String {
+    /// The instrument a kind of tablature is for, to pick
+    var instrumentLabel: String { instrument?.label ?? L.s("create_tab_instrument_drums") }
+
+    /// What a tab of this kind is called ("Banjo tabs")
+    var label: String {
         switch self {
-        case .chords, .guitarTabs: L.s("create_tab_instrument_guitar")
-        case .bassTabs: L.s("create_tab_instrument_bass")
-        case .drumTabs: L.s("create_tab_instrument_drums")
-        case .otherTabs: L.s("create_tab_instrument_other")
+        case .chords: L.s("tab_type_chords")
+        case .guitarTabs: L.s("create_tab_kind_guitar_tabs")
+        case .sevenStringGuitarTabs: L.s("create_tab_kind_seven_string_guitar_tabs")
+        case .bassTabs: L.s("create_tab_kind_bass_tabs")
+        case .ukuleleTabs: L.s("create_tab_kind_ukulele_tabs")
+        case .banjoTabs: L.s("create_tab_kind_banjo_tabs")
+        case .tenorBanjoTabs: L.s("create_tab_kind_tenor_banjo_tabs")
+        case .drumTabs: L.s("create_tab_kind_drum_tabs")
         }
+    }
+}
+
+extension Tab {
+    /// The tab's kind, with its instrument if that has no type of its own (`tabKindLabel`); empty if the app can't show it
+    var kindLabel: String {
+        guard let tabType else { return "" }
+        let kind = NewTabKind.of(tabType, instrumentId: instrument)
+        return tabType == .tabs && kind != .guitarTabs ? kind.label : tabType.label
     }
 }
 
@@ -164,24 +180,32 @@ extension TabTuning {
         switch self {
         case .standard: L.s("tuner_tuning_standard")
         case .dropD: L.s("tuner_tuning_drop_d")
-        case .celtic: L.s("tuning_celtic")
-        case .openG: L.s("tuner_tuning_open_g")
-        case .openD: L.s("tuner_tuning_open_d")
+        case .celtic: L.s("tuner_tuning_dadgad")
+        case .openG, .banjoOpenG: L.s("tuner_tuning_open_g")
+        case .openD, .banjoOpenD: L.s("tuner_tuning_open_d")
         case .halfStepDown: L.s("tuner_tuning_half_step_down")
         case .doubleDropD: L.s("tuning_double_drop_d")
         case .openC: L.s("tuning_open_c")
         case .openE: L.s("tuner_tuning_open_e")
-        case .dropC: L.s("tuner_tuning_drop_c")
+        case .dropC, .banjoDropC: L.s("tuner_tuning_drop_c")
         case .cSharpStandard: L.s("tuner_tuning_c_sharp_standard")
         case .cStandard: L.s("tuner_tuning_c_standard")
         case .bStandard: L.s("tuner_tuning_b_standard")
         case .dropB: L.s("tuner_tuning_drop_b")
         case .dropBFlat: L.s("tuner_tuning_drop_b_flat")
-        case .bassStandard, .ukuleleStandard: L.s("tuner_tuning_standard")
+        case .bassStandard, .ukuleleStandard, .sevenStringStandard, .tenorBanjoStandard: L.s("tuner_tuning_standard")
         case .bassDropD: L.s("tuner_tuning_drop_d")
         case .bassHalfStepDown: L.s("tuner_tuning_half_step_down")
         case .bassDropC: L.s("tuner_tuning_drop_c")
         case .ukuleleBaritone: L.s("tuner_tuning_baritone")
+        case .sevenStringDropA: L.s("tuner_tuning_drop_a")
+        case .sevenStringFullStepDown: L.s("tuner_tuning_full_step_down")
+        case .sevenStringLowC: L.s("tuner_tuning_low_c")
+        case .sevenStringRussianOpenG: L.s("tuner_tuning_russian_open_g")
+        case .banjoDoubleC: L.s("tuner_tuning_double_c")
+        case .banjoSawmill: L.s("tuner_tuning_sawmill")
+        case .banjoDoubleD: L.s("tuner_tuning_double_d")
+        case .tenorBanjoIrish: L.s("tuner_tuning_irish")
         }
     }
 }

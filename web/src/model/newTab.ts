@@ -3,7 +3,9 @@
  * (`SongRequestType`, `ArtistRequestType`, `TabRequestType`). The backend's Firestore rules check
  * the exact key sets and values, so keep these in step with the app.
  */
+import { TUNINGS as CHORD_TUNINGS, type ChordTuning } from './chordInstruments';
 import { PENDING, PRIVATE } from './tab';
+import { INSTRUMENT_TYPES } from './versions';
 
 /** `SongGenre`: stored value (its `toString()`) and a label. A new song needs one; `''` ("Other") is none. */
 export const SONG_GENRES: { value: string; label: string }[] = [
@@ -29,41 +31,38 @@ export const SONG_GENRES: { value: string; label: string }[] = [
   { value: 'world music', label: 'World Music' },
 ];
 
-/**
- * The guitar tunings of `TabTuning`: stored value (its `toString()`) and the name the app shows. They're
- * the guitar tunings with chord shapes, the only ones the rules accept (`guitarTunings()`).
- */
-export const TUNINGS: { value: string; label: string }[] = [
-  { value: 'E A D G B E', label: 'Standard' },
-  { value: 'D A D G B E', label: 'Drop D' },
-  { value: 'D A D G A D', label: 'Celtic' },
-  { value: 'D G D G B D', label: 'Open G' },
-  { value: 'D A D F# A D', label: 'Open D' },
-  { value: 'Eb Ab Db Gb Bb Eb', label: 'Half Step Down' },
-  { value: 'D A D G B D', label: 'Double Drop D' },
-  { value: 'C G C G C E', label: 'Open C' },
-  { value: 'E B E G# B E', label: 'Open E' },
-  { value: 'C G C F A D', label: 'Drop C' },
-  { value: 'C# F# B E G# C#', label: 'C# Standard' },
-  { value: 'C F Bb Eb G C', label: 'C Standard' },
-  { value: 'B E A D F# B', label: 'B Standard' },
-  { value: 'B F# B E G# C#', label: 'Drop B' },
-  { value: 'Bb F Bb Eb G C', label: 'Drop Bb' },
-];
+/** A tuning of `TabTuning`: its stored value (its `toString()`) and the name it's shown with */
+export interface TabTuning {
+  value: string;
+  label: string;
+}
 
-/** The bass tunings of `TabTuning`, for Bass Tabs (the rules' `bassTunings()`) */
-export const BASS_TUNINGS: { value: string; label: string }[] = [
-  { value: 'E A D G', label: 'Standard' },
-  { value: 'D A D G', label: 'Drop D' },
-  { value: 'Eb Ab Db Gb', label: 'Half Step Down' },
-  { value: 'C G C F', label: 'Drop C' },
-];
+/** An instrument's tunings that have chord shapes, the only ones the rules accept (`instrumentTunings()`) */
+const tuningsWithChords = (tunings: ChordTuning[]): TabTuning[] => tunings.map(({ notes, name }) => ({ value: notes, label: name ?? notes }));
 
-/** The ukulele tunings of `TabTuning`, only for existing Ukulele Chords tabs, since new tabs can't have that type */
-const UKULELE_TUNINGS: { value: string; label: string }[] = [
-  { value: 'G C E A', label: 'Standard' },
-  { value: 'D G B E', label: 'Baritone' },
-];
+/** The guitar tunings, the standard one first */
+export const TUNINGS: TabTuning[] = tuningsWithChords(CHORD_TUNINGS.guitar);
+
+/** The bass tunings, for Bass Tabs */
+export const BASS_TUNINGS: TabTuning[] = tuningsWithChords(CHORD_TUNINGS.bass);
+
+/** The tunings of the other instruments tablature can be for, by their ID (a tab's `instrument`) */
+const OTHER_TUNINGS: Record<string, TabTuning[]> = {
+  ukulele: tuningsWithChords(CHORD_TUNINGS.ukulele),
+  banjo: tuningsWithChords(CHORD_TUNINGS.banjo),
+  'tenor banjo': tuningsWithChords(CHORD_TUNINGS.tenorBanjo),
+  // the website doesn't show its chords yet, but it can have tablature
+  '7-string guitar': [
+    { value: 'B E A D G B E', label: 'Standard' },
+    { value: 'A E A D G B E', label: 'Drop A' },
+    { value: 'A D G C F A D', label: 'Full step down' },
+    { value: 'C E A D G B E', label: 'Low C' },
+    { value: 'D G B D G B D', label: 'Russian open G' },
+  ],
+};
+
+/** Every instrument's tunings */
+const ALL_TUNINGS: TabTuning[] = [...TUNINGS, ...BASS_TUNINGS, ...Object.values(OTHER_TUNINGS).flat()];
 
 /** `TabTuning.NO_TUNING`: the tuning of a drum tab, which has none */
 export const NO_TUNING = '';
@@ -71,30 +70,31 @@ export const NO_TUNING = '';
 /** The lines of a new drum staff, lowest first like a tuning's strings: bass drum, snare, hi-hat, crash */
 export const DRUM_LINES = ['B', 'S', 'HH', 'C'];
 
-/** How older app versions wrote Half Step Down, which the rules refuse, mapped to how it's stored now. */
-const TUNING_ALIASES: Record<string, string> = { 'D# G# C# F# A# D#': 'Eb Ab Db Gb Bb Eb' };
+/** How older app versions wrote Half Step Down, which the rules refuse, and named DADGAD, mapped to how they're stored now. */
+const TUNING_ALIASES: Record<string, string> = { Celtic: 'D A D G A D', 'D# G# C# F# A# D#': 'Eb Ab Db Gb Bb Eb' };
 
 export const STANDARD_TUNING = TUNINGS[0].value;
 
 /** Whether a tab of `type` has a tuning: drum tabs don't */
 export const hasTunings = (type: string): boolean => type !== 'Drum Tabs';
 
-/** The tunings offered for a tab of `type` (`TabTuning.forType`): none for drums */
-export function tuningsForType(type: string): { value: string; label: string }[] {
-  if (type === 'Bass Tabs') return BASS_TUNINGS;
-  if (type === 'Ukulele Chords') return UKULELE_TUNINGS;
-  return hasTunings(type) ? TUNINGS : [];
+/** The tunings offered for a tab of `type`, named as `fullTypeOf` does (`TabTuning.forInstrument`): none for drums */
+export function tuningsForType(type: string): TabTuning[] {
+  const [, instrument] = splitTabType(type);
+  if (instrument === null) return TUNINGS;
+  return instrument === 'bass' ? BASS_TUNINGS : (OTHER_TUNINGS[instrument] ?? []);
 }
 
-/** Whether `tuning` is one the rules accept for a tab of `type` (`tuningFitsType` in firestore.rules) */
+/** Whether `tuning` is one the rules accept for a tab of `type` (`tuningFits` in firestore.rules) */
 export function tuningFits(type: string, tuning: string): boolean {
-  if (type === 'Bass Tabs') return BASS_TUNINGS.some((t) => t.value === tuning);
-  if (type === 'Drum Tabs') return tuning === NO_TUNING;
-  return TUNINGS.some((t) => t.value === tuning) || (type === 'Ukulele Chords' && UKULELE_TUNINGS.some((t) => t.value === tuning));
+  if (!hasTunings(type)) return tuning === NO_TUNING;
+  // older Ukulele Chords tabs were stored with guitar tunings too
+  const tunings = type === 'Ukulele Chords' ? [...tuningsForType(type), ...TUNINGS] : tuningsForType(type);
+  return tunings.some((t) => t.value === tuning);
 }
 
 /** How a tuning is shown: its name, if it has one */
-export const tuningLabel = (tuning: string): string => [...TUNINGS, ...BASS_TUNINGS, ...UKULELE_TUNINGS].find((t) => t.value === tuning)?.label ?? tuning;
+export const tuningLabel = (tuning: string): string => ALL_TUNINGS.find((t) => t.value === tuning)?.label ?? tuning;
 
 /**
  * Like `TabTuning.fromString` (which also accepts enum names), for prefilling from an existing tab
@@ -104,9 +104,9 @@ export const tuningLabel = (tuning: string): string => [...TUNINGS, ...BASS_TUNI
 export function tuningFromString(tuning: string, type: string = 'Chords'): string | null {
   if (!hasTunings(type)) return NO_TUNING;
   const normalized = TUNING_ALIASES[tuning.trim()] ?? tuning.trim();
-  const byName = tuningsForType(type).find((t) => t.label.replace(/ /g, '') === normalized);
+  const byName = tuningsForType(type).find((t) => t.label.replace(/ /g, '').toLowerCase() === normalized.toLowerCase());
   if (byName) return byName.value;
-  return [...TUNINGS, ...BASS_TUNINGS, ...UKULELE_TUNINGS].some((t) => t.value === normalized) ? normalized : null;
+  return ALL_TUNINGS.some((t) => t.value === normalized) ? normalized : null;
 }
 
 /** `TabDifficulty` without `NotSet`. */
@@ -126,20 +126,23 @@ export const MAX_DESCRIPTION_LENGTH = 10000;
 export const MAX_SUMMARY_LENGTH = 500;
 
 /**
- * What a new tab is (the app's `NewTabKind`): chords, or tablature for an instrument, with the type it's
- * stored as. Ukulele Chords is being retired, so it isn't offered. Other tablature is plain Tabs for now.
+ * What a new tab is (the app's `NewTabKind`): chords, or tablature for an instrument, with its type as `fullTypeOf`
+ * names it. Ukulele Chords is being retired, so it isn't offered, and piano has no tablature.
  */
 export const NEW_TAB_KINDS = [
   { value: 'chords', type: 'Chords', label: 'Chords', instrument: '' },
   { value: 'guitarTabs', type: 'Tabs', label: 'Guitar tabs', instrument: 'Guitar' },
+  { value: 'sevenStringGuitarTabs', type: '7-String Guitar Tabs', label: '7-string guitar tabs', instrument: '7-string guitar' },
   { value: 'bassTabs', type: 'Bass Tabs', label: 'Bass tabs', instrument: 'Bass' },
+  { value: 'ukuleleTabs', type: 'Ukulele Tabs', label: 'Ukulele tabs', instrument: 'Ukulele' },
+  { value: 'banjoTabs', type: 'Banjo Tabs', label: 'Banjo tabs', instrument: 'Banjo' },
+  { value: 'tenorBanjoTabs', type: 'Tenor Banjo Tabs', label: 'Tenor banjo tabs', instrument: 'Tenor banjo' },
   { value: 'drumTabs', type: 'Drum Tabs', label: 'Drum tabs', instrument: 'Drums' },
-  { value: 'otherTabs', type: 'Tabs', label: 'Other tabs', instrument: 'Other' },
 ] as const;
 
 /** One of `NEW_TAB_KINDS`' values */
 export type NewTabKind = (typeof NEW_TAB_KINDS)[number]['value'];
-/** A type a new tab can be stored as */
+/** The type of a new tab; `splitTabType` says how it's stored */
 export type NewTabType = (typeof NEW_TAB_KINDS)[number]['type'];
 
 /** What a new tab starts as */
@@ -151,7 +154,7 @@ const kindInfo = (kind: NewTabKind) => NEW_TAB_KINDS.find((k) => k.value === kin
 /** Whether `kind` is tablature, for which the picker also asks the instrument */
 export const isTabsKind = (kind: NewTabKind): boolean => kind !== 'chords';
 
-/** The type a tab of this kind is stored as */
+/** The type of a tab of this kind */
 export const kindType = (kind: NewTabKind): NewTabType => kindInfo(kind).type;
 
 /** How a kind is shown, on its chip and the review */
@@ -159,12 +162,14 @@ export const kindLabel = (kind: NewTabKind): string => kindInfo(kind).label;
 
 /** A kind read back from a draft, or the default if it isn't one */
 export function toNewTabKind(value: unknown): NewTabKind {
+  // tablature for another instrument, in older drafts, was saved as guitar's
+  if (value === 'otherTabs') return 'guitarTabs';
   return NEW_TAB_KINDS.find((k) => k.value === value)?.value ?? DEFAULT_TAB_KIND;
 }
 
 /** The kind a new version starts as from a tab of type `type` (`NewTabKind.of`) */
 export function kindOfType(type: string): NewTabKind {
-  return type === 'Tabs' ? 'guitarTabs' : type === 'Bass Tabs' ? 'bassTabs' : type === 'Drum Tabs' ? 'drumTabs' : DEFAULT_TAB_KIND;
+  return NEW_TAB_KINDS.find((k) => k.type === type)?.value ?? DEFAULT_TAB_KIND;
 }
 
 export interface SongInfo {
@@ -187,16 +192,18 @@ export interface NewTabFields {
 export const staffStrings = (type: string, tuning: string): string[] => (hasTunings(type) ? tuningStrings(tuning) : DRUM_LINES);
 
 /** Every tuning's strings, and a drum kit's, lowest first */
-export const STAFF_KINDS: string[][] = [...[...TUNINGS, ...BASS_TUNINGS, ...UKULELE_TUNINGS].map((t) => tuningStrings(t.value)), DRUM_LINES];
+export const STAFF_KINDS: string[][] = [...ALL_TUNINGS.map((t) => tuningStrings(t.value)), DRUM_LINES];
 
 /** Whether two tabs' fields are the same, to tell whether a fix or an edit changed anything */
 export function sameFields(a: NewTabFields, b: NewTabFields): boolean {
   return a.content === b.content && a.versionDescription === b.versionDescription && a.difficulty === b.difficulty && a.tuning === b.tuning && a.capo === b.capo;
 }
 
-/** A tuning's strings, lowest first (`TabTuning.strings`) */
+/** A tuning's strings, lowest first (`TabTuning.strings`); a 5-string banjo's short string, which is the first, is in lower case */
 export function tuningStrings(tuning: string): string[] {
-  return tuning.trim().split(/\s+/).filter(Boolean);
+  const strings = tuning.trim().split(/\s+/).filter(Boolean);
+  // only the banjo has five
+  return strings.length === 5 ? [strings[0].toLowerCase(), ...strings.slice(1)] : strings;
 }
 
 /**
@@ -286,10 +293,8 @@ export function submitProblems({ fields, summary, song, original, type = 'Chords
  * instrument, null for guitar, which documents leave out. The rules refuse the combined names on new tabs.
  */
 export function splitTabType(type: string): [string, string | null] {
-  if (type === 'Bass Tabs') return ['Tabs', 'bass'];
-  if (type === 'Drum Tabs') return ['Tabs', 'drums'];
-  if (type === 'Ukulele Chords') return ['Chords', 'ukulele'];
-  return [type, null];
+  const known = INSTRUMENT_TYPES.find((t) => t.type === type);
+  return known ? [known.form, known.instrument] : [type, null];
 }
 
 /**

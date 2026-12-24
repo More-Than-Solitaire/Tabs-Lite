@@ -4,8 +4,8 @@ import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.create.NewTabKind
 
-/** What the tab is written for, as its details have it */
-data class TabInstrument(val kind: NewTabKind, val type: TabType, val tuning: TabTuning?)
+/** What the tab is written for, as its details have it; [instrumentId] is as [com.gbros.tabslite.data.tab.instrumentId] */
+data class TabInstrument(val kind: NewTabKind, val type: TabType, val instrumentId: String, val tuning: TabTuning?)
 
 /** What the tab editor had at one moment, which undo and redo go back to */
 data class EditorSnapshot(

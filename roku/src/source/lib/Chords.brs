@@ -32,8 +32,17 @@ function Instruments() as object
             ]
         },
         { id: "ukulele", label: "Ukulele", pro: false, tunings: [{ notes: "G C E A", name: "Standard" }, { notes: "D G B E", name: "Baritone" }] },
-        { id: "banjo", label: "Banjo", pro: false, tunings: [{ notes: "G D G B D", name: "Open G" }] },
-        { id: "tenor banjo", label: "Tenor banjo", pro: true, tunings: [{ notes: "C G D A", name: "Standard" }] }
+        {
+            id: "banjo", label: "Banjo", pro: false, tunings: [
+                { notes: "G D G B D", name: "Open G" },
+                { notes: "G C G C D", name: "Double C" },
+                { notes: "G C G B D", name: "Drop C" },
+                { notes: "G D G C D", name: "Sawmill" },
+                { notes: "F# D F# A D", name: "Open D" },
+                { notes: "A D A D E", name: "Double D" }
+            ]
+        },
+        { id: "tenor banjo", label: "Tenor banjo", pro: true, tunings: [{ notes: "C G D A", name: "Standard" }, { notes: "G D A E", name: "Irish" }] }
     ]
 end function
 

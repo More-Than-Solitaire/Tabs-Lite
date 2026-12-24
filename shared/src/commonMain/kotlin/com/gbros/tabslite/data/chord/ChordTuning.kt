@@ -67,9 +67,15 @@ data class ChordTuning(
             ),
             Instrument.Banjo to listOf(
                 ChordTuning(Instrument.Banjo, "G D G B D", isPlus = false, TuningName.OpenG),
+                ChordTuning(Instrument.Banjo, "G C G C D", isPlus = true, TuningName.DoubleC),
+                ChordTuning(Instrument.Banjo, "G C G B D", isPlus = true, TuningName.DropC),
+                ChordTuning(Instrument.Banjo, "G D G C D", isPlus = true, TuningName.Sawmill),
+                ChordTuning(Instrument.Banjo, "F# D F# A D", isPlus = true, TuningName.OpenD),
+                ChordTuning(Instrument.Banjo, "A D A D E", isPlus = true, TuningName.DoubleD),
             ),
             Instrument.TenorBanjo to listOf(
                 ChordTuning(Instrument.TenorBanjo, "C G D A", isPlus = false, TuningName.Standard),
+                ChordTuning(Instrument.TenorBanjo, "G D A E", isPlus = true, TuningName.Irish),
             ),
         )
 

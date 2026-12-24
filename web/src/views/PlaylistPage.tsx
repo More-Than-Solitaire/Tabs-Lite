@@ -1,6 +1,6 @@
 import { NewResponseIcon } from './components/ReviewResponses';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { typeOf } from '../model/versions';
+import { fullTypeOf } from '../model/versions';
 import { useAccount } from '../account/account';
 import { reportError } from '../sentry';
 import { fetchTabs, type Tab } from '../data/tabs';
@@ -264,7 +264,7 @@ function EntryRow({
         {tab && <span class="song-artist">{tab.artistName}</span>}
         {tab && (
           <span class="song-meta">
-            {typeOf(tab)}
+            {fullTypeOf(tab)}
             {tab.version > 1 ? ` · ver ${tab.version}` : ''}
             {transpose}
           </span>

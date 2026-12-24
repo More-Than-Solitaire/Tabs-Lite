@@ -765,13 +765,13 @@ class CreateTest {
     fun guitarAndOtherTablatureAreBothSavedAsTabs() = app.scenario {
         signIn("alice")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
-        for (kind in listOf(NewTabKind.GuitarTabs, NewTabKind.OtherTabs, NewTabKind.DrumTabs)) {
+        for (kind in listOf(NewTabKind.GuitarTabs, NewTabKind.BanjoTabs, NewTabKind.DrumTabs)) {
             val screen = newCreateTab(wonderwall.songId)
             screen.kindUpdated(kind)
             assertEquals(kind, screen.state.shown().kind)
             screen.typeContent("[tab]e|--0--|[/tab]")
             screen.difficultyUpdated(TabDifficulty.novice)
-            screen.tuningUpdated(TabTuning.Standard)
+            kind.tunings.firstOrNull()?.let(screen::tuningUpdated)
             screen.submitTab()
             assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
             assertEquals(kind.type, backend.tabsOf("Wonderwall").last().tabType)
@@ -1038,6 +1038,53 @@ class CreateTest {
         screen.redo()
         assertEquals(changed.content, screen.state.shown().content)
         assertEquals(TabTuning.BassDropD, screen.state.shown().tuning)
+    }
+
+    @Test
+    fun tablatureCanBeForAnyInstrumentWithChords() = app.scenario {
+        signIn("alice")
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        for (kind in NewTabKind.entries.filter { it.isTabs }) {
+            val screen = newCreateTab(wonderwall.songId)
+            screen.kindUpdated(kind)
+            kind.tunings.lastOrNull()?.let(screen::tuningUpdated)
+            screen.insertTablature()
+            screen.fretPadKey(FretPadKey.Digit(3))
+            screen.difficultyUpdated(TabDifficulty.novice)
+            assertEquals(emptyList<SubmitProblem>(), screen.state.shown().problems)
+            screen.submitTab()
+            assertEquals(LoadingState.Success, screen.state.shown().submissionStatus)
+
+            val sent = backend.tabsOf("Wonderwall").last()
+            assertEquals("Tabs", sent.type)
+            assertEquals(kind.instrumentId.takeUnless { it == "guitar" }.orEmpty(), sent.instrument)
+            kind.tunings.lastOrNull()?.let { assertEquals(it.notes, sent.tuning) }
+            // and a version of it is for the same instrument
+            val version = newCreateTab(wonderwall.songId, startingTabId = sent.tabId).state.shown()
+            assertEquals(kind, version.kind)
+            assertEquals(kind.tunings.lastOrNull(), version.tuning)
+        }
+    }
+
+    @Test
+    fun aBanjoStaffNamesItsShortString() = app.scenario {
+        val screen = newCreateTab()
+        screen.kindUpdated(NewTabKind.BanjoTabs)
+        screen.tuningUpdated(TabTuning.BanjoOpenG)
+        screen.insertTablature()
+        assertEquals("dBGDg", screen.state.shown().editor.content.lines.map { it.line.text }.filter { "|--" in it }.joinToString("") { it.take(1) })
+    }
+
+    @Test
+    fun aFixToABanjoTabKeepsItsInstrumentAndTuning() = app.scenario {
+        signIn("alice")
+        val banjo = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Tabs", instrument = "banjo", tuning = "G C G C D")
+        val fix = newSuggestFix(banjo.songId, banjo.tabId)
+        val shown = fix.state.shown()
+        assertEquals("banjo", shown.instrumentId)
+        assertEquals(TabTuning.BanjoDoubleC, shown.tuning)
+        assertEquals(NewTabKind.BanjoTabs.tunings, shown.tunings)
+        assertFalse(SubmitProblem.TuningDoesNotFitType in shown.problems)
     }
 
     @Test

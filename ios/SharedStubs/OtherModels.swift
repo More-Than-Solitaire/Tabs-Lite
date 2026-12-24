@@ -157,28 +157,57 @@ public enum CreateTabMode: String, Hashable, Sendable { case newTab, newVersion,
 
 /// `com.gbros.tabslite.ui.create.NewTabKind`: chords, or tablature for an instrument (Ukulele Chords isn't offered)
 public enum NewTabKind: String, CaseIterable, Hashable, Sendable {
-    case chords, guitarTabs, bassTabs, drumTabs, otherTabs
+    case chords, guitarTabs, sevenStringGuitarTabs, bassTabs, ukuleleTabs, banjoTabs, tenorBanjoTabs, drumTabs
 
-    /// `NewTabKind.type`: other tablature is stored as plain Tabs for now
+    /// `NewTabKind.type`: instruments without a type of their own are plain Tabs
     public var type: TabType {
         switch self {
         case .chords: .chords
-        case .guitarTabs, .otherTabs: .tabs
+        case .guitarTabs, .sevenStringGuitarTabs, .ukuleleTabs, .banjoTabs, .tenorBanjoTabs: .tabs
         case .bassTabs: .bass
         case .drumTabs: .drums
         }
     }
 
+    /// `NewTabKind.instrumentId`
+    public var instrumentId: String {
+        switch self {
+        case .chords, .guitarTabs: "guitar"
+        case .sevenStringGuitarTabs: "7-string guitar"
+        case .bassTabs: "bass"
+        case .ukuleleTabs: "ukulele"
+        case .banjoTabs: "banjo"
+        case .tenorBanjoTabs: "tenor banjo"
+        case .drumTabs: "drums"
+        }
+    }
+
+    /// `NewTabKind.instrument`: nil for drums, which have no chords
+    public var instrument: Instrument? {
+        switch self {
+        case .chords, .guitarTabs: .guitar
+        case .sevenStringGuitarTabs: .sevenStringGuitar
+        case .bassTabs: .bass
+        case .ukuleleTabs: .ukulele
+        case .banjoTabs: .banjo
+        case .tenorBanjoTabs: .tenorBanjo
+        case .drumTabs: nil
+        }
+    }
+
+    /// `NewTabKind.tunings`
+    public var tunings: [TabTuning] { TabTuning.forInstrument(instrumentId) }
+
     /// Whether it's tablature, for which the form also asks the instrument
     public var isTabs: Bool { self != .chords }
 
     /// `NewTabKind.of`
-    public static func of(_ type: TabType?) -> NewTabKind {
+    public static func of(_ type: TabType?, instrumentId: String = "") -> NewTabKind {
         switch type {
-        case .tabs: .guitarTabs
-        case .bass: .bassTabs
-        case .drums: .drumTabs
-        case .chords, .ukulele, nil: .chords
+        case .chords, .ukulele, nil: return .chords
+        case .tabs, .bass, .drums:
+            let id = instrumentId.isEmpty ? type?.instrument ?? "guitar" : instrumentId.lowercased()
+            return allCases.first { $0.isTabs && $0.instrumentId == id } ?? .guitarTabs
         }
     }
 }
