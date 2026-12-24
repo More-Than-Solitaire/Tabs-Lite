@@ -12,6 +12,8 @@ describe('whose Pro it is', () => {
     expect(isOnlySponsored(sponsored, now)).toBe(true);
     expect(isOnlySponsored({ ...sponsored, ownProUntil: inDays(-1) }, now)).toBe(true);
     expect(isOnlySponsored({ ...sponsored, ownProUntil: inDays(10) }, now)).toBe(false);
+    // a subscription whose renewal is on its way
+    expect(isOnlySponsored({ ...sponsored, ownProUntil: inDays(-0.001), renews: true }, now)).toBe(false);
     expect(isOnlySponsored({ ...sponsored, sponsoredUntil: inDays(-1) }, now)).toBe(false);
     expect(isOnlySponsored({}, now)).toBe(false); // saved before sponsorships existed
     expect(isOnlySponsored(null, now)).toBe(false);
