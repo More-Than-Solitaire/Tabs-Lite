@@ -4,7 +4,7 @@ import { isObject, str } from './parse';
 
 /**
  * The moderators' latest answer to a tab the user submitted or a fix they suggested, from
- * `reviewResponses/{uid}/tabs/{tabId}` (the app's `ReviewResponse`). There's at most one per tab.
+ * `tabs/{tabId}/responses/{uid}` (the app's `ReviewResponse`). There's at most one per tab.
  */
 export interface ReviewResponse {
   tabId: string;
@@ -40,9 +40,9 @@ export function parseFix(d: Record<string, unknown>): TabFixFields {
 }
 
 /** The answer a document holds, whose time has been turned into epoch ms */
-export function parseReviewResponse(tabId: string, d: Record<string, unknown>, reviewedAt: number): ReviewResponse {
+export function parseReviewResponse(d: Record<string, unknown>, reviewedAt: number): ReviewResponse {
   return {
-    tabId,
+    tabId: str(d.tab_id),
     isFix: d.kind === 'fix',
     isApproved: d.decision === 'approve',
     isEscalated: d.decision === 'escalate',

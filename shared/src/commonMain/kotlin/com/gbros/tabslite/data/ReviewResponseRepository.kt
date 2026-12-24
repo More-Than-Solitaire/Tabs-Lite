@@ -88,12 +88,18 @@ class ReviewResponseRepository(
     }
 
     /** Fetches the answers in the background if they weren't in the last [REFRESH_INTERVAL]; moderators review daily, so that's soon enough */
-    fun refreshIfDue() {
+    fun refreshIfDue() = refreshInBackground(isDue = false)
+
+    /** Fetches the answers in the background, however recently they were, when there may be new ones */
+    fun refreshNow() = refreshInBackground(isDue = true)
+
+    /** Fetches the answers in the background if [isDue], or if they weren't in the last [REFRESH_INTERVAL] */
+    private fun refreshInBackground(isDue: Boolean) {
         if (signedInUid.value == null) return
         scope.launch {
             refreshing.withLock {
                 val last = lastRefresh
-                if (last != null && clock.now() - last < REFRESH_INTERVAL) return@withLock
+                if (!isDue && last != null && clock.now() - last < REFRESH_INTERVAL) return@withLock
                 try {
                     refresh()
                     lastRefresh = clock.now()

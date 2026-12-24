@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDocs, limit, query, Timestamp, updateDoc, where } from 'firebase/firestore/lite';
+import { collectionGroup, deleteDoc, doc, getDocs, limit, query, Timestamp, updateDoc, where } from 'firebase/firestore/lite';
 import { useEffect, useState } from 'preact/hooks';
 import { getAccount, loadAuth, subscribeAccount } from '../account/account';
 import { db } from '../firebase';
@@ -85,7 +85,7 @@ export const useIsEscalated = (tabId: string, isFix: boolean): boolean =>
 export const useNewResponses = (): ReviewResponse[] => useReviewResponses().filter((r) => !r.isRead);
 
 /** Where the moderators' answer to `uid` about the tab is, for deleting it in the batch that submits again. */
-export const reviewResponseDoc = (uid: string, tabId: string) => doc(db, 'reviewResponses', uid, 'tabs', tabId);
+export const reviewResponseDoc = (uid: string, tabId: string) => doc(db, 'tabs', tabId, 'responses', uid);
 
 /** Fetches the answers now, for a tab or fix that turns out to have been reviewed since the last time. */
 export const refreshReviewResponses = (): Promise<void> => refresh(true);
@@ -101,11 +101,11 @@ async function refresh(force = false): Promise<void> {
   try {
     await loadAuth();
     const changesBefore = changes;
-    const found = await getDocs(query(collection(db, 'reviewResponses', uid, 'tabs'), where('decision', 'in', ['approve', 'reject', 'escalate']), limit(MAX_RESPONSES)));
+    const found = await getDocs(query(collectionGroup(db, 'responses'), where('uid', '==', uid), limit(MAX_RESPONSES)));
     const responses = latestFirst(
       found.docs.map((d) => {
         const data = d.data();
-        return parseReviewResponse(d.id, data, data.reviewed_at instanceof Timestamp ? data.reviewed_at.toMillis() : 0);
+        return parseReviewResponse(data, data.reviewed_at instanceof Timestamp ? data.reviewed_at.toMillis() : 0);
       }),
     );
     // an escalated tab hasn't changed, and still waits for review

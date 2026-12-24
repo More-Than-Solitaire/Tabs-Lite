@@ -223,11 +223,12 @@ class TabRepository(
 
     /**
      * Whenever an account signs in, makes it the author of the tabs in [Preference.OLD_TABS_TO_CLAIM], until that works
-     * once. Collects [signedInUid] for as long as the app runs.
+     * once. Collects [signedInUid] for as long as the app runs. Calls [onClaimed] when the account got any, as the
+     * moderators' answers to them are its too then.
      */
-    suspend fun claimOldTabsOnSignIn(signedInUid: Flow<String?>) = signedInUid.filterNotNull().collect { uid ->
+    suspend fun claimOldTabsOnSignIn(signedInUid: Flow<String?>, onClaimed: () -> Unit) = signedInUid.filterNotNull().collect { uid ->
         try {
-            claimOldTabs(uid)
+            if (claimOldTabs(uid)) onClaimed()
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -236,12 +237,18 @@ class TabRepository(
         }
     }
 
-    /** Claims the old tabs for the account [uid], then forgets which they were, so no other account claims them */
-    private suspend fun claimOldTabs(uid: String) {
+    /** Claims the old tabs for the account [uid], then forgets which they were, so no other account claims them. Returns whether it got any. */
+    private suspend fun claimOldTabs(uid: String): Boolean {
         val tabIds = dataAccess.getPreferenceValue(Preference.OLD_TABS_TO_CLAIM)?.split(',').orEmpty()
-        if (tabIds.isEmpty()) return
-        for (chunk in tabIds.chunked(TabsBackend.MAX_CLAIMED_TABS)) dataAccess.setAuthor(backend.claimTabs(chunk), uid)
+        if (tabIds.isEmpty()) return false
+        var claimedAny = false
+        for (chunk in tabIds.chunked(TabsBackend.MAX_CLAIMED_TABS)) {
+            val claimed = backend.claimTabs(chunk)
+            dataAccess.setAuthor(claimed, uid)
+            if (claimed.isNotEmpty()) claimedAny = true
+        }
         dataAccess.deletePreference(Preference.OLD_TABS_TO_CLAIM)
+        return claimedAny
     }
 
     /** [stars] is 1-5; it replaces the user's earlier rating of the tab. See [TabsBackend.rateTab] for [canAskForReview]. */

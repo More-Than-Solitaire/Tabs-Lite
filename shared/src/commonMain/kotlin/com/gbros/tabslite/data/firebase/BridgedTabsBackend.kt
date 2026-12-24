@@ -532,25 +532,19 @@ class BridgedTabsBackend internal constructor(
         summary = fields.string("summary"),
     )
 
-    /** The path of the moderators' answers to the user with [uid] */
-    private fun reviewResponses(uid: String): String = "reviewResponses/$uid/$TABS"
-
     /** The path of the moderators' answer to the signed-in user about [tabId]; throws [IllegalStateException] if nobody is signed in */
-    private fun myReviewResponse(tabId: String): String = "${reviewResponses(signedInUidForSubmitting())}/$tabId"
+    private fun myReviewResponse(tabId: String): String = "$TABS/$tabId/$RESPONSES/${signedInUidForSubmitting()}"
 
     override suspend fun fetchReviewResponses(): List<ReviewResponse> {
         val uid = signedInUid() ?: return emptyList()
-        val query = FirestoreQuery(
-            reviewResponses(uid),
-            FirestoreFilter.InArray("decision", listOf(DECISION_APPROVE, DECISION_REJECT, DECISION_ESCALATE)),
-            limit = MAX_REVIEW_RESPONSES,
-        )
+        val query = FirestoreQuery(RESPONSES, FirestoreFilter.EqualTo("uid", uid), limit = MAX_REVIEW_RESPONSES, isCollectionGroup = true)
         return firestoreCall { firestore.get(query, serverOnly = true) }.documents.map { document ->
             val fields = document.fields
+            val tabId = fields.string("tab_id")
             @Suppress("UNCHECKED_CAST")
             val fix = fields["fix"] as? Map<String, Any?>
             ReviewResponse(
-                tabId = document.id,
+                tabId = tabId,
                 accountUid = uid,
                 isFix = fields["kind"] == "fix",
                 isApproved = fields["decision"] == DECISION_APPROVE,
@@ -560,7 +554,7 @@ class BridgedTabsBackend internal constructor(
                 isRead = fields["read"] == true,
                 songName = fields.string("song_name"),
                 artistName = fields.string("artist_name"),
-                fix = fix?.let { tabEdit(document.id, it) },
+                fix = fix?.let { tabEdit(tabId, it) },
             )
         }
     }
@@ -797,11 +791,11 @@ class BridgedTabsBackend internal constructor(
         /** How chord following went in real use, which only the backend's maintainers read */
         const val CHORD_FOLLOW_SESSIONS = "chordFollowSessions"
 
+        /** The collection under each tab with the moderators' answers about it, named by who they're to */
+        private const val RESPONSES = "responses"
+
         /** The `decision` of a tab or fix moderators approved */
         private const val DECISION_APPROVE = "approve"
-
-        /** The `decision` of one they declined */
-        private const val DECISION_REJECT = "reject"
 
         /** The `decision` of one that a person still has to decide about */
         private const val DECISION_ESCALATE = "escalate"
