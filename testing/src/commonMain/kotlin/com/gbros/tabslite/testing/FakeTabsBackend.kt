@@ -414,6 +414,10 @@ class FakeTabsBackend : TabsBackend {
         tabs[tabId]?.takeIf { signedInUid in admins && it.status in setOf(STATUS_TAKEDOWN, Tab.STATUS_PRIVATE) } ?: throw NotFoundException("Tab $tabId not found")
     }
 
+    override suspend fun fetchHiddenTabsBySongId(songId: String): List<Tab> = respond {
+        if (signedInUid !in admins) emptyList() else tabs.values.filter { it.songId == songId && it.status in setOf(STATUS_TAKEDOWN, Tab.STATUS_PRIVATE) }
+    }
+
     override suspend fun fetchTopTabs(): List<Tab> = respond {
         val ids = topTabIds ?: tabs.values.filter { !it.isPrivate }.sortedByDescending { it.votes }.distinctBy { it.songId }.map { it.tabId }
         // like the real server, Popular lists tabs without their content

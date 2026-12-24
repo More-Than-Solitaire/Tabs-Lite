@@ -121,6 +121,9 @@ class PlaylistRepository(
     /** Records how the device's connection changed; when it comes back, failed tab downloads are tried again */
     fun onNetworkStateChanged(state: NetworkState) = downloader.onNetworkStateChanged(state)
 
+    /** Returns once the app can use the network again after it couldn't; never on iOS, which doesn't report the connection */
+    suspend fun awaitReconnected() = downloader.awaitReconnected()
+
     /** Tries again to download the playlist tabs whose download failed */
     fun retryMissingTabDownloads() = downloader.retry()
 

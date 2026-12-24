@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Lock
@@ -38,24 +39,27 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.common.difficultyLabel
-import com.gbros.tabslite.ui.common.versionDetails
+import com.gbros.tabslite.ui.common.versionMenuDetails
 import com.gbros.tabslite.ui.common.versionTitle
 import com.gbros.tabslite.ui.theme.AppTheme
 import java.util.Locale
 
 /** The narrowest header that fits the tab's details and its controls on one row, before the user's font size */
 private val ONE_ROW_WIDTH = 600.dp
+/** Between the header's buttons */
+private val CONTROLS_SPACING = 4.dp
 /** The narrowest the version menu gets, so a version's details and rating fit beside each other */
 private val VERSION_MENU_MIN_WIDTH = 280.dp
 
 /**
- * The tab's details on one line ([tabDetails]), with the picker of the song's versions and the other [controls] below,
- * or beside it where it's wide. Whatever doesn't fit on a row goes on the next.
+ * The tab's details on one line ([tabDetails]), with the [controls] and, at the right edge, the picker of the song's versions
+ * below, or beside it where it's wide. Whatever doesn't fit on a row goes on the next.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -74,7 +78,7 @@ fun TabSummary(
     onNavigateToTabById: (String) -> Unit,
     /** Whether to show the version picker and [controls]; a TV has them in its settings panel instead */
     showVersions: Boolean = true,
-    /** Shown after the version picker (simplifying and transposing the chords) */
+    /** Shown before the version picker (transposing and simplifying the chords) */
     controls: @Composable () -> Unit = {},
 ) {
     val text = tabDetails(difficulty = difficulty, tuning = tuning, capo = capo, key = key)
@@ -85,25 +89,28 @@ fun TabSummary(
     }
     if (!showVersions) return details(Modifier)
 
-    val pickers = @Composable {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            VersionPicker(version = version, tabId = tabId, songVersions = songVersions, versionMarks = versionMarks, onNavigateToTabById = onNavigateToTabById)
-            controls()
-        }
+    val versions = @Composable {
+        VersionPicker(version = version, tabId = tabId, songVersions = songVersions, versionMarks = versionMarks, onNavigateToTabById = onNavigateToTabById)
     }
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         if (maxWidth >= ONE_ROW_WIDTH * LocalDensity.current.fontScale) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                details(Modifier.weight(1f, fill = false))
-                pickers()
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CONTROLS_SPACING)) {
+                Box(Modifier.weight(1f)) { details(Modifier) }
+                controls()
+                versions()
             }
         } else {
             Column {
                 details(Modifier)
-                pickers()
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(CONTROLS_SPACING),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    controls()
+                    // takes the rest of its row, so it's at the right edge on whichever row it lands
+                    Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.weight(1f)) { versions() }
+                }
             }
         }
     }
@@ -155,39 +162,44 @@ private fun VersionPicker(
 /** What the version menu says about [version], which a screen reader calls selected if it's the [current] one */
 @Composable
 private fun VersionOption(version: Tab, marks: VersionMarks?, current: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp).semantics { selected = current }) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics { selected = current }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                 Text(versionTitle(version), modifier = Modifier.weight(1f, fill = false))
                 VersionMarkIcons(marks)
+                VersionStatusIcon(version.status)
             }
-            val details = versionDetails(version)
-            if (details.isNotBlank()) {
-                Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (version.votes > 0) {
+                val stars = String.format(LocalConfiguration.current.locales[0], "%.1f", version.rating)
+                Text(stars, modifier = Modifier.padding(start = 12.dp, end = 4.dp))
+                ProportionallyFilledStar(fillPercentage = (version.rating / 5.0).toFloat().coerceIn(0f, 1f), modifier = Modifier.width(18.dp))
+                Text("(${roundToThousands(version.votes)})", modifier = Modifier.padding(start = 4.dp))
             }
         }
-        // versions only some people can see, or that aren't approved yet
-        val statusIcon = when (version.status) {
-            Tab.STATUS_PRIVATE -> Icons.Default.Lock to R.string.label_private_tab
-            Tab.STATUS_PENDING -> Icons.Default.HourglassTop to R.string.label_tab_under_review
-            Tab.STATUS_REJECTED -> Icons.Default.Info to R.string.label_tab_not_approved
-            else -> null
-        }
-        if (statusIcon != null) {
-            Icon(
-                imageVector = statusIcon.first,
-                contentDescription = stringResource(statusIcon.second),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 6.dp).size(18.dp),
-            )
-        }
-        if (version.votes > 0) {
-            val stars = String.format(LocalConfiguration.current.locales[0], "%.1f", version.rating)
-            Text(stars, modifier = Modifier.padding(start = 12.dp, end = 4.dp))
-            ProportionallyFilledStar(fillPercentage = (version.rating / 5.0).toFloat().coerceIn(0f, 1f), modifier = Modifier.width(18.dp))
-            Text("(${roundToThousands(version.votes)})", modifier = Modifier.padding(start = 4.dp))
+        val details = versionMenuDetails(version)
+        if (details.isNotBlank()) {
+            // one line under the rating too, so a song's menu usually fits below its button
+            Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+/** An icon for a version only some people can see or that isn't approved yet, from its [status]; nothing for others */
+@Composable
+private fun VersionStatusIcon(status: String) {
+    val (icon, label) = when (status) {
+        Tab.STATUS_PRIVATE -> Icons.Default.Lock to R.string.label_private_tab
+        Tab.STATUS_PENDING -> Icons.Default.HourglassTop to R.string.label_tab_under_review
+        Tab.STATUS_REJECTED -> Icons.Default.Info to R.string.label_tab_not_approved
+        Tab.STATUS_TAKEDOWN -> Icons.Default.Block to R.string.label_tab_taken_down
+        else -> return
+    }
+    Icon(
+        imageVector = icon,
+        contentDescription = stringResource(label),
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 6.dp).size(18.dp),
+    )
 }
 
 /** [number] in the locale's short form (like 12K), rounded down to whole thousands from 1000. */
@@ -214,8 +226,8 @@ private fun TabSummaryPreview() {
             versionMarks = mapOf("0" to VersionMarks(isFavorite = true, inPlaylist = true), "1" to VersionMarks(isOwn = true)),
             onNavigateToTabById = {},
         ) {
-            SimplifyChordsButton(state = SimplifyChordsUiState(), onClick = {})
             TabTransposeControls(currentTransposition = 0, {}, {}, {})
+            SimplifyChordsButton(state = SimplifyChordsUiState(), onClick = {})
         }
     }
 }

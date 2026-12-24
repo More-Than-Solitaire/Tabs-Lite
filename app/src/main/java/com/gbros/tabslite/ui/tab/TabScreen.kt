@@ -1148,13 +1148,13 @@ fun TabScreen(
                 showVersions = !isTv,
             ) {
                 if (hasChords) {
-                    SimplifyChordsButton(state = state.chords.simplify, onClick = { openSimplifySheet() })
                     TabTransposeControls(
                         currentTransposition = state.transpose,
                         onTransposeResetClick = onTransposeResetClick,
                         onTransposeUpClick = onTransposeUpClick,
                         onTransposeDownClick = onTransposeDownClick,
                     )
+                    SimplifyChordsButton(state = state.chords.simplify, onClick = { openSimplifySheet() })
                 }
             }
 

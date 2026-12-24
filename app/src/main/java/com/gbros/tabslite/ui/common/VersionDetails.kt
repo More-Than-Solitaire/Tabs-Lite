@@ -20,6 +20,13 @@ fun versionDetails(version: Tab): String = listOfNotNull(
     difficultyLabel(version.difficulty),
 ).joinToString(" · ")
 
+/** What a menu of versions says about this one: its difficulty and the first line of its description, whichever it has. Its capo and key are left out, since transposing changes them. */
+@Composable
+fun versionMenuDetails(version: Tab): String = listOfNotNull(
+    difficultyLabel(version.difficulty),
+    version.versionDescription.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() },
+).joinToString(" · ")
+
 /** A tab's stored difficulty in the user's language (as it's stored if it isn't one the app knows); null if it has none */
 @Composable
 fun difficultyLabel(difficulty: String): String? = when (difficulty.lowercase()) {

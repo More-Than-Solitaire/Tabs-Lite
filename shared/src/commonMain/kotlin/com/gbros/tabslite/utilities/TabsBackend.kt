@@ -64,6 +64,9 @@ interface TabsBackend {
     /** Anyone's private or taken-down tab, which only admins can read. Throws [NotFoundException] if it isn't one, or the user isn't an admin. */
     suspend fun fetchTabAsAdmin(tabId: String): Tab
 
+    /** Everyone's private and taken-down tabs of a song, which only admins can read; none if the user isn't an admin */
+    suspend fun fetchHiddenTabsBySongId(songId: String): List<Tab>
+
     /** The most voted version of each popular song, without content, most popular first */
     suspend fun fetchTopTabs(): List<Tab>
 

@@ -214,6 +214,9 @@ class TabRepository(
         dataAccess.upsertAll(backend.fetchTabsBySongId(songId))
     }
 
+    /** Everyone's private and taken-down versions of a song, for admins with admin mode on; never stored, so turning it off leaves none behind */
+    suspend fun hiddenVersions(songId: String): List<Tab> = if (isAdmin()) backend.fetchHiddenTabsBySongId(songId) else emptyList()
+
     /**
      * [Tab.versionsCount] can't tell whether some are missing: search sets it from one page of
      * results, and Firestore's copy is often stale.

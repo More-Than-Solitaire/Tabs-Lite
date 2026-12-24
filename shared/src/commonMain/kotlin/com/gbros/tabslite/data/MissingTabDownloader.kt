@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
@@ -64,6 +65,11 @@ internal class MissingTabDownloader(
     private val retries = MutableStateFlow(0)
     /** The device's connection, as last reported to [onNetworkStateChanged] */
     private val networkState = MutableStateFlow(NetworkState.Available)
+
+    /** Returns once the app can use the network again after it couldn't; if it can now, that's after the next time it's lost */
+    suspend fun awaitReconnected() {
+        networkState.dropWhile { it == NetworkState.Available }.first { it == NetworkState.Available }
+    }
     /** Whether [start] has been called */
     private val started = AtomicBoolean(false)
 

@@ -137,6 +137,42 @@ class NoteTest {
     }
 
     @Test
+    fun aNoteThatDidntLoadIsTriedAgainByItself() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        backend.saveNoteElsewhere("free-user", wonderwall.tabId, "Capo 2")
+        val tabScreen = newTabScreen(wonderwall.tabId)
+        tabScreen.state.shown()
+        backend.failure = FakeTabsBackend.Failure.Offline
+        accountServer.signInAs("free-user")
+
+        // the server is often only out of reach for a moment after the app opens, which isn't worth an error
+        settleFor(2_000)
+        assertEquals(NoteState.Loading, tabScreen.state.value.noteState)
+        settleFor(2_000)
+        assertEquals(NoteState.Failed, tabScreen.state.value.noteState)
+
+        backend.failure = null
+        val loaded = tabScreen.state.shown()
+        assertEquals(NoteState.Loaded, loaded.noteState)
+        assertEquals("Capo 2", loaded.myNote)
+    }
+
+    @Test
+    fun aNoteLoadsOnceTheConnectionIsBack() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        backend.saveNoteElsewhere("free-user", wonderwall.tabId, "Capo 2")
+        val tabScreen = newTabScreen(wonderwall.tabId)
+        tabScreen.state.shown()
+        disconnect()
+        signIn("free-user")
+        // every timed try has failed by now
+        assertEquals(NoteState.Failed, tabScreen.state.shown().noteState)
+
+        reconnect()
+        assertEquals("Capo 2", tabScreen.state.shown().myNote)
+    }
+
+    @Test
     fun aBlankNoteSavedWhileTheNoteLoadsDoesntHideIt() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         backend.saveNoteElsewhere("free-user", wonderwall.tabId, "Capo 2")

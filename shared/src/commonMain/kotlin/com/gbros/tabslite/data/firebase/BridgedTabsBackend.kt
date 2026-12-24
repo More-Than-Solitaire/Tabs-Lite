@@ -20,6 +20,7 @@ import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.utilities.AccessDeniedException
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ChordFetchReports
 import com.gbros.tabslite.utilities.ErrorReports
@@ -422,6 +423,26 @@ class BridgedTabsBackend internal constructor(
         }
         if (documents.isEmpty()) throw NotFoundException("Tab $tabId isn't a private or taken-down tab")
         return FetchedDocuments.tabs(documents, "from Firestore as an admin", TAG).first()
+    }
+
+    override suspend fun fetchHiddenTabsBySongId(songId: String): List<Tab> {
+        val query = FirestoreQuery(
+            TABS,
+            FirestoreFilter.And(
+                listOf(
+                    // must filter so the rules know the query is allowed
+                    FirestoreFilter.InArray("status", listOf(Tab.STATUS_PRIVATE, Tab.STATUS_TAKEDOWN)),
+                    FirestoreFilter.EqualTo("song_id", songId),
+                ),
+            ),
+            limit = HIDDEN_VERSIONS_LIMIT,
+        )
+        return try {
+            FetchedDocuments.tabs(firestoreCall { firestore.get(query, serverOnly = true) }.documents, "hidden ones for songId $songId", TAG)
+        } catch (ex: AccessDeniedException) {
+            AppLog.i(TAG, "The user isn't an admin any more, so song $songId's hidden versions aren't listed", ex)
+            emptyList()
+        }
     }
 
     override suspend fun fetchTabs(tabIds: List<String>): List<Tab> {
@@ -857,6 +878,9 @@ class BridgedTabsBackend internal constructor(
 
         /** Two disjunctions per tab (approved or pending) when nobody is signed in; Firestore allows 30 */
         const val SIGNED_OUT_TABS_PER_QUERY = 15
+
+        /** The most private and taken-down versions of a song listed for admins */
+        private const val HIDDEN_VERSIONS_LIMIT = 50
 
         /** The fields written for a new `songs` document */
         fun songFields(song: SongRequestType): Map<String, Any?> = with(song) {

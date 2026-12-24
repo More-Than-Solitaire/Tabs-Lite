@@ -73,7 +73,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.tab.Tab
-import com.gbros.tabslite.ui.common.versionDetails
+import com.gbros.tabslite.ui.common.versionMenuDetails
 import com.gbros.tabslite.ui.common.versionTitle
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.focusRing
@@ -383,8 +383,8 @@ private fun VersionItem(version: Tab, marks: VersionMarks?, onClick: () -> Unit)
                     Text(versionTitle(version))
                     VersionMarkIcons(marks)
                 }
-                val details = versionDetails(version)
-                if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall)
+                val details = versionMenuDetails(version)
+                if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },

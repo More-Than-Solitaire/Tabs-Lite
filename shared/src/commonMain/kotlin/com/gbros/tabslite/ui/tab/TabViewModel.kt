@@ -100,6 +100,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
@@ -116,6 +117,11 @@ import kotlin.time.TimeSource
 
 /** The autoscroll speed reloading a tab goes back to: the slider's position (0 to 1) before any speed is saved */
 private val DEFAULT_AUTOSCROLL_SLIDER_POSITION = Settings().autoscrollSpeed
+
+/** How long to wait before each new try to load the user's note or rating while the server can't be reached, about a minute in all */
+private val OWN_VALUE_RETRY_DELAYS_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 30_000L)
+/** How many of those tries are made before saying it couldn't be loaded, as it often loads a moment after the app opens */
+private const val QUIET_RETRIES = 2
 
 /** The smallest text size zooming allows, in sp */
 private const val MIN_FONT_SIZE_SP = 6f
@@ -968,10 +974,30 @@ class TabViewModel(
     /** What the version picker lists, with [TabUiState.versionMarks] */
     private data class Versions(val tabs: List<Tab> = emptyList(), val marks: Map<String, VersionMarks> = emptyMap())
 
+    /** Everyone's private and taken-down versions of the song while admin mode is on, so turning it on adds them to an open tab's picker */
+    private val hiddenVersions: Flow<List<Tab>> = combine(source.map { it?.tab?.songId }, account.isAdmin, ::Pair)
+        .distinctUntilChanged()
+        .flatMapLatest { (songId, isAdmin) ->
+            if (!isAdmin || songId.isNullOrBlank()) flowOf(emptyList()) else flow { emit(fetchHiddenVersions(songId)) }.onStart { emit(emptyList()) }
+        }
+        .flowOn(ioDispatcher)
+        // kept while the screen is hidden, since every fetch is billed reads
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    /** None if it failed: the version picker just lists fewer versions */
+    private suspend fun fetchHiddenVersions(songId: String): List<Tab> = try {
+        tabs.hiddenVersions(songId)
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: Exception) {
+        AppLog.w(TAG, "Couldn't fetch the private and taken-down versions of song $songId", ex)
+        emptyList()
+    }
+
     /**
      * The song's versions of the same type, so a chords tab's version picker doesn't list bass or drum tabs, and
-     * only the pending, private and taken-down tabs that are this one, the user's own or saved in a playlist; most
-     * voted first
+     * only the pending, private and taken-down tabs that are this one, the user's own, saved in a playlist or
+     * [hiddenVersions]; most voted first
      */
     private val songVersions: Flow<Versions> = combine(
         source.map { it?.tab?.let { tab -> VersionsKey(tab.songId, tab.kindKey, tab.tabId) } }.distinctUntilChanged(),
@@ -983,6 +1009,7 @@ class TabViewModel(
             } else {
                 tabs.observeVersions(key.songId, includeTabId = key.tabId, viewerUid = uid)
                     .combine(playlists.observeSavedTabsOfSong(key.songId), ::Pair)
+                    .combine(hiddenVersions) { (versions, saved), hidden -> (versions + hidden).distinctBy { it.tabId } to saved }
                     .combine(reviews.unreadTabIds) { (versions, saved), unread ->
                         val shown = versions.filter { it.kindKey == key.kind }.sortedByDescending { it.votes }
                         Versions(shown, versionMarks(shown, saved, uid, unread))
@@ -2149,16 +2176,33 @@ class TabViewModel(
             load = viewModelScope.launch(ioDispatcher) { fetchAndShow(id) }
         }
 
-        /** Loads it for [tabId] and shows it, or shows that loading failed */
+        /** Loads it for [tabId] and shows it, or shows that loading failed; while the server can't be reached, tries again by itself */
         private suspend fun fetchAndShow(tabId: String) {
-            try {
-                show(fetch(tabId), NoteState.Loaded)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                AppLog.w(this@TabViewModel.TAG, "Couldn't load the user's $name for tab $tabId", ex)
-                show(null, NoteState.Failed)
+            var attempt = 0
+            while (true) {
+                try {
+                    return show(fetch(tabId), NoteState.Loaded)
+                } catch (ex: CancellationException) {
+                    throw ex
+                } catch (ex: Exception) {
+                    if (attempt == 0) AppLog.w(this@TabViewModel.TAG, "Couldn't load the user's $name for tab $tabId", ex)
+                    val retries = ErrorReports.isExpected(ex)
+                    if (!retries || attempt >= QUIET_RETRIES) show(null, NoteState.Failed)
+                    if (!retries) return
+                }
+                attempt = if (awaitRetry(attempt)) 0 else attempt + 1
             }
+        }
+
+        /**
+         * Waits until it's worth trying again after failed try number [attempt] (from 0), and returns whether that's because the
+         * connection came back. Firestore fails at once for a while after the app or connection wakes up, so time alone can be enough.
+         */
+        private suspend fun awaitRetry(attempt: Int): Boolean {
+            val delayMs = OWN_VALUE_RETRY_DELAYS_MS.getOrNull(attempt)
+            if (delayMs != null) return withTimeoutOrNull(delayMs) { playlists.awaitReconnected() } != null
+            playlists.awaitReconnected()
+            return true
         }
     }
 
