@@ -209,7 +209,7 @@ with `-tab`/`-route tabslite://...` launch arguments and saves light and dark sc
 artifact: a few on the iPad, then on the iPhone the screens that load data on the real backends, every screen on the
 fakes, and the free app's (`screenshots.sh ... free`) in `free/`. On `master`, a second job compiles the Kotlin and
 saves the Gradle cache PRs restore. Both app targets build the `Shared` framework themselves in a pre-build script
-(`ios/scripts/build-shared-framework.sh`), so a Mac needs JDK 21 and the job sets one up. The
+(`ios/scripts/build-shared-framework.sh`), so a Mac needs JDK 25 and the job sets one up. The
 screenshots are only taken when `ios/` or `shared/` changed, or when the workflow is run by hand.
 
 On a Mac, with Xcode 26: `brew install xcodegen`, `cd ios && xcodegen generate && open TabsLite.xcodeproj`. Simulator builds
