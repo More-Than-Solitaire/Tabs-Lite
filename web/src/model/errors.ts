@@ -40,6 +40,8 @@ const NETWORK_MESSAGES = [
   'networkerror when attempting to fetch resource',
   'load failed',
   'network request failed',
+  // Chrome's, for an answer that was cut off
+  'network error',
   'importing a module script failed',
   'error loading dynamically imported module',
 ];

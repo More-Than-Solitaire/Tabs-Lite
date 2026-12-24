@@ -145,6 +145,87 @@ describe('PitchTracker', () => {
     }
   });
 
+  const twelveString = presetById('guitar12_standard')!.strings;
+  /** Plays `midi`, `off` cents from it, for `durationMs` from `startMs`, one frame every 40 ms, returning the readings in order */
+  const play = (t: PitchTracker, midi: number, startMs: number, durationMs = 1000, off = 0): TunerReading[] => {
+    const readings: TunerReading[] = [];
+    for (let time = startMs; time < startMs + durationMs; time += 40) readings.push(t.process(result(hzAt(midi, off)), time)!);
+    return readings;
+  };
+  const tunedIn = (t: PitchTracker) => [...t.tunedStrings].sort((a, b) => a - b);
+
+  it('tunes every string in auto mode when several have the same note', () => {
+    const custom = [50, 57, 50, 57, 62, 62];
+    for (const strings of [twelveString, presetById('guitar12_drop_d')!.strings, custom]) {
+      const t = tracker({ strings, mode: 'Auto' });
+      const shown = new Set<number>();
+      strings.forEach((midi, i) => {
+        // plucked, then silent for long enough to let go of the note
+        for (const reading of play(t, midi, i * 2000)) if (reading.inTune) shown.add(reading.stringIndex!);
+        expect(t.process(null, i * 2000 + 1500)).toBeNull();
+      });
+      expect(tunedIn(t)).toEqual(strings.map((_, i) => i));
+      expect(shown.size).toBe(strings.length);
+    }
+  });
+
+  it('picks up the second string of a pair once the first is tuned', () => {
+    const t = tracker({ strings: twelveString, mode: 'Auto' });
+    const first = play(t, 59, 0);
+    expect(first.every((r) => r.stringIndex === 8)).toBe(true);
+    expect(first.at(-1)!.inTune).toBe(true);
+    // the other B, 30 cents flat, plucked while the first still rings
+    const second = play(t, 59, 1000, 1000, -30);
+    expect(second.at(-1)!.stringIndex).toBe(9);
+    expect(tunedIn(t)).toEqual([8]);
+    expect(play(t, 59, 2000, 1500).at(-1)).toMatchObject({ inTune: true, stringIndex: 9 });
+    expect(tunedIn(t)).toEqual([8, 9]);
+  });
+
+  it('never tunes the other string of a pair with one that rings on', () => {
+    const auto = tracker({ strings: twelveString, mode: 'Auto' });
+    expect(play(auto, 64, 0, 2000).every((r) => r.stringIndex === 10)).toBe(true);
+    expect(tunedIn(auto)).toEqual([10]);
+
+    const manual = tracker({ strings: twelveString, mode: 'Manual', selectedString: 8 });
+    play(manual, 59, 0);
+    // the tuner moves on to the other B while the first rings
+    manual.selectedString = 9;
+    expect(play(manual, 59, 1000, 2000).some((r) => r.inTune)).toBe(false);
+    expect(tunedIn(manual)).toEqual([8]);
+    // plucked once the first has stopped
+    expect(manual.process(null, 3500)).toBeNull();
+    expect(play(manual, 59, 4000).at(-1)!.inTune).toBe(true);
+    expect(tunedIn(manual)).toEqual([8, 9]);
+  });
+
+  it('tunes an out of tune second string in manual mode without waiting', () => {
+    const t = tracker({ strings: twelveString, mode: 'Manual', selectedString: 8 });
+    play(t, 59, 0);
+    t.selectedString = 9;
+    play(t, 59, 1000, 1000, -20);
+    expect(play(t, 59, 2000, 1500).at(-1)!.inTune).toBe(true);
+  });
+
+  it('stays on one string once both of a pair are tuned', () => {
+    const t = tracker({ strings: twelveString, mode: 'Auto' });
+    for (const start of [0, 2000]) {
+      play(t, 64, start);
+      t.process(null, start + 1500);
+    }
+    expect(tunedIn(t)).toEqual([10, 11]);
+    expect(new Set(play(t, 64, 4000).map((r) => r.stringIndex)).size).toBe(1);
+  });
+
+  it('forgets which strings are tuned when the tuning changes', () => {
+    const t = tracker({ strings: guitar, mode: 'Auto' });
+    play(t, 40, 0);
+    t.mode = 'Manual';
+    expect(tunedIn(t)).toEqual([0]);
+    t.strings = presetById('guitar_drop_d')!.strings;
+    expect(tunedIn(t)).toEqual([]);
+  });
+
   it('uses the selected string in manual mode', () => {
     const reading = tracker({ strings: guitar, mode: 'Manual', selectedString: 0 }).process(result(frequency(45)), 0)!;
     expect(reading.targetMidi).toBe(40);

@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { useAccount } from '../../account/account';
+import { useAccount, whenPlusKnown } from '../../account/account';
 import {
   invitePlaylist,
   playlistAccessList,
@@ -53,9 +53,11 @@ export function ShareButton({
     }
   };
 
-  const onClick = () => {
+  const onClick = async () => {
     setError(null);
-    if (!account.user || !account.isPlus) return navigate('/account');
+    // a press while the account loads waits for it, rather than offering Pro to someone who has it
+    const { user, isPlus } = await whenPlusKnown();
+    if (!user || !isPlus) return navigate('/account');
     setOpen(true);
   };
 

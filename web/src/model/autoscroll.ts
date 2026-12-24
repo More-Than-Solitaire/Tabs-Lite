@@ -1,3 +1,6 @@
+/** The longest pause between frames autoscroll makes up for, in ms: after a longer one (another browser tab) it carries on from where it was */
+export const MAX_FRAME_MS = 100;
+
 /** One frame of autoscroll */
 export interface AutoscrollStep {
   /** Whole CSS px to scroll the page by */

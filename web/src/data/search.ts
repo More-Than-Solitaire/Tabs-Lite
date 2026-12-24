@@ -12,10 +12,12 @@ import {
   viewsRequestBody,
   ViewQueue,
   API_BASE,
+  SEARCH_KINDS,
   type SearchKind,
   type SearchPage,
   type SearchSong,
 } from '../model/songSearch';
+import type { Pages } from './browse';
 import { rememberTabNames } from './tabs';
 
 /** A request the API answered with an error status. */
@@ -34,9 +36,12 @@ export class ApiError extends Error {
 async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
   if (!navigator.onLine) throw new OfflineError();
   const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
-  const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw new ApiError(response.status, apiErrorMessage(body) ?? `${url} returned ${response.status}`);
-  return body;
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    throw new ApiError(response.status, apiErrorMessage(body) ?? `${url} returned ${response.status}`);
+  }
+  // an answer that was cut off, or a Wi-Fi sign-in page in its place, is a failure rather than no results
+  return response.json();
 }
 
 /** Page `page` (1-based, 20 songs each) of the songs matching `query` that have versions of `kinds`. */
@@ -49,6 +54,30 @@ export async function fetchSearchPage(
   const result = parseSearchPage(await getJson(searchRequestUrl(query, page, kinds, options.artistId), options.signal));
   rememberNames(result.songs);
   return result;
+}
+
+/** The last page of results the API serves */
+const MAX_SEARCH_PAGE = 50;
+
+/** An artist's songs that have versions, most voted first. */
+export function artistSongsPages(artistId: string): Pages<SearchSong> {
+  let page = 0;
+  let done = false;
+  const listed = new Set<string>();
+  return {
+    get done() {
+      return done;
+    },
+    async next() {
+      const { songs, hasMore } = await fetchSearchPage('', page + 1, SEARCH_KINDS, { artistId });
+      page++;
+      done = !hasMore || page === MAX_SEARCH_PAGE;
+      // votes that change between two pages can move a song onto both
+      const added = songs.filter((song) => !listed.has(song.id));
+      added.forEach((song) => listed.add(song.id));
+      return added;
+    },
+  };
 }
 
 /** Suggestions for what's been typed, kept per query so typing back over a word doesn't ask again */

@@ -31,6 +31,9 @@ const fetchedVersions = new Map<string, Tab[]>();
 /** What `fetchSongVersions` last returned for a song on this page, or null if it hasn't. */
 export const knownSongVersions = (songId: string): Tab[] | null => fetchedVersions.get(songId) ?? null;
 
+/** The most versions of a song that are read, as in the app. */
+const MAX_VERSIONS = 150;
+
 /**
  * A song's approved versions, best first. Includes content, which the version list doesn't show.
  * Pending tabs open from their link but aren't listed until they're approved.
@@ -38,7 +41,7 @@ export const knownSongVersions = (songId: string): Tab[] | null => fetchedVersio
 export async function fetchSongVersions(songId: string): Promise<Tab[]> {
   // `status ==` plus `song_id ==` works without a composite index; ordering by rating
   // would need one, so sort here.
-  const q = query(collection(db, 'tabs'), where('status', '==', APPROVED), where('song_id', '==', songId), limit(100));
+  const q = query(collection(db, 'tabs'), where('status', '==', APPROVED), where('song_id', '==', songId), limit(MAX_VERSIONS));
   const snapshot = await getDocs(q);
   const versions = snapshot.docs.map((d) => toTab(d.data(), d.id)).sort(byRatingThenVotes);
   for (const tab of versions) rememberTabNames([tab.id], tab);
@@ -56,18 +59,6 @@ const PRIOR_VOTES = 25;
 
 export function weightedRating(tab: Pick<Tab, 'rating' | 'votes'>): number {
   return (tab.rating * tab.votes + PRIOR_RATING * PRIOR_VOTES) / (tab.votes + PRIOR_VOTES);
-}
-
-/** An artist's songs, most voted first, and the artist's name. */
-export async function fetchArtistSongs(artistId: string): Promise<{ artistName: string; songs: Song[] }> {
-  // equality on one field needs no composite index; sort here
-  const [found, artist] = await Promise.all([
-    run(query(songs(), where('artist_id', '==', artistId), limit(300))),
-    getDoc(doc(db, 'artists', artistId)).catch(() => null),
-  ]);
-  found.sort((a, b) => b.votes - a.votes || a.songName.localeCompare(b.songName));
-  const stored = artist?.exists() ? artist.data().artist_name : undefined;
-  return { artistName: typeof stored === 'string' && stored ? stored : (found[0]?.artistName ?? ''), songs: found };
 }
 
 /** Where an artist's name links to: their song list, or a search if the ID is unknown. */

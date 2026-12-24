@@ -3,6 +3,7 @@ import {
   appendPage,
   apiErrorMessage,
   kindsParam,
+  MAX_QUERY_LENGTH,
   MAX_VIEW_BATCH,
   parseKinds,
   parseSearchPage,
@@ -156,6 +157,13 @@ describe('request URLs', () => {
   it('builds a search request', () => {
     expect(searchRequestUrl('  wonder  wall ', 2, ['Chords'])).toBe('/api/v1/search?q=wonder+wall&page=2');
     expect(searchRequestUrl('oasis', 0, ['Tabs', 'Chords'], '7567-6')).toBe('/api/v1/search?q=oasis&page=1&kinds=Chords%2CTabs&artist=7567-6');
+  });
+
+  it('sends as much of a long search as the API takes', () => {
+    const verse = 'today is gonna be the day '.repeat(20);
+    const sent = (url: string) => new URLSearchParams(url.split('?')[1]).get('q')!;
+    expect(sent(searchRequestUrl(verse, 1, ['Chords']))).toBe(verse.slice(0, MAX_QUERY_LENGTH));
+    expect(sent(suggestRequestUrl(verse))).toHaveLength(MAX_QUERY_LENGTH);
   });
 
   it('builds suggest and top requests', () => {
