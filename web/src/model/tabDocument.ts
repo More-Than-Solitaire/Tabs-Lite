@@ -172,14 +172,26 @@ export function editLineText(document: TabDocument, address: LineAddress, newTex
   );
 }
 
-export function shiftChords(oldText: string, newText: string, chords: PlacedChord[]): PlacedChord[] {
-  if (oldText === newText) return chords;
+/**
+ * The lengths of the start and (not overlapping it) end two strings have in common, the longest start first.
+ * Which of several equal characters (spaces, line breaks) was typed or deleted only shows from `cursor`, where it
+ * is in `newText`.
+ */
+export function commonAffix(oldText: string, newText: string, cursor?: number): [number, number] {
   const maxCommon = Math.min(oldText.length, newText.length);
+  const after = cursor === undefined ? 0 : newText.length - cursor;
+  const afterCursor = after >= 0 && after <= maxCommon && oldText.endsWith(newText.substring(newText.length - after)) ? after : 0;
   let prefix = 0;
-  while (prefix < maxCommon && oldText[prefix] === newText[prefix]) prefix++;
-  let suffix = 0;
+  while (prefix < maxCommon - afterCursor && oldText[prefix] === newText[prefix]) prefix++;
+  let suffix = afterCursor;
   while (suffix < maxCommon - prefix && oldText[oldText.length - 1 - suffix] === newText[newText.length - 1 - suffix]) suffix++;
+  return [prefix, suffix];
+}
 
+/** The chords of a line whose text changed; the edit kept its first and last characters, as many as `affix` says */
+export function shiftChords(oldText: string, newText: string, chords: PlacedChord[], affix = commonAffix(oldText, newText)): PlacedChord[] {
+  if (oldText === newText) return chords;
+  const [prefix, suffix] = affix;
   const oldRegionEnd = oldText.length - suffix;
   const delta = newText.length - oldText.length;
   return chords.map((chord) => {

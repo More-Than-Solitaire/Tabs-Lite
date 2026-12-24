@@ -6,7 +6,7 @@
  * above the character they were placed on. Convert from and to markup with `contentFromMarkup` and
  * `contentToMarkup`. Every operation returns new content; one that can't apply returns it unchanged.
  */
-import { chordLine, emptyDocument, isBlankLine, rawLine, sanitizeChordName, shiftChords, type EditorBlock, type EditorLine, type PlacedChord, type TabDocument } from './tabDocument';
+import { chordLine, commonAffix, emptyDocument, isBlankLine, rawLine, sanitizeChordName, shiftChords, type EditorBlock, type EditorLine, type PlacedChord, type TabDocument } from './tabDocument';
 import { isTablatureLine, parseLine, parseMarkup, serializeLine, serializeMarkup } from './tabMarkup';
 
 /**
@@ -127,9 +127,10 @@ export function positionIn(text: string, firstLine: number, offset: number): Doc
 /**
  * Replace the text of the section at `sectionIndex` with `newText`, keeping each chord above the
  * character it was placed on. Lines that turn into tablature (or stop being tablature) move to the
- * matching kind of section. With `clip`, text that was cut and pasted takes its chords along.
+ * matching kind of section. With `clip`, text that was cut and pasted takes its chords along. `cursor` is
+ * where the cursor is after the edit, as an offset in `newText`, if that's known.
  */
-export function editSection(content: EditorContent, sectionIndex: number, newText: string, clip?: ClipState): EditorContent {
+export function editSection(content: EditorContent, sectionIndex: number, newText: string, clip?: ClipState, cursor?: number): EditorContent {
   const section = content.sections[sectionIndex];
   if (!section) return content;
   const known = clip ? clipEdit(content, section, newText, clip) : null;
@@ -138,7 +139,7 @@ export function editSection(content: EditorContent, sectionIndex: number, newTex
   const source = known && known.start < known.end ? withoutChords(content, positionOf(known.start), positionOf(known.end)) : content;
   const old = source.lines.slice(section.start, section.end);
   const newOrigin = old.length > 0 ? newTabBlock(content) : neighbourOrigin(content, section.start);
-  const edited = editLines(old, newText, newOrigin, known ?? undefined).map((line) => reclassify(content, line));
+  const edited = editLines(old, newText, newOrigin, known ?? undefined, cursor).map((line) => reclassify(content, line));
   return editorContent([...content.lines.slice(0, section.start), ...edited, ...content.lines.slice(section.end)]);
 }
 
@@ -257,6 +258,112 @@ export function addChordAt(content: EditorContent, line: number, column: number,
   const cleanName = sanitizeChordName(name);
   if (!cleanName) return content;
   return updateChordLine(chordsAbove(content, line), line, (l) => ({ ...l, chords: [...l.chords, { offset: Math.max(0, column), name: cleanName }].sort(byOffset) }));
+}
+
+/** Empty columns after each chord in a row, enough that none is drawn wider than its room */
+const ROW_GAP = 2;
+
+/** The chords of a line with no words under or after them, in order */
+function chordRow(line: ChordLine): PlacedChord[] {
+  const wordsEnd = line.text.trimEnd().length;
+  return line.chords.filter((c) => c.offset >= wordsEnd);
+}
+
+/** The first column after a chord's room in a row */
+const endOf = (chord: PlacedChord) => chord.offset + chord.name.length + ROW_GAP;
+
+/** `row` with each chord moved right as far as the one before needs */
+function spread(row: PlacedChord[]): PlacedChord[] {
+  let free = 0;
+  return row.map((chord) => {
+    const moved = { ...chord, offset: Math.max(chord.offset, free) };
+    free = endOf(moved);
+    return moved;
+  });
+}
+
+/** `line` with its row of chords replaced by `row`, and spaces to the end of it */
+function withRow(line: ChordLine, row: PlacedChord[]): ChordLine {
+  const others = line.chords.slice(0, line.chords.length - chordRow(line).length);
+  return { ...line, text: line.text.padEnd(endOf(row[row.length - 1])), chords: [...others, ...row] };
+}
+
+/**
+ * Add a chord at the cursor, returning where the cursor goes. Lyrics can be typed under a chord, so the cursor
+ * stays, but after another chord with no words between them it's a row of chords: the cursor goes past each one.
+ */
+export function addChordAtCursorOf(content: EditorContent, cursor: DocPosition, name: string): [EditorContent, DocPosition] {
+  const cleanName = sanitizeChordName(name);
+  const line = content.lines[cursor.line]?.line;
+  const row = line?.kind === 'chord' ? chordRow(line) : [];
+  const before = row.filter((c) => c.offset <= cursor.column).length;
+  if (!cleanName || before === 0) return [addChordAt(content, cursor.line, cursor.column, name), cursor];
+  const spaced = spread([...row.slice(0, before), { offset: cursor.column, name: cleanName }, ...row.slice(before)]);
+  return [updateChordLine(content, cursor.line, (l) => withRow(l, spaced)), { ...cursor, column: endOf(spaced[before]) }];
+}
+
+/**
+ * Make room under each chord of the row the cursor is in, so the cursor can get to where the chords are drawn: a
+ * crowded row is drawn wider than its text. Returns where the cursor goes; past the row if it was at the line's end.
+ */
+export function spreadChordRow(content: EditorContent, cursor: DocPosition): [EditorContent, DocPosition] {
+  const line = content.lines[cursor.line]?.line;
+  if (line?.kind !== 'chord') return [content, cursor];
+  const row = chordRow(line);
+  if (row.length < 2 || cursor.column < row[0].offset) return [content, cursor];
+  const spaced = withRow(line, spread(row));
+  if (spaced.text === line.text && spaced.chords.every((c, i) => c.offset === line.chords[i].offset)) return [content, cursor];
+  const atCursor = row.findIndex((c) => c.offset === cursor.column);
+  let { column } = cursor;
+  if (column >= line.text.length) column = spaced.text.length;
+  else if (atCursor !== -1) column = chordRow(spaced)[atCursor].offset;
+  return [updateChordLine(content, cursor.line, () => spaced), { ...cursor, column }];
+}
+
+/**
+ * What Backspace does just after a chord in a row, which the text field reports as `newText` with the cursor at
+ * `newCursor`: delete the chord and its space, rather than one of the spaces or the line break. Returns where the
+ * cursor goes too, or null if this edit isn't that.
+ */
+export function backspaceChord(
+  content: EditorContent,
+  sectionIndex: number,
+  newText: string,
+  selection: { start: DocPosition; end: DocPosition } | null,
+  newCursor: number,
+): [EditorContent, DocPosition] | null {
+  const section = content.sections[sectionIndex];
+  const cursor = selection?.start;
+  if (!section || !cursor || cursor.line < section.start || cursor.line >= section.end) return null;
+  if (selection.end.line !== cursor.line || selection.end.column !== cursor.column) return null;
+  const offset = offsetIn(content, section, cursor);
+  const text = textOf(content, section);
+  if (offset === 0 || newCursor !== offset - 1 || newText !== text.substring(0, offset - 1) + text.substring(offset)) return null;
+
+  const { line } = content.lines[cursor.line];
+  if (line.kind !== 'chord') return null;
+  const row = chordRow(line);
+  const wordless = !/\S/.test(line.text);
+  // after words, a single chord is above where the next word goes, so its spaces are deleted like any others
+  if (row.length < 2 && !wordless) return null;
+  const last = row.filter((c) => c.offset < cursor.column).pop();
+  const chord =
+    last && cursor.column <= endOf(last) ? last : wordless && row[0]?.offset === cursor.column ? row.filter((c) => c.offset === cursor.column).pop() : undefined;
+  if (!chord) return null;
+  const removed = cursor.column - chord.offset;
+  const edited: ChordLine = {
+    ...line,
+    text: line.text.substring(0, chord.offset) + line.text.substring(cursor.column),
+    chords: line.chords.filter((c) => c !== chord).map((c) => (c.offset >= cursor.column ? { ...c, offset: c.offset - removed } : c)),
+  };
+  return [updateChordLine(content, cursor.line, () => edited), { ...cursor, column: chord.offset }];
+}
+
+/** The end of the content, always in a text section */
+export function endOfContent(content: EditorContent): DocPosition {
+  const section = content.sections[content.sections.length - 1];
+  const text = textOf(content, section);
+  return positionIn(text, section.start, text.length);
 }
 
 export function renameChordAt(content: EditorContent, line: number, chordIndex: number, name: string): EditorContent {
@@ -425,9 +532,10 @@ function buildSections(lines: DocLine[]): EditorSection[] {
  *
  * A line stays in the block of the text it keeps: a `[tab]` block if it joins lines of both kinds, as
  * outside one the tab view would put its chords between the words. New text goes in the `[tab]` block it's
- * next to, or else in `newOrigin`. `known` says where the edit is, if that needn't be worked out.
+ * next to, or else in `newOrigin`. `known` says where the edit is, if that needn't be worked out from the text
+ * and `cursor`.
  */
-export function editLines(old: DocLine[], newText: string, newOrigin: LineOrigin, known?: KnownEdit): DocLine[] {
+export function editLines(old: DocLine[], newText: string, newOrigin: LineOrigin, known?: KnownEdit, cursor?: number): DocLine[] {
   const oldText = old.map(({ line }) => line.text).join('\n');
   if (oldText === newText && old.length > 0) return old;
   const newTexts = newText.split('\n');
@@ -435,7 +543,7 @@ export function editLines(old: DocLine[], newText: string, newOrigin: LineOrigin
     return newTexts.map((text, i) => ({ line: chordLine(text, chordsIn(known?.pasted[i])), origin: newOrigin }));
   }
 
-  const [prefix, suffix] = known ? [known.start, oldText.length - known.end] : commonAffix(oldText, newText);
+  const [prefix, suffix] = known ? [known.start, oldText.length - known.end] : commonAffix(oldText, newText, cursor);
   const oldEnd = oldText.length - suffix;
   const newEnd = newText.length - suffix;
 
@@ -459,7 +567,7 @@ export function editLines(old: DocLine[], newText: string, newOrigin: LineOrigin
     known.pasted.forEach((line, i) => chordsByLine[i].push(...chordsIn(line).map((c) => ({ ...c, offset: c.offset + (i === 0 ? start.column : 0) }))));
   } else if (first === oldStop.line && first === newStop.line) {
     // the edit is within one line
-    chordsByLine[0].push(...shiftChords(old[first].line.text, newTexts[first], chordsOf(first)));
+    chordsByLine[0].push(...shiftChords(old[first].line.text, newTexts[first], chordsOf(first), [start.column, old[first].line.text.length - oldStop.column]));
   } else {
     const last = chordsByLine[chordsByLine.length - 1];
     for (let i = first; i <= oldStop.line; i++) {
@@ -552,16 +660,6 @@ function updateChordLine(content: EditorContent, line: number, transform: (line:
   const lines = [...content.lines];
   lines[line] = { ...docLine, line: transform(docLine.line) };
   return editorContent(lines);
-}
-
-/** The lengths of the longest common prefix and (not overlapping it) suffix of two strings */
-function commonAffix(a: string, b: string): [number, number] {
-  const max = Math.min(a.length, b.length);
-  let prefix = 0;
-  while (prefix < max && a[prefix] === b[prefix]) prefix++;
-  let suffix = 0;
-  while (suffix < max - prefix && a[a.length - 1 - suffix] === b[b.length - 1 - suffix]) suffix++;
-  return [prefix, suffix];
 }
 
 const sameOrigin = (a: LineOrigin, b: LineOrigin) => a.block === b.block && a.inTab === b.inTab;
