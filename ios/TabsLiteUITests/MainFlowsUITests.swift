@@ -161,6 +161,19 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(app.sliders.firstMatch.waitForExistence(timeout: Self.wait), "the simplify sheet didn't open")
     }
 
+    /// Text that wraps draws the dots under its simplified chords itself, which mustn't keep them from being tapped
+    func testASimplifiedChordInPlainTextOpensItsSheet() throws {
+        try XCTSkipIf(isPad)
+        launch("-simplifyLevel", "0", "-route", "tabslite://tab/sample-scarborough")
+        XCTAssertTrue(text(containing: "arpeggios").waitForExistence(timeout: Self.wait))
+        keepScreenshot("simplified-chord-in-text")
+        // "Fingerpick the A arpeggios" comes after every line of lyrics
+        let chords = app.links.matching(NSPredicate(format: "label == 'A'"))
+        XCTAssertGreaterThan(chords.count, 0, "no links for the simplified chords")
+        chords.element(boundBy: chords.count - 1).tap()
+        XCTAssertTrue(app.buttons["Am · In the tab"].waitForExistence(timeout: Self.wait), "the chord sheet didn't open")
+    }
+
     /// Screenshots CI uploads with the others (`ios.yml`), for what `screenshots.sh` can't do, like turning the phone
     private func keepScreenshot(_ name: String) {
         // the screen's, since the app's is cut off when the phone is turned

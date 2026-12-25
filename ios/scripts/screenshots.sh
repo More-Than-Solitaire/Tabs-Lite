@@ -109,7 +109,10 @@ shoot 16-visual-editor -fakes -route tabslite://create/song-amazing-grace/sample
 shoot 17-fret-pad -fakes -route tabslite://create/song-greensleeves/sample-greensleeves -fretPad
 shoot 18-simplify -fakes -route tabslite://tab/sample-amazing-grace -openSheet simplify
 shoot 18g-simplified-tab -fakes -route tabslite://tab/sample-amazing-grace -simplifyLevel 0
-shoot 18h-simplified-chord -fakes -route tabslite://tab/sample-amazing-grace -simplifyLevel 0 -openChord G -openChordOriginal G7
+# lyrics and a chord in plain text, which draw the dots under simplified chords their own ways
+shoot 18i-simplified-lyrics -fakes -route tabslite://tab/sample-scarborough -simplifyLevel 0
+# opens later than the others
+WAIT=7 shoot 18h-simplified-chord -fakes -route tabslite://tab/sample-amazing-grace -simplifyLevel 0 -openChord G -openChordOriginal G7
 # a longer title than the others', which has to fit beside the toolbar's buttons
 shoot 18b-cast-remote -fakes -pro -casting -route tabslite://tab/sample-home-range -openSheet remote
 shoot 18e-cast-remote-bar -fakes -pro -casting -route tabslite://tab/sample-home-range
