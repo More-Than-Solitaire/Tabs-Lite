@@ -336,16 +336,16 @@ function Root() {
 }
 
 initSentry();
+// errors and logs name the account by its ID, and everything says whether someone is signed in and has Pro
+subscribeAccount((account) => {
+  setReportAccount(account.user?.uid ?? null);
+  setReportTags({ signed_in: String(account.user != null), pro: String(account.isPlus) });
+});
 if (TV_CAST_PATH.test(location.pathname)) {
   // a TV's browser receiving a cast: none of the site's account, sync or Cast work, and the page in a chunk of its own
   initAccount();
   void import('./views/TvCastPage').then(({ renderTvCastPage }) => renderTvCastPage(document.getElementById('root')!));
 } else {
-  // whether someone is signed in and has Pro, never who they are
-  subscribeAccount((account) => {
-    setReportAccount(account.user?.uid ?? null);
-    setReportTags({ signed_in: String(account.user != null), pro: String(account.isPlus) });
-  });
   // casting is Pro, so only Pro accounts load Google's Cast SDK
   subscribeAccount((account) => account.isPlus && startCast());
   let casting = false;

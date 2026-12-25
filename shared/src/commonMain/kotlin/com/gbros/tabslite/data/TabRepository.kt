@@ -491,7 +491,7 @@ class TabRepository(
         val reported = reportedChords.fetchAndUpdate { it + (name to tuning) }
         if ((name to tuning) in reported) return
         AppLog.w(TAG, "No chord shapes for $name on ${tuning.instrument} in ${tuning.notes} (tab $tabId)")
-        ChordFetchReports.notFound(name, tuning, tabId)
+        if (!ChordLookup.isNoChord(name)) ChordFetchReports.notFound(name, tuning, tabId)
     }
 
     /** Creates a song on the server, or finds the one with the same name, artist and genre, and returns its ID */

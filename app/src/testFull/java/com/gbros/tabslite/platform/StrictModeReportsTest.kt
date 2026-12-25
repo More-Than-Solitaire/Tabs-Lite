@@ -76,6 +76,7 @@ class StrictModeReportsTest {
 
         assertFalse(reports.onViolation(StrictModeReports.THREAD, DiskReadViolation().at("com.google.android.gms.common.internal.LibraryVersion.getVersion", "com.gbros.tabslite.Foo.start")))
         assertFalse(reports.onViolation(StrictModeReports.THREAD, DiskReadViolation().at("com.samsung.android.rune.InputRune.<clinit>")))
+        assertFalse(reports.onViolation(StrictModeReports.THREAD, DiskReadViolation().at("io.sentry.android.core.Installation.id", "com.gbros.tabslite.platform.SentryErrorReporter.captureWarning")))
         assertFalse(reports.onViolation(StrictModeReports.THREAD, DiskReadViolation().at("android.app.ActivityThread.main")))
 
         assertEquals(emptyList<Pair<String, String>>(), reported)
@@ -89,6 +90,11 @@ class StrictModeReportsTest {
             "com.mediatek.boostfwk.utils.Util.isGameApp",
             "miui.util.font.FontSettings.checkUsingThemeFont",
             "com.vivo.services.freezer.FreezeRecord.checkUidForPid",
+            "vivo.content.res.VivoThemeZipFile.isFileExist",
+            "com.miui.base.MiuiStubRegistry.collectStubProviders",
+            "com.oplus.uifirst.Utils.writeProcNode",
+            "com.transsion.scaler.view.SurfaceFactory.<clinit>",
+            "com.hihonor.systemserver.contentrecognizer.database.HnDragDatabaseHelper.getWhiteListItem",
         )) {
             assertFalse(reports.onViolation(StrictModeReports.THREAD, DiskReadViolation().at(caller, "com.gbros.tabslite.HomeActivity.onCreate")))
         }
