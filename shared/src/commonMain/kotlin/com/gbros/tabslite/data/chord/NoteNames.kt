@@ -15,6 +15,14 @@ internal object NoteNames {
     /** [pitchClass] is 0 to 11 */
     fun name(pitchClass: Int, useFlats: Boolean): String = if (useFlats) FLAT_NAMES[pitchClass] else SHARP_NAMES[pitchClass]
 
+    /** A solfège note in capitals, starting a chord name or its bass; `FAug` and `FAdd9` are F chords */
+    private val SOLFEGE = Regex("(^|/)(DO|RE|MI|FA(?!ug|dd)|SOL|LA|SI)")
+    /** The letter of each solfège note */
+    private val SOLFEGE_LETTERS = mapOf("DO" to "C", "RE" to "D", "MI" to "E", "FA" to "F", "SOL" to "G", "LA" to "A", "SI" to "B")
+
+    /** [chord] with solfège notes in capitals as letters (SOLm/RE is Gm/D). Only capitals, since Do is a D diminished. */
+    fun withLetters(chord: String): String = SOLFEGE.replace(chord) { it.groupValues[1] + SOLFEGE_LETTERS.getValue(it.groupValues[2]) }
+
     /** The note's pitch class and how many characters its name takes, or null if there's no note name there */
     fun noteAt(text: String, start: Int = 0): Pair<Int, Int>? {
         val natural = text.getOrNull(start)?.let { NATURAL_PITCH_CLASSES[it] } ?: return null

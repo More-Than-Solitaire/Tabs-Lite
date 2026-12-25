@@ -61,7 +61,36 @@ class ChordLookupTest {
         "A#º" to "A#dim",
         "Dm#5" to "Dm#5",
         "Emmaj9" to "Em(maj9)",
+        "F7M" to "Fmaj7",
+        "Cm7M" to "Cm(maj7)",
+        "GMA7" to "Gmaj7",
+        "BAug" to "Baug",
+        "CAdd9" to "Cadd9",
+        "FAdd9" to "Fadd9",
+        "G7add13" to "G13",
+        "Fmaj7add13" to "Fmaj13",
+        "Dm7#5" to "Dm7#5",
+        "G6add11" to "G6add11",
     )
+
+    @Test
+    fun solfegeInCapitalsIsRead() = assertLookups(
+        "DO" to "C",
+        "SOLm" to "Gm",
+        "MI7" to "E7",
+        "FA#m7" to "F#m7",
+        "SIb" to "Bb",
+        "RE/MI" to "D/E",
+        "E/SOL#" to "E/G#",
+        "MIm/LA" to "Em/A",
+        "Do" to "Ddim",
+    )
+
+    @Test
+    fun severalChordsOrNoChordArentReported() {
+        for (chord in listOf("F  Cm", "NC", "N.C.", "n.c.")) assertEquals(false, ChordLookup.mayBeChord(chord), chord)
+        for (chord in listOf("Cfoo", "C13#9", " Am ")) assertEquals(true, ChordLookup.mayBeChord(chord), chord)
+    }
 
     @Test
     fun bassNotesAreKept() = assertLookups(
