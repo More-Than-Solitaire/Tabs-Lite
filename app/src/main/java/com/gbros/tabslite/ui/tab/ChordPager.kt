@@ -102,7 +102,7 @@ private fun TitledChordPager(
 /** An info icon that shows [text] in a tooltip when it's tapped, until something else is */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun InfoTooltipButton(text: String) {
+internal fun InfoTooltipButton(text: String) {
     val tooltip = rememberTooltipState(isPersistent = true)
     val scope = rememberCoroutineScope()
     // the tooltip may go up to the edge of the window, under the navigation buttons in landscape

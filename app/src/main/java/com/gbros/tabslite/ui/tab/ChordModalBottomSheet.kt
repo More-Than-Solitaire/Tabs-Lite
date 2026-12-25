@@ -19,6 +19,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -131,7 +134,7 @@ fun ChordModalBottomSheet(
         )
     }
     if (docked) {
-        ChordDetailsPanel(onDismiss = onDismiss, hasSwitch = simplified != null, modifier = modifier, content = content)
+        ChordDetailsPanel(onDismiss = onDismiss, modifier = modifier, content = content)
         return
     }
 
@@ -158,12 +161,12 @@ fun ChordModalBottomSheet(
 @Composable
 private fun ChordDetailsPanel(
     onDismiss: () -> Unit,
-    /** Whether a [SimplifiedChordSwitch], which is taller, takes the chord name's place */
-    hasSwitch: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable (diagramHeight: Dp, headerEnd: (@Composable () -> Unit)?) -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
+    // wide enough for the instrument and tuning's names where that leaves the tab most of the window
+    val width = (currentWindowSize().width * 0.36f).coerceIn(CHORD_PANEL_MIN_WIDTH, CHORD_PANEL_MAX_WIDTH)
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier.fillMaxHeight(),
@@ -172,12 +175,12 @@ private fun ChordDetailsPanel(
             modifier = Modifier
                 // clear of the status bar, and of the navigation buttons or a cutout at the end
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
-                .width(CHORD_PANEL_WIDTH),
+                .width(width),
         ) {
-            // the header, chord name, dots and gaps around the diagram take about this much; measured outside
+            // the header's two rows, the dots and the gaps around the diagram take this much; measured outside
             // the scrolling column, which would leave the height unbounded
-            val diagramHeight = (maxHeight - if (hasSwitch) 196.dp else 156.dp).coerceIn(120.dp, DEFAULT_DIAGRAM_HEIGHT)
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
+            val diagramHeight = (maxHeight - 152.dp).coerceIn(120.dp, DEFAULT_DIAGRAM_HEIGHT)
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = 4.dp)) {
                 content(diagramHeight) {
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, contentDescription = stringResource(R.string.generic_action_close))
@@ -188,10 +191,16 @@ private fun ChordDetailsPanel(
     }
 }
 
-/** Width of the docked chord panel. */
-private val CHORD_PANEL_WIDTH = 264.dp
+/** The docked chord panel's width in a narrow window */
+private val CHORD_PANEL_MIN_WIDTH = 264.dp
 
-/** The instrument and chord settings (then [headerEnd]) above a pager of the chord's shapes, or a spinner or error. */
+/** The docked chord panel's width in a wide window */
+private val CHORD_PANEL_MAX_WIDTH = 296.dp
+
+/**
+ * The instrument and chord settings above a pager of the chord's shapes, or a spinner or error. With a [headerEnd] (the
+ * panel's X), where height is short, the chord's name goes between the settings and it rather than on a row of its own.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChordDetailsContent(
@@ -222,6 +231,23 @@ private fun ChordDetailsContent(
 ) {
     // the English chord name, written in the chosen notation
     val shownTitle = notation.display(title)
+    val shownSimplerChord = simplerChord?.let(notation::display)
+    val fretted = instrument != Instrument.Piano && loadingState is LoadingState.Success
+    val missingNote = if (fretted) missingChordNote(shownTitle, chordVariations.isEmpty(), shownSimplerChord, missingReported) else null
+    // with nothing to draw there's room to say why; otherwise the diagram needs it
+    val missingInfo = missingNote.takeIf { chordVariations.isNotEmpty() }
+    // the switch already names the chord, unless the diagrams are of another one
+    val titleShown = if (headerEnd == null) simplified == null || shownSimplerChord != null else simplified != null && shownSimplerChord != null
+    val settingsButton = @Composable {
+        ChordSettingsButton(
+            useFlats = useFlats,
+            onUseFlatsToggled = onUseFlatsToggled,
+            simplify = simplify,
+            onSimplifyClick = onSimplifyClick,
+            notation = notation,
+            onNotationChange = onNotationChange,
+        )
+    }
     Column {
         FlowRow(
             modifier = Modifier
@@ -241,17 +267,31 @@ private fun ChordDetailsContent(
                 instruments = instrumentOptions,
                 tunings = tuningOptions,
             )
-            ChordSettingsButton(
-                useFlats = useFlats,
-                onUseFlatsToggled = onUseFlatsToggled,
-                simplify = simplify,
-                onSimplifyClick = onSimplifyClick,
-                notation = notation,
-                onNotationChange = onNotationChange,
-            )
-            headerEnd?.invoke()
+            if (headerEnd == null) settingsButton()
         }
-        if (simplified != null) SimplifiedChordSwitch(simplified, notation, onOriginalChange)
+        if (headerEnd != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+                settingsButton()
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.weight(1f)) {
+                    if (simplified != null) {
+                        SimplifiedChordSwitch(simplified, notation, onOriginalChange, compact = true)
+                    } else {
+                        Text(
+                            text = shownSimplerChord ?: shownTitle,
+                            style = MaterialTheme.typography.headlineMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (missingInfo != null) InfoTooltipButton(missingInfo)
+                    }
+                }
+                headerEnd()
+            }
+        } else if (simplified != null) {
+            SimplifiedChordSwitch(simplified, notation, onOriginalChange, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp))
+        }
+        val pagerModifier = Modifier.padding(bottom = if (headerEnd == null) 8.dp else 0.dp)
         if (instrument == Instrument.Piano && pianoVoicings.isNotEmpty()) {
             // piano chords are generated locally, so there's no loading state to wait for
             PianoChordPager(
@@ -259,29 +299,26 @@ private fun ChordDetailsContent(
                 voicings = pianoVoicings,
                 useFlats = useFlats,
                 notation = notation,
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = pagerModifier,
                 diagramHeight = diagramHeight,
-                titleShown = simplified == null,
+                titleShown = simplified == null && headerEnd == null,
             )
-        } else if (instrument != Instrument.Piano && loadingState is LoadingState.Success) {
-            val shownSimplerChord = simplerChord?.let(notation::display)
-            val missingNote = missingChordNote(shownTitle, chordVariations.isEmpty(), shownSimplerChord, missingReported)
+        } else if (fretted) {
             ChordPager(
                 // the chord the diagrams are of; the info icon says which one was tapped
                 title = shownSimplerChord ?: shownTitle,
                 chordVariations = chordVariations,
-                modifier = Modifier.padding(bottom = 8.dp),
-                // with nothing to draw there's room to say why; otherwise the diagram needs it
-                info = missingNote.takeIf { chordVariations.isNotEmpty() },
+                modifier = pagerModifier,
+                info = missingInfo,
                 note = missingNote.takeIf { chordVariations.isEmpty() },
                 diagramHeight = diagramHeight,
-                // the switch already names the chord, unless the diagrams are of another one
-                titleShown = simplified == null || shownSimplerChord != null,
+                titleShown = titleShown,
             )
         } else {
             Box(
                 modifier = Modifier
-                    .height(diagramHeight + 104.dp)
+                    // about as tall as the pager, so the sheet doesn't jump when the shapes load
+                    .height(diagramHeight + if (headerEnd == null) 104.dp else 42.dp)
                     .fillMaxWidth()
                     .padding(all = 16.dp),
                 contentAlignment = Alignment.Center
@@ -302,14 +339,20 @@ private fun ChordDetailsContent(
     }
 }
 
-/** Switches between the simpler chord shown in the tab and the one the tab has, in place of the chord's name */
+/** Switches between the simpler chord shown in the tab and the one the tab has, in place of the chord's name; [compact] fits it on a row of buttons */
 @Composable
-private fun SimplifiedChordSwitch(simplified: SimplifiedChordUiState, notation: ChordNotation, onOriginalChange: (showOriginal: Boolean) -> Unit) {
+private fun SimplifiedChordSwitch(
+    simplified: SimplifiedChordUiState,
+    notation: ChordNotation,
+    onOriginalChange: (showOriginal: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
     val options = listOf(
         Triple(false, simplified.simpler, R.string.chord_shown_simplified),
         Triple(true, simplified.original, R.string.chord_shown_original),
     )
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)) {
+    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
         options.forEachIndexed { index, (original, chord, label) ->
             SegmentedButton(
                 selected = simplified.showsOriginal == original,
@@ -317,10 +360,12 @@ private fun SimplifiedChordSwitch(simplified: SimplifiedChordUiState, notation: 
                 shape = SegmentedButtonDefaults.itemShape(index, options.size),
                 // the names need the room a check mark would take, and the color says which is chosen
                 icon = {},
+                contentPadding = if (compact) PaddingValues(horizontal = 4.dp, vertical = 2.dp) else SegmentedButtonDefaults.ContentPadding,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 4.dp)) {
-                    Text(notation.display(chord), style = MaterialTheme.typography.titleLarge, maxLines = 1)
-                    Text(stringResource(label), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = if (compact) 0.dp else 4.dp)) {
+                    val typography = MaterialTheme.typography
+                    Text(notation.display(chord), style = if (compact) typography.titleMedium else typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(label), style = if (compact) typography.labelSmall else typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
