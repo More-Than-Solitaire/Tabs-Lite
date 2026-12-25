@@ -37,7 +37,7 @@
 }
 
 /* The dark colors are listed twice: here for the system's setting, and below for the theme chosen in
-   Settings. Keep the two lists the same. */
+   Settings. A test (settings.test.ts) fails if they differ. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --bg: #1e1b16;
@@ -402,7 +402,7 @@ button[aria-pressed='true'] {
 }
 
 /* Tablets: links big enough to tap, an icon over the label like the app's navigation bar */
-@media (min-width: 40rem) and (max-width: 64rem) {
+@media (min-width: 600px) and (max-width: 64rem) {
   .site-header nav a {
     display: flex;
     flex-direction: column;
@@ -616,7 +616,7 @@ button[aria-pressed='true'] {
 
 /* On phones an open search takes the whole screen, like Google's mobile search: a back arrow, the
    field, and full-width suggestions covering the page */
-@media (max-width: 40rem) {
+@media (max-width: 599.98px) {
   .search-box.open {
     position: fixed;
     inset: 0;
@@ -798,7 +798,7 @@ button[aria-pressed='true'] {
   color: var(--muted);
 }
 
-@media (max-width: 40rem) {
+@media (max-width: 599.98px) {
   .hero {
     padding: 1.25rem 1rem 0.5rem;
     border-radius: 1.25rem;

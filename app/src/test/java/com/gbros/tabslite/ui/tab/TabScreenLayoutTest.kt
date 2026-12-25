@@ -100,18 +100,8 @@ class TabScreenLayoutTest {
                         state = state,
                         scrollState = scrollState,
                         placeKeeper = rememberTabPlaceKeeper(scrollState, place),
-                        onContinueAutoscroll = { continued++ },
-                        onFollowPositionSet = { followPositions += it },
-                        onNavigateBack = {}, onNavigateToTabByTabId = {}, onArtistClicked = { _, _ -> },
-                        onPlaylistNextSongClick = {}, onPlaylistPreviousSongClick = {},
-                        onTransposeUpClick = {}, onTransposeDownClick = {}, onTransposeResetClick = {},
-                        onTextClick = { _, _ -> }, onZoom = {}, onZoomFinished = {}, onChordDetailsDismiss = {},
-                        onAutoscrollSliderValueChange = {}, onAutoscrollButtonClick = {}, onAutoscrollSliderValueChangeFinished = {},
-                        onReload = { reloads++ }, onFavoriteButtonClick = {}, onAddPlaylistDialogPlaylistSelected = {}, onAddToPlaylist = {},
-                        onCreatePlaylist = { _, _ -> }, onInstrumentSelected = {}, onTuningSelected = {},
-                        onUseFlatsToggled = { _, _ -> }, onChordsPinnedToggled = { _, _ -> }, onExport = { _, _ -> },
-                        onUserMessageShown = {}, onRate = {}, onSignInToRate = {}, onNavigateToAccount = {},
-                        onNewVersionClick = { _, _, _ -> }, onSuggestFixClick = { _, _, _ -> },
+                        autoscrollActions = TabAutoscrollActions(onContinue = { continued++ }, onFollowPositionSet = { followPositions += it }),
+                        actions = TabActions(onReload = { reloads++ }),
                     )
                 }
             }

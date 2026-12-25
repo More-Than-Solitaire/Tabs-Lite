@@ -143,8 +143,6 @@ struct TabScreen: View {
         .onChange(of: state.wantsMicrophone) { _, wants in
             if wants { requestMicrophone() } else { viewModel.stopListening() }
         }
-        // listening restarts when the chords change (e.g. transposing), as ChordFollowMicrophone.kt does
-        .onChange(of: state.chordSequence) { _, _ in listenIfAllowed() }
     }
 
     private func sheets(_ view: some View) -> some View {

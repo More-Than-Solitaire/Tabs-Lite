@@ -22,7 +22,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.chord.ChordSequence
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.MicrophoneRequest
 import com.gbros.tabslite.utilities.hasMicrophonePermission
@@ -33,13 +32,12 @@ import com.gbros.tabslite.utilities.openAppSettings
 import com.gbros.tabslite.utilities.recordMicrophonePermissionAsked
 
 /**
- * Calls [startListening] while [wantsMicrophone] and the screen is resumed (again when [sequence] changes), first asking
+ * Calls [startListening] while [wantsMicrophone] and the screen is resumed, first asking
  * for the microphone: directly, after explaining why once refused, or by opening settings once Android won't ask.
  */
 @Composable
 fun ChordFollowMicrophone(
     wantsMicrophone: Boolean,
-    sequence: ChordSequence,
     onMicrophonePermissionResult: (granted: Boolean) -> Unit,
     startListening: () -> Unit,
     stopListening: () -> Unit,
@@ -78,7 +76,7 @@ fun ChordFollowMicrophone(
         }
     }
 
-    LifecycleResumeEffect(wantsMicrophone, granted, sequence) {
+    LifecycleResumeEffect(wantsMicrophone, granted) {
         val hasPermission = context.hasMicrophonePermission()
         if (hasPermission) context.onMicrophonePermissionGranted()
         if (returningFromSettings) {

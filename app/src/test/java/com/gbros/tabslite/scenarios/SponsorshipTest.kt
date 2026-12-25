@@ -68,8 +68,7 @@ class SponsorshipTest {
         assertTrue(accountServer.thanks.isEmpty())
         assertNull(useProFeature())
         // nor after a restart
-        startSponsorships()
-        settle()
+        restart()
         assertNull(useProFeature())
     }
 
@@ -146,8 +145,7 @@ class SponsorshipTest {
     fun offlineItWaitsForAnotherTime() = app.scenario {
         sponsoredBySam()
         signIn("player")
-        startSponsorships()  // the app starts again, offline
-        accountServer.unreachable = true
+        restart(whileClosed = { accountServer.unreachable = true })
         assertTrue(newHome().state.shown().isPlus)
         assertNull(useProFeature())
 
@@ -238,8 +236,7 @@ class SponsorshipTest {
         assertTrue(state.own.single().renews)
         assertFalse(state.canBuy)
         // the store still lists the subscription each time the app starts
-        startSponsorships()
-        settle()
+        restart()
         assertEquals(1, accountServer.linkedSponsorships.size)
     }
 
@@ -255,7 +252,7 @@ class SponsorshipTest {
         assertTrue(screen.state.shown().isPaymentPending)
         assertTrue(accountServer.linkedSponsorships.isEmpty())
 
-        startSponsorships()
+        restart()
         playStore.paymentArrives()
         settle()
 
