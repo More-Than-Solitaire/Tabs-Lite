@@ -106,9 +106,6 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onAutoscrollSliderValueChange(newValue: Double)
     func onAutoscrollSliderValueChangeFinished()
     func onAutoscrollButtonClick()
-    /// A volume button changed the speed a step, here or on the TV that shows this tab; `onVolumeKeyReleased` saves it
-    func onVolumeKeyStep(faster: Bool)
-    func onVolumeKeyReleased()
     /// The screen is the one the user looks at, until `onScreenHidden`: only that one shows its tab on a TV
     func onScreenShown()
     func onScreenHidden()
@@ -345,7 +342,6 @@ public protocol AdvancedSettingsViewModeling: AnyObject, Observable {
     func setAutoscrollMode(mode: AutoscrollMode)
     func setAutoscrollButtonOpacity(opacity: Double)
     func setAutoscrollHideSystemBars(hide: Bool)
-    func setVolumeKeysSetSpeed(on: Bool)
     func setPageTurnerMode(mode: PageTurnerMode)
     func setChordNotation(notation: ChordNotation)
     func setAdminMode(on: Bool)

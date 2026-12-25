@@ -65,7 +65,7 @@ data class Settings(
 
     /** A Tabs Lite Pro setting, so read it with [autoscrollHideSystemBars] (isPlus) */
     val autoscrollHideSystemBars: Boolean = false,
-    /** Whether the volume keys change the autoscroll speed while autoscroll runs. Phones and tablets only. */
+    /** Whether the volume keys change the autoscroll speed while autoscroll runs. Android phones and tablets only. */
     val volumeKeysSetSpeed: Boolean = true,
     /** Whether the message that the volume keys change the autoscroll speed, which offers to turn that off, has been shown */
     val volumeKeysTipShown: Boolean = false,

@@ -451,8 +451,6 @@ public struct TabUiState: Hashable, Sendable {
     public var fontStyle: FontStyle = .modern
     public var pageTurnerMode: PageTurnerMode = .off
     public var autoscroll = AutoscrollUiState()
-    /// Kotlin's: whether the volume buttons change the autoscroll speed now, rather than the volume
-    public var volumeKeysActive = false
     public var chords = TabChordsUiState()
     public var chordDetails: ChordDetailsUiState? = nil
     public var addToPlaylist = AddToPlaylistUiState()
@@ -786,8 +784,6 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     public var signedIn = false
     public var autoscrollButtonOpacity: Double = 1
     public var autoscrollHideSystemBars = false
-    /// Whether the volume buttons change the autoscroll speed while autoscroll runs
-    public var volumeKeysSetSpeed = true
     public var pageTurnerMode: PageTurnerMode = .autoscroll
     public var isPlus = false
     /// Whether Pro features are shown at all; without Pro in this edition, the Pro settings are hidden

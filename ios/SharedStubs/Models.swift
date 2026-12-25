@@ -507,7 +507,7 @@ public struct UserMessage: Hashable, Sendable, Identifiable {
         case undoReloadReset
         /// Puts back what was just deleted
         case undoDelete
-        /// Gives the volume keys back to the volume, rather than the autoscroll speed
+        /// Gives the volume keys back to the volume; Android only
         case turnOffVolumeKeys
     }
 }

@@ -38,8 +38,6 @@ struct TabScreen: View {
     /// Whether the user tapped or scrolled the tab while it autoscrolls, which shows the faded button and the hidden
     /// bars for a moment
     @State private var controlsRevealed = false
-    /// Whether a volume button just changed the speed, which shows the slider along with the controls
-    @State private var speedRevealed = false
     @State private var hidingControls: Task<Void, Never>?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
@@ -53,7 +51,7 @@ struct TabScreen: View {
 
     // split into parts so the Swift compiler type-checks it in reasonable time
     var body: some View {
-        volumeButtons(keyboardHandling(sheets(lifecycle(screen))))
+        keyboardHandling(sheets(lifecycle(screen)))
     }
 
     private var screen: some View {
@@ -234,25 +232,6 @@ struct TabScreen: View {
         .onKeyPress(keys: [.upArrow, .leftArrow, .pageUp]) { pageTurner(forward: false, press: $0) }
         // the page turner mode is loaded after the screen appears, and can change in settings
         .onChange(of: state.pageTurnerMode, initial: true) { _, mode in focused = mode != .off }
-    }
-
-    /// The volume buttons change the autoscroll speed while autoscroll runs, if the user has them do that. Not behind
-    /// Control Center, whose volume slider would count as presses.
-    private func volumeButtons(_ view: some View) -> some View {
-        view
-        .background {
-            if showing && scenePhase == .active && state.volumeKeysActive {
-                VolumeButtons { faster in
-                    viewModel.onVolumeKeyStep(faster: faster)
-                    withAnimation { speedRevealed = true }
-                    revealControls()
-                } onSettled: {
-                    viewModel.onVolumeKeyReleased()
-                }
-                .frame(width: 1, height: 1)
-            }
-        }
-        .onChange(of: controlsRevealed) { _, revealed in if !revealed { withAnimation { speedRevealed = false } } }
     }
 
     /// Scrolls the tab along with the TV's while it shows this tab, and the TV with it
@@ -443,7 +422,6 @@ struct TabScreen: View {
         AutoscrollControls(
             autoscroll: state.autoscroll,
             revealed: controlsShown,
-            speedRevealed: speedRevealed,
             onToggle: { viewModel.onAutoscrollButtonClick() },
             onSpeedChange: { viewModel.onAutoscrollSliderValueChange(newValue: $0) },
             onSpeedChangeFinished: { viewModel.onAutoscrollSliderValueChangeFinished() }

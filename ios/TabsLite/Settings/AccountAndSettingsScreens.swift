@@ -34,12 +34,6 @@ struct AdvancedSettingsScreen: View {
                 }
             }
 
-            Section {
-                Toggle(L.s("volume_keys_speed_title"), isOn: Binding(get: { state.volumeKeysSetSpeed }, set: { viewModel.setVolumeKeysSetSpeed(on: $0) }))
-            } footer: {
-                Text(L.s("volume_keys_speed_description"))
-            }
-
             // Pro settings: without Pro they're disabled at their defaults, and a button gets Pro. An
             // edition without Pro leaves them out.
             if state.showProSettings {
