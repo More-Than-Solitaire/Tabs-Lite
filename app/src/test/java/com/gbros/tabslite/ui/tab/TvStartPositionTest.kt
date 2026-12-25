@@ -26,7 +26,6 @@ class TvStartPositionTest {
     /** Opens a 40-verse tab on a TV, at its content if [startAtContent], else at its header */
     private fun open(startAtContent: Boolean) {
         val text = (1..40).joinToString("\n\n") { "[Verse $it]\nline $it" }
-        val noText: (String) -> Unit = {}
         compose.setContent {
             AppTheme {
                 CompositionLocalProvider(LocalIsTv provides true) {
@@ -38,16 +37,6 @@ class TvStartPositionTest {
                             fontSizeSp = 20f,
                         ),
                         startAtContent = startAtContent,
-                        onNavigateBack = {}, onNavigateToTabByTabId = noText, onArtistClicked = { _, _ -> },
-                        onPlaylistNextSongClick = {}, onPlaylistPreviousSongClick = {},
-                        onTransposeUpClick = {}, onTransposeDownClick = {}, onTransposeResetClick = {},
-                        onTextClick = { _, _ -> }, onZoom = {}, onZoomFinished = {}, onChordDetailsDismiss = {},
-                        onAutoscrollSliderValueChange = {}, onAutoscrollButtonClick = {}, onAutoscrollSliderValueChangeFinished = {},
-                        onReload = {}, onFavoriteButtonClick = {}, onAddPlaylistDialogPlaylistSelected = {}, onAddToPlaylist = {},
-                        onCreatePlaylist = { _, _ -> }, onInstrumentSelected = {}, onTuningSelected = {},
-                        onUseFlatsToggled = { _, _ -> }, onChordsPinnedToggled = { _, _ -> }, onExport = { _, _ -> },
-                        onUserMessageShown = {}, onRate = {}, onSignInToRate = {}, onNavigateToAccount = {},
-                        onNewVersionClick = { _, _, _ -> }, onSuggestFixClick = { _, _, _ -> },
                     )
                 }
             }

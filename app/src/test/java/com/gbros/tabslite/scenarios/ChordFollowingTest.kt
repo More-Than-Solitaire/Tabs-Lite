@@ -165,6 +165,34 @@ class ChordFollowingTest {
     }
 
     @Test
+    fun transposingWhileFollowingListensForTheNewChords() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        val opened = microphone.timesOpened
+
+        tab.transposeUp()
+        settle()
+
+        assertEquals(opened + 1, microphone.timesOpened)
+        microphone.hearNoise(40.0)
+        settle()
+        tab.stopListening()
+        settle()
+        assertEquals(1, backend.chordFollowSessions.last().tab?.transpose)
+    }
+
+    @Test
+    fun transposingWhilePausedDoesntListen() = app.scenario {
+        val tab = followChordsIn(longChordTab)
+        tab.stopListening()
+        val opened = microphone.timesOpened
+
+        tab.transposeUp()
+        settle()
+
+        assertEquals(opened, microphone.timesOpened)
+    }
+
+    @Test
     fun tappingAChordWhileFollowingFollowsFromItAndSaysOnceThatALongPressOpensItsChart() = app.scenario {
         val tab = followChordsIn(longChordTab)
         tab.tapFollowedChord(5)

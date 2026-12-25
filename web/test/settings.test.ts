@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL } from '../src/model/chordSimplify';
+import { PHONE_QUERIES } from '../src/model/tabLayout';
 import { parsePreferences, parseTabSettings, THEME_COLORS, type Preferences } from '../src/store/settings';
 
 const defaults = parsePreferences(undefined);
@@ -66,5 +67,32 @@ describe('THEME_COLORS', () => {
     expect(css.match(/^:root\[data-theme='dark'\] \{\s+--bg: (#\w+)/m)?.[1]).toBe(THEME_COLORS.dark);
     const html = file('../index.html');
     for (const [theme, color] of Object.entries(THEME_COLORS)) expect(html).toContain(`media="(prefers-color-scheme: ${theme})" content="${color}"`);
+  });
+});
+
+describe('style.css', () => {
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  /** The declarations of the rule that starts with `selector`, by property */
+  const declarations = (selector: string) => {
+    const start = css.indexOf(`${selector} {`);
+    expect(start, selector).toBeGreaterThan(-1);
+    const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
+    return Object.fromEntries(body.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 1).trim()]));
+  };
+
+  it("has the same dark colors for the system's dark mode and for Settings'", () => {
+    const { 'color-scheme': scheme, ...chosen } = declarations(":root[data-theme='dark']");
+    expect(scheme).toBe('dark;');
+    expect(Object.keys(chosen).length).toBeGreaterThan(15);
+    expect(declarations(":root:not([data-theme='light'])")).toEqual(chosen);
+  });
+
+  it("has the phone layouts' media queries", () => {
+    for (const query of Object.values(PHONE_QUERIES)) expect(css).toContain(query);
+  });
+
+  it('has one width where phones end', () => {
+    const widths = [...css.matchAll(/^@media.*$/gm)].flatMap(([rule]) => [...rule.matchAll(/(?:max|min)-width: ([\d.]+)(px|rem)/g)].map(([, size, unit]) => Number(size) * (unit === 'rem' ? 16 : 1)));
+    expect(widths.filter((width) => width > 560 && width < 700 && width !== 600 && width !== 599.98)).toEqual([]);
   });
 });
