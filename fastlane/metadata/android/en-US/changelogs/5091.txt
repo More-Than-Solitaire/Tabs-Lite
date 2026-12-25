@@ -1,0 +1,6 @@
+Tabs Lite 5.0.10: fixes and small improvements.
+- Simplify chords: a clearer slider and button, and simplified chords are underlined
+- Tap a simplified chord to switch to the one the tab really has
+- More chords found, including ones written like F7M, CAdd9 or SOLm
+- Fixed a crash with right-to-left text
+- Terms of use, linked where you sign in and submit tabs
