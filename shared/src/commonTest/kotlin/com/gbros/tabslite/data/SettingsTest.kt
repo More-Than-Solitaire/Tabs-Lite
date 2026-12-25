@@ -39,6 +39,8 @@ class SettingsTest {
         assertEquals(AutoscrollMode.Timed, settings.autoscrollMode)
         assertEquals(0.5f, settings.autoscrollButtonOpacity)
         assertEquals(false, settings.autoscrollHideSystemBars)
+        assertEquals(true, settings.volumeKeysSetSpeed)
+        assertEquals(false, settings.volumeKeysTipShown)
         assertEquals(false, settings.importTabFormatsDismissed)
         assertEquals(false, settings.tabGuideCardDismissed)
 
@@ -66,6 +68,8 @@ class SettingsTest {
             Preference.AUTOSCROLL_MODE to "FollowChords",
             Preference.AUTOSCROLL_BUTTON_OPACITY to "0.0",
             Preference.AUTOSCROLL_HIDE_SYSTEM_BARS to "true",
+            Preference.VOLUME_KEYS_SET_SPEED to "false",
+            Preference.VOLUME_KEYS_TIP_SHOWN to "true",
             Preference.IMPORT_TAB_FORMATS_DISMISSED to "true",
             Preference.TAB_GUIDE_CARD_DISMISSED to "true",
             Preference.SAVED_APPLE_TVS to """[{"id":"apple-tv","name":"Den","added":"later"}]""",
@@ -89,6 +93,8 @@ class SettingsTest {
         assertEquals(AutoscrollMode.FollowChords, settings.autoscrollMode)
         assertEquals(0f, settings.autoscrollButtonOpacity)
         assertEquals(true, settings.autoscrollHideSystemBars)
+        assertEquals(false, settings.volumeKeysSetSpeed)
+        assertEquals(true, settings.volumeKeysTipShown)
         assertEquals(true, settings.importTabFormatsDismissed)
         assertEquals(true, settings.tabGuideCardDismissed)
         assertEquals(listOf(SavedTv("apple-tv", "Den")), settings.savedAppleTvs)

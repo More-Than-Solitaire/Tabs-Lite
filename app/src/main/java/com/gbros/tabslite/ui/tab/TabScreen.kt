@@ -46,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -533,6 +534,8 @@ private fun TabDestination(
             onAutoscrollButtonClick = viewModel::onAutoscrollButtonClick,
             onAutoscrollSliderValueChange = viewModel::onAutoscrollSliderValueChange,
             onAutoscrollSliderValueChangeFinished = viewModel::onAutoscrollSliderValueChangeFinished,
+            onVolumeKeyStep = viewModel::onVolumeKeyStep,
+            onVolumeKeyReleased = viewModel::onVolumeKeyReleased,
             onReload = viewModel::onReload,
             onFavoriteButtonClick = viewModel::onFavoriteButtonClick,
             onAddPlaylistDialogPlaylistSelected = viewModel::onAddPlaylistDialogPlaylistSelected,
@@ -691,6 +694,10 @@ fun TabScreen(
     onRetryNote: () -> Unit = {},
     onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
     onAutoscrollModeChange: (AutoscrollMode) -> Unit = {},
+    /** A volume key changed the autoscroll speed a step */
+    onVolumeKeyStep: (faster: Boolean) -> Unit = {},
+    /** The volume key that changed the autoscroll speed was let go */
+    onVolumeKeyReleased: () -> Unit = {},
     onFollowPositionSet: (eventIndex: Int) -> Unit = {},
     onFollowPositionTapped: (eventIndex: Int, precision: SeekPrecision) -> Unit = { _, _ -> },
     /** Tells chord following the last chord on screen, or null if none is */
@@ -919,6 +926,23 @@ fun TabScreen(
             onToggleAutoscroll = onAutoscrollButtonClick,
             scrollBy = { px -> if (followingChords) followScrolls.tryEmit(px) else coroutineScope.launch { scrollState.animateScrollBy(px) } },
         )
+    }
+
+    val volumeKeys = remember { VolumeKeySpeed() }
+    var volumeKeySteps by remember { mutableIntStateOf(0) }
+    // a TV's volume keys are for its sound
+    if (!isTv) {
+        OnKeyboardShortcut { event ->
+            volumeKeys.handle(
+                event = event,
+                active = state.volumeKeysActive,
+                onStep = { faster ->
+                    volumeKeySteps++
+                    onVolumeKeyStep(faster)
+                },
+                onRelease = onVolumeKeyReleased,
+            )
+        }
     }
 
     if (isTv) {
@@ -1314,7 +1338,7 @@ fun TabScreen(
             followStatus = state.autoscroll.followStatus,
             onModeChange = onAutoscrollModeChange,
             runningOpacity = state.autoscroll.buttonOpacity,
-            revealed = rememberRevealOnManualScroll(scrollState, enabled = !state.autoscroll.paused),
+            revealed = rememberRevealOnManualScroll(scrollState, enabled = !state.autoscroll.paused) or rememberRevealOnSpeedStep(volumeKeySteps),
             atScreenEnd = !panelAtEnd,
         )
     }

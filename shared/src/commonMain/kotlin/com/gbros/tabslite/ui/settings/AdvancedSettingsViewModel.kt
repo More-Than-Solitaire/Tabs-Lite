@@ -31,6 +31,9 @@ data class AdvancedSettingsUiState(
     /** A Tabs Lite Pro setting, so it's false without Pro */
     val autoscrollHideSystemBars: Boolean = false,
 
+    /** Whether the volume keys change the autoscroll speed while autoscroll runs */
+    val volumeKeysSetSpeed: Boolean = Settings().volumeKeysSetSpeed,
+
     /** Page turners are a Tabs Lite Pro feature, so this is [PageTurnerMode.Off] without Pro. */
     val pageTurnerMode: PageTurnerMode = Settings().pageTurnerMode,
     /** Whether the signed in account has Tabs Lite Pro now, which the Pro settings need */
@@ -68,6 +71,7 @@ class AdvancedSettingsViewModel(
             signedIn = uid != null,
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
+            volumeKeysSetSpeed = settings.volumeKeysSetSpeed,
             pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             isPlus = isPlus,
             proAvailable = account.proAvailable,
@@ -102,6 +106,11 @@ class AdvancedSettingsViewModel(
         if (!account.isPlus.value) return
         viewModelScope.launch { settings.setAutoscrollHideSystemBars(hide) }
         account.onProFeatureUsed()
+    }
+
+    /** Saves whether the volume keys change the autoscroll speed while autoscroll runs */
+    fun setVolumeKeysSetSpeed(on: Boolean) {
+        viewModelScope.launch { settings.setVolumeKeysSetSpeed(on) }
     }
 
     /** Ignored without Pro */

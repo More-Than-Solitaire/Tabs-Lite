@@ -89,6 +89,7 @@ enum class Message(val key: String) {
     SharingQueued("message_sharing_queued"),
     TabJoinToOpen("message_tab_join_to_open"),
     TuningDeleted("message_tuning_deleted"),
+    VolumeKeysTip("message_volume_keys_tip"),
     AccountError("account_error"),
     AlreadySignedIn("message_already_signed_in"),
     GoogleSignInFailed("message_google_sign_in_failed"),

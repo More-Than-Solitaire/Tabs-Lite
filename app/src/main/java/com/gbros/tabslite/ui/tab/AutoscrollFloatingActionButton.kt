@@ -273,6 +273,19 @@ fun rememberRevealOnManualScroll(scrollState: LazyListState, enabled: Boolean): 
     return revealed
 }
 
+/** Whether to show the autoscroll button for a moment, with the new speed on its slider, because [steps] just went up */
+@Composable
+fun rememberRevealOnSpeedStep(steps: Int): Boolean {
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(steps) {
+        if (steps == 0) return@LaunchedEffect
+        revealed = true
+        delay(REVEAL_AFTER_SCROLL_MS)
+        revealed = false
+    }
+    return revealed
+}
+
 /** Two stacked buttons to pick timed or chord-following autoscroll; the mic pulses while following hasn't found its place. */
 @Composable
 private fun AutoscrollModeToggle(

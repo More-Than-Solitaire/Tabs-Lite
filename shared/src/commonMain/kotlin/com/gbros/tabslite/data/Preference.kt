@@ -57,6 +57,12 @@ data class Preference(
         /** Stores [Settings.autoscrollHideSystemBars] */
         const val AUTOSCROLL_HIDE_SYSTEM_BARS: String = "AUTOSCROLL_HIDE_SYSTEM_BARS"
 
+        /** Stores [Settings.volumeKeysSetSpeed] */
+        const val VOLUME_KEYS_SET_SPEED: String = "VOLUME_KEYS_SET_SPEED"
+
+        /** Stores [Settings.volumeKeysTipShown] */
+        const val VOLUME_KEYS_TIP_SHOWN: String = "VOLUME_KEYS_TIP_SHOWN"
+
         /**
          * So the link can finish signing in when it opens the app. Empty when no sign-in is
          * pending.
