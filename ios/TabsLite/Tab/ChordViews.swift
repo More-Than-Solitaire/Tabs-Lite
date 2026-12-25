@@ -17,6 +17,7 @@ struct ChordSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 12) {
+                if let simplified = details.simplified { chordSwitch(simplified) }
                 content
             }
             .padding()
@@ -50,6 +51,18 @@ struct ChordSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// Switches between the simpler chord shown in the tab and the one the tab has
+    private func chordSwitch(_ simplified: SimplifiedChordUiState) -> some View {
+        Picker(L.s("simplify_title"), selection: Binding(
+            get: { simplified.showsOriginal },
+            set: { viewModel.onChordDetailsOriginalChange(showOriginal: $0) }
+        )) {
+            Text(chords.chordNotation.display(simplified.simpler) + " · " + L.s("chord_shown_simplified")).tag(false)
+            Text(chords.chordNotation.display(simplified.original) + " · " + L.s("chord_shown_original")).tag(true)
+        }
+        .pickerStyle(.segmented)
     }
 
     /// The chord the diagrams are of: a simpler one when there are no shapes for the one tapped

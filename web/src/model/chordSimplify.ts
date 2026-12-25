@@ -2,7 +2,7 @@
  * Simplifying chords (D7/G → D), ported from the app's `ChordSimplifier.kt`. Keep the two in step:
  * test/chordSimplify.test.ts has the same cases as `ChordSimplifierTest`.
  */
-import { CHORD_TAG, chordTag } from './markup';
+import { chordTag, nextChord } from './markup';
 
 /** The kinds of chord simplifying knows, in the order the Customize chips list them. */
 export const QUALITIES = [
@@ -81,19 +81,21 @@ export interface ChordProfile {
   removeRepeats: boolean;
 }
 
-/** The levels of the simplify slider go from 0 (beginner) to this (every chord as written). */
+/** The levels of the simplify slider go from 0 (majors only) to this (every chord as written). */
 export const ORIGINAL_LEVEL = 4;
 
-export const LEVEL_NAMES = ['Majors only', 'Majors and minors', 'Sevenths and sus', 'Bass notes', 'Every chord'];
+export const LEVEL_NAMES = ['Majors only', 'Majors and minors', 'Sevenths and suspended', 'All but rare chords', 'Original chords'];
 export const LEVEL_DESCRIPTIONS = [
-  'Every chord is played as a major chord: Am7 and D7/G become A and D.',
+  "Major chords only. Minor chords become major, so some won't match the song.",
   'Chords become major or minor: Am7 becomes Am, and D7/G becomes D.',
   'Also keeps 7, m7 and sus chords. Bigger chords are cut down (G9 becomes G7) and bass notes are dropped (D7/G becomes D7).',
   'Also keeps the bass notes of slash chords like D/F#.',
   'Chords are shown as written.',
 ];
 /** A couple of words for the button that opens the simplify dialog */
-export const LEVEL_SHORT_NAMES = ['Majors only', 'Majors & minors', '7ths & sus', 'With bass notes', 'Every chord'];
+export const LEVEL_SHORT_NAMES = ['Majors only', 'Maj & min', '7ths & sus', 'All but rare', 'Original'];
+/** The chord each level but the last adds to the one before it, which labels its stop on the slider */
+export const LEVEL_EXAMPLES = ['A', 'Am', 'A7', 'D/F#'];
 
 const ORIGINAL: ChordProfile = { kept: new Set(QUALITIES), keepBass: true, keepExtras: true, removeRepeats: false };
 
@@ -331,21 +333,34 @@ function classify(suffix: string): { quality: ChordQuality; exact: boolean } | n
   return { quality, exact: !extras };
 }
 
+/** Tab content with simpler chords */
+export interface SimplifiedContent {
+  content: string;
+  /** For each chord in `content` in order, the chord it's shown in place of, or null if it's as written */
+  originals: (string | null)[];
+}
+
 /**
  * Simplifies the chords in tab content, like the app's `TabContent.simplify`. With
  * `profile.removeRepeats`, a chord that's the same as the chord before it on its line is removed.
  */
-export function simplifyContent(content: string, profile: ChordProfile): string {
-  return content
-    .split('\n')
-    .map((line) => {
-      let previous: string | null = null;
-      return line.replace(CHORD_TAG, (_, name: string) => {
-        const chord = simplifyChord(name, profile);
-        if (profile.removeRepeats && chord === previous) return '';
-        previous = chord;
-        return chordTag(chord);
-      });
-    })
-    .join('\n');
+export function simplifyContent(content: string, profile: ChordProfile): SimplifiedContent {
+  const originals: (string | null)[] = [];
+  const simplifyLine = (line: string) => {
+    let previous: string | null = null;
+    let text = '';
+    let i = 0;
+    // found as parseTabContent finds them, so `originals` has one for each it finds
+    for (let m = nextChord(line, i); m; m = nextChord(line, i)) {
+      text += line.substring(i, m.start);
+      i = m.end;
+      const chord = simplifyChord(m.chord, profile);
+      if (profile.removeRepeats && chord === previous) continue;
+      previous = chord;
+      originals.push(chord === m.chord ? null : m.chord);
+      text += chordTag(chord);
+    }
+    return text + line.substring(i);
+  };
+  return { content: content.split('\n').map(simplifyLine).join('\n'), originals };
 }

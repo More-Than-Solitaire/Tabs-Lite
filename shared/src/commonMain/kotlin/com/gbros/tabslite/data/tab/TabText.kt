@@ -55,11 +55,11 @@ data class TabText(
             value.marks.mapTo(marks) { it.copy(start = it.start + offset, end = it.end + offset) }
         }
 
-        /** Marks the text [content] appends as [chord] */
-        fun chord(chord: String, inline: Boolean, content: Builder.() -> Unit): Builder = apply {
+        /** Marks the text [content] appends as [chord], shown in place of [original] unless that's null */
+        fun chord(chord: String, inline: Boolean, original: String? = null, content: Builder.() -> Unit): Builder = apply {
             val start = text.length
             content()
-            chords.add(ChordSpan(start, text.length, chord, inline))
+            chords.add(ChordSpan(start, text.length, chord, inline, original))
         }
 
         /** Marks the text [content] appends with [mark] */
@@ -93,9 +93,10 @@ data class TabText(
 
 /**
  * [chord] is the English name, whatever notation it's shown in. An [inline] chord is drawn in place,
- * over its range, which holds the chord name as shown, marked [TextMark.Hidden].
+ * over its range, which holds the chord name as shown, marked [TextMark.Hidden]. [original] is the
+ * chord the tab has here if [chord] is a simpler one shown in its place, otherwise null.
  */
-data class ChordSpan(val start: Int, val end: Int, val chord: String, val inline: Boolean)
+data class ChordSpan(val start: Int, val end: Int, val chord: String, val inline: Boolean, val original: String? = null)
 
 /** [url] always has a scheme */
 data class LinkSpan(val start: Int, val end: Int, val url: String)

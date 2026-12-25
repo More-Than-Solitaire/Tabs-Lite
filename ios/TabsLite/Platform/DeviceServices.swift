@@ -313,7 +313,8 @@ final class PickedDocumentFiles: NSObject, Shared.DocumentFiles {
 /// PDF export: the tab's content laid out by `UIKitTabPdfRenderer`
 final class IosTabPdfWriter: NSObject, Shared.TabPdfWriter {
     func write(title: String, transposedContent: String, notation: Shared.ChordNotation) -> KotlinByteArray {
-        let blocks = Shared.TabContent(content: transposedContent, notation: notation).contentBlocks.map(SharedStubs.TabContentBlock.init)
+        // nothing in a PDF can be tapped to see what a simplified chord stands for, so it gets no originals
+        let blocks = Shared.TabContent(content: transposedContent, notation: notation, originals: []).contentBlocks.map(SharedStubs.TabContentBlock.init)
         // the title already names the artist ("Song - Artist", from TabViewModel.onExport)
         return UIKitTabPdfRenderer().pdf(title: title, artist: "", content: blocks, notation: notation.sameCase(in: SharedStubs.ChordNotation.self)).kotlinBytes
     }

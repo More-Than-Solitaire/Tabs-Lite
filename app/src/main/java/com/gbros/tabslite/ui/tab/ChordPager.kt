@@ -44,7 +44,7 @@ import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 
-/** The chord [title] (with an info icon showing [info], if any) and [note] above a pager of [pageCount] diagrams. */
+/** The chord [title] (with an info icon showing [info], if any), unless not [titleShown], and [note] above a pager of [pageCount] diagrams. */
 @Composable
 private fun TitledChordPager(
     title: String,
@@ -52,13 +52,14 @@ private fun TitledChordPager(
     modifier: Modifier = Modifier,
     info: String? = null,
     note: String? = null,
+    titleShown: Boolean = true,
     page: @Composable (page: Int) -> Unit,
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(
+        if (titleShown) Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
@@ -101,7 +102,7 @@ private fun TitledChordPager(
 /** An info icon that shows [text] in a tooltip when it's tapped, until something else is */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun InfoTooltipButton(text: String) {
+internal fun InfoTooltipButton(text: String) {
     val tooltip = rememberTooltipState(isPersistent = true)
     val scope = rememberCoroutineScope()
     // the tooltip may go up to the edge of the window, under the navigation buttons in landscape
@@ -133,8 +134,9 @@ fun PianoChordPager(
     modifier: Modifier = Modifier,
     notation: ChordNotation = ChordNotation.English,
     diagramHeight: Dp = DEFAULT_DIAGRAM_HEIGHT,
+    titleShown: Boolean = true,
 ) {
-    TitledChordPager(title = title, pageCount = voicings.size, modifier = modifier) { page ->
+    TitledChordPager(title = title, pageCount = voicings.size, modifier = modifier, titleShown = titleShown) { page ->
         val voicing = voicings[page]
         Column(
             modifier = Modifier
@@ -176,8 +178,9 @@ fun ChordPager(
     info: String? = null,
     note: String? = null,
     diagramHeight: Dp = DEFAULT_DIAGRAM_HEIGHT,
+    titleShown: Boolean = true,
 ) {
-    TitledChordPager(title = title, pageCount = chordVariations.size, modifier = modifier, info = info, note = note) { page ->
+    TitledChordPager(title = title, pageCount = chordVariations.size, modifier = modifier, info = info, note = note, titleShown = titleShown) { page ->
         ChordDiagram(
             variation = chordVariations[page],
             modifier = Modifier

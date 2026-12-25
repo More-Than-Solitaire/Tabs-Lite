@@ -45,6 +45,7 @@ import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.chord.ChordSequence
+import com.gbros.tabslite.data.chord.ChordSimplifier
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
@@ -139,7 +140,7 @@ private const val CORRECTIONS_WINDOW_MS = 60_000L
 /** This many corrections in [CORRECTIONS_WINDOW_MS] mean following isn't working well */
 private const val CORRECTIONS_TO_OFFER_CALIBRATION = 3
 
-/** The level chords are simplified to when simplifying starts from every chord as written: majors and minors */
+/** The level a TV simplifies chords to when it's turned on from a phone that shows every chord as written: majors and minors */
 private const val SIMPLIFY_START_LEVEL = 1
 
 /** The saved state key the ID of a playlist entry's tab is kept under */
@@ -292,7 +293,7 @@ data class SimplifyChordsUiState(
 
 /** The chord sheet for a chord the user tapped */
 data class ChordDetailsUiState(
-    /** The chord the user tapped */
+    /** The chord the user tapped, or the one the tab has there if they switched to it ([simplified]) */
     val chord: String,
 
     /** Or [simplerChord]'s if it has none; empty once loaded if there are no shapes for either */
@@ -305,7 +306,12 @@ data class ChordDetailsUiState(
     val pianoVoicings: List<PianoChordVoicing> = emptyList(),
     /** Whether the shapes have loaded, or why they didn't */
     val loadingState: LoadingState = LoadingState.Loading,
+    /** The two chords the sheet switches between if the one tapped is simplified, otherwise null */
+    val simplified: SimplifiedChordUiState? = null,
 )
+
+/** A chord shown simplified in the tab: the [simpler] one, the [original] the tab has, and which of them the chord sheet shows */
+data class SimplifiedChordUiState(val simpler: String, val original: String, val showsOriginal: Boolean)
 
 /** Where the user's own fix to the tab is, while the tab is shown with it */
 enum class OwnFixStatus {
@@ -589,8 +595,8 @@ class TabViewModel(
         val fontSizeSp: Float,
         /** Autoscroll's state, before [baseState] adds what comes from the settings and the tab */
         val autoscroll: AutoscrollUiState = AutoscrollUiState(),
-        /** The chord shown in the chord sheet, or null if it's closed */
-        val chordDetailsChord: String? = null,
+        /** The chord the chord sheet is open for, or null if it's closed */
+        val tappedChord: TappedChord? = null,
         /** The instrument the user picked while viewing this tab, if they did */
         val instrumentChosenHere: Instrument? = null,
         /** The playlist the user picked in the add to playlist dialog, or null */
@@ -656,6 +662,20 @@ class TabViewModel(
             sliderPosition != null -> Message.TabReloadedResetSpeed
             else -> Message.TabReloadedResetTranspose
         }
+    }
+
+    /** A chord the user tapped */
+    private data class TappedChord(
+        /** As it was shown */
+        val chord: String,
+        /** The chord the tab has there if a simpler one was shown, otherwise null */
+        val original: String?,
+        /** Whether the chord sheet was switched to [original] */
+        val showOriginal: Boolean = false,
+    ) {
+        /** The same chord written with flats or sharps */
+        fun respelled(useFlats: Boolean): TappedChord =
+            copy(chord = Chord.transposeChord(chord, 0, useFlats), original = original?.let { Chord.transposeChord(it, 0, useFlats) })
     }
 
     /** How a phone simplifies chords, on a TV it casts to */
@@ -808,14 +828,17 @@ class TabViewModel(
     /** How a phone simplifies chords on this TV, or null */
     private val phoneSimplify: Flow<PhoneSimplify?> = screen.map { it.phoneSimplify }.distinctUntilChanged()
 
+    /** How far chords are simplified, or null for every chord as written */
+    private val simplifyProfile: Flow<ChordProfile?> = combine(settings.settings, account.isPlus, phoneSimplify) { settings, isPlus, phone ->
+        if (phone != null) phone.profile else settings.chordProfile(isPlus)
+    }.distinctUntilChanged()
+
     /** The tab's content as shown, or null until it's worked out */
     private val transposed: StateFlow<TransposedContent?> = combine(
         source,
         screen.map { it.localTranspose }.distinctUntilChanged(),
         settings.observe { it.useFlats },
-        combine(settings.settings, account.isPlus, phoneSimplify) { settings, isPlus, phone ->
-            if (phone != null) phone.profile else settings.chordProfile(isPlus)
-        }.distinctUntilChanged(),
+        simplifyProfile,
         settings.observe { it.chordNotation },
     ) { source, localTranspose, useFlats, simplify, notation ->
         ContentOptions(source?.tab?.content.orEmpty(), shownTranspose(localTranspose, source?.savedTranspose), useFlats, simplify, notation)
@@ -823,8 +846,9 @@ class TabViewModel(
         // mapLatest, so quick taps on transpose drop the work for values they've already passed
         // transposing first, so a simplified chord is spelled like the transposed one
         val transposedText = TabContent.transpose(content, transpose, useFlats)
-        val text = if (simplify == null) transposedText else TabContent.simplify(transposedText, simplify)
-        TransposedContent(text, TabContent(text, notation), notation, transpose, simplify != null)
+        val simplified = simplify?.let { TabContent.simplify(transposedText, it) }
+        val text = simplified?.text ?: transposedText
+        TransposedContent(text, TabContent(text, notation, simplified?.originals.orEmpty()), notation, transpose, simplify != null)
     }.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** The instrument chords are shown for, with the tuning chosen for it (null for piano) */
@@ -871,15 +895,28 @@ class TabViewModel(
 
     /** The chord sheet, or null if it's closed */
     private val chordDetails: Flow<ChordDetailsUiState?> = combine(
-        screen.map { it.chordDetailsChord }.distinctUntilChanged(),
+        screen.map { it.tappedChord }.distinctUntilChanged(),
+        simplifyProfile,
         tuning,
-    ) { chord, tuning -> chord to tuning }.flatMapLatest { (chord, tuning) ->
+    ) { tapped, simplify, tuning -> tapped?.shown(simplify) to tuning }.distinctUntilChanged().flatMapLatest { (shown, tuning) ->
+        val chord = shown?.chord
         when {
             chord == null -> flowOf(null)
             tuning == null -> flowOf(ChordDetailsUiState(chord, pianoVoicings = PianoChord.voicings(chord).orEmpty(), loadingState = LoadingState.Success))
             else -> fretted(chord, tuning)
-        }
+        }.map { it?.copy(simplified = shown?.simplified) }
     }.flowOn(ioDispatcher)
+
+    /** The chord the chord sheet shows, and what it can switch between if the tab has another one there */
+    private data class ShownChord(val chord: String, val simplified: SimplifiedChordUiState?)
+
+    /** What the chord sheet shows for this chord with chords simplified to [profile], which can change while it's open */
+    private fun TappedChord.shown(profile: ChordProfile?): ShownChord {
+        if (original == null) return ShownChord(chord, null)
+        val simpler = if (profile == null) original else ChordSimplifier.simplify(original, profile)
+        if (simpler == original) return ShownChord(original, null)
+        return ShownChord(if (showOriginal) original else simpler, SimplifiedChordUiState(simpler, original, showOriginal))
+    }
 
     /** The chord sheet for [chord] in [tuning]: loading, then its shapes, or a simpler chord's if there are none for it */
     private fun fretted(chord: String, tuning: ChordTuning): Flow<ChordDetailsUiState> = flow {
@@ -1674,14 +1711,19 @@ class TabViewModel(
     /** Downloads the tab again because the user joined or left it, so it shows what they can read now */
     fun onAccessChanged() = load(forceReload = true)
 
-    /** Shows the shapes of [chord] in the chord sheet */
-    fun onChordClick(chord: String) {
-        screen.update { it.copy(chordDetailsChord = chord) }
+    /** Shows the shapes of [chord] in the chord sheet, which can switch to [original] if [chord] is simplified ([ChordSpan.original]) */
+    fun onChordClick(chord: String, original: String?) {
+        screen.update { it.copy(tappedChord = TappedChord(chord, original)) }
     }
 
     /** Closes the chord sheet */
     fun onChordDetailsDismiss() {
-        screen.update { it.copy(chordDetailsChord = null) }
+        screen.update { it.copy(tappedChord = null) }
+    }
+
+    /** Switches the chord sheet to the chord the tab has ([showOriginal]) or back to the simpler one shown in its place */
+    fun onChordDetailsOriginalChange(showOriginal: Boolean) {
+        screen.update { it.copy(tappedChord = it.tappedChord?.copy(showOriginal = showOriginal)) }
     }
 
     /** Sets the autoscroll speed slider to [newValue], from 0 to 1, without saving it yet */
@@ -2444,7 +2486,7 @@ class TabViewModel(
     fun onUseFlatsToggled(useFlats: Boolean, from: UseFlatsToggleLocation) {
         UsageMetrics.tabUseFlatsToggled(useFlats, from.metricName)
         // transposing by 0 writes the chord with the right accidental
-        screen.update { it.copy(chordDetailsChord = it.chordDetailsChord?.let { chord -> Chord.transposeChord(chord, 0, useFlats) }) }
+        screen.update { it.copy(tappedChord = it.tappedChord?.respelled(useFlats)) }
         viewModelScope.launch { settings.setUseFlats(useFlats) }
         sendToTv(CastCommand.UseFlats(useFlats))
     }
@@ -2501,25 +2543,17 @@ class TabViewModel(
     }
 
     /**
-     * At every chord as written, chords are simplified to majors and minors straight away, so tapping Simplify
-     * simplifies. It doesn't check Pro, which may not have loaded yet, so customized chords are never reset.
+     * The chords stay as they are until the slider is moved; only a Customize switch whose changes amount to one of
+     * the slider's levels is turned off. It doesn't check Pro, which may not have loaded yet, so customized chords are never reset.
      */
     fun onSimplifyOpened() {
         viewModelScope.launch {
-            // on a TV, how a phone simplifies chords stays until it's changed here
-            if (screen.value.phoneSimplify != null && state.value.chords.simplify.active) return@launch
-            takeOverPhoneSimplify()
             val current = settings.current()
-            var level = current.chordSimplifyLevel
-            if (current.chordSimplifyCustom) {
-                val (customLevel, customization) = current.chordCustomization.normalize(level)
-                if (customization.changes(customLevel)) return@launch
-                level = customLevel
-                settings.setChordSimplify(level, ChordCustomization())
-                settings.setChordSimplifyCustom(false)
-            }
-            if (level == ChordProfile.ORIGINAL_LEVEL) settings.setChordSimplifyLevel(SIMPLIFY_START_LEVEL)
-            simplifyOnTv()
+            if (!current.chordSimplifyCustom) return@launch
+            val (level, customization) = current.chordCustomization.normalize(current.chordSimplifyLevel)
+            if (customization.changes(level)) return@launch
+            settings.setChordSimplify(level, ChordCustomization())
+            settings.setChordSimplifyCustom(false)
         }
     }
 

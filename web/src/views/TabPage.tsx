@@ -1,6 +1,6 @@
 import type { ComponentChildren, RefObject } from 'preact';
 import { fullTypeOf } from '../model/versions';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, recordMetric, reportError, type Outcome } from '../sentry';
 import { fetchMyRating, rateTab } from '../data/ratings';
 import { fetchMyNote, saveMyNote } from '../data/notes';
@@ -269,7 +269,9 @@ function TabView({
   /** The transpose from the link, which isn't saved as the tab's own */
   const [sharedTranspose, setSharedTranspose] = useState(linkTranspose);
   const [prefs, updatePrefs] = usePreferences();
-  const [openChord, setOpenChord] = useState<string | null>(null);
+  const [openChord, setOpenChord] = useState<{ chord: string; original?: string } | null>(null);
+  // the same function each time, so the tab isn't drawn again whenever the page is
+  const showChord = useCallback((chord: string, original?: string) => setOpenChord({ chord, original }), []);
   const [scrolling, setScrolling] = useState(false);
   const [simplifying, setSimplifying] = useState(false);
   /** The tab's shared rating, which changes when the user rates it */
@@ -306,7 +308,9 @@ function TabView({
   const parsed = useMemo(() => {
     // transposing first, so a simplified chord is spelled like the transposed one
     const transposed = transposeContent(tab.content, transpose, prefs.useFlats);
-    return parseTabContent(simplify ? simplifyContent(transposed, simplify) : transposed);
+    if (!simplify) return parseTabContent(transposed);
+    const simplified = simplifyContent(transposed, simplify);
+    return parseTabContent(simplified.content, simplified.originals);
   }, [tab.content, transpose, prefs.useFlats, prefs.simplifyLevel, prefs.simplifyCustom, prefs.chordCustomization, isPlus]);
   const hasChords = parsed.chords.length > 0;
 
@@ -396,7 +400,7 @@ function TabView({
     notation: prefs.chordNotation,
     pinned,
     onPinnedChange: (pin: boolean) => updatePrefs(landscape ? { pinChordsLandscape: pin } : { pinChords: pin }),
-    onChord: setOpenChord,
+    onChord: showChord,
   };
   // in the side rail, pinned chords stick on their own, beside the tab
   const pinnedAbove = pinned && hasChords && railWidth === 0;
@@ -404,7 +408,7 @@ function TabView({
   const content = (
     <>
       <TabNote note={note} phone={phone !== null} />
-      <TabContentBlocks blocks={parsed.blocks} onChord={setOpenChord} notation={prefs.chordNotation} fontSize={fontSize} class="cast-content" />
+      <TabContentBlocks blocks={parsed.blocks} onChord={showChord} notation={prefs.chordNotation} fontSize={fontSize} class="cast-content" />
     </>
   );
 
@@ -481,7 +485,8 @@ function TabView({
       {simplifying && <SimplifyChordsDialog prefs={prefs} isPlus={isPlus} onChange={updatePrefs} onClose={() => setSimplifying(false)} />}
       {openChord && (
         <ChordDialog
-          chord={openChord}
+          chord={openChord.chord}
+          original={openChord.original}
           choice={chordStrip.choice}
           chordTunings={prefs.chordTunings}
           isPlus={isPlus}
@@ -997,7 +1002,7 @@ function TabToolbar({
     <div ref={toolbarRef} class="toolbar" data-covers={covers ? '' : undefined} role="toolbar" aria-label="Tab controls">
       <TransposeButtons transpose={transpose} onTranspose={onTranspose} />
       {simplifyLabel !== null && (
-        <button type="button" title="Simplify chords" aria-pressed={simplified} onClick={onSimplify}>
+        <button type="button" class={simplified ? 'primary' : undefined} title="Simplify chords" aria-pressed={simplified} onClick={onSimplify}>
           {simplifyLabel}
         </button>
       )}

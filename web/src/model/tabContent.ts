@@ -12,12 +12,14 @@ import { BLANK_LINE, nextChord, TAB_BLOCK, trimTabBlock } from './markup';
 export type InlinePart =
   | { kind: 'text'; text: string }
   | { kind: 'link'; text: string; href: string }
-  | { kind: 'chord'; chord: string };
+  | { kind: 'chord'; chord: string; original?: string };
 
 /** A chord drawn above a lyric line, starting at `column` (in characters). */
 export interface PositionedChord {
   column: number;
   chord: string;
+  /** The chord the tab has here, if `chord` is a simpler one shown in its place */
+  original?: string;
 }
 
 /** A lyric line from a `[tab]` block with the chords that sit above it. */
@@ -43,7 +45,9 @@ const URL_PATTERN =
   /(?:^|\W)(((ht|f)tp(s?):\/\/|www\.)(([\w-]+\.)+([\w\-.~]+\/?)*[\p{L}\p{N}.,%_=?&#\-+()[\]*$~@!:/{};']*))/giu;
 const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:\/\//i;
 
-export function parseTabContent(content: string): ParsedTab {
+/** Parses content into blocks. `originals` are from `simplifyContent`, for content it simplified. */
+export function parseTabContent(content: string, originals: readonly (string | null)[] = []): ParsedTab {
+  const nextOriginal = originals.values();
   const chords = new Set<string>();
   const blocks: ContentBlock[] = [];
 
@@ -57,7 +61,7 @@ export function parseTabContent(content: string): ParsedTab {
       return;
     }
     blankLineBefore ||= BLANK_LINE.test(raw.substring(0, raw.indexOf(text)));
-    blocks.push(inlineBlock(text, chords, blankLineBefore && blocks.length > 0));
+    blocks.push(inlineBlock(text, chords, nextOriginal, blankLineBefore && blocks.length > 0));
     blankLineBefore = BLANK_LINE.test(raw.substring(raw.lastIndexOf(text) + text.length));
   };
 
@@ -67,7 +71,7 @@ export function parseTabContent(content: string): ParsedTab {
 
     const inside = trimTabBlock(match[1]);
     if (inside) {
-      blocks.push(tabBlock(inside, chords, blankLineBefore && blocks.length > 0));
+      blocks.push(tabBlock(inside, chords, nextOriginal, blankLineBefore && blocks.length > 0));
       blankLineBefore = false;
     } else {
       blankLineBefore ||= BLANK_LINE.test(match[1]);
@@ -80,7 +84,13 @@ export function parseTabContent(content: string): ParsedTab {
   return { blocks, chords: [...chords] };
 }
 
-function tabBlock(content: string, chords: Set<string>, spaceBefore: boolean): ContentBlock {
+/** The next chord's original as a property, or none if the chord is as written */
+function takeOriginal(originals: Iterator<string | null>): { original?: string } {
+  const original = originals.next().value;
+  return original ? { original } : {};
+}
+
+function tabBlock(content: string, chords: Set<string>, originals: Iterator<string | null>, spaceBefore: boolean): ContentBlock {
   const lines = content.split(/\r?\n/).map((line): TabLine => {
     let text = '';
     const positioned: PositionedChord[] = [];
@@ -89,7 +99,7 @@ function tabBlock(content: string, chords: Set<string>, spaceBefore: boolean): C
       text += line.substring(i, m.start);
       i = m.end;
       chords.add(m.chord);
-      positioned.push({ column: text.length, chord: m.chord });
+      positioned.push({ column: text.length, chord: m.chord, ...takeOriginal(originals) });
       // The chord belongs to the next character. If there isn't one (end of line, or another
       // chord straight after), give it a space to sit on, like the app does.
       const next = line[i];
@@ -106,13 +116,13 @@ function tabBlock(content: string, chords: Set<string>, spaceBefore: boolean): C
   return { tab: true, lines, spaceBefore };
 }
 
-function inlineBlock(content: string, chords: Set<string>, spaceBefore: boolean): ContentBlock {
+function inlineBlock(content: string, chords: Set<string>, originals: Iterator<string | null>, spaceBefore: boolean): ContentBlock {
   const lines = content.split(/\r?\n/).map((line) => {
     const parts: InlinePart[] = [];
     let i = 0;
     for (let m = nextChord(line, i); m; m = nextChord(line, i)) {
       parts.push(...linkify(line.substring(i, m.start)));
-      parts.push({ kind: 'chord', chord: m.chord });
+      parts.push({ kind: 'chord', chord: m.chord, ...takeOriginal(originals) });
       chords.add(m.chord);
       i = m.end;
     }
@@ -166,6 +176,8 @@ export function normalizeUrl(url: string): string {
 export interface UnitChord {
   offset: number;
   chord: string;
+  /** As in `PositionedChord` */
+  original?: string;
 }
 
 /**
@@ -201,7 +213,8 @@ export function toLyricUnits(line: TabLine): LyricUnit[] {
     const unitText = text.substring(start, end);
     const unitChords: UnitChord[] = [];
     for (; c < chords.length && chords[c].column < end; c++) {
-      unitChords.push({ offset: Math.min(chords[c].column, text.length) - start, chord: chords[c].chord });
+      const { column, ...chord } = chords[c];
+      unitChords.push({ ...chord, offset: Math.min(column, text.length) - start });
     }
     if (unitText === '' && unitChords.length === 0) return;
     units.push(unitChords.length ? { text: unitText, chords: unitChords } : { text: unitText });

@@ -157,33 +157,41 @@ class TabContentSimplifyTest {
 
     @Test
     fun chordsBecomeSimpler() {
-        assertEquals("{ch:D}Today is {ch:Am}gonna be", TabContent.simplify("{ch:D7/G}Today is {ch:Am7}gonna be", ChordProfile.forLevel(1)))
+        assertEquals("{ch:D}Today is {ch:Am}gonna be", TabContent.simplify("{ch:D7/G}Today is {ch:Am7}gonna be", ChordProfile.forLevel(1)).text)
     }
 
     @Test
     fun aChordThatRepeatsTheOneBeforeItIsRemoved() {
-        assertEquals("[tab]{ch:A}   Hello world[/tab]", TabContent.simplify("[tab]{ch:A}   {ch:Am}Hello world[/tab]", majorsOnly))
+        assertEquals("[tab]{ch:A}   Hello world[/tab]", TabContent.simplify("[tab]{ch:A}   {ch:Am}Hello world[/tab]", majorsOnly).text)
     }
 
     @Test
     fun onlyRepeatsNextToEachOtherAreRemoved() {
-        assertEquals("{ch:A} {ch:D} {ch:A}", TabContent.simplify("{ch:A} {ch:D} {ch:Am}", majorsOnly))
+        assertEquals("{ch:A} {ch:D} {ch:A}", TabContent.simplify("{ch:A} {ch:D} {ch:Am}", majorsOnly).text)
     }
 
     @Test
     fun repeatsOnDifferentLinesAreKept() {
-        assertEquals("{ch:A}one\n{ch:A}two", TabContent.simplify("{ch:A}one\n{ch:Am}two", majorsOnly))
+        assertEquals("{ch:A}one\n{ch:A}two", TabContent.simplify("{ch:A}one\n{ch:Am}two", majorsOnly).text)
     }
 
     @Test
     fun repeatsCanBeKept() {
         val profile = ChordCustomization(keepRepeats = true).applyTo(majorsOnly)
-        assertEquals("{ch:A} {ch:A}", TabContent.simplify("{ch:A} {ch:Am}", profile))
+        assertEquals("{ch:A} {ch:A}", TabContent.simplify("{ch:A} {ch:Am}", profile).text)
     }
 
     @Test
     fun transposedChordsAreSimplified() {
         val transposed = TabContent.transpose("{ch:C7/E} {ch:Am7}", 2, useFlats = false)
-        assertEquals("{ch:D} {ch:Bm}", TabContent.simplify(transposed, ChordProfile.forLevel(1)))
+        assertEquals("{ch:D} {ch:Bm}", TabContent.simplify(transposed, ChordProfile.forLevel(1)).text)
+    }
+
+    @Test
+    fun simplifiedChordsRememberTheOneTheTabHas() {
+        val simplified = TabContent.simplify("{ch:C} {ch:Am7}\n[tab]{ch:A}   {ch:Am}Hello {ch:D/F#}world[/tab]", majorsOnly)
+        val chords = TabContent(simplified.text, originals = simplified.originals).contentBlocks.flatMap { it.content.chords }
+        // the Am is gone, so the chord after it isn't given its original
+        assertEquals(listOf("C" to null, "A" to "Am7", "A" to null, "D" to "D/F#"), chords.map { it.chord to it.original })
     }
 }

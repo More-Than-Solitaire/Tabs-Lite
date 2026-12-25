@@ -17,13 +17,15 @@ struct BlockFramesKey: PreferenceKey {
 
 /// Tab content (`TabContentBlockView.kt`): tablature and chord charts in monospaced lines that scroll sideways
 /// instead of wrapping, lyric lines with chords above their letters that wrap between words, and plain text
-/// with inline chords. Chords are links that open the chord sheet; other links open with `openURL`.
+/// with inline chords. Chords are links that open the chord sheet; other links open with `openURL`. Chords shown
+/// simplified are underlined with dots, except on a TV, where they can't be opened to see what the tab has.
 struct TabContentView: View {
     let blocks: [TabContentBlock]
     let fontSize: Double
     let fontStyle: FontStyle
     let notation: ChordNotation
-    let onChordClick: (String) -> Void
+    /// A chord was tapped, with the one the tab has there if the chord is simplified
+    let onChordClick: (String, String?) -> Void
     /// Shrinks tablature that's wider than the view to fit it, for a TV, where nothing can scroll it sideways
     var fitsTablature = false
     /// Where each block is in the `TabContentView.coordinateSpace`, for following chords (`FollowChordsScroller`)
@@ -51,7 +53,7 @@ struct TabContentView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .environment(\.openURL, OpenURLAction { url in
             if let chord = TabLineLayout.chordName(in: url) {
-                onChordClick(chord)
+                onChordClick(chord, TabLineLayout.chordOriginal(in: url))
                 return .handled
             }
             return .systemAction(url)
@@ -132,6 +134,7 @@ private struct MonospacedLine: View {
                 Text(chordRow)
                     .font(font.bold())
                     .fixedSize()
+                    .overlay(alignment: .bottomLeading) { simplifiedDots }
             }
             // a line of only chords (over spaces) needs no text line under it
             if line.chords.isEmpty || !line.text.allSatisfy({ $0.isWhitespace }) {
@@ -143,6 +146,22 @@ private struct MonospacedLine: View {
         }
     }
 
+    /// The dots under the row's simplified chords, each after as many spaces as the row has before it
+    @ViewBuilder private var simplifiedDots: some View {
+        #if !os(tvOS)
+        ForEach(TabLineLayout.chordRow(line.chords, display: notation.display).filter { $0.original != nil }, id: \.self) { chord in
+            HStack(spacing: 0) {
+                Text(String(repeating: "\u{00A0}", count: chord.column)).hidden()
+                Text(notation.display(chord.name)).hidden().simplifiedChordDots()
+            }
+            .font(font.bold())
+            .fixedSize()
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        #endif
+    }
+
     private var chordRow: AttributedString {
         var row = AttributedString()
         var length = 0
@@ -150,7 +169,7 @@ private struct MonospacedLine: View {
             row += AttributedString(String(repeating: " ", count: max(chord.column - length, 0)))
             length = max(chord.column, length)
             var name = AttributedString(notation.display(chord.name))
-            name.link = TabLineLayout.chordURL(chord.name)
+            name.link = TabLineLayout.chordURL(chord.name, original: chord.original)
             #if os(tvOS)
             // tvOS doesn't color links
             name.foregroundColor = .accentColor
@@ -257,10 +276,11 @@ private struct WordChords: View {
         // a link would take the remote's focus, one chord at a time
         Text(notation.display(wordChord.name)).font(chordFont).foregroundStyle(Color.accentColor)
         #else
-        Link(destination: TabLineLayout.chordURL(wordChord.name)) {
-            Text(notation.display(wordChord.name)).font(chordFont)
+        Link(destination: TabLineLayout.chordURL(wordChord.name, original: wordChord.original)) {
+            Text(notation.display(wordChord.name)).font(chordFont).simplifiedChordDots(wordChord.original != nil)
         }
         .accessibilityLabel(notation.display(wordChord.name))
+        .accessibilityValue(wordChord.original != nil ? L.s("chord_shown_simplified") : "")
         #endif
     }
 
@@ -279,36 +299,60 @@ private struct PlainBlock: View {
         if TabLineLayout.isSectionHeader(block.text) {
             Text(block.text).font(font.weight(.semibold)).foregroundStyle(.secondary)
         } else {
+            #if os(tvOS)
             Text(attributed).font(font)
+            #else
+            if #available(iOS 18.0, *), pieces.contains(where: \.simplified) {
+                pieces.reduce(Text(verbatim: "")) { text, piece in
+                    text + (piece.simplified ? Text(piece.text).customAttribute(SimplifiedChordMark()) : Text(piece.text))
+                }
+                .font(font)
+                .textRenderer(SimplifiedChordRenderer())
+            } else {
+                Text(attributed).font(font)
+            }
+            #endif
         }
     }
 
+    /// The text in one string. iOS 17 can't draw dots of our own in text that wraps, so it gets the system's.
     private var attributed: AttributedString {
+        pieces.reduce(into: AttributedString()) { result, piece in
+            var text = piece.text
+            #if !os(tvOS)
+            if piece.simplified { text.swiftUI.underlineStyle = Text.LineStyle(pattern: .dot) }
+            #endif
+            result += text
+        }
+    }
+
+    /// The text in order, with each simplified chord a piece of its own
+    private var pieces: [(text: AttributedString, simplified: Bool)] {
         let lines = TabLineLayout.lines(TabContentBlock(text: block.text, spans: block.spans.filter { !$0.kind.isChord }, tab: false))
-        var result = AttributedString()
+        var pieces: [(text: AttributedString, simplified: Bool)] = []
         // inline chords cover their name in the text: rebuild each line, swapping names for links
-        let chordSpans = block.spans.compactMap { span -> (Int, Int, String)? in
-            if case .chord(let name, _) = span.kind { return (span.start, span.end, name) }
+        let chordSpans = block.spans.compactMap { span -> (Int, Int, String, String?)? in
+            if case .chord(let name, _, let original) = span.kind { return (span.start, span.end, name, original) }
             return nil
         }
         let utf16 = Array(block.text.utf16)
         var cursor = 0
-        for (start, end, name) in chordSpans.sorted(by: { $0.0 < $1.0 }) where start >= cursor && end <= utf16.count {
-            result += linked(String(decoding: utf16[cursor..<start], as: UTF16.self), lines: lines)
+        for (start, end, name, original) in chordSpans.sorted(by: { $0.0 < $1.0 }) where start >= cursor && end <= utf16.count {
+            pieces.append((linked(String(decoding: utf16[cursor..<start], as: UTF16.self), lines: lines), false))
             var chord = AttributedString(notation.display(name))
-            chord.link = TabLineLayout.chordURL(name)
+            chord.link = TabLineLayout.chordURL(name, original: original)
             #if os(tvOS)
             // tvOS doesn't color links
             chord.foregroundColor = .accentColor
             #endif
             chord.inlinePresentationIntent = .stronglyEmphasized
-            result += chord
+            pieces.append((chord, original != nil))
             // the span also covers the non-breaking space after the name (`TabContent.kt`), keeping it off the next word
-            result += AttributedString("\u{00A0}")
+            pieces.append((AttributedString("\u{00A0}"), false))
             cursor = end
         }
-        result += linked(String(decoding: utf16[cursor...], as: UTF16.self), lines: lines)
-        return result
+        pieces.append((linked(String(decoding: utf16[cursor...], as: UTF16.self), lines: lines), false))
+        return pieces
     }
 
     /// Plain text with any URLs it contains made into links
@@ -327,3 +371,47 @@ private struct PlainBlock: View {
         return attributed
     }
 }
+
+#if !os(tvOS)
+/// Dots across the bottom of a simplified chord's name, spaced to start and end with it: the system's dotted underline
+/// has a fixed spacing, which looks like a dash and a dot under a narrow letter
+private struct SimplifiedChordDots: Shape {
+    /// How wide a dot is
+    static let size: CGFloat = 2
+
+    nonisolated func path(in rect: CGRect) -> Path {
+        let length = max(rect.width - Self.size, 0)
+        let gaps = max((length / (Self.size * 2)).rounded(), 1)
+        return Path { path in
+            for i in 0...Int(gaps) {
+                let x = rect.minX + length * CGFloat(i) / gaps
+                path.addEllipse(in: CGRect(x: x, y: rect.maxY - Self.size, width: Self.size, height: Self.size))
+            }
+        }
+    }
+}
+
+extension View {
+    /// Draws dots under a chord's name if it's `simplified`
+    fileprivate func simplifiedChordDots(_ simplified: Bool = true) -> some View {
+        overlay { if simplified { SimplifiedChordDots().fill(Color.accentColor) } }
+    }
+}
+
+/// Marks a simplified chord in text that `SimplifiedChordRenderer` draws
+@available(iOS 18.0, *)
+private struct SimplifiedChordMark: TextAttribute {}
+
+/// Draws text as usual, with dots under the chords marked with `SimplifiedChordMark`
+@available(iOS 18.0, *)
+private struct SimplifiedChordRenderer: TextRenderer {
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        for line in layout {
+            context.draw(line)
+            for run in line where run[SimplifiedChordMark.self] != nil {
+                context.fill(SimplifiedChordDots().path(in: run.typographicBounds.rect), with: .color(.accentColor))
+            }
+        }
+    }
+}
+#endif

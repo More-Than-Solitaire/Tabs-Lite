@@ -103,7 +103,7 @@ function neededChords(tabs: Map<string, { content: string }>, library: PlaylistL
     const tab = tabs.get(normalizeTabId(tabId));
     if (!tab) return;
     const transposed = transposeContent(tab.content, transpose, useFlats);
-    parseTabContent(simplify ? simplifyContent(transposed, simplify) : transposed).chords.forEach((c) => chords.add(c));
+    parseTabContent(simplify ? simplifyContent(transposed, simplify).content : transposed).chords.forEach((c) => chords.add(c));
   };
   for (const playlist of [library.favorites, ...library.playlists]) {
     for (const entry of playlist.entries) {

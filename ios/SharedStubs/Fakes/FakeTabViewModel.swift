@@ -185,7 +185,7 @@ public final class FakeTabViewModel: TabViewModeling {
         var events: [ChordEvent] = []
         for (blockIndex, block) in content.enumerated() {
             for span in block.spans {
-                if case .chord(let name, _) = span.kind {
+                if case .chord(let name, _, _) = span.kind {
                     events.append(ChordEvent(index: events.count, blockIndex: blockIndex, charOffset: span.start, name: name))
                 }
             }
@@ -195,11 +195,27 @@ public final class FakeTabViewModel: TabViewModeling {
 
     private func refreshContent() {
         guard let tab else { content = []; return }
-        var text = TabContentParser.transpose(tab.content, halfSteps: transpose, useFlats: store.settings.useFlats)
-        if store.settings.chordSimplifyLevel < SimplifyChordsUiState.originalLevel {
-            text = FakeTabViewModel.simplify(text, level: store.settings.chordSimplifyLevel)
+        let text = TabContentParser.transpose(tab.content, halfSteps: transpose, useFlats: store.settings.useFlats)
+        let written = TabContentParser.parse(text)
+        guard store.settings.chordSimplifyLevel < SimplifyChordsUiState.originalLevel else { content = written; return }
+        var originals = FakeTabViewModel.chordNames(written)[...]
+        content = TabContentParser.parse(FakeTabViewModel.simplify(text, level: store.settings.chordSimplifyLevel)).map { block in
+            var block = block
+            // simplifying here never removes a chord, so they're in the same order
+            block.spans = block.spans.map { span in
+                guard case .chord(let name, let inline, _) = span.kind, let original = originals.popFirst() else { return span }
+                return TabSpan(start: span.start, end: span.end, kind: .chord(name: name, inline: inline, original: original == name ? nil : original))
+            }
+            return block
         }
-        content = TabContentParser.parse(text)
+    }
+
+    /// The name of each chord in `blocks`, in order
+    private static func chordNames(_ blocks: [TabContentBlock]) -> [String] {
+        blocks.flatMap(\.spans).compactMap { span in
+            if case .chord(let name, _, _) = span.kind { return name }
+            return nil
+        }
     }
 
     /// A rough stand-in for `ChordSimplifier`: levels 0 and 1 drop everything but the root (and "m" at level 1)
@@ -267,13 +283,23 @@ public final class FakeTabViewModel: TabViewModeling {
     /// The text size a tab starts at before it's zoomed, in sp
     private static let defaultFontSize = 14.0
 
-    public func onChordClick(chord: String) {
+    public func onChordClick(chord: String, original: String?) {
+        showChord(chord, simplified: original.map { SimplifiedChordUiState(simpler: chord, original: $0, showsOriginal: false) })
+    }
+
+    public func onChordDetailsOriginalChange(showOriginal: Bool) {
+        guard var simplified = chordDetails?.simplified else { return }
+        simplified.showsOriginal = showOriginal
+        showChord(showOriginal ? simplified.original : simplified.simpler, simplified: simplified)
+    }
+
+    private func showChord(_ chord: String, simplified: SimplifiedChordUiState?) {
         let instrument = self.instrument
         if instrument == .piano {
-            chordDetails = ChordDetailsUiState(chord: chord, pianoVoicings: SampleChords.pianoVoicings(chord: chord), loadingState: .success)
+            chordDetails = ChordDetailsUiState(chord: chord, pianoVoicings: SampleChords.pianoVoicings(chord: chord), loadingState: .success, simplified: simplified)
         } else {
             let variations = SampleChords.variations(chord: chord, instrument: instrument)
-            chordDetails = ChordDetailsUiState(chord: chord, variations: variations, loadingState: variations.isEmpty ? .error(message: .messageChordLoadFailed, errorDetails: chord) : .success)
+            chordDetails = ChordDetailsUiState(chord: chord, variations: variations, loadingState: variations.isEmpty ? .error(message: .messageChordLoadFailed, errorDetails: chord) : .success, simplified: simplified)
         }
     }
 
@@ -438,7 +464,7 @@ public final class FakeTabViewModel: TabViewModeling {
         guard !instrument.isPlus || store.hasPro else { return }
         store.settings.instrument = instrument
         store.settings.chordTuning = ChordTuning.standard(instrument)
-        if let chord = chordDetails?.chord { onChordClick(chord: chord) }
+        if let details = chordDetails { showChord(details.chord, simplified: details.simplified) }
     }
 
     public func onTuningSelected(tuning: ChordTuning) {
@@ -451,10 +477,7 @@ public final class FakeTabViewModel: TabViewModeling {
         if landscape { store.settings.pinChordsInLandscape = pinChords } else { store.settings.pinChords = pinChords }
     }
     public func onPinnedChordColumnsChange(columns: Int) { store.settings.pinnedChordColumns = columns }
-    public func onSimplifyOpened() {
-        guard store.settings.chordSimplifyLevel == 4, !store.settings.chordSimplifyCustom else { return }
-        onSimplifyLevelChange(level: 1)
-    }
+    public func onSimplifyOpened() {}
     public func onSimplifyLevelChange(level: Int) {
         store.settings.chordSimplifyLevel = min(max(level, 0), 4)
         store.settings.chordCustomization = ChordCustomization()

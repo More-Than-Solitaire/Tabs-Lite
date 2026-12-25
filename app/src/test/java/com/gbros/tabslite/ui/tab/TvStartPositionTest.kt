@@ -41,7 +41,7 @@ class TvStartPositionTest {
                         onNavigateBack = {}, onNavigateToTabByTabId = noText, onArtistClicked = { _, _ -> },
                         onPlaylistNextSongClick = {}, onPlaylistPreviousSongClick = {},
                         onTransposeUpClick = {}, onTransposeDownClick = {}, onTransposeResetClick = {},
-                        onTextClick = noText, onZoom = {}, onZoomFinished = {}, onChordDetailsDismiss = {},
+                        onTextClick = { _, _ -> }, onZoom = {}, onZoomFinished = {}, onChordDetailsDismiss = {},
                         onAutoscrollSliderValueChange = {}, onAutoscrollButtonClick = {}, onAutoscrollSliderValueChangeFinished = {},
                         onReload = {}, onFavoriteButtonClick = {}, onAddPlaylistDialogPlaylistSelected = {}, onAddToPlaylist = {},
                         onCreatePlaylist = { _, _ -> }, onInstrumentSelected = {}, onTuningSelected = {},

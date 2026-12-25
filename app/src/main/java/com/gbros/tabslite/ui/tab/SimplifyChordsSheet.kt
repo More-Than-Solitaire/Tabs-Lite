@@ -4,10 +4,12 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.heightIn
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -20,9 +22,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -39,11 +41,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.chord.ChordCustomization
+import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.ui.common.ProBadge
@@ -88,7 +95,7 @@ private fun levelDescription(level: Int): Int = when (level) {
     else -> R.string.simplify_level_4_description
 }
 
-/** The button that opens the simplify sheet: "Simplify" while chords are as written, otherwise "Simplified"; short, so the header's buttons fit on one row */
+/** The button that opens the simplify sheet: "Simplify" while chords are as written, otherwise filled in and naming the level; short, so the header's buttons fit on one row */
 @Composable
 fun SimplifyChordsButton(state: SimplifyChordsUiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
     if (!state.active) {
@@ -96,8 +103,11 @@ fun SimplifyChordsButton(state: SimplifyChordsUiState, onClick: () -> Unit, modi
             Text(stringResource(R.string.tab_simplify), maxLines = 1)
         }
     } else {
-        FilledTonalButton(onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 12.dp)) {
-            Text(stringResource(R.string.tab_simplified), maxLines = 1)
+        val level = stringResource(state.shortLabelResId())
+        val description = stringResource(R.string.simplify_title) + ", " + level
+        Button(onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 12.dp)) {
+            // "Majors only" alone doesn't say what the button does
+            Text(level, maxLines = 1, modifier = Modifier.semantics { contentDescription = description })
         }
     }
 }
@@ -114,7 +124,7 @@ internal fun simplifyShortLabel(level: Int): Int = when (level) {
     else -> R.string.simplify_short_3
 }
 
-/** A sheet to pick how far chords are simplified, from Beginner to Advanced, and (with Pro) which kinds of chord to keep */
+/** A sheet to pick how far chords are simplified, from majors only to every chord as written, and (with Pro) which kinds of chord to keep */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SimplifyChordsSheet(state: SimplifyChordsUiState, actions: SimplifyChordsActions, onDismiss: () -> Unit) {
@@ -127,7 +137,7 @@ fun SimplifyChordsSheet(state: SimplifyChordsUiState, actions: SimplifyChordsAct
 /** The simplify sheet's content: the level slider and, if [SimplifyChordsUiState.showCustomize], the Customize section. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: SimplifyChordsActions) {
+internal fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: SimplifyChordsActions) {
     // the slider moves as it's dragged, and the level is saved when it's let go
     var sliderLevel by remember { mutableIntStateOf(state.level) }
     LaunchedEffect(state.level) { sliderLevel = state.level }
@@ -160,10 +170,14 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
                 stateDescription = levelTitle
             },
         )
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.simplify_beginner), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-            Text(stringResource(R.string.simplify_advanced), style = MaterialTheme.typography.labelMedium)
-        }
+        SimplifyLevelLabels(
+            level = sliderLevel,
+            notation = state.notation,
+            onLevelClick = {
+                sliderLevel = it
+                if (it != state.level) actions.onLevelChange(it)
+            },
+        )
         Spacer(Modifier.height(8.dp))
         Text(styledStringResource(levelDescription(sliderLevel)), style = MaterialTheme.typography.bodyMedium)
 
@@ -213,6 +227,70 @@ private fun SimplifyChordsContent(state: SimplifyChordsUiState, actions: Simplif
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** The chord each level of the simplify slider but the last adds to the one before it, which labels its stop */
+private val LEVEL_EXAMPLES = listOf("A", "Am", "A7", "D/F#")
+
+/** The least width and height of a slider stop's label, to tap it */
+private val STOP_LABEL_SIZE = 48.dp
+
+/** How far the slider's first and last stops are from its ends: between its dots there and where its thumb goes */
+private val STOP_INSET = 5.dp
+
+/**
+ * A label under each stop of the simplify slider, which moves it there: the chord it adds, which is short and needs no
+ * translation, and "All" for the last. If they don't fit (large text), only the first and last are shown.
+ */
+@Composable
+private fun SimplifyLevelLabels(level: Int, notation: ChordNotation, onLevelClick: (level: Int) -> Unit) {
+    val labels = LEVEL_EXAMPLES.mapIndexed { i, chord -> (if (i > 0) "+ " else "") + notation.display(chord) } + stringResource(R.string.simplify_stop_original)
+    Layout(
+        // the end labels are centered under the slider's ends, so they reach into the sheet's padding
+        modifier = Modifier.fillMaxWidth(),
+        content = {
+            labels.forEachIndexed { i, label ->
+                val name = stringResource(simplifyLevelName(i))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        // a keyboard or remote moves the slider itself
+                        .focusProperties { canFocus = false }
+                        .selectable(selected = i == level, role = Role.RadioButton, onClick = { onLevelClick(i) })
+                        .semantics { contentDescription = name },
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (i == level) FontWeight.Bold else null,
+                        color = if (i == level) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val inset = STOP_INSET.roundToPx()
+        val stopSpacing = (constraints.maxWidth - 2 * inset) / measurables.lastIndex
+        val endWidth = STOP_LABEL_SIZE.roundToPx()
+        val fits = measurables.withIndex().all { (i, label) ->
+            label.maxIntrinsicWidth(Constraints.Infinity) <= if (i == 0 || i == measurables.lastIndex) endWidth else stopSpacing
+        }
+        val height = maxOf(STOP_LABEL_SIZE.roundToPx(), measurables.maxOf { it.maxIntrinsicHeight(Constraints.Infinity) })
+        val shown = measurables.withIndex().filter { (i, _) -> fits || i == 0 || i == measurables.lastIndex }.map { (i, label) ->
+            val end = i == 0 || i == measurables.lastIndex
+            val width = if (!end) stopSpacing else maxOf(endWidth, label.maxIntrinsicWidth(Constraints.Infinity)).coerceAtMost(constraints.maxWidth / 2)
+            // centered on the stop, or kept inside the slider's ends if it's wider than the room beside them
+            val x = when {
+                width <= endWidth || !end -> inset + i * stopSpacing - width / 2
+                i == 0 -> 0
+                else -> constraints.maxWidth - width
+            }
+            x to label.measure(Constraints.fixed(width, height))
+        }
+        layout(constraints.maxWidth, height) { shown.forEach { (x, label) -> label.placeRelative(x, 0) } }
     }
 }
 

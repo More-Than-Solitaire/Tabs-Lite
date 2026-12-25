@@ -260,13 +260,29 @@ public struct ChordDetailsUiState: Hashable, Sendable {
     public var missingReported: Bool = false
     public var pianoVoicings: [PianoChordVoicing] = []
     public var loadingState: LoadingState = .loading
-    public init(chord: String, variations: [ChordVariation] = [], simplerChord: String? = nil, missingReported: Bool = false, pianoVoicings: [PianoChordVoicing] = [], loadingState: LoadingState = .loading) {
+    /// The two chords the sheet switches between if the one tapped is simplified
+    public var simplified: SimplifiedChordUiState? = nil
+    public init(chord: String, variations: [ChordVariation] = [], simplerChord: String? = nil, missingReported: Bool = false, pianoVoicings: [PianoChordVoicing] = [], loadingState: LoadingState = .loading, simplified: SimplifiedChordUiState? = nil) {
         self.chord = chord
         self.variations = variations
         self.simplerChord = simplerChord
         self.missingReported = missingReported
         self.pianoVoicings = pianoVoicings
         self.loadingState = loadingState
+        self.simplified = simplified
+    }
+}
+
+/// `ui.tab.SimplifiedChordUiState`: a chord shown simplified in the tab, and the one the tab has
+public struct SimplifiedChordUiState: Hashable, Sendable {
+    public var simpler: String
+    public var original: String
+    /// Whether the chord sheet shows `original`
+    public var showsOriginal: Bool
+    public init(simpler: String, original: String, showsOriginal: Bool) {
+        self.simpler = simpler
+        self.original = original
+        self.showsOriginal = showsOriginal
     }
 }
 

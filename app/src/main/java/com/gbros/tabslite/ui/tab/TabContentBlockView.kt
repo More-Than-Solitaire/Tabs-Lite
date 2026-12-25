@@ -69,7 +69,7 @@ fun rememberTabTextMeasurer(): TextMeasurer = rememberTextMeasurer(cacheSize = T
 
 /**
  * One [block] of the tab with its chords over the text, always left to right, as their places are measured from the left. [onTextTap] gets
- * the character tapped off a chord. Sharing [textMeasurer] ([rememberTabTextMeasurer]) between blocks saves laying out chord names again.
+ * the character tapped off a chord. Chords shown simplified are underlined if [markSimplified]. Sharing [textMeasurer] ([rememberTabTextMeasurer]) between blocks saves laying out chord names again.
  */
 @Composable
 fun TabContentBlockView(
@@ -83,10 +83,11 @@ fun TabContentBlockView(
     onTextTap: ((charOffset: Int) -> Unit)? = null,
     onChordTap: ((charOffset: Int) -> Unit)? = null,
     textMeasurer: TextMeasurer = rememberTabTextMeasurer(),
-    onChordClick: (chord: String) -> Unit
+    markSimplified: Boolean = true,
+    onChordClick: (chord: ChordSpan) -> Unit
 ) = CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     // as wide as there is room for, so every block starts at the left there too
-    BlockView(modifier.fillMaxWidth(), block, fontSizeSp, fontStyle, notation, highlightedChordOffset, onHighlightedChordPositioned, onTextTap, onChordTap, textMeasurer, onChordClick)
+    BlockView(modifier.fillMaxWidth(), block, fontSizeSp, fontStyle, notation, highlightedChordOffset, onHighlightedChordPositioned, onTextTap, onChordTap, textMeasurer, markSimplified, onChordClick)
 }
 
 /** [TabContentBlockView]'s content: a [MonospaceBlockView], or text that wraps with its chords. */
@@ -102,7 +103,8 @@ private fun BlockView(
     onTextTap: ((charOffset: Int) -> Unit)?,
     onChordTap: ((charOffset: Int) -> Unit)?,
     textMeasurer: TextMeasurer,
-    onChordClick: (chord: String) -> Unit
+    markSimplified: Boolean,
+    onChordClick: (chord: ChordSpan) -> Unit
 ) {
     if (block.monospace) {
         MonospaceBlockView(
@@ -115,6 +117,7 @@ private fun BlockView(
             onTextTap = onTextTap,
             onChordTap = onChordTap,
             textMeasurer = textMeasurer,
+            markSimplified = markSimplified,
             onChordClick = onChordClick
         )
         return
@@ -149,6 +152,7 @@ private fun BlockView(
             onTextTap = onTextTap,
             onChordTap = onChordTap,
             textMeasurer = textMeasurer,
+            markSimplified = markSimplified,
             onChordClick = onChordClick
         )
     }
@@ -169,7 +173,8 @@ private fun MonospaceBlockView(
     onTextTap: ((charOffset: Int) -> Unit)? = null,
     onChordTap: ((charOffset: Int) -> Unit)? = null,
     textMeasurer: TextMeasurer,
-    onChordClick: (chord: String) -> Unit
+    markSimplified: Boolean,
+    onChordClick: (chord: ChordSpan) -> Unit
 ) {
     val contentFontFamily = remember { Font(R.font.roboto_mono_regular).toFontFamily() }
     val chordFontFamily = remember { Font(R.font.roboto_mono_bold).toFontFamily() }
@@ -226,6 +231,7 @@ private fun MonospaceBlockView(
                     onTextTap = onTextTap,
                     onChordTap = onChordTap,
                     textMeasurer = textMeasurer,
+                    markSimplified = markSimplified,
                     onChordClick = onChordClick
                 )
             }
@@ -249,7 +255,8 @@ private fun ChordAnnotatedText(
     onTextTap: ((charOffset: Int) -> Unit)? = null,
     onChordTap: ((charOffset: Int) -> Unit)? = null,
     textMeasurer: TextMeasurer,
-    onChordClick: (chord: String) -> Unit
+    markSimplified: Boolean,
+    onChordClick: (chord: ChordSpan) -> Unit
 ) {
     val textLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
     val currentOnTextTap by rememberUpdatedState(onTextTap)
@@ -284,17 +291,17 @@ private fun ChordAnnotatedText(
             )
 
             for ((i, annotation) in chordAnnotations.withIndex()) {
-                val chord = annotation.chord
                 val highlighted = annotation.start == highlightedChordOffset
                 ChordButton(
                     name = chordNames[i],
                     highlighted = highlighted,
+                    simplified = markSimplified && annotation.original != null,
                     // report where the chord being played is, so the tab can scroll to keep it in view
                     modifier = if (highlighted) Modifier.onGloballyPositioned { onHighlightedChordPositioned(it.positionInWindow().y) } else Modifier,
                     // while following chords, a tap follows from the chord, so its chart moves to a long press
-                    onLongClick = if (onChordTap != null) { { currentOnChordClick(chord) } } else null,
+                    onLongClick = if (onChordTap != null) { { currentOnChordClick(annotation) } } else null,
                 ) {
-                    currentOnChordTap?.invoke(annotation.start) ?: currentOnChordClick(chord)
+                    currentOnChordTap?.invoke(annotation.start) ?: currentOnChordClick(annotation)
                 }
             }
         }

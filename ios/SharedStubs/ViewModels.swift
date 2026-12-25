@@ -99,7 +99,9 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onTransposeUpClick()
     func onTransposeDownClick()
     func onReload()
-    func onChordClick(chord: String)
+    /// Opens the chord sheet, which can switch to `original` if `chord` is simplified (`TabSpan.Kind.chord`)
+    func onChordClick(chord: String, original: String?)
+    func onChordDetailsOriginalChange(showOriginal: Bool)
     func onChordDetailsDismiss()
     func onAutoscrollSliderValueChange(newValue: Double)
     func onAutoscrollSliderValueChangeFinished()
@@ -168,6 +170,11 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onSimplifyQualityToggled(quality: ChordQuality, keep: Bool)
     func onSimplifyKeepBassToggled(keep: Bool)
     func onSimplifyKeepRepeatsToggled(keep: Bool)
+}
+
+extension TabViewModeling {
+    /// Opens the chord sheet for a chord with nothing to switch to, such as a pinned one
+    public func onChordClick(chord: String) { onChordClick(chord: chord, original: nil) }
 }
 
 /// `ui.playlist.PlaylistViewModel`

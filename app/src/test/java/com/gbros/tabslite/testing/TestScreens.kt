@@ -793,7 +793,11 @@ class TestTabScreen internal constructor(
      * Tap a chord in the tab, which opens its shapes. [chord] is the name the chord button was
      * given, always in English.
      */
-    fun tapChord(chord: String) = viewModel.onChordClick(chord)
+    fun tapChord(chord: String) =
+        viewModel.onChordClick(chord, state.value.content.flatMap { it.content.chords }.firstOrNull { it.chord == chord }?.original)
+
+    /** Switch the open chord's shapes to the chord the tab has, or back to the simplified one */
+    fun showOriginalChord(showOriginal: Boolean) = viewModel.onChordDetailsOriginalChange(showOriginal)
 
     /** Close the chord's shapes */
     fun closeChord() = viewModel.onChordDetailsDismiss()

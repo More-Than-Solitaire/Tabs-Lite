@@ -112,7 +112,7 @@ func typeCountsFrom(_ counts: [Shared.TabType: KotlinInt]) -> [SharedStubs.TabTy
 extension SharedStubs.TabContentBlock {
     init(_ block: Shared.TabContentBlock) {
         let chords = block.content.chords.map { span in
-            SharedStubs.TabSpan(start: Int(span.start), end: Int(span.end), kind: .chord(name: span.chord, inline: span.inline))
+            SharedStubs.TabSpan(start: Int(span.start), end: Int(span.end), kind: .chord(name: span.chord, inline: span.inline, original: span.original))
         }
         let links = block.content.links.map { span in
             SharedStubs.TabSpan(start: Int(span.start), end: Int(span.end), kind: .link(url: span.url))
@@ -493,7 +493,8 @@ extension SharedStubs.TabUiState {
                 simplerChord: details.simplerChord,
                 missingReported: details.missingReported,
                 pianoVoicings: details.pianoVoicings.map(SharedStubs.PianoChordVoicing.init),
-                loadingState: SharedStubs.LoadingState(details.loadingState)
+                loadingState: SharedStubs.LoadingState(details.loadingState),
+                simplified: details.simplified.map { SharedStubs.SimplifiedChordUiState(simpler: $0.simpler, original: $0.original, showsOriginal: $0.showsOriginal) }
             )
         }
         addToPlaylist = SharedStubs.AddToPlaylistUiState(

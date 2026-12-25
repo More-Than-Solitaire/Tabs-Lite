@@ -12,6 +12,7 @@ import {
   withQuality,
   type ChordQuality,
 } from '../src/model/chordSimplify';
+import { parseTabContent, type TabLine } from '../src/model/tabContent';
 
 // the same cases as the app's ChordSimplifierTest and TabContentSimplifyTest
 
@@ -120,27 +121,35 @@ describe('customizing', () => {
 });
 
 describe('simplifyContent', () => {
+  it('remembers the chord the tab has', () => {
+    const { content, originals } = simplifyContent('{ch:C} {ch:Am7}\n[tab]{ch:A}   {ch:Am}Hello {ch:D/F#}world[/tab]', profileForLevel(0));
+    const [inline, tab] = parseTabContent(content, originals).blocks;
+    expect(inline.lines[0]).toEqual([{ kind: 'chord', chord: 'C' }, { kind: 'text', text: ' ' }, { kind: 'chord', chord: 'A', original: 'Am7' }]);
+    // the Am is gone, so the chord after it isn't given its original
+    expect((tab.lines[0] as TabLine).chords.map(({ chord, original }) => [chord, original])).toEqual([['A', undefined], ['D', 'D/F#']]);
+  });
+
   const majorsOnly = profileForLevel(0);
 
   it('makes chords simpler', () => {
-    expect(simplifyContent('{ch:D7/G}Today is {ch:Am7}gonna be', profileForLevel(1))).toBe('{ch:D}Today is {ch:Am}gonna be');
+    expect(simplifyContent('{ch:D7/G}Today is {ch:Am7}gonna be', profileForLevel(1)).content).toBe('{ch:D}Today is {ch:Am}gonna be');
   });
 
   it('removes a chord that repeats the one before it', () => {
-    expect(simplifyContent('[tab]{ch:A}   {ch:Am}Hello world[/tab]', majorsOnly)).toBe('[tab]{ch:A}   Hello world[/tab]');
+    expect(simplifyContent('[tab]{ch:A}   {ch:Am}Hello world[/tab]', majorsOnly).content).toBe('[tab]{ch:A}   Hello world[/tab]');
   });
 
   it('only removes repeats next to each other', () => {
-    expect(simplifyContent('{ch:A} {ch:D} {ch:Am}', majorsOnly)).toBe('{ch:A} {ch:D} {ch:A}');
+    expect(simplifyContent('{ch:A} {ch:D} {ch:Am}', majorsOnly).content).toBe('{ch:A} {ch:D} {ch:A}');
   });
 
   it('keeps repeats on different lines', () => {
-    expect(simplifyContent('{ch:A}one\n{ch:Am}two', majorsOnly)).toBe('{ch:A}one\n{ch:A}two');
+    expect(simplifyContent('{ch:A}one\n{ch:Am}two', majorsOnly).content).toBe('{ch:A}one\n{ch:A}two');
   });
 
   it('can keep repeats', () => {
     const profile = applyCustomization({ ...NO_CUSTOMIZATION, keepRepeats: true }, majorsOnly);
-    expect(simplifyContent('{ch:A} {ch:Am}', profile)).toBe('{ch:A} {ch:A}');
+    expect(simplifyContent('{ch:A} {ch:Am}', profile).content).toBe('{ch:A} {ch:A}');
   });
 
   it('keeps repeats at every chord unless the user removes them', () => {

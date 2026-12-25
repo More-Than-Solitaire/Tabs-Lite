@@ -1024,6 +1024,10 @@ class CastToTvTest {
 
         tab.openSimplify()
         settle()
+        assertEquals(emptyList<CastCommand>(), castTransport.commands)
+
+        tab.setSimplifyLevel(1)
+        settle()
         assertEquals(CastCommand.Simplify(true, 1), lastSimplify())
 
         tab.setSimplifyLevel(0)

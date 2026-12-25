@@ -31,6 +31,7 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.chord.ChordMarker
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordSequence
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.PianoChord
@@ -49,6 +50,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The tab screen on a phone: what overlaps, what fits with large text, where it starts and what a screen reader says */
 @RunWith(RobolectricTestRunner::class)
@@ -103,7 +105,7 @@ class TabScreenLayoutTest {
                         onNavigateBack = {}, onNavigateToTabByTabId = {}, onArtistClicked = { _, _ -> },
                         onPlaylistNextSongClick = {}, onPlaylistPreviousSongClick = {},
                         onTransposeUpClick = {}, onTransposeDownClick = {}, onTransposeResetClick = {},
-                        onTextClick = {}, onZoom = {}, onZoomFinished = {}, onChordDetailsDismiss = {},
+                        onTextClick = { _, _ -> }, onZoom = {}, onZoomFinished = {}, onChordDetailsDismiss = {},
                         onAutoscrollSliderValueChange = {}, onAutoscrollButtonClick = {}, onAutoscrollSliderValueChangeFinished = {},
                         onReload = { reloads++ }, onFavoriteButtonClick = {}, onAddPlaylistDialogPlaylistSelected = {}, onAddToPlaylist = {},
                         onCreatePlaylist = { _, _ -> }, onInstrumentSelected = {}, onTuningSelected = {},
@@ -177,6 +179,19 @@ class TabScreenLayoutTest {
             assertTrue("$text is ${bounds.bottom - bounds.top} tall", bounds.bottom - bounds.top < 60.dp)
         }
         assertTrue("up to ${up.right}", up.right <= 411.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w384dp-h832dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theHeadersControlsFitOnOneRowWhileChordsAreSimplified() {
+        for (level in 0 until ChordProfile.ORIGINAL_LEVEL) {
+            state = loaded.copy(chords = loaded.chords.copy(simplify = SimplifyChordsUiState(level = level)))
+            if (level == 0) open() else compose.waitForIdle()
+            val simplify = compose.onNode(hasContentDescription("Simplify chords", substring = true), useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val version = compose.onNode(hasText("Version 2") and hasClickAction()).getUnclippedBoundsInRoot()
+            assertTrue("level $level: $simplify, $version", simplify.right < version.left && version.top < simplify.bottom && simplify.top < version.bottom)
+        }
     }
 
     @Test

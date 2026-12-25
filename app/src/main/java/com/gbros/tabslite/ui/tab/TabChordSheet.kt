@@ -14,6 +14,7 @@ import com.gbros.tabslite.data.chord.Instrument
 internal fun TabChordSheet(
     state: TabUiState,
     onDismiss: () -> Unit,
+    onOriginalChange: (showOriginal: Boolean) -> Unit,
     onInstrumentSelected: (Instrument) -> Unit,
     onTuningSelected: (ChordTuning) -> Unit,
     onNavigateToAccount: () -> Unit,
@@ -39,6 +40,8 @@ internal fun TabChordSheet(
         simplerChord = details.simplerChord,
         missingReported = details.missingReported,
         onDismiss = onDismiss,
+        simplified = details.simplified,
+        onOriginalChange = onOriginalChange,
         onInstrumentSelected = onInstrumentSelected,
         onTuningSelected = onTuningSelected,
         onNavigateToAccount = onNavigateToAccount,
