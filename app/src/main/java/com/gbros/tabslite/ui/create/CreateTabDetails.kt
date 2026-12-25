@@ -53,6 +53,7 @@ import com.gbros.tabslite.ui.common.TablatureInstrumentPicker
 import com.gbros.tabslite.ui.common.label
 import com.gbros.tabslite.ui.tab.capoText
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.withPlainLineBreaks
 
 /** A detail of the tab being written that opens in its own bottom sheet */
 enum class TabDetail { Song, Summary, Type, Difficulty, Tuning, Capo, Description }
@@ -261,7 +262,7 @@ fun TabDetailSheet(
                 TabDetail.Description -> {
                     SheetTitle(stringResource(id = R.string.label_create_tab_version_description), stringResource(id = R.string.hint_create_tab_version_description))
                     OutlinedTextField(
-                        value = descriptionText,
+                        value = descriptionText.withPlainLineBreaks(),
                         onValueChange = { descriptionText = it; actions.versionDescriptionUpdated(it) },
                         minLines = 3,
                         maxLines = 8,
@@ -274,7 +275,7 @@ fun TabDetailSheet(
                 TabDetail.Summary -> {
                     SheetTitle(stringResource(id = R.string.label_edit_summary), stringResource(id = R.string.hint_edit_summary))
                     OutlinedTextField(
-                        value = summaryText,
+                        value = summaryText.withPlainLineBreaks(),
                         onValueChange = { summaryText = it; actions.summaryUpdated(it) },
                         minLines = 2,
                         maxLines = 6,

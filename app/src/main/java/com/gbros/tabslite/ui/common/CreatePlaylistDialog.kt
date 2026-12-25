@@ -22,6 +22,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.withPlainLineBreaks
 
 /** Dialog asking for a new playlist's title and description; Confirm stays disabled while the title is blank */
 @Composable
@@ -48,7 +49,7 @@ fun CreatePlaylistDialog(onConfirm: (newPlaylistTitle: String, newPlaylistDescri
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
                 )
                 TextField(
-                    value = description,
+                    value = description.withPlainLineBreaks(),
                     onValueChange = {description = it},
                     placeholder = { Text(stringResource(id = R.string.placeholder_playlist_description)) },
                     modifier = Modifier

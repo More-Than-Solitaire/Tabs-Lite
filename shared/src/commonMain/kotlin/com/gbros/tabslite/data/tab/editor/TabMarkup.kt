@@ -3,6 +3,7 @@ package com.gbros.tabslite.data.tab.editor
 import com.gbros.tabslite.data.tab.TabMarkupSyntax
 import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_END
 import com.gbros.tabslite.data.tab.TabMarkupSyntax.TAB_START
+import com.gbros.tabslite.utilities.withPlainLineBreaks
 
 /**
  * [serialize] of a parsed document shows the same lines, text and chords as the original content, though lyric
@@ -20,7 +21,7 @@ object TabMarkup {
 
     /** [content] as a [TabDocument], or [TabDocument.empty] if it has nothing in it */
     fun parse(content: String): TabDocument {
-        val normalized = content.replace("\r\n", "\n").replace('\r', '\n')
+        val normalized = content.replace("\r\n", "\n").withPlainLineBreaks()
         val blocks = TabMarkupSyntax.segments(normalized, blankLinesInsideTabBlocksCount = true).map { segment ->
             val lines = segment.text.split('\n').map { parseLine(it) }
             // the gap before a block is an empty line at its start
