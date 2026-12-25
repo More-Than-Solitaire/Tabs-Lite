@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KINDS, lookupName, simplerNames } from '../src/model/chordLookup';
+import { isNoChord, KINDS, lookupName, simplerNames } from '../src/model/chordLookup';
 
 // The same cases as the app's ChordLookupTest.kt
 const lookups = (expected: Record<string, string>) => {
@@ -58,7 +58,21 @@ describe('lookupName', () => {
       'A#º': 'A#dim',
       'Dm#5': 'Dm#5',
       'Emmaj9': 'Em(maj9)',
+      'F7M': 'Fmaj7',
+      'Cm7M': 'Cm(maj7)',
+      'GMA7': 'Gmaj7',
+      'BAug': 'Baug',
+      'CAdd9': 'Cadd9',
+      'FAdd9': 'Fadd9',
+      'G7add13': 'G13',
+      'Fmaj7add13': 'Fmaj13',
+      'Dm7#5': 'Dm7#5',
+      'G6add11': 'G6add11',
     });
+  });
+
+  it('reads solfège in capitals', () => {
+    lookups({ DO: 'C', SOLm: 'Gm', MI7: 'E7', 'FA#m7': 'F#m7', SIb: 'Bb', 'RE/MI': 'D/E', 'E/SOL#': 'E/G#', 'MIm/LA': 'Em/A', Do: 'Ddim' });
   });
 
   it('keeps bass notes', () => {
@@ -68,6 +82,13 @@ describe('lookupName', () => {
 
   it('looks up names with no kind as written', () => {
     lookups({ 'N.C.': 'N.C.', 'C13#9': 'C13#9', 'Fm#': 'Fm#', Cfoo: 'Cfoo' });
+  });
+});
+
+describe('isNoChord', () => {
+  it('is only true for no chord', () => {
+    for (const chord of ['NC', 'N.C.', 'n.c.', ' NC ']) expect(isNoChord(chord), chord).toBe(true);
+    for (const chord of ['F  Cm', 'Cfoo', 'C']) expect(isNoChord(chord), chord).toBe(false);
   });
 });
 

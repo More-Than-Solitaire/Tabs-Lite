@@ -195,6 +195,17 @@ class StrictModeReports(
             "miui.",
             // Vivo's framework checks the process as it freezes background apps (FreezeRecord)
             "com.vivo.",
+            // The other packages of Vivo's (theme files) and Xiaomi's (service loading) frameworks
+            "vivo.",
+            "com.miui.",
+            // Oppo's framework raises the main thread's priority through a file in /proc (OplusUIFirstManager)
+            "com.oplus.",
+            // Tecno and Infinix's framework reads its screen and memory settings (SurfaceFactory, TranMemcgComponentImpl)
+            "com.transsion.",
+            // Honor's framework looks up which apps can drag content (HnDragDatabaseHelper)
+            "com.hihonor.",
+            // Sentry reads its installation ID as it sends the first report made on the main thread
+            "io.sentry.",
         )
     }
 }

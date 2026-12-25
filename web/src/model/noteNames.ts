@@ -10,3 +10,12 @@ const FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 export function noteNames(useFlats: boolean): readonly string[] {
   return useFlats ? FLATS : SHARPS;
 }
+
+/** A solfège note in capitals, starting a chord name or its bass; FAug and FAdd9 are F chords */
+const SOLFEGE = /(^|\/)(DO|RE|MI|FA(?!ug|dd)|SOL|LA|SI)/g;
+const SOLFEGE_LETTERS: Record<string, string> = { DO: 'C', RE: 'D', MI: 'E', FA: 'F', SOL: 'G', LA: 'A', SI: 'B' };
+
+/** A chord name with solfège notes in capitals as letters (SOLm/RE is Gm/D). Only capitals, since Do is a D diminished. */
+export function withLetters(chord: string): string {
+  return chord.replace(SOLFEGE, (_, before: string, note: string) => before + SOLFEGE_LETTERS[note]);
+}

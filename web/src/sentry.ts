@@ -8,6 +8,7 @@
  * search queries are fine). The account's ID is only in the user field of errors and logs, added by
  * [initSentry] as they're sent: the SDK's own `setUser` would add it to metrics, traces and sessions.
  */
+import { isNoChord } from './model/chordLookup';
 import { isExpected, routeName } from './model/errors';
 import { feedbackResult, type FeedbackResult } from './model/feedback';
 import { scrubAccountIds, scrubBreadcrumb, scrubEvent, scrubMetric, scrubSpan, scrubUrl } from './model/scrub';
@@ -209,11 +210,11 @@ export function recordMetric(name: string, value: number, unit: 'millisecond' | 
  * Report chord shapes the server has none of (`error` undefined) or that couldn't be fetched, so
  * missing shapes can be added to the backend. Shape events are grouped into one issue per
  * instrument and tuning, whose `chord` tag lists the missing chords. Offline failures aren't
- * reported.
+ * reported, nor is "no chord" (N.C.).
  */
 export function reportChordFetch(chord: string, instrument: string, tuning: string, error?: unknown): void {
   if (!enabled) return;
-  if (error && isExpected(error, navigator.onLine)) return;
+  if (error ? isExpected(error, navigator.onLine) : isNoChord(chord)) return;
   withSentry((Sentry) => {
     Sentry.withScope((scope) => {
       scope.setTags({ chord, instrument, tuning });

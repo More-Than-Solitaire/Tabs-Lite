@@ -69,7 +69,7 @@ object PianoChord {
 
     /** Null if the name couldn't be understood */
     internal fun notes(chordName: String): Notes? {
-        val name = chordName.trim().replace("6/9", "69")
+        val name = NoteNames.withLetters(chordName.trim()).replace("6/9", "69")
         // a slash before a number adds to the chord (Em7/9, Cadd9/#11), so only one before anything else is a bass note's
         val slashIndex = name.indices.firstOrNull { name[it] == '/' && !ADDED_AFTER_SLASH.matchesAt(name, it) } ?: -1
         val chordPart = if (slashIndex >= 0) name.substring(0, slashIndex) else name
@@ -147,7 +147,7 @@ object PianoChord {
         }
 
         // "ma" only counts before a number (Cma7), or Cmadd9 would be read as major
-        fun atMa() = at("ma") && suffix.getOrNull(i + 2)?.isAsciiDigit() == true
+        fun atMa() = (at("ma") || at("MA")) && suffix.getOrNull(i + 2)?.isAsciiDigit() == true
 
         val majorPrefixes = listOf("maj", "Maj", "MAJ", "Ma", "M", "Δ", "^")
         when {
@@ -158,14 +158,14 @@ object PianoChord {
             at("dim") -> { third = 3; fifth = 6; diminished = true; i += 3 }
             at("°") || at("º") || at("o") -> { third = 3; fifth = 6; diminished = true; i += 1 }
             at("ø") -> { third = 3; fifth = 6; seventh = 10; i += 1 }
-            at("aug") -> { fifth = 8; i += 3 }
+            at("aug") || at("Aug") -> { fifth = 8; i += 3 }
             // C+7 is Caug7. C+5 is read in the loop.
             at("+") && suffix.drop(i + 1).takeWhile { it.isAsciiDigit() }.let { it.isEmpty() || it in AUGMENTED_EXTENSIONS } -> { fifth = 8; i += 1 }
         }
 
         while (i < suffix.length) {
             when {
-                at("add") -> {
+                at("add") || at("Add") -> {
                     i += 3
                     val shift = when {
                         at("b") -> -1
@@ -203,7 +203,10 @@ object PianoChord {
                 }
                 !hasExtension && suffix[i].isAsciiDigit() -> {
                     val number = readNumber() ?: return null
-                    if (!applyExtension(number, major = false)) return null
+                    // a major seventh is also written after its number (C7M)
+                    val major = at("M")
+                    if (major) i += 1
+                    if (!applyExtension(number, major)) return null
                 }
                 at("b") || at("-") || at("#") || at("+") -> {
                     val sign = suffix[i]

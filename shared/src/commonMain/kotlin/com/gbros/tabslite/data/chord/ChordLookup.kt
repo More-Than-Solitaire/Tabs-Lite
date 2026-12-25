@@ -15,7 +15,7 @@ object ChordLookup {
     private val RARER_KINDS = listOf(
         "madd9", "7sus2", "9sus4", "13sus4", "maj7sus2", "maj7sus4", "6/9", "add11", "m(maj7)", "m11", "m13", "maj11", "maj13",
         "6sus2", "6sus4", "m6/9", "madd11", "m7add11", "7add11", "add#11", "6#11", "add9add11", "add9#11", "m(maj9)", "m(maj13)",
-        "m#5", "addb6", "7#9b13", "7#5b9",
+        "m#5", "m7#5", "addb6", "6add11", "7#9b13", "7#5b9",
         "(b5)", "7b5", "7b9", "7#9", "7#11", "7b13", "maj7b5", "maj7#5", "maj7#11",
     )
 
@@ -25,8 +25,14 @@ object ChordLookup {
     /** In semitones above the root */
     private val notesByKind: Map<String, Set<Int>> by lazy { KINDS.associateWith { kind -> intervals(PianoChord.notes("C$kind")!!) } }
 
-    /** Each kind in [notesByKind], keyed by its notes */
-    private val kindByNotes: Map<Set<Int>, String> by lazy { notesByKind.entries.associate { (kind, notes) -> notes to kind } }
+    /** Kinds that are looked up as another: a 13th's shapes don't need its 9th, which is all these leave out */
+    private val SAME_SHAPES = mapOf("7add13" to "13", "m7add13" to "m13", "maj7add13" to "maj13")
+
+    /** Each kind in [notesByKind], keyed by its notes, and those of [SAME_SHAPES] */
+    private val kindByNotes: Map<Set<Int>, String> by lazy {
+        notesByKind.entries.associate { (kind, notes) -> notes to kind } +
+            SAME_SHAPES.entries.associate { (written, kind) -> intervals(PianoChord.notes("C$written")!!) to kind }
+    }
 
     /** A chord name's root and bass, with plain # and b (bass null unless it differs from the root), and its notes */
     private class Parsed(val root: String, val bass: String?, val notes: PianoChord.Notes) {
@@ -45,6 +51,15 @@ object ChordLookup {
         val kind = parsed.kind ?: return chord.trim()
         return parsed.root + kind + (parsed.bass?.let { "/$it" } ?: "")
     }
+
+    /**
+     * Whether [chord] says that no chord is played (N.C.), so having no shapes for it isn't worth reporting. Several
+     * chords marked as one are reported, so the tab can be fixed.
+     */
+    fun isNoChord(chord: String): Boolean = NO_CHORD.matches(chord.trim())
+
+    /** How tabs write that no chord is played */
+    private val NO_CHORD = Regex("N\\.?C\\.?", RegexOption.IGNORE_CASE)
 
     /** Simpler chords to show when there are no shapes for [chord], best first; empty if it isn't a chord name. */
     fun simplerNames(chord: String): List<String> {
@@ -66,7 +81,7 @@ object ChordLookup {
 
     /** [chord]'s parts, or null if it isn't a chord name */
     private fun parse(chord: String): Parsed? {
-        val name = chord.trim()
+        val name = NoteNames.withLetters(chord.trim())
         val notes = PianoChord.notes(name) ?: return null
         val root = noteName(name, 0) ?: return null
         val bass = if (notes.bass == null || notes.bass == notes.root) null else noteName(name, name.lastIndexOf('/') + 1)

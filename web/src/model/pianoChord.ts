@@ -2,7 +2,7 @@
  * Piano voicings worked out from chord names, ported from the app's `PianoChord.kt` so piano
  * chords need no backend data.
  */
-import { NATURALS, noteNames } from './noteNames';
+import { NATURALS, noteNames, withLetters } from './noteNames';
 
 export interface PianoVoicing {
   chord: string;
@@ -35,7 +35,7 @@ export interface ChordNotes {
 
 /** The notes of a chord name like Am7, G/B or F#m7b5, or null if not understood. */
 export function chordNotes(chordName: string): ChordNotes | null {
-  const name = chordName.trim().replace('6/9', '69');
+  const name = withLetters(chordName.trim()).replace('6/9', '69');
   // a slash before a number adds to the chord (Em7/9, Cadd9/#11), so only one before anything else is a bass note's
   const slash = name.search(/\/(?![#b+-]?[0-9])/);
   const chordPart = slash >= 0 ? name.slice(0, slash) : name;
@@ -153,7 +153,7 @@ function parseIntervals(rawSuffix: string): number[] | null {
   };
 
   // "ma" only counts before a number (Cma7), or Cmadd9 would be read as major
-  const atMa = () => /^ma[0-9]/.test(suffix.slice(i));
+  const atMa = () => /^(ma|MA)[0-9]/.test(suffix.slice(i));
 
   if (atMa() || MAJOR_MARKS.some(at)) {
     // major extension, handled in the loop
@@ -181,7 +181,7 @@ function parseIntervals(rawSuffix: string): number[] | null {
     fifth = 6;
     seventh = 10;
     i += 1;
-  } else if (at('aug')) {
+  } else if (at('aug') || at('Aug')) {
     fifth = 8;
     i += 3;
   } else if (at('+') && ['', '7', '9', '11', '13'].includes(/^\d*/.exec(suffix.slice(i + 1))![0])) {
@@ -191,7 +191,7 @@ function parseIntervals(rawSuffix: string): number[] | null {
   }
 
   while (i < suffix.length) {
-    if (at('add')) {
+    if (at('add') || at('Add')) {
       i += 3;
       const shift = at('b') ? -1 : at('#') ? 1 : 0;
       if (shift) i += 1;
@@ -230,7 +230,11 @@ function parseIntervals(rawSuffix: string): number[] | null {
         if (!applyExtension(n, true)) return null;
       } else if (isDelta) applyExtension(7, true);
     } else if (!hasExtension && /\d/.test(suffix.charAt(i))) {
-      if (!applyExtension(readNumber()!, false)) return null;
+      const n = readNumber()!;
+      // a major seventh is also written after its number (C7M)
+      const major = at('M');
+      if (major) i += 1;
+      if (!applyExtension(n, major)) return null;
     } else if (at('b') || at('-') || at('#') || at('+')) {
       const sign = suffix.charAt(i);
       const flat = sign === 'b' || sign === '-';

@@ -59,6 +59,7 @@ import com.gbros.tabslite.utilities.MarkPrivateWhileShown
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.captureScreenshot
 import com.gbros.tabslite.utilities.openWebPage
+import com.gbros.tabslite.utilities.withPlainLineBreaks
 
 /**
  * The Send feedback form as a bottom sheet. It screenshots the screen behind it on opening, which the
@@ -175,7 +176,7 @@ private fun FeedbackForm(
             )
         }
         OutlinedTextField(
-            value = message,
+            value = message.withPlainLineBreaks(),
             onValueChange = onMessageChange,
             label = { Text(stringResource(R.string.feedback_hint_message)) },
             isError = showEmptyError,
