@@ -3,10 +3,18 @@
 What to enter for the app in the Roku Developer Dashboard. The poster is `poster.png` and the screenshots are in `screenshots/` (made by `npm run test:app`; the songs in them are in the public domain).
 
 - **Name:** Tabs Lite
-- **Category:** Apps / Music (whichever the dashboard offers for a utility)
+- **Category:** Music
+- **Made for kids:** No
+- **Age rating:** Content Not Rated, since users write the tabs and nobody has rated their lyrics
+- **Monetization:** subscriptions
 - **Privacy policy:** https://tabslite.com/privacy
+- **Terms of use:** https://tabslite.com/terms
 - **Support:** support@tabslite.com
 - **Deep link sample:** content ID of any public tab, such as the ID at the end of a `https://tabslite.com/tab/...` link; media type `shortFormVideo`
+
+## Short description (on the Roku, at most 300 characters)
+
+Guitar, bass, ukulele, banjo and drum tabs and chords on the biggest screen in the house. Free, and without ads. Search by song, artist or lyrics, transpose, autoscroll while you play, see chord diagrams, save favorites and make playlists.
 
 ## Description
 
@@ -20,7 +28,7 @@ Search for a song, an artist or a line of the lyrics, by typing or with your voi
 - Tune your instrument with the microphone in your remote
 - Rate tabs with a free account
 
-Tabs Lite Pro, a yearly subscription, keeps your favorites and playlists the same on all your devices lets you share playlists, shows tabs from your phone, and adds chord diagrams in alternate tunings.
+Tabs Lite Pro, a yearly subscription, keeps your favorites and playlists the same on all your devices, lets you share playlists, shows tabs from your phone, and adds chord diagrams in alternate tunings.
 
 ## Notes for certification
 

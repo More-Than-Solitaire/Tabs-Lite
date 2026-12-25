@@ -63,6 +63,7 @@ import { InstrumentTuningPicker } from './components/InstrumentTuningPicker';
 import { Modal } from './components/Modal';
 import { SignInLink } from './components/SignInLink';
 import { SignInToSubmit } from './components/SignInToSubmit';
+import { TermsNotice } from './components/TermsNotice';
 import { showSnackbar } from './components/Snackbar';
 import { TabGuideCard } from './components/TabGuideCard';
 import { TabPreview } from './components/TabPreview';
@@ -1466,6 +1467,7 @@ function ReviewDialog({
       <p class="hint">
         {hint} Only submit tabs you wrote or have the right to share. <a href="/dmca">Copyright policy</a>
       </p>
+      <TermsNotice doing="saving or submitting" />
       {submission.kind === 'error' && (
         <p class="status error">
           {failed} {submission.message}

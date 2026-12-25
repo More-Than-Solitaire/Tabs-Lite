@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { completeEmailSignIn, describeAuthError, isEmailSignInUrl, pendingEmail, useAccount } from '../account/account';
 import { navigate } from '../router';
 import type { QrCode as QrCodeComponent } from './components/QrCode';
+import { TermsNotice } from './components/TermsNotice';
 import { useTitle } from './components/useTitle';
 import { isAndroid, openInAppUrl } from './links';
 
@@ -95,6 +96,7 @@ export function SignInPage() {
               Sign in here
             </button>
           </div>
+          <TermsNotice doing="signing in" />
         </form>
       )}
 

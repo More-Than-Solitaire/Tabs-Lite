@@ -10535,6 +10535,42 @@
         }
       }
     },
+    "terms_agree_sign_in": {
+      "comment": "Small text under the ways to sign in, with the link terms_of_use beside it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By signing in, you agree to our terms of use."
+          }
+        }
+      }
+    },
+    "terms_agree_submit": {
+      "comment": "Small text on the review sheet before saving or submitting a tab or a fix, with the link terms_of_use beside it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By saving or submitting, you agree to our terms of use."
+          }
+        }
+      }
+    },
+    "terms_of_use": {
+      "comment": "Link to the website's terms of use, beside terms_agree_submit and terms_agree_sign_in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terms of use"
+          }
+        }
+      }
+    },
     "theme_selection_dark": {
       "comment": "Title of the theme option that means use dark mode regardless of system setting.",
       "extractionState": "manual",
@@ -12206,6 +12242,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Waiting for you to approve this TV…"
+          }
+        }
+      }
+    },
+    "tv_terms_agree_sign_in": {
+      "comment": "Small text under the code to sign in with on a TV, which has no browser to open a link. %1$@ is the address of the terms, tabslite.com/terms.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By signing in, you agree to our terms of use: %1$@"
           }
         }
       }

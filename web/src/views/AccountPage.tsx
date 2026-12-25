@@ -20,6 +20,7 @@ import { Modal } from './components/Modal';
 import { ManageWebSubscription, PlusPurchase } from './components/PlusPurchase';
 import { NewResponsesLink } from './components/ReviewResponses';
 import { SponsorPro } from './components/SponsorPro';
+import { TermsNotice } from './components/TermsNotice';
 import { useTitle } from './components/useTitle';
 import { PLAY_SUBSCRIPTIONS_URL, ROKU_SUBSCRIPTIONS_URL, SUPPORT_EMAIL } from './links';
 
@@ -115,6 +116,7 @@ function SignedOut() {
             </button>
           </form>
         )}
+        <TermsNotice doing="signing in" />
       </div>
       <PlusBenefits />
     </>

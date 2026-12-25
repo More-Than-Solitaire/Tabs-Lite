@@ -37,6 +37,8 @@ object AppLinks {
     const val COPYRIGHT_POLICY = "https://tabslite.com/dmca"
     /** The privacy policy */
     const val PRIVACY_POLICY = "https://tabslite.com/privacy"
+    /** The terms of use, which signing in and submitting tabs agree to */
+    const val TERMS_OF_USE = "https://tabslite.com/terms"
 
     /** The website's account page, where Pro can be bought with the same account */
     const val WEB_ACCOUNT = "https://tabslite.com/account"

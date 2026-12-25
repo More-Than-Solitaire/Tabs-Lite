@@ -30,6 +30,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.TvSignIn
 import com.gbros.tabslite.data.TvSignInState
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.AppLinks
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -60,6 +61,11 @@ fun TvSignInCard(state: TvSignInState, onNewCode: () -> Unit, modifier: Modifier
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Text(text = stringResource(R.string.tv_sign_in_waiting), style = MaterialTheme.typography.bodyMedium)
+                        // the address, since a TV has no browser to open a link in
+                        Text(
+                            text = stringResource(R.string.tv_terms_agree_sign_in, AppLinks.TERMS_OF_USE.removePrefix("https://")),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }

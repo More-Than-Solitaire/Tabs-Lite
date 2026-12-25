@@ -271,6 +271,7 @@ function Footer() {
         )}
         <a href="/create">Contribute</a>
         <a href="/Privacy">Privacy policy</a>
+        <a href="/terms">Terms of use</a>
         <a href="/dmca">Copyright</a>
         <a href={PLAY_STORE_URL}>Android app</a>
         <FeedbackButton class="link-button" />

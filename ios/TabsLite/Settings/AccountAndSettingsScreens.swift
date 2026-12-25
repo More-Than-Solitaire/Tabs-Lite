@@ -280,7 +280,7 @@ struct AccountScreen: View {
     }
 
     /// What App Review asks for beside a subscription (guidelines 3.1.1 and 3.1.2): that it renews, restoring one bought
-    /// before, and the terms and privacy policy. The terms are Apple's standard ones, which apps without their own use.
+    /// before, and the terms and privacy policy. The terms are Apple's standard ones, which apply to purchases unless App Store Connect has our own.
     private var purchaseDetailsSection: some View {
         Section {
             Button { viewModel.restorePurchases() } label: { ActionRowLabel(L.s("ios_restore_purchases"), systemImage: "arrow.clockwise") }
@@ -340,6 +340,8 @@ struct AccountScreen: View {
                 state.needsEmailToFinishSignIn ? viewModel.finishEmailSignIn(email: email) : viewModel.sendEmailLink(email: email)
             }
             .disabled(!email.contains("@"))
+            Text(L.s("terms_agree_sign_in")).font(.footnote)
+            Link(L.s("terms_of_use"), destination: URL(string: "https://tabslite.com/terms")!).font(.footnote)
         } header: {
             Text(L.s("action_sign_in"))
         }

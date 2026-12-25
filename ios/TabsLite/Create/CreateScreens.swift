@@ -527,6 +527,8 @@ private struct ReviewSheet: View {
                     Section {
                         Text(L.s("create_tab_rights_notice")).font(.footnote)
                         Link(L.s("create_tab_copyright_policy"), destination: URL(string: "https://tabslite.com/dmca")!).font(.footnote)
+                        Text(L.s("terms_agree_submit")).font(.footnote)
+                        Link(L.s("terms_of_use"), destination: URL(string: "https://tabslite.com/terms")!).font(.footnote)
                     }
                     if let error = L.error(state.submissionStatus) {
                         Section { Text(error).foregroundStyle(.red) }
