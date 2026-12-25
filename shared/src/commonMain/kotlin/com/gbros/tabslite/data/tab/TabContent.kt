@@ -4,6 +4,7 @@ import com.gbros.tabslite.data.chord.Chord
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordSimplifier
+import com.gbros.tabslite.utilities.withPlainLineBreaks
 
 /**
  * Chord spans and [chords] always hold English names; [notation] only sets the width kept for
@@ -17,7 +18,7 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
 
     init {
         val chordNames = mutableSetOf<String>()
-        contentBlocks = TabMarkupSyntax.segments(content).map { segment ->
+        contentBlocks = TabMarkupSyntax.segments(content.withPlainLineBreaks()).map { segment ->
             val text = buildContentBlock(segment.text, chordNames, inline = !segment.inTab)
             TabContentBlock(
                 text,

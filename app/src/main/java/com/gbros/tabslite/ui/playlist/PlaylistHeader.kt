@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.withPlainLineBreaks
 import kotlinx.coroutines.delay
 
 /** How long after the last keystroke an edited title or description is saved */
@@ -121,7 +122,7 @@ fun PlaylistHeader(
         )
 
         TextField(
-            value = descriptionField.text,
+            value = descriptionField.text.withPlainLineBreaks(),
             onValueChange = descriptionField::edit,
             // a longer description scrolls inside the field, so it leaves room for the songs
             maxLines = 4,

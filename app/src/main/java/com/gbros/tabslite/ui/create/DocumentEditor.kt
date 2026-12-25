@@ -129,6 +129,7 @@ import com.gbros.tabslite.data.tab.editor.StaffCursor
 import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.tab.ChordName
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.withPlainLineBreaks
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
@@ -266,7 +267,8 @@ fun DocumentEditor(
                                 }
                             )
                         }
-                        val onValueChange = { newValue: TextFieldValue ->
+                        val onValueChange = { typed: TextFieldValue ->
+                            val newValue = typed.copy(text = typed.text.withPlainLineBreaks())
                             value = newValue
                             actions.sectionTextChanged(
                                 index,

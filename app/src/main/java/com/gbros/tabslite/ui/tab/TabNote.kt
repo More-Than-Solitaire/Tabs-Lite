@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.withPlainLineBreaks
 
 /** The user's private note on the tab, shown above the tab's content; tapping calls [onClick] */
 @Composable
@@ -102,7 +103,7 @@ fun NoteDialog(note: String?, onSave: (text: String) -> Unit, onDismiss: () -> U
             // ready to type, with the keyboard open
             LaunchedEffect(Unit) { focusRequester.requestFocus() }
             OutlinedTextField(
-                value = text,
+                value = text.copy(text = text.text.withPlainLineBreaks()),
                 onValueChange = { text = if (it.text.length <= TabRepository.MAX_NOTE_LENGTH) it else it.copy(text = it.text.take(TabRepository.MAX_NOTE_LENGTH)) },
                 placeholder = { Text(stringResource(R.string.tab_note_hint)) },
                 minLines = 3,
