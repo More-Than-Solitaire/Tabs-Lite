@@ -224,6 +224,15 @@ class AccountTest {
     }
 
     @Test
+    fun anAppWithoutAStoreDoesntPointToTheWebsite() = app.scenario {
+        playStore.neverSellsPro()
+
+        val state = newAccountScreen().state.shown()
+        assertTrue(state.proNotSoldHere)
+        assertFalse(state.offersWebPurchase)
+    }
+
+    @Test
     fun aStoreThatCantSellProDoesntPointToTheWebsite() = app.scenario {
         playStore.stopSelling()
 

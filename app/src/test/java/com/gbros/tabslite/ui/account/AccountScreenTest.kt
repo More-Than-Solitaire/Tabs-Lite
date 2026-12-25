@@ -89,6 +89,15 @@ class AccountScreenTest {
     }
 
     @Test
+    fun anAppThatCantSellProDoesntSayWhereElseToBuyIt() {
+        show(AccountUiState(isSignedIn = true, proNotSoldHere = true))
+
+        compose.onNodeWithText("Tabs Lite Pro can't be bought in this app", substring = true).assertExists()
+        compose.onNodeWithText("tabslite.com", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Google Play", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun aMissingPriceDoesntPointToTheWebsite() {
         show(AccountUiState(isSignedIn = true))
 

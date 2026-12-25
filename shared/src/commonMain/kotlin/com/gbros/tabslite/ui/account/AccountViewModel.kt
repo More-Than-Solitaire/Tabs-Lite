@@ -60,6 +60,8 @@ data class AccountUiState(
     val plusPrice: String? = null,
     /** Whether to offer buying Pro on the website: only on a device without the store, as Google Play doesn't allow the link otherwise */
     val offersWebPurchase: Boolean = false,
+    /** Whether this build can't sell Pro, or point to where it's sold, though an account that has it can use it here */
+    val proNotSoldHere: Boolean = false,
     /** Whether the last Pro purchase failed or couldn't be started (not set for a cancelled one) */
     val purchaseFailed: Boolean = false,
     /** Whether the store has a Pro purchase on this device while the account doesn't have Pro */
@@ -114,7 +116,10 @@ class AccountViewModel(
     private val proAvailable = account.proAvailable
 
     /** Whether Pro has to be bought on the website, for want of a store on this device */
-    private val offersWebPurchase = proAvailable && !account.isStoreInstalled
+    private val offersWebPurchase = proAvailable && account.sellsPro && !account.isStoreInstalled
+
+    /** Whether this edition has Pro but this build can't sell it */
+    private val proNotSoldHere = proAvailable && !account.sellsPro
 
     /** This screen's own [Progress] */
     private val progress = MutableStateFlow(Progress())
@@ -208,6 +213,7 @@ class AccountViewModel(
         canSponsorPro = account.user != null && (account.sellsSponsorships || account.entitlement?.isSponsor == true),
         plusPrice = account.product?.formattedPrice,
         offersWebPurchase = offersWebPurchase,
+        proNotSoldHere = proNotSoldHere,
         purchaseFailed = account.purchaseFailed || progress.purchaseLaunchFailed,
         hasUnlinkedPurchase = account.purchase != null && !account.isPlus,
         nothingToRestore = progress.nothingToRestore,

@@ -21,7 +21,10 @@ interface ProPurchases {
         AppStore,
     }
 
-    /** Whether this device has the store at all, even if it can't be reached or doesn't sell Pro now; without it, Pro is bought on the website */
+    /** Whether this build has a store to sell Pro in; one that doesn't may not point to other ways to pay (Amazon's and Apple's rules) */
+    val sellsPro: Boolean get() = true
+
+    /** Whether this device has the store at all, even if it can't be reached or doesn't sell Pro now; without it, Pro is bought on the website if [sellsPro] */
     val isStoreInstalled: Boolean
 
     /** Null until it loads, or if the store isn't available */
