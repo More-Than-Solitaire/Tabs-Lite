@@ -55,6 +55,12 @@ struct LaunchArguments {
     /// `-openChord <name>`: open the chord sheet for this chord when a tab opens
     var openChord: String? { value(after: "-openChord") }
 
+    /// `-openChordOriginal <name>`: with `-openChord`, the chord the tab has there, as if the other were simplified
+    var openChordOriginal: String? { value(after: "-openChordOriginal") }
+
+    /// `-simplifyLevel <0-4>`: simplify chords this far when a tab opens
+    var simplifyLevel: Int? { value(after: "-simplifyLevel").flatMap { Int($0) } }
+
     /// `-fretPad`: put the cursor in the first staff of tablature when the tab editor opens, which opens the fret pad
     var openFretPad: Bool { has("-fretPad") }
 

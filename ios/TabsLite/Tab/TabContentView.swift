@@ -17,13 +17,15 @@ struct BlockFramesKey: PreferenceKey {
 
 /// Tab content (`TabContentBlockView.kt`): tablature and chord charts in monospaced lines that scroll sideways
 /// instead of wrapping, lyric lines with chords above their letters that wrap between words, and plain text
-/// with inline chords. Chords are links that open the chord sheet; other links open with `openURL`.
+/// with inline chords. Chords are links that open the chord sheet; other links open with `openURL`. Chords shown
+/// simplified are underlined with dots, except on a TV, where they can't be opened to see what the tab has.
 struct TabContentView: View {
     let blocks: [TabContentBlock]
     let fontSize: Double
     let fontStyle: FontStyle
     let notation: ChordNotation
-    let onChordClick: (String) -> Void
+    /// A chord was tapped, with the one the tab has there if the chord is simplified
+    let onChordClick: (String, String?) -> Void
     /// Shrinks tablature that's wider than the view to fit it, for a TV, where nothing can scroll it sideways
     var fitsTablature = false
     /// Where each block is in the `TabContentView.coordinateSpace`, for following chords (`FollowChordsScroller`)
@@ -51,7 +53,7 @@ struct TabContentView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .environment(\.openURL, OpenURLAction { url in
             if let chord = TabLineLayout.chordName(in: url) {
-                onChordClick(chord)
+                onChordClick(chord, TabLineLayout.chordOriginal(in: url))
                 return .handled
             }
             return .systemAction(url)
@@ -150,10 +152,12 @@ private struct MonospacedLine: View {
             row += AttributedString(String(repeating: " ", count: max(chord.column - length, 0)))
             length = max(chord.column, length)
             var name = AttributedString(notation.display(chord.name))
-            name.link = TabLineLayout.chordURL(chord.name)
+            name.link = TabLineLayout.chordURL(chord.name, original: chord.original)
             #if os(tvOS)
             // tvOS doesn't color links
             name.foregroundColor = .accentColor
+            #else
+            if chord.original != nil { name.swiftUI.underlineStyle = Text.LineStyle(pattern: .dot) }
             #endif
             row += name
             length += notation.display(chord.name).count
@@ -257,10 +261,11 @@ private struct WordChords: View {
         // a link would take the remote's focus, one chord at a time
         Text(notation.display(wordChord.name)).font(chordFont).foregroundStyle(Color.accentColor)
         #else
-        Link(destination: TabLineLayout.chordURL(wordChord.name)) {
-            Text(notation.display(wordChord.name)).font(chordFont)
+        Link(destination: TabLineLayout.chordURL(wordChord.name, original: wordChord.original)) {
+            Text(notation.display(wordChord.name)).font(chordFont).underline(wordChord.original != nil, pattern: .dot)
         }
         .accessibilityLabel(notation.display(wordChord.name))
+        .accessibilityValue(wordChord.original != nil ? L.s("chord_shown_simplified") : "")
         #endif
     }
 
@@ -287,19 +292,21 @@ private struct PlainBlock: View {
         let lines = TabLineLayout.lines(TabContentBlock(text: block.text, spans: block.spans.filter { !$0.kind.isChord }, tab: false))
         var result = AttributedString()
         // inline chords cover their name in the text: rebuild each line, swapping names for links
-        let chordSpans = block.spans.compactMap { span -> (Int, Int, String)? in
-            if case .chord(let name, _) = span.kind { return (span.start, span.end, name) }
+        let chordSpans = block.spans.compactMap { span -> (Int, Int, String, String?)? in
+            if case .chord(let name, _, let original) = span.kind { return (span.start, span.end, name, original) }
             return nil
         }
         let utf16 = Array(block.text.utf16)
         var cursor = 0
-        for (start, end, name) in chordSpans.sorted(by: { $0.0 < $1.0 }) where start >= cursor && end <= utf16.count {
+        for (start, end, name, original) in chordSpans.sorted(by: { $0.0 < $1.0 }) where start >= cursor && end <= utf16.count {
             result += linked(String(decoding: utf16[cursor..<start], as: UTF16.self), lines: lines)
             var chord = AttributedString(notation.display(name))
-            chord.link = TabLineLayout.chordURL(name)
+            chord.link = TabLineLayout.chordURL(name, original: original)
             #if os(tvOS)
             // tvOS doesn't color links
             chord.foregroundColor = .accentColor
+            #else
+            if original != nil { chord.swiftUI.underlineStyle = Text.LineStyle(pattern: .dot) }
             #endif
             chord.inlinePresentationIntent = .stronglyEmphasized
             result += chord

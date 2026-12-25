@@ -97,7 +97,10 @@ struct TabScreen: View {
                 remoteExpanded = true
             }
             syncWithTv()
-            if let chord = LaunchArguments.current.openChord { viewModel.onChordClick(chord: chord) }
+            if let level = LaunchArguments.current.simplifyLevel { viewModel.onSimplifyLevelChange(level: level) }
+            if let chord = LaunchArguments.current.openChord {
+                viewModel.onChordClick(chord: chord, original: LaunchArguments.current.openChordOriginal)
+            }
             if LaunchArguments.current.sheet == .simplify { showingSimplify = true }
             if LaunchArguments.current.sheet == .editTab { showingEditChoice = true }
             if LaunchArguments.current.sheet == .remote { remoteExpanded = true }
@@ -341,7 +344,7 @@ struct TabScreen: View {
                     fontSize: state.fontSizeSp,
                     fontStyle: state.fontStyle,
                     notation: state.chords.chordNotation,
-                    onChordClick: { viewModel.onChordClick(chord: $0) },
+                    onChordClick: { viewModel.onChordClick(chord: $0, original: $1) },
                     onBlockFrames: { [followChords, castSync] in
                         followChords.blockFrames = $0
                         castSync.blockFrames = $0

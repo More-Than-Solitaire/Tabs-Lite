@@ -361,7 +361,8 @@ function TvTab({ tabId, receiver }: { tabId: string; receiver: CastReceiver }) {
     // transposing first, so a simplified chord is spelled like the transposed one
     const transposed = transposeContent(tab.content, view.transpose, view.useFlats);
     const profile = view.simplify && effectiveProfile(view.simplify.level, view.simplify.customization);
-    return parseTabContent(profile ? simplifyContent(transposed, profile) : transposed);
+    // without the originals: chords can't be tapped on a TV, so a mark on the simplified ones would only puzzle
+    return parseTabContent(profile ? simplifyContent(transposed, profile).content : transposed);
   }, [tab, view.transpose, view.useFlats, view.simplify]);
 
   // what the TV shows, for the phone; only the view opened last is listened to

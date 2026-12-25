@@ -529,6 +529,7 @@ private fun TabDestination(
             onZoom = viewModel::onZoom,
             onZoomFinished = viewModel::onZoomFinished,
             onChordDetailsDismiss = viewModel::onChordDetailsDismiss,
+            onChordDetailsOriginalChange = viewModel::onChordDetailsOriginalChange,
             onAutoscrollButtonClick = viewModel::onAutoscrollButtonClick,
             onAutoscrollSliderValueChange = viewModel::onAutoscrollSliderValueChange,
             onAutoscrollSliderValueChangeFinished = viewModel::onAutoscrollSliderValueChangeFinished,
@@ -659,7 +660,7 @@ fun TabScreen(
     onTransposeUpClick: () -> Unit,
     onTransposeDownClick: () -> Unit,
     onTransposeResetClick: () -> Unit,
-    onTextClick: (chord: String) -> Unit,
+    onTextClick: (chord: String, original: String?) -> Unit,
     onZoom: (zoomFactor: Float) -> Unit,
     onZoomFinished: () -> Unit,
     onChordDetailsDismiss: () -> Unit,
@@ -697,6 +698,7 @@ fun TabScreen(
     onUserMessageAction: (UserMessage.Action) -> Unit = {},
     calibrationActions: ChordCalibrationActions = ChordCalibrationActions(),
     simplifyActions: SimplifyChordsActions = SimplifyChordsActions(),
+    onChordDetailsOriginalChange: (showOriginal: Boolean) -> Unit = {},
     onChordNotationChange: (ChordNotation) -> Unit = {},
     onFontStyleChange: (FontStyle) -> Unit = {},
     onEditOwnClick: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
@@ -850,6 +852,7 @@ fun TabScreen(
         TabChordSheet(
             state = state,
             onDismiss = onChordDetailsDismiss,
+            onOriginalChange = onChordDetailsOriginalChange,
             onInstrumentSelected = onInstrumentSelected,
             onTuningSelected = onTuningSelected,
             onNavigateToAccount = onNavigateToAccount,
@@ -1186,7 +1189,7 @@ fun TabScreen(
                     maxHeight = maxPinnedChordsHeight,
                     onRowsChange = onPinnedChordRowsChange,
                     onUnpin = { onChordsPinnedToggled(false, landscape) },
-                    onChordClick = onTextClick
+                    onChordClick = { onTextClick(it, null) }
                 )
             }
         }
@@ -1211,7 +1214,9 @@ fun TabScreen(
                             { charOffset -> state.chordSequence.eventAt(blockIndex, charOffset)?.let { onFollowPositionTapped(it.index, SeekPrecision.Exact) } }
                         } else null,
                         textMeasurer = blockTextMeasurer,
-                        onChordClick = onTextClick
+                        // chords in the tab can't be opened with a remote, so there'd be no way to see what the mark means
+                        markSimplified = !isTv,
+                        onChordClick = { onTextClick(it.chord, it.original) }
                     )
                 }
             }
@@ -1332,7 +1337,7 @@ fun TabScreen(
             bottomClearance = 8.dp + bottomClearance,
             onColumnsChange = onPinnedChordColumnsChange,
             onUnpin = { onChordsPinnedToggled(false, landscape) },
-            onChordClick = onTextClick
+            onChordClick = { onTextClick(it, null) }
         )
     }
     }
@@ -1593,7 +1598,7 @@ private fun TabViewPreview() {
             onTransposeUpClick = { },
             onTransposeDownClick = { },
             onTransposeResetClick = { },
-            onTextClick = { },
+            onTextClick = { _, _ -> },
             onChordDetailsDismiss = { },
             onAutoscrollSliderValueChange = { },
             onAutoscrollButtonClick = { },

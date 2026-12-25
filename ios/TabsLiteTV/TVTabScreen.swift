@@ -139,7 +139,7 @@ private struct TVTabContent: View {
                     fontSize: state.fontSizeSp,
                     fontStyle: state.fontStyle,
                     notation: state.chords.chordNotation,
-                    onChordClick: { _ in },
+                    onChordClick: { _, _ in },
                     fitsTablature: true,
                     onBlockFrames: { [scroller = model.scroller] in scroller.blockFrames = $0 }
                 )

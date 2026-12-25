@@ -122,6 +122,8 @@ final class TabLineLayoutTests: XCTestCase {
         let url = TabLineLayout.chordURL("G/B")
         XCTAssertEqual(TabLineLayout.chordName(in: url), "G/B")
         XCTAssertNil(TabLineLayout.chordName(in: URL(string: "https://tabslite.com")!))
+        XCTAssertNil(TabLineLayout.chordOriginal(in: url))
+        XCTAssertEqual(TabLineLayout.chordOriginal(in: TabLineLayout.chordURL("D", original: "D/F#")), "D/F#")
     }
 
     func testSectionHeaders() {
@@ -338,6 +340,15 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(tab.state.chordDetails?.variations.count, 3)
         tab.onChordDetailsDismiss()
         XCTAssertNil(tab.state.chordDetails)
+    }
+
+    func testASimplifiedChordsSheetSwitchesToTheOneTheTabHas() {
+        let tab = FakeTabViewModel(store: FakeStore(), tabId: "sample-amazing-grace")
+        tab.onChordClick(chord: "G", original: "G7")
+        XCTAssertEqual(tab.state.chordDetails?.chord, "G")
+        tab.onChordDetailsOriginalChange(showOriginal: true)
+        XCTAssertEqual(tab.state.chordDetails?.chord, "G7")
+        XCTAssertEqual(tab.state.chordDetails?.simplified, SimplifiedChordUiState(simpler: "G", original: "G7", showsOriginal: true))
     }
 
     func testTheWidthOfThePinnedChordsAppliesToEveryTab() {

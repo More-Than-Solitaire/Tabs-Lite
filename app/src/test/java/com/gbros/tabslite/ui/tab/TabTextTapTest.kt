@@ -34,7 +34,7 @@ class TabTextTapTest {
         val block = TabContent("[tab]{ch:Em7}Today is {ch:G}gonna be the day[/tab]").contentBlocks.first { it.content.chords.isNotEmpty() }
         compose.setContent {
             AppTheme {
-                TabContentBlockView(block = block, fontSizeSp = 16f, fontStyle = FontStyle.Modern, onTextTap = { taps += it }, onChordClick = { chords += it })
+                TabContentBlockView(block = block, fontSizeSp = 16f, fontStyle = FontStyle.Modern, onTextTap = { taps += it }, onChordClick = { chords += it.chord })
             }
         }
 

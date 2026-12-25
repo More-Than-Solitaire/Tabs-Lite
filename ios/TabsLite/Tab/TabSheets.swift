@@ -221,11 +221,18 @@ struct TransposeBar: View {
         .accessibilityValue(String(state.transpose))
     }
 
-    private var simplifyButton: some View {
-        Button(action: onSimplify) {
-            Label(L.s("tab_simplify"), systemImage: state.chords.simplify.active ? "wand.and.stars.inverse" : "wand.and.stars")
+    /// Filled in and naming the level while chords are simplified
+    @ViewBuilder private var simplifyButton: some View {
+        let simplify = state.chords.simplify
+        if simplify.active {
+            let level = L.s(simplify.isCustom ? "simplify_custom" : "simplify_short_\(simplify.level)")
+            Button(action: onSimplify) { Label(level, systemImage: "wand.and.stars.inverse") }
+                .buttonStyle(.borderedProminent)
+                .accessibilityLabel(L.s("simplify_title") + ", " + level)
+        } else {
+            Button(action: onSimplify) { Label(L.s("tab_simplify"), systemImage: "wand.and.stars") }
+                .buttonStyle(.bordered)
         }
-        .buttonStyle(.bordered)
     }
 }
 
@@ -250,12 +257,9 @@ struct SimplifyChordsSheet: View {
                             step: 1
                         ) {
                             Text(L.s("simplify_title"))
-                        } minimumValueLabel: {
-                            Text(L.s("simplify_beginner")).font(.caption)
-                        } maximumValueLabel: {
-                            Text(L.s("simplify_advanced")).font(.caption)
                         }
                         .accessibilityValue(L.s("simplify_level_\(simplify.level)"))
+                        SimplifyLevelLabels(simplify: simplify) { viewModel.onSimplifyLevelChange(level: $0) }
                     }
                 }
 
@@ -319,6 +323,54 @@ struct SimplifyChordsSheet: View {
                 Text(L.s("simplify_customize_description"))
             }
         }
+    }
+}
+
+/// A label under each stop of the simplify slider, which moves it there: the chord it adds, which is short and needs no
+/// translation, and "All" for the last. If they don't fit (large text), only the first and last are shown.
+private struct SimplifyLevelLabels: View {
+    let simplify: SimplifyChordsUiState
+    let onLevelClick: (Int) -> Void
+    /// All as wide, so the space between them is the slider's between its stops
+    @ScaledMetric(relativeTo: .subheadline) private var labelWidth = 48.0
+
+    /// The chord each level but the last adds to the one before it
+    private static let examples = ["A", "Am", "A7", "D/F#"]
+    /// How far the slider's first and last stops are from its ends: half its thumb
+    private static let thumbInset = 14.0
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row(Array(0...SimplifyChordsUiState.originalLevel))
+            row([0, SimplifyChordsUiState.originalLevel])
+        }
+        // the first and last labels are centered under the slider's ends, so they reach past them
+        .padding(.horizontal, Self.thumbInset - labelWidth / 2)
+    }
+
+    private func row(_ levels: [Int]) -> some View {
+        HStack(spacing: 0) {
+            ForEach(levels, id: \.self) { level in
+                if level != levels.first { Spacer(minLength: 0) }
+                Button { onLevelClick(level) } label: {
+                    Text(label(level))
+                        .font(.subheadline.weight(level == simplify.level ? .bold : .regular))
+                        .foregroundStyle(level == simplify.level ? Color.accentColor : Color.secondary)
+                        .fixedSize()
+                        .frame(minWidth: labelWidth, minHeight: 32)
+                        .contentShape(Rectangle())
+                }
+                // several buttons in a form's row are only tapped one at a time with a style of their own
+                .buttonStyle(.plain)
+                .accessibilityLabel(L.s("simplify_level_\(level)"))
+                .accessibilityAddTraits(level == simplify.level ? .isSelected : [])
+            }
+        }
+    }
+
+    private func label(_ level: Int) -> String {
+        guard level < Self.examples.count else { return L.s("simplify_stop_original") }
+        return (level > 0 ? "+ " : "") + simplify.notation.display(Self.examples[level])
     }
 }
 

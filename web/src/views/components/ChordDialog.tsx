@@ -13,6 +13,8 @@ import { useChordShapes } from './useChordShapes';
 
 interface Props {
   chord: string;
+  /** The chord the tab has, if `chord` is a simpler one shown in its place: the dialog can switch to it */
+  original?: string;
   /** The instrument and tuning shown, after the Pro fallback (`chordChoice`). */
   choice: ChordChoice;
   chordTunings: Preferences['chordTunings'];
@@ -27,7 +29,8 @@ interface Props {
 
 /** Modal with the shapes for one chord, like the app's chord bottom sheet. */
 export function ChordDialog({
-  chord,
+  chord: tapped,
+  original,
   choice,
   chordTunings,
   isPlus,
@@ -36,6 +39,8 @@ export function ChordDialog({
   onChoiceChange,
   onClose,
 }: Props) {
+  const [showsOriginal, setShowsOriginal] = useState(false);
+  const chord = (showsOriginal && original) || tapped;
   const shown = displayChord(chord, notation);
   const { instrument, tuning } = choice;
   const state = useChordShapes(chord, choice);
@@ -75,6 +80,18 @@ export function ChordDialog({
       class="chord-dialog"
       onClose={onClose}
     >
+      {original && (
+        <div class="segmented chord-versions" role="group" aria-label="Chord shown">
+          <button type="button" aria-pressed={!showsOriginal} onClick={() => setShowsOriginal(false)}>
+            <strong>{displayChord(tapped, notation)}</strong>
+            <small>Simplified</small>
+          </button>
+          <button type="button" aria-pressed={showsOriginal} onClick={() => setShowsOriginal(true)}>
+            <strong>{displayChord(original, notation)}</strong>
+            <small>In the tab</small>
+          </button>
+        </div>
+      )}
       {missing && (infoShown || !missing.simplerChord) && (
         <p class="status chord-missing">
           {missing.simplerChord

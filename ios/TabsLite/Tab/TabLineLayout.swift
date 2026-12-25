@@ -5,6 +5,8 @@ import SharedStubs
 struct ChordPlacement: Hashable {
     var column: Int
     var name: String
+    /// The chord the tab has here, if `name` is a simpler one shown in its place
+    var original: String? = nil
 }
 
 /// A link in a line, by character columns (end exclusive)
@@ -25,6 +27,8 @@ struct TabLine: Hashable {
 struct WordChord: Hashable {
     var offset: Int
     var name: String
+    /// As in `ChordPlacement`
+    var original: String? = nil
 }
 
 /// A word of a lyric line, or a run of spaces, with the chords drawn above it. A word with chords is drawn as
@@ -63,8 +67,8 @@ enum TabLineLayout {
         for span in block.spans {
             guard let start = positions[span.start] else { continue }
             switch span.kind {
-            case .chord(let name, _):
-                lines[start.line].chords.append(ChordPlacement(column: start.column, name: name))
+            case .chord(let name, _, let original):
+                lines[start.line].chords.append(ChordPlacement(column: start.column, name: name, original: original))
             case .link(let url):
                 guard let end = positions[span.end], end.line == start.line else { continue }
                 lines[start.line].links.append(LinkPlacement(start: start.column, end: end.column, url: url))
@@ -92,7 +96,7 @@ enum TabLineLayout {
         var nextFree = 0
         for chord in chords.sorted(by: { $0.column < $1.column }) {
             let column = max(chord.column, nextFree)
-            placed.append(ChordPlacement(column: column, name: chord.name))
+            placed.append(ChordPlacement(column: column, name: chord.name, original: chord.original))
             nextFree = column + display(chord.name).count + 1
         }
         return placed
@@ -130,7 +134,7 @@ enum TabLineLayout {
             let text = start < characters.count ? String(characters[start..<min(end, characters.count)]) : ""
             var wordChords: [WordChord] = []
             while next < chords.count && chords[next].column < end {
-                wordChords.append(WordChord(offset: min(chords[next].column, characters.count) - start, name: chords[next].name))
+                wordChords.append(WordChord(offset: min(chords[next].column, characters.count) - start, name: chords[next].name, original: chords[next].original))
                 next += 1
             }
             if text.isEmpty && wordChords.isEmpty { continue }
@@ -145,18 +149,24 @@ enum TabLineLayout {
         return trimmed.count > 2 && trimmed.hasPrefix("[") && trimmed.hasSuffix("]") && !trimmed.dropFirst().dropLast().contains("[")
     }
 
-    /// The link a chord name is drawn with, so tapping it opens the chord sheet through `openURL`
-    static func chordURL(_ name: String) -> URL {
+    /// The link a chord name is drawn with, so tapping it opens the chord sheet through `openURL`. `original` is the
+    /// chord the tab has there if `name` is a simpler one.
+    static func chordURL(_ name: String, original: String? = nil) -> URL {
         var components = URLComponents()
         components.scheme = "tabslite-chord"
         components.host = "chord"
-        components.queryItems = [URLQueryItem(name: "name", value: name)]
+        components.queryItems = [URLQueryItem(name: "name", value: name)] + (original.map { [URLQueryItem(name: "original", value: $0)] } ?? [])
         return components.url!
     }
 
     /// The chord name in a link made by `chordURL`, or nil for other links
-    static func chordName(in url: URL) -> String? {
+    static func chordName(in url: URL) -> String? { queryItem("name", in: url) }
+
+    /// The chord the tab has where a link made by `chordURL` is, or nil if its chord is as written
+    static func chordOriginal(in url: URL) -> String? { queryItem("original", in: url) }
+
+    private static func queryItem(_ name: String, in url: URL) -> String? {
         guard url.scheme == "tabslite-chord" else { return nil }
-        return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "name" }?.value
+        return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == name }?.value
     }
 }

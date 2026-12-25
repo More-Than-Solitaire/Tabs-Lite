@@ -14,7 +14,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.foundation.layout.Arrangement
@@ -92,6 +96,9 @@ fun ChordModalBottomSheet(
     /** The chord [chordVariations] are shapes of when there are none for this one ([ChordDetailsUiState.simplerChord]) */
     simplerChord: String? = null,
     missingReported: Boolean = false,
+    /** The two chords to switch between if the one tapped is simplified ([ChordDetailsUiState.simplified]) */
+    simplified: SimplifiedChordUiState? = null,
+    onOriginalChange: (showOriginal: Boolean) -> Unit = {},
     docked: Boolean = false,
     modifier: Modifier = Modifier,
 ){
@@ -117,6 +124,8 @@ fun ChordModalBottomSheet(
             tuningOptions = tuningOptions,
             simplerChord = simplerChord,
             missingReported = missingReported,
+            simplified = simplified,
+            onOriginalChange = onOriginalChange,
             diagramHeight = diagramHeight,
             headerEnd = headerEnd,
         )
@@ -204,6 +213,8 @@ private fun ChordDetailsContent(
     tuningOptions: List<ChordTuning>,
     simplerChord: String?,
     missingReported: Boolean,
+    simplified: SimplifiedChordUiState?,
+    onOriginalChange: (showOriginal: Boolean) -> Unit,
     diagramHeight: Dp,
     headerEnd: (@Composable () -> Unit)?,
 ) {
@@ -238,6 +249,7 @@ private fun ChordDetailsContent(
             )
             headerEnd?.invoke()
         }
+        if (simplified != null) SimplifiedChordSwitch(simplified, notation, onOriginalChange)
         if (instrument == Instrument.Piano && pianoVoicings.isNotEmpty()) {
             // piano chords are generated locally, so there's no loading state to wait for
             PianoChordPager(
@@ -247,6 +259,7 @@ private fun ChordDetailsContent(
                 notation = notation,
                 modifier = Modifier.padding(bottom = 8.dp),
                 diagramHeight = diagramHeight,
+                titleShown = simplified == null,
             )
         } else if (instrument != Instrument.Piano && loadingState is LoadingState.Success) {
             val shownSimplerChord = simplerChord?.let(notation::display)
@@ -260,6 +273,8 @@ private fun ChordDetailsContent(
                 info = missingNote.takeIf { chordVariations.isNotEmpty() },
                 note = missingNote.takeIf { chordVariations.isEmpty() },
                 diagramHeight = diagramHeight,
+                // the switch already names the chord, unless the diagrams are of another one
+                titleShown = simplified == null || shownSimplerChord != null,
             )
         } else {
             Box(
@@ -279,6 +294,31 @@ private fun ChordDetailsContent(
                     )
                 } else {
                     CircularProgressIndicator()
+                }
+            }
+        }
+    }
+}
+
+/** Switches between the simpler chord shown in the tab and the one the tab has, in place of the chord's name */
+@Composable
+private fun SimplifiedChordSwitch(simplified: SimplifiedChordUiState, notation: ChordNotation, onOriginalChange: (showOriginal: Boolean) -> Unit) {
+    val options = listOf(
+        Triple(false, simplified.simpler, R.string.chord_shown_simplified),
+        Triple(true, simplified.original, R.string.chord_shown_original),
+    )
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)) {
+        options.forEachIndexed { index, (original, chord, label) ->
+            SegmentedButton(
+                selected = simplified.showsOriginal == original,
+                onClick = { onOriginalChange(original) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                // the names need the room a check mark would take, and the color says which is chosen
+                icon = {},
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 4.dp)) {
+                    Text(notation.display(chord), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                    Text(stringResource(label), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 }
             }
         }

@@ -315,8 +315,6 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setChordFollowCalibration(calibration: ChordFollowCalibration) =
         save(Preference.CHORD_FOLLOW_CALIBRATION, Json.encodeToString(calibration))
 
-    /** Saves [Settings.chordSimplifyLevel], clamped to its range */
-    suspend fun setChordSimplifyLevel(level: Int) = dataAccess.upsert(simplifyLevelRow(level))
     /** Saves [Settings.chordSimplifyCustom] */
     suspend fun setChordSimplifyCustom(enabled: Boolean) = save(Preference.CHORD_SIMPLIFY_CUSTOM, enabled.toString())
 

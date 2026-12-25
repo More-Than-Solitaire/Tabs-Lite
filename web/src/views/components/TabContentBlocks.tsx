@@ -7,7 +7,8 @@ import { TAB_LINE_HEIGHT } from '../../model/tabLayout';
 import { linkify, toLyricUnits, type ContentBlock, type InlinePart, type LyricUnit, type TabLine } from '../../model/tabContent';
 
 type ChordProps = {
-  onChord: (chord: string) => void;
+  /** A chord was clicked, with the one the tab has there if the chord is simplified */
+  onChord: (chord: string, original?: string) => void;
   /** How chord names are drawn. Clicks always pass the English name. */
   notation: ChordNotation;
 };
@@ -21,7 +22,7 @@ export function TabContentBlocks({
   class: className,
 }: {
   blocks: ContentBlock[];
-  onChord: (chord: string) => void;
+  onChord: (chord: string, original?: string) => void;
   notation?: ChordNotation;
   /** In px; the page's text size if left out */
   fontSize?: number;
@@ -193,19 +194,19 @@ function Unit({ unit, onChord, notation }: { unit: LyricUnit } & ChordProps) {
         {i > 0 && (
           <span>
             {slot}
-            <ChordButton chord={chords[i - 1].chord} onChord={onChord} notation={notation} />
+            <ChordButton {...chords[i - 1]} onChord={onChord} notation={notation} />
             <span class="chord-gap">{'\u00a0'}</span>
           </span>
         )}
       </span>
     );
   }
-  const last = chords[chords.length - 1].chord;
+  const last = chords[chords.length - 1];
   return (
     <span class="word">
       <span class="word-chords">
         {slot}
-        <ChordButton chord={last} onChord={onChord} notation={notation} />
+        <ChordButton {...last} onChord={onChord} notation={notation} />
         {/* a space after the last chord too, so the next word's chords stay clear of it */}
         <span class="chord-gap">{'\u00a0'}</span>
       </span>
@@ -225,13 +226,18 @@ function Part({ part, onChord, notation }: { part: InlinePart } & ChordProps) {
         </a>
       );
     case 'chord':
-      return <ChordButton chord={part.chord} onChord={onChord} notation={notation} inline />;
+      return <ChordButton chord={part.chord} original={part.original} onChord={onChord} notation={notation} inline />;
   }
 }
 
-function ChordButton({ chord, onChord, notation, inline }: { chord: string; inline?: boolean } & ChordProps) {
+function ChordButton({ chord, original, onChord, notation, inline }: { chord: string; original?: string; inline?: boolean } & ChordProps) {
   return (
-    <button type="button" class={inline ? 'chord inline-chord' : 'chord'} onClick={() => onChord(chord)}>
+    <button
+      type="button"
+      class={`chord${inline ? ' inline-chord' : ''}${original ? ' simplified' : ''}`}
+      title={original && `Simplified. The tab has ${displayChord(original, notation)}.`}
+      onClick={() => onChord(chord, original)}
+    >
       {displayChord(chord, notation)}
     </button>
   );

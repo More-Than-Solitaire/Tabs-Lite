@@ -2904,6 +2904,30 @@
         }
       }
     },
+    "chord_shown_original": {
+      "comment": "Under a chord's name on the chord sheet, for the chord the tab really has, beside the simpler one shown in its place (chord_shown_simplified)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the tab"
+          }
+        }
+      }
+    },
+    "chord_shown_simplified": {
+      "comment": "Under a chord's name on the chord sheet, for the simpler chord shown in place of the one the tab has (Am for Am7). Beside chord_shown_original. Also read by screen readers after such a chord in the tab.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simplified"
+          }
+        }
+      }
+    },
     "chord_string_fret": {
       "comment": "Part of the accessibility description of a chord diagram: the fret to hold this string down at. %1$lld is the string's number, 1 being the highest",
       "extractionState": "manual",
@@ -8599,30 +8623,6 @@
         }
       }
     },
-    "simplify_advanced": {
-      "comment": "Label at the right (every chord as written) end of the simplify chords slider",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Advanced"
-          }
-        }
-      }
-    },
-    "simplify_beginner": {
-      "comment": "Label at the left (simplest) end of the simplify chords slider",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beginner"
-          }
-        }
-      }
-    },
     "simplify_custom": {
       "comment": "Shown as the chosen simplify chords level when the user has customized which chords to keep",
       "extractionState": "manual",
@@ -8702,7 +8702,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Major chords only, like A and D."
+            "value": "Major chords only. Minor chords become major, so some won't match the song."
           }
         }
       }
@@ -8786,7 +8786,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Every chord"
+            "value": "Original chords"
           }
         }
       }
@@ -8858,7 +8858,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Majors & minors"
+            "value": "Maj & min"
           }
         }
       }
@@ -8883,6 +8883,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "All but rare"
+          }
+        }
+      }
+    },
+    "simplify_stop_original": {
+      "comment": "Label under the last stop of the simplify chords slider, where every chord is shown as written. The other stops are labeled with a chord each stop adds (A, + Am, + A7, + D/F#), so keep it very short.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All"
           }
         }
       }
@@ -10217,18 +10229,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sign in to rate"
-          }
-        }
-      }
-    },
-    "tab_simplified": {
-      "comment": "The Simplify button on the tab screen while chords are being simplified. Keep it short.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simplified"
           }
         }
       }

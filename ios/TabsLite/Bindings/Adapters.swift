@@ -271,7 +271,8 @@ final class TabAdapter: TabViewModeling {
     func onTransposeUpClick() { kotlin.onTransposeUpClick() }
     func onTransposeDownClick() { kotlin.onTransposeDownClick() }
     func onReload() { kotlin.onReload() }
-    func onChordClick(chord: String) { kotlin.onChordClick(chord: chord) }
+    func onChordClick(chord: String, original: String?) { kotlin.onChordClick(chord: chord, original: original) }
+    func onChordDetailsOriginalChange(showOriginal: Bool) { kotlin.onChordDetailsOriginalChange(showOriginal: showOriginal) }
     func onChordDetailsDismiss() { kotlin.onChordDetailsDismiss() }
     func onAutoscrollSliderValueChange(newValue: Double) { kotlin.onAutoscrollSliderValueChange(newValue: Float(newValue)) }
     func onAutoscrollSliderValueChangeFinished() { kotlin.onAutoscrollSliderValueChangeFinished() }

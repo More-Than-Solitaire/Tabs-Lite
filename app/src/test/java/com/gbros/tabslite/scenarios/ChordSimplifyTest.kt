@@ -1,8 +1,12 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.ui.tab.SimplifiedChordUiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,14 +41,68 @@ class ChordSimplifyTest {
     }
 
     @Test
-    fun tappingSimplifyStartsAtMajorsAndMinors() = app.scenario {
+    fun openingSimplifyLeavesTheChordsAsWritten() = app.scenario {
         val tab = backend.addTab(songName = "Wonderwall", content = content)
         val screen = newTabScreen(tab.tabId)
         screen.openSimplify()
         settle()
 
-        assertEquals(1, screen.state.shown().chords.simplify.level)
+        assertFalse(screen.state.shown().chords.simplify.active)
+        assertEquals(listOf("D7/G", "Am7", "A", "G9"), screen.state.shown().chordSequence.events.map { it.name })
+    }
+
+    @Test
+    fun aSimplifiedChordCanBeSwitchedToTheOneTheTabHas() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        val screen = newTabScreen(tab.tabId)
+        screen.setSimplifyLevel(1)
+        settle()
+
+        screen.tapChord("Am")
+        settle()
+        assertEquals("Am", screen.state.shown().chordDetails?.chord)
+        assertEquals(SimplifiedChordUiState("Am", "Am7", showsOriginal = false), screen.state.shown().chordDetails?.simplified)
+
+        screen.showOriginalChord(true)
+        settle()
+        assertEquals("Am7", screen.state.shown().chordDetails?.chord)
+        // only the sheet changes
         assertEquals(listOf("D", "Am", "A", "G"), screen.state.shown().chordSequence.events.map { it.name })
+
+        screen.showOriginalChord(false)
+        settle()
+        assertEquals("Am", screen.state.shown().chordDetails?.chord)
+    }
+
+    @Test
+    fun aChordShownAsWrittenHasNothingToSwitchTo() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        val screen = newTabScreen(tab.tabId)
+        screen.setSimplifyLevel(1)
+        settle()
+        screen.tapChord("A")
+        settle()
+        assertEquals("A", screen.state.shown().chordDetails?.chord)
+        assertNull(screen.state.shown().chordDetails?.simplified)
+    }
+
+    @Test
+    fun theOpenChordFollowsTheSlider() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        val screen = newTabScreen(tab.tabId)
+        screen.setSimplifyLevel(1)
+        settle()
+        screen.tapChord("Am")
+        settle()
+
+        screen.setSimplifyLevel(0)
+        settle()
+        assertEquals("A", screen.state.shown().chordDetails?.chord)
+
+        screen.setSimplifyLevel(ChordProfile.ORIGINAL_LEVEL)
+        settle()
+        assertEquals("Am7", screen.state.shown().chordDetails?.chord)
+        assertNull(screen.state.shown().chordDetails?.simplified)
     }
 
     @Test

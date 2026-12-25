@@ -7,9 +7,9 @@ import com.gbros.tabslite.data.chord.ChordSimplifier
 
 /**
  * Chord spans and [chords] always hold English names; [notation] only sets the width kept for
- * inline chords, so it matches the name drawn over it.
+ * inline chords, so it matches the name drawn over it. [originals] are [SimplifiedContent.originals].
  */
-class TabContent(content: String, private val notation: ChordNotation = ChordNotation.English) {
+class TabContent(content: String, private val notation: ChordNotation = ChordNotation.English, originals: List<String?> = emptyList()) {
     /** The content split into blocks to show, each with its chords and links marked */
     val contentBlocks: List<TabContentBlock>
     /** The name of every chord in the content */
@@ -17,8 +17,9 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
 
     init {
         val chordNames = mutableSetOf<String>()
+        val remainingOriginals = originals.iterator()
         contentBlocks = TabMarkupSyntax.segments(content).map { segment ->
-            val text = buildContentBlock(segment.text, chordNames, inline = !segment.inTab)
+            val text = buildContentBlock(segment.text, chordNames, remainingOriginals, inline = !segment.inTab)
             TabContentBlock(
                 text,
                 tab = segment.inTab,
@@ -30,9 +31,9 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
         chords = chordNames
     }
 
-    /** A block's text with its chords and links marked, adding each chord's name to [chordNames] */
-    private fun buildContentBlock(content: String, chordNames: MutableSet<String>, inline: Boolean): TabText = TabText.build {
-        appendChordContent(content, chordNames, inline)
+    /** A block's text with its chords and links marked, adding each chord's name to [chordNames] and taking its original from [originals] */
+    private fun buildContentBlock(content: String, chordNames: MutableSet<String>, originals: Iterator<String?>, inline: Boolean): TabText = TabText.build {
+        appendChordContent(content, chordNames, originals, inline)
 
         for (hyperlink in URL_PATTERN.findAll(currentText)) {
             // group 1 is the link itself, without the non-word character the pattern may match
@@ -48,16 +49,17 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
      * Appends [content] without its chord tags, marking each chord: an [inline] one where its tag
      * was, the others on the character after their tag
      */
-    private fun TabText.Builder.appendChordContent(content: String, chordNames: MutableSet<String>, inline: Boolean) {
+    private fun TabText.Builder.appendChordContent(content: String, chordNames: MutableSet<String>, originals: Iterator<String?>, inline: Boolean) {
         var index = 0
         for (tag in TabMarkupSyntax.CHORD_TAG.findAll(content)) {
             append(content.substring(index, tag.range.first))
             index = tag.range.last + 1
 
             val name = tag.groupValues[1]
+            val original = if (originals.hasNext()) originals.next() else null
             chordNames.add(name)
             if (inline) {
-                chord(name, inline = true) {
+                chord(name, inline = true, original) {
                     // room for the chord's button, so the text around it isn't under it
                     mark(TextMark.Hidden) { append(notation.display(name)) }
                     append("  ") // the button's padding
@@ -67,7 +69,7 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
                 // for it would hang off the end of a wrapped line rather than wrap along with the word before it
                 val next = content.getOrNull(index)
                 val under = if (next == null || next == '{') CHORD_PLACEHOLDER else next.also { index++ }
-                chord(name, inline = false) { append(under) }
+                chord(name, inline = false, original) { append(under) }
             }
         }
         append(content.substring(index))
@@ -87,19 +89,25 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
          * If the profile removes repeats, a chord that's the same as the chord before it on its line is removed
          * (A Am → A).
          */
-        fun simplify(content: String, profile: ChordProfile): String =
-            content.split('\n').joinToString("\n") { line ->
-                var previous: String? = null
-                TabMarkupSyntax.CHORD_TAG.replace(line) {
-                    val chord = ChordSimplifier.simplify(it.groupValues[1], profile)
-                    if (profile.removeRepeats && chord == previous) {
-                        ""
-                    } else {
-                        previous = chord
-                        TabMarkupSyntax.chordTag(chord)
-                    }
+        fun simplify(content: String, profile: ChordProfile): SimplifiedContent {
+            val originals = mutableListOf<String?>()
+            var previous: String? = null
+            var previousEnd = 0
+            val text = TabMarkupSyntax.CHORD_TAG.replace(content) {
+                if ('\n' in content.substring(previousEnd, it.range.first)) previous = null
+                previousEnd = it.range.last + 1
+                val original = it.groupValues[1]
+                val chord = ChordSimplifier.simplify(original, profile)
+                if (profile.removeRepeats && chord == previous) {
+                    ""
+                } else {
+                    previous = chord
+                    originals += original.takeIf { chord != original }
+                    TabMarkupSyntax.chordTag(chord)
                 }
             }
+            return SimplifiedContent(text, originals)
+        }
 
         /** Finds links (http, https, ftp or www.) in text; group 1 is the link itself */
         private val URL_PATTERN = Regex(
@@ -137,3 +145,11 @@ class TabContent(content: String, private val notation: ChordNotation = ChordNot
         }
     }
 }
+
+/** A tab's content with simpler chords */
+class SimplifiedContent(
+    /** The content, in the same markup */
+    val text: String,
+    /** For each chord in [text] in order, the chord it's shown in place of, or null if it's as written */
+    val originals: List<String?>,
+)

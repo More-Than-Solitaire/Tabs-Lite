@@ -3,6 +3,7 @@ import { onProFeatureUsed } from '../../account/sponsorship';
 import {
   applyCustomization,
   LEVEL_DESCRIPTIONS,
+  LEVEL_EXAMPLES,
   LEVEL_NAMES,
   LEVEL_SHORT_NAMES,
   ORIGINAL_LEVEL,
@@ -12,6 +13,7 @@ import {
   withQuality,
   type ChordCustomization,
 } from '../../model/chordSimplify';
+import { displayChord } from '../../model/chord';
 import type { Preferences } from '../../store/settings';
 import { Modal } from './Modal';
 import { ProBadge } from './ProBadge';
@@ -27,8 +29,8 @@ export function simplifyLabel(prefs: Preferences, isPlus: boolean, active: boole
 }
 
 /**
- * Pick how far chords are simplified, like the app's simplify chords sheet: a slider from Beginner
- * to Advanced, and (with Tabs Lite Pro) exactly which kinds of chord to keep.
+ * Pick how far chords are simplified, like the app's simplify chords sheet: a slider from majors
+ * only to every chord as written, and (with Tabs Lite Pro) exactly which kinds of chord to keep.
  */
 export function SimplifyChordsDialog({
   prefs,
@@ -67,9 +69,21 @@ export function SimplifyChordsDialog({
             onChange={(e) => onChange({ simplifyLevel: Number(e.currentTarget.value) })}
           />
         </label>
-        <div class="simplify-ends" aria-hidden="true">
-          <span>Beginner</span>
-          <span>Advanced</span>
+        <div class="simplify-stops" role="group" aria-label="Levels">
+          {[...LEVEL_EXAMPLES.map((chord, i) => (i ? '+ ' : '') + displayChord(chord, prefs.chordNotation)), 'All'].map((label, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={LEVEL_NAMES[i]}
+              aria-pressed={i === level}
+              onClick={() => {
+                setLevel(i);
+                onChange({ simplifyLevel: i });
+              }}
+            >
+              {label}
+            </button>
+          ))}
         </div>
         <p class="hint">{LEVEL_DESCRIPTIONS[level]}</p>
 

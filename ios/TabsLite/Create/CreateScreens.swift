@@ -102,7 +102,7 @@ struct CreateTabContentScreen: View {
 
             if showingPreview {
                 ScrollView {
-                    TabContentView(blocks: state.preview, fontSize: 14, fontStyle: state.fontStyle, notation: .english, onChordClick: { _ in })
+                    TabContentView(blocks: state.preview, fontSize: 14, fontStyle: state.fontStyle, notation: .english, onChordClick: { _, _ in })
                         .padding()
                 }
             } else {

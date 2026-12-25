@@ -282,8 +282,9 @@ public struct TabContentBlock: Hashable, Sendable {
 public struct TabSpan: Hashable, Sendable {
     public enum Kind: Hashable, Sendable {
         /// A chord. Inline chords (outside `[tab]` sections) cover the chord name written into the text;
-        /// others cover the one character the chord is drawn above.
-        case chord(name: String, inline: Bool)
+        /// others cover the one character the chord is drawn above. `original` is the chord the tab has here if
+        /// `name` is a simpler one shown in its place.
+        case chord(name: String, inline: Bool, original: String? = nil)
         /// A link to open with `openURL`
         case link(url: String)
 
