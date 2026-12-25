@@ -7,16 +7,19 @@ struct AutoscrollControls: View {
     let autoscroll: AutoscrollUiState
     /// Shows the buttons in full while scrolling
     var revealed = false
+    /// Shows the speed slider, as its button does
+    var speedRevealed = false
     let onToggle: () -> Void
     let onSpeedChange: (Double) -> Void
     let onSpeedChangeFinished: () -> Void
     @State private var showingSpeed = false
 
-    private var isFaded: Bool { !autoscroll.paused && !showingSpeed && !revealed }
+    private var showsSpeed: Bool { showingSpeed || speedRevealed }
+    private var isFaded: Bool { !autoscroll.paused && !showsSpeed && !revealed }
 
     var body: some View {
         HStack(spacing: 10) {
-            if showingSpeed && autoscroll.mode == .timed {
+            if showsSpeed && autoscroll.mode == .timed {
                 HStack(spacing: 8) {
                     Image(systemName: "tortoise").foregroundStyle(.secondary).accessibilityHidden(true)
                     Slider(

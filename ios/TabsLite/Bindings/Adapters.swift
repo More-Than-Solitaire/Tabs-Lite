@@ -277,6 +277,8 @@ final class TabAdapter: TabViewModeling {
     func onAutoscrollSliderValueChange(newValue: Double) { kotlin.onAutoscrollSliderValueChange(newValue: Float(newValue)) }
     func onAutoscrollSliderValueChangeFinished() { kotlin.onAutoscrollSliderValueChangeFinished() }
     func onAutoscrollButtonClick() { kotlin.onAutoscrollButtonClick() }
+    func onVolumeKeyStep(faster: Bool) { kotlin.onVolumeKeyStep(faster: faster) }
+    func onVolumeKeyReleased() { kotlin.onVolumeKeyReleased() }
     func onScreenShown() { kotlin.onScreenShown() }
     func onScreenHidden() { kotlin.onScreenHidden() }
     func onCastStop() { kotlin.onCastStop() }

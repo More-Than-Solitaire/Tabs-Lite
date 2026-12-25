@@ -458,6 +458,7 @@ extension SharedStubs.TabUiState {
         autoscroll.systemBarsHidden = state.autoscroll.systemBarsHidden
         autoscroll.delayMs = state.autoscroll.delayMs.map { Double($0.floatValue) }
         self.autoscroll = autoscroll
+        volumeKeysActive = state.volumeKeysActive
 
         var chords = SharedStubs.TabChordsUiState()
         chords.instrument = state.chords.instrument.sameCase(in: SharedStubs.Instrument.self)

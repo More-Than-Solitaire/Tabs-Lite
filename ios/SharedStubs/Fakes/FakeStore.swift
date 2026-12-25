@@ -13,6 +13,8 @@ public struct FakeSettings: Hashable {
     public var autoscrollMode: AutoscrollMode = .timed
     public var autoscrollButtonOpacity: Double = 1
     public var autoscrollHideSystemBars = false
+    public var volumeKeysSetSpeed = true
+    public var volumeKeysTipShown = false
     public var pageTurnerMode: PageTurnerMode = .autoscroll
     public var chordNotation: ChordNotation = .english
     public var instrument: Instrument = .guitar

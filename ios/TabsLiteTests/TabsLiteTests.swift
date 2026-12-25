@@ -188,6 +188,42 @@ final class ChordTests: XCTestCase {
     }
 }
 
+final class VolumeButtonsTests: XCTestCase {
+    func testPressesAreToldApartFromPuttingTheVolumeBack() {
+        var reader = VolumePressReader(volume: 0.5)
+        XCTAssertEqual(reader.press(volume: 0.5625, at: 1), true)
+        XCTAssertNil(reader.press(volume: 0.5, at: 1.05))
+        XCTAssertEqual(reader.press(volume: 0.4375, at: 2), false)
+    }
+
+    func testAHeldButtonStepsMoreSlowlyThanItRepeats() {
+        var reader = VolumePressReader(volume: 0.5)
+        let presses = (0..<6).compactMap { reader.press(volume: 0.5625, at: 1 + Double($0) * 0.05) }
+        XCTAssertEqual(presses, [true, true])
+    }
+
+    func testPressesCountAtFullVolumeAndMuted() {
+        var loud = VolumePressReader(volume: 1)
+        XCTAssertEqual(loud.press(volume: 1, at: 1), true)
+        var muted = VolumePressReader(volume: 0)
+        XCTAssertEqual(muted.press(volume: 0, at: 1), false)
+    }
+
+    func testTheyChangeTheSpeedWhileAutoscrollRunsUntilTurnedOff() {
+        let store = FakeStore()
+        let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+        XCTAssertFalse(tab.state.volumeKeysActive)
+        tab.onAutoscrollButtonClick()
+        XCTAssertTrue(tab.state.volumeKeysActive)
+        tab.onVolumeKeyStep(faster: true)
+        XCTAssertEqual(tab.state.autoscroll.sliderPosition, 0.6, accuracy: 0.001)
+        XCTAssertEqual(tab.state.userMessage?.action, .turnOffVolumeKeys)
+        tab.onUserMessageAction(action: .turnOffVolumeKeys)
+        XCTAssertFalse(tab.state.volumeKeysActive)
+        XCTAssertFalse(FakeAdvancedSettingsViewModel(store: store).state.volumeKeysSetSpeed)
+    }
+}
+
 final class TabPdfTests: XCTestCase {
     private let chordLine = TabContentBlock(text: "Hello", spans: [TabSpan(start: 0, end: 1, kind: .chord(name: "B7", inline: false))], tab: true)
 

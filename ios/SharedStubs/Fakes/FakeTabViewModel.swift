@@ -138,6 +138,9 @@ public final class FakeTabViewModel: TabViewModeling {
         autoscroll.hideSystemBars = settings.autoscrollHideSystemBars
         if autoscroll.mode == .followChords && !autoscroll.paused { autoscroll.followStatus = .following }
         state.autoscroll = autoscroll
+        // the rule is Kotlin's (`TabUiState.volumeKeysActive`)
+        state.volumeKeysActive = settings.volumeKeysSetSpeed
+            && (state.castRemote?.isAutoscrolling ?? (!autoscroll.paused && autoscroll.mode == .timed))
 
         var chords = TabChordsUiState()
         chords.instrument = instrument
@@ -307,6 +310,14 @@ public final class FakeTabViewModel: TabViewModeling {
 
     public func onAutoscrollSliderValueChange(newValue: Double) { autoscroll.sliderPosition = min(max(newValue, 0), 1) }
     public func onAutoscrollSliderValueChangeFinished() {}
+    public func onVolumeKeyStep(faster: Bool) {
+        autoscroll.sliderPosition = min(max(((autoscroll.sliderPosition * 10).rounded() + (faster ? 1 : -1)) / 10, 0), 1)
+        if !store.settings.volumeKeysTipShown {
+            store.settings.volumeKeysTipShown = true
+            userMessage = UserMessage(.messageVolumeKeysTip, action: .turnOffVolumeKeys)
+        }
+    }
+    public func onVolumeKeyReleased() {}
     public func onAutoscrollButtonClick() {
         // while casting it's the TV's autoscroll, which the phone follows
         if state.castRemote != nil {
@@ -358,7 +369,8 @@ public final class FakeTabViewModel: TabViewModeling {
             transpose = before.transpose
             refreshContent()
         // nothing on this screen posts it
-        case .undoDelete, .turnOffVolumeKeys: break
+        case .undoDelete: break
+        case .turnOffVolumeKeys: store.settings.volumeKeysSetSpeed = false
         }
     }
 
