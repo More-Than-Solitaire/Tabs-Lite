@@ -74,6 +74,7 @@ export function SimplifyChordsDialog({
             <button
               key={i}
               type="button"
+              class="simplify-stop"
               aria-label={LEVEL_NAMES[i]}
               aria-pressed={i === level}
               onClick={() => {

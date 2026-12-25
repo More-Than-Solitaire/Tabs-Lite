@@ -3592,9 +3592,10 @@ fieldset.card legend {
   margin: -0.5rem -0.95rem 0;
 }
 
-.simplify-stops button {
+.simplify-stop {
   display: flex;
   flex: 0 1 2.9rem;
+  align-items: center;
   justify-content: center;
   min-width: 0;
   padding: 0.6rem 0;
@@ -3605,14 +3606,15 @@ fieldset.card legend {
   white-space: nowrap;
 }
 
-.simplify-stops button[aria-pressed='true'] {
+.simplify-stop[aria-pressed='true'] {
+  background: none;
   color: var(--chord);
   font-weight: 700;
 }
 
 /* a small phone with large text, where the labels would run into each other */
 @media (max-width: 14rem) {
-  .simplify-stops button:not(:first-child, :last-child) {
+  .simplify-stop:not(:first-child, :last-child) {
     display: none;
   }
 }
@@ -4543,7 +4545,7 @@ fieldset.card legend {
     border-radius: 0;
   }
 
-  .modal button:not(.action-row, .version-option, .icon-button, .primary, .danger, .chord-strip-item, .link-button, [aria-pressed='true']),
+  .modal button:not(.action-row, .version-option, .icon-button, .primary, .danger, .chord-strip-item, .link-button, .simplify-stop, [aria-pressed='true']),
   .modal select {
     background-color: var(--bg);
   }
