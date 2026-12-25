@@ -53,10 +53,10 @@ object ChordLookup {
     }
 
     /**
-     * Whether [chord] could be one chord's name, so that having no shapes for it is worth reporting: tabs also mark
-     * several chords at once, or "no chord" (N.C.)
+     * Whether [chord] says that no chord is played (N.C.), so having no shapes for it isn't worth reporting. Several
+     * chords marked as one are reported, so the tab can be fixed.
      */
-    fun mayBeChord(chord: String): Boolean = chord.trim().let { name -> name.none { it.isWhitespace() } && !NO_CHORD.matches(name) }
+    fun isNoChord(chord: String): Boolean = NO_CHORD.matches(chord.trim())
 
     /** How tabs write that no chord is played */
     private val NO_CHORD = Regex("N\\.?C\\.?", RegexOption.IGNORE_CASE)

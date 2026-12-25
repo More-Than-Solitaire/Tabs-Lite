@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KINDS, lookupName, mayBeChord, simplerNames } from '../src/model/chordLookup';
+import { isNoChord, KINDS, lookupName, simplerNames } from '../src/model/chordLookup';
 
 // The same cases as the app's ChordLookupTest.kt
 const lookups = (expected: Record<string, string>) => {
@@ -85,10 +85,10 @@ describe('lookupName', () => {
   });
 });
 
-describe('mayBeChord', () => {
-  it("is false for several chords or no chord, which aren't reported", () => {
-    for (const chord of ['F  Cm', 'NC', 'N.C.', 'n.c.']) expect(mayBeChord(chord), chord).toBe(false);
-    for (const chord of ['Cfoo', 'C13#9', ' Am ']) expect(mayBeChord(chord), chord).toBe(true);
+describe('isNoChord', () => {
+  it('is only true for no chord', () => {
+    for (const chord of ['NC', 'N.C.', 'n.c.', ' NC ']) expect(isNoChord(chord), chord).toBe(true);
+    for (const chord of ['F  Cm', 'Cfoo', 'C']) expect(isNoChord(chord), chord).toBe(false);
   });
 });
 

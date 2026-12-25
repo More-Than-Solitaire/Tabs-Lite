@@ -87,9 +87,9 @@ class ChordLookupTest {
     )
 
     @Test
-    fun severalChordsOrNoChordArentReported() {
-        for (chord in listOf("F  Cm", "NC", "N.C.", "n.c.")) assertEquals(false, ChordLookup.mayBeChord(chord), chord)
-        for (chord in listOf("Cfoo", "C13#9", " Am ")) assertEquals(true, ChordLookup.mayBeChord(chord), chord)
+    fun onlyNoChordIsNoChord() {
+        for (chord in listOf("NC", "N.C.", "n.c.", " NC ")) assertEquals(true, ChordLookup.isNoChord(chord), chord)
+        for (chord in listOf("F  Cm", "Cfoo", "C")) assertEquals(false, ChordLookup.isNoChord(chord), chord)
     }
 
     @Test
