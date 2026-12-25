@@ -131,7 +131,7 @@ fun ChordModalBottomSheet(
         )
     }
     if (docked) {
-        ChordDetailsPanel(onDismiss = onDismiss, modifier = modifier, content = content)
+        ChordDetailsPanel(onDismiss = onDismiss, hasSwitch = simplified != null, modifier = modifier, content = content)
         return
     }
 
@@ -158,6 +158,8 @@ fun ChordModalBottomSheet(
 @Composable
 private fun ChordDetailsPanel(
     onDismiss: () -> Unit,
+    /** Whether a [SimplifiedChordSwitch], which is taller, takes the chord name's place */
+    hasSwitch: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable (diagramHeight: Dp, headerEnd: (@Composable () -> Unit)?) -> Unit,
 ) {
@@ -174,7 +176,7 @@ private fun ChordDetailsPanel(
         ) {
             // the header, chord name, dots and gaps around the diagram take about this much; measured outside
             // the scrolling column, which would leave the height unbounded
-            val diagramHeight = (maxHeight - 156.dp).coerceIn(120.dp, DEFAULT_DIAGRAM_HEIGHT)
+            val diagramHeight = (maxHeight - if (hasSwitch) 196.dp else 156.dp).coerceIn(120.dp, DEFAULT_DIAGRAM_HEIGHT)
             Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
                 content(diagramHeight) {
                     IconButton(onClick = onDismiss) {
