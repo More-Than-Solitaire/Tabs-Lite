@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { fetchSuggestions } from '../../data/search';
 import { highlightMatch } from '../../model/search';
 import type { SearchKind } from '../../model/songSearch';
+import { PHONE_QUERIES } from '../../model/tabLayout';
 import { navigate, useBackToClose } from '../../router';
 import { countMetric } from '../../sentry';
 import { clearRecentSearches, forgetSearch, getRecentSearches, rememberSearch } from '../../store/recentSearches';
@@ -17,7 +18,7 @@ const REMOVE_ICON =
   'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z';
 
 /** Where an open search covers the whole screen, as in style.css */
-const FULL_SCREEN = '(max-width: 40rem)';
+const FULL_SCREEN = PHONE_QUERIES.bar;
 
 function Icon({ path, class: className }: { path: string; class?: string }) {
   return (

@@ -1011,7 +1011,7 @@ class TabViewModel(
         .distinctUntilChanged()
         .flatMapLatest { links ->
             // Favorites and Popular aren't user playlists, so their entries have no playlist navigation
-            if (links == null || links.playlistId <= 0) {
+            if (links == null || !Playlist.isUserPlaylist(links.playlistId)) {
                 flowOf(null)
             } else {
                 playlists.observePlaylist(links.playlistId).map { p -> TabPlaylistUiState(p?.title.orEmpty(), links.nextEntryId, links.previousEntryId) }
@@ -1838,10 +1838,7 @@ class TabViewModel(
         }
     }
 
-    /**
-     * It follows the chords the tab has now, so the screen calls this again when
-     * [TabUiState.chordSequence] changes while listening (the tab was transposed, say).
-     */
+    /** Listens to follow the tab's chords, also as they change (it's transposed, say), until [stopListening] */
     fun startListening() {
         screenListens = true
         // the recording mustn't change while a calibration is worked out from it, which listens again once it's done
@@ -2663,6 +2660,16 @@ class TabViewModel(
                 }
             } finally {
                 held?.let(tabs::releaseContent)
+            }
+        }
+
+        // what's heard is matched to the chords listening started with, so start again with the new ones
+        viewModelScope.launch {
+            chordSequence.collect {
+                if (screenListens) {
+                    stopMicrophone()
+                    startListening()
+                }
             }
         }
 

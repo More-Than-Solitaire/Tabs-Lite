@@ -13,12 +13,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.gbros.tabslite.AppContainer
 import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.DataAccess
-import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.NoAccountAuth
 import com.gbros.tabslite.data.NoAccountFunctions
 import com.gbros.tabslite.data.NoEntitlements
@@ -29,9 +29,7 @@ import com.gbros.tabslite.data.SponsorshipRepository
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.Preference
 import com.gbros.tabslite.data.SettingsRepository
-import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
-import com.gbros.tabslite.data.UsageReporter
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.ui.tuner.TunerViewModel
@@ -58,8 +56,6 @@ import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.utilities.MetricsSink
 import com.gbros.tabslite.utilities.UsageMetrics
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -189,31 +185,26 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     /** The [database]'s DAO */
     private val dataAccess: DataAccess get() = database.dataAccess()
 
+    /** The app's repositories, wired as in production; made again by [restart] */
+    private lateinit var container: TestContainer
+
     /** The tab repository the screens share */
-    private lateinit var tabs: TabRepository
+    private val tabs: TabRepository get() = container.tabs
 
     /** The account repository, on the fake account services in the full edition and the `No*` ones in foss */
-    lateinit var account: AccountRepository
-        private set
+    val account: AccountRepository get() = container.account
 
     /** What moderators answered, which the screens share */
-    private lateinit var reviews: ReviewResponseRepository
+    private val reviews: ReviewResponseRepository get() = container.reviews
 
     /** Pro someone sponsors for everyone, on [accountServer] and [playStore] */
-    lateinit var sponsorships: SponsorshipRepository
-        private set
+    val sponsorships: SponsorshipRepository get() = container.sponsorships
 
-    /** The playlist repository, made again by [restartPlaylistSync] */
-    private lateinit var playlists: PlaylistRepository
+    /** The playlist repository the screens share */
+    private val playlists: PlaylistRepository get() = container.playlists
 
-    /** The scope of [playlists]' background work, cancelled by [restartPlaylistSync] */
-    private lateinit var playlistScope: TestScope
-
-    /** Clears cached tabs for [foregroundWithLowStorage] */
-    private lateinit var tabCache: TabCacheCleaner
-
-    /** Reports the app's use for [reportUsage] */
-    private lateinit var usage: UsageReporter
+    /** The user's settings */
+    private val settings: SettingsRepository get() = container.settings
 
     /**
      * The app's clock, moved on by [passHours]
@@ -382,7 +373,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     fun foregroundWithLowStorage(low: Boolean = true) {
         val mb = 1024L * 1024L
         val free = if (low) 100 * mb else 10 * 1024 * mb
-        TestScope(dispatcher).launch { tabCache.clearIfStorageIsLow(usableBytes = free, totalBytes = 64 * 1024 * mb) }
+        TestScope(dispatcher).launch { container.clearCacheIfStorageIsLow(usableBytes = free, totalBytes = 64 * 1024 * mb) }
         settle()
     }
 
@@ -421,7 +412,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * The app reports that it's being used, as it does when it starts or comes to the foreground
      */
     fun reportUsage() {
-        TestScope(dispatcher).launch { usage.reportIfDue() }
+        TestScope(dispatcher).launch { container.reportUsageNow() }
         settle()
     }
 
@@ -442,7 +433,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * storage full banner.
      */
     fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = SettingsRepository(dataAccess), reviews = reviews, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents))
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = settings, reviews = reviews, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents))
         return TestHomeScreen(viewModel, documents).also(::open)
     }
 
@@ -464,7 +455,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 query = query,
                 artistId = artistId,
                 tabs = tabs,
-                settings = SettingsRepository(dataAccess),
+                settings = settings,
                 account = account,
                 artistName = artistName,
             )
@@ -553,7 +544,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the advanced settings screen, as from the settings dialog
      */
     fun newAdvancedSettings(): TestAdvancedSettingsScreen {
-        val viewModel = keep(AdvancedSettingsViewModel(SettingsRepository(dataAccess), account))
+        val viewModel = keep(AdvancedSettingsViewModel(settings, account))
         return TestAdvancedSettingsScreen(viewModel).also(::open)
     }
 
@@ -563,10 +554,10 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * [songQuery]), from the content of [startingTabId] if given, or from a file [importFile] reads
      */
     /** The chords copied last, shared by every create tab screen */
-    private val editorClipboard = EditorClipboard()
+    private val editorClipboard: EditorClipboard get() = container.editorClipboard
 
     fun newCreateTab(songId: String? = null, startingTabId: String? = null, importFile: (suspend () -> String)? = null, songQuery: String? = null, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, SettingsRepository(dataAccess), account, feedback, reviews, editorClipboard, importFile = importFile, initialSongQuery = songQuery, savedState = savedState, ioDispatcher = dispatcher))
+        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, settings, account, feedback, reviews, editorClipboard, importFile = importFile, initialSongQuery = songQuery, savedState = savedState, ioDispatcher = dispatcher))
         return TestCreateTabScreen(viewModel, editorClipboard).also(::open)
     }
 
@@ -578,7 +569,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Edit tab, Suggest a fix (or from a file the user picked to import, which [importFile] reads)
      */
     fun newSuggestFix(songId: String, tabId: String, importFile: (suspend () -> String)? = null, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, feedback, reviews, editorClipboard, importFile = importFile, savedState = savedState, ioDispatcher = dispatcher))
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, settings, account, feedback, reviews, editorClipboard, importFile = importFile, savedState = savedState, ioDispatcher = dispatcher))
         return TestCreateTabScreen(viewModel, editorClipboard).also(::open)
     }
 
@@ -587,7 +578,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * from the tab screen's Edit tab, Edit your tab
      */
     fun newEditOwnTab(songId: String, tabId: String): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, SettingsRepository(dataAccess), account, feedback, reviews, editorClipboard, editOwn = true, ioDispatcher = dispatcher))
+        val viewModel = keep(CreateTabViewModel(songId, null, tabId, tabs, playlists, settings, account, feedback, reviews, editorClipboard, editOwn = true, ioDispatcher = dispatcher))
         return TestCreateTabScreen(viewModel, editorClipboard).also(::open)
     }
 
@@ -595,7 +586,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the tuner
      */
     fun newTuner(): TestTunerScreen {
-        val viewModel = keep(TunerViewModel(SettingsRepository(dataAccess), account, microphone, speaker, audioDispatcher = dispatcher))
+        val viewModel = keep(TunerViewModel(settings, account, microphone, speaker, audioDispatcher = dispatcher))
         return TestTunerScreen(viewModel).also(::open)
     }
 
@@ -604,7 +595,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * instruments if it's null
      */
     fun newTuningPicker(instrument: TunerInstrument? = TunerInstrument.Guitar): TestTuningPickerScreen {
-        val viewModel = keep(TuningPickerViewModel(SettingsRepository(dataAccess), account, instrument))
+        val viewModel = keep(TuningPickerViewModel(settings, account, instrument))
         return TestTuningPickerScreen(viewModel).also(::open)
     }
 
@@ -632,7 +623,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 tabs = tabs,
                 playlists = playlists,
                 account = account,
-                settings = SettingsRepository(dataAccess),
+                settings = settings,
                 reviews = reviews,
                 ioDispatcher = dispatcher,
                 feedback = feedback,
@@ -739,43 +730,11 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
             .setQueryExecutor(inline)
             .setTransactionExecutor(inline)
             .build()
-        tabs = TabRepository(dataAccess, backend, clock, scope = TestScope(dispatcher), remoteSettings = remoteSettings, network = network, recordingStore = recordingStore, isAdmin = { account.awaitIsAdmin() })
-        account = if (edition.accountsAvailable) {
-            AccountRepository(
-                dataAccess = dataAccess,
-                scope = TestScope(dispatcher),
-                auth = accountServer,
-                googleSignIn = googleAccounts,
-                entitlements = accountServer,
-                functions = accountServer,
-                purchases = if (edition.proAvailable) playStore else NoProPurchases,
-                proAvailable = edition.proAvailable,
-                clock = clock,
-                waitUntil = { time -> timerClockMs.first { it >= time.toEpochMilliseconds() } },
-            )
-        } else {
-            // what an edition without accounts wires
-            AccountRepository(
-                dataAccess = dataAccess,
-                scope = TestScope(dispatcher),
-                auth = NoAccountAuth,
-                googleSignIn = NoGoogleSignIn,
-                entitlements = NoEntitlements,
-                functions = NoAccountFunctions,
-                purchases = NoProPurchases,
-                accountsAvailable = false,
-            )
-        }
-        reviews = ReviewResponseRepository(dataAccess, backend, tabs, account.signedInUid, TestScope(dispatcher), clock)
-        if (edition.accountsAvailable) reviews.start()
-        account.start()
-        startSponsorships()
         // the tab servers see whoever is signed in, as the full edition's backend does. Without accounts the
         // app never signs in, so they always see a signed-out reader.
         if (edition.accountsAvailable) {
             TestScope(dispatcher).launch { accountServer.currentUser.collect { user -> backend.signedInUid = user?.uid; remotePlaylists.signedInUid = user?.uid } }
         }
-        if (edition.accountsAvailable) TestScope(dispatcher).launch { tabs.claimOldTabsOnSignIn(account.signedInUid, onClaimed = reviews::refreshNow) }
         // the servers check invites and Pro as the Firestore rules do, on the app's clock
         backend.now = { nowMs }
         backend.isEntitled = accountServer::hasPro
@@ -783,53 +742,68 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         backend.playlistIsLive = remotePlaylists::isLive
         remotePlaylists.now = { nowMs }
         remotePlaylists.isEntitled = accountServer::hasPro
-        startPlaylists()
-        tabCache = TabCacheCleaner(tabs, dataAccess, compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") }, now = { nowMs })
-
-        usage = UsageReporter(
-            dataAccess = { dataAccess },
-            settings = SettingsRepository(dataAccess),
-            platform = AppPlatform.ANDROID,
-            accountState = account::awaitSignedInAndPro,
-            today = { clock.now().toLocalDateTime(TimeZone.UTC).date },
-        )
         UsageMetrics.sink = metrics
-
-        // what the app inserts on every launch
-        TestScope(dispatcher).launch { DefaultData.insert(dataAccess) }
+        startProcess()
         settle()
     }
 
-    /** Makes [sponsorships], as on each start of the app, and starts its account work */
-    fun startSponsorships() {
-        sponsorships = SponsorshipRepository(
-            dataAccess = dataAccess,
-            scope = TestScope(dispatcher),
-            account = account,
-            source = if (edition.accountsAvailable) accountServer else NoSponsorships,
-            functions = if (edition.accountsAvailable) accountServer else NoAccountFunctions,
-            clock = clock,
-        )
-        sponsorships.start()
-    }
-
-    /** Makes [playlists] on a new [playlistScope] and starts its account work */
-    private fun startPlaylists() {
-        playlistScope = TestScope(dispatcher + Job())
-        playlists = PlaylistRepository(database, backend, account, remotePlaylists, playlistScope, clock)
-        playlists.startAccountWork()
+    /** Makes the [container] and starts its repositories, as each start of the app does */
+    private fun startProcess() {
+        container = TestContainer()
+        container.start()
     }
 
     /**
-     * The app's process is killed, [whileClosed] happens, and the app starts again: what playlist
-     * sync kept only in memory is lost. Screens open before it keep the old process's playlists.
+     * The app's process is killed, [whileClosed] happens, and the app starts again: what it kept only in memory is lost.
+     * Screens open before it keep the old process's repositories.
      */
-    fun restartPlaylistSync(whileClosed: () -> Unit) {
-        playlistScope.cancel()
+    fun restart(whileClosed: () -> Unit = {}) {
+        container.appScope.cancel()
         settle()
         whileClosed()
-        startPlaylists()
+        startProcess()
         settle()
+    }
+
+    /** The production wiring on the fakes, with its background work run by [settle] */
+    private inner class TestContainer : AppContainer(
+        edition = edition,
+        platform = AppPlatform.ANDROID,
+        database = database,
+        backend = backend,
+        // what an edition without accounts wires
+        auth = if (edition.accountsAvailable) accountServer else NoAccountAuth,
+        googleSignIn = if (edition.accountsAvailable) googleAccounts else NoGoogleSignIn,
+        entitlements = if (edition.accountsAvailable) accountServer else NoEntitlements,
+        accountFunctions = if (edition.accountsAvailable) accountServer else NoAccountFunctions,
+        purchases = { if (edition.proAvailable) playStore else NoProPurchases },
+        remotePlaylists = remotePlaylists,
+        documents = documents,
+        tabPdfWriter = pdfWriter,
+        feedback = feedback,
+        newAudioInput = { microphone },
+        newAudioOutput = { speaker },
+        compactDatabase = { database.openHelper.writableDatabase.execSQL("VACUUM") },
+        sponsorshipSource = if (edition.accountsAvailable) accountServer else NoSponsorships,
+        remoteSettings = remoteSettings,
+        network = network,
+        recordingStore = recordingStore,
+        appScope = TestScope(dispatcher + Job()),
+        clock = clock,
+        waitUntil = { time -> timerClockMs.first { it >= time.toEpochMilliseconds() } },
+    ) {
+        /**
+         * Only the repositories' own work: what else a start of the app does (fetching Popular, reporting usage) is up to
+         * the test ([refreshPopular], [reportUsage])
+         */
+        fun start() = startRepositories()
+
+        /** Clears cached tabs if [usableBytes] of [totalBytes] is little */
+        suspend fun clearCacheIfStorageIsLow(usableBytes: Long, totalBytes: Long) =
+            tabCache.clearIfStorageIsLow(usableBytes = usableBytes, totalBytes = totalBytes)
+
+        /** Reports the app's use, if due */
+        suspend fun reportUsageNow() = usage.reportIfDue()
     }
 
     /** Closes every screen and the database after each test */

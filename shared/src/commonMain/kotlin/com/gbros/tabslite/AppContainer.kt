@@ -33,6 +33,7 @@ import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.UsageReporter
+import com.gbros.tabslite.data.waitUntil
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.tab.editor.EditorClipboard
 import com.gbros.tabslite.ui.tab.TabPdfWriter
@@ -50,7 +51,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * One per process. An edition without accounts passes the `No*` stand-ins (`data/NoAccounts.kt`).
@@ -97,18 +102,21 @@ open class AppContainer(
     recordingStore: ChordFollowRecordingStore = ChordFollowRecordingStore.None,
     /** The store's review sheet, shown once per account after a 5-star rating */
     val storeReview: StoreReview = NoStoreReview,
+    /** For work that outlives any one screen */
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    /** The time, which tests move on by hand */
+    private val clock: Clock = Clock.System,
+    /** Waits until [clock] reaches the time given */
+    private val waitUntil: suspend (Instant) -> Unit = clock::waitUntil,
 ) {
     /** The database's only DAO */
     private val dataAccess: DataAccess get() = database.dataAccess()
-
-    /** For work that outlives any one screen; runs on [Dispatchers.IO] */
-    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** The user's settings */
     val settings: SettingsRepository by lazy { SettingsRepository(dataAccess) }
 
     /** Tabs, search, song versions, chord shapes and creating songs and tabs */
-    val tabs: TabRepository by lazy { TabRepository(dataAccess, backend, scope = appScope, remoteSettings = remoteSettings, network = network, recordingStore = recordingStore, isAdmin = { account.awaitIsAdmin() }) }
+    val tabs: TabRepository by lazy { TabRepository(dataAccess, backend, clock, scope = appScope, remoteSettings = remoteSettings, network = network, recordingStore = recordingStore, isAdmin = { account.awaitIsAdmin() }) }
 
     /** Sign-in, Pro status and purchases */
     val account: AccountRepository by lazy {
@@ -122,17 +130,19 @@ open class AppContainer(
             purchases = purchases(appScope),
             accountsAvailable = edition.accountsAvailable,
             proAvailable = edition.proAvailable,
+            clock = clock,
+            waitUntil = waitUntil,
         )
     }
 
     /** Pro someone sponsors for everyone: who does, the notice that says so, and sponsoring it */
-    val sponsorships: SponsorshipRepository by lazy { SponsorshipRepository(dataAccess, appScope, account, sponsorshipSource, accountFunctions) }
+    val sponsorships: SponsorshipRepository by lazy { SponsorshipRepository(dataAccess, appScope, account, sponsorshipSource, accountFunctions, clock) }
 
     /** Playlists and Favorites, with backups, sharing and sync */
-    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, appScope) }
+    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, appScope, clock) }
 
     /** What moderators answered about the user's tabs and fixes */
-    val reviews: ReviewResponseRepository by lazy { ReviewResponseRepository(dataAccess, backend, tabs, account.signedInUid, appScope) }
+    val reviews: ReviewResponseRepository by lazy { ReviewResponseRepository(dataAccess, backend, tabs, account.signedInUid, appScope, clock) }
 
     /** Whether this shows the moderators' answers: not on a TV, where nothing can be submitted */
     private val showsReviews = edition.accountsAvailable && platform in listOf(AppPlatform.ANDROID, AppPlatform.IOS)
@@ -147,8 +157,8 @@ open class AppContainer(
     val castReceiver: CastReceiver by lazy { CastReceiver(castReceiverTransport, appScope) }
 
     /** Not reported while storage is full: the in-memory database would forget that it was reported. */
-    private val usage by lazy {
-        UsageReporter({ dataAccess }, settings, platform, account::awaitSignedInAndPro)
+    protected val usage: UsageReporter by lazy {
+        UsageReporter({ dataAccess }, settings, platform, account::awaitSignedInAndPro, today = { clock.todayIn(TimeZone.UTC) })
     }
 
     /** Reports the app's use, if due, [USAGE_REPORT_DELAY_MS] from now; not while [storageFull] */
@@ -182,23 +192,19 @@ open class AppContainer(
         startWork()
     }
 
-    /** Starts the account, playlists and Pro's cast transport, inserts the default rows and reports usage */
-    protected open fun startWork() {
+    /**
+     * Starts what the repositories do for as long as the app runs: following the account, and syncing and sharing its
+     * playlists. Inserts the default rows too.
+     */
+    protected fun startRepositories() {
         account.start()
         sponsorships.start()
-        playlists.start(sync = !storageFull)
+        playlists.startAccountWork(sync = !storageFull)
         // not from the in-memory copy, which would forget that they were claimed
         if (edition.accountsAvailable && !storageFull) {
             appScope.launch { tabs.claimOldTabsOnSignIn(account.signedInUid, onClaimed = { if (showsReviews) reviews.refreshNow() }) }
         }
         if (showsReviews) reviews.start()
-        appScope.launch { remoteSettings.refresh() }
-        appScope.launch {
-            account.isPlus.first { it }
-            castTransport.start()
-            cast.uiState.map { it is CastUiState.Connected }.distinctUntilChanged().collect { connected -> if (connected) account.onProFeatureUsed() }
-        }
-
         appScope.launch {
             // a full or failing disk shows up here: log instead of crashing; the rows are re-inserted on
             // every launch
@@ -207,6 +213,18 @@ open class AppContainer(
             } catch (ex: SQLiteException) {
                 ErrorReports.unexpected(TAG, "Couldn't insert the default playlists: ${ex.message}", ex, "data.default_playlists")
             }
+        }
+    }
+
+    /** Starts the repositories, refreshes what's fetched on each start, starts Pro's cast transport and reports usage */
+    protected open fun startWork() {
+        startRepositories()
+        playlists.start(sync = !storageFull)
+        appScope.launch { remoteSettings.refresh() }
+        appScope.launch {
+            account.isPlus.first { it }
+            castTransport.start()
+            cast.uiState.map { it is CastUiState.Connected }.distinctUntilChanged().collect { connected -> if (connected) account.onProFeatureUsed() }
         }
         reportUsage()
     }
@@ -229,7 +247,7 @@ open class AppContainer(
     }
 
     /** Clears cached tabs' content when storage is low, at most once a day */
-    protected val tabCache by lazy { TabCacheCleaner(tabs, dataAccess, compactDatabase = compactDatabase) }
+    protected val tabCache by lazy { TabCacheCleaner(tabs, dataAccess, compactDatabase = compactDatabase, now = { clock.now().toEpochMilliseconds() }) }
 }
 
 /** How long after the app starts or comes to the foreground its use is reported, in ms */

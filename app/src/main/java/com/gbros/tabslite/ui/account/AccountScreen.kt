@@ -521,7 +521,7 @@ private fun SignedInContent(
     } else if (state.hasUnlinkedPurchase) {
         when (state.linkState) {
             AccountRepository.LinkState.BelongsToAnotherAccount -> ErrorCard(text = stringResource(id = R.string.account_link_other_account))
-            is AccountRepository.LinkState.Failed -> {
+            AccountRepository.LinkState.Failed -> {
                 ErrorCard(text = stringResource(id = R.string.account_link_failed))
                 Button(modifier = Modifier.fillMaxWidth(), onClick = onRetryLink) {
                     Text(text = stringResource(id = R.string.account_action_retry))

@@ -59,10 +59,7 @@ class AccountRepository(
     /** [Settings.adminMode], which [isAdmin] needs */
     private val adminMode: Flow<Boolean> = SettingsRepository(dataAccess).observe { it.adminMode },
     /** Waits until [clock] reaches the time given */
-    private val waitUntil: suspend (Instant) -> Unit = { time ->
-        val wait = time - clock.now()
-        if (wait.isPositive()) delay(wait)
-    },
+    private val waitUntil: suspend (Instant) -> Unit = clock::waitUntil,
 ) {
     /** Whether [start] has run */
     private var initialized = false
@@ -162,7 +159,7 @@ class AccountRepository(
         data object BelongsToAnotherAccount : LinkState()
 
         /** Retried on the next app start or sign-in */
-        data class Failed(val message: String?) : LinkState()
+        data object Failed : LinkState()
     }
 
     /** Backs [currentUser] */
@@ -630,14 +627,14 @@ class AccountRepository(
             } else {
                 ErrorReports.unexpected(TAG, "Couldn't link the ${purchase.store} purchase: ${ex.code}", reported, "pro.link_purchase", ErrorReports.tags("code" to ex.code))
                 attemptedPurchaseTokens.update { it - purchaseToken }
-                LinkState.Failed(ex.message)
+                LinkState.Failed
             }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
             ErrorReports.unexpected(TAG, "Couldn't link the ${purchase.store} purchase", ex, "pro.link_purchase")
             attemptedPurchaseTokens.update { it - purchaseToken }
-            _linkState.value = LinkState.Failed(ex.message)
+            _linkState.value = LinkState.Failed
         }
     }
 
@@ -748,4 +745,10 @@ class AccountRepository(
         /** How long an entitlement listen has to last to count as having worked, so its failure starts the retries over */
         private val ENTITLEMENT_LISTEN_WORKED = 1.minutes
     }
+}
+
+/** Suspends until this clock reaches [time], going by how long that is now */
+internal suspend fun Clock.waitUntil(time: Instant) {
+    val wait = time - now()
+    if (wait.isPositive()) delay(wait)
 }

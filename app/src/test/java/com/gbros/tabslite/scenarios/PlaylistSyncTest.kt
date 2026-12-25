@@ -496,7 +496,7 @@ class PlaylistSyncTest {
             remove(1)  // Wonderwall
         }
         settleFor(3_000)  // sent, and waiting for the server
-        restartPlaylistSync(whileClosed = {
+        restart(whileClosed = {
             remotePlaylists.answerHeldWritesWhileClosed(accepted = false)
             remotePlaylists.holdWrites = false
             remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId, wonderwall.tabId, hallelujah.tabId))
@@ -518,7 +518,7 @@ class PlaylistSyncTest {
         newTabScreen(wonderwall.tabId).addToPlaylist(gig)
         settleFor(3_000)  // sent, and waiting for the server
         // the server saves it, but the app is closed before it hears so
-        restartPlaylistSync(whileClosed = {
+        restart(whileClosed = {
             remotePlaylists.answerHeldWritesWhileClosed(accepted = true)
             remotePlaylists.holdWrites = false
         })
@@ -543,7 +543,7 @@ class PlaylistSyncTest {
         settle()
 
         // the other device takes out the song added here, which isn't an edit to undo
-        restartPlaylistSync(whileClosed = { remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId)) })
+        restart(whileClosed = { remotePlaylists.editOnAnotherDevice("pro-user", "Gig", listOf(creep.tabId)) })
 
         assertEquals(listOf("Creep"), newPlaylistScreen(gig.playlistId).state.shown().songs.map { it.tab.songName })
     }
