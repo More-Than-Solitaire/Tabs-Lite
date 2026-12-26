@@ -17,11 +17,13 @@ import {
   removeLines,
   renameStavesStrings,
   replaceLines,
+  restoreLines,
   sectionIndexOf,
   spreadChordRow,
   textOf,
   withTextLineAt,
   type CopiedText,
+  type DocLine,
   type DocPosition,
   type EditorContent,
   type EditorSection,
@@ -319,6 +321,26 @@ export function deleteStaff(state: DocumentEditorState, sectionIndex: number): D
   const section = staffSection(state, sectionIndex);
   if (!section) return state;
   return afterEdit(state, { ...state, content: removeLines(state.content, section.start, section.end), selection: null, fretPadOpen: false, staffAsText: false, lastDigit: null });
+}
+
+/** A staff that was deleted: the `lines` that were at `index`, and the content without them, to tell where they go if it's edited since */
+export interface DeletedStaff {
+  index: number;
+  lines: DocLine[];
+  remaining: EditorContent;
+}
+
+/** What `deleteStaff` took out of `before` to make `after`, or null if there was no staff at `sectionIndex` */
+export function deletedStaff(before: DocumentEditorState, after: DocumentEditorState, sectionIndex: number): DeletedStaff | null {
+  const section = staffSection(before, sectionIndex);
+  return section ? { index: section.start, lines: before.content.lines.slice(section.start, section.end), remaining: after.content } : null;
+}
+
+/** Puts a deleted staff back, keeping any edits made since */
+export function restoreStaff(state: DocumentEditorState, { index, lines, remaining }: DeletedStaff): DocumentEditorState {
+  const [content, at] = restoreLines(state.content, index, lines, remaining);
+  const moved = (position: DocPosition) => (position.line >= at ? { ...position, line: position.line + lines.length } : position);
+  return afterEdit(state, { ...state, content, selection: state.selection && { start: moved(state.selection.start), end: moved(state.selection.end) }, lastDigit: null });
 }
 
 /**

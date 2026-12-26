@@ -3198,6 +3198,11 @@ fieldset.card legend {
   margin-bottom: 4.25rem;
 }
 
+/* nor the tab editor's bar, which is two rows on phones */
+:root:has(.editor-footer) .snackbar-area {
+  margin-bottom: 7rem;
+}
+
 /* Always in reach under a long tab; on phones, above the navigation bar */
 .review-bar {
   position: sticky;
@@ -4733,6 +4738,20 @@ fieldset.card legend {
 
   .create-header-actions {
     margin-top: 0;
+  }
+
+  /* one row that scrolls, to the edges of the screen, which leaves more room to write */
+  .detail-chips {
+    flex-wrap: nowrap;
+    margin-inline: -1rem;
+    padding: 0.25rem 1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  /* the fret pad needs the room; Done brings it back */
+  .editor-footer:has(.fret-pad) .review-button {
+    display: none;
   }
 
   /* About's heading is in its banner, so Back gets a row above it */
