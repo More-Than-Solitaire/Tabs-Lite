@@ -1,3 +1,4 @@
+import type { Section } from '../model/sections';
 import type { IconName } from './components/Icon';
 import { REVIEW_PATH } from './routes';
 
@@ -8,9 +9,14 @@ export interface NavLink {
   icon: IconName;
 }
 
+/** A link in the phone's navigation, to a section whose place is remembered (`openSection`) */
+export interface SectionLink extends NavLink {
+  href: Section;
+}
+
 /** Pro accounts' first link: the home page, where their search is */
-const SEARCH: NavLink = { href: '/', label: 'Search', icon: 'search' };
-const LIBRARY: NavLink[] = [
+const SEARCH: SectionLink = { href: '/', label: 'Search', icon: 'search' };
+const LIBRARY: SectionLink[] = [
   { href: '/favorites', label: 'Favorites', icon: 'heart' },
   { href: '/playlists', label: 'Playlists', icon: 'playlist' },
   { href: '/tuner', label: 'Tuner', icon: 'tuner' },
@@ -24,7 +30,7 @@ const PERSONAL: NavLink[] = [
 /** What the automatic review left to admins, for them only. On phones it's behind the avatar too. */
 export const REVIEW: NavLink = { href: REVIEW_PATH, label: 'Review', icon: 'check' };
 
-/** The header's links. Search is only in them with Pro, and isn't advertised to anyone else. */
+/** The header's links. Search is only in them with Pro. */
 export const headerLinks = (isPlus: boolean, isAdmin: boolean): NavLink[] => [
   ...phoneLinks(isPlus),
   ...(isAdmin ? [REVIEW] : []),
@@ -32,7 +38,7 @@ export const headerLinks = (isPlus: boolean, isAdmin: boolean): NavLink[] => [
 ];
 
 /** The links in a phone's navigation bar. */
-export const phoneLinks = (isPlus: boolean): NavLink[] => (isPlus ? [SEARCH, ...LIBRARY] : LIBRARY);
+export const phoneLinks = (isPlus: boolean): SectionLink[] => (isPlus ? [SEARCH, ...LIBRARY] : LIBRARY);
 
 /** The pages `App` wraps in `ProOnly`: search, a song, an artist, and browsing songs and artists */
 const PRO_PATHS = /^\/(search|songs?|artists?)(\/|$)/;

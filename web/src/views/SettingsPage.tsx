@@ -2,12 +2,15 @@ import { useEffect, useState } from 'preact/hooks';
 import { useAccount } from '../account/account';
 import { onProFeatureUsed } from '../account/sponsorship';
 import { chordChoice } from '../model/chordInstruments';
+import { isIosBrowser } from '../model/install';
 import { MAX_OTHER_TABS } from '../model/offline';
+import { canPromptInstall, isInstalled, promptInstall } from '../store/install';
 import { savedTabInfo } from '../store/offline';
 import { usePreferences } from '../store/settings';
 import { ChordInstrumentPicker } from './components/ChordInstrumentPicker';
 import { FeedbackButton } from './components/Feedback';
 import { exportLibrary } from './components/exportLibrary';
+import { IosInstallSteps } from './components/InstallOffer';
 import { ProBadge } from './components/ProBadge';
 import { useTitle } from './components/useTitle';
 import { PLAY_STORE_URL, SOURCE_CODE_URL, SUPPORT_EMAIL } from './links';
@@ -100,11 +103,12 @@ export function SettingsPage() {
           onChange={(chordNotation) => set({ chordNotation })}
         />
       </fieldset>
+      <InstallSettings isPlus={isPlus} />
       <OfflineSettings />
       <fieldset>
         <legend>Backup</legend>
         <p class="hint">Favorites and playlists are stored in this browser. Export them to keep a copy or move them to the app.</p>
-        <button type="button" onClick={exportLibrary}>
+        <button type="button" onClick={() => void exportLibrary()}>
           Export playlists
         </button>{' '}
         <a href="/playlists">Import…</a>
@@ -144,6 +148,35 @@ export function SettingsPage() {
         </p>
       </fieldset>
     </section>
+  );
+}
+
+/** Installing the site as an app, for whoever dismissed the offer to or never saw it. Nothing where it's installed or can't be. */
+function InstallSettings({ isPlus }: { isPlus: boolean }) {
+  const [asked, setAsked] = useState(false);
+  if (isInstalled() || asked) return null;
+  const canPrompt = canPromptInstall();
+  if (!canPrompt && !isIosBrowser(navigator.userAgent, navigator.maxTouchPoints)) return null;
+  return (
+    <fieldset>
+      <legend>Install</legend>
+      {canPrompt ? (
+        <button
+          type="button"
+          onClick={() => {
+            // the browser's dialog can only be shown once
+            setAsked(true);
+            void promptInstall().catch(() => {});
+          }}
+        >
+          Install Tabs Lite
+        </button>
+      ) : (
+        <p>
+          <IosInstallSteps isPlus={isPlus} />
+        </p>
+      )}
+    </fieldset>
   );
 }
 

@@ -1,4 +1,5 @@
 /** Addresses outside the site that several pages link to. */
+import { isIosDevice } from '../model/install';
 
 const ANDROID_PACKAGE = 'com.gbros.tabslite';
 export const PLAY_STORE_URL = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`;
@@ -9,6 +10,8 @@ export const SOURCE_CODE_URL = 'https://github.com/More-Than-Solitaire/Tabs-Lite
 export const SUPPORT_EMAIL = 'support@tabslite.com';
 
 export const isAndroid = () => /Android/i.test(navigator.userAgent);
+/** Whether this is an iPhone or iPad, which has no Tabs Lite app but this site */
+export const isIos = () => isIosDevice(navigator.userAgent, navigator.maxTouchPoints);
 
 /** The pages the app has a screen for: the only tabslite.com links its AndroidManifest.xml files accept, with the home page */
 const APP_PATHS = /^\/(tab\/|playlist\/|sign-in\/|tv($|\?))/;

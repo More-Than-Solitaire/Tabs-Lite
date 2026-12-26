@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { cameBack } from '../../router';
 
 /** What pages add to their title, which would only be noise when it's read out */
-const TITLE_SUFFIX = / · Tabs Lite$/;
+export const TITLE_SUFFIX = / · Tabs Lite$/;
 
 /**
  * Tells keyboard and screen reader users about in-app navigation, as loading a page would: moves focus to `main` when

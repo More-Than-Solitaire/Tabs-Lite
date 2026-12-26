@@ -4,6 +4,7 @@ import { installOffer, isIosBrowser, type InstallSituation } from '../src/model/
 const ready: InstallSituation = {
   installed: false,
   dismissed: false,
+  isPlus: false,
   favorites: 3,
   path: '/favorites',
   canPrompt: true,
@@ -23,6 +24,15 @@ describe('installOffer', () => {
     expect(installOffer({ ...ready, favorites: 2 })).toBeNull();
     expect(installOffer({ ...ready, installed: true })).toBeNull();
     expect(installOffer({ ...ready, dismissed: true })).toBeNull();
+  });
+
+  it('is offered to Pro accounts whatever they have saved, also where they bought it', () => {
+    const pro = { ...ready, isPlus: true, favorites: 0 };
+    expect(installOffer(pro)).toBe('prompt');
+    expect(installOffer({ ...pro, path: '/account' })).toBe('prompt');
+    expect(installOffer({ ...pro, path: '/tab/UG_1' })).toBeNull();
+    expect(installOffer({ ...pro, dismissed: true })).toBeNull();
+    expect(installOffer({ ...ready, path: '/account' })).toBeNull();
   });
 
   it('comes after the Android app has been turned down', () => {

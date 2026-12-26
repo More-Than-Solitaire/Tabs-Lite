@@ -4,7 +4,7 @@
  * `createStripePortal` callables create the sessions and its webhook writes the `stripe` source of
  * `entitlements/{uid}`.
  */
-import { useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { callFunction, describeAuthError, refreshEntitlement, type AccountState } from '../../account/account';
 import { replaceUrl } from '../../router';
 import { PLAY_STORE_URL, SUPPORT_EMAIL } from '../links';
@@ -25,22 +25,54 @@ const POLL_MS = 3000;
 /** How many times to look before saying it's taking longer */
 const POLLS = 20;
 
-/** Opens a Stripe Checkout or customer portal session created by the backend. */
+/** How long after opening Stripe a page that's still here takes it to have opened over the page, in ms */
+const OPENED_OVER_MS = 10_000;
+
+/**
+ * Opens a Stripe Checkout or customer portal session created by the backend. `returned` turns true when the user is back
+ * at the page without it having reloaded: an installed iOS app shows Stripe over itself, and browsers keep pages for Back.
+ */
 export function useStripeRedirect() {
+  const [returned, setReturned] = useState(false);
+  const opened = useRef(false);
+  const fallback = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const onReturn = useCallback(() => {
+    if (!opened.current || document.visibilityState !== 'visible') return;
+    opened.current = false;
+    clearTimeout(fallback.current);
+    setBusy(false);
+    setReturned(true);
+    void refreshEntitlement();
+  }, []);
+  useEffect(() => {
+    window.addEventListener('focus', onReturn);
+    window.addEventListener('pageshow', onReturn);
+    document.addEventListener('visibilitychange', onReturn);
+    return () => {
+      clearTimeout(fallback.current);
+      window.removeEventListener('focus', onReturn);
+      window.removeEventListener('pageshow', onReturn);
+      document.removeEventListener('visibilitychange', onReturn);
+    };
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const open = async (name: 'createStripeCheckout' | 'createStripePortal', options: { monthly?: boolean } = {}) => {
     setBusy(true);
+    setReturned(false);
     setError('');
     try {
       const { url } = await callFunction<{ url: string }>(name, { returnUrl: `${location.origin}/account`, ...options });
       location.assign(url);
+      opened.current = true;
+      // not every iOS version tells the page it was covered
+      fallback.current = setTimeout(onReturn, OPENED_OVER_MS);
     } catch (err) {
       setError(`Couldn't open the payment page: ${describeAuthError(err)}`);
       setBusy(false);
     }
   };
-  return { busy, error, open };
+  return { busy, error, open, returned };
 }
 
 /**
@@ -61,7 +93,7 @@ export function ManageWebSubscription({ account }: { account: AccountState }) {
 }
 
 export function PlusPurchase({ account }: { account: AccountState }) {
-  const { busy, error, open } = useStripeRedirect();
+  const { busy, error, open, returned } = useStripeRedirect();
   /** After a paid checkout, until Pro is on: looking for it, or `late` once that has gone on for a while */
   const [checkout, setCheckout] = useState<'waiting' | 'late' | null>(() =>
     new URLSearchParams(location.search).get(CHECKOUT_PARAM) === CHECKOUT_SUCCESS ? 'waiting' : null,
@@ -84,6 +116,18 @@ export function PlusPurchase({ account }: { account: AccountState }) {
     }, POLL_MS);
     return () => clearInterval(timer);
   }, [checkout, account.isPlus]);
+
+  // Back from a checkout that may or may not have been paid: only the entitlement can tell.
+  useEffect(() => {
+    if (!returned || account.isPlus) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      void refreshEntitlement();
+      if (++tries >= POLLS) clearInterval(timer);
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [returned, account.isPlus]);
 
   if (account.isPlus) return null;
   if (checkout === 'waiting') return <p class="status">Finishing your subscription… This page updates when it's ready.</p>;
@@ -108,6 +152,19 @@ export function PlusPurchase({ account }: { account: AccountState }) {
         Subscribe in the <a href={PLAY_STORE_URL}>Tabs Lite Android app</a> (Account → Subscribe), then sign in here with the same
         account.
       </p>
+    );
+  }
+
+  // apart from the subscribe button, so nobody who has just paid takes it for one more step
+  if (returned) {
+    return (
+      <div class="stack">
+        <p class="status">If you paid, Pro turns on here in a moment. You don't need to pay again.</p>
+        <button type="button" disabled={busy} onClick={() => open('createStripeCheckout')}>
+          I haven't paid yet
+        </button>
+        {error && <p class="status error">{error}</p>}
+      </div>
     );
   }
 

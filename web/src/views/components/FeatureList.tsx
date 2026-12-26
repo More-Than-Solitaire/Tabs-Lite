@@ -1,3 +1,5 @@
+import { isIos } from '../links';
+
 /** `icon` is a Material icon path on a 24×24 grid. */
 const FEATURES: { icon: string; title: string; text: string; href?: string; link?: string }[] = [
   { icon: 'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z', title: 'Over a million tabs', text: 'Chords and tabs for songs and artists, with every version rated by players.' },
@@ -8,13 +10,20 @@ const FEATURES: { icon: string; title: string; text: string; href?: string; link
   { icon: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z', title: 'Tabs Lite Pro', text: 'Sync favorites and playlists with the Android app, share playlists with a link, and use a page-turner pedal.', href: '/account', link: 'Learn more' },
 ];
 
+/** What the features say instead on an iPhone or iPad, by title: Pro's search is the only one there */
+const IOS_TEXT: Record<string, Partial<(typeof FEATURES)[number]>> = {
+  'Over a million tabs': { text: 'Search chords and tabs for songs and artists with Tabs Lite Pro, with every version rated by players.', href: '/account', link: 'Get Pro' },
+  'Tabs Lite Pro': { text: 'Search every tab, sync favorites and playlists between your devices, share playlists with a link, and use a page-turner pedal.' },
+};
+
 /** The "What you can do" tour of the app's features, on the home and About pages. */
 export function FeatureList() {
+  const features = isIos() ? FEATURES.map((f) => ({ ...f, ...IOS_TEXT[f.title] })) : FEATURES;
   return (
     <section class="features" aria-labelledby="features-heading">
       <h2 id="features-heading">What you can do</h2>
       <ul>
-        {FEATURES.map((f) => (
+        {features.map((f) => (
           <li key={f.title} class="feature">
             <svg class="feature-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d={f.icon} />
