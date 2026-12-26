@@ -3,7 +3,7 @@ import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
-import { LAUNCH_FOLDER, LAUNCH_IMAGES } from './src/model/launchImages';
+import { LAUNCH_FOLDER, LAUNCH_IMAGES } from './src/model/launchImages.ts';
 
 /** Whether `output` is only for pages that load it on demand: playlist sync, the TV cast page, moderators' review page, and the full Firestore SDK they share */
 function onDemandOnly(output: { type: string; name?: string; moduleIds?: string[] }): boolean {
