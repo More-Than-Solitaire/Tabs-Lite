@@ -12,8 +12,9 @@ import { PLAY_STORE_URL, SUPPORT_EMAIL } from '../links';
 /** Whether Pro can be bought here. Without it, this only points to the Android app. */
 const webPaymentsEnabled = import.meta.env.VITE_STRIPE_ENABLED === 'true';
 
-/** What the subscribe button says Pro costs, which has to match the price of the Stripe product the backend sells */
-const WEB_PRICE = '$7/year';
+/** What the subscribe buttons say Pro costs, which have to match the Stripe prices the backend sells */
+const YEARLY_PRICE = '$7/year';
+const MONTHLY_PRICE = '$1/month';
 
 /** The query the backend's `createStripeCheckout` adds to `returnUrl` when a checkout was paid (`?checkout=success`) */
 export const CHECKOUT_PARAM = 'checkout';
@@ -56,12 +57,12 @@ export function useStripeRedirect() {
   }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const open = async (name: 'createStripeCheckout' | 'createStripePortal') => {
+  const open = async (name: 'createStripeCheckout' | 'createStripePortal', options: { monthly?: boolean } = {}) => {
     setBusy(true);
     setReturned(false);
     setError('');
     try {
-      const { url } = await callFunction<{ url: string }>(name, { returnUrl: `${location.origin}/account` });
+      const { url } = await callFunction<{ url: string }>(name, { returnUrl: `${location.origin}/account`, ...options });
       location.assign(url);
       opened.current = true;
       // not every iOS version tells the page it was covered
@@ -170,7 +171,10 @@ export function PlusPurchase({ account }: { account: AccountState }) {
   return (
     <div class="stack">
       <button type="button" class="primary" disabled={busy} onClick={() => open('createStripeCheckout')}>
-        {busy ? 'Opening checkout…' : `Subscribe to Pro for ${WEB_PRICE}`}
+        {busy ? 'Opening checkout…' : `Subscribe to Pro for ${YEARLY_PRICE}`}
+      </button>
+      <button type="button" disabled={busy} onClick={() => open('createStripeCheckout', { monthly: true })}>
+        Subscribe for {MONTHLY_PRICE}
       </button>
       <p class="hint">Payment is handled by Stripe. You can cancel any time from this page.</p>
       {error && <p class="status error">{error}</p>}

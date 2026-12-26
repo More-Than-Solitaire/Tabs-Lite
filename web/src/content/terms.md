@@ -46,7 +46,7 @@ Songs belong to their songwriters and publishers. If you believe a tab infringes
 
 ## <a name="pro"></a> Tabs Lite Pro
 
-Tabs Lite Pro is an optional subscription, yearly or in some app stores monthly, that adds features to your account. The price is shown before you buy.
+Tabs Lite Pro is an optional subscription, yearly or, in most of the places that sell it, monthly, that adds features to your account. The price is shown before you buy.
 
 - **Renewal.** It renews every year or month, whichever you chose, at the price then current, until you cancel.
 - **Paying and canceling.** You pay the store you bought it from, such as Google Play, Apple's App Store, Roku or, on tabslite.com, Stripe, and cancel there too. After you cancel, Pro stays on until the end of the year or month you paid for. Deleting your account or the app doesn't cancel a subscription.
