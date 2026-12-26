@@ -4,6 +4,7 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.testing.listedVersions
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestCreateTabScreen
 import com.gbros.tabslite.ui.common.Message
@@ -223,14 +224,14 @@ class AdminTest {
         signInAsAdmin("mod", adminMode = false)
         val screen = newTabScreen(wonderwall.tabId)
         assertEquals(wonderwall.songId, hidden.songId)
-        assertEquals(listOf(wonderwall.tabId), screen.state.shown().songVersions.map { it.tabId })
+        assertEquals(listOf(wonderwall.tabId), screen.state.shown().listedVersions().map { it.tabId })
 
         // without leaving the tab
         newAdvancedSettings().setAdminMode(true)
-        assertEquals(setOf(wonderwall.tabId, hidden.tabId), screen.state.shown().songVersions.map { it.tabId }.toSet())
+        assertEquals(setOf(wonderwall.tabId, hidden.tabId), screen.state.shown().listedVersions().map { it.tabId }.toSet())
 
         newAdvancedSettings().setAdminMode(false)
-        assertEquals(listOf(wonderwall.tabId), screen.state.shown().songVersions.map { it.tabId })
+        assertEquals(listOf(wonderwall.tabId), screen.state.shown().listedVersions().map { it.tabId })
     }
 
     @Test

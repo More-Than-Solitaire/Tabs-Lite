@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performClick
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.search.SongVersionDestination
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.ui.create.NewTabKind
+import com.gbros.tabslite.testing.listedVersions
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.common.Message
@@ -123,7 +125,42 @@ class SongVersionsTest {
         // opened straight from a link, so no search has stored the other versions
         val state = newTabScreen(first.tabId).state.shown()
 
-        assertEquals(listOf(1, 2), state.songVersions.map { it.version }.sorted())
+        assertEquals(listOf(NewTabKind.Chords to 2, NewTabKind.BassTabs to 1), state.versionGroups.map { it.kind to it.versions.size })
+    }
+
+    @Test
+    fun theVersionMenuGroupsAllChordsTogetherAndEachTabInstrumentByItself() = app.scenario {
+        fun add(type: String, instrument: String = "", version: Int = 1) =
+            backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = type, instrument = instrument, version = version)
+        add("Chords")
+        add("Ukulele Chords")
+        add("Tabs")
+        add("Tabs", "banjo")
+        add("Drum Tabs")
+        val bass = add("Bass Tabs")
+        add("Tabs", "bass", version = 2)
+
+        assertEquals(
+            // the open tab's kind first, and none the song doesn't have
+            listOf(NewTabKind.BassTabs to 2, NewTabKind.Chords to 2, NewTabKind.GuitarTabs to 1, NewTabKind.BanjoTabs to 1, NewTabKind.DrumTabs to 1),
+            newTabScreen(bass.tabId).state.shown().versionGroups.map { it.kind to it.versions.size },
+        )
+    }
+
+    @Test
+    fun openingTheVersionMenuFindsKindsTheSearchDidntStore() = app.scenario {
+        val first = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 1)
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2)
+        newTabScreen(first.tabId).state.shown()  // stores both
+        backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Bass Tabs")
+        restart()
+
+        // another version of its kind is stored, so opening it doesn't fetch them all again
+        val screen = newTabScreen(first.tabId)
+        assertEquals(listOf(NewTabKind.Chords), screen.state.shown().versionGroups.map { it.kind })
+
+        screen.openVersions()
+        assertEquals(listOf(NewTabKind.Chords, NewTabKind.BassTabs), screen.state.shown().versionGroups.map { it.kind })
     }
 
     @Test
@@ -132,7 +169,7 @@ class SongVersionsTest {
         backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2, votes = 5)
         backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 3, votes = 20)
 
-        assertEquals(listOf(3, 1, 2), newTabScreen(first.tabId).state.shown().songVersions.map { it.version })
+        assertEquals(listOf(3, 1, 2), newTabScreen(first.tabId).state.shown().listedVersions().map { it.version })
     }
 
     @Test
@@ -140,12 +177,12 @@ class SongVersionsTest {
         val first = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 1)
         backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2)
         val tabScreen = newTabScreen(first.tabId)
-        assertEquals(2, tabScreen.state.shown().songVersions.size)
+        assertEquals(2, tabScreen.state.shown().listedVersions().size)
 
         backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 3)
         tabScreen.reload()
 
-        assertEquals(listOf(1, 2, 3), tabScreen.state.shown().songVersions.map { it.version }.sorted())
+        assertEquals(listOf(1, 2, 3), tabScreen.state.shown().listedVersions().map { it.version }.sorted())
     }
 
     @Test
@@ -175,10 +212,10 @@ class SongVersionsTest {
         // opened from its link, so it's stored, and its own version picker lists it
         val pendingState = newTabScreen(pending.tabId).state.shown()
         assertEquals(LoadingState.Success, pendingState.loadingState)
-        assertEquals(listOf(1, 2), pendingState.songVersions.map { it.version }.sorted())
+        assertEquals(listOf(1, 2), pendingState.listedVersions().map { it.version }.sorted())
 
         // but other versions' pickers and the song's version list don't
-        assertEquals(listOf(approved.tabId), newTabScreen(approved.tabId).state.shown().songVersions.map { it.tabId })
+        assertEquals(listOf(approved.tabId), newTabScreen(approved.tabId).state.shown().listedVersions().map { it.tabId })
         assertEquals(listOf(approved.tabId), newSongVersions(approved.songId).state.shown().versions.map { it.tabId })
     }
 
@@ -189,7 +226,7 @@ class SongVersionsTest {
         val submitted = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2, status = "pending", author = "0")
 
         // opening it still finds the song's other versions
-        assertEquals(listOf(1, 2), newTabScreen(submitted.tabId).state.shown().songVersions.map { it.version }.sorted())
+        assertEquals(listOf(1, 2), newTabScreen(submitted.tabId).state.shown().listedVersions().map { it.version }.sorted())
         assertEquals(listOf(1, 2), newSongVersions(approved.songId).state.shown().versions.map { it.version }.sorted())
     }
 
@@ -199,7 +236,7 @@ class SongVersionsTest {
         val pending = backend.addTab(songName = "Wonderwall", artistName = "Oasis", version = 2, status = "pending")
         newTabScreen(pending.tabId).tapFavorite()
 
-        assertEquals(listOf(1, 2), newTabScreen(approved.tabId).state.shown().songVersions.map { it.version }.sorted())
+        assertEquals(listOf(1, 2), newTabScreen(approved.tabId).state.shown().listedVersions().map { it.version }.sorted())
         assertEquals(listOf(1, 2), newSongVersions(approved.songId).state.shown().versions.map { it.version }.sorted())
     }
 
@@ -212,7 +249,7 @@ class SongVersionsTest {
         assertEquals(listOf(approved.tabId), newSongVersions(approved.songId).state.shown().versions.map { it.tabId })
 
         signIn("alice")
-        assertEquals(listOf(1, 2), newTabScreen(approved.tabId).state.shown().songVersions.map { it.version }.sorted())
+        assertEquals(listOf(1, 2), newTabScreen(approved.tabId).state.shown().listedVersions().map { it.version }.sorted())
         assertEquals(listOf(1, 2), newSongVersions(approved.songId).state.shown().versions.map { it.version }.sorted())
     }
 
@@ -226,7 +263,7 @@ class SongVersionsTest {
         newTabScreen(sharedWithAlice.tabId).state.shown()
 
         assertEquals(setOf(approved.tabId, own.tabId), newSongVersions(approved.songId).state.shown().versions.map { it.tabId }.toSet())
-        assertEquals(setOf(approved.tabId, own.tabId), newTabScreen(approved.tabId).state.shown().songVersions.map { it.tabId }.toSet())
+        assertEquals(setOf(approved.tabId, own.tabId), newTabScreen(approved.tabId).state.shown().listedVersions().map { it.tabId }.toSet())
     }
 
     @Test
@@ -261,7 +298,7 @@ class SongVersionsTest {
         val state = newTabScreen(tab.tabId).state.shown()
 
         assertEquals(LoadingState.Success, state.loadingState)
-        assertEquals(listOf(tab.tabId), state.songVersions.map { it.tabId })
+        assertEquals(listOf(tab.tabId), state.listedVersions().map { it.tabId })
     }
 
     @Test

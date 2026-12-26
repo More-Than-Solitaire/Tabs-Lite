@@ -1216,6 +1216,38 @@ span.more-versions {
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
 }
 
+/* A kind of tab in the version menu, which opens and closes */
+.version-group summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.version-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.version-group summary:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.version-group summary .count {
+  color: var(--muted);
+  font-weight: normal;
+}
+
+.version-group summary .icon {
+  margin-left: auto;
+}
+
+.version-group[open] summary .icon {
+  transform: rotate(180deg);
+}
+
 .version-options {
   margin: 0;
   padding: 0;

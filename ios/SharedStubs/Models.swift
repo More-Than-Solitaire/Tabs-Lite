@@ -44,6 +44,23 @@ public struct Tab: Identifiable, Hashable, Sendable {
     /// `Tab.tabType`: the kind of this tab, or nil if the app can't show it
     public var tabType: TabType? { TabType.of(type, instrument: instrument) }
 
+    /// `Tab.chordsInstrument`: the instrument a chord sheet is for, if that isn't guitar; nil for tablature
+    public var chordsInstrument: Instrument? {
+        switch tabType {
+        case .ukulele: .ukulele
+        case .chords:
+            switch instrument.trimmingCharacters(in: .whitespaces).lowercased() {
+            case "7-string guitar": .sevenStringGuitar
+            case "bass": .bass
+            case "banjo": .banjo
+            case "tenor banjo": .tenorBanjo
+            case "piano": .piano
+            default: nil
+            }
+        default: nil
+        }
+    }
+
     /// `Tab.isPrivate`: only its `readers` can see it
     public var isPrivate: Bool { status == Tab.statusPrivate }
     /// `Tab.isSharedWithOthers`: someone besides its author can see it

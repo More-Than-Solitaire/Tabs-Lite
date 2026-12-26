@@ -1,5 +1,6 @@
 package com.gbros.tabslite.testing
 
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.AutoscrollMode
@@ -749,6 +750,11 @@ class TestTabScreen internal constructor(
     fun reload() = viewModel.onReload()
 
     /**
+     * Open the version menu
+     */
+    fun openVersions() = viewModel.onVersionsOpened()
+
+    /**
      * Pick which instrument chord diagrams are shown for
      */
     fun chooseInstrument(instrument: Instrument) = viewModel.onInstrumentSelected(instrument)
@@ -1078,3 +1084,6 @@ class TestTabShareDialog internal constructor(
      */
     fun leave() = viewModel.leave()
 }
+
+/** Every version the version menu lists, section by section */
+fun TabUiState.listedVersions(): List<Tab> = versionGroups.flatMap { it.versions }

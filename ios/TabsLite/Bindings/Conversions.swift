@@ -425,7 +425,9 @@ extension SharedStubs.TabUiState {
         transpose = Int(state.transpose)
         isFavorite = state.isFavorite
         isCopyFromPhone = state.isCopyFromPhone
-        songVersions = state.songVersions.map(SharedStubs.Tab.init)
+        versionGroups = state.versionGroups.map {
+            SharedStubs.VersionGroup(kind: $0.kind.sameCase(in: SharedStubs.NewTabKind.self), versions: $0.versions.map(SharedStubs.Tab.init))
+        }
         playlist = state.playlist.map { playlist in
             SharedStubs.TabPlaylistUiState(
                 title: playlist.title,

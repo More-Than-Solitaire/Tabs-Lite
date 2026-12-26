@@ -46,7 +46,8 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.common.difficultyLabel
 import com.gbros.tabslite.ui.common.versionMenuDetails
-import com.gbros.tabslite.ui.common.versionTitle
+import com.gbros.tabslite.ui.common.versionMenuTitle
+import com.gbros.tabslite.ui.create.NewTabKind
 import com.gbros.tabslite.ui.theme.AppTheme
 import java.util.Locale
 
@@ -72,10 +73,13 @@ fun TabSummary(
     version: Int,
     /** The ID of the tab shown, which is marked in the version menu */
     tabId: String,
-    songVersions: List<Tab>,
+    /** [TabUiState.versionGroups] */
+    versionGroups: List<VersionGroup>,
     /** [TabUiState.versionMarks] */
     versionMarks: Map<String, VersionMarks> = emptyMap(),
     onNavigateToTabById: (String) -> Unit,
+    /** The version menu opened */
+    onVersionsOpened: () -> Unit = {},
     /** Whether to show the version picker and [controls]; a TV has them in its settings panel instead */
     showVersions: Boolean = true,
     /** Shown before the version picker (transposing and simplifying the chords) */
@@ -90,7 +94,7 @@ fun TabSummary(
     if (!showVersions) return details(Modifier)
 
     val versions = @Composable {
-        VersionPicker(version = version, tabId = tabId, songVersions = songVersions, versionMarks = versionMarks, onNavigateToTabById = onNavigateToTabById)
+        VersionPicker(version, tabId, versionGroups, versionMarks, onNavigateToTabById, onVersionsOpened)
     }
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         if (maxWidth >= ONE_ROW_WIDTH * LocalDensity.current.fontScale) {
@@ -125,23 +129,30 @@ private fun tabDetails(difficulty: String, tuning: String, capo: Int, key: Strin
     tuning.ifBlank { null },
 ).joinToString(" · ")
 
-/** A button with the version shown, which opens a menu of [songVersions] in the order given, each with what sets it apart and its rating */
+/** A button with the version shown, which opens a menu of [versionGroups], each version with what sets it apart and its rating */
 @Composable
 private fun VersionPicker(
     version: Int,
     tabId: String,
-    songVersions: List<Tab>,
+    versionGroups: List<VersionGroup>,
     versionMarks: Map<String, VersionMarks>,
     onNavigateToTabById: (String) -> Unit,
+    onOpened: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { expanded = true }, contentPadding = PaddingValues(start = 12.dp, end = 8.dp)) {
+        OutlinedButton(
+            onClick = {
+                expanded = true
+                onOpened()
+            },
+            contentPadding = PaddingValues(start = 12.dp, end = 8.dp),
+        ) {
             Text(stringResource(R.string.tab_version_number, version), maxLines = 1)
             Icon(Icons.Default.ArrowDropDown, contentDescription = stringResource(R.string.tab_tv_versions))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            songVersions.forEach { option ->
+            VersionGroups(versionGroups, Modifier.widthIn(min = VERSION_MENU_MIN_WIDTH)) { option ->
                 val current = option.tabId == tabId
                 DropdownMenuItem(
                     text = { VersionOption(option, versionMarks[option.tabId], current) },
@@ -165,7 +176,7 @@ private fun VersionOption(version: Tab, marks: VersionMarks?, current: Boolean) 
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics { selected = current }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                Text(versionTitle(version), modifier = Modifier.weight(1f, fill = false))
+                Text(versionMenuTitle(version), modifier = Modifier.weight(1f, fill = false))
                 VersionMarkIcons(marks)
                 VersionStatusIcon(version.status)
             }
@@ -222,7 +233,10 @@ private fun TabSummaryPreview() {
             key = "C",
             version = 1,
             tabId = "0",
-            songVersions = listOf(tab, tab.copy(tabId = "1", version = 2, status = Tab.STATUS_PRIVATE), tab.copy(tabId = "2", version = 3, status = Tab.STATUS_PENDING)),
+            versionGroups = listOf(
+                VersionGroup(NewTabKind.Chords, listOf(tab, tab.copy(tabId = "1", version = 2, status = Tab.STATUS_PRIVATE), tab.copy(tabId = "2", version = 3, status = Tab.STATUS_PENDING))),
+                VersionGroup(NewTabKind.BassTabs, listOf(tab.copy(tabId = "3"))),
+            ),
             versionMarks = mapOf("0" to VersionMarks(isFavorite = true, inPlaylist = true), "1" to VersionMarks(isOwn = true)),
             onNavigateToTabById = {},
         ) {

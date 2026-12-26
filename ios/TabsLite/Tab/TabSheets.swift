@@ -12,6 +12,7 @@ struct TabHeader: View {
     let onSignIn: () -> Void
     let onEditNote: () -> Void
     @State private var showingDetails = false
+    @State private var showingVersions = false
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     /// An iPhone in landscape, which has room for very few lines
@@ -89,21 +90,23 @@ struct TabHeader: View {
     }
 
     @ViewBuilder private var versionMenu: some View {
-        if state.songVersions.count > 1 {
-            Menu {
-                ForEach(state.songVersions) { version in
-                    Button { onVersion(version) } label: {
-                        Text(Self.versionLabel(version))
-                    }
-                    .disabled(version.tabId == tab.tabId)
-                }
-            } label: {
+        if state.versionGroups.reduce(0, { $0 + $1.versions.count }) > 1 {
+            Button { showingVersions = true } label: {
                 Label(L.s("tab_version_abbreviation", String(tab.version)), systemImage: "square.stack")
             }
-            .menuStyle(.button)
             .buttonStyle(.bordered)
             .controlSize(.small)
             .fixedSize()
+            .accessibilityIdentifier("tab-versions")
+            // a menu can't have sections that open and close
+            .popover(isPresented: $showingVersions) {
+                VersionList(groups: state.versionGroups, currentId: tab.tabId) { version in
+                    showingVersions = false
+                    if version.tabId != tab.tabId { onVersion(version) }
+                }
+                .onAppear { viewModel.onVersionsOpened() }
+            }
+            .onAppear { if LaunchArguments.current.sheet == .versions { showingVersions = true } }
         }
     }
 
@@ -119,14 +122,6 @@ struct TabHeader: View {
         .hoverEffect()
         .accessibilityAddTraits(showingDetails ? .isSelected : [])
         .accessibilityIdentifier("tab-details")
-    }
-
-    /// A version in the versions menu: its type, number and rating
-    private static func versionLabel(_ version: Tab) -> String {
-        let type = version.tabType == nil ? version.type : version.kindLabel
-        let number = L.s("tab_version_number", version.version)
-        let rating = version.rating.formatted(.number.precision(.fractionLength(1)))
-        return "\(type) · \(number) · ★ \(rating)"
     }
 
     /// Who wrote the tab, the usual tuning the facts leave out, and rating it and writing a note

@@ -146,13 +146,13 @@ class SearchByTypeTest {
     }
 
     @Test
-    fun aTabsVersionPickerOnlyListsVersionsOfItsType() = app.scenario {
+    fun aTabsVersionPickerListsVersionsOfItsTypeFirst() = app.scenario {
         val chords = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Chords", version = 1)
         backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Chords", version = 2)
         backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Bass Tabs", version = 1)
         newSongVersions(chords.songId).state.shown()  // stores every version
 
-        assertEquals(setOf("Chords"), newTabScreen(chords.tabId).state.shown().songVersions.map { it.type }.toSet())
+        assertEquals(listOf(TabType.Chords, TabType.Chords, TabType.Bass), newTabScreen(chords.tabId).state.shown().versionGroups.flatMap { it.versions }.map { it.tabType })
     }
 
     @Test

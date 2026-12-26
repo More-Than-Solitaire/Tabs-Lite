@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canDisplay, selectedType, typeCounts, typeOf, versionOptions, versionsOfType } from '../src/model/versions';
+import { canDisplay, chordsInstrument, selectedType, typeCounts, typeOf, versionGroups, versionsOfType } from '../src/model/versions';
 
 const v = (type: string, content = '[ch]C[/ch]', instrument?: string) => ({ type, instrument, content });
 
@@ -77,18 +77,54 @@ describe('versionsOfType', () => {
   });
 });
 
-describe('versionOptions', () => {
+describe('versionGroups', () => {
   const tab = (id: string, votes: number, type = 'Chords', content = 'x', instrument = '') => ({ id, votes, type, content, instrument });
+  const ids = (groups: ReturnType<typeof versionGroups<ReturnType<typeof tab>>>) => groups.map((g) => [g.kind, g.versions.map((v) => v.id)]);
 
-  it('lists the displayable versions of the same type as the tab shown, most voted first', () => {
+  it('groups all chords together and each instrument of tablature by itself, most voted first', () => {
     const shown = tab('a', 5);
-    const versions = [tab('b', 1), shown, tab('c', 9), tab('d', 20, 'Tabs'), tab('e', 30, 'Chords', ''), tab('f', 40, 'Chords', 'x', 'ukulele')];
-    expect(versionOptions(versions, shown).map((v) => v.id)).toEqual(['c', 'a', 'b']);
+    const versions = [
+      tab('drums', 1, 'Drum Tabs'),
+      tab('banjo', 9, 'Tabs', 'x', 'banjo'),
+      tab('b', 1),
+      shown,
+      tab('uke', 9, 'Ukulele Chords'),
+      tab('guitar', 2, 'Tabs'),
+      tab('bass', 3, 'Tabs', 'x', 'bass'),
+      tab('oldBass', 4, 'Bass Tabs'),
+      tab('empty', 30, 'Chords', ''),
+    ];
+    expect(ids(versionGroups(versions, shown))).toEqual([
+      ['Chords', ['uke', 'a', 'b']],
+      ['Guitar Tabs', ['guitar']],
+      ['Bass Tabs', ['oldBass', 'bass']],
+      ['Banjo Tabs', ['banjo']],
+      ['Drum Tabs', ['drums']],
+    ]);
+  });
+
+  it('puts the kind of the tab shown first', () => {
+    const shown = tab('bass', 1, 'Bass Tabs');
+    expect(ids(versionGroups([tab('g', 9, 'Tabs'), tab('c', 9), shown], shown))).toEqual([
+      ['Bass Tabs', ['bass']],
+      ['Chords', ['c']],
+      ['Guitar Tabs', ['g']],
+    ]);
   });
 
   it('always has the tab shown, which may be private or the only one', () => {
-    const shown = tab('mine', 0, 'Ukulele Chords');
-    expect(versionOptions([], shown)).toEqual([shown]);
-    expect(versionOptions([tab('b', 3), tab('c', 2, 'Chords', 'x', 'ukulele')], shown).map((v) => v.id)).toEqual(['c', 'mine']);
+    const shown = tab('mine', 0);
+    expect(ids(versionGroups([], shown))).toEqual([['Chords', ['mine']]]);
+    expect(ids(versionGroups([tab('b', 3)], shown))).toEqual([['Chords', ['b', 'mine']]]);
+  });
+});
+
+describe('chordsInstrument', () => {
+  it('names the instrument of chords that are not for guitar', () => {
+    expect(chordsInstrument({ type: 'Ukulele Chords' })).toBe('Ukulele');
+    expect(chordsInstrument({ type: 'Chords', instrument: 'banjo' })).toBe('Banjo');
+    expect(chordsInstrument({ type: 'Chords', instrument: 'piano' })).toBe('Piano');
+    expect(chordsInstrument({ type: 'Chords', instrument: 'guitar' })).toBe('');
+    expect(chordsInstrument({ type: 'Tabs', instrument: 'banjo' })).toBe('');
   });
 });

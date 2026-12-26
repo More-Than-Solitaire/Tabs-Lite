@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Flag
@@ -61,6 +62,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -74,7 +76,8 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.common.versionMenuDetails
-import com.gbros.tabslite.ui.common.versionTitle
+import com.gbros.tabslite.ui.common.versionMenuTitle
+import com.gbros.tabslite.ui.create.NewTabKind
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.focusRing
 import kotlin.math.roundToInt
@@ -323,10 +326,12 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
         Item(Icons.Default.Flag, stringResource(R.string.tab_action_report_problem), actions.onReportProblem)
 
         // last, since a popular song has dozens
-        val otherVersions = state.songVersions.filter { it.tabId != state.tab?.tabId }
-        if (otherVersions.isNotEmpty()) {
+        if (state.versionGroups.any { group -> group.versions.any { it.tabId != state.tab?.tabId } }) {
             Section(stringResource(R.string.tab_tv_versions))
-            for (version in otherVersions) VersionItem(version, state.versionMarks[version.tabId], onClick = { actions.onVersion(version.tabId) })
+            VersionGroups(state.versionGroups) { version ->
+                val current = version.tabId == state.tab?.tabId
+                VersionItem(version, state.versionMarks[version.tabId], current, onClick = { if (!current) actions.onVersion(version.tabId) })
+            }
         }
     }
 }
@@ -373,25 +378,26 @@ private fun Item(icon: ImageVector, text: String, onClick: () -> Unit) {
     )
 }
 
-/** A row that opens another version of the song, with its rating */
+/** A row that opens a version of the song, with its rating, and a check mark if it's the [current] one */
 @Composable
-private fun VersionItem(version: Tab, marks: VersionMarks?, onClick: () -> Unit) {
+private fun VersionItem(version: Tab, marks: VersionMarks?, current: Boolean, onClick: () -> Unit) {
     DropdownMenuItem(
         text = {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(versionTitle(version))
+                    Text(versionMenuTitle(version))
                     VersionMarkIcons(marks)
                 }
                 val details = versionMenuDetails(version)
                 if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
-        leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
+        leadingIcon = { Icon(if (current) Icons.Default.Check else Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
         trailingIcon = if (version.votes > 0) {
             { Text("%.1f ★".format(version.rating)) }
         } else null,
         onClick = onClick,
+        modifier = Modifier.semantics { selected = current },
     )
 }
 
@@ -405,7 +411,7 @@ private fun TvTabSettingsPreview() {
                     transpose = 2,
                     fontSizeSp = 24f,
                     playlist = TabPlaylistUiState(title = "Sunday set", nextEntryId = 3, previousEntryId = null),
-                    songVersions = listOf(Tab(tabId = "1", version = 1), Tab(tabId = "2", version = 2, rating = 4.6, votes = 120)),
+                    versionGroups = listOf(VersionGroup(NewTabKind.Chords, listOf(Tab(tabId = "1", version = 1), Tab(tabId = "2", version = 2, rating = 4.6, votes = 120)))),
                     tab = Tab(tabId = "1", version = 1),
                 ),
                 actions = TvTabSettingsActions(),

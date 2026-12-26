@@ -548,6 +548,7 @@ private fun rememberTabUriHandler(onOpenTab: (id: String, source: UsageMetrics.T
 /** What the tab screen does with the tab, by this ViewModel */
 private fun TabViewModel.tabActions(onSharePrivateTab: () -> Unit, onJoin: (() -> Unit)?) = TabActions(
     onReload = ::onReload,
+    onVersionsOpened = ::onVersionsOpened,
     onFavorite = ::onFavoriteButtonClick,
     onPlaylistPicked = ::onAddPlaylistDialogPlaylistSelected,
     onAddToPlaylist = ::onAddToPlaylist,

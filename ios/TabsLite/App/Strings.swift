@@ -168,6 +168,11 @@ extension Tab {
         let kind = NewTabKind.of(tabType, instrumentId: instrument)
         return tabType == .tabs && kind != .guitarTabs ? kind.label : tabType.label
     }
+
+    /// The version's number in the version menu, with the instrument of chords that aren't for guitar, which are numbered separately
+    var versionMenuTitle: String {
+        [L.s("tab_version_number", version), chordsInstrument?.label].compactMap { $0 }.joined(separator: " · ")
+    }
 }
 
 extension TabDifficulty {

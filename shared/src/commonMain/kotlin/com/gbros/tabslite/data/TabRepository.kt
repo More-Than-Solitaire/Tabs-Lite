@@ -212,6 +212,15 @@ class TabRepository(
     /** Including ones other users created, which search doesn't return */
     suspend fun refreshVersions(songId: String) {
         dataAccess.upsertAll(backend.fetchTabsBySongId(songId))
+        songsWithVersions.update { it + songId }
+    }
+
+    /** The songs whose versions were all fetched since the app started */
+    private val songsWithVersions = AtomicReference(emptySet<String>())
+
+    /** [refreshVersions], unless that worked since the app started, since every version fetched is a billed read */
+    suspend fun refreshVersionsOnce(songId: String) {
+        if (songId.isNotBlank() && songId !in songsWithVersions.load()) refreshVersions(songId)
     }
 
     /** Everyone's private and taken-down versions of a song, for admins with admin mode on; never stored, so turning it off leaves none behind */

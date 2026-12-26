@@ -96,13 +96,60 @@ export function selectedType(requested: string | null | undefined, offered: Type
   return requested && offered.some((t) => t.type === requested) ? requested : DEFAULT_TYPE;
 }
 
+/** One section of the version menu: a song's versions of one kind, where Chords are those for every instrument */
+export interface VersionGroup<T> {
+  /** What the section is called, such as "Chords" or "Bass Tabs" */
+  kind: string;
+  /** Most voted first; never empty */
+  versions: T[];
+}
+
+/** The section of the version menu a version is in */
+function versionKind(tab: Version): string {
+  const type = fullTypeOf(tab);
+  if (type === 'Tabs') return 'Guitar Tabs';
+  return type === DEFAULT_TYPE || type.endsWith(` ${DEFAULT_TYPE}`) ? DEFAULT_TYPE : type;
+}
+
+/** The sections' order, after the one of the tab shown; the app's `NewTabKind` */
+const KIND_ORDER = [
+  DEFAULT_TYPE,
+  'Guitar Tabs',
+  '7-String Guitar Tabs',
+  'Bass Tabs',
+  'Ukulele Tabs',
+  'Banjo Tabs',
+  'Tenor Banjo Tabs',
+  'Drum Tabs',
+];
+
 /**
- * What the tab page's version menu lists, like the app's: the song's displayable versions of the same type as `current`,
- * most voted first. `current` is always in it, though `versions` leaves out private and pending tabs.
+ * The sections of the version menu of the tab `current`, like the app's: its own kind first, then the others the song has.
+ * `current` is always in it, though `versions` leaves out private and pending tabs.
  */
-export function versionOptions<T extends Version & { id: string; votes: number }>(versions: T[], current: T): T[] {
-  const others = versionsOfType(versions, typeOf(current)).filter((tab) => tab.id !== current.id);
-  return [current, ...others].sort((a, b) => b.votes - a.votes);
+export function versionGroups<T extends Version & { id: string; votes: number }>(versions: T[], current: T): VersionGroup<T>[] {
+  const groups = new Map<string, T[]>([[versionKind(current), [current]]]);
+  for (const tab of versions) {
+    if (tab.id === current.id || !canDisplay(tab)) continue;
+    const kind = versionKind(tab);
+    groups.set(kind, [...(groups.get(kind) ?? []), tab]);
+  }
+  const rank = (kind: string) => {
+    if (kind === versionKind(current)) return -1;
+    const i = KIND_ORDER.indexOf(kind);
+    return i === -1 ? KIND_ORDER.length : i;
+  };
+  return [...groups]
+    .map(([kind, ofKind]) => ({ kind, versions: ofKind.sort((a, b) => b.votes - a.votes) }))
+    .sort((a, b) => rank(a.kind) - rank(b.kind) || a.kind.localeCompare(b.kind));
+}
+
+/** The instrument a chord sheet is for ("Ukulele"), which tells it apart in the menu's Chords section; blank for guitar and tablature */
+export function chordsInstrument(tab: Pick<Version, 'type' | 'instrument'>): string {
+  const type = fullTypeOf(tab);
+  if (type.endsWith(` ${DEFAULT_TYPE}`)) return type.slice(0, -DEFAULT_TYPE.length - 1);
+  // chords for piano have no type of their own
+  return type === DEFAULT_TYPE && tab.instrument?.trim().toLowerCase() === 'piano' ? 'Piano' : '';
 }
 
 /** The displayable versions of one type, keeping their order. */
