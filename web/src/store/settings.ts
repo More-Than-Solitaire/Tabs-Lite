@@ -17,13 +17,17 @@ export type { ChordInstrument };
 
 const THEMES = ['system', 'light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
-const FONT_STYLES = ['mono', 'modern'] as const;
+/** Not `mono`, which was once the default and stored without the user choosing it, so it's read as the default. */
+const FONT_STYLES = ['modern', 'monospace'] as const;
 export type FontStyle = (typeof FONT_STYLES)[number];
 const PAGE_TURNER_MODES = ['off', 'autoscroll', 'pageDown', 'lineDown'] as const;
 /** What arrow/PageDown keys (and the Bluetooth page turners that send them) do in the tab view. */
 export type PageTurnerMode = (typeof PAGE_TURNER_MODES)[number];
 const SORTS = ['dateAdded', 'songName', 'artistName'] as const;
 export type SortBy = (typeof SORTS)[number];
+const PLAYLISTS_SORTS = ['name', 'dateCreated', 'dateModified'] as const;
+/** How the list of playlists is sorted; the dates are fields of `Playlist` */
+export type PlaylistsSortBy = (typeof PLAYLISTS_SORTS)[number];
 
 /** Settings shared by all tabs, mirroring the app's `Preference` rows. */
 export interface Preferences {
@@ -43,6 +47,7 @@ export interface Preferences {
   /** How many chords wide the pinned chords are in landscape, in every tab; null fits them to the screen until the user chooses. */
   pinnedChordColumns: number | null;
   favoritesSort: SortBy;
+  playlistsSort: PlaylistsSortBy;
   /** How far chords are simplified, from 0 (majors only) to ORIGINAL_LEVEL (every chord as written). */
   simplifyLevel: number;
   /** Whether `chordCustomization` is on. It only applies with Tabs Lite Pro. */
@@ -59,12 +64,13 @@ const DEFAULT_PREFERENCES: Preferences = {
   instrument: 'guitar',
   chordTunings: {},
   theme: 'system',
-  fontStyle: 'mono',
+  fontStyle: 'modern',
   pageTurnerMode: 'autoscroll',
   pinChords: false,
   pinChordsLandscape: true,
   pinnedChordColumns: null,
   favoritesSort: 'dateAdded',
+  playlistsSort: 'name',
   simplifyLevel: ORIGINAL_LEVEL,
   simplifyCustom: false,
   chordCustomization: NO_CUSTOMIZATION,
@@ -107,6 +113,7 @@ export function parsePreferences(value: unknown): Preferences {
     pinChordsLandscape: bool(stored.pinChordsLandscape, defaults.pinChordsLandscape),
     pinnedChordColumns: typeof columns === 'number' && Number.isInteger(columns) && columns >= 1 ? columns : defaults.pinnedChordColumns,
     favoritesSort: oneOf(SORTS, stored.favoritesSort, defaults.favoritesSort),
+    playlistsSort: oneOf(PLAYLISTS_SORTS, stored.playlistsSort, defaults.playlistsSort),
     simplifyLevel: typeof level === 'number' && Number.isInteger(level) && level >= 0 && level <= ORIGINAL_LEVEL ? level : defaults.simplifyLevel,
     simplifyCustom: bool(stored.simplifyCustom, defaults.simplifyCustom),
     chordCustomization: parseCustomization(stored.chordCustomization),

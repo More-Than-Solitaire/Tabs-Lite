@@ -44,8 +44,8 @@ export function SettingsPage() {
           name="font"
           value={prefs.fontStyle}
           options={[
-            ['mono', 'Monospace (columns line up)'],
             ['modern', 'Modern (easier to read; tablature stays monospace)'],
+            ['monospace', 'Monospace (columns line up)'],
           ]}
           onChange={(fontStyle) => set({ fontStyle })}
         />

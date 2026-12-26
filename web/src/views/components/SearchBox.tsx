@@ -1,12 +1,17 @@
-import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
 import { fetchSuggestions } from '../../data/search';
-import { highlightMatch } from '../../model/search';
+import { highlightMatch, stillMatching } from '../../model/search';
+import { suggestSaved, type SavedSuggestion } from '../../model/savedSearch';
 import type { SearchKind } from '../../model/songSearch';
+import type { Tab } from '../../model/tab';
 import { PHONE_QUERIES } from '../../model/tabLayout';
 import { navigate, useBackToClose } from '../../router';
 import { countMetric } from '../../sentry';
+import { getLibrary } from '../../store/library';
+import { findSavedTabs } from '../../store/offline';
 import { clearRecentSearches, forgetSearch, getRecentSearches, rememberSearch } from '../../store/recentSearches';
-import { searchUrl } from '../routes';
+import { playlistTabUrl, searchUrl, tabUrl } from '../routes';
+import { Icon as NamedIcon } from './Icon';
 
 const SEARCH_ICON =
   'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z';
@@ -28,10 +33,16 @@ function Icon({ path, class: className }: { path: string; class?: string }) {
   );
 }
 
+/** An entry of the list under the field: a search to run, or a saved song to open */
+type Item = { search: string } | { saved: SavedSuggestion };
+
+/** What the field shows while `item` is highlighted */
+const textOf = (item: Item) => ('saved' in item ? item.saved.tab.songName : item.search);
+
 /**
- * Search field with a suggestions dropdown: recent searches while it's empty, song and artist names
- * from Tabs Lite's search while typing. Picking an entry or submitting opens the search page, filtered
- * by `kinds` (chords if none).
+ * Search field with a suggestions dropdown: recent searches while it's empty; while typing, songs saved on this device,
+ * which open straight away, and song and artist names from Tabs Lite's search. Picking a name or submitting opens the
+ * search page, filtered by `kinds` (chords if none).
  */
 export function SearchBox({
   initial = '',
@@ -48,7 +59,10 @@ export function SearchBox({
   const [text, setText] = useState(initial);
   /** What was actually typed: suggestions are fetched and highlighted for this, and Esc goes back to it */
   const [typed, setTyped] = useState(initial);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
+  /** The names suggested last, and what was typed to get them */
+  const [suggestions, setSuggestions] = useState<{ query: string; names: string[] }>({ query: '', names: [] });
+  /** The tabs saved on this device, read each time the list opens */
+  const [savedTabs, setSavedTabs] = useState<Tab[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -69,7 +83,7 @@ export function SearchBox({
     let cancelled = false;
     const timer = setTimeout(async () => {
       const result = await fetchSuggestions(typed);
-      if (!cancelled) setSuggestions(result);
+      if (!cancelled) setSuggestions({ query: typed, names: result });
     }, 200);
     return () => {
       cancelled = true;
@@ -77,8 +91,20 @@ export function SearchBox({
     };
   }, [typed, open]);
 
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    void findSavedTabs(() => true).then((tabs) => !cancelled && setSavedTabs(tabs));
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
   const showingRecent = !typed.trim();
-  const items = showingRecent ? recent : suggestions;
+  const saved = useMemo(() => suggestSaved(savedTabs, typed, getLibrary()), [savedTabs, typed]);
+  // the last names would otherwise stay until the new ones arrive, whether or not they still match
+  const names = showingRecent ? recent : suggestions.query === typed ? suggestions.names : stillMatching(suggestions.names, typed);
+  const items: Item[] = [...saved.map((s) => ({ saved: s })), ...names.map((search) => ({ search }))];
   const expanded = open && items.length > 0;
 
   const show = () => {
@@ -120,9 +146,17 @@ export function SearchBox({
     navigate(url, url === location.pathname + location.search);
   };
 
+  const openSaved = ({ tab, place, inFavorites, inPlaylist }: SavedSuggestion) => {
+    countMetric('search.tab_suggestion.opened', { in_favorites: inFavorites, in_playlist: inPlaylist });
+    cancel();
+    navigate(place ? playlistTabUrl(tab.id, place) : tabUrl(tab.id));
+  };
+
+  const pick = (item: Item) => ('saved' in item ? openSaved(item.saved) : submit(item.search));
+
   const highlight = (index: number) => {
     setActive(index);
-    setText(index < 0 ? typed : items[index]);
+    setText(index < 0 ? typed : textOf(items[index]));
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -150,7 +184,9 @@ export function SearchBox({
       role="search"
       onSubmit={(e) => {
         e.preventDefault();
-        submit(text);
+        const highlighted = expanded ? items[active] : undefined;
+        if (highlighted) pick(highlighted);
+        else submit(text);
       }}
       onFocusOut={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) close();
@@ -220,53 +256,59 @@ export function SearchBox({
             <ul id={listId} role="listbox" aria-label={showingRecent ? 'Recent searches' : 'Suggestions'}>
               {items.map((item, i) => (
                 <li
-                  key={item}
+                  key={'saved' in item ? `saved:${item.saved.tab.id}` : item.search}
                   id={`${id}-${i}`}
                   role="option"
                   aria-selected={i === active}
                   class={i === active ? 'active' : undefined}
                   // keep focus in the field so the list doesn't close before the click lands
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => submit(item)}
+                  onClick={() => pick(item)}
                 >
-                  <Icon class="suggestion-icon" path={showingRecent ? HISTORY_ICON : SEARCH_ICON} />
-                  <span class="suggestion-text" dir="auto">
-                    {showingRecent
-                      ? item
-                      : highlightMatch(item, typed).map((part, j) =>
-                          part.match ? <span key={j}>{part.text}</span> : <strong key={j}>{part.text}</strong>,
-                        )}
-                  </span>
-                  {showingRecent ? (
-                    <button
-                      type="button"
-                      class="suggestion-action"
-                      tabIndex={-1}
-                      aria-label={`Remove ${item} from recent searches`}
-                      title="Remove"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setRecent(forgetSearch(item));
-                        setActive(-1);
-                      }}
-                    >
-                      <Icon path={REMOVE_ICON} />
-                    </button>
+                  {'saved' in item ? (
+                    <SavedSong suggestion={item.saved} />
                   ) : (
-                    <button
-                      type="button"
-                      class="suggestion-action"
-                      tabIndex={-1}
-                      aria-label={`Fill in ${item}`}
-                      title="Fill in"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        type(`${item} `);
-                        input.current?.focus();
-                      }}
-                    >
-                      <Icon path={FILL_ICON} />
-                    </button>
+                    <>
+                      <Icon class="suggestion-icon" path={showingRecent ? HISTORY_ICON : SEARCH_ICON} />
+                      <span class="suggestion-text" dir="auto">
+                        {showingRecent
+                          ? item.search
+                          : highlightMatch(item.search, typed).map((part, j) =>
+                              part.match ? <span key={j}>{part.text}</span> : <strong key={j}>{part.text}</strong>,
+                            )}
+                      </span>
+                      {showingRecent ? (
+                        <button
+                          type="button"
+                          class="suggestion-action"
+                          tabIndex={-1}
+                          aria-label={`Remove ${item.search} from recent searches`}
+                          title="Remove"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setRecent(forgetSearch(item.search));
+                            setActive(-1);
+                          }}
+                        >
+                          <Icon path={REMOVE_ICON} />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          class="suggestion-action"
+                          tabIndex={-1}
+                          aria-label={`Fill in ${item.search}`}
+                          title="Fill in"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            type(`${item.search} `);
+                            input.current?.focus();
+                          }}
+                        >
+                          <Icon path={FILL_ICON} />
+                        </button>
+                      )}
+                    </>
                   )}
                 </li>
               ))}
@@ -278,5 +320,21 @@ export function SearchBox({
         Search
       </button>
     </form>
+  );
+}
+
+/** A saved song in the suggestions: its name over its artist, with an icon for where it's saved. */
+function SavedSong({ suggestion: { tab, inFavorites, inPlaylist } }: { suggestion: SavedSuggestion }) {
+  return (
+    <>
+      <span class="suggestion-saved">
+        <NamedIcon name={inPlaylist ? 'playlist' : inFavorites ? 'heartFilled' : 'chords'} />
+      </span>
+      <span class="suggestion-song">
+        <strong dir="auto">{tab.songName}</strong>
+        <small dir="auto">{tab.artistName}</small>
+        <span class="visually-hidden">, {inPlaylist ? 'in a playlist' : inFavorites ? 'in your favorites' : 'saved on this device'}. Opens the tab</span>
+      </span>
+    </>
   );
 }

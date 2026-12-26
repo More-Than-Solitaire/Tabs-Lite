@@ -3,7 +3,7 @@
  * (`PlaylistFileExportType` / `SelfContainedPlaylist` in the Android app). Pure functions only, so
  * they're unit tested directly.
  */
-import type { SortBy } from '../store/settings';
+import type { PlaylistsSortBy, SortBy } from '../store/settings';
 import { isObject } from './parse';
 import { sha256Hex } from './sha256';
 import { UG_ID_PREFIX, type Tab } from './tab';
@@ -81,6 +81,20 @@ export function displayOrder(playlist: Playlist, sortBy: SortBy, tabs: Map<strin
   if (sortBy === 'dateAdded') return order.sort((a, b) => entries[b].dateAdded - entries[a].dateAdded);
   const name = (i: number) => tabs?.get(entries[i].tabId)?.[sortBy] ?? '';
   return order.sort((a, b) => name(a).localeCompare(name(b)));
+}
+
+/** The playlists in `sortBy`'s order, as the app sorts them: by name, or the newest or last changed first. */
+export function sortPlaylists(playlists: readonly Playlist[], sortBy: PlaylistsSortBy): Playlist[] {
+  return [...playlists].sort((a, b) => (sortBy === 'name' ? a.title.localeCompare(b.title) : b[sortBy] - a[sortBy]));
+}
+
+/** The playlists with every word of `query` in their title or description, ignoring case; all of them if it's blank. */
+export function filterPlaylists(playlists: readonly Playlist[], query: string): Playlist[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return playlists.filter(({ title, description }) => {
+    const text = `${title} ${description}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
 }
 
 // ---- Library edits (return new objects; callers save them) ----

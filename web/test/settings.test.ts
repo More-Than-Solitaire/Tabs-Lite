@@ -20,17 +20,22 @@ describe('parsePreferences', () => {
       instrument: 'ukulele',
       chordTunings: { guitar: 'D A D G B E' },
       theme: 'dark',
-      fontStyle: 'modern',
+      fontStyle: 'monospace',
       pageTurnerMode: 'pageDown',
       pinChords: true,
       pinChordsLandscape: false,
       pinnedChordColumns: 3,
       favoritesSort: 'songName',
+      playlistsSort: 'dateModified',
       simplifyLevel: 1,
       simplifyCustom: true,
       chordCustomization: { added: ['DOM7'], removed: ['MINOR'], keepBass: true, keepRepeats: true },
     };
     expect(parsePreferences(JSON.parse(JSON.stringify(chosen)))).toEqual(chosen);
+  });
+
+  it('reads the old default font, stored without being chosen, as the default', () => {
+    expect(parsePreferences({ fontStyle: 'mono', theme: 'dark' })).toMatchObject({ fontStyle: 'modern', theme: 'dark' });
   });
 
   it('takes the default for a value this version does not know', () => {

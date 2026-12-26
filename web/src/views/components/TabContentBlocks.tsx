@@ -174,7 +174,7 @@ function Block({ block, columns, onChord, notation }: { block: ContentBlock; col
 function LyricLine({ line, onChord, notation }: { line: TabLine } & ChordProps) {
   const units = useMemo(() => toLyricUnits(line), [line]);
   return (
-    <div class={`line lyric-line${line.chords.length ? ' has-chords' : ''}${isTablatureLine(line.text) ? ' tablature' : ''}`}>
+    <div class={`line lyric-line${isTablatureLine(line.text) ? ' tablature' : ''}`}>
       {units.length ? units.map((unit, i) => <Unit key={i} unit={unit} onChord={onChord} notation={notation} />) : ' '}
     </div>
   );

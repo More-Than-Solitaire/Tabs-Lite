@@ -74,7 +74,7 @@ export function isTablet(width: number, height: number): boolean {
 }
 
 /**
- * The line height of tab text, as a multiple of its font size. A line with chords is twice as high,
- * for the row of chords above it. The stylesheet takes it from `--tab-line-height`.
+ * The line height of tab text, as a multiple of its font size. A row with chords is about twice as
+ * high, for the chords above it. The stylesheet takes it from `--tab-line-height`.
  */
 export const TAB_LINE_HEIGHT = 1.4;
