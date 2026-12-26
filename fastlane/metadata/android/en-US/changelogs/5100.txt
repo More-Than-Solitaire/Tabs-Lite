@@ -1,0 +1,4 @@
+Tabs Lite 5.1:
+- Volume buttons change the autoscroll speed while a tab scrolls (you can turn this off in the advanced settings)
+- The version menu shows every kind of tab a song has: chords, guitar, bass, ukulele, banjo and drums
+- Pick several songs to add them to Favorites, or to remove them from a playlist
