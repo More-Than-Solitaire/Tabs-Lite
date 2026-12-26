@@ -24,7 +24,21 @@ final class StoreKitServiceTests: XCTestCase {
 
         try await listener.waitFor { $0.price != nil }
         XCTAssertEqual(listener.price, "$8.99")
+        try await listener.waitFor { $0.monthlyPrice != nil }
+        XCTAssertEqual(listener.monthlyPrice, "$0.99")
         XCTAssertNil(listener.signedTransaction)
+    }
+
+    func testTheMonthlyPlanIsTheOneBought() async throws {
+        let listener = RecordingStoreListener()
+        let service = StoreKitService()
+        service.start(listener: listener)
+        try await listener.waitFor { $0.monthlyPrice != nil }
+
+        XCTAssertTrue(service.purchase(appAccountToken: "abababab-abab-abab-abab-abababababab", plan: .monthly))
+
+        try await listener.waitFor { $0.signedTransaction != nil }
+        XCTAssertEqual(session.allTransactions().map(\.productIdentifier), [StoreKitService.monthlyProductId])
     }
 
     func testAPurchaseReportsItsSignedTransaction() async throws {
@@ -33,7 +47,7 @@ final class StoreKitServiceTests: XCTestCase {
         service.start(listener: listener)
         try await listener.waitFor { $0.price != nil }
 
-        XCTAssertTrue(service.purchase(appAccountToken: "abababab-abab-abab-abab-abababababab"))
+        XCTAssertTrue(service.purchase(appAccountToken: "abababab-abab-abab-abab-abababababab", plan: .yearly))
 
         try await listener.waitFor { $0.signedTransaction != nil }
         // a JWS: header, payload and signature
@@ -47,7 +61,7 @@ final class StoreKitServiceTests: XCTestCase {
         service.start(listener: listener)
         try await listener.waitFor { $0.price != nil }
 
-        XCTAssertFalse(service.purchase(appAccountToken: "not a uuid"))
+        XCTAssertFalse(service.purchase(appAccountToken: "not a uuid", plan: .yearly))
     }
 
     func testTheProductIsLoadedAgainOnForeground() async throws {
@@ -75,7 +89,7 @@ final class StoreKitServiceTests: XCTestCase {
         try await listener.waitFor { $0.productReports > 0 }
         try await session.setSimulatedError(nil, forAPI: .loadProducts)
 
-        XCTAssertTrue(service.purchase(appAccountToken: "abababab-abab-abab-abab-abababababab"))
+        XCTAssertTrue(service.purchase(appAccountToken: "abababab-abab-abab-abab-abababababab", plan: .yearly))
 
         try await listener.waitFor { $0.signedTransaction != nil }
         XCTAssertEqual(listener.price, "$8.99")
@@ -89,7 +103,7 @@ final class StoreKitServiceTests: XCTestCase {
         service.start(listener: listener)
         try await listener.waitFor { $0.productReports > 0 }
 
-        XCTAssertTrue(service.purchase(appAccountToken: "abababab-abab-abab-abab-abababababab"))
+        XCTAssertTrue(service.purchase(appAccountToken: "abababab-abab-abab-abab-abababababab", plan: .yearly))
 
         try await listener.waitFor { $0.failed }
         XCTAssertNil(listener.signedTransaction)
@@ -101,11 +115,13 @@ final class StoreKitServiceTests: XCTestCase {
 private final class RecordingStoreListener: NSObject, Shared.StoreListener {
     private let lock = NSLock()
     private var _price: String?
+    private var _monthlyPrice: String?
     private var _signedTransaction: String?
     private var _failed = false
     private var _productReports = 0
 
     var price: String? { lock.withLock { _price } }
+    var monthlyPrice: String? { lock.withLock { _monthlyPrice } }
     var signedTransaction: String? { lock.withLock { _signedTransaction } }
     var failed: Bool { lock.withLock { _failed } }
     /// How many times the product (or that there's none) was reported
@@ -117,6 +133,7 @@ private final class RecordingStoreListener: NSObject, Shared.StoreListener {
             _productReports += 1
         }
     }
+    func onMonthlyProduct(formattedPrice: String?) { lock.withLock { _monthlyPrice = formattedPrice } }
     func onPurchase(signedTransaction: String?) { lock.withLock { _signedTransaction = signedTransaction } }
     func onPurchaseFailed() { lock.withLock { _failed = true } }
     func onRestoreFinished(result: Shared.StoreRestoreResult) {}

@@ -26,7 +26,7 @@ final class AccountAdapter: AccountViewModeling {
 
     deinit { lifetime.clear() }
 
-    func subscribe() { kotlin.subscribe(host: NoUiHost.shared) }
+    func subscribe(monthly: Bool) { kotlin.subscribe(host: NoUiHost.shared, plan: monthly ? .monthly : .yearly) }
     func restorePurchases() { kotlin.restorePurchases() }
     func signInWithApple(idToken: String, rawNonce: String) { kotlin.signInWithApple(idToken: idToken, rawNonce: rawNonce) }
     func signInWithGoogle() { kotlin.signInWithGoogle(host: NoUiHost.shared) }
@@ -63,6 +63,7 @@ extension SharedStubs.AccountUiState {
         plusHasNoEndDate = state.plusHasNoEndDate
         hasStoreSubscription = state.hasAppStoreSubscription
         plusPrice = state.plusPrice
+        plusMonthlyPrice = state.plusMonthlyPrice
         purchaseFailed = state.purchaseFailed
         hasUnlinkedPurchase = state.hasUnlinkedPurchase
         nothingToRestore = state.nothingToRestore
@@ -71,6 +72,15 @@ extension SharedStubs.AccountUiState {
         needsEmailToFinishSignIn = state.needsEmailToFinishSignIn
         isBusy = state.isBusy
         errorMessage = state.error.map { L.s($0.message.key, $0.details ?? "") }
+    }
+}
+
+extension SharedStubs.AccountUiState {
+    /// What App Review asks for beside the buttons to subscribe: what each plan costs and that it renews; nil without a price
+    var subscriptionTerms: String? {
+        guard let plusPrice else { return nil }
+        guard let plusMonthlyPrice else { return L.s("ios_subscription_terms", plusPrice) }
+        return L.s("ios_subscription_terms_monthly", plusPrice, plusMonthlyPrice)
     }
 }
 

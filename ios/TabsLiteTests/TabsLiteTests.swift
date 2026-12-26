@@ -692,9 +692,10 @@ final class ProGatingTests: XCTestCase {
         XCTAssertTrue(SponsorNoticeModifier.message(forAccount).hasPrefix("Pro has been sponsored for you by Sam, until "))
     }
 
-    func testProCostsEightNinetyNineAYear() {
+    func testProCostsEightNinetyNineAYearOrNinetyNineCentsAMonth() {
         let account = FakeAccountViewModel(store: store(pro: false), billing: FakeStoreBilling())
         XCTAssertEqual(account.state.plusPrice, "$8.99")
+        XCTAssertEqual(account.state.plusMonthlyPrice, "$0.99")
     }
 }
 

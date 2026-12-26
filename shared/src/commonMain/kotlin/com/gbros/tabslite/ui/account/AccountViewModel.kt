@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountError
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AccountUser
+import com.gbros.tabslite.data.ProPlan
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.Sponsorship
 import com.gbros.tabslite.data.SponsorshipRepository
@@ -43,6 +44,8 @@ data class AccountUiState(
     val plusHasNoEndDate: Boolean = false,
     /** Whether the account has a Google Play subscription, current or lapsed */
     val hasPlaySubscription: Boolean = false,
+    /** The Google Play product to manage: the account's subscription, or one on this device it isn't linked to yet */
+    val playProductId: String = ProPlan.Yearly.playProductId,
     /** Whether the account has an App Store subscription, current or lapsed */
     val hasAppStoreSubscription: Boolean = false,
 
@@ -58,8 +61,10 @@ data class AccountUiState(
     /** Whether the account can sponsor Pro for everyone on this device, or already does */
     val canSponsorPro: Boolean = false,
 
-    /** Null if Pro can't be bought in the app now */
+    /** What Pro costs a year; null if that can't be bought in the app now */
     val plusPrice: String? = null,
+    /** What Pro costs a month; null if that can't be bought in the app now */
+    val plusMonthlyPrice: String? = null,
     /** Whether to offer buying Pro on the website: only on a device without the store, as Google Play doesn't allow the link otherwise */
     val offersWebPurchase: Boolean = false,
     /** Whether this build can't sell Pro, or point to where it's sold, though an account that has it can use it here */
@@ -138,6 +143,8 @@ class AccountViewModel(
         val hasUnavailablePro: Boolean,
         /** Pro as the store sells it, or null until it loads or if the store isn't available */
         val product: ProPurchases.Product?,
+        /** As [product], paid monthly */
+        val monthlyProduct: ProPurchases.Product?,
         /** The store's Pro purchase on this device, or null */
         val purchase: ProPurchases.Purchase?,
         /** Whether the last purchase failed (not set for a cancelled one) */
@@ -157,9 +164,9 @@ class AccountViewModel(
         combine(account.currentUser, account.entitlement, account.isPlus, ::Triple),
         combine(account.plusProduct, account.purchase, account.purchaseFailed, ::Triple),
         combine(account.linkState, account.pendingEmailLink, account.hasUnavailablePro, ::Triple),
-        combine(sponsorships.active, account.sponsorProducts, ::Pair),
-    ) { (user, entitlement, isPlus), (product, purchase, purchaseFailed), (linkState, pendingEmailLink, hasUnavailablePro), (sponsors, sponsorProducts) ->
-        Account(user, entitlement, isPlus, hasUnavailablePro, product, purchase, purchaseFailed, linkState, pendingEmailLink, sponsors, sponsorProducts.isNotEmpty())
+        combine(sponsorships.active, account.sponsorProducts, account.monthlyProduct, ::Triple),
+    ) { (user, entitlement, isPlus), (product, purchase, purchaseFailed), (linkState, pendingEmailLink, hasUnavailablePro), (sponsors, sponsorProducts, monthlyProduct) ->
+        Account(user, entitlement, isPlus, hasUnavailablePro, product, monthlyProduct, purchase, purchaseFailed, linkState, pendingEmailLink, sponsors, sponsorProducts.isNotEmpty())
     }
 
     /**
@@ -172,6 +179,7 @@ class AccountViewModel(
         isPlus = account.isPlus.value,
         hasUnavailablePro = account.hasUnavailablePro.value,
         product = account.plusProduct.value,
+        monthlyProduct = account.monthlyProduct.value,
         purchase = account.purchase.value,
         purchaseFailed = account.purchaseFailed.value,
         linkState = account.linkState.value,
@@ -225,12 +233,14 @@ class AccountViewModel(
             plusExpiresAt = account.entitlement?.expiresAt,
             plusHasNoEndDate = account.entitlement?.hasNoEndDate ?: false,
             hasPlaySubscription = account.entitlement?.hasPlaySubscription ?: false,
+            playProductId = account.entitlement?.playProductId ?: (account.purchase?.plan ?: ProPlan.Yearly).playProductId,
             hasAppStoreSubscription = account.entitlement?.hasAppStoreSubscription ?: false,
             proSponsoredUntil = sponsored?.until,
             proSponsors = sponsored?.names.orEmpty(),
             isProSponsoredForAccount = sponsored?.isForAccount == true,
             canSponsorPro = account.user != null && (account.sellsSponsorships || account.entitlement?.isSponsor == true),
             plusPrice = account.product?.formattedPrice,
+            plusMonthlyPrice = account.monthlyProduct?.formattedPrice,
             offersWebPurchase = offersWebPurchase,
             proNotSoldHere = proNotSoldHere,
             purchaseFailed = account.purchaseFailed || progress.purchaseLaunchFailed,
@@ -257,8 +267,8 @@ class AccountViewModel(
     fun onNewTvCode() = tvCodesRequested.update { it + 1 }
 
     /** Only offered once signed in, so the purchase is tied to the account from the start. */
-    fun subscribe(host: UiHost) {
-        val started = account.launchPurchase(host)
+    fun subscribe(host: UiHost, plan: ProPlan) {
+        val started = account.launchPurchase(host, plan)
         progress.update {
             it.copy(error = if (started) null else AccountError(Message.StorePurchaseFailed), purchaseLaunchFailed = !started)
         }

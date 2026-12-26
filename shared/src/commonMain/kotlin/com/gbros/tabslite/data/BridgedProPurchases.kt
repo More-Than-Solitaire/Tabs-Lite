@@ -8,8 +8,11 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** What a [StoreBridge] reports to [BridgedProPurchases] */
 interface StoreListener {
-    /** Null if the store doesn't have it */
+    /** The yearly subscription's price. Null if the store doesn't have it */
     fun onProduct(formattedPrice: String?)
+
+    /** The monthly subscription's price. Null if the store doesn't have it */
+    fun onMonthlyProduct(formattedPrice: String?)
 
     /** Null if this store account has none */
     fun onPurchase(signedTransaction: String?)
@@ -30,7 +33,7 @@ interface StoreBridge {
      * [appAccountToken] is attached to the transaction so the backend can check who bought it.
      * Returns false if the purchase sheet couldn't be shown.
      */
-    fun purchase(appAccountToken: String): Boolean
+    fun purchase(appAccountToken: String, plan: ProPlan): Boolean
 
     /** Asks the store again for this store account's purchases, then calls [StoreListener.onRestoreFinished] */
     fun restore()
@@ -43,6 +46,8 @@ interface StoreBridge {
 class BridgedProPurchases(private val bridge: StoreBridge) : ProPurchases {
     /** Backs [product] */
     private val _product = MutableStateFlow<ProPurchases.Product?>(null)
+    /** Backs [monthlyProduct] */
+    private val _monthlyProduct = MutableStateFlow<ProPurchases.Product?>(null)
     /** Backs [purchase] */
     private val _purchase = MutableStateFlow<ProPurchases.Purchase?>(null)
     /** Backs [purchaseFailed] */
@@ -55,6 +60,7 @@ class BridgedProPurchases(private val bridge: StoreBridge) : ProPurchases {
     // every iPhone has the App Store
     override val isStoreInstalled: Boolean = true
     override val product: StateFlow<ProPurchases.Product?> = _product.asStateFlow()
+    override val monthlyProduct: StateFlow<ProPurchases.Product?> = _monthlyProduct.asStateFlow()
     override val purchase: StateFlow<ProPurchases.Purchase?> = _purchase.asStateFlow()
     override val purchaseFailed: StateFlow<Boolean> = _purchaseFailed.asStateFlow()
 
@@ -65,6 +71,10 @@ class BridgedProPurchases(private val bridge: StoreBridge) : ProPurchases {
             object : StoreListener {
                 override fun onProduct(formattedPrice: String?) {
                     _product.value = formattedPrice?.let { ProPurchases.Product(it) }
+                }
+
+                override fun onMonthlyProduct(formattedPrice: String?) {
+                    _monthlyProduct.value = formattedPrice?.let { ProPurchases.Product(it) }
                 }
 
                 override fun onPurchase(signedTransaction: String?) {
@@ -83,9 +93,9 @@ class BridgedProPurchases(private val bridge: StoreBridge) : ProPurchases {
         )
     }
 
-    override fun launchPurchase(host: UiHost, obfuscatedAccountId: String): Boolean {
+    override fun launchPurchase(host: UiHost, obfuscatedAccountId: String, plan: ProPlan): Boolean {
         _purchaseFailed.value = false
-        return bridge.purchase(appAccountToken(obfuscatedAccountId))
+        return bridge.purchase(appAccountToken(obfuscatedAccountId), plan)
     }
 
     override suspend fun restore(): StoreRestoreResult {

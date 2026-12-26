@@ -103,13 +103,16 @@ private struct TVPro: View {
     @ViewBuilder private var buy: some View {
         HStack(spacing: 24) {
             if let price = state.plusPrice {
-                Button(L.s("plus_action_subscribe", price)) { account.subscribe() }
+                Button(L.s("plus_action_subscribe", price)) { account.subscribe(monthly: false) }
+            }
+            if let monthlyPrice = state.plusMonthlyPrice {
+                Button(L.s("plus_action_subscribe_monthly", monthlyPrice)) { account.subscribe(monthly: true) }
             }
             Button(L.s("ios_restore_purchases")) { account.restorePurchases() }
         }
         .disabled(state.isBusy)
-        if let price = state.plusPrice {
-            Text(L.s("ios_subscription_terms", price)).font(.caption).foregroundStyle(.secondary)
+        if let terms = state.subscriptionTerms {
+            Text(terms).font(.caption).foregroundStyle(.secondary)
         } else {
             Text(L.s("ios_plus_purchase_unavailable")).font(.callout).foregroundStyle(.secondary)
         }

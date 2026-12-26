@@ -75,6 +75,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.ProPlan
 import com.gbros.tabslite.platform.ActivityUiHost
 import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -135,7 +136,7 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onSignedIn: () -> 
             } else null,
             isGoogleSignInAvailable = account.isGoogleSignInAvailable,
             onNavigateBack = onNavigateBack,
-            onSubscribe = { context.findActivity()?.let { viewModel.subscribe(ActivityUiHost(it)) } },
+            onSubscribe = { plan -> context.findActivity()?.let { viewModel.subscribe(ActivityUiHost(it), plan) } },
             onSignInWithGoogle = { context.findActivity()?.let { viewModel.signInWithGoogle(ActivityUiHost(it)) } },
             onSendEmailLink = { email -> viewModel.sendEmailLink(email) },
             onFinishEmailSignIn = viewModel::finishEmailSignIn,
@@ -169,7 +170,7 @@ fun AccountScreen(
     state: AccountUiState,
     isGoogleSignInAvailable: Boolean,
     onNavigateBack: () -> Unit,
-    onSubscribe: () -> Unit,
+    onSubscribe: (ProPlan) -> Unit,
     onSignInWithGoogle: () -> Unit,
     onSendEmailLink: (email: String) -> Unit,
     onFinishEmailSignIn: (email: String) -> Unit,
@@ -287,12 +288,19 @@ private fun PlusBenefits() {
     }
 }
 
-/** The subscribe button showing [price], or why there's none: a link to buy on the website if [offersWebPurchase], otherwise to try later */
+/** The buttons to subscribe for [price] a year or [monthlyPrice] a month, or why there are none: a link to buy on the website if [offersWebPurchase], otherwise to try later */
 @Composable
-private fun SubscribeButton(price: String?, offersWebPurchase: Boolean, purchaseFailed: Boolean, onSubscribe: () -> Unit, enabled: Boolean) {
-    if (price != null) {
-        Button(modifier = Modifier.fillMaxWidth(), onClick = onSubscribe, enabled = enabled) {
-            Text(text = stringResource(id = R.string.plus_action_subscribe, price))
+private fun SubscribeButtons(price: String?, monthlyPrice: String?, offersWebPurchase: Boolean, purchaseFailed: Boolean, onSubscribe: (ProPlan) -> Unit, enabled: Boolean) {
+    if (price != null || monthlyPrice != null) {
+        if (price != null) {
+            Button(modifier = Modifier.fillMaxWidth(), onClick = { onSubscribe(ProPlan.Yearly) }, enabled = enabled) {
+                Text(text = stringResource(id = R.string.plus_action_subscribe, price))
+            }
+        }
+        if (monthlyPrice != null) {
+            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { onSubscribe(ProPlan.Monthly) }, enabled = enabled) {
+                Text(text = stringResource(id = R.string.plus_action_subscribe_monthly, monthlyPrice))
+            }
         }
         if (purchaseFailed) {
             InfoCard(text = stringResource(id = R.string.plus_purchase_failed))
@@ -499,7 +507,7 @@ private fun rememberSubmitAndHideKeyboard(submit: () -> Unit): () -> Unit {
 @Composable
 private fun SignedInContent(
     state: AccountUiState,
-    onSubscribe: () -> Unit,
+    onSubscribe: (ProPlan) -> Unit,
     onRetryLink: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
@@ -543,7 +551,7 @@ private fun SignedInContent(
         if (state.proNotSoldHere) {
             InfoCard(text = stringResource(id = R.string.plus_not_sold_here))
         } else {
-            SubscribeButton(price = state.plusPrice, offersWebPurchase = state.offersWebPurchase, purchaseFailed = state.purchaseFailed, onSubscribe = onSubscribe, enabled = !state.isBusy)
+            SubscribeButtons(price = state.plusPrice, monthlyPrice = state.plusMonthlyPrice, offersWebPurchase = state.offersWebPurchase, purchaseFailed = state.purchaseFailed, onSubscribe = onSubscribe, enabled = !state.isBusy)
         }
     }
 
@@ -564,7 +572,7 @@ private fun SignedInContent(
     if (state.hasPlaySubscription || state.hasUnlinkedPurchase) {
         OutlinedButton(
             modifier = Modifier.fillMaxWidth(),
-            onClick = { uriHandler.tryOpenUri(AppLinks.playSubscription(AccountRepository.PLUS_PRODUCT_ID, context.packageName)) }
+            onClick = { uriHandler.tryOpenUri(AppLinks.playSubscription(state.playProductId, context.packageName)) }
         ) {
             Text(text = stringResource(id = R.string.account_action_manage_subscription))
         }
@@ -633,6 +641,19 @@ private fun AccountScreenSignedInPreview() {
     }
 }
 
+/** Preview of [AccountScreen] signed in without Pro, which can be bought yearly or monthly */
+@Composable @Preview
+private fun AccountScreenPurchasePreview() {
+    AppTheme {
+        AccountScreen(
+            state = accountStateForPreview(signedIn = true).copy(isPlus = false, hasPlaySubscription = false),
+            isGoogleSignInAvailable = true,
+            onNavigateBack = {}, onSubscribe = {}, onSignInWithGoogle = {}, onSendEmailLink = {}, onFinishEmailSignIn = {},
+            onRetryLink = {}, onSignOut = {}, onDeleteAccount = {}, onDismissError = {}
+        )
+    }
+}
+
 /** Preview of [AccountScreen] signed in on a device without Google Play */
 @Composable @Preview
 private fun AccountScreenPurchaseUnavailablePreview() {
@@ -667,4 +688,5 @@ private fun accountStateForPreview(signedIn: Boolean) = AccountUiState(
     plusExpiresAt = Clock.System.now(),
     hasPlaySubscription = signedIn,
     plusPrice = "$7.00",
+    plusMonthlyPrice = "$1.00",
 )

@@ -89,6 +89,8 @@ class AccountRepository(
         val hasNoEndDate: Boolean = false,
         /** Current or lapsed */
         val hasPlaySubscription: Boolean = false,
+        /** The Google Play product subscribed to, current or lapsed, or null if there's none */
+        val playProductId: String? = null,
         /** Current or lapsed */
         val hasAppStoreSubscription: Boolean = false,
         /** Whether a store subscription (Play, the App Store or Stripe) may renew it, which earns it [RENEWAL_GRACE] */
@@ -134,6 +136,7 @@ class AccountRepository(
                     expiresAt = (fields["expiresAt"] as? Number)?.toLong()?.let(Instant::fromEpochMilliseconds),
                     hasNoEndDate = manual?.get("active") == true && manual["unlimited"] == true,
                     hasPlaySubscription = sources?.containsKey("google_play") == true,
+                    playProductId = (sources?.get("google_play") as? Map<*, *>)?.get("productId") as? String,
                     hasAppStoreSubscription = sources?.containsKey("app_store") == true,
                     renews = listOf("google_play", "app_store", "roku", "stripe").any { sources?.containsKey(it) == true },
                     sponsoredUntil = sponsor?.let(::activeUntil),
@@ -274,6 +277,9 @@ class AccountRepository(
 
     /** Null until it loads, or if the store isn't available */
     val plusProduct: StateFlow<ProPurchases.Product?> get() = purchases.product
+
+    /** [ProPurchases.monthlyProduct] */
+    val monthlyProduct: StateFlow<ProPurchases.Product?> get() = purchases.monthlyProduct
 
     /** The completed Pro purchase on this device's store account, or null; [start] links it to the signed in account */
     val purchase: StateFlow<ProPurchases.Purchase?> get() = purchases.purchase
@@ -626,7 +632,7 @@ class AccountRepository(
         _linkState.value = LinkState.Linking
         try {
             when (purchase.store) {
-                ProPurchases.Store.GooglePlay -> functions.linkPlayPurchase(purchaseToken, PLUS_PRODUCT_ID)
+                ProPurchases.Store.GooglePlay -> functions.linkPlayPurchase(purchaseToken, purchase.plan.playProductId)
                 ProPurchases.Store.AppStore -> functions.linkAppStorePurchase(purchaseToken)
             }
             _linkState.value = LinkState.Linked
@@ -653,10 +659,10 @@ class AccountRepository(
         }
     }
 
-    /** Returns false if it couldn't start (nobody is signed in, or the store isn't available) */
-    fun launchPurchase(host: UiHost): Boolean {
+    /** Returns false if it couldn't start (nobody is signed in, or the store isn't available or doesn't sell [plan]) */
+    fun launchPurchase(host: UiHost, plan: ProPlan): Boolean {
         val accountId = obfuscatedAccountId() ?: return false
-        return purchases.launchPurchase(host, accountId)
+        return purchases.launchPurchase(host, accountId, plan)
     }
 
     /** Returns false if it couldn't start (nobody is signed in, or the store doesn't sell [plan]) */
@@ -742,9 +748,6 @@ class AccountRepository(
     }
 
     companion object {
-        /** Google Play product ID of the Pro subscription */
-        const val PLUS_PRODUCT_ID = "tabslite_plus_yearly"
-
         /** Must be on an authorized domain in Firebase Auth */
         private const val EMAIL_LINK_CONTINUE_URL = "$TABSLITE_ORIGIN/sign-in/"
 

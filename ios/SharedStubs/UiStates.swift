@@ -831,7 +831,10 @@ public struct AccountUiState: Hashable, Sendable {
     public var plusHasNoEndDate = false
     /// `hasPlaySubscription` on Android: whether the store (App Store here) has an active subscription
     public var hasStoreSubscription = false
+    /// What Pro costs a year, or nil if it can't be bought now
     public var plusPrice: String? = nil
+    /// What Pro costs a month, or nil if that can't be bought now
+    public var plusMonthlyPrice: String? = nil
     public var purchaseFailed = false
     public var hasUnlinkedPurchase = false
     /// Whether the user asked to restore purchases and the store has none

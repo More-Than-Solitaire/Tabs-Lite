@@ -37,10 +37,12 @@ public protocol GoogleSignInProvider: AnyObject {
 
 /// The Pro subscription in the App Store (Android: `PlayBilling`)
 public protocol StoreBilling: AnyObject {
-    /// The Pro product's display price, or nil while loading or if the store isn't available
+    /// The yearly Pro product's display price, or nil while loading or if the store isn't available
     var plusPrice: String? { get }
+    /// As `plusPrice`, for the monthly product
+    var plusMonthlyPrice: String? { get }
     /// Buy Pro. `appAccountToken` is the account's UUID, as Play's `obfuscatedAccountId` is on Android.
-    func purchase(appAccountToken: UUID) async throws -> Bool
+    func purchase(appAccountToken: UUID, monthly: Bool) async throws -> Bool
 }
 
 /// Writing exported files: Kotlin builds the bytes; iOS turns tab content into a PDF.
