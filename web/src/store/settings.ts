@@ -17,7 +17,8 @@ export type { ChordInstrument };
 
 const THEMES = ['system', 'light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
-const FONT_STYLES = ['mono', 'modern'] as const;
+/** Not `mono`, which was once the default and stored without the user choosing it, so it's read as the default. */
+const FONT_STYLES = ['modern', 'monospace'] as const;
 export type FontStyle = (typeof FONT_STYLES)[number];
 const PAGE_TURNER_MODES = ['off', 'autoscroll', 'pageDown', 'lineDown'] as const;
 /** What arrow/PageDown keys (and the Bluetooth page turners that send them) do in the tab view. */
@@ -63,7 +64,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   instrument: 'guitar',
   chordTunings: {},
   theme: 'system',
-  fontStyle: 'mono',
+  fontStyle: 'modern',
   pageTurnerMode: 'autoscroll',
   pinChords: false,
   pinChordsLandscape: true,
