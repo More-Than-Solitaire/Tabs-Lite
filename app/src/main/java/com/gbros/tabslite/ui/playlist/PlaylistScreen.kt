@@ -34,9 +34,11 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.ConfirmDeleteDialog
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.ui.common.SongSelectionActions
+import com.gbros.tabslite.ui.common.SongSelectionRemoveDialog
 import com.gbros.tabslite.ui.common.SongSelectionTopBar
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.TabListDetail
@@ -109,6 +111,8 @@ fun NavGraphBuilder.playlistScreen(
                 onChooseTarget = viewModel::chooseSelectionTargetPlaylist,
                 onCreateTarget = viewModel::createSelectionTargetPlaylist,
                 onAddToPlaylist = viewModel::addSelectedSongsToPlaylist,
+                onAddToFavorites = viewModel::addSelectedSongsToFavorites,
+                onRemove = viewModel::removeSelectedSongs,
             )
         }
 
@@ -180,6 +184,7 @@ fun PlaylistScreen(
     var showShareDialog by rememberSaveable { mutableStateOf(false) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     var showAddSongsDialog by rememberSaveable { mutableStateOf(false) }
+    var showRemoveSongsDialog by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
@@ -215,7 +220,13 @@ fun PlaylistScreen(
             )
 
             if (state.selection.isSelecting) {
-                SongSelectionTopBar(selection = state.selection, actions = selectionActions, onAddToPlaylistClick = { showAddSongsDialog = true })
+                SongSelectionTopBar(
+                    selection = state.selection,
+                    actions = selectionActions,
+                    onAddToPlaylistClick = { showAddSongsDialog = true },
+                    onRemoveClick = { showRemoveSongsDialog = true },
+                    removeLabel = stringResource(R.string.playlist_song_remove),
+                )
             }
         }
 
@@ -240,6 +251,15 @@ fun PlaylistScreen(
 
     if (showAddSongsDialog) {
         SongSelectionAddDialog(state.selection, selectionActions, onDismiss = { showAddSongsDialog = false })
+    }
+
+    if (showRemoveSongsDialog) {
+        SongSelectionRemoveDialog(
+            title = stringResource(R.string.playlist_entry_remove_confirm_title),
+            selection = state.selection,
+            actions = selectionActions,
+            onDismiss = { showRemoveSongsDialog = false },
+        )
     }
 
     if (showDeleteConfirmation) {

@@ -43,6 +43,7 @@ enum class Message(val key: String) {
     SearchNoInternet("message_search_no_internet"),
     SearchTimeout("message_search_timeout"),
     SearchUnexpectedError("message_search_unexpected_error"),
+    SongsAddedToFavorites("message_songs_added_to_favorites"),
     SongsAddedToPlaylist("message_songs_added_to_playlist"),
     StorageStillFull("message_storage_still_full"),
     TablatureDeleted("message_tablature_deleted"),

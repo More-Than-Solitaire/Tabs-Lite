@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The songs picked from a list, to add to a playlist together */
+/** The songs picked from a list, to add to a playlist or Favorites, or remove from their list, together */
 data class SongSelectionUiState(
     /** The playlist entries of the picked songs */
     val selectedEntryIds: Set<Int> = emptySet(),
@@ -21,12 +21,26 @@ data class SongSelectionUiState(
     val playlists: List<Playlist> = emptyList(),
     /** The playlist they'd be added to: the one chosen, or else the first of [playlists]; null if there are none */
     val targetPlaylist: Playlist? = null,
+    /** Whether any picked song isn't in Favorites yet */
+    val canAddToFavorites: Boolean = false,
+    /** Whether every picked song can be removed from the list it's in; Popular's can't */
+    val canRemove: Boolean = false,
 ) {
     /** Whether any songs are picked */
     val isSelecting: Boolean get() = selectedEntryIds.isNotEmpty()
+
+    /** This with what can be done with the songs picked from [songs], of which those in [removable] can be removed */
+    fun withOptions(songs: List<PlaylistTab>, removable: List<PlaylistTab>, favoriteTabIds: Set<String>): SongSelectionUiState {
+        if (!isSelecting) return this
+        val removableIds = removable.mapTo(HashSet()) { it.entry.entryId }
+        return copy(
+            canAddToFavorites = songs.any { it.entry.entryId in selectedEntryIds && it.tab.tabId !in favoriteTabIds },
+            canRemove = removableIds.containsAll(selectedEntryIds),
+        )
+    }
 }
 
-/** Picking songs from a list to add to a playlist, as part of a screen's ViewModel */
+/** Picking songs from a list to add somewhere or remove together, as part of a screen's ViewModel */
 class SongSelection(
     /** Where the playlists come from and the songs are added */
     private val playlists: PlaylistRepository,
@@ -86,6 +100,24 @@ class SongSelection(
                 onMessage(UserMessage(Message.SongsAddedToPlaylist, listOf(target.title)))
             }
         }
+        clear()
+    }
+
+    /** Adds the ones that aren't in Favorites yet, in the order [list] shows them. [onMessage] gets nothing if there are none. */
+    fun addToFavorites(list: List<PlaylistTab>, onMessage: (UserMessage) -> Unit) {
+        val songs = list.filter { it.entry.entryId in picked.value.entryIds }
+        playlists.edit {
+            val added = addAllToPlaylist(Playlist.FAVORITES_PLAYLIST_ID, songs)
+            repeat(added) { UsageMetrics.favoriteToggled(added = true) }
+            if (added > 0) onMessage(UserMessage(Message.SongsAddedToFavorites))
+        }
+        clear()
+    }
+
+    /** Removes the picked songs that are in [list] from the playlist they're in */
+    fun removeFrom(list: List<PlaylistTab>) {
+        val entryIds = list.map { it.entry.entryId }.filter { it in picked.value.entryIds }
+        playlists.edit { removeEntries(entryIds) }
         clear()
     }
 

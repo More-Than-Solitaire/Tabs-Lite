@@ -359,6 +359,27 @@ extension View {
 
 // MARK: - Playlist sheets
 
+/// The toolbar buttons for what can be done with the songs picked from a list (`SongSelectionTopBar.kt`)
+struct SongSelectionButtons: View {
+    let selection: SongSelectionUiState
+    /// What `onRemove`'s button is called, which depends on the list
+    let removeLabel: String
+    let onAddToFavorites: () -> Void
+    let onAddToPlaylist: () -> Void
+    /// Should ask before removing the songs
+    let onRemove: () -> Void
+
+    var body: some View {
+        if selection.canAddToFavorites {
+            Button(L.s("action_add_to_favorites"), systemImage: "heart", action: onAddToFavorites)
+        }
+        Button(L.s("title_add_to_playlist_dialog"), systemImage: "text.badge.plus", action: onAddToPlaylist)
+        if selection.canRemove {
+            Button(removeLabel, systemImage: "trash", role: .destructive, action: onRemove)
+        }
+    }
+}
+
 /// Pick a playlist to add songs to, or make a new one (`AddToPlaylistDialog.kt`, `PlaylistDropdown.kt`)
 struct AddToPlaylistSheet: View {
     let playlists: [Playlist]

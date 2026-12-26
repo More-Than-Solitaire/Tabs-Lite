@@ -263,7 +263,9 @@ extension SharedStubs.SongSelectionUiState {
         self.init(
             selectedEntryIds: Set(state.selectedEntryIds.map { Int($0.intValue) }),
             playlists: state.playlists.map(SharedStubs.Playlist.init),
-            targetPlaylist: state.targetPlaylist.map(SharedStubs.Playlist.init)
+            targetPlaylist: state.targetPlaylist.map(SharedStubs.Playlist.init),
+            canAddToFavorites: state.canAddToFavorites,
+            canRemove: state.canRemove
         )
     }
 }

@@ -185,6 +185,8 @@ final class HomeAdapter: HomeViewModeling {
     func chooseSelectionTargetPlaylist(playlist: SharedStubs.Playlist) { kotlin.chooseSelectionTargetPlaylist(playlist: playlist.kotlin) }
     func createSelectionTargetPlaylist(title: String, description: String) { kotlin.createSelectionTargetPlaylist(title: title, description: description) }
     func addSelectedSongsToPlaylist() { kotlin.addSelectedSongsToPlaylist() }
+    func addSelectedSongsToFavorites() { kotlin.addSelectedSongsToFavorites() }
+    func removeSelectedSongs() { kotlin.removeSelectedSongs() }
     func exportPlaylists(destinationFile: URL) { kotlin.exportPlaylists(destinationFile: PickedFiles.document(destinationFile)) }
     func importPlaylists(sourceFile: URL) { kotlin.importPlaylists(sourceFile: PickedFiles.document(sourceFile)) }
     func sendFeedback(message: String, email: String?) { kotlin.sendFeedback(message: message, email: email, screenshot: nil) }
@@ -373,6 +375,8 @@ final class PlaylistAdapter: PlaylistViewModeling {
     func chooseSelectionTargetPlaylist(playlist: SharedStubs.Playlist) { kotlin.chooseSelectionTargetPlaylist(playlist: playlist.kotlin) }
     func createSelectionTargetPlaylist(title: String, description: String) { kotlin.createSelectionTargetPlaylist(title: title, description: description) }
     func addSelectedSongsToPlaylist() { kotlin.addSelectedSongsToPlaylist() }
+    func addSelectedSongsToFavorites() { kotlin.addSelectedSongsToFavorites() }
+    func removeSelectedSongs() { kotlin.removeSelectedSongs() }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
     func invite(onInvited: @escaping (String) -> Void) {
         onLink.wait(onInvited)

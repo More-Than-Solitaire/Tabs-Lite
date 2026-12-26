@@ -6,16 +6,22 @@ import Foundation
 
 // MARK: - Common
 
-/// `ui.common.SongSelectionUiState`: songs picked from a list to add to a playlist together
+/// `ui.common.SongSelectionUiState`: songs picked from a list to add somewhere or remove together
 public struct SongSelectionUiState: Hashable, Sendable {
     public var selectedEntryIds: Set<Int> = []
     public var playlists: [Playlist] = []
     public var targetPlaylist: Playlist? = nil
+    /// Whether any picked song isn't in Favorites yet (Kotlin's)
+    public var canAddToFavorites = false
+    /// Whether every picked song can be removed from its list, which Popular's can't (Kotlin's)
+    public var canRemove = false
     public var isSelecting: Bool { !selectedEntryIds.isEmpty }
-    public init(selectedEntryIds: Set<Int> = [], playlists: [Playlist] = [], targetPlaylist: Playlist? = nil) {
+    public init(selectedEntryIds: Set<Int> = [], playlists: [Playlist] = [], targetPlaylist: Playlist? = nil, canAddToFavorites: Bool = false, canRemove: Bool = false) {
         self.selectedEntryIds = selectedEntryIds
         self.playlists = playlists
         self.targetPlaylist = targetPlaylist
+        self.canAddToFavorites = canAddToFavorites
+        self.canRemove = canRemove
     }
 }
 

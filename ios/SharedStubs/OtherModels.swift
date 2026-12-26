@@ -309,6 +309,7 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageSearchUnexpectedError = "message_search_unexpected_error"
     case messageSharingNoInternet = "message_sharing_no_internet"
     case messageSharingQueued = "message_sharing_queued"
+    case messageSongsAddedToFavorites = "message_songs_added_to_favorites"
     case messageSongsAddedToPlaylist = "message_songs_added_to_playlist"
     case messageStorageStillFull = "message_storage_still_full"
     case messageTablatureDeleted = "message_tablature_deleted"

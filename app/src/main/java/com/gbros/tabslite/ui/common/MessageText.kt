@@ -47,6 +47,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.SearchNoInternet -> R.string.message_search_no_internet
     Message.SearchTimeout -> R.string.message_search_timeout
     Message.SearchUnexpectedError -> R.string.message_search_unexpected_error
+    Message.SongsAddedToFavorites -> R.string.message_songs_added_to_favorites
     Message.SongsAddedToPlaylist -> R.string.message_songs_added_to_playlist
     Message.StorageStillFull -> R.string.message_storage_still_full
     Message.TablatureDeleted -> R.string.message_tablature_deleted

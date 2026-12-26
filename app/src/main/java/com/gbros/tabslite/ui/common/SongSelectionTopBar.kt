@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -12,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
@@ -37,11 +40,15 @@ class SongSelectionActions(
     val onCreateTarget: (title: String, description: String) -> Unit = { _, _ -> },
     /** Add the picked songs to the chosen playlist */
     val onAddToPlaylist: () -> Unit = {},
+    /** Add the picked songs to Favorites */
+    val onAddToFavorites: () -> Unit = {},
+    /** Remove the picked songs from the list they're in */
+    val onRemove: () -> Unit = {},
 )
 
 /**
- * The bar over the top of a song list while songs are picked: how many, a button to stop picking (as Back does),
- * and a button that calls [onAddToPlaylistClick] to add them to a playlist.
+ * The bar over the top of a song list while songs are picked: how many, a button to stop picking (as Back does), and what
+ * can be done with them. [onRemoveClick], whose button reads [removeLabel], should ask before removing them.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,6 +56,8 @@ fun SongSelectionTopBar(
     selection: SongSelectionUiState,
     actions: SongSelectionActions,
     onAddToPlaylistClick: () -> Unit,
+    onRemoveClick: () -> Unit,
+    removeLabel: String,
     modifier: Modifier = Modifier,
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
 ) {
@@ -66,8 +75,18 @@ fun SongSelectionTopBar(
             Text(pluralStringResource(R.plurals.song_selection_count, count, count))
         },
         actions = {
+            if (selection.canAddToFavorites) {
+                IconButton(onClick = actions.onAddToFavorites) {
+                    Icon(Icons.Default.FavoriteBorder, stringResource(R.string.action_add_to_favorites))
+                }
+            }
             IconButton(onClick = onAddToPlaylistClick) {
                 Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), stringResource(R.string.title_add_to_playlist_dialog))
+            }
+            if (selection.canRemove) {
+                IconButton(onClick = onRemoveClick) {
+                    Icon(Icons.Default.Delete, removeLabel)
+                }
             }
         },
     )
@@ -93,14 +112,37 @@ fun SongSelectionAddDialog(selection: SongSelectionUiState, actions: SongSelecti
     )
 }
 
+/** The dialog that asks before removing the picked songs from their list; place it as [SongSelectionAddDialog] */
+@Composable
+fun SongSelectionRemoveDialog(title: String, selection: SongSelectionUiState, actions: SongSelectionActions, onDismiss: () -> Unit) {
+    // the songs can be unpicked while it's open, if another device removes them
+    LaunchedEffect(selection.canRemove) {
+        if (!selection.canRemove) onDismiss()
+    }
+    if (!selection.canRemove) return
+
+    val count = selection.selectedEntryIds.size
+    ConfirmDeleteDialog(
+        title = title,
+        text = pluralStringResource(R.plurals.song_selection_remove_confirm_message, count, count),
+        onConfirm = {
+            onDismiss()
+            actions.onRemove()
+        },
+        onDismiss = onDismiss,
+    )
+}
+
 /** Preview of [SongSelectionTopBar] with three songs picked */
 @Composable @Preview
 private fun SongSelectionTopBarPreview() {
     AppTheme {
         SongSelectionTopBar(
-            selection = SongSelectionUiState(selectedEntryIds = setOf(1, 2, 3)),
+            selection = SongSelectionUiState(selectedEntryIds = setOf(1, 2, 3), canAddToFavorites = true, canRemove = true),
             actions = SongSelectionActions(),
             onAddToPlaylistClick = {},
+            onRemoveClick = {},
+            removeLabel = stringResource(R.string.playlist_song_remove),
         )
     }
 }

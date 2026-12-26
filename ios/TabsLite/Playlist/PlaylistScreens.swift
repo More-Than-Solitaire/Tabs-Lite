@@ -10,6 +10,7 @@ struct PlaylistScreen: View {
     @State private var confirmingDelete = false
     @State private var showingShare = false
     @State private var addingToPlaylist = false
+    @State private var confirmingRemove = false
     /// What the title and description fields show: the playlist's, until the user edits them. The state starts
     /// empty and the playlist arrives a moment later, so the fields follow it until edited, and only edited
     /// fields are saved.
@@ -112,7 +113,16 @@ struct PlaylistScreen: View {
                 ToolbarItemGroup(placement: .bottomBar) {
                     Button(L.s("song_selection_action_clear")) { viewModel.clearSongSelection() }
                     Spacer()
-                    Button(L.s("title_add_to_playlist_dialog")) { addingToPlaylist = true }
+                    SongSelectionButtons(
+                        selection: state.selection,
+                        removeLabel: L.s("playlist_song_remove"),
+                        onAddToFavorites: {
+                            viewModel.addSelectedSongsToFavorites()
+                            editMode = .inactive
+                        },
+                        onAddToPlaylist: { addingToPlaylist = true },
+                        onRemove: { confirmingRemove = true }
+                    )
                 }
             }
         }
@@ -157,6 +167,14 @@ struct PlaylistScreen: View {
             Button(L.s("generic_action_close")) { viewModel.dismissShareError() }
         } message: { (error: MessageKey) in
             Text(L.s(error.rawValue))
+        }
+        .confirmationDialog(L.s("playlist_entry_remove_confirm_title"), isPresented: $confirmingRemove, titleVisibility: .visible) {
+            Button(L.s("generic_action_delete"), role: .destructive) {
+                viewModel.removeSelectedSongs()
+                editMode = .inactive
+            }
+        } message: {
+            Text(L.plural("song_selection_remove_confirm_message", state.selection.selectedEntryIds.count))
         }
         .sheet(isPresented: $addingToPlaylist) {
             AddToPlaylistSheet(

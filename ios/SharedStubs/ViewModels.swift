@@ -34,6 +34,9 @@ public protocol HomeViewModeling: AnyObject, Observable {
     func chooseSelectionTargetPlaylist(playlist: Playlist)
     func createSelectionTargetPlaylist(title: String, description: String)
     func addSelectedSongsToPlaylist()
+    func addSelectedSongsToFavorites()
+    /// Remove the picked songs from the list they're in; ask first
+    func removeSelectedSongs()
     /// Write the backup to a file the user picked
     func exportPlaylists(destinationFile: URL)
     func importPlaylists(sourceFile: URL)
@@ -195,6 +198,9 @@ public protocol PlaylistViewModeling: AnyObject, Observable {
     func chooseSelectionTargetPlaylist(playlist: Playlist)
     func createSelectionTargetPlaylist(title: String, description: String)
     func addSelectedSongsToPlaylist()
+    func addSelectedSongsToFavorites()
+    /// Remove the picked songs from the list they're in; ask first
+    func removeSelectedSongs()
     func onUserMessageShown()
     /// Make a new invite link to the playlist (Pro); each call makes another
     func invite(onInvited: @escaping (_ link: String) -> Void)

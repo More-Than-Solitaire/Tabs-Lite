@@ -3437,6 +3437,18 @@
         }
       }
     },
+    "favorites_remove_confirm_title": {
+      "comment": "Title of the dialog that asks whether to remove the songs the user picked from Favorites",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from favorites?"
+          }
+        }
+      }
+    },
     "feedback_action_cancel": {
       "comment": "Button that closes the feedback form without sending",
       "extractionState": "manual",
@@ -6759,6 +6771,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "No songs found. Add it as a new song."
+          }
+        }
+      }
+    },
+    "message_songs_added_to_favorites": {
+      "comment": "Short confirmation shown after the songs the user picked from a list were added to Favorites",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added to favorites"
           }
         }
       }

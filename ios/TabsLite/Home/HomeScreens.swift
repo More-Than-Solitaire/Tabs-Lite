@@ -5,14 +5,15 @@ import UniformTypeIdentifiers
 /// Which home song list a `SongListScreen` shows
 enum HomeList { case favorites, popular }
 
-/// Favorites or Popular (two of the Android home screen's pages). Edit mode picks songs to add to a playlist,
-/// as a long press does on Android.
+/// Favorites or Popular (two of the Android home screen's pages). Edit mode picks songs to add to a playlist or
+/// Favorites, or remove from Favorites, as a long press does on Android.
 struct SongListScreen: View {
     let list: HomeList
     let viewModel: any HomeViewModeling
     @Environment(Router.self) private var router
     @State private var editMode: EditMode = .inactive
     @State private var addingToPlaylist = false
+    @State private var confirmingRemove = false
     @State private var importingTab = false
 
     private var state: HomeUiState { viewModel.state }
@@ -75,7 +76,16 @@ struct SongListScreen: View {
                     Spacer()
                     Text(L.s("ios_songs_selected", selectedHere.count)).font(.footnote)
                     Spacer()
-                    Button(L.s("title_add_to_playlist_dialog")) { addingToPlaylist = true }
+                    SongSelectionButtons(
+                        selection: state.selection,
+                        removeLabel: L.s("action_remove_from_favorites"),
+                        onAddToFavorites: {
+                            viewModel.addSelectedSongsToFavorites()
+                            editMode = .inactive
+                        },
+                        onAddToPlaylist: { addingToPlaylist = true },
+                        onRemove: { confirmingRemove = true }
+                    )
                 }
             }
         }
@@ -91,6 +101,14 @@ struct SongListScreen: View {
         .onAppear {
             // a selection made elsewhere (the other page, left without ending its edit mode) isn't this page's
             if !editMode.isEditing && state.selection.isSelecting { viewModel.clearSongSelection() }
+        }
+        .confirmationDialog(L.s("favorites_remove_confirm_title"), isPresented: $confirmingRemove, titleVisibility: .visible) {
+            Button(L.s("generic_action_delete"), role: .destructive) {
+                viewModel.removeSelectedSongs()
+                editMode = .inactive
+            }
+        } message: {
+            Text(L.plural("song_selection_remove_confirm_message", selectedHere.count))
         }
         .sheet(isPresented: $addingToPlaylist, onDismiss: {
             // a song picked from its menu, whose sheet was closed without adding it

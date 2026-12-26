@@ -85,7 +85,7 @@ data class PlaylistUiState(
     val removingMembers: Set<String> = emptySet(),
     /** Asking before removing someone, or null */
     val confirmingRemoval: RemovePersonUiState? = null,
-    /** The songs picked to add to another playlist */
+    /** The songs picked from the playlist */
     val selection: SongSelectionUiState = SongSelectionUiState(),
     /** The tabs moderators answered about that the user hasn't seen the answer to, which the list marks */
     val newResponseTabIds: Set<String> = emptySet(),
@@ -143,7 +143,7 @@ class PlaylistViewModel(
     /** The sharing work in progress and its results */
     private val shareProgress = MutableStateFlow(ShareProgress())
 
-    /** The songs picked to add to another playlist, which can't be this one */
+    /** The songs picked from the playlist, which can be added to any other one */
     private val selection = SongSelection(playlists, viewModelScope, excludedPlaylistId = playlistId)
         .also { it.unpickRemovedFrom(playlists.observePlaylistTabs(playlistId)) }
 
@@ -181,7 +181,14 @@ class PlaylistViewModel(
     }
 
     /** What the playlist screen shows */
-    val state: StateFlow<PlaylistUiState> = combine(playlistState, selection.state, userMessage, account.currentUser, reviews.unreadTabIds) { playlist, selection, message, user, newResponses ->
+    val state: StateFlow<PlaylistUiState> = combine(
+        playlistState,
+        combine(selection.state, playlists.observeFavoriteTabIds(), ::Pair),
+        userMessage,
+        account.currentUser,
+        reviews.unreadTabIds,
+    ) { playlist, (picked, favoriteTabIds), message, user, newResponses ->
+        val selection = picked.withOptions(playlist.songs, removable = playlist.songs, favoriteTabIds)
         playlist.copy(newResponseTabIds = newResponses, selection = selection, userMessage = message, accountEmail = user?.email)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(isLoading = true, accountsAvailable = account.accountsAvailable, proAvailable = account.proAvailable))
 
@@ -390,6 +397,12 @@ class PlaylistViewModel(
         val target = selection.targetIn(state.selection) ?: return
         selection.addTo(target, state.songs) { userMessage.value = it }
     }
+
+    /** Adds the picked songs that aren't in Favorites yet to it */
+    fun addSelectedSongsToFavorites() = selection.addToFavorites(state.value.songs) { userMessage.value = it }
+
+    /** Removes the picked songs from this playlist */
+    fun removeSelectedSongs() = selection.removeFrom(state.value.songs)
 
     /** Called once the screen has shown the user message, so it isn't shown again */
     fun onUserMessageShown() {
