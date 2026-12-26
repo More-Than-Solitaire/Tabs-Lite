@@ -142,15 +142,18 @@ export function PlaylistsPage() {
 
 function PlaylistRow({ playlist, phone }: { playlist: Playlist; phone: boolean }) {
   const count = playlist.entries.length;
-  const size = <span class="song-meta">{count === 1 ? '1 tab' : `${count} tabs`}</span>;
+  const size = count === 1 ? '1 song' : `${count} songs`;
   return (
     <li>
       <a href={playlistUrl(playlist.id)}>
         <span class="song-name">{playlist.title || 'Untitled playlist'}</span>
-        {playlist.description && <span class="song-artist">{playlist.description}</span>}
-        {phone && size}
+        {phone ? (
+          <span class="song-meta">{[size, playlist.description].filter(Boolean).join(' · ')}</span>
+        ) : (
+          playlist.description && <span class="song-artist">{playlist.description}</span>
+        )}
       </a>
-      {!phone && size}
+      {!phone && <span class="song-meta">{size}</span>}
       <ShareButton playlistId={playlist.id} title={playlist.title} compact={phone ? 'icon' : true} />
     </li>
   );

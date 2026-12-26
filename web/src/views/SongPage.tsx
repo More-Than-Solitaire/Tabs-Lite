@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { reportError } from '../sentry';
 import { artistUrl, fetchSong, fetchSongVersions, type Song } from '../data/songs';
 import type { Tab } from '../data/tabs';
-import { ratingSummary } from '../model/rating';
+import { shortRating } from '../model/rating';
 import { selectedType, typeCounts, versionsOfType } from '../model/versions';
 import { navigate, useEntryState } from '../router';
 import { LoadProblem } from './components/LoadProblem';
 import { NotFound } from './components/NotFound';
 import { SongPagePlaceholder } from './components/Placeholders';
+import { useCenteredInRow } from './components/useCenteredInRow';
 import { useTitle } from './components/useTitle';
 import { createTabUrl, tabUrl } from './routes';
 import { capitalize, versionDetails } from './text';
@@ -47,14 +48,7 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
 
   // a type picked from a link may be on a pill that's scrolled out of view
   const selectedPill = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const pill = selectedPill.current;
-    const row = pill?.parentElement;
-    // not scrollIntoView, which would also scroll the page, back up from where the user left it
-    if (!pill || !row) return;
-    const left = pill.offsetLeft - row.offsetLeft;
-    if (left < row.scrollLeft || left + pill.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = left;
-  }, [state.kind, type]);
+  useCenteredInRow(selectedPill, [state.kind, type]);
 
   switch (state.kind) {
     case 'loading':
@@ -115,11 +109,15 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
           {versions.map((tab) => (
             <li key={tab.id}>
               <a href={tabUrl(tab.id)}>
-                {tab.part ? `${capitalize(tab.part)} · ` : ''}Version {tab.version || 1}
+                <span class="version-text">
+                  <span class="version-title">
+                    Version {tab.version || 1}
+                    {tab.part && ` · ${capitalize(tab.part)}`}
+                  </span>
+                  <small>{versionDetails(tab)}</small>
+                </span>
+                <span class="version-rating">{shortRating(tab.rating, tab.votes)}</span>
               </a>
-              <span class="song-meta">
-                {[versionDetails(tab), ratingSummary(tab.rating, tab.votes)].filter(Boolean).join(' · ')}
-              </span>
             </li>
           ))}
         </ul>

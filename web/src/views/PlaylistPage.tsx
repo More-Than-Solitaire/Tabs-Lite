@@ -170,8 +170,23 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
       {error && <p class="status error">Couldn't load some tab details. Check your connection.</p>}
       {rows.length === 0 && (
         <p class="status">
-          {isFavorites ? `No favorites yet. Tap ${phone ? 'the heart' : '☆'} on a tab to add it here.` : 'This playlist is empty. Add tabs from the tab page.'}
+          {isFavorites ? `No favorites yet. Tap ${phone ? 'the heart' : '☆'} on a tab to add it here.` : 'This playlist is empty. To add a song, open its tab and add it to the playlist there.'}
         </p>
+      )}
+      {/* only Pro accounts have search, on their home page */}
+      {rows.length === 0 && !isFavorites && (isPlus || library.favorites.entries.length > 0) && (
+        <div class="actions">
+          {isPlus && (
+            <a class="button primary" href="/">
+              Search for a song
+            </a>
+          )}
+          {library.favorites.entries.length > 0 && (
+            <a class="button" href="/favorites">
+              Your favorites
+            </a>
+          )}
+        </div>
       )}
 
       {filterable && <ListFilter label={isFavorites ? 'Find in favorites' : 'Find in this playlist'} value={filter} onChange={setFilter} />}

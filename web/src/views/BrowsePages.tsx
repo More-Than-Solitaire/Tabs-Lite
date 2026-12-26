@@ -1,4 +1,4 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { useEntryState } from '../router';
 import { reportError } from '../sentry';
 import { artistsByLetterPager, fetchPopularArtists, popularSongsPager, songsByLetterPager, type ArtistItem } from '../data/browse';
@@ -7,6 +7,7 @@ import { SongList } from './components/SongList';
 import { LoadProblem } from './components/LoadProblem';
 import { PagedList, usePager } from './components/PagedList';
 import { Loading, SongListPlaceholder } from './components/Placeholders';
+import { useCenteredInRow } from './components/useCenteredInRow';
 import { useTitle } from './components/useTitle';
 
 /** `/songs` (most voted first) and `/songs?letter=A`. Keyed on the letter, so another letter starts a new list. */
@@ -75,14 +76,17 @@ function ArtistList({ artists }: { artists: (ArtistItem | ArtistSummary)[] }) {
   );
 }
 
+/** Links to the popular ones and to each letter's, which on phones are one row that scrolls. */
 function LetterBar({ base, current }: { base: string; current?: string }) {
+  const currentLink = useRef<HTMLAnchorElement>(null);
+  useCenteredInRow(currentLink, [current]);
   return (
     <nav class="letter-bar" aria-label="Browse by letter">
       <a href={base} aria-current={!current ? 'page' : undefined}>
         Popular
       </a>
       {LETTERS.map((l) => (
-        <a key={l} href={`${base}?letter=${encodeURIComponent(l)}`} aria-current={current === l ? 'page' : undefined}>
+        <a key={l} ref={current === l ? currentLink : undefined} href={`${base}?letter=${encodeURIComponent(l)}`} aria-current={current === l ? 'page' : undefined}>
           {l}
         </a>
       ))}

@@ -295,6 +295,8 @@ button[aria-pressed='true'] {
 /* For screen readers only */
 .visually-hidden {
   position: absolute;
+  /* a paragraph's own margin could make the page scroll */
+  margin: -1px;
   width: 1px;
   height: 1px;
   overflow: hidden;
@@ -1045,6 +1047,16 @@ button[aria-pressed='true'] {
   align-items: baseline;
   text-decoration: none;
   flex: 1;
+}
+
+.version-list a {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  color: var(--fg);
+  text-decoration: none;
 }
 
 .song-name {
@@ -4650,6 +4662,62 @@ fieldset.card legend {
   }
 }
 
+@media (min-width: 600px) and (max-height: 499.98px) and (pointer: coarse) {
+  /* The meter beside the controls, so starting to listen and reading it fit the screen together */
+  .tuner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    /* the last one takes what the meter needs, so the controls stay together */
+    grid-template-rows: auto auto auto auto 1fr;
+    column-gap: 1.5rem;
+    max-width: 52rem;
+  }
+
+  .tuner > :is(h1, .tuner-settings) {
+    grid-column: 1 / -1;
+  }
+
+  .tuner > * {
+    grid-column: 2;
+  }
+
+  .tuner > .tuner-display {
+    grid-area: 2 / 1 / span 4 / auto;
+    gap: 0.5rem;
+    margin: 0 0 0.75rem;
+  }
+
+  .tuner .tuner-controls {
+    margin-bottom: 0.75rem;
+  }
+
+  .tuner .note-bubble {
+    width: 7rem;
+    height: 7rem;
+  }
+
+  .tuner .pitch-trail {
+    height: 3rem;
+  }
+}
+
+/* Short phones, or ones whose browser takes much of the screen: listening starts without scrolling */
+@media (max-width: 599.98px) and (max-height: 699.98px) {
+  .tuner-display {
+    gap: 0.5rem;
+    margin: 0.75rem 0;
+  }
+
+  .note-bubble {
+    width: 7rem;
+    height: 7rem;
+  }
+
+  .pitch-trail {
+    height: 2.5rem;
+  }
+}
+
 @keyframes sheet-in {
   from {
     transform: translateX(100%);
@@ -4760,13 +4828,63 @@ fieldset.card legend {
   /* the title in line with Back */
   main .create-title h1 {
     margin-top: 0;
+    font-size: 1.25rem;
+  }
+
+  .create-header {
+    gap: 0.5rem;
+  }
+
+  /* at least as tall as the screen, so the editor's bar is at the bottom of it from the start */
+  .create-tab {
+    display: flex;
+    flex-direction: column;
+    /* less the padding above it */
+    min-height: calc(100dvh - 0.25rem - var(--safe-top) - var(--safe-bottom));
+  }
+
+  /* margins don't collapse in a flex column, and what's under a notice has one */
+  .create-tab > .notice {
+    margin-bottom: 0;
+  }
+
+  main:has(> .create-tab) {
+    padding-bottom: 0;
+  }
+
+  .create-editor,
+  .document-editor {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .doc-sections {
+    flex: 1;
+  }
+
+  .create-editor .editor-footer {
+    margin-top: auto;
   }
 
   .create-header-actions {
     margin-top: 0;
   }
 
-  /* one row that scrolls, to the edges of the screen, which leaves more room to write */
+  /* one row that scrolls, to the edges of the screen, which leaves more room for the list */
+  .letter-bar {
+    flex-wrap: nowrap;
+    margin-inline: -1rem;
+    padding: 0 1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .letter-bar a {
+    flex: none;
+  }
+
+  /* and here, which leaves more room to write */
   .detail-chips {
     flex-wrap: nowrap;
     margin-inline: -1rem;
@@ -4890,9 +5008,18 @@ fieldset.card legend {
     flex-basis: 100%;
   }
 
-  .entry-list .song-artist + .song-meta::before,
-  .playlists .song-artist + .song-meta::before {
+  .entry-list .song-artist + .song-meta::before {
     content: '· ';
+  }
+
+  /* how many songs, then the description, which can be long */
+  .playlists .song-meta {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
   }
 
   .entry-list li > a,
@@ -4999,7 +5126,7 @@ fieldset.card legend {
     border-radius: 0;
   }
 
-  .modal button:not(.action-row, .version-option, .icon-button, .primary, .danger, .chord-strip-item, .link-button, .simplify-stop, [aria-pressed='true']),
+  .modal button:not(.action-row, .version-option, .icon-button, .primary, .danger, .chord-strip-item, .link-button, .simplify-stop, .add-song, .star, .picker-results button, [aria-pressed='true']),
   .modal select {
     background-color: var(--bg);
   }
@@ -5385,6 +5512,20 @@ fieldset.card legend {
 
   .play-button {
     width: 3.25rem;
+  }
+
+  /* six strings in a row */
+  .string-chips {
+    gap: 0.25rem;
+  }
+
+  .string-chip {
+    min-width: 44px;
+    padding-inline: 0.25rem;
+  }
+
+  main .create-title h1 {
+    font-size: 1.1rem;
   }
 }
 
