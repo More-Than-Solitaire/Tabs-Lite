@@ -14,6 +14,23 @@ function audioContext(): AudioContext {
   return context;
 }
 
+/** Listeners using the microphone, or about to */
+const capturing = new Set<object>();
+
+/**
+ * Tells iOS what the audio is for: by default the ring/silent switch mutes Web Audio, and a session
+ * only for playback can't use the microphone. Other browsers don't have this.
+ */
+function updateAudioSession() {
+  const session = (navigator as { audioSession?: { type: string } }).audioSession;
+  if (session) session.type = capturing.size > 0 ? 'play-and-record' : 'playback';
+}
+
+/** Starts the audio if it isn't running: new, or "interrupted" on iOS by a call or another app. */
+async function resume(ctx: AudioContext) {
+  if (ctx.state !== 'running') await ctx.resume();
+}
+
 export interface Listener {
   stop(): void;
 }
@@ -23,15 +40,24 @@ export interface Listener {
  * Asks for microphone permission the first time.
  */
 export async function listen(windowSize: number, onFrame: (result: PitchResult | null, timeMs: number) => void): Promise<Listener> {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    // processing meant for voice calls distorts pitch, so turn it off where the browser allows
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-  });
-  const release = () => stream.getTracks().forEach((t) => t.stop());
-  const ctx = audioContext();
+  const capture = {};
+  capturing.add(capture);
+  updateAudioSession(); // first, or iOS has the microphone opened by a session that can't record
+  let stream: MediaStream | undefined;
+  const release = () => {
+    stream?.getTracks().forEach((t) => t.stop());
+    capturing.delete(capture);
+    updateAudioSession();
+  };
+  let ctx: AudioContext;
   let source: MediaStreamAudioSourceNode;
   try {
-    if (ctx.state === 'suspended') await ctx.resume();
+    stream = await navigator.mediaDevices.getUserMedia({
+      // processing meant for voice calls distorts pitch, so turn it off where the browser allows
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    });
+    ctx = audioContext();
+    await resume(ctx);
     source = ctx.createMediaStreamSource(stream);
   } catch (e) {
     // the caller has nothing to stop, so the microphone would stay on
@@ -72,8 +98,10 @@ let playing: AudioBufferSourceNode | null = null;
  */
 export function playTone(hz: number): void {
   stopTone();
+  updateAudioSession();
   const ctx = audioContext();
-  void ctx.resume();
+  // refused during a call, for one, which leaves the tone silent as the phone wants it
+  resume(ctx).catch(() => {});
   const rate = ctx.sampleRate;
   const count = Math.floor((rate * TONE_DURATION_MS) / 1000);
   const buffer = ctx.createBuffer(1, count, rate);

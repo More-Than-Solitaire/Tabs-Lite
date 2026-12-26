@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc",
     "test": "vitest run",
-    "viewports": "node scripts/viewports.mjs"
+    "viewports": "node scripts/viewports.mjs",
+    "launch-images": "node scripts/launch-images.mjs"
   },
   "dependencies": {
     "@sentry/browser": "^11.23.0",

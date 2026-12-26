@@ -11,6 +11,7 @@ import { useLibrary } from '../store/library';
 import { FeatureList } from './components/FeatureList';
 import { LoadProblem } from './components/LoadProblem';
 import { HomePlaceholder, Loading, SongResultsPlaceholder, TextPlaceholder } from './components/Placeholders';
+import { OpenLink } from './components/OpenLink';
 import { SearchBox } from './components/SearchBox';
 import { usePhone } from './components/usePhone';
 import type { SearchSong } from '../model/songSearch';
@@ -82,6 +83,7 @@ function AppPromoHome() {
         </div>
       </section>
 
+      <OpenLink />
       <FeatureList />
 
       <p class="home-contribute">
@@ -151,6 +153,7 @@ function DiscoveryHome() {
           </a>
         ))}
       </nav>
+      <OpenLink />
 
       {hasLibrary && <YourLibrary />}
       <PopularSongs />

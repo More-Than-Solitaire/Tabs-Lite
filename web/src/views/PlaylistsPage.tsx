@@ -6,6 +6,7 @@ import { navigate } from '../router';
 import { getLibrary, updateLibrary, useLibrary } from '../store/library';
 import { exportLibrary } from './components/exportLibrary';
 import { LibraryBanner, useLocalOnlyGuard } from './components/LocalOnly';
+import { OpenLink } from './components/OpenLink';
 import { PlaylistDialog } from './components/PlaylistDialog';
 import { usePhone } from './components/usePhone';
 import { useTitle } from './components/useTitle';
@@ -41,7 +42,7 @@ export function PlaylistsPage() {
       <button type="button" onClick={() => localOnly.guard(() => fileInput.current?.click())}>
         Import
       </button>
-      <button type="button" onClick={() => exportLibrary()}>
+      <button type="button" onClick={() => void exportLibrary()}>
         Export
       </button>
       <input
@@ -84,6 +85,7 @@ export function PlaylistsPage() {
           </ActionRow>
         </div>
       )}
+      <OpenLink />
 
       <ul class="song-list playlists">
         {[...library.playlists]
