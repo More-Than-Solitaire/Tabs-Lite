@@ -68,4 +68,21 @@ class ProStatusListenTest {
         assertEquals(listens, accountServer.entitlementListens)
         assertTrue(newAccountScreen().state.shown().isPlus)
     }
+
+    @Test
+    fun proGrantedWhileTheAppIsOpenShowsOnTheScreensAlreadyOpen() = app.scenario {
+        accountServer.signInAs("player")
+        val home = newHome()
+        val accountScreen = newAccountScreen()
+        assertFalse(home.state.shown().isPlus)
+        assertFalse(accountScreen.state.shown().isPlus)
+        val listens = accountServer.entitlementListens
+
+        accountServer.sponsorAccount("player", "a1", System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000)
+        settle()
+
+        assertTrue(home.state.shown().isPlus)
+        assertTrue(accountScreen.state.shown().isPlus)
+        assertEquals("the same listen brings it", listens, accountServer.entitlementListens)
+    }
 }

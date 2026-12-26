@@ -60,6 +60,10 @@ const listeners = new Set<(s: AccountState) => void>();
 let authPromise: Promise<Auth> | null = null;
 /** Whether the entitlement couldn't be loaded the last time, so it's tried again on `online` and focus */
 let entitlementFailed = false;
+/** The least time between checks for new Pro on returning to the page: each one is a billed read */
+const PRO_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+/** When the entitlement was last asked for, in epoch ms */
+let entitlementCheckedAt = 0;
 
 function setState(change: Partial<AccountState>) {
   state = { ...state, ...change };
@@ -119,7 +123,10 @@ export function initAccount() {
     else if (entitlementFailed) void refreshEntitlement();
   };
   window.addEventListener('online', retry);
-  window.addEventListener('focus', retry);
+  window.addEventListener('focus', () => {
+    retry();
+    checkForNewPro();
+  });
   let hint = false;
   try {
     hint = localStorage.getItem(SIGNED_IN_HINT_KEY) === '1';
@@ -128,6 +135,12 @@ export function initAccount() {
   }
   if (hint || isEmailSignInUrl(location.href)) void loadAuth().catch(() => setTimeout(restore, RESTORE_RETRY_MS));
   else setState({ ready: true, plusKnown: true });
+}
+
+/** Loads the entitlement again if the account had no Pro, so Pro granted or bought elsewhere shows without a reload. */
+function checkForNewPro() {
+  if (!state.user || !state.plusKnown || state.isPlus) return;
+  if (Date.now() - entitlementCheckedAt >= PRO_CHECK_INTERVAL_MS) void refreshEntitlement();
 }
 
 export function loadAuth(): Promise<Auth> {
@@ -171,6 +184,7 @@ async function onUser(user: User | null) {
 export async function refreshEntitlement(): Promise<void> {
   const uid = state.user?.uid;
   if (!uid) return;
+  entitlementCheckedAt = Date.now();
   try {
     const snapshot = await getDoc(doc(db, 'entitlements', uid));
     if (state.user?.uid !== uid) return;

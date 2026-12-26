@@ -90,6 +90,39 @@ it('turns Pro off when it runs out while the page is open, unless it was renewed
   await vi.waitFor(() => expect(account.getAccount().isPlus).toBe(false));
 });
 
+it('shows new Pro on returning to the page, checking at most every 5 minutes and only without Pro', async () => {
+  const MINUTE = 60 * 1000;
+  const start = Date.now();
+  vi.useFakeTimers({ now: start, toFake: ['Date'] });
+  try {
+    getDoc.mockResolvedValue({ exists: () => false });
+    const account = await open('a');
+    expect(account.getAccount().isPlus).toBe(false);
+    await online(24 * HOUR);
+    const reads = getDoc.mock.calls.length;
+
+    vi.setSystemTime(start + 4 * MINUTE);
+    page.dispatchEvent(new Event('focus'));
+    expect(getDoc.mock.calls.length).toBe(reads);
+
+    vi.setSystemTime(start + 6 * MINUTE);
+    page.dispatchEvent(new Event('focus'));
+    page.dispatchEvent(new Event('focus'));
+    await vi.waitFor(() => expect(account.getAccount().isPlus).toBe(true));
+    expect(getDoc.mock.calls.length).toBe(reads + 1);
+
+    vi.setSystemTime(start + 60 * MINUTE);
+    page.dispatchEvent(new Event('focus'));
+    expect(getDoc.mock.calls.length).toBe(reads + 1);
+
+    auth.onUser(null);
+    page.dispatchEvent(new Event('focus'));
+    expect(getDoc.mock.calls.length).toBe(reads + 1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('keeps a subscription on for 10 minutes past its end, while its renewal arrives', async () => {
   const MINUTE = 60 * 1000;
   const stripe = { stripe: { active: true } };
