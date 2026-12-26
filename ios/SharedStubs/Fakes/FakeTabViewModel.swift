@@ -358,7 +358,7 @@ public final class FakeTabViewModel: TabViewModeling {
             transpose = before.transpose
             refreshContent()
         // nothing on this screen posts it
-        case .undoDelete: break
+        case .undoDelete, .turnOffVolumeKeys: break
         }
     }
 

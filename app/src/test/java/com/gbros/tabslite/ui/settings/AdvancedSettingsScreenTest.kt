@@ -30,6 +30,7 @@ class AdvancedSettingsScreenTest {
                     onAutoscrollModeChange = {},
                     onAutoscrollButtonOpacityChange = {},
                     onAutoscrollHideSystemBarsChange = {},
+                    onVolumeKeysSetSpeedChange = {},
                     onPageTurnerModeChange = {},
                     onNavigateToAccount = {},
                     onNavigateToSignIn = {},
