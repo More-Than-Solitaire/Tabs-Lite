@@ -7,7 +7,7 @@ import { TextPlaceholder } from './Placeholders';
 /** Songs linking to their version lists. */
 export function SongList({ songs }: { songs: Song[] }) {
   return (
-    <ul class="song-list">
+    <ul class="song-list browse-songs">
       {songs.map((song) => (
         <li key={song.id}>
           <a href={songUrl(song.id)}>

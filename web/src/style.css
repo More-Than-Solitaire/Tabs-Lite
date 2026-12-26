@@ -2098,6 +2098,7 @@ select {
   .settings fieldset > * {
     margin: 0;
     padding: 0.5rem 1rem;
+    border-radius: 0;
     background: var(--surface);
   }
 
@@ -2143,9 +2144,14 @@ select {
   }
 
   .settings fieldset > button {
-    border: none;
+    border-width: 1px 0 0;
     color: var(--primary);
     text-align: left;
+  }
+
+  .settings fieldset > a {
+    color: var(--primary);
+    text-decoration: none;
   }
 }
 
@@ -4752,7 +4758,8 @@ fieldset.card legend {
     background: var(--surface);
   }
 
-  .phone-nav a {
+  /* only its own links: the sheet the avatar opens is in here too */
+  .phone-nav > a {
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -4765,7 +4772,7 @@ fieldset.card legend {
     text-decoration: none;
   }
 
-  .phone-nav a[aria-current='page'] {
+  .phone-nav > a[aria-current='page'] {
     color: var(--fg);
     font-weight: 600;
   }
@@ -4775,7 +4782,7 @@ fieldset.card legend {
     border-radius: 1rem;
   }
 
-  .phone-nav a[aria-current='page'] .nav-pill {
+  .phone-nav > a[aria-current='page'] .nav-pill {
     background: var(--secondary-container);
     color: var(--on-secondary-container);
   }
@@ -4893,8 +4900,9 @@ fieldset.card legend {
     scrollbar-width: none;
   }
 
-  /* the fret pad needs the room; Done brings it back */
-  .editor-footer:has(.fret-pad) .review-button {
+  /* the fret pad and the on-screen keyboard need the room; closing them brings it back */
+  .editor-footer:has(.fret-pad) .review-button,
+  .editor-footer[data-keyboard] .review-button {
     display: none;
   }
 
@@ -5003,9 +5011,15 @@ fieldset.card legend {
     color: var(--fg);
   }
 
+  .browse-songs .song-name,
   .entry-list .song-name,
   .playlists .song-name {
     flex-basis: 100%;
+  }
+
+  .browse-songs li {
+    align-items: center;
+    row-gap: 0;
   }
 
   .entry-list .song-artist + .song-meta::before {

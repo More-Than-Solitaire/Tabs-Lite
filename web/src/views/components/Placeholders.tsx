@@ -47,7 +47,7 @@ const range = (count: number): number[] => Array.from({ length: count }, (_, i) 
 /** Stands for a `SongList` or, without `artists`, a list of names. */
 export function SongListPlaceholder({ rows = 20, artists = true }: { rows?: number; artists?: boolean }) {
   return (
-    <ul class="song-list" aria-hidden="true">
+    <ul class={artists ? 'song-list browse-songs' : 'song-list'} aria-hidden="true">
       {range(rows).map((i) => (
         <li key={i}>
           <span class="song-name">
