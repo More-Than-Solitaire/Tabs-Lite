@@ -10,7 +10,7 @@ import {
   usePlaylistShare,
 } from '../../account/sharing';
 import { shareLink } from '../../model/sharedPlaylist';
-import { navigate } from '../../router';
+import { offerPro } from './getPro';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { CopyableLink, InviteLink, MembersIcon, peopleCount, PeopleWithAccess } from './Sharing';
@@ -57,7 +57,7 @@ export function ShareButton({
     setError(null);
     // a press while the account loads waits for it, rather than offering Pro to someone who has it
     const { user, isPlus } = await whenPlusKnown();
-    if (!user || !isPlus) return navigate('/account');
+    if (!user || !isPlus) return offerPro('Sharing playlists needs Tabs Lite Pro.');
     setOpen(true);
   };
 

@@ -20,7 +20,7 @@ import { formatTvCode } from '../model/tvCode';
 import { navigate } from '../router';
 import { isIosApp } from '../store/install';
 import { Modal } from './components/Modal';
-import { ManageWebSubscription, PlusPurchase } from './components/PlusPurchase';
+import { ManageWebSubscription, PlusPurchase, PRO_PRICE } from './components/PlusPurchase';
 import { NewResponsesLink } from './components/ReviewResponses';
 import { SponsorPro } from './components/SponsorPro';
 import { TermsNotice } from './components/TermsNotice';
@@ -52,21 +52,19 @@ export function AccountPage() {
   return <section>{account.user ? <SignedIn account={account} /> : <SignedOut />}</section>;
 }
 
+/** What Pro adds, to go in a card about it */
 function PlusBenefits() {
   return (
-    <div class="card">
-      <h2>Tabs Lite Pro</h2>
-      <ul class="benefits">
-        {/* elsewhere, search is in the app */}
-        {isIos() && <li>Search over a million tabs, and browse songs and artists</li>}
-        <li>Sync favorites and playlists</li>
-        <li>Share playlists and private tabs</li>
-        <li>Bluetooth page turner and foot pedal support</li>
-        <li>More instruments and alternate tunings</li>
-        <li>Custom tab simplification</li>
-        <li>Priority support</li>
-      </ul>
-    </div>
+    <ul class="benefits">
+      {/* elsewhere, search is in the app */}
+      {isIos() && <li>Search over a million tabs, and browse songs and artists</li>}
+      <li>Sync favorites and playlists</li>
+      <li>Share playlists and private tabs</li>
+      <li>Bluetooth page turner and foot pedal support</li>
+      <li>More instruments and alternate tunings</li>
+      <li>Custom tab simplification</li>
+      <li>Priority support</li>
+    </ul>
   );
 }
 
@@ -130,28 +128,31 @@ function SignedOut() {
         >
           Sign in with Google
         </button>
-        {sentTo ? (
-          <p class="status">We sent a sign-in link to {sentTo}. Open it in this browser to finish signing in.</p>
-        ) : (
-          <form
-            class="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              run(async () => {
-                if (inIosApp) return startAppSignIn(email.trim());
-                await sendEmailLink(email);
-                setSentTo(email.trim());
-              });
-            }}
-          >
-            <label>
-              Email
-              <input type="email" required value={email} autoComplete="email" onInput={(e) => setEmail(e.currentTarget.value)} />
-            </label>
-            <button type="submit" disabled={busy}>
-              Email me a sign-in link
-            </button>
-          </form>
+        {/* it stays after sending, as in the app, to send another link or correct the address */}
+        <form
+          class="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(async () => {
+              setSentTo(null);
+              if (inIosApp) return startAppSignIn(email.trim());
+              await sendEmailLink(email);
+              setSentTo(email.trim());
+            });
+          }}
+        >
+          <label>
+            Email
+            <input type="email" required value={email} autoComplete="email" onInput={(e) => setEmail(e.currentTarget.value)} />
+          </label>
+          <button type="submit" disabled={busy}>
+            Email me a sign-in link
+          </button>
+        </form>
+        {sentTo && (
+          <p class="status" role="status">
+            We sent a sign-in link to {sentTo}. Open it in this browser to finish signing in.
+          </p>
         )}
         {inIosApp && (
           <button type="button" class="link-button" disabled={busy} onClick={() => run(() => startAppSignIn(null))}>
@@ -160,7 +161,12 @@ function SignedOut() {
         )}
         <TermsNotice doing="signing in" />
       </div>}
-      <PlusBenefits />
+      <div class="card">
+        <h2>Tabs Lite Pro</h2>
+        <PlusBenefits />
+        {/* nobody needs to buy it while it's sponsored */}
+        {PRO_PRICE && !until && <p class="hint">{PRO_PRICE}. Sign in first to subscribe.</p>}
+      </div>
     </>
   );
 }
@@ -214,10 +220,10 @@ function SignedIn({ account }: { account: AccountState }) {
             <ManageWebSubscription account={account} />
           </div>
         )}
+        {account.plusKnown && !account.isPlus && <PlusBenefits />}
         {account.plusKnown && <PlusPurchase account={account} />}
       </div>
       <SponsorPro account={account} />
-      {account.plusKnown && !account.isPlus && <PlusBenefits />}
       {error && <p class="status error">{error}</p>}
       <div class="actions">
         <button type="button" onClick={() => signOut().catch((err) => setError(describeAuthError(err)))}>
