@@ -64,6 +64,9 @@ const LETTERS_TOP_EM = (LINE_HEIGHT_EM - 1.2) / 2;
 /** How far a chord has to be dragged before it moves rather than opening its menu, in pixels */
 const DRAG_SLOP_PX = 4;
 
+/** How long the screen has to stay still for the keyboard to have finished opening, in milliseconds */
+const KEYBOARD_SETTLED_MS = 200;
+
 /** Keys that only move the cursor */
 const CURSOR_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
@@ -159,10 +162,22 @@ export function DocumentEditor({
     if (hidden > 0) window.scrollBy({ top: hidden, behavior: 'instant' });
     else if (above < 0) window.scrollBy({ top: above, behavior: 'instant' });
   };
-  useKeyboardInset(footer, () => {
+  /** The height the keyboard left when the cursor was last kept in sight for it, and what does so again once the screen is still */
+  const keyboard = useRef<{ left: number; settling?: number }>({ left: 0 });
+  useKeyboardInset(root, () => {
     // before measuring: the stylesheet makes the bar shorter for it
     footer.current?.toggleAttribute('data-keyboard', isKeyboardOpen());
-    keepCursorInSight();
+    const left = window.visualViewport?.height ?? 0;
+    const { current } = keyboard;
+    if (left !== current.left) keepCursorInSight();
+    else if (!current.settling) return; // the user is scrolling, maybe away from the cursor
+    current.left = left;
+    // browsers scroll to the field themselves a moment after the keyboard opens, which can leave the line out of sight
+    window.clearTimeout(current.settling);
+    current.settling = window.setTimeout(() => {
+      current.settling = undefined;
+      keepCursorInSight();
+    }, KEYBOARD_SETTLED_MS);
   });
   useEffect(keepCursorInSight, [state.selection]);
 

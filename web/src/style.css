@@ -2779,6 +2779,8 @@ fieldset.card legend {
   flex-direction: column;
   gap: 0.25rem;
   min-height: 12rem;
+  /* so the last lines can be scrolled above the keyboard; under the bar instead, it would keep the bar from following the screen down */
+  padding-bottom: var(--keyboard-height, 0px);
 }
 
 /* A section of text: a textarea whose lines leave room above the letters for the chords drawn there */
@@ -2974,8 +2976,6 @@ fieldset.card legend {
   justify-content: space-between;
   gap: 0.5rem;
   margin-top: 0.75rem;
-  /* so the last lines can be scrolled above the keyboard */
-  margin-bottom: var(--keyboard-height, 0px);
   /* down to the edge of the screen, with its buttons above the home indicator */
   padding: 0.5rem 0 calc(0.5rem + max(0px, var(--safe-bottom) - var(--keyboard, 0px)));
   border-top: 1px solid var(--border);
