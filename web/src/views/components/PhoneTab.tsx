@@ -10,6 +10,7 @@ import { ActionRow } from './ActionRow';
 import { BackButton } from './BackButton';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
+import { Switch } from './Switch';
 import type { FadingBars } from './useFadingBars';
 
 /** What's written on a tab besides its music, as it's shown. `tuning` and `key` are blank when it doesn't say. */
@@ -382,7 +383,7 @@ export function PhoneTab({
           {chords && (
             <label class="setting-row">
               <span>Keep chord diagrams on screen</span>
-              <input type="checkbox" role="switch" checked={chords.pinned} onChange={(e) => chords.onPinnedChange(e.currentTarget.checked)} />
+              <Switch checked={chords.pinned} onChange={chords.onPinnedChange} />
             </label>
           )}
         </Modal>
@@ -446,7 +447,6 @@ function NoteRow({ note, close }: { note: TabNoteState; close: () => void }) {
       onClick={() => {
         close();
         note.setDraft(note.note ?? '');
-        window.scrollTo(0, 0); // where its editor is
       }}
     >
       {note.offer === 'edit' ? 'Edit your note' : 'Add a note'}

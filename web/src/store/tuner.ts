@@ -32,6 +32,28 @@ export function saveTunerSettings(settings: TunerSettings): void {
   }
 }
 
+/** Set once the tuner has listened here, until the microphone is refused */
+const MICROPHONE_KEY = 'tabslite:tunerMicrophone';
+
+/** Whether the tuner was allowed to use the microphone the last time it asked. */
+export function hasUsedMicrophone(): boolean {
+  try {
+    return localStorage.getItem(MICROPHONE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Remembers whether the tuner was allowed to use the microphone. */
+export function rememberMicrophone(allowed: boolean): void {
+  try {
+    if (allowed) localStorage.setItem(MICROPHONE_KEY, '1');
+    else localStorage.removeItem(MICROPHONE_KEY);
+  } catch {
+    // storage disabled: the tuner waits for its button each time
+  }
+}
+
 export function clampA4(hz: number): number {
   return Number.isFinite(hz) ? Math.min(MAX_A4_HZ, Math.max(MIN_A4_HZ, hz)) : DEFAULT_A4_HZ;
 }

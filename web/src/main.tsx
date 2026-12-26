@@ -42,6 +42,7 @@ import { TabPage } from './views/TabPage';
 import { TunerPage } from './views/TunerPage';
 import { ApproveCodePage } from './views/ApproveCodePage';
 import { AppBanner } from './views/components/AppBanner';
+import { ConfirmDialog } from './views/components/ConfirmDialog';
 import { InstallOffer } from './views/components/InstallOffer';
 import { ErrorBoundary } from './views/components/ErrorBoundary';
 import { OfflineBanner } from './views/components/OfflineBanner';
@@ -54,7 +55,7 @@ import { SignInLink } from './views/components/SignInLink';
 import { Snackbar } from './views/components/Snackbar';
 import { SponsorDialog } from './views/components/SponsorDialog';
 import { usePageChange } from './views/components/usePageChange';
-import { usePhone } from './views/components/usePhone';
+import { useAppLayout } from './views/components/usePhone';
 import { CastBar } from './views/components/Cast';
 import { startCast, subscribeCast } from './data/cast';
 import { PLAY_STORE_URL } from './views/links';
@@ -228,7 +229,7 @@ function hasOwnSearch(path: string): boolean {
   return path === '/' || /^\/search\/?$/.test(path);
 }
 
-/** The site's name and links across the top, on tablets and computers. */
+/** The site's name and links across the top, in tablets' and computers' browsers. */
 function Header({ path }: { path: string }) {
   const { isPlus, isAdmin } = useAccount();
   return (
@@ -258,7 +259,7 @@ function Header({ path }: { path: string }) {
   );
 }
 
-/** The site's other pages. The stylesheet hides it on phones, where Settings links to them. */
+/** The site's other pages. The stylesheet hides it on phones, where Settings links to them, as in the installed app on tablets. */
 function Footer() {
   const { isPlus } = useAccount();
   return (
@@ -311,25 +312,26 @@ function Root() {
   const url = useShownLocation();
   const main = useRef<HTMLElement>(null);
   const announcement = usePageChange(url.pathname, main);
-  const phone = usePhone();
+  const layout = useAppLayout();
   return (
     <>
       <AppBanner />
       <InstallOffer path={url.pathname} />
       <OfflineBanner />
-      {!phone && <Header path={url.pathname} />}
+      {!layout && <Header path={url.pathname} />}
       <CastBar />
-      {phone && <PhoneHeader key={url.pathname} path={url.pathname} layout={phone} />}
+      {layout && <PhoneHeader key={url.pathname} path={url.pathname} layout={layout} />}
       <main ref={main} tabIndex={-1}>
         <ErrorBoundary key={url.pathname}>
           <App url={url} />
         </ErrorBoundary>
       </main>
-      <Footer />
-      {phone && <PhoneNav path={url.pathname} layout={phone} />}
+      {layout !== 'tablet' && <Footer />}
+      {layout && <PhoneNav path={url.pathname} layout={layout} />}
       <Feedback />
       <Snackbar />
       <SponsorDialog />
+      <ConfirmDialog />
       <p class="visually-hidden" aria-live="polite">
         {announcement}
       </p>

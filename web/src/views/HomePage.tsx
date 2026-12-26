@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { fullTypeOf } from '../model/versions';
 import { isExpected } from '../model/errors';
 import { useEntryState } from '../router';
 import { reportError } from '../sentry';
@@ -10,14 +9,15 @@ import type { Playlist } from '../model/playlists';
 import { useLibrary } from '../store/library';
 import { FeatureList } from './components/FeatureList';
 import { LoadProblem } from './components/LoadProblem';
-import { HomePlaceholder, Loading, SongResultsPlaceholder, TextPlaceholder } from './components/Placeholders';
+import { HomePlaceholder, Loading, SongResultsPlaceholder } from './components/Placeholders';
 import { OpenLink } from './components/OpenLink';
 import { SearchBox } from './components/SearchBox';
 import { usePhone } from './components/usePhone';
 import type { SearchSong } from '../model/songSearch';
+import { SavedTabRow } from './components/SongList';
 import { SongResults } from './components/SongResults';
 import { isAndroid, isIos, openInAppUrl } from './links';
-import { playlistUrl, tabUrl } from './routes';
+import { playlistUrl } from './routes';
 
 /**
  * The landing page. Signed-in Pro accounts get search and browse; everyone else is pointed to the
@@ -198,7 +198,7 @@ function PopularSongs() {
     <section>
       <div class="section-title">
         <h2>Popular on Tabs Lite</h2>
-        <a href="/songs">More songs →</a>
+        <a href="/songs">More songs</a>
       </div>
       {popular === null && (
         <Loading>
@@ -241,21 +241,12 @@ function YourLibrary() {
         <section>
           <div class="section-title">
             <h2>Recent favorites</h2>
-            <a href="/favorites">All {library.favorites.entries.length} →</a>
+            <a href="/favorites">All {library.favorites.entries.length}</a>
           </div>
-          <ul class="song-list">
-            {recent.map((entry) => {
-              const tab = tabs?.get(entry.tabId);
-              return (
-                <li key={entry.tabId}>
-                  <a href={tabUrl(entry.tabId)}>
-                    <span class="song-name">{tab?.songName ?? (tabs ? entry.tabId : <TextPlaceholder width={14} label="Loading…" />)}</span>
-                    {tab && <span class="song-artist">{tab.artistName}</span>}
-                  </a>
-                  {tab && <span class="song-meta">{fullTypeOf(tab)}</span>}
-                </li>
-              );
-            })}
+          <ul class="song-list entry-list">
+            {recent.map(({ tabId }) => (
+              <SavedTabRow key={tabId} tabId={tabId} tab={tabs?.get(tabId)} loading={!tabs} />
+            ))}
           </ul>
         </section>
       )}
@@ -264,7 +255,7 @@ function YourLibrary() {
         <section>
           <div class="section-title">
             <h2>Your playlists</h2>
-            <a href="/playlists">All playlists →</a>
+            <a href="/playlists">All playlists</a>
           </div>
           <ul class="playlist-cards">
             {[...library.playlists]

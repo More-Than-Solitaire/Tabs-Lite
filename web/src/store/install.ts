@@ -33,7 +33,12 @@ export async function promptInstall(): Promise<void> {
 
 /** Whether the site is running as an installed app, or was installed since the page loaded. */
 export function isInstalled(): boolean {
-  return installedNow || isIosApp() || matchMedia('(display-mode: standalone)').matches;
+  return installedNow || runsAsApp();
+}
+
+/** Whether this is the installed app itself, rather than the site in a browser. */
+export function runsAsApp(): boolean {
+  return isIosApp() || matchMedia('(display-mode: standalone)').matches;
 }
 
 /** Whether this is the site opened from an iPhone's or iPad's Home Screen, which shares no sign-in with the browser. */

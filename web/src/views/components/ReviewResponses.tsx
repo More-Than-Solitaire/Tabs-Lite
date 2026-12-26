@@ -5,6 +5,7 @@ import { isAuthor } from '../../model/sharing';
 import { REJECTED, type Tab } from '../../model/tab';
 import { editTabUrl, RESPONSES_PATH, suggestFixUrl, tabUrl } from '../routes';
 import { ActionRow } from './ActionRow';
+import { askToConfirm } from './ConfirmDialog';
 import { Icon } from './Icon';
 
 /** The dot on the account's button or link while moderators have answered and the user hasn't seen it */
@@ -74,8 +75,9 @@ export function ReviewResponseCard({
       : null;
   if (!shown) return null;
 
-  const discard = () => {
-    if (confirm('Discard your fix? What you wrote will be deleted. The tab stays as it is.')) discardFixResponse(tab.id);
+  const discard = async () => {
+    const sure = await askToConfirm({ title: 'Discard your fix?', text: 'What you wrote will be deleted. The tab stays as it is.', action: 'Discard fix', danger: true });
+    if (sure) discardFixResponse(tab.id);
   };
   return (
     <section class={`review-response${shown.isApproved ? ' approved' : ''}`}>
@@ -99,7 +101,7 @@ export function ReviewResponseCard({
                   Keep private
                 </button>
               ) : (
-                <button type="button" onClick={discard}>
+                <button type="button" onClick={() => void discard()}>
                   Discard fix
                 </button>
               )}

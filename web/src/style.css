@@ -356,8 +356,10 @@ button[aria-pressed='true'] {
   text-decoration: none;
 }
 
-.site-header nav a:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .site-header nav a:hover {
+    background: var(--surface);
+  }
 }
 
 /* Like the app's navigation bar: the current page gets a secondary-container pill */
@@ -556,9 +558,14 @@ button[aria-pressed='true'] {
   padding-left: 1.1rem;
 }
 
-.search-suggestions li:hover,
 .search-suggestions li.active {
   background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+
+@media (hover: hover) {
+  .search-suggestions li:hover {
+    background: color-mix(in srgb, var(--fg) 8%, transparent);
+  }
 }
 
 .suggestion-icon {
@@ -606,8 +613,10 @@ button[aria-pressed='true'] {
   fill: var(--muted);
 }
 
-.suggestion-action:hover {
-  background: color-mix(in srgb, var(--fg) 10%, transparent);
+@media (hover: hover) {
+  .suggestion-action:hover {
+    background: color-mix(in srgb, var(--fg) 10%, transparent);
+  }
 }
 
 .search-back {
@@ -828,6 +837,11 @@ button[aria-pressed='true'] {
   }
 }
 
+.section-title a {
+  text-decoration: none;
+  font-weight: 600;
+}
+
 .section-title {
   display: flex;
   align-items: baseline;
@@ -890,8 +904,10 @@ button[aria-pressed='true'] {
   text-decoration: none;
 }
 
-.playlist-card:hover {
-  background: var(--secondary-container);
+@media (hover: hover) {
+  .playlist-card:hover {
+    background: var(--secondary-container);
+  }
 }
 
 .playlist-title {
@@ -1076,9 +1092,11 @@ button[aria-pressed='true'] {
   text-decoration: none;
 }
 
-.result-link:hover,
-.result-text .song-artist:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .result-link:hover,
+  .result-text .song-artist:hover {
+    text-decoration: underline;
+  }
 }
 
 .result-rating {
@@ -1231,8 +1249,10 @@ span.more-versions {
   display: none;
 }
 
-.version-group summary:hover {
-  background: color-mix(in srgb, currentColor 8%, transparent);
+@media (hover: hover) {
+  .version-group summary:hover {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
 }
 
 .version-group summary .count {
@@ -1269,8 +1289,10 @@ span.more-versions {
   text-decoration: none;
 }
 
-.version-option:hover {
-  background: color-mix(in srgb, currentColor 8%, transparent);
+@media (hover: hover) {
+  .version-option:hover {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
 }
 
 .version-option[aria-current] {
@@ -1493,8 +1515,10 @@ span.more-versions {
   color: var(--fg);
 }
 
-.chord-strip-item:hover {
-  background: var(--secondary-container);
+@media (hover: hover) {
+  .chord-strip-item:hover {
+    background: var(--secondary-container);
+  }
 }
 
 .chord-strip-name {
@@ -1661,8 +1685,10 @@ span.more-versions {
   text-underline-offset: 3px;
 }
 
-.chord:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .chord:hover {
+    text-decoration: underline;
+  }
 }
 
 .inline-chord {
@@ -2018,6 +2044,79 @@ select {
 .settings legend {
   font-weight: 600;
   padding: 0 0.25rem;
+}
+
+/* Where it's used by touch, the settings are grouped rows like the system's */
+@media (pointer: coarse) {
+  .settings fieldset {
+    margin-bottom: 1.5rem;
+    padding: 0;
+    border: none;
+  }
+
+  .settings legend {
+    margin-bottom: 0.4rem;
+    padding: 0 1rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .settings fieldset > * {
+    margin: 0;
+    padding: 0.5rem 1rem;
+    background: var(--surface);
+  }
+
+  .settings fieldset > legend {
+    padding-block: 0;
+    background: none;
+  }
+
+  .settings fieldset > legend + * {
+    border-radius: 0.9rem 0.9rem 0 0;
+  }
+
+  .settings fieldset > :last-child {
+    border-radius: 0 0 0.9rem 0.9rem;
+  }
+
+  .settings fieldset > legend + :last-child {
+    border-radius: 0.9rem;
+  }
+
+  .settings fieldset > * + :not(legend, legend + *) {
+    border-top: 1px solid var(--border);
+  }
+
+  /* the chosen one is ticked at the end of its row */
+  .settings label.check input[type='radio'] {
+    order: 1;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0 0 0 auto;
+    appearance: none;
+    border-radius: 0.25rem;
+  }
+
+  .settings label.check input[type='radio']:checked {
+    background: var(--primary);
+    clip-path: path('M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z');
+  }
+
+  .settings label.check:has(input:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+
+  .settings fieldset > button {
+    border: none;
+    color: var(--primary);
+    text-align: left;
+  }
+}
+
+.settings label.setting-row {
+  flex-direction: row;
 }
 
 /* Playlists */
@@ -2703,9 +2802,14 @@ fieldset.card legend {
   -webkit-touch-callout: none;
 }
 
-.doc-chord button:hover,
 .doc-chord button:focus-visible {
   background: color-mix(in srgb, var(--chord) 15%, transparent);
+}
+
+@media (hover: hover) {
+  .doc-chord button:hover {
+    background: color-mix(in srgb, var(--chord) 15%, transparent);
+  }
 }
 
 .doc-chord.dragging {
@@ -3393,8 +3497,10 @@ fieldset.card legend {
   color: var(--chord);
 }
 
-.edit-tab-fix:hover strong {
-  text-decoration: underline;
+@media (hover: hover) {
+  .edit-tab-fix:hover strong {
+    text-decoration: underline;
+  }
 }
 
 .tab-guide-offer {
@@ -3429,10 +3535,16 @@ fieldset.card legend {
   text-decoration: none;
 }
 
-.quick-link:hover,
 .quick-link:focus-visible {
   background: var(--secondary-container);
   color: var(--on-secondary-container);
+}
+
+@media (hover: hover) {
+  .quick-link:hover {
+    background: var(--secondary-container);
+    color: var(--on-secondary-container);
+  }
 }
 
 .quick-link svg {
@@ -3474,8 +3586,10 @@ fieldset.card legend {
   text-decoration: none;
 }
 
-.letter-bar a:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .letter-bar a:hover {
+    background: var(--surface);
+  }
 }
 
 .letter-bar a[aria-current='page'] {
@@ -3877,10 +3991,16 @@ fieldset.card legend {
   background: var(--muted);
 }
 
-.chord-rail-handle:hover::before,
 .chord-rail-handle:active::before {
   width: 0.375rem;
   background: var(--fg);
+}
+
+@media (hover: hover) {
+  .chord-rail-handle:hover::before {
+    width: 0.375rem;
+    background: var(--fg);
+  }
 }
 
 .chord-rail .chord-strip-list {
@@ -4189,6 +4309,231 @@ fieldset.card legend {
   font-weight: 700;
 }
 
+/* Swiping a row to remove it (useRowSwipe.ts) */
+.entry-list.swipes li {
+  touch-action: pan-y pinch-zoom;
+}
+
+.swipe-remove {
+  display: none;
+}
+
+.entry-list li.swiped {
+  overflow-x: clip;
+}
+
+.entry-list li.swiped > :not(.swipe-remove) {
+  translate: calc(-1 * var(--swipe)) 0;
+}
+
+.entry-list li.swiped > .swipe-remove {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: block;
+  /* its width when the row stays open (rowSwipe.ts: OPEN_PX), and as wide as the row is swiped */
+  min-width: 88px;
+  width: var(--swipe);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background-color: var(--error);
+  color: var(--bg);
+  font-weight: 600;
+  translate: max(0px, 88px - var(--swipe)) 0;
+}
+
+.entry-list li.settling > * {
+  transition:
+    translate 0.2s ease-out,
+    width 0.2s ease-out;
+}
+
+/* A setting, with its control at the end */
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+}
+
+/* a switch, like the app's */
+.setting-row input[role='switch']:not([switch]) {
+  flex: none;
+  width: 3.25rem;
+  height: 2rem;
+  margin: 0;
+  padding: 0.25rem;
+  appearance: none;
+  border-radius: 1rem;
+  background: var(--border);
+  transition: background-color 0.15s;
+}
+
+.setting-row input[role='switch']:not([switch])::before {
+  content: '';
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--bg);
+  transition: transform 0.15s;
+}
+
+.setting-row input[role='switch']:not([switch]):checked {
+  background: var(--primary);
+}
+
+.setting-row input[role='switch']:not([switch]):checked::before {
+  transform: translateX(1.25rem);
+  background: var(--on-primary);
+}
+
+/* Finds a song in a list (PlaylistPage.tsx) */
+.list-filter {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0.75rem 0 0.25rem;
+  padding: 0.4rem 1.1rem;
+  border: 1px solid transparent;
+  border-radius: 1.4rem;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+}
+
+.list-filter:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-weight: 600;
+}
+
+/* The avatar at the right of the page's heading, or Back at its left, which stay as the page scrolls. It takes no room of
+   its own: the headings leave it. */
+.phone-header {
+  position: sticky;
+  top: var(--safe-top);
+  z-index: 2;
+  height: 0;
+}
+
+/* The page's title, once its heading scrolls away (PhoneNav.tsx) */
+.phone-title {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  place-items: center;
+  height: 3.25rem;
+  padding: 0 3.75rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.phone-title.shown {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.phone-title span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- The installed app on a tablet (tabLayout.ts: `TABLET_APP_QUERY`): navigation at the left, on every page ---- */
+
+:root[data-nav='tablet'] body {
+  padding-left: calc(5.5rem + var(--safe-left));
+}
+
+:root[data-nav='tablet'] .snackbar-area {
+  left: calc(6.25rem + var(--safe-left));
+}
+
+.phone-nav.tablet {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+  width: calc(5.5rem + var(--safe-left));
+  padding: calc(0.5rem + var(--safe-top)) 0 calc(0.75rem + var(--safe-bottom)) var(--safe-left);
+  background: var(--surface);
+}
+
+.phone-nav.tablet > a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-height: 4rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+
+.phone-nav.tablet > a[aria-current='page'] {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.phone-nav.tablet .nav-pill {
+  padding: 0.25rem 1.1rem;
+  border-radius: 1rem;
+}
+
+.phone-nav.tablet > a[aria-current='page'] .nav-pill {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+/* keeps its room on the pages without Back, so the links stay put */
+.nav-back {
+  display: grid;
+  place-items: center;
+  height: 3rem;
+}
+
+.phone-nav.tablet .icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+}
+
+.phone-nav.tablet > .icon-button {
+  margin-top: auto;
+}
+
+:root[data-nav='tablet'] .entry-list a {
+  color: var(--fg);
+}
+
 /* ---- Phones (tabLayout.ts: `PHONE_QUERIES`): upright, then on their side, then both ---- */
 
 @media (max-width: 599.98px) {
@@ -4338,54 +4683,6 @@ fieldset.card legend {
     margin-top: 0.25rem;
   }
 
-  .avatar {
-    display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: 50%;
-    background: var(--primary-container);
-    color: var(--on-primary-container);
-    font-weight: 600;
-  }
-
-  /* The avatar at the right of the page's heading, or Back at its left, which stay as the page scrolls. It takes no room of
-     its own: the headings leave it. */
-  .phone-header {
-    position: sticky;
-    top: var(--safe-top);
-    z-index: 2;
-    height: 0;
-  }
-
-  /* The page's title, once its heading scrolls away (PhoneNav.tsx) */
-  .phone-title {
-    position: absolute;
-    inset: 0 0 auto;
-    display: grid;
-    place-items: center;
-    height: 3.25rem;
-    padding: 0 3.75rem;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg);
-    font-weight: 600;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.15s;
-  }
-
-  .phone-title.shown {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  .phone-title span {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   /* anchors and focused fields scroll to below it */
   :root {
     scroll-padding-top: calc(3.5rem + var(--safe-top));
@@ -4421,7 +4718,11 @@ fieldset.card legend {
     margin-top: 0;
   }
 
-  /* About's heading is in its banner, so Back gets a row above it */
+  /* a page without a heading, such as one that couldn't be loaded, starts under Back */
+  .phone-header:has(> [aria-label='Back'], > [aria-label='Home']) + main:not(:has(h1, .search-page, .loading)) {
+    padding-top: 3.25rem;
+  }
+
   /* the title in line with Back */
   main .create-title h1 {
     margin-top: 0;
@@ -4431,6 +4732,7 @@ fieldset.card legend {
     margin-top: 0;
   }
 
+  /* About's heading is in its banner, so Back gets a row above it */
   main .about {
     padding-top: 2.75rem;
   }
@@ -4540,45 +4842,6 @@ fieldset.card legend {
     flex-basis: 100%;
   }
 
-  /* Swiping a row to remove it (useRowSwipe.ts) */
-  .entry-list li {
-    touch-action: pan-y pinch-zoom;
-  }
-
-  .swipe-remove {
-    display: none;
-  }
-
-  .entry-list li.swiped {
-    overflow-x: clip;
-  }
-
-  .entry-list li.swiped > :not(.swipe-remove) {
-    translate: calc(-1 * var(--swipe)) 0;
-  }
-
-  .entry-list li.swiped > .swipe-remove {
-    position: absolute;
-    inset: 0 0 0 auto;
-    display: block;
-    /* its width when the row stays open (rowSwipe.ts: OPEN_PX), and as wide as the row is swiped */
-    min-width: 88px;
-    width: var(--swipe);
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    background-color: var(--error);
-    color: var(--bg);
-    font-weight: 600;
-    translate: max(0px, 88px - var(--swipe)) 0;
-  }
-
-  .entry-list li.settling > * {
-    transition:
-      translate 0.2s ease-out,
-      width 0.2s ease-out;
-  }
-
   .entry-list .song-artist + .song-meta::before,
   .playlists .song-artist + .song-meta::before {
     content: '· ';
@@ -4606,6 +4869,17 @@ fieldset.card legend {
 
   .modal.clear-sheet::backdrop {
     background: none;
+  }
+
+  /* the sheet's title says it already */
+  .modal .tab-note.editing label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  /* the page behind a sheet stays where it is; without :has(), useSheetDrag.ts still keeps most drags from it */
+  :root:has(dialog.modal[open]) {
+    overflow: hidden;
   }
 
   /* swiping, tapping outside and Back close a sheet; the button is for keyboards and screen readers */
@@ -4983,14 +5257,6 @@ fieldset.card legend {
   }
 
   /* The sheets of the tab screen */
-  .setting-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    min-height: 2.75rem;
-  }
-
   .setting-row .group {
     display: flex;
     align-items: center;
@@ -5001,38 +5267,6 @@ fieldset.card legend {
     min-width: 1.75rem;
     font-weight: 600;
     text-align: center;
-  }
-
-  /* a switch, like the app's */
-  .setting-row input[role='switch'] {
-    flex: none;
-    width: 3.25rem;
-    height: 2rem;
-    margin: 0;
-    padding: 0.25rem;
-    appearance: none;
-    border-radius: 1rem;
-    background: var(--border);
-    transition: background-color 0.15s;
-  }
-
-  .setting-row input[role='switch']::before {
-    content: '';
-    display: block;
-    width: 1.5rem;
-    height: 1.5rem;
-    border-radius: 50%;
-    background: var(--bg);
-    transition: transform 0.15s;
-  }
-
-  .setting-row input[role='switch']:checked {
-    background: var(--primary);
-  }
-
-  .setting-row input[role='switch']:checked::before {
-    transform: translateX(1.25rem);
-    background: var(--on-primary);
   }
 
   .chords-options {
@@ -5187,8 +5421,10 @@ fieldset.card legend {
 }
 
 /* Chords can't be tapped on a TV, so they shouldn't look like they can */
-.tv-cast-tab .chord:hover {
-  text-decoration: none;
+@media (hover: hover) {
+  .tv-cast-tab .chord:hover {
+    text-decoration: none;
+  }
 }
 
 .tv-cast-link {

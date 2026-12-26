@@ -391,3 +391,50 @@ it('opens the installed app where it was left, with the pages behind it', async 
   await reopen();
   expect(fake.paths).toEqual(['/']);
 });
+
+it("keeps only the open section in the installed app's history, so Back stops at its first page", async () => {
+  installed = true;
+  fake.entries = [{ state: null, url: 'https://tabslite.com/' }];
+  const { navigate, openSection, show, canGoBack } = await load();
+  openSection('/playlists');
+  show();
+  navigate('/playlist/x');
+  show();
+  scroll(500);
+  const pages: string[] = [];
+  page.addEventListener('locationchange', () => pages.push(location.pathname));
+  page.addEventListener('popstate', () => pages.push(`popstate ${location.pathname}`));
+  openSection('/favorites');
+  await settle();
+  show();
+  // the pages it went back past never showed
+  expect(pages).toEqual(['/favorites']);
+  expect(fake.index).toBe(0);
+  expect(canGoBack()).toBe(false);
+
+  openSection('/playlists');
+  await settle();
+  show();
+  expect(fake.paths).toEqual(['/playlists', '/playlist/x']);
+  expect(scrollY()).toBe(500);
+  expect(canGoBack()).toBe(true);
+  fake.back();
+  await settle();
+  show();
+  expect(location.pathname).toBe('/playlists');
+  expect(canGoBack()).toBe(false);
+});
+
+it('leaves an open dialog and the section together in the installed app', async () => {
+  installed = true;
+  fake.entries = [{ state: null, url: 'https://tabslite.com/' }];
+  const { navigate, openSection, show, open } = await load();
+  navigate('/tab/1');
+  show();
+  open(() => {});
+  await settle();
+  openSection('/tuner');
+  await settle();
+  show();
+  expect([location.pathname, fake.index]).toEqual(['/tuner', 0]);
+});

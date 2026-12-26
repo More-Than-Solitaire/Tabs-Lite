@@ -62,6 +62,7 @@ import { Icon } from './components/Icon';
 import { InstrumentTuningPicker } from './components/InstrumentTuningPicker';
 import { Modal } from './components/Modal';
 import { SignInLink } from './components/SignInLink';
+import { inThisPlace } from './text';
 import { SignInToSubmit } from './components/SignInToSubmit';
 import { TermsNotice } from './components/TermsNotice';
 import { showSnackbar } from './components/Snackbar';
@@ -545,6 +546,7 @@ export function CreateTabPage({
       saveDraft(key, snapshot);
       setSaved(snapshot);
       setIsSavedDraft(true);
+      unsavedRef.current = false; // in the installed app the page is left right away
     } catch (e) {
       // the page still has it, and warns before it's closed
       reportError(e, 'create_tab.save_draft');
@@ -1000,7 +1002,7 @@ export function CreateTabPage({
       )}
       {leaving && (
         <Modal title="Save as a draft?" onClose={() => setLeaving(null)}>
-          <p>A draft stays on this browser, and opens the next time you come back to write this tab.</p>
+          <p>A draft stays {inThisPlace()}, and opens the next time you come back to write this tab.</p>
           <div class="actions">
             <button type="button" class="danger" onClick={() => discardAndLeave(leaving.leave)}>
               Discard

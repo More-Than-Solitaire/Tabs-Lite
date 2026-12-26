@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type StateUpdater } from 'preact/hooks';
 import { EntryStore } from './model/entryStore';
 import { asSection, leftAt, parseLeftAt, sectionOf, SectionStacks, type Section, type SectionPage } from './model/sections';
-import { isInstalled } from './store/install';
+import { runsAsApp } from './store/install';
 import { animatesPages, changePage, moveOf, pageRendered, type PageMove } from './pageTransition';
 
 /**
@@ -51,7 +51,7 @@ const shownUrl = () => location.href.slice(new URL(location.href).origin.length)
  * page. Returns the pages that are now in the history, or null for an ordinary start.
  */
 function reopen(): { section: Section; pages: SectionPage[]; scroll: number } | null {
-  if (history.state !== null || shownUrl() !== '/' || !isInstalled()) return null;
+  if (history.state !== null || shownUrl() !== '/' || !runsAsApp()) return null;
   let left;
   try {
     left = parseLeftAt(localStorage.getItem(LEFT_AT_KEY), Date.now());
@@ -104,7 +104,7 @@ document.addEventListener('visibilitychange', () => {
 
 /** Keeps what's on screen for `reopen`, in the installed app. */
 function rememberPlace() {
-  if (!isInstalled()) return;
+  if (!runsAsApp()) return;
   const left = leftAt(sections.current, sections.open, store.scrollOf(current.id) ?? 0, Date.now());
   try {
     if (left) localStorage.setItem(LEFT_AT_KEY, JSON.stringify(left));
@@ -116,25 +116,39 @@ function rememberPlace() {
 
 /**
  * Goes to a section of the phone's navigation as it was left: the same page, scrolled to where it was, with Back leading to
- * the pages before it. From inside the section, it goes to its first page.
+ * the pages before it. From inside the section, it goes to its first page. In a browser, Back goes on to the section before;
+ * the installed app's history only has the section that's open, as an iPhone app's Back stops at its first page.
  */
 export function openSection(section: Section) {
+  const own = runsAsApp();
   const leave = () =>
     atPage(() => {
       keepEntry();
-      const pages = sections.pagesToOpen(section).map(({ id, url }) => {
-        const page = { id: newId(), url };
-        if (id) store.copy(id, page.id);
-        current = { id: page.id, overlays: 0, depth: current.depth + 1, section, href: new URL(url, location.href).href };
-        history.pushState(entryState(), '', url);
-        return page;
-      });
-      sections.switched(section, pages);
-      traversed = true; // it's come back to, so nothing in it takes focus
-      restoreScroll(store.scrollOf(current.id) ?? 0);
-      changePage('fade', () => window.dispatchEvent(new Event('locationchange')));
+      if (own) rewind(open);
+      else open();
     });
+  const open = () => {
+    const pages = sections.pagesToOpen(section).map(({ id, url }, index) => {
+      const page = { id: newId(), url };
+      if (id) store.copy(id, page.id);
+      current = { id: page.id, overlays: 0, depth: own ? index : current.depth + 1, section, href: new URL(url, location.href).href };
+      if (own && index === 0) history.replaceState(entryState(), '', url);
+      else history.pushState(entryState(), '', url);
+      return page;
+    });
+    sections.switched(section, pages);
+    traversed = true; // it's come back to, so nothing in it takes focus
+    restoreScroll(store.scrollOf(current.id) ?? 0);
+    changePage('fade', () => window.dispatchEvent(new Event('locationchange')));
+  };
   if (guardAllows(leave)) leave();
+}
+
+/** Goes back to the app's first history entry without showing it, then runs `then`, which replaces it. */
+function rewind(then: () => void) {
+  if (current.depth === 0) return then();
+  rewinding = true;
+  traverseBack(current.depth, [then]);
 }
 
 /**
@@ -218,6 +232,8 @@ type Overlay = { close: () => void };
 const overlays: Overlay[] = [];
 /** While the router itself is going back through the history: what to do once it has. Null otherwise. */
 let afterTraverse: (() => void)[] | null = null;
+/** Whether that's past other pages (`rewind`), which mustn't show */
+let rewinding = false;
 
 /** Goes back `steps` entries of the current page, then runs what's in `afterTraverse`. */
 function traverseBack(steps: number, then: (() => void)[]) {
@@ -231,6 +247,7 @@ function traverseBack(steps: number, then: (() => void)[]) {
 function finishTraverse() {
   const waiting = afterTraverse ?? [];
   afterTraverse = null;
+  rewinding = false;
   waiting.forEach((action) => action());
   matchOverlays();
 }
@@ -288,6 +305,11 @@ export function useBackToClose(open: boolean, close: () => void) {
 // Registered before any useLocation listener, so a declined Back is undone before pages see it.
 window.addEventListener('popstate', (event) => {
   const state = readState();
+  if (rewinding && afterTraverse) {
+    event.stopImmediatePropagation();
+    finishTraverse();
+    return;
+  }
   if (state?.id === current.id) {
     // between the page and what's open over it: the page itself hasn't changed
     event.stopImmediatePropagation();

@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useAccount } from '../../account/account';
-import type { PhoneLayout } from '../../model/tabLayout';
+import type { AppLayout } from './usePhone';
 import { openSection } from '../../router';
 import { isCurrentLink, isEditorPath, isMainPage, isTabPath, phoneLinks, REVIEW } from '../navigation';
 import { ActionRow } from './ActionRow';
@@ -19,7 +19,7 @@ const TITLE_FROM_PX = 8;
  * What stays at the top of a page as it scrolls: `children`, its button, and once the page's heading has started to
  * scroll away, the heading's text in a bar of its own.
  */
-function TopBar({ children }: { children: ComponentChildren }) {
+function TopBar({ children }: { children?: ComponentChildren }) {
   const header = useRef<HTMLElement>(null);
   const [title, setTitle] = useState('');
   const [scrolled, setScrolled] = useState(false);
@@ -49,8 +49,9 @@ function TopBar({ children }: { children: ComponentChildren }) {
 }
 
 /** Beside a page's heading on phones: the avatar on the main pages (when it isn't in the rail), and Back on the others. */
-export function PhoneHeader({ path, layout }: { path: string; layout: PhoneLayout }) {
+export function PhoneHeader({ path, layout }: { path: string; layout: AppLayout }) {
   if (isTabPath(path)) return null; // tabs have their own top bar
+  if (layout === 'tablet') return <TopBar />; // Back and the avatar are in its navigation
   if (!isMainPage(path)) {
     return (
       <TopBar>
@@ -67,12 +68,14 @@ export function PhoneHeader({ path, layout }: { path: string; layout: PhoneLayou
 }
 
 /**
- * The phone's navigation, at the bottom of the screen or in a rail at the left. `data-nav` on the root element tells the
+ * The app-like layouts' navigation, at the bottom of the screen or in a rail at the left, which on tablets is always there
+ * and has Back too. `data-nav` on the root element tells the
  * stylesheet which bars there are to leave room for.
  */
-export function PhoneNav({ path, layout }: { path: string; layout: PhoneLayout }) {
+export function PhoneNav({ path, layout }: { path: string; layout: AppLayout }) {
   const { isPlus } = useAccount();
-  const shown = !isTabPath(path) && !isEditorPath(path);
+  const tablet = layout === 'tablet';
+  const shown = tablet || (!isTabPath(path) && !isEditorPath(path));
   const room = shown ? layout : isTabPath(path) && layout === 'bar' ? 'tab' : null;
   useLayoutEffect(() => {
     const { dataset } = document.documentElement;
@@ -82,6 +85,7 @@ export function PhoneNav({ path, layout }: { path: string; layout: PhoneLayout }
   if (!shown) return null;
   return (
     <nav class={`phone-nav ${layout}`} aria-label="Main" data-move="fade">
+      {tablet && <div class="nav-back">{!isMainPage(path) && <BackButton key={path} up={path.startsWith('/playlist/') ? '/playlists' : '/'} />}</div>}
       {layout === 'rail' && <AvatarButton />}
       {phoneLinks(isPlus).map(({ href, label, icon }) => (
         <a
@@ -101,6 +105,7 @@ export function PhoneNav({ path, layout }: { path: string; layout: PhoneLayout }
           {label}
         </a>
       ))}
+      {tablet && <AvatarButton />}
     </nav>
   );
 }

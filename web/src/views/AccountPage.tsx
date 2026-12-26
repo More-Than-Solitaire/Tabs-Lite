@@ -25,6 +25,7 @@ import { NewResponsesLink } from './components/ReviewResponses';
 import { SponsorPro } from './components/SponsorPro';
 import { TermsNotice } from './components/TermsNotice';
 import { useTitle } from './components/useTitle';
+import { inThisPlace } from './text';
 import { isIos, PLAY_SUBSCRIPTIONS_URL, ROKU_SUBSCRIPTIONS_URL, SUPPORT_EMAIL } from './links';
 
 /** Whether the Roku app is out, as only it asks for a password (VITE_ROKU_ENABLED in web/.env) */
@@ -231,7 +232,7 @@ function SignedIn({ account }: { account: AccountState }) {
           Delete account
         </button>
       </div>
-      <p class="hint">Signing out keeps the favorites and playlists in this browser.</p>
+      <p class="hint">Signing out keeps the favorites and playlists {inThisPlace()}.</p>
       {settingPassword && <PasswordDialog onClose={() => setSettingPassword(false)} />}
       {confirmingDelete && <DeleteAccountDialog onClose={() => setConfirmingDelete(false)} />}
     </>
@@ -336,7 +337,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Delete account?" onClose={onClose}>
       <p>
-        This permanently deletes your account and the playlists synced to it. Favorites and playlists in this browser are kept. A
+        This permanently deletes your account and the playlists synced to it. Favorites and playlists {inThisPlace()} are kept. A
         Google Play or Roku subscription isn't cancelled automatically; cancel it where you bought it.
       </p>
       {error && <p class="status error">{error}</p>}
