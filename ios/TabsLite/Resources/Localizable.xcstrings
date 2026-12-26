@@ -7267,6 +7267,18 @@
         }
       }
     },
+    "message_volume_keys_tip": {
+      "comment": "Message shown the first time the user presses a volume button while autoscroll is running, which changes the scrolling speed instead of the volume; its button turns that off",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The volume buttons change the speed while autoscroll is running"
+          }
+        }
+      }
+    },
     "page_turner_selection_autoscroll": {
       "comment": "Page turner option: pressing forward starts or pauses autoscroll. This is the default option.",
       "extractionState": "manual",
@@ -12302,6 +12314,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "By signing in, you agree to our terms of use: %1$@"
+          }
+        }
+      }
+    },
+    "volume_keys_speed_description": {
+      "comment": "Explanation under the setting that makes the phone's volume buttons change how fast autoscroll goes",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While autoscroll is running, press volume up to scroll faster and volume down to scroll slower. The rest of the time they change the volume."
+          }
+        }
+      }
+    },
+    "volume_keys_speed_title": {
+      "comment": "Title of the setting that makes the phone's volume buttons change how fast autoscroll goes",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume buttons set autoscroll speed"
+          }
+        }
+      }
+    },
+    "volume_keys_turn_off": {
+      "comment": "Button on the message shown the first time the volume buttons change the autoscroll speed: makes them change the volume again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off"
           }
         }
       }

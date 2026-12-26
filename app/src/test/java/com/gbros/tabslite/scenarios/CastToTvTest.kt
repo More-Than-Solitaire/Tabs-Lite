@@ -727,6 +727,30 @@ class CastToTvTest {
     }
 
     @Test
+    fun theVolumeKeysSetTheTvsSpeedWhileItAutoscrolls() = app.scenario {
+        val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
+        signInWithPro("pro-user")
+        val tab = newTabScreen(tabId)
+        connectToTv()
+        tvSays(CastTvMessage.State(tabId = tabId, autoscroll = false, autoscrollSpeed = 0.5f))
+        assertFalse(tab.state.shown().volumeKeysActive)
+
+        tvSays(CastTvMessage.State(tabId = tabId, autoscroll = true, autoscrollSpeed = 0.5f))
+        // quick presses add up, before the TV answers the first
+        tab.pressVolumeKey(up = true)
+        tab.pressVolumeKey(up = true)
+        settle()
+        assertEquals(CastCommand.Autoscroll(speed = 0.7f), castTransport.commands.last())
+
+        // a speed set on the TV since is where the next press starts
+        tvSays(CastTvMessage.State(tabId = tabId, autoscroll = true, autoscrollSpeed = 0.7f))
+        tvSays(CastTvMessage.State(tabId = tabId, autoscroll = true, autoscrollSpeed = 0.3f))
+        tab.pressVolumeKey(up = false)
+        settle()
+        assertEquals(CastCommand.Autoscroll(speed = 0.2f), castTransport.commands.last())
+    }
+
+    @Test
     fun theTvEndingTheSessionGivesTheTabBackToo() = app.scenario {
         val tabId = backend.addTab(songName = "Creep", content = "{ch:G}When you were here before").tabId
         signInWithPro("pro-user")

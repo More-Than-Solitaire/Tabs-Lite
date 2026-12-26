@@ -2,6 +2,7 @@ package com.gbros.tabslite.ui.tab
 
 import kotlin.math.log2
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * Pixels per dp of the screen autoscroll's delays were tuned on; a delay is per reference pixel, 1/2.75 dp, on every screen,
@@ -24,6 +25,10 @@ private const val MAX_AUTOSCROLL_DELAY_MS = 78.5f
 /** Chosen so the middle of the slider gives [MIDDLE_AUTOSCROLL_DELAY_MS] */
 private val AUTOSCROLL_CURVE_EXPONENT =
     log2((MAX_AUTOSCROLL_DELAY_MS - MIN_AUTOSCROLL_DELAY_MS) / (MIDDLE_AUTOSCROLL_DELAY_MS - MIN_AUTOSCROLL_DELAY_MS))
+
+/** The slider position a step [faster] or slower than [sliderPosition], on the tenths the TV apps step through, from 0 to 1 */
+internal fun autoscrollSpeedStep(sliderPosition: Float, faster: Boolean): Float =
+    ((sliderPosition * 10).roundToInt() + if (faster) 1 else -1).coerceIn(0, 10) / 10f
 
 /**
  * The delay between autoscrolls of 1 reference pixel for [sliderPosition] 0 to 1 (1 fastest), or null at 0, which

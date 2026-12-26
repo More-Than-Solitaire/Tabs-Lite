@@ -113,6 +113,10 @@ class TabAutoscrollActions(
     val onSpeedChange: (Float) -> Unit = {},
     /** Saves the speed */
     val onSpeedChangeFinished: () -> Unit = {},
+    /** A volume key changed the speed a step */
+    val onVolumeKeyStep: (faster: Boolean) -> Unit = {},
+    /** The volume key that changed the speed was let go */
+    val onVolumeKeyReleased: () -> Unit = {},
     /** The user picked how the tab scrolls */
     val onModeChange: (AutoscrollMode) -> Unit = {},
     /** Starts autoscroll, which was running where the screen's [TabPlaceKeeper] starts */

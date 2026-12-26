@@ -832,7 +832,7 @@ class CreateTabViewModel(
         when (action) {
             UserMessage.Action.UndoDelete -> restoreDeletedStaff()
             // the tab screen's
-            UserMessage.Action.CalibrateChordFollowing, UserMessage.Action.UndoReloadReset -> Unit
+            UserMessage.Action.CalibrateChordFollowing, UserMessage.Action.UndoReloadReset, UserMessage.Action.TurnOffVolumeKeys -> Unit
         }
     }
 

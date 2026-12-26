@@ -1,0 +1,72 @@
+package com.gbros.tabslite.scenarios
+
+import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.common.UserMessage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** The volume keys change the autoscroll speed while autoscroll runs, unless that's turned off. */
+@RunWith(RobolectricTestRunner::class)
+class VolumeKeysTest {
+    /** The freshly installed app this test runs on. */
+    @get:Rule
+    val app = TestApp()
+
+    @Test
+    fun theyChangeTheSpeedOnlyWhileAutoscrollRuns() = app.scenario {
+        val tabId = backend.addTab(songName = "Wonderwall").tabId
+        val tab = newTabScreen(tabId)
+        assertEquals(false, tab.state.shown().volumeKeysActive)
+
+        tab.tapAutoscroll()
+        settle()
+        tab.pressVolumeKey(up = true)
+        tab.pressVolumeKey(up = true)
+        tab.pressVolumeKey(up = false)
+        settle()
+        assertEquals(0.6f, tab.state.shown().autoscroll.sliderPosition)
+
+        tab.tapAutoscroll()
+        settle()
+        assertEquals(false, tab.state.shown().volumeKeysActive)
+        // saved with the tab, like the slider's
+        assertEquals(0.6f, newTabScreen(tabId).state.shown().autoscroll.sliderPosition)
+    }
+
+    @Test
+    fun theFirstPressSaysSoOnceAndCanTurnItOff() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Wonderwall").tabId)
+        val advanced = newAdvancedSettings()
+        assertEquals(true, advanced.state.shown().volumeKeysSetSpeed)
+        tab.tapAutoscroll()
+        settle()
+        assertNull(tab.state.shown().userMessage)
+
+        tab.pressVolumeKey(up = true)
+        settle()
+        assertEquals(Message.VolumeKeysTip, tab.state.shown().userMessage?.message)
+        tab.tapMessageAction(UserMessage.Action.TurnOffVolumeKeys)
+        tab.dismissMessage()
+        settle()
+        assertEquals(false, tab.state.shown().volumeKeysActive)
+        assertEquals(false, advanced.state.shown().volumeKeysSetSpeed)
+
+        // turned on again in the settings, it isn't explained again, on this screen or another
+        advanced.setVolumeKeysSetSpeed(true)
+        settle()
+        tab.pressVolumeKey(up = true)
+        settle()
+        assertNull(tab.state.shown().userMessage)
+        val other = newTabScreen(backend.addTab(songName = "Creep").tabId)
+        other.tapAutoscroll()
+        settle()
+        other.pressVolumeKey(up = true)
+        settle()
+        assertNull(other.state.shown().userMessage)
+    }
+}
