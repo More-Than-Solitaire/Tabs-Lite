@@ -155,7 +155,11 @@ export function DocumentEditor({
     const hidden = top + (height * line) / lines - footer.current.getBoundingClientRect().top;
     if (hidden > 0) window.scrollBy({ top: hidden, behavior: 'instant' });
   };
-  useKeyboardInset(footer, keepCursorInSight);
+  useKeyboardInset(footer, () => {
+    // before measuring: the stylesheet makes the bar shorter for it
+    footer.current?.toggleAttribute('data-keyboard', isKeyboardOpen());
+    keepCursorInSight();
+  });
   useEffect(keepCursorInSight, [state.selection]);
 
   /** Scrolls the staff being written above the fret pad, or as much of it as fits with the cursor in sight */

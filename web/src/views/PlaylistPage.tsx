@@ -131,17 +131,19 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             </button>
           )}
           {isFavorites ? (
-            <label class="inline">
-              Sort{' '}
-              <select
-                value={sortBy}
-                onChange={(e) => updatePreferences({ favoritesSort: e.currentTarget.value as SortBy })}
-              >
-                <option value="dateAdded">Date added</option>
-                <option value="songName">Song name</option>
-                <option value="artistName">Artist</option>
-              </select>
-            </label>
+            rows.length > 1 && (
+              <label class="inline">
+                Sort{' '}
+                <select
+                  value={sortBy}
+                  onChange={(e) => updatePreferences({ favoritesSort: e.currentTarget.value as SortBy })}
+                >
+                  <option value="dateAdded">Date added</option>
+                  <option value="songName">Song name</option>
+                  <option value="artistName">Artist</option>
+                </select>
+              </label>
+            )
           ) : phone ? (
             // beside the heading (see the stylesheet)
             <div class="title-actions">
