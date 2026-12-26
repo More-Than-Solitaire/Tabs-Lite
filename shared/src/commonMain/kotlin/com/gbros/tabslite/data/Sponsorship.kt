@@ -31,6 +31,16 @@ data class Sponsorship(
     }
 }
 
+/** Pro an admin sponsors for one account, from its entitlement */
+data class AccountSponsorship(
+    /** Different each time the account is sponsored */
+    val id: String,
+    /** Who to say it's from ("Tabs Lite staff"), or null to say nothing */
+    val name: String?,
+    /** When it ends */
+    val until: Instant,
+)
+
 /** The ways to sponsor Pro for everyone; [productId] is the Google Play product */
 enum class SponsorPlan(val productId: String) {
     /** One year, paid once */
@@ -96,7 +106,7 @@ data class OwnSponsorship(
     }
 }
 
-/** Who sponsors Pro for everyone now, from the backend */
+/** Who sponsors Pro for everyone now, from the backend, and thanking sponsors */
 interface SponsorshipSource {
     /**
      * The sponsorships that give everyone Pro at [now]; empty if nobody does
@@ -106,6 +116,9 @@ interface SponsorshipSource {
 
     /** Thanks a sponsor as the account [uid], counted once however often it's said. Offline, it's sent once back online. */
     suspend fun thank(sponsorshipId: String, uid: String)
+
+    /** Thanks whoever sponsors Pro for only the account [uid] ([AccountSponsorship]), otherwise as [thank] */
+    suspend fun thankForAccount(sponsorshipId: String, uid: String)
 }
 
 /** Nobody sponsors Pro, for an edition without it */
@@ -113,4 +126,6 @@ object NoSponsorships : SponsorshipSource {
     override suspend fun active(now: Instant): List<Sponsorship> = emptyList()
 
     override suspend fun thank(sponsorshipId: String, uid: String) = Unit
+
+    override suspend fun thankForAccount(sponsorshipId: String, uid: String) = Unit
 }

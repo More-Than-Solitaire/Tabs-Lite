@@ -64,6 +64,18 @@ class FreeEditionTest {
     }
 
     @Test
+    fun proSponsoredForTheAccountDoesNothingButShowANote() = app.scenario {
+        accountServer.sponsorAccount("alice", "a1", nowMs + 1_000_000_000)
+        signIn("alice")
+
+        val account = newAccountScreen().state.shown()
+        assertFalse(account.isPlus)
+        assertTrue(account.hasUnavailablePro)
+        assertNull(account.proSponsoredUntil)
+        assertNull(sponsorships.notice.value)
+    }
+
+    @Test
     fun aSubscribersProDoesNothingButShowANote() = app.scenario {
         val tab = backend.addTab("Wonderwall", "Oasis")
         signInWithPro("alice")

@@ -1,4 +1,4 @@
-**Last updated December 24, 2026**
+**Last updated December 25, 2026**
 
 These terms are an agreement between you and More Than Solitaire, Inc ("we", "us"), who make Tabs Lite. They cover the Tabs Lite apps for phones, tablets and TVs, and tabslite.com. By using Tabs Lite you agree to them. If you don't agree, please don't use it.
 
@@ -53,7 +53,7 @@ Tabs Lite Pro is an optional yearly subscription that adds features to your acco
 - **Refunds.** The store's refund policy applies, along with any rights the law gives you. If something went wrong, email us and we'll try to help.
 - **When it ends.** Pro features turn off and sharing pauses. Your account and what's saved in it stay.
 
-Someone may also sponsor Pro for everyone for a while. Sponsored Pro is free for you, and stops when the sponsorship ends.
+Someone may also sponsor Pro for everyone, or for your account, for a while. Sponsored Pro is free for you, and stops when the sponsorship ends.
 
 ## <a name="software"></a> The software
 

@@ -145,6 +145,16 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions, Spon
         sponsorships[id] = sponsorships.getValue(id).copy(name = name)
     }
 
+    /** An admin sponsors Pro for only [uid] until [endsAtMs], as the sponsorship [id], from [name] or without saying who */
+    fun sponsorAccount(uid: String, id: String, endsAtMs: Long, name: String? = "Tabs Lite staff") =
+        setEntitlement(uid, active = true, expiresAtMs = endsAtMs, source = "account_sponsor", extra = buildMap {
+            put("id", id)
+            if (name != null) put("name", name)
+        })
+
+    /** The sponsorships of only their own account that each account said thanks for, by uid */
+    val accountThanks = mutableMapOf<String, MutableSet<String>>()
+
     private fun giveSponsoredPro(uid: String) {
         val until = sponsorships.values.maxOfOrNull { it.proUntil } ?: return
         val extra = if (uid in sponsorUids.values) mapOf("isSponsor" to true) else emptyMap()
@@ -159,6 +169,10 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions, Spon
 
     override suspend fun thank(sponsorshipId: String, uid: String) {
         thanks.getOrPut(sponsorshipId) { mutableSetOf() } += uid
+    }
+
+    override suspend fun thankForAccount(sponsorshipId: String, uid: String) {
+        accountThanks.getOrPut(uid) { mutableSetOf() } += sponsorshipId
     }
 
     override suspend fun claimSponsoredPro() {

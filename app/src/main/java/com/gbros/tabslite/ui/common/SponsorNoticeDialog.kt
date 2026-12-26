@@ -25,7 +25,10 @@ fun SponsorNoticeDialog(notice: SponsorNotice, onThank: () -> Unit, onDismiss: (
         onDismissRequest = onDismiss,
         icon = { Icon(imageVector = Icons.Default.Favorite, contentDescription = null) },
         title = { Text(text = stringResource(id = R.string.sponsor_notice_title)) },
-        text = { Text(text = stringResource(id = R.string.sponsor_notice_message, sponsorNames(notice.names), notice.until.formatLongDate())) },
+        text = {
+            val message = if (notice.isForAccount) R.string.sponsor_notice_message_account else R.string.sponsor_notice_message
+            Text(text = stringResource(id = message, sponsorNames(notice.names), notice.until.formatLongDate()))
+        },
         confirmButton = { Button(onClick = onThank) { Text(text = stringResource(id = R.string.sponsor_notice_thanks)) } },
     )
 }

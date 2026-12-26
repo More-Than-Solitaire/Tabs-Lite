@@ -28,7 +28,7 @@ export interface Entitlement {
   isAdmin?: boolean;
 }
 
-/** An entitlement also says whose Pro it is: the account's own, or sponsored for everyone */
+/** An entitlement also says whose Pro it is: the account's own, or sponsored for everyone or for this account */
 export interface Entitlement extends ProOwner {}
 
 export interface AccountState {
@@ -223,6 +223,7 @@ function savedEntitlement(uid: string): Entitlement | null {
       expiresAt: date(entitlement.expiresAt),
       sponsoredUntil: date(entitlement.sponsoredUntil),
       ownProUntil: date(entitlement.ownProUntil),
+      accountSponsorship: entitlement.accountSponsorship && { ...entitlement.accountSponsorship, until: new Date(entitlement.accountSponsorship.until) },
     };
   } catch {
     return null;
@@ -230,7 +231,7 @@ function savedEntitlement(uid: string): Entitlement | null {
 }
 
 /** The stores an entitlement can come from: the keys of `sources`, as the backend's `entitlements.ts` writes them. */
-const SOURCE = { play: 'google_play', appStore: 'app_store', stripe: 'stripe', roku: 'roku', manual: 'manual', sponsor: 'sponsor' } as const;
+const SOURCE = { play: 'google_play', appStore: 'app_store', stripe: 'stripe', roku: 'roku', manual: 'manual', sponsor: 'sponsor', accountSponsor: 'account_sponsor' } as const;
 
 export function parseEntitlement(data: Record<string, unknown>): Entitlement {
   const sources = (data.sources ?? {}) as Record<string, Record<string, unknown> | undefined>;
@@ -238,7 +239,10 @@ export function parseEntitlement(data: Record<string, unknown>): Entitlement {
   const expires = data.expiresAt;
   const activeUntil = (source?: Record<string, unknown>) =>
     source?.active === true && source.expiresAt instanceof Timestamp ? source.expiresAt.toDate() : null;
-  const own = Object.keys(sources).filter((key) => key !== SOURCE.sponsor).map((key) => activeUntil(sources[key])?.getTime() ?? 0);
+  const own = Object.keys(sources).filter((key) => key !== SOURCE.sponsor && key !== SOURCE.accountSponsor).map((key) => activeUntil(sources[key])?.getTime() ?? 0);
+  const accountSponsor = sources[SOURCE.accountSponsor];
+  const { id, name } = accountSponsor ?? {};
+  const accountUntil = activeUntil(accountSponsor);
   return {
     active: data.active === true,
     expiresAt: expires instanceof Timestamp ? expires.toDate() : null,
@@ -249,6 +253,7 @@ export function parseEntitlement(data: Record<string, unknown>): Entitlement {
     hasSources: Object.keys(sources).length > 0,
     isAdmin: data.admin === true,
     sponsoredUntil: activeUntil(sources[SOURCE.sponsor]),
+    accountSponsorship: accountUntil && typeof id === 'string' ? { id, name: typeof name === 'string' ? name : null, until: accountUntil } : null,
     isSponsor: sources[SOURCE.sponsor]?.isSponsor === true,
     renews: [SOURCE.play, SOURCE.appStore, SOURCE.stripe, SOURCE.roku].some((key) => key in sources),
     ownProUntil: Math.max(0, ...own) ? new Date(Math.max(...own)) : null,

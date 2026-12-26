@@ -47,12 +47,14 @@ data class AccountUiState(
     val hasAppStoreSubscription: Boolean = false,
 
     /**
-     * When the Pro someone sponsors for everyone ends, for a user who has it from them or would by signing in; null for
-     * someone with their own Pro, and while nobody sponsors it
+     * When the Pro someone sponsors ends, for a user who has it from them or would by signing in; null for someone with
+     * their own Pro, and while nobody sponsors it
      */
     val proSponsoredUntil: Instant? = null,
     /** The approved names of who sponsors it, with [proSponsoredUntil]; may be empty */
     val proSponsors: List<String> = emptyList(),
+    /** Whether it's sponsored for only this account, rather than for everyone */
+    val isProSponsoredForAccount: Boolean = false,
     /** Whether the account can sponsor Pro for everyone on this device, or already does */
     val canSponsorPro: Boolean = false,
 
@@ -186,44 +188,62 @@ class AccountViewModel(
         viewModelScope.launch { sponsorships.refresh() }
     }
 
-    /** When sponsored Pro ends, for [AccountUiState.proSponsoredUntil] */
-    private fun sponsoredUntil(account: Account): Instant? {
+    /** The sponsored Pro that [AccountUiState] shows */
+    private data class SponsoredPro(
+        /** [AccountUiState.proSponsoredUntil] */
+        val until: Instant,
+        /** [AccountUiState.proSponsors] */
+        val names: List<String>,
+        /** [AccountUiState.isProSponsoredForAccount] */
+        val isForAccount: Boolean = false,
+    )
+
+    /** The sponsored Pro to show, whichever ends last, or null for none */
+    private fun sponsoredPro(account: Account): SponsoredPro? {
         val now = clock.now()
-        val shown = account.sponsors.filter { it.proUntil > now }.maxOfOrNull { it.shownEnd(now) }
-        if (account.user == null) return shown
+        val active = account.sponsors.filter { it.proUntil > now }
+        val names = active.mapNotNull { it.name }
+        val shown = active.maxOfOrNull { it.shownEnd(now) }
+        if (account.user == null) return shown?.let { SponsoredPro(it, names) }
         // the entitlement says so even if who sponsors it couldn't be loaded
         val entitlement = account.entitlement?.takeIf { account.isPlus && it.isOnlySponsoredAt(now) } ?: return null
-        return shown ?: entitlement.sponsoredUntil
+        val forEveryone = (shown ?: entitlement.sponsoredUntil)?.let { SponsoredPro(it, names) }
+        val forAccount = entitlement.accountSponsorshipAt(now)?.let { SponsoredPro(it.until, listOfNotNull(it.name), isForAccount = true) }
+        return listOfNotNull(forAccount, forEveryone).maxByOrNull { it.until }
     }
 
     /** The screen's state from the account and this screen's [Progress] */
-    private fun uiState(account: Account, progress: Progress) = AccountUiState(
-        signedInEmail = account.user?.email,
-        isSignedIn = account.user != null,
-        isPlus = account.isPlus,
-        proAvailable = proAvailable,
-        // sponsored Pro is everyone's, so there's nothing of theirs that doesn't work here
-        hasUnavailablePro = account.hasUnavailablePro && account.entitlement?.isOnlySponsoredAt(clock.now()) != true,
-        plusExpiresAt = account.entitlement?.expiresAt,
-        plusHasNoEndDate = account.entitlement?.hasNoEndDate ?: false,
-        hasPlaySubscription = account.entitlement?.hasPlaySubscription ?: false,
-        hasAppStoreSubscription = account.entitlement?.hasAppStoreSubscription ?: false,
-        proSponsoredUntil = sponsoredUntil(account),
-        proSponsors = account.sponsors.filter { it.proUntil > clock.now() }.mapNotNull { it.name },
-        canSponsorPro = account.user != null && (account.sellsSponsorships || account.entitlement?.isSponsor == true),
-        plusPrice = account.product?.formattedPrice,
-        offersWebPurchase = offersWebPurchase,
-        proNotSoldHere = proNotSoldHere,
-        purchaseFailed = account.purchaseFailed || progress.purchaseLaunchFailed,
-        hasUnlinkedPurchase = account.purchase != null && !account.isPlus,
-        nothingToRestore = progress.nothingToRestore,
-        linkState = account.linkState,
-        needsEmailToFinishSignIn = account.pendingEmailLink != null,
-        emailLinkSentTo = progress.emailLinkSentTo,
-        signedInHere = account.user != null && progress.finishedSigningIn,
-        isBusy = progress.isBusy,
-        error = progress.error,
-    )
+    private fun uiState(account: Account, progress: Progress): AccountUiState {
+        val sponsored = sponsoredPro(account)
+        return AccountUiState(
+            signedInEmail = account.user?.email,
+            isSignedIn = account.user != null,
+            isPlus = account.isPlus,
+            proAvailable = proAvailable,
+            // Pro sponsored for everyone isn't theirs, so there's nothing of theirs that doesn't work here
+            hasUnavailablePro = account.hasUnavailablePro && account.entitlement?.let { it.isOnlySponsoredAt(clock.now()) && it.accountSponsorshipAt(clock.now()) == null } != true,
+            plusExpiresAt = account.entitlement?.expiresAt,
+            plusHasNoEndDate = account.entitlement?.hasNoEndDate ?: false,
+            hasPlaySubscription = account.entitlement?.hasPlaySubscription ?: false,
+            hasAppStoreSubscription = account.entitlement?.hasAppStoreSubscription ?: false,
+            proSponsoredUntil = sponsored?.until,
+            proSponsors = sponsored?.names.orEmpty(),
+            isProSponsoredForAccount = sponsored?.isForAccount == true,
+            canSponsorPro = account.user != null && (account.sellsSponsorships || account.entitlement?.isSponsor == true),
+            plusPrice = account.product?.formattedPrice,
+            offersWebPurchase = offersWebPurchase,
+            proNotSoldHere = proNotSoldHere,
+            purchaseFailed = account.purchaseFailed || progress.purchaseLaunchFailed,
+            hasUnlinkedPurchase = account.purchase != null && !account.isPlus,
+            nothingToRestore = progress.nothingToRestore,
+            linkState = account.linkState,
+            needsEmailToFinishSignIn = account.pendingEmailLink != null,
+            emailLinkSentTo = progress.emailLinkSentTo,
+            signedInHere = account.user != null && progress.finishedSigningIn,
+            isBusy = progress.isBusy,
+            error = progress.error,
+        )
+    }
 
     /** How many times the user asked for a new TV sign-in code; each change restarts [tvSignIn] */
     private val tvCodesRequested = MutableStateFlow(0)

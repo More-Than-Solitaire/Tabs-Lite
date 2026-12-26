@@ -688,6 +688,8 @@ final class ProGatingTests: XCTestCase {
         XCTAssertEqual(SponsorNoticeModifier.names(["Sam", "Kim", "Lee"]), "Sam, Kim and Lee")
         let notice = SponsorNotice(names: ["Sam", "Kim"], until: Date(timeIntervalSince1970: 1_800_000_000))
         XCTAssertTrue(SponsorNoticeModifier.message(notice).hasPrefix("Pro has been sponsored for everyone by Sam and Kim, until "))
+        let forAccount = SponsorNotice(names: ["Sam"], until: notice.until, isForAccount: true)
+        XCTAssertTrue(SponsorNoticeModifier.message(forAccount).hasPrefix("Pro has been sponsored for you by Sam, until "))
     }
 
     func testProCostsEightNinetyNineAYear() {

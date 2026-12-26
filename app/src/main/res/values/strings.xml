@@ -695,10 +695,13 @@
     <!-- Sponsoring Tabs Lite Pro for everyone -->
     <string name="sponsor_notice_title" translation_description="Title of the dialog shown the first time someone uses a Tabs Lite Pro feature that another person paid for on everyone\'s behalf">This is a Pro feature</string>
     <string name="sponsor_notice_message" translation_description="Body of that dialog. %1$s is the name of the person who paid for Pro for everyone (or several names), %2$s is a date">Pro has been sponsored for everyone by %1$s, until %2$s.</string>
+    <string name="sponsor_notice_message_account" translation_description="Body of that dialog when someone gave Pro to only this user. %1$s is the name of the person who gave it, %2$s is a date">Pro has been sponsored for you by %1$s, until %2$s.</string>
     <string name="sponsor_notice_thanks" translation_description="Button in that dialog: thanks the sponsor and closes it">Thanks!</string>
     <string name="sponsor_names_and" translation_description="A list of names. %1$s is one name, or several separated by commas, and %2$s is the last one">%1$s and %2$s</string>
     <string name="sponsor_active" translation_description="Subscription status when someone else paid for Tabs Lite Pro for everyone. %1$s is a date">Pro is sponsored for everyone until %1$s</string>
     <string name="sponsor_active_by" translation_description="Subscription status when someone else paid for Tabs Lite Pro for everyone. %1$s is their name (or several names), %2$s is a date">Pro is sponsored for everyone by %1$s, until %2$s</string>
+    <string name="sponsor_active_account" translation_description="Subscription status when someone gave Tabs Lite Pro to only this user. %1$s is a date">Pro is sponsored for you until %1$s</string>
+    <string name="sponsor_active_account_by" translation_description="Subscription status when someone gave Tabs Lite Pro to only this user. %1$s is the name of the person who gave it, %2$s is a date">Pro is sponsored for you by %1$s, until %2$s</string>
     <string name="sponsor_sign_in_to_get" translation_description="Shown to signed out users while someone has paid for Tabs Lite Pro for everyone. %1$s is a date">Pro is sponsored for everyone until %1$s. Sign in with a free account to get it.</string>
     <string name="sponsor_title" translation_description="Title of the screen, and the button that opens it, to pay for Tabs Lite Pro for every user of the app">Sponsor Pro for everyone</string>
     <string name="sponsor_intro" translation_description="Explains sponsoring on that screen">Give Tabs Lite Pro to everyone with an account for a year, starting when you pay. The first time they use a Pro feature, they\'ll see your name.</string>

@@ -142,6 +142,66 @@ class SponsorshipTest {
     }
 
     @Test
+    fun proSponsoredForOneAccountSaysWhoItsFrom() = app.scenario {
+        accountServer.sponsorAccount("player", "a1", endsAt)
+        signIn("player")
+        assertTrue(newHome().state.shown().isPlus)
+
+        // the name is in the entitlement, so nothing needs to be read for it
+        val reads = accountServer.sponsorshipReads
+        val notice = useProFeature()
+        assertEquals(listOf("Tabs Lite staff"), notice?.names)
+        assertEquals(endsAt, notice?.until?.toEpochMilliseconds())
+        assertTrue(notice?.isForAccount == true)
+        assertEquals(reads, accountServer.sponsorshipReads)
+
+        thankSponsors()
+        assertEquals(setOf("a1"), accountServer.accountThanks["player"])
+        assertTrue(accountServer.thanks.isEmpty())
+        restart()
+        assertNull(useProFeature())
+
+        // sponsored again later
+        accountServer.sponsorAccount("player", "a2", endsAt + DAY_MS)
+        settle()
+        assertNotNull(useProFeature())
+    }
+
+    @Test
+    fun anAccountSponsoredBothWaysSeesItsOwnSponsorFirst() = app.scenario {
+        accountServer.sponsorAccount("player", "a1", endsAt + DAY_MS)
+        sponsoredBySam()
+        signIn("player")
+
+        assertEquals(listOf("Tabs Lite staff"), useProFeature()?.names)
+        dismissSponsorNotice()
+        val second = useProFeature()
+        assertEquals(listOf("Sam"), second?.names)
+        assertFalse(second?.isForAccount == true)
+
+        val state = newAccountScreen().state.shown()
+        assertEquals(listOf("Tabs Lite staff"), state.proSponsors)
+        assertTrue(state.isProSponsoredForAccount)
+        assertEquals(endsAt + DAY_MS, state.proSponsoredUntil?.toEpochMilliseconds())
+    }
+
+    @Test
+    fun proSponsoredForOneAccountIsQuietWithoutANameOrWithTheirOwnPro() = app.scenario {
+        accountServer.sponsorAccount("player", "a1", endsAt, name = null)
+        signIn("player")
+        assertNull(useProFeature())
+        val state = newAccountScreen().state.shown()
+        assertTrue(state.isProSponsoredForAccount)
+        assertTrue(state.proSponsors.isEmpty())
+
+        accountServer.grantPro("subscriber", source = "google_play")
+        accountServer.sponsorAccount("subscriber", "a2", endsAt)
+        signIn("subscriber")
+        assertNull(useProFeature())
+        assertNull(newAccountScreen().state.shown().proSponsoredUntil)
+    }
+
+    @Test
     fun offlineItWaitsForAnotherTime() = app.scenario {
         sponsoredBySam()
         signIn("player")

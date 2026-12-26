@@ -246,11 +246,14 @@ fun AccountScreen(
     }
 }
 
-/** Says that Pro is sponsored until [until], and by whom, if any names are approved */
+/** Says that Pro is sponsored until [until], for everyone or [isForAccount], and by whom, if there are names to show */
 @Composable
-private fun SponsoredCard(sponsors: List<String>, until: Instant) = InfoCard(
-    text = if (sponsors.isEmpty()) stringResource(id = R.string.sponsor_active, until.formatLongDate())
-    else stringResource(id = R.string.sponsor_active_by, sponsorNames(sponsors), until.formatLongDate())
+private fun SponsoredCard(sponsors: List<String>, until: Instant, isForAccount: Boolean) = InfoCard(
+    text = if (sponsors.isEmpty()) {
+        stringResource(id = if (isForAccount) R.string.sponsor_active_account else R.string.sponsor_active, until.formatLongDate())
+    } else {
+        stringResource(id = if (isForAccount) R.string.sponsor_active_account_by else R.string.sponsor_active_by, sponsorNames(sponsors), until.formatLongDate())
+    }
 )
 
 /** A card listing what Tabs Lite Pro adds */
@@ -511,7 +514,7 @@ private fun SignedInContent(
     if (state.isPlus) {
         val sponsoredUntil = state.proSponsoredUntil
         if (sponsoredUntil != null) {
-            SponsoredCard(state.proSponsors, sponsoredUntil)
+            SponsoredCard(state.proSponsors, sponsoredUntil, state.isProSponsoredForAccount)
         } else if (state.plusHasNoEndDate) {
             InfoCard(text = stringResource(id = R.string.account_plus_active_no_end_date))
         } else {

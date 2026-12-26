@@ -370,7 +370,9 @@ extension SharedStubs.SponsorNoticeUiState {
     init(_ state: Shared.SponsorNoticeUiState) {
         self.init()
         notice = state.notice.map {
-            SharedStubs.SponsorNotice(names: $0.names, until: Date(timeIntervalSince1970: Double($0.until.toEpochMilliseconds()) / 1000))
+            SharedStubs.SponsorNotice(
+                names: $0.names, until: Date(timeIntervalSince1970: Double($0.until.toEpochMilliseconds()) / 1000), isForAccount: $0.isForAccount
+            )
         }
     }
 }
