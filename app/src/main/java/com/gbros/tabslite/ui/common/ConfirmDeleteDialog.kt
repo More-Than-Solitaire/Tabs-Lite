@@ -1,4 +1,4 @@
-package com.gbros.tabslite.ui.playlist
+package com.gbros.tabslite.ui.common
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete

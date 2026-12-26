@@ -90,6 +90,7 @@
     <string name="playlist_empty_description" translation_description="The description shown on the playlist screen for an empty playlist with no songs added">Add songs to your playlist by finding the song you\'d like and selecting the three dot menu at the top right of the screen.</string>
     <string name="song_selection_action_clear" translation_description="Screen reader label of the button that stops picking songs from a list (to add them to a playlist)">Clear selection</string>
     <string name="song_selected" translation_description="Screen reader label of the check mark on a song the user picked from a list (to add it to a playlist)">Selected</string>
+    <string name="message_songs_added_to_favorites" translation_description="Short confirmation shown after the songs the user picked from a list were added to Favorites">Added to favorites</string>
     <string name="message_songs_added_to_playlist" translation_description="Short confirmation shown after the songs the user picked from a list were added to a playlist. %1$s is the playlist's title">Added to %1$s</string>
     <string name="message_add_to_playlist_failed" translation_description="Error shown when a song couldn't be added to a playlist, for example because the playlist was deleted. %1$s is the playlist's title">Couldn\'t add to %1$s</string>
     <string name="select_playlist_dialog_no_selection" translation_description="The playlist text shown when there's no playlist selected in the Add To Playlist dialog. This can happen when no playlists have been created yet.">Select a playlist…</string>
@@ -112,6 +113,7 @@
     <string name="playlist_delete_confirm_title" translation_description="Title of the dialog that asks whether to delete a playlist">Delete playlist?</string>
     <string name="playlist_delete_confirm_message" translation_description="Text of the dialog that asks whether to delete a playlist">Deleting a playlist cannot be undone.</string>
     <string name="playlist_entry_remove_confirm_title" translation_description="Title of the dialog that asks whether to remove a song from a playlist">Remove from playlist?</string>
+    <string name="favorites_remove_confirm_title" translation_description="Title of the dialog that asks whether to remove the songs the user picked from Favorites">Remove from favorites?</string>
     <string name="playlist_entry_remove_confirm_message" translation_description="Text of the dialog that asks whether to remove a song from a playlist">You\'ll have to go find the song again if you want to add it back to the playlist.</string>
     <string name="playlists_empty_description" translation_description="Shown on the home screen's Playlists page while the user has no playlists">Create your first playlist by clicking the + button here, or find a song to start and then select the three dot menu at the top right of the screen</string>
     <string name="playlists_action_create_description" translation_description="Accessibility text for the button on the home screen's Playlists page that creates a playlist">Create Playlist</string>

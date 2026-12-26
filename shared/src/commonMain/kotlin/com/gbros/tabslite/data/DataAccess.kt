@@ -266,6 +266,14 @@ interface DataAccess {
         unlinkAndDelete(getEntryById(entry.entryId) ?: return)
     }
 
+    /** Removes the entries with [entryIds] from their playlists, skipping ones that are already gone */
+    @Transaction
+    suspend fun removeEntries(entryIds: Collection<Int>) {
+        for (entryId in entryIds) {
+            unlinkAndDelete(getEntryById(entryId) ?: continue)
+        }
+    }
+
     /** Removes every entry of the tab from the playlist, linking the neighbours of each to each other */
     @Transaction
     suspend fun removeTabFromPlaylist(tabId: String, playlistId: Int) {
@@ -346,6 +354,10 @@ interface DataAccess {
     /** Whether the tab is in Favorites, emitted again whenever that may have changed */
     @Query("SELECT EXISTS(SELECT * FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID AND tab_id = :tabId)")
     fun observeTabIsFavorite(tabId: String): Flow<Boolean>
+
+    /** The IDs of the tabs in Favorites, in no particular order */
+    @Query("SELECT tab_id FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID")
+    fun observeFavoriteTabIds(): Flow<List<String>>
 
     /** Which of the song's stored tabs are in Favorites or a user playlist, once for each they're in */
     @Query(

@@ -186,6 +186,16 @@ class TestHomeScreen internal constructor(
     }
 
     /**
+     * Add the picked songs to Favorites with the heart button
+     */
+    fun addPickedSongsToFavorites() = viewModel.addSelectedSongsToFavorites()
+
+    /**
+     * Remove the picked songs from the list they're in, confirming it
+     */
+    fun removePickedSongs() = viewModel.removeSelectedSongs()
+
+    /**
      * Import a playlist backup file containing [fileContent], as from the settings menu
      */
     fun importPlaylists(fileContent: String) = importPlaylistsFrom(documents.add("playlist-backup.json", fileContent))
@@ -326,6 +336,16 @@ class TestPlaylistScreen internal constructor(
         viewModel.chooseSelectionTargetPlaylist(playlist)
         viewModel.addSelectedSongsToPlaylist()
     }
+
+    /**
+     * Add the picked songs to Favorites with the heart button
+     */
+    fun addPickedSongsToFavorites() = viewModel.addSelectedSongsToFavorites()
+
+    /**
+     * Remove the picked songs from the list they're in, confirming it
+     */
+    fun removePickedSongs() = viewModel.removeSelectedSongs()
 
     /**
      * In the add to playlist dialog, create a playlist named [title] to add the picked songs to

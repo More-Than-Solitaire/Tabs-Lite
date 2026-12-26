@@ -103,7 +103,7 @@ data class HomeUiState(
     val importProgress: Float = 0f,
     /** The message to show the user, or null; cleared once shown */
     val userMessage: UserMessage? = null,
-    /** The songs picked from Favorites or Popular to add to a playlist */
+    /** The songs picked from Favorites or Popular */
     val selection: SongSelectionUiState = SongSelectionUiState(),
     /** What moderators answered about the user's tabs and fixes that the user hasn't seen, latest first; the menu says so */
     val newResponses: List<ReviewResponse> = emptyList(),
@@ -208,7 +208,7 @@ class HomeViewModel(
             appTheme = settings.appTheme,
             fontStyle = settings.fontStyle,
             showImportTabFormats = !settings.importTabFormatsDismissed,
-            selection = selection,
+            selection = selection.withOptions(favorites + popular, removable = favorites, favorites.mapTo(HashSet()) { it.tab.tabId }),
         )
     }
 
@@ -370,6 +370,14 @@ class HomeViewModel(
             progress.update { it.copy(userMessage = message) }
         }
     }
+
+    /** Adds the picked songs that aren't in Favorites yet to it */
+    fun addSelectedSongsToFavorites() = selection.addToFavorites(state.value.popular.songs) { message ->
+        progress.update { it.copy(userMessage = message) }
+    }
+
+    /** Removes the songs picked from Favorites from it */
+    fun removeSelectedSongs() = selection.removeFrom(state.value.favorites.songs)
 
     /** Writes Favorites and the user's playlists (not Popular) to the backup file [destinationFile] */
     fun exportPlaylists(destinationFile: String) {

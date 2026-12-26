@@ -7,12 +7,13 @@ import com.gbros.tabslite.ui.common.SortBy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Picking several songs from Favorites or a playlist and adding them to a playlist together. */
+/** Picking several songs from Favorites, Popular or a playlist and adding them somewhere, or removing them, together. */
 @RunWith(RobolectricTestRunner::class)
 class AddSongsToPlaylistTest {
     /** The freshly installed app this test runs on. */
@@ -216,5 +217,93 @@ class AddSongsToPlaylistTest {
 
         assertEquals(listOf("Creep"), pickedSongs(home))
         assertEquals(1, home.state.shown().selection.selectedEntryIds.size)
+    }
+
+    @Test
+    fun pickedPopularSongsAreAddedToFavorites() = app.scenario {
+        backend.addTab(songName = "Creep", artistName = "Radiohead", votes = 20)
+        backend.addTab(songName = "Hallelujah", artistName = "Jeff Buckley", votes = 10)
+        refreshPopular()
+        val home = newHome()
+        home.pickSong("Creep")
+        home.pickSong("Hallelujah")
+        val selection = home.state.shown().selection
+        assertTrue(selection.canAddToFavorites)
+        assertFalse("Popular's songs can't be removed", selection.canRemove)
+
+        home.addPickedSongsToFavorites()
+        settle()
+
+        val shown = home.state.shown()
+        assertEquals(setOf("Creep", "Hallelujah"), shown.favorites.songs.map { it.tab.songName }.toSet())
+        assertFalse(shown.selection.isSelecting)
+        assertEquals(Message.SongsAddedToFavorites, shown.userMessage?.message)
+    }
+
+    @Test
+    fun onlyThePickedSongsNotInFavoritesYetAreAdded() = app.scenario {
+        val gig = playlistOf("Gig", "Creep", "Hallelujah")
+        val gigScreen = newPlaylistScreen(gig)
+        val creep = gigScreen.state.shown().songs.first().tab
+        newTabScreen(creep.tabId).tapFavorite()
+        settle()
+
+        gigScreen.pickSong(0)
+        assertFalse("already a favorite", gigScreen.state.shown().selection.canAddToFavorites)
+        gigScreen.pickSong(1)
+        assertTrue(gigScreen.state.shown().selection.canAddToFavorites)
+        gigScreen.addPickedSongsToFavorites()
+        settle()
+
+        assertEquals(listOf("Creep", "Hallelujah"), newHome().state.shown().favorites.songs.map { it.tab.songName }.sorted())
+        assertEquals(listOf("Creep", "Hallelujah"), songsIn(gig))
+        assertEquals(Message.SongsAddedToFavorites, gigScreen.state.shown().userMessage?.message)
+    }
+
+    @Test
+    fun pickedSongsAreRemovedFromThePlaylist() = app.scenario {
+        val gig = playlistOf("Gig", "Creep", "Hallelujah", "Wonderwall", "Yesterday")
+        val gigScreen = newPlaylistScreen(gig)
+        gigScreen.state.shown()
+        // neighbours, so each one's links change while the other is removed
+        gigScreen.pickSong(1)
+        gigScreen.pickSong(2)
+        assertTrue(gigScreen.state.shown().selection.canRemove)
+
+        gigScreen.removePickedSongs()
+        settle()
+
+        assertEquals(listOf("Creep", "Yesterday"), songsIn(gig))
+        assertFalse(gigScreen.state.shown().selection.isSelecting)
+    }
+
+    @Test
+    fun pickedSongsAreRemovedFromFavorites() = app.scenario {
+        favorite("Creep")
+        favorite("Hallelujah")
+        favorite("Wonderwall")
+        val home = newHome()
+        home.pickSong("Creep")
+        home.pickSong("Wonderwall")
+        val selection = home.state.shown().selection
+        assertTrue(selection.canRemove)
+        assertFalse(selection.canAddToFavorites)
+
+        home.removePickedSongs()
+        settle()
+
+        assertEquals(listOf("Hallelujah"), home.state.shown().favorites.songs.map { it.tab.songName })
+    }
+
+    @Test
+    fun songsPickedFromFavoritesAndPopularTogetherCantBeRemoved() = app.scenario {
+        favorite("Hallelujah")
+        backend.addTab(songName = "Creep", artistName = "Radiohead", votes = 20)
+        refreshPopular()
+        val home = newHome()
+        home.pickSong("Hallelujah")
+        home.pickSong("Creep")
+
+        assertFalse(home.state.shown().selection.canRemove)
     }
 }

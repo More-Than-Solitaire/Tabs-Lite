@@ -190,6 +190,9 @@ class PlaylistRepository(
     /** Whether the tab is in Favorites, as that changes */
     fun observeIsFavorite(tabId: String): Flow<Boolean> = dataAccess.observeTabIsFavorite(tabId)
 
+    /** The IDs of the tabs in Favorites, as they change */
+    fun observeFavoriteTabIds(): Flow<Set<String>> = dataAccess.observeFavoriteTabIds().map { it.toSet() }.distinctUntilChanged()
+
     /** Creates an empty playlist and returns it */
     suspend fun createPlaylist(title: String, description: String): Playlist =
         dataAccess.getPlaylist(insertPlaylist(title, description))
@@ -256,6 +259,9 @@ class PlaylistRepository(
 
     /** Removes [entry] from its playlist, linking its neighbours to each other */
     suspend fun removeEntry(entry: PlaylistEntry) = dataAccess.removeEntryFromPlaylist(entry)
+
+    /** Removes the entries with [entryIds] from their playlists, all or none of them */
+    suspend fun removeEntries(entryIds: Collection<Int>) = dataAccess.removeEntries(entryIds)
 
     /** Saves how a tab is transposed: on the entry [entryId] if given, otherwise on the tab's Favorites entry */
     suspend fun saveTranspose(entryId: Int?, tabId: String, transpose: Int) {

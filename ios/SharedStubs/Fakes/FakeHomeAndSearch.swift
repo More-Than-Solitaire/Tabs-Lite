@@ -47,6 +47,8 @@ public final class FakeHomeViewModel: HomeViewModeling {
         state.importProgress = importProgress
         state.userMessage = userMessage
         state.selection = SongSelectionUiState(selectedEntryIds: selectedEntryIds, playlists: store.playlists, targetPlaylist: store.playlists.first { $0.playlistId == targetPlaylistId } ?? store.playlists.first)
+        state.selection.canAddToFavorites = state.popular.songs.contains { selectedEntryIds.contains($0.entry.entryId) && !store.isFavorite($0.tab.tabId) }
+        state.selection.canRemove = !selectedEntryIds.isEmpty && selectedEntryIds.isSubset(of: state.favorites.songs.map(\.entry.entryId))
         state.storageFull = storage.startedFull
         state.proAvailable = store.proAvailable
         state.newResponses = store.newResponses
@@ -80,6 +82,16 @@ public final class FakeHomeViewModel: HomeViewModeling {
         for song in songs { store.addEntry(playlistId: target.playlistId, tabId: song.tab.tabId, transpose: song.entry.transpose) }
         selectedEntryIds = []
         userMessage = UserMessage(.messageSongsAddedToPlaylist, formatArgs: [target.title])
+    }
+    public func addSelectedSongsToFavorites() {
+        let songs = state.popular.songs.filter { selectedEntryIds.contains($0.entry.entryId) && !store.isFavorite($0.tab.tabId) }
+        for song in songs { store.addEntry(playlistId: Playlist.favoritesPlaylistId, tabId: song.tab.tabId, transpose: song.entry.transpose) }
+        selectedEntryIds = []
+        if !songs.isEmpty { userMessage = UserMessage(.messageSongsAddedToFavorites) }
+    }
+    public func removeSelectedSongs() {
+        for entryId in selectedEntryIds { store.removeEntry(entryId) }
+        selectedEntryIds = []
     }
 
     public func exportPlaylists(destinationFile: URL) {

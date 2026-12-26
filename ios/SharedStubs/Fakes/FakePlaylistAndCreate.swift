@@ -50,6 +50,8 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
         state.people = peopleLoaded ? members : nil
         let targets = store.playlists.filter { $0.playlistId != playlistId }
         state.selection = SongSelectionUiState(selectedEntryIds: selectedEntryIds, playlists: targets, targetPlaylist: targets.first { $0.playlistId == targetPlaylistId } ?? targets.first)
+        state.selection.canAddToFavorites = state.songs.contains { selectedEntryIds.contains($0.entry.entryId) && !store.isFavorite($0.tab.tabId) }
+        state.selection.canRemove = !selectedEntryIds.isEmpty && selectedEntryIds.isSubset(of: state.songs.map(\.entry.entryId))
         state.userMessage = userMessage
         return state
     }
@@ -111,6 +113,16 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
         }
         selectedEntryIds = []
         userMessage = UserMessage(.messageSongsAddedToPlaylist, formatArgs: [target.title])
+    }
+    public func addSelectedSongsToFavorites() {
+        let songs = state.songs.filter { selectedEntryIds.contains($0.entry.entryId) && !store.isFavorite($0.tab.tabId) }
+        for song in songs { store.addEntry(playlistId: Playlist.favoritesPlaylistId, tabId: song.tab.tabId, transpose: song.entry.transpose) }
+        selectedEntryIds = []
+        if !songs.isEmpty { userMessage = UserMessage(.messageSongsAddedToFavorites) }
+    }
+    public func removeSelectedSongs() {
+        for entryId in selectedEntryIds { store.removeEntry(entryId) }
+        selectedEntryIds = []
     }
     public func onUserMessageShown() { userMessage = nil }
 }

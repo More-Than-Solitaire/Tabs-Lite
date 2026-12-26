@@ -20,4 +20,8 @@
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
     </plurals>
+    <plurals name="song_selection_remove_confirm_message" translation_description="Text of the dialog that asks whether to remove the songs the user picked from a playlist or Favorites. %d is the number of songs picked">
+        <item quantity="one">%d song will be removed. You\'ll have to find it again if you want to add it back.</item>
+        <item quantity="other">%d songs will be removed. You\'ll have to find them again if you want to add them back.</item>
+    </plurals>
 </resources>

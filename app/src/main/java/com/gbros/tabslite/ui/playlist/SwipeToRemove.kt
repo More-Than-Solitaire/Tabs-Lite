@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.ConfirmDeleteDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 

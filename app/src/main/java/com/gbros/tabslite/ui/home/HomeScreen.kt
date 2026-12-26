@@ -79,6 +79,7 @@ import com.gbros.tabslite.ui.common.LIST_PANE_WIDTH
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongSelectionActions
+import com.gbros.tabslite.ui.common.SongSelectionRemoveDialog
 import com.gbros.tabslite.ui.common.SongSelectionTopBar
 import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.common.TabListDetail
@@ -171,6 +172,8 @@ fun NavGraphBuilder.homeScreen(
                 onChooseTarget = viewModel::chooseSelectionTargetPlaylist,
                 onCreateTarget = viewModel::createSelectionTargetPlaylist,
                 onAddToPlaylist = viewModel::addSelectedSongsToPlaylist,
+                onAddToFavorites = viewModel::addSelectedSongsToFavorites,
+                onRemove = viewModel::removeSelectedSongs,
             )
         }
         val searchBar = rememberTabsSearchBarState(viewModel.tabSearchBarViewModel)
@@ -260,6 +263,7 @@ fun HomeScreen(
     var currentPage by rememberSaveable { mutableStateOf(HomePage.Favorites) }
     var showMenu by rememberSaveable { mutableStateOf(false) }
     var showAddSongsDialog by rememberSaveable { mutableStateOf(false) }
+    var showRemoveSongsDialog by rememberSaveable { mutableStateOf(false) }
     val windowSize = currentWindowSize()
     // the tuner listens to the instrument, so it's hidden without a microphone
     val context = LocalContext.current
@@ -279,8 +283,26 @@ fun HomeScreen(
         SongSelectionAddDialog(state.selection, selectionActions, onDismiss = { showAddSongsDialog = false })
     }
 
+    if (showRemoveSongsDialog) {
+        SongSelectionRemoveDialog(
+            title = stringResource(R.string.favorites_remove_confirm_title),
+            selection = state.selection,
+            actions = selectionActions,
+            onDismiss = { showRemoveSongsDialog = false },
+        )
+    }
+
     val searchBarContent: @Composable ColumnScope.() -> Unit = {
-        HomeSearchBar(state, searchBar, selectionActions, navigation, actions.onStorageFullTryAgain, onOpenMenu = { showMenu = true }, onAddSongsClick = { showAddSongsDialog = true })
+        HomeSearchBar(
+            state = state,
+            searchBar = searchBar,
+            selectionActions = selectionActions,
+            navigation = navigation,
+            onStorageFullTryAgain = actions.onStorageFullTryAgain,
+            onOpenMenu = { showMenu = true },
+            onAddSongsClick = { showAddSongsDialog = true },
+            onRemoveSongsClick = { showRemoveSongsDialog = true },
+        )
     }
     val sortByDropdown: @Composable (HomePage) -> Unit = { page -> HomeSortByDropdown(page, state, actions) }
     val pageContent: @Composable (HomePage) -> Unit = { page -> HomePageContent(page, state, actions, selectionActions, navigation) }
@@ -338,7 +360,7 @@ private fun MenuIconWithDot(hasNewResponse: Boolean, inset: Dp = 0.dp, icon: @Co
 private val DOT_SIZE = 10.dp
 
 /**
- * The search bar (covered by the bar to add songs to a playlist while songs are picked from Favorites or
+ * The search bar (covered by the bar of what to do with the picked songs while any are picked from Favorites or
  * Popular), with the storage warning under it, emitted into the column it's called from
  */
 @Composable
@@ -350,6 +372,7 @@ private fun ColumnScope.HomeSearchBar(
     onStorageFullTryAgain: () -> Unit,
     onOpenMenu: () -> Unit,
     onAddSongsClick: () -> Unit,
+    onRemoveSongsClick: () -> Unit,
 ) {
     Box {
         TabsSearchBar(
@@ -381,6 +404,8 @@ private fun ColumnScope.HomeSearchBar(
                 selection = state.selection,
                 actions = selectionActions,
                 onAddToPlaylistClick = onAddSongsClick,
+                onRemoveClick = onRemoveSongsClick,
+                removeLabel = stringResource(R.string.action_remove_from_favorites),
                 windowInsets = WindowInsets(0),
                 modifier = Modifier
                     .matchParentSize()
