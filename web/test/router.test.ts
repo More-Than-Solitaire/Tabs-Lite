@@ -40,6 +40,8 @@ class FakeHistory {
 let page: EventTarget;
 let fake: FakeHistory;
 let storage: Map<string, string>;
+/** Whether the site is open as an installed app */
+let installed: boolean;
 /** Runs what components do in their layout effects, without rendering them */
 const layoutEffects: (() => void | (() => void))[] = [];
 
@@ -79,6 +81,9 @@ beforeEach(() => {
   });
   vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
   vi.stubGlobal('sessionStorage', { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => storage.set(k, v) });
+  vi.stubGlobal('localStorage', { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => storage.set(k, v), removeItem: (k: string) => storage.delete(k) });
+  installed = false;
+  vi.stubGlobal('matchMedia', () => ({ matches: installed }));
   vi.stubGlobal('requestAnimationFrame', (f: () => void) => setTimeout(f));
   vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
 });
@@ -326,4 +331,63 @@ it('changes the page once a transition has its picture of the old one, and still
   pictures.forEach((ready) => ready());
   show();
   expect([location.pathname, scrollY()]).toEqual(['/songs', 1100]);
+});
+
+it('goes back to a section of the navigation as it was left', async () => {
+  const { navigate, openSection, show } = await load();
+  openSection('/playlists');
+  show();
+  scroll(150);
+  navigate('/playlist/x');
+  show();
+  scroll(800);
+  openSection('/favorites');
+  show();
+  expect(scrollY()).toBe(0);
+  openSection('/playlists');
+  show();
+  expect(location.pathname).toBe('/playlist/x');
+  expect(scrollY()).toBe(800);
+  // Back goes to the section's first page, not the section before
+  fake.back();
+  await settle();
+  show();
+  expect(location.pathname).toBe('/playlists');
+  expect(scrollY()).toBe(150);
+  navigate('/playlist/y');
+  show();
+  openSection('/playlists');
+  show();
+  expect(location.pathname).toBe('/playlists');
+  expect(scrollY()).toBe(150);
+});
+
+it('opens the installed app where it was left, with the pages behind it', async () => {
+  installed = true;
+  fake.entries = [{ state: null, url: 'https://tabslite.com/' }];
+  const { navigate, openSection, show } = await load();
+  openSection('/favorites');
+  show();
+  navigate('/tab/1');
+  show();
+  scroll(640);
+  Object.assign(document, { visibilityState: 'hidden' });
+  document.dispatchEvent(new Event('visibilitychange'));
+
+  // closed by the phone, and opened again at the start URL
+  const reopen = async () => {
+    vi.resetModules();
+    fake.entries = [{ state: null, url: 'https://tabslite.com/' }];
+    fake.index = 0;
+    scroll(0);
+    return load();
+  };
+  await reopen();
+  expect(location.pathname).toBe('/tab/1');
+  expect(scrollY()).toBe(640);
+  expect(fake.paths).toEqual(['/favorites', '/tab/1']);
+
+  installed = false;
+  await reopen();
+  expect(fake.paths).toEqual(['/']);
 });

@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type StateUpdater } from 'preact/hooks';
 import { EntryStore } from './model/entryStore';
+import { asSection, leftAt, parseLeftAt, sectionOf, SectionStacks, type Section, type SectionPage } from './model/sections';
+import { isInstalled } from './store/install';
 import { animatesPages, changePage, moveOf, pageRendered, type PageMove } from './pageTransition';
 
 /**
@@ -14,12 +16,16 @@ interface EntryState {
   overlays: number;
   /** How many of the app's pages are behind this one, for Back to go to; 0 when it was opened from outside */
   depth: number;
+  /** The section of the phone's navigation the page was opened in */
+  section: Section;
 }
 
 /** How many pages back keep their data and scroll position */
-const KEPT_ENTRIES = 30;
+const KEPT_ENTRIES = 40;
 /** Where the scroll positions are kept for a reload, or for a phone closing the page in the background */
 const SCROLLS_KEY = 'tabslite:scroll';
+/** Where the installed app keeps what was on screen, for when the phone closes it (see `leftAt`) */
+const LEFT_AT_KEY = 'tabslite:leftAt';
 /** How long to wait for a page to load enough to scroll back to where it was, in ms */
 const RESTORE_SCROLL_MS = 4_000;
 /** How long to wait for the browser to go back before carrying on without it, in ms */
@@ -34,13 +40,43 @@ const newId = () => `${Date.now().toString(36)}-${(entryCount++).toString(36)}`;
 function readState(): EntryState | null {
   const state = history.state as Partial<EntryState> | null;
   if (typeof state?.id !== 'string' || typeof state.overlays !== 'number') return null;
-  return { id: state.id, overlays: state.overlays, depth: state.depth ?? 0 };
+  return { id: state.id, overlays: state.overlays, depth: state.depth ?? 0, section: asSection(state.section) ?? '/' };
 }
 
+/** The URL on screen without its origin */
+const shownUrl = () => location.href.slice(new URL(location.href).origin.length);
+
+/**
+ * Opens the installed app where it was left a while ago: iOS closes apps in the background, and starts them at the home
+ * page. Returns the pages that are now in the history, or null for an ordinary start.
+ */
+function reopen(): { section: Section; pages: SectionPage[]; scroll: number } | null {
+  if (history.state !== null || shownUrl() !== '/' || !isInstalled()) return null;
+  let left;
+  try {
+    left = parseLeftAt(localStorage.getItem(LEFT_AT_KEY), Date.now());
+  } catch {
+    return null; // storage is blocked
+  }
+  if (!left) return null;
+  const { section, scroll } = left;
+  const pages = left.urls.map((url) => ({ id: newId(), url }));
+  pages.forEach(({ id, url }, depth) => {
+    const state: EntryState = { id, overlays: 0, depth, section };
+    if (depth === 0) history.replaceState(state, '', url);
+    else history.pushState(state, '', url);
+  });
+  return { section, pages, scroll };
+}
+
+const reopened = reopen();
+
 /** The entry the user is on. `href` is the URL to go back to when they decline to leave it with Back. */
-let current = { ...(readState() ?? { id: newId(), overlays: 0, depth: 0 }), href: location.href };
+let current = { ...(readState() ?? { id: newId(), overlays: 0, depth: 0, section: sectionOf(location.pathname) ?? '/' }), href: location.href };
+const sections = new SectionStacks(current.section, { id: current.id, url: shownUrl() });
+if (reopened) sections.switched(reopened.section, reopened.pages);
 /** The current entry's state, as it's kept in the history */
-const entryState = (): EntryState => ({ id: current.id, overlays: current.overlays, depth: current.depth });
+const entryState = (): EntryState => ({ id: current.id, overlays: current.overlays, depth: current.depth, section: current.section });
 /** The entry whose page is on screen, which is behind `current` until the page has rendered */
 let shownId = current.id;
 /** Whether the current page was reached with Back or Forward */
@@ -54,15 +90,52 @@ try {
 } catch {
   // storage is blocked: a reload opens at the top
 }
+if (reopened) store.setScroll(current.id, reopened.scroll);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'hidden') return;
   keepEntry();
+  rememberPlace();
   try {
     sessionStorage.setItem(SCROLLS_KEY, store.scrollsJson());
   } catch {
     // storage is blocked or full
   }
 });
+
+/** Keeps what's on screen for `reopen`, in the installed app. */
+function rememberPlace() {
+  if (!isInstalled()) return;
+  const left = leftAt(sections.current, sections.open, store.scrollOf(current.id) ?? 0, Date.now());
+  try {
+    if (left) localStorage.setItem(LEFT_AT_KEY, JSON.stringify(left));
+    else localStorage.removeItem(LEFT_AT_KEY);
+  } catch {
+    // storage is blocked or full: the app opens at its home page
+  }
+}
+
+/**
+ * Goes to a section of the phone's navigation as it was left: the same page, scrolled to where it was, with Back leading to
+ * the pages before it. From inside the section, it goes to its first page.
+ */
+export function openSection(section: Section) {
+  const leave = () =>
+    atPage(() => {
+      keepEntry();
+      const pages = sections.pagesToOpen(section).map(({ id, url }) => {
+        const page = { id: newId(), url };
+        if (id) store.copy(id, page.id);
+        current = { id: page.id, overlays: 0, depth: current.depth + 1, section, href: new URL(url, location.href).href };
+        history.pushState(entryState(), '', url);
+        return page;
+      });
+      sections.switched(section, pages);
+      traversed = true; // it's come back to, so nothing in it takes focus
+      restoreScroll(store.scrollOf(current.id) ?? 0);
+      changePage('fade', () => window.dispatchEvent(new Event('locationchange')));
+    });
+  if (guardAllows(leave)) leave();
+}
 
 /**
  * Goes to `url` in the app. `replace` takes the current page's place in the history, so Back skips it; when only the
@@ -98,11 +171,13 @@ export function replaceUrl(url: string) {
   // under an open overlay, the page's own entry gets it once Back reaches it (see `popstate`)
   history.replaceState(entryState(), '', url);
   current.href = location.href;
+  sections.urlChanged(shownUrl());
 }
 
 function go(url: string, replace: boolean, move: PageMove) {
   keepEntry();
-  const state: EntryState = { id: newId(), overlays: 0, depth: replace ? current.depth : current.depth + 1 };
+  const state: EntryState = { id: newId(), overlays: 0, depth: replace ? current.depth : current.depth + 1, section: sections.sectionFor(url) };
+  sections.opened({ id: state.id, url }, replace);
   if (replace) history.replaceState(state, '', url);
   else history.pushState(state, '', url);
   current = { ...state, href: location.href };
@@ -242,7 +317,8 @@ window.addEventListener('popstate', (event) => {
   keepEntry();
   overlays.length = 0;
   const { depth } = current;
-  current = { ...(state ?? { id: newId(), overlays: 0, depth: current.depth + 1 }), href: location.href };
+  current = { ...(state ?? { id: newId(), overlays: 0, depth: current.depth + 1, section: current.section }), href: location.href };
+  sections.returned({ id: current.id, url: shownUrl() }, current.section);
   if (!state) {
     // a #hash typed in the address bar, which the browser scrolls to
     history.replaceState(entryState(), '', location.href);
@@ -373,7 +449,8 @@ export function interceptLinks() {
       const { hash } = link;
       atPage(() => {
         keepEntry();
-        current = { id: newId(), overlays: 0, depth: current.depth + 1, href: link.href };
+        current = { id: newId(), overlays: 0, depth: current.depth + 1, section: current.section, href: link.href };
+        sections.opened({ id: current.id, url: link.pathname + link.search + hash }, false);
         shownId = current.id;
         history.pushState(entryState(), '', hash);
         scrollToAnchor(hash);

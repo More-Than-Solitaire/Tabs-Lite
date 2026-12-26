@@ -31,6 +31,12 @@ export class EntryStore {
     this.use(id).data.set(key, value);
   }
 
+  /** Gives the entry `to` what's kept for `from`, for a page opened again. */
+  copy(from: string, to: string) {
+    const entry = this.entries.get(from);
+    if (entry) Object.assign(this.use(to), { scroll: entry.scroll, data: new Map(entry.data) });
+  }
+
   /** The scroll positions as JSON, for `restoreScrolls` after a reload. The data isn't included. */
   scrollsJson(): string {
     return JSON.stringify([...this.entries].flatMap(([id, { scroll }]) => (scroll === undefined ? [] : [[id, scroll]])));

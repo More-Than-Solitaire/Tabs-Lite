@@ -4063,6 +4063,31 @@ fieldset.card legend {
   }
 }
 
+/* Holding a control on a touch screen isn't to select its text; a tab's music, notes and the like still can be */
+@media (pointer: coarse) {
+  button,
+  .button,
+  summary,
+  label,
+  .action-row,
+  .phone-nav,
+  .phone-header,
+  .song-list,
+  .version-list,
+  .playlist-cards,
+  .quick-links {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/* As an installed app, holding a link doesn't open Safari's preview of the page */
+@media (display-mode: standalone) {
+  a {
+    -webkit-touch-callout: none;
+  }
+}
+
 /* An icon (Icon.tsx) */
 .icon {
   display: block;
@@ -4324,14 +4349,50 @@ fieldset.card legend {
     font-weight: 600;
   }
 
-  /* The avatar at the right of the page's heading, or Back at its left. It takes no room of its own: the headings leave it. */
+  /* The avatar at the right of the page's heading, or Back at its left, which stay as the page scrolls. It takes no room of
+     its own: the headings leave it. */
   .phone-header {
-    position: relative;
-    z-index: 1;
+    position: sticky;
+    top: var(--safe-top);
+    z-index: 2;
     height: 0;
   }
 
-  .phone-header > * {
+  /* The page's title, once its heading scrolls away (PhoneNav.tsx) */
+  .phone-title {
+    position: absolute;
+    inset: 0 0 auto;
+    display: grid;
+    place-items: center;
+    height: 3.25rem;
+    padding: 0 3.75rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+  }
+
+  .phone-title.shown {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .phone-title span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* anchors and focused fields scroll to below it */
+  :root {
+    scroll-padding-top: calc(3.5rem + var(--safe-top));
+  }
+
+  /* not the sheet the avatar opens, which is in here too */
+  .phone-header > .icon-button {
     position: absolute;
     top: 0.25rem;
     right: 0.75rem;
@@ -4477,6 +4538,45 @@ fieldset.card legend {
   .entry-list .song-name,
   .playlists .song-name {
     flex-basis: 100%;
+  }
+
+  /* Swiping a row to remove it (useRowSwipe.ts) */
+  .entry-list li {
+    touch-action: pan-y pinch-zoom;
+  }
+
+  .swipe-remove {
+    display: none;
+  }
+
+  .entry-list li.swiped {
+    overflow-x: clip;
+  }
+
+  .entry-list li.swiped > :not(.swipe-remove) {
+    translate: calc(-1 * var(--swipe)) 0;
+  }
+
+  .entry-list li.swiped > .swipe-remove {
+    position: absolute;
+    inset: 0 0 0 auto;
+    display: block;
+    /* its width when the row stays open (rowSwipe.ts: OPEN_PX), and as wide as the row is swiped */
+    min-width: 88px;
+    width: var(--swipe);
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background-color: var(--error);
+    color: var(--bg);
+    font-weight: 600;
+    translate: max(0px, 88px - var(--swipe)) 0;
+  }
+
+  .entry-list li.settling > * {
+    transition:
+      translate 0.2s ease-out,
+      width 0.2s ease-out;
   }
 
   .entry-list .song-artist + .song-meta::before,

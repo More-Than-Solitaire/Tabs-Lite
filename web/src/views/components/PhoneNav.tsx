@@ -1,29 +1,68 @@
-import { useLayoutEffect, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useAccount } from '../../account/account';
 import type { PhoneLayout } from '../../model/tabLayout';
+import { openSection } from '../../router';
 import { isCurrentLink, isEditorPath, isMainPage, isTabPath, phoneLinks, REVIEW } from '../navigation';
 import { ActionRow } from './ActionRow';
 import { BackButton } from './BackButton';
 import { openFeedback } from './Feedback';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
+import { TITLE_SUFFIX } from './usePageChange';
 import { NewResponseDot, NewResponsesLink } from './ReviewResponses';
+
+/** How far a page has to be scrolled for its title to show in the bar, in px */
+const TITLE_FROM_PX = 8;
+
+/**
+ * What stays at the top of a page as it scrolls: `children`, its button, and once the page's heading has started to
+ * scroll away, the heading's text in a bar of its own.
+ */
+function TopBar({ children }: { children: ComponentChildren }) {
+  const header = useRef<HTMLElement>(null);
+  const [title, setTitle] = useState('');
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const update = () => {
+      const main = document.querySelector('main');
+      if (!header.current || !main) return;
+      // it sticks where the page has moved from
+      const isScrolled = header.current.getBoundingClientRect().top - main.getBoundingClientRect().top > TITLE_FROM_PX;
+      setScrolled(isScrolled);
+      // read each time, as a page can learn its name late; a page of search results only has the document's
+      if (isScrolled) setTitle(main.querySelector('h1')?.textContent || document.title.replace(TITLE_SUFFIX, ''));
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
+  return (
+    <header class="phone-header" ref={header}>
+      {/* the heading itself is still in the page for screen readers */}
+      <div class={scrolled ? 'phone-title shown' : 'phone-title'} aria-hidden="true">
+        <span>{title}</span>
+      </div>
+      {children}
+    </header>
+  );
+}
 
 /** Beside a page's heading on phones: the avatar on the main pages (when it isn't in the rail), and Back on the others. */
 export function PhoneHeader({ path, layout }: { path: string; layout: PhoneLayout }) {
   if (isTabPath(path)) return null; // tabs have their own top bar
   if (!isMainPage(path)) {
     return (
-      <header class="phone-header">
+      <TopBar>
         <BackButton up={path.startsWith('/playlist/') ? '/playlists' : '/'} />
-      </header>
+      </TopBar>
     );
   }
   if (layout === 'rail') return null;
   return (
-    <header class="phone-header">
+    <TopBar>
       <AvatarButton />
-    </header>
+    </TopBar>
   );
 }
 
@@ -49,8 +88,12 @@ export function PhoneNav({ path, layout }: { path: string; layout: PhoneLayout }
           key={href}
           href={href}
           aria-current={isCurrentLink(href, path) ? 'page' : undefined}
-          // the page it's on already: back to its top, like apps do
-          onClick={() => path === href && window.scrollTo({ top: 0, behavior: 'smooth' })}
+          onClick={(event) => {
+            event.preventDefault();
+            // the page it's on already: back to its top, like apps do
+            if (path === href) window.scrollTo({ top: 0, behavior: 'smooth' });
+            else openSection(href);
+          }}
         >
           <span class="nav-pill">
             <Icon name={icon} />
