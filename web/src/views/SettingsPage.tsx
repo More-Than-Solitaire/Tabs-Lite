@@ -108,7 +108,7 @@ export function SettingsPage() {
       <fieldset>
         <legend>Backup</legend>
         <p class="hint">Favorites and playlists are stored in this browser. Export them to keep a copy or move them to the app.</p>
-        <button type="button" onClick={exportLibrary}>
+        <button type="button" onClick={() => void exportLibrary()}>
           Export playlists
         </button>{' '}
         <a href="/playlists">Import…</a>

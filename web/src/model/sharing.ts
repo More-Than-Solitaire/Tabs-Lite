@@ -35,7 +35,8 @@ export const MAX_SHARED_VIA = 20;
 /** The longest name someone can show the owner when they join. */
 export const MAX_NAME_LENGTH = 100;
 
-const LINK_ORIGIN = 'https://tabslite.com';
+/** Where the links people share lead, whichever host the site is open on. */
+export const LINK_ORIGIN = 'https://tabslite.com';
 const SECRET_BYTES = 32;
 
 /** 32 random bytes, base64url without padding (43 characters). */

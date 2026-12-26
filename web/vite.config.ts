@@ -3,6 +3,7 @@ import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
+import { LAUNCH_FOLDER, LAUNCH_IMAGES } from './src/model/launchImages.ts';
 
 /** Whether `output` is only for pages that load it on demand: playlist sync, the TV cast page, moderators' review page, and the full Firestore SDK they share */
 function onDemandOnly(output: { type: string; name?: string; moduleIds?: string[] }): boolean {
@@ -20,8 +21,11 @@ function serviceWorker(): Plugin {
     name: 'tabslite-service-worker',
     apply: 'build',
     generateBundle(_, bundle) {
-      // .well-known must always come from Hosting; index.html is precached as `/`
-      const publicFiles = readdirSync('public').filter((f) => !f.startsWith('.'));
+      // .well-known must always come from Hosting; index.html is precached as `/`. Folders are left out: iOS keeps the
+      // one launch image it needs itself, so nobody should download them all
+      const publicFiles = readdirSync('public', { withFileTypes: true })
+        .filter((f) => f.isFile() && !f.name.startsWith('.'))
+        .map((f) => f.name);
       const built = Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'index.html');
       // only accounts that sync and the TV cast page need the full Firestore SDK; they're saved when first used
       const files = [...built.filter((f) => !onDemandOnly(bundle[f])), ...publicFiles].sort();
@@ -40,6 +44,19 @@ function serviceWorker(): Plugin {
   };
 }
 
+/** Adds a link to the page for each of the installed iOS app's launch images. */
+function launchImages(): Plugin {
+  return {
+    name: 'tabslite-launch-images',
+    transformIndexHtml: () =>
+      LAUNCH_IMAGES.map(({ file, media }) => ({
+        tag: 'link',
+        attrs: { rel: 'apple-touch-startup-image', media, href: `/${LAUNCH_FOLDER}/${file}` },
+        injectTo: 'head',
+      })),
+  };
+}
+
 /**
  * Source maps go to Sentry, so its stack traces show the TypeScript, and are deleted before
  * deploying. Only when SENTRY_AUTH_TOKEN is set (CI on master); other builds have no source maps.
@@ -53,6 +70,7 @@ export default defineConfig({
   plugins: [
     preact(),
     serviceWorker(),
+    launchImages(),
     uploadSourceMaps &&
       sentryVitePlugin({
         org: 'more-than-solitaire',
