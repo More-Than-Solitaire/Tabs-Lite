@@ -47,6 +47,31 @@
           "referenceName" : "Tabs Lite Pro (yearly)",
           "subscriptionGroupID" : "21800001",
           "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "0.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "21800003",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Sync, sharing, the page turner pedal and more, for a month",
+              "displayName" : "Tabs Lite Pro (monthly)",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "tabslite_pro_monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Tabs Lite Pro (monthly)",
+          "subscriptionGroupID" : "21800001",
+          "type" : "RecurringSubscription"
         }
       ]
     }

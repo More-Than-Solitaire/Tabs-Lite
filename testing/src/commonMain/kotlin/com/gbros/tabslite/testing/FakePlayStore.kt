@@ -1,5 +1,6 @@
 package com.gbros.tabslite.testing
 
+import com.gbros.tabslite.data.ProPlan
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.SponsorPlan
 import com.gbros.tabslite.data.StoreRestoreResult
@@ -21,6 +22,9 @@ class FakePlayStore : ProPurchases {
 
     private val _product = MutableStateFlow<ProPurchases.Product?>(ProPurchases.Product(formattedPrice = "$9.99"))
     override val product: StateFlow<ProPurchases.Product?> = _product.asStateFlow()
+
+    private val _monthlyProduct = MutableStateFlow<ProPurchases.Product?>(ProPurchases.Product(formattedPrice = "$1.99"))
+    override val monthlyProduct: StateFlow<ProPurchases.Product?> = _monthlyProduct.asStateFlow()
 
     private val _purchase = MutableStateFlow<ProPurchases.Purchase?>(null)
     override val purchase: StateFlow<ProPurchases.Purchase?> = _purchase.asStateFlow()
@@ -50,7 +54,7 @@ class FakePlayStore : ProPurchases {
      */
     fun uninstall() {
         isStoreInstalled = false
-        _product.value = null
+        stopSelling()
     }
 
     /** This build has no store to sell Pro in, as on Fire TV */
@@ -64,6 +68,12 @@ class FakePlayStore : ProPurchases {
      */
     fun stopSelling() {
         _product.value = null
+        stopSellingMonthly()
+    }
+
+    /** The store only sells Pro yearly */
+    fun stopSellingMonthly() {
+        _monthlyProduct.value = null
     }
 
     /**
@@ -133,15 +143,15 @@ class FakePlayStore : ProPurchases {
         return restoreResult
     }
 
-    override fun launchPurchase(host: UiHost, obfuscatedAccountId: String): Boolean {
-        if (_product.value == null) return false
+    override fun launchPurchase(host: UiHost, obfuscatedAccountId: String, plan: ProPlan): Boolean {
+        if ((if (plan == ProPlan.Monthly) _monthlyProduct else _product).value == null) return false
         _purchaseFailed.value = false
         when {
             userCancels -> {}
             purchasesFail -> _purchaseFailed.value = true
             else -> {
                 obfuscatedAccountIds += obfuscatedAccountId
-                _purchase.value = ProPurchases.Purchase("purchase-${nextToken++}")
+                _purchase.value = ProPurchases.Purchase("purchase-${nextToken++}", plan = plan)
             }
         }
         return true

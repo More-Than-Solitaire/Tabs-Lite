@@ -4612,6 +4612,18 @@
         }
       }
     },
+    "ios_subscription_terms_monthly": {
+      "comment": "Under the buttons to subscribe yearly or monthly. %1$@ is the localized yearly price, e.g. $8.99, and %2$@ the monthly one, e.g. $0.99",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabs Lite Pro is %1$@ a year or %2$@ a month. It renews by itself until you cancel it in your App Store subscriptions."
+          }
+        }
+      }
+    },
     "ios_tab_details": {
       "comment": "Button that shows or hides the difficulty, tuning and capo fields while writing a tab",
       "extractionState": "manual",
@@ -7863,6 +7875,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Subscribe for %1$@ / year"
+          }
+        }
+      }
+    },
+    "plus_action_subscribe_monthly": {
+      "comment": "Button to buy the monthly Tabs Lite Pro subscription, under the yearly one. %1$@ is the localized monthly price, e.g. $1.00",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subscribe for %1$@ / month"
           }
         }
       }

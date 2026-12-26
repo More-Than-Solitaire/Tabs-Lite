@@ -78,9 +78,9 @@ navigate only through `Router`.
 iOS gates the same features as Android, the same way, and nothing else. Every gated screen reads `isPlus` from its
 UI state, and the fakes give each Pro setting its free value and ignore its changes without Pro, as the Kotlin
 ViewModels do (`FakeStore.isPlus`, off by default; the `-pro` launch argument turns it on). `ProBadge` is
-Android's: "Pro" with a star when the account has Pro, or a lock when it doesn't. Pro is **$8.99 a year**:
-the account screen shows `plus_action_subscribe` ("Subscribe for %1$@ / year") with StoreKit's price, as
-Android does with Play's, and `FakeStoreBilling` returns $8.99.
+Android's: "Pro" with a star when the account has Pro, or a lock when it doesn't. Pro is **$8.99 a year or $0.99 a month**:
+the account screen shows `plus_action_subscribe` ("Subscribe for %1$@ / year") and `plus_action_subscribe_monthly` with
+StoreKit's prices, as Android does with Play's, and `FakeStoreBilling` returns those.
 
 | Pro feature | Where | Without Pro (Android and iOS) |
 | --- | --- | --- |

@@ -745,6 +745,7 @@
     <string name="plus_benefit_instruments" translation_description="Tabs Lite Pro benefit: chord diagrams and the tuner have more instruments (such as 7-string guitar and tenor banjo) and alternate tunings">More instruments and alternate tunings</string>
     <string name="plus_benefit_simplify" translation_description="Tabs Lite Pro benefit: the user picks exactly which kinds of chord simplified tabs keep">Custom tab simplification</string>
     <string name="plus_action_subscribe" translation_description="Button to buy the yearly Tabs Lite Pro subscription. %1$s is the localized yearly price, e.g. $7.00">Subscribe for %1$s / year</string>
+    <string name="plus_action_subscribe_monthly" translation_description="Button to buy the monthly Tabs Lite Pro subscription, under the yearly one. %1$s is the localized monthly price, e.g. $1.00">Subscribe for %1$s / month</string>
     <string name="plus_action_get" translation_description="Short button that opens the Tabs Lite Pro screen, shown next to features that need Pro">Get Pro</string>
     <string name="account_title" translation_description="Title of the screen to sign in or out, and to get Tabs Lite Pro">Account</string>
     <string name="account_free_title" translation_description="Heading above the sign-in options, telling signed out users that an account costs nothing">Accounts are free</string>

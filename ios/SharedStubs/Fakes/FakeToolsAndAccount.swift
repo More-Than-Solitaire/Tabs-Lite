@@ -204,6 +204,7 @@ public final class FakeAccountViewModel: AccountViewModeling {
         state.plusExpiresAt = store.hasPro ? Date(timeIntervalSince1970: Double(SampleData.now) / 1000 + 30 * 86_400) : nil
         state.hasStoreSubscription = store.hasPro
         state.plusPrice = billing.plusPrice
+        state.plusMonthlyPrice = billing.plusMonthlyPrice
         state.purchaseFailed = purchaseFailed
         state.nothingToRestore = nothingToRestore
         state.linkState = store.hasPro ? .linked : .idle
@@ -213,10 +214,10 @@ public final class FakeAccountViewModel: AccountViewModeling {
         return state
     }
 
-    public func subscribe() {
+    public func subscribe(monthly: Bool) {
         isBusy = true
         Task { @MainActor in
-            let bought = (try? await billing.purchase(appAccountToken: UUID())) ?? false
+            let bought = (try? await billing.purchase(appAccountToken: UUID(), monthly: monthly)) ?? false
             if bought { store.isPlus = true } else { purchaseFailed = true }
             isBusy = false
         }
@@ -268,9 +269,10 @@ public final class FakeGoogleSignIn: GoogleSignInProvider {
 
 public final class FakeStoreBilling: StoreBilling {
     public init() {}
-    /// Tabs Lite Pro is $8.99 a year on iOS; StoreKit gives the localized price (`Product.displayPrice`)
+    /// Tabs Lite Pro is $8.99 a year or $0.99 a month on iOS; StoreKit gives the localized price (`Product.displayPrice`)
     public var plusPrice: String? { "$8.99" }
-    public func purchase(appAccountToken: UUID) async throws -> Bool { true }
+    public var plusMonthlyPrice: String? { "$0.99" }
+    public func purchase(appAccountToken: UUID, monthly: Bool) async throws -> Bool { true }
 }
 
 public final class FakeTabPdfRenderer: TabPdfRenderer {

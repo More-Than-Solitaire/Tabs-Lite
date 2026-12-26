@@ -16,12 +16,15 @@ import UIKit
 @MainActor
 final class StoreKitService: NSObject, Shared.StoreBridge {
     /// The yearly auto-renewing subscription in App Store Connect (ios/RELEASING.md)
-    static let productId = "tabslite_pro_yearly"
+    static let yearlyProductId = "tabslite_pro_yearly"
+    /// The monthly one, in the same subscription group, so the App Store lets a subscriber have only one of them
+    static let monthlyProductId = "tabslite_pro_monthly"
 
     private var listener: (any Shared.StoreListener)?
-    private var product: Product?
-    /// The product request in flight, so loads that overlap share it
-    private var productRequest: Task<Product?, Never>?
+    /// The subscriptions the App Store has, by product ID; empty until they load
+    private var products: [String: Product] = [:]
+    /// The products request in flight, so loads that overlap share it
+    private var productsRequest: Task<[String: Product], Never>?
     nonisolated(unsafe) private var updates: Task<Void, Never>?
     nonisolated(unsafe) private var foregroundObserver: (any NSObjectProtocol)?
 
@@ -38,11 +41,12 @@ final class StoreKitService: NSObject, Shared.StoreBridge {
         Task { @MainActor in self.begin(listener) }
     }
 
-    /// - Returns: false if `appAccountToken` isn't a UUID. The product is loaded first if it hasn't been yet
+    /// - Returns: false if `appAccountToken` isn't a UUID. The products are loaded first if it hasn't been yet
     ///   (an earlier load failed); if it still can't be, the listener hears `onPurchaseFailed`.
-    nonisolated func purchase(appAccountToken: String) -> Bool {
+    nonisolated func purchase(appAccountToken: String, plan: Shared.ProPlan) -> Bool {
         guard let token = UUID(uuidString: appAccountToken) else { return false }
-        Task { @MainActor in await self.buy(token) }
+        let productId = plan == .monthly ? Self.monthlyProductId : Self.yearlyProductId
+        Task { @MainActor in await self.buy(productId, token) }
         return true
     }
 
@@ -61,11 +65,15 @@ final class StoreKitService: NSObject, Shared.StoreBridge {
         }
     }
 
-    /// Load the product (unless it's loaded already), then report it and the current subscription
+    /// Load the products (unless they're loaded already), then report them and the current subscription
     func load() async {
-        let product = await loadProduct()
-        listener?.onProduct(formattedPrice: product?.displayPrice)
+        reportPrices(await loadProducts())
         await reportCurrentSubscription()
+    }
+
+    private func reportPrices(_ products: [String: Product]) {
+        listener?.onProduct(formattedPrice: products[Self.yearlyProductId]?.displayPrice)
+        listener?.onMonthlyProduct(formattedPrice: products[Self.monthlyProductId]?.displayPrice)
     }
 
     private func begin(_ listener: any Shared.StoreListener) {
@@ -87,13 +95,14 @@ final class StoreKitService: NSObject, Shared.StoreBridge {
         Task { await load() }
     }
 
-    private func buy(_ token: UUID) async {
-        let wasLoaded = product != nil
-        guard let product = await loadProduct() else {
+    private func buy(_ productId: String, _ token: UUID) async {
+        let wasLoaded = !products.isEmpty
+        let loaded = await loadProducts()
+        guard let product = loaded[productId] else {
             listener?.onPurchaseFailed()
             return
         }
-        if !wasLoaded { listener?.onProduct(formattedPrice: product.displayPrice) }
+        if !wasLoaded { reportPrices(loaded) }
         do {
             switch try await product.purchase(options: [.appAccountToken(token)]) {
             case .success(let result):
@@ -109,15 +118,18 @@ final class StoreKitService: NSObject, Shared.StoreBridge {
         }
     }
 
-    /// The product, requesting it from the App Store unless it's been loaded already, or nil if it can't be
-    private func loadProduct() async -> Product? {
-        if let product { return product }
-        if let productRequest { return await productRequest.value }
-        let request = Task { try? await Product.products(for: [Self.productId]).first }
-        productRequest = request
+    /// The products, requesting them from the App Store unless they've been loaded already; empty if they can't be
+    private func loadProducts() async -> [String: Product] {
+        if !products.isEmpty { return products }
+        if let productsRequest { return await productsRequest.value }
+        let request = Task {
+            let found = (try? await Product.products(for: [Self.yearlyProductId, Self.monthlyProductId])) ?? []
+            return Dictionary(uniqueKeysWithValues: found.map { ($0.id, $0) })
+        }
+        productsRequest = request
         let loaded = await request.value
-        productRequest = nil
-        product = loaded
+        productsRequest = nil
+        products = loaded
         return loaded
     }
 
@@ -132,7 +144,7 @@ final class StoreKitService: NSObject, Shared.StoreBridge {
     private func reportCurrentSubscription() async {
         var current: VerificationResult<Transaction>?
         for await result in Transaction.currentEntitlements {
-            if case .verified(let transaction) = result, transaction.productID == Self.productId, transaction.revocationDate == nil {
+            if case .verified(let transaction) = result, [Self.yearlyProductId, Self.monthlyProductId].contains(transaction.productID), transaction.revocationDate == nil {
                 current = result
             }
         }

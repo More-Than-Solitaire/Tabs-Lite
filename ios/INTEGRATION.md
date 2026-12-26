@@ -284,7 +284,7 @@ Email sign-in links open the app through `applinks:tabslite.firebaseapp.com`; `S
 
 `ProPurchases` on iOS is `BridgedProPurchases` (`commonMain/.../data/BridgedProPurchases.kt`) over `StoreBridge`,
 which Swift implements with StoreKit 2 (`Platform/StoreKitService.swift`): it loads the `tabslite_pro_yearly`
-product, buys it with `appAccountToken` set, finishes transactions, listens to `Transaction.updates` from launch,
+and `tabslite_pro_monthly` products, buys one with `appAccountToken` set, finishes transactions, listens to `Transaction.updates` from launch,
 and reports the current subscription from `Transaction.currentEntitlements` as its signed transaction (JWS). As on
 Android, the store never grants Pro: `AccountRepository` links the purchase (now `ProPurchases.Purchase` says which
 store it came from) by calling `AccountFunctions.linkAppStorePurchase`, and Pro follows the account's entitlement,

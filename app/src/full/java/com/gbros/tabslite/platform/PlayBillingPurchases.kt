@@ -18,7 +18,7 @@ import com.android.billingclient.api.QueryPurchasesParams
 import com.android.billingclient.api.acknowledgePurchase
 import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
-import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.ProPlan
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.SponsorPlan
 import com.gbros.tabslite.data.UiHost
@@ -61,14 +61,18 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
     private var connectionAttempts = 0
 
     /**
-     * The Pro subscription's Play listing, which the purchase flow needs
+     * The Pro subscriptions' Play listings, which the purchase flow needs
      */
     @Volatile
-    private var plusProductDetails: ProductDetails? = null
+    private var plusProductDetails: Map<ProPlan, ProductDetails> = emptyMap()
 
-    /** The Pro subscription's price, or null until it's loaded */
+    /** The yearly Pro subscription's price, or null until it's loaded */
     private val _product = MutableStateFlow<ProPurchases.Product?>(null)
     override val product: StateFlow<ProPurchases.Product?> = _product.asStateFlow()
+
+    /** The monthly Pro subscription's price, or null until it's loaded or if Play doesn't sell it */
+    private val _monthlyProduct = MutableStateFlow<ProPurchases.Product?>(null)
+    override val monthlyProduct: StateFlow<ProPurchases.Product?> = _monthlyProduct.asStateFlow()
 
     /** Whether the last purchase failed with an error */
     private val _purchaseFailed = MutableStateFlow(false)
@@ -98,6 +102,10 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
     @Volatile
     private var sponsorPlanLaunched: SponsorPlan? = null
 
+    /** The Pro plan whose purchase sheet was opened last, for the same reason */
+    @Volatile
+    private var proPlanLaunched = ProPlan.Yearly
+
     override fun start() {
         if (billingClient != null) return
 
@@ -126,7 +134,7 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
                         connecting.set(false)
                         connectionAttempts = 0
                         scope.launch {
-                            loadPlusProduct(client)
+                            loadPlusProducts(client)
                             loadSponsorProducts(client)
                             refreshPurchases()
                         }
@@ -170,7 +178,7 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
         val client = billingClient ?: return
         if (client.isReady) {
             scope.launch {
-                if (plusProductDetails == null) loadPlusProduct(client)
+                if (plusProductDetails.isEmpty()) loadPlusProducts(client)
                 if (sponsorProductDetails.isEmpty()) loadSponsorProducts(client)
                 refreshPurchases()
             }
@@ -203,9 +211,9 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
         override fun onActivityDestroyed(activity: Activity) {}
     }
 
-    override fun launchPurchase(host: UiHost, obfuscatedAccountId: String): Boolean {
+    override fun launchPurchase(host: UiHost, obfuscatedAccountId: String, plan: ProPlan): Boolean {
         val client = billingClient ?: return false
-        val product = plusProductDetails ?: return false
+        val product = plusProductDetails[plan] ?: return false
         val offerToken = product.subscriptionOfferDetails?.firstOrNull()?.offerToken ?: return false
 
         val params = BillingFlowParams.newBuilder()
@@ -221,6 +229,7 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
             .build()
         _purchaseFailed.value = false
         sponsorPlanLaunched = null
+        proPlanLaunched = plan
         val result = client.launchBillingFlow(host.activity, params)
         return result.responseCode == BillingClient.BillingResponseCode.OK
     }
@@ -272,17 +281,18 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
             BillingClient.BillingResponseCode.OK -> {
                 // also called when a pending purchase completes, so only a purchase that's done
                 // counts as a success, and a pending one as pending
-                val plusPurchase = purchases.orEmpty().firstOrNull { it.products.contains(AccountRepository.PLUS_PRODUCT_ID) }
+                val plusPurchase = purchases.orEmpty().firstOrNull { proPlan(it) != null }
+                val plan = metricName(plusPurchase?.let(::proPlan) ?: proPlanLaunched)
                 when (plusPurchase?.purchaseState) {
-                    Purchase.PurchaseState.PURCHASED -> UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.SUCCESS)
-                    Purchase.PurchaseState.PENDING -> UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.PENDING)
+                    Purchase.PurchaseState.PURCHASED -> UsageMetrics.proPurchaseFinished(plan, UsageMetrics.Outcome.SUCCESS)
+                    Purchase.PurchaseState.PENDING -> UsageMetrics.proPurchaseFinished(plan, UsageMetrics.Outcome.PENDING)
                     else -> AppLog.i(TAG, "Purchases updated without a Pro purchase: ${plusPurchase?.purchaseState}")
                 }
                 scope.launch { handlePurchases(purchases.orEmpty()) }
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> {
                 AppLog.i(TAG, "Pro purchase cancelled")
-                UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.CANCELLED)
+                UsageMetrics.proPurchaseFinished(metricName(proPlanLaunched), UsageMetrics.Outcome.CANCELLED)
             }
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
                 // this Play account already has Pro (e.g. bought on another device, or a pending
@@ -297,11 +307,17 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
                     "pro.purchase",
                     ErrorReports.tags("response_code" to billingResult.responseCode),
                 )
-                UsageMetrics.proPurchaseFinished(UsageMetrics.Outcome.ERROR)
+                UsageMetrics.proPurchaseFinished(metricName(proPlanLaunched), UsageMetrics.Outcome.ERROR)
                 _purchaseFailed.value = true
             }
         }
     }
+
+    /** The Pro plan [purchase] is for, or null if it's a sponsorship */
+    private fun proPlan(purchase: Purchase): ProPlan? = purchase.products.firstNotNullOfOrNull(ProPlan::fromPlayProductId)
+
+    /** [plan] as [UsageMetrics.proPurchaseFinished] takes it */
+    private fun metricName(plan: ProPlan) = plan.name.lowercase()
 
     /** The sponsorship [purchase] is for, or null if it's Pro */
     private fun sponsorPlan(purchase: Purchase): SponsorPlan? = purchase.products.firstNotNullOfOrNull(SponsorPlan::fromProductId)
@@ -371,26 +387,25 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
         }
     }
 
-    /** Loads the Pro subscription's Play listing into [plusProductDetails] and its price into [product] */
-    private suspend fun loadPlusProduct(client: BillingClient) {
+    /** Loads the Pro subscriptions' Play listings into [plusProductDetails] and their prices into [product] and [monthlyProduct] */
+    private suspend fun loadPlusProducts(client: BillingClient) {
         val params = QueryProductDetailsParams.newBuilder()
             .setProductList(
-                listOf(
+                ProPlan.entries.map { plan ->
                     QueryProductDetailsParams.Product.newBuilder()
-                        .setProductId(AccountRepository.PLUS_PRODUCT_ID)
+                        .setProductId(plan.playProductId)
                         .setProductType(BillingClient.ProductType.SUBS)
                         .build()
-                )
+                }
             )
             .build()
         try {
             val result = client.queryProductDetails(params)
-            val product = result.productDetailsList?.firstOrNull { it.productId == AccountRepository.PLUS_PRODUCT_ID }
-            plusProductDetails = product
-            _product.value = product?.let { details ->
-                ProPurchases.Product(formattedPrice = details.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice)
-            }
-            if (product == null) {
+            val found = result.productDetailsList.orEmpty().mapNotNull { details -> ProPlan.fromPlayProductId(details.productId)?.let { it to details } }.toMap()
+            plusProductDetails = found
+            _product.value = found[ProPlan.Yearly]?.let(::subscriptionProduct)
+            _monthlyProduct.value = found[ProPlan.Monthly]?.let(::subscriptionProduct)
+            if (found.isEmpty()) {
                 AppLog.i(TAG, "Pro product not found: ${result.billingResult.responseCode} ${result.billingResult.debugMessage}")
             }
         } catch (ex: Exception) {
@@ -398,11 +413,16 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
         }
     }
 
+    /** [details]' price once any introductory offer is over */
+    private fun subscriptionProduct(details: ProductDetails) =
+        ProPurchases.Product(formattedPrice = details.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice)
+
     /** Shows the completed Pro purchase among [purchases] in [purchase], acknowledging it if it isn't yet */
     private suspend fun handlePurchases(purchases: List<Purchase>) {
-        val plusPurchase = purchases.firstOrNull { purchase ->
-            purchase.products.contains(AccountRepository.PLUS_PRODUCT_ID) && purchase.purchaseState == Purchase.PurchaseState.PURCHASED
-        }
+        // the newest, as someone changing plans can still have the old one until it runs out
+        val plusPurchase = purchases
+            .filter { proPlan(it) != null && it.purchaseState == Purchase.PurchaseState.PURCHASED }
+            .maxByOrNull { it.purchaseTime }
 
         if (plusPurchase != null && !plusPurchase.isAcknowledged) {
             // acknowledge right away so Play doesn't refund the purchase after 3 days if the user
@@ -417,7 +437,7 @@ class PlayBillingPurchases(context: Context, private val scope: CoroutineScope) 
             }
         }
 
-        _purchase.value = plusPurchase?.let { ProPurchases.Purchase(it.purchaseToken) }
+        _purchase.value = plusPurchase?.let { ProPurchases.Purchase(it.purchaseToken, plan = proPlan(it)!!) }
     }
 
     private companion object {

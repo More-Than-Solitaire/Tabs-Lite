@@ -41,7 +41,7 @@ For the free edition, skip the items below about In-App Purchase, the subscripti
   sends `ActionCodeSettings` with the iOS bundle ID and the Android package).
 - [ ] **App Store Connect subscription.** Create the app, a subscription group "Tabs Lite Pro" and an auto-renewable
   subscription with product ID `tabslite_pro_yearly`, one year, at $8.99 (the price the Android listing and
-  `ios/StoreKit/TabsLitePro.storekit` use). Turn on App Store Server Notifications V2 to the backend's endpoint
+  `ios/StoreKit/TabsLitePro.storekit` use), and in the same group `tabslite_pro_monthly`, one month, at $0.99. Turn on App Store Server Notifications V2 to the backend's endpoint
   once it exists (INTEGRATION.md, "App Store purchases").
 - [ ] **Backend.** Deploy the App Store functions tabslite-backend is building (`linkAppStorePurchase`,
   `onAppStoreNotification`; INTEGRATION.md, "App Store purchases"); Pro can't be bought on iOS before that. Add the

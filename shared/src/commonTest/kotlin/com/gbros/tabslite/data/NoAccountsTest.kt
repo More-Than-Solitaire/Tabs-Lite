@@ -28,7 +28,7 @@ class NoAccountsTest {
         assertNull(NoProPurchases.product.value)
         assertNull(NoProPurchases.purchase.value)
         assertFalse(NoProPurchases.purchaseFailed.value)
-        assertFalse(NoProPurchases.launchPurchase(NoUiHost, "account"))
+        assertFalse(NoProPurchases.launchPurchase(NoUiHost, "account", ProPlan.Yearly))
     }
 
     @Test

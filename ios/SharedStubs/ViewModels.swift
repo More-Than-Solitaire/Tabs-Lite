@@ -363,8 +363,8 @@ public protocol ReviewResponsesViewModeling: AnyObject, Observable {
 /// `ui.account.AccountViewModel`, with Sign in with Apple and StoreKit in place of Play Billing
 public protocol AccountViewModeling: AnyObject, Observable {
     var state: AccountUiState { get }
-    /// Buy Pro with StoreKit (`subscribe(activity)` on Android)
-    func subscribe()
+    /// Buy Pro with StoreKit, paid monthly or yearly (`subscribe(activity, plan)` on Android)
+    func subscribe(monthly: Bool)
     /// Look for a subscription bought before with this App Store account
     func restorePurchases()
     func signInWithApple(idToken: String, rawNonce: String)

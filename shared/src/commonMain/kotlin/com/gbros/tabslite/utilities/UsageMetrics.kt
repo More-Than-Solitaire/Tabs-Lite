@@ -549,9 +549,9 @@ object UsageMetrics {
         count("tab.publish", null, outcomeAttributes(outcome) + ("kind" to if (isFix) "fix" else "tab"))
     }
 
-    /** A Pro purchase flow finished */
-    fun proPurchaseFinished(outcome: Outcome) {
-        count("pro.purchase", null, outcomeAttributes(outcome))
+    /** A Pro purchase flow finished; [plan] is "yearly" or "monthly" */
+    fun proPurchaseFinished(plan: String, outcome: Outcome) {
+        count("pro.purchase", null, outcomeAttributes(outcome) + ("plan" to plan))
     }
 
     /** The notice that says who sponsors Pro was shown, naming [sponsors] of them */

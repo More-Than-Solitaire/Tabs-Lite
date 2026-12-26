@@ -11,16 +11,18 @@ import kotlin.test.assertTrue
 
 /** Tests of [BridgedProPurchases] */
 class BridgedProPurchasesTest {
-    /** A [StoreBridge] that keeps the listener it was started with and the last account token a purchase was made with */
+    /** A [StoreBridge] that keeps the listener it was started with and the last account token and plan a purchase was made with */
     private val store = object : StoreBridge {
         var listener: StoreListener? = null
         var accountToken: String? = null
+        var plan: ProPlan? = null
 
         override fun start(listener: StoreListener) {
             this.listener = listener
         }
 
-        override fun purchase(appAccountToken: String): Boolean {
+        override fun purchase(appAccountToken: String, plan: ProPlan): Boolean {
+            this.plan = plan
             accountToken = appAccountToken
             return true
         }
@@ -39,9 +41,11 @@ class BridgedProPurchasesTest {
     fun theStoresReportsBecomeTheProductAndPurchase() {
         purchases.start()
         store.listener!!.onProduct("$8.99")
+        store.listener!!.onMonthlyProduct("$0.99")
         store.listener!!.onPurchase("jws")
 
         assertEquals(ProPurchases.Product("$8.99"), purchases.product.value)
+        assertEquals(ProPurchases.Product("$0.99"), purchases.monthlyProduct.value)
         assertEquals(ProPurchases.Purchase("jws", ProPurchases.Store.AppStore), purchases.purchase.value)
 
         store.listener!!.onPurchase(null)
@@ -54,10 +58,11 @@ class BridgedProPurchasesTest {
         store.listener!!.onPurchaseFailed()
         assertTrue(purchases.purchaseFailed.value)
 
-        purchases.launchPurchase(NoUiHost, "ab".repeat(32))
+        purchases.launchPurchase(NoUiHost, "ab".repeat(32), ProPlan.Monthly)
 
         assertFalse(purchases.purchaseFailed.value)
         assertEquals("abababab-abab-8bab-abab-abababababab", store.accountToken)
+        assertEquals(ProPlan.Monthly, store.plan)
     }
 
     @Test

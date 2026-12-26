@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.gbros.tabslite.data.ProPlan
 import com.gbros.tabslite.data.TvSignInState
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -71,6 +72,17 @@ class AccountScreenTest {
         show(AccountUiState(isSignedIn = true, plusPrice = "$7.00"))
 
         compose.onNodeWithText("You have a free account. Tabs Lite Pro is optional.").assertIsDisplayed()
+    }
+
+    @Test
+    fun proCanBePaidYearlyOrMonthly() {
+        val chosen = mutableListOf<ProPlan>()
+        show(onSubscribe = { chosen += it }) { AccountUiState(isSignedIn = true, plusPrice = "$7.00", plusMonthlyPrice = "$1.00") }
+
+        compose.onNodeWithText("Subscribe for $7.00 / year").performScrollTo().performClick()
+        compose.onNodeWithText("Subscribe for $1.00 / month").performScrollTo().performClick()
+
+        assertEquals(listOf(ProPlan.Yearly, ProPlan.Monthly), chosen)
     }
 
     @Test
@@ -145,12 +157,12 @@ class AccountScreenTest {
     private fun show(state: AccountUiState) = show { state }
 
     /** Shows the screen with the state [state] returns, as it changes */
-    private fun show(state: () -> AccountUiState) = compose.setContent {
+    private fun show(onSubscribe: (ProPlan) -> Unit = {}, state: () -> AccountUiState) = compose.setContent {
         AppTheme {
             AccountScreen(
                 state = state(),
                 isGoogleSignInAvailable = true,
-                onNavigateBack = {}, onSubscribe = {}, onSignInWithGoogle = {}, onSendEmailLink = {}, onFinishEmailSignIn = {},
+                onNavigateBack = {}, onSubscribe = onSubscribe, onSignInWithGoogle = {}, onSendEmailLink = {}, onFinishEmailSignIn = {},
                 onRetryLink = {}, onSignOut = {}, onDeleteAccount = {}, onDismissError = {},
             )
         }

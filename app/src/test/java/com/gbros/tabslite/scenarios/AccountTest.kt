@@ -3,6 +3,7 @@ package com.gbros.tabslite.scenarios
 import com.gbros.tabslite.data.AccountError
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.ProPlan
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.StoreRestoreResult
 import com.gbros.tabslite.testing.TestApp
@@ -211,7 +212,30 @@ class AccountTest {
 
     @Test
     fun theStoresPriceIsShown() = app.scenario {
-        assertEquals("$9.99", newAccountScreen().state.shown().plusPrice)
+        val state = newAccountScreen().state.shown()
+        assertEquals("$9.99", state.plusPrice)
+        assertEquals("$1.99", state.plusMonthlyPrice)
+    }
+
+    @Test
+    fun aStoreWithoutTheMonthlyPlanStillSellsTheYearlyOne() = app.scenario {
+        playStore.stopSellingMonthly()
+
+        val state = newAccountScreen().state.shown()
+        assertEquals("$9.99", state.plusPrice)
+        assertNull(state.plusMonthlyPrice)
+    }
+
+    @Test
+    fun payingMonthlyGivesTheAccountPro() = app.scenario {
+        signIn("buyer")
+        val screen = newAccountScreen()
+
+        screen.subscribe(ProPlan.Monthly)
+
+        assertTrue(screen.state.shown().isPlus)
+        assertEquals(listOf("tabslite_plus_monthly"), accountServer.linkedPlayProductIds)
+        assertEquals("tabslite_plus_monthly", screen.state.shown().playProductId)
     }
 
     @Test

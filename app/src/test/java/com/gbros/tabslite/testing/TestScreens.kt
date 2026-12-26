@@ -31,6 +31,7 @@ import com.gbros.tabslite.ui.create.CreateTabUiState
 import com.gbros.tabslite.ui.create.CreateTabViewModel
 import com.gbros.tabslite.ui.create.TextSelection
 import com.gbros.tabslite.ui.account.AccountUiState
+import com.gbros.tabslite.data.ProPlan
 import com.gbros.tabslite.data.SponsorPlan
 import com.gbros.tabslite.ui.account.AccountViewModel
 import com.gbros.tabslite.ui.account.SponsorUiState
@@ -478,7 +479,7 @@ class TestAccountScreen internal constructor(
     /**
      * Tap Subscribe and finish the store's purchase sheet
      */
-    fun subscribe() = viewModel.subscribe(TestUiHost)
+    fun subscribe(plan: ProPlan = ProPlan.Yearly) = viewModel.subscribe(TestUiHost, plan)
 
     /** Tap Restore purchases, which the iOS app has */
     fun restorePurchases() = viewModel.restorePurchases()

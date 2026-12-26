@@ -63,5 +63,5 @@ object NoProPurchases : ProPurchases {
 
     override fun start() {}
 
-    override fun launchPurchase(host: UiHost, obfuscatedAccountId: String): Boolean = false
+    override fun launchPurchase(host: UiHost, obfuscatedAccountId: String, plan: ProPlan): Boolean = false
 }

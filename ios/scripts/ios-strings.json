@@ -130,6 +130,10 @@
     "value": "Tabs Lite Pro is %@ a year. It renews each year until you cancel it in your App Store subscriptions.",
     "comment": "Under the button to subscribe. %@ is the localized yearly price, e.g. $8.99"
   },
+  "ios_subscription_terms_monthly": {
+    "value": "Tabs Lite Pro is %1$@ a year or %2$@ a month. It renews by itself until you cancel it in your App Store subscriptions.",
+    "comment": "Under the buttons to subscribe yearly or monthly. %1$@ is the localized yearly price, e.g. $8.99, and %2$@ the monthly one, e.g. $0.99"
+  },
   "ios_tv_search": {
     "value": "Search",
     "comment": "Apple TV: the search page, in the bar at the top and in its text field"

@@ -246,12 +246,21 @@ struct AccountScreen: View {
                     EmptyView()
                 } else if let price = state.plusPrice {
                     Button {
-                        viewModel.subscribe()
+                        viewModel.subscribe(monthly: false)
                     } label: {
                         Text(L.s("plus_action_subscribe", price))
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.tintProminent)
+                    if let monthlyPrice = state.plusMonthlyPrice {
+                        Button {
+                            viewModel.subscribe(monthly: true)
+                        } label: {
+                            Text(L.s("plus_action_subscribe_monthly", monthlyPrice))
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                    }
                 } else {
                     // the App Store didn't give the price (offline, or no App Store account)
                     Text(L.s("ios_plus_purchase_unavailable")).font(.footnote).foregroundStyle(.secondary)
@@ -291,7 +300,7 @@ struct AccountScreen: View {
                 ActionRowLabel(L.s("feedback_privacy_policy"), systemImage: "hand.raised")
             }
         } footer: {
-            if let price = state.plusPrice { Text(L.s("ios_subscription_terms", price)) }
+            if let terms = state.subscriptionTerms { Text(terms) }
         }
     }
 

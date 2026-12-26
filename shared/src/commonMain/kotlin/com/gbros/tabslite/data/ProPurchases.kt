@@ -4,6 +4,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** How often Tabs Lite Pro is paid for; [playProductId] is its Google Play subscription, which the backend has to accept */
+enum class ProPlan(val playProductId: String) {
+    /** Renews every year */
+    Yearly("tabslite_plus_yearly"),
+
+    /** Renews every month. A product of its own, as versions that only know the yearly one would show its price as "a year". */
+    Monthly("tabslite_plus_monthly"),
+    ;
+
+    companion object {
+        /** Null for another product's ID */
+        fun fromPlayProductId(productId: String): ProPlan? = entries.firstOrNull { it.playProductId == productId }
+    }
+}
+
 /**
  * Never grants anything itself: whether an account has Pro is decided by the backend once
  * [AccountRepository] links the purchase to the signed in account.
@@ -12,8 +27,8 @@ interface ProPurchases {
     /** The Pro subscription's store listing; [formattedPrice] is its localized price */
     data class Product(val formattedPrice: String?)
 
-    /** [purchaseToken] is Play's purchase token, or the App Store's signed transaction (JWS) */
-    data class Purchase(val purchaseToken: String, val store: Store = Store.GooglePlay)
+    /** [purchaseToken] is Play's purchase token, or the App Store's signed transaction (JWS), whose [plan] only the transaction says */
+    data class Purchase(val purchaseToken: String, val store: Store = Store.GooglePlay, val plan: ProPlan = ProPlan.Yearly)
 
     /** Which store a purchase was made in, which decides the backend function that links it */
     enum class Store {
@@ -27,8 +42,11 @@ interface ProPurchases {
     /** Whether this device has the store at all, even if it can't be reached or doesn't sell Pro now; without it, Pro is bought on the website if [sellsPro] */
     val isStoreInstalled: Boolean
 
-    /** Null until it loads, or if the store isn't available */
+    /** Pro paid yearly; null until it loads, or if the store isn't available */
     val product: StateFlow<Product?>
+
+    /** Pro paid monthly; null until it loads, or if the store doesn't sell it */
+    val monthlyProduct: StateFlow<Product?> get() = NO_MONTHLY_PRODUCT
 
     /** The completed Pro purchase on this device's store account, or null */
     val purchase: StateFlow<Purchase?>
@@ -71,9 +89,9 @@ interface ProPurchases {
 
     /**
      * [obfuscatedAccountId] is attached to the purchase so the backend can check it's linked to the
-     * account that bought it. Returns false if the purchase sheet couldn't be shown.
+     * account that bought it. Returns false if the purchase sheet couldn't be shown, or the store doesn't sell [plan].
      */
-    fun launchPurchase(host: UiHost, obfuscatedAccountId: String): Boolean
+    fun launchPurchase(host: UiHost, obfuscatedAccountId: String, plan: ProPlan): Boolean
 
     /**
      * Asks the store again for this store account's purchases, which [purchase] then has. Google Play keeps
@@ -81,6 +99,9 @@ interface ProPurchases {
      */
     suspend fun restore(): StoreRestoreResult = StoreRestoreResult.Done
 }
+
+/** [ProPurchases.monthlyProduct] of a store that only sells Pro yearly */
+private val NO_MONTHLY_PRODUCT = MutableStateFlow<ProPurchases.Product?>(null).asStateFlow()
 
 /** [ProPurchases.sponsorProducts] of a store that doesn't sell sponsorships */
 private val NO_SPONSOR_PRODUCTS = MutableStateFlow<Map<SponsorPlan, ProPurchases.Product>>(emptyMap()).asStateFlow()

@@ -255,7 +255,13 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions, Spon
 
     //#region AccountFunctions
 
-    override suspend fun linkPlayPurchase(purchaseToken: String, productId: String) = link(purchaseToken, "google_play")
+    /** The products of the Play purchases linked, oldest first */
+    val linkedPlayProductIds = mutableListOf<String>()
+
+    override suspend fun linkPlayPurchase(purchaseToken: String, productId: String) {
+        linkedPlayProductIds += productId
+        link(purchaseToken, "google_play")
+    }
 
     override suspend fun linkAppStorePurchase(signedTransaction: String) = link(signedTransaction, "app_store")
 
