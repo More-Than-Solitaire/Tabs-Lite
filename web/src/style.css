@@ -2911,6 +2911,8 @@ fieldset.card legend {
   justify-content: space-between;
   gap: 0.5rem;
   margin-top: 0.75rem;
+  /* so the last lines can be scrolled above the keyboard */
+  margin-bottom: var(--keyboard-height, 0px);
   /* down to the edge of the screen, with its buttons above the home indicator */
   padding: 0.5rem 0 calc(0.5rem + max(0px, var(--safe-bottom) - var(--keyboard, 0px)));
   border-top: 1px solid var(--border);

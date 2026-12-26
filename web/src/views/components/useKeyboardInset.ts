@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'preact/hooks';
 
 /**
  * Keeps `--keyboard` on `element` at how much of the screen's bottom the on-screen keyboard covers, for what's there to
- * clear it: iOS doesn't resize the page. `onChange` is called after each change of it.
+ * clear it: iOS doesn't resize the page. `--keyboard-height` is the keyboard's whole height, wherever the screen has
+ * moved to over the page. `onChange` is called after each change of them.
  */
 export function useKeyboardInset(element: RefObject<HTMLElement | null>, onChange?: () => void) {
   const latest = useRef(onChange);
@@ -14,11 +15,12 @@ export function useKeyboardInset(element: RefObject<HTMLElement | null>, onChang
     let shown = '';
     const update = () => {
       // zoomed in, the visible part is smaller without a keyboard
-      const covered = viewport.scale > 1.01 ? 0 : Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-      const inset = `${Math.round(covered)}px`;
-      if (inset === shown) return;
-      shown = inset;
-      element.current?.style.setProperty('--keyboard', inset);
+      const height = viewport.scale > 1.01 ? 0 : Math.max(0, window.innerHeight - viewport.height);
+      const covered = Math.max(0, height - viewport.offsetTop);
+      if (shown === `${height} ${covered}`) return;
+      shown = `${height} ${covered}`;
+      element.current?.style.setProperty('--keyboard-height', `${Math.round(height)}px`);
+      element.current?.style.setProperty('--keyboard', `${Math.round(covered)}px`);
       latest.current?.();
     };
     update();
