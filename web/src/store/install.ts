@@ -33,7 +33,11 @@ export async function promptInstall(): Promise<void> {
 
 /** Whether the site is running as an installed app, or was installed since the page loaded. */
 export function isInstalled(): boolean {
-  // `navigator.standalone` is Safari's, from before it knew the media query
-  const standalone = (navigator as { standalone?: boolean }).standalone === true;
-  return installedNow || standalone || matchMedia('(display-mode: standalone)').matches;
+  return installedNow || isIosApp() || matchMedia('(display-mode: standalone)').matches;
+}
+
+/** Whether this is the site opened from an iPhone's or iPad's Home Screen, which shares no sign-in with the browser. */
+export function isIosApp(): boolean {
+  // Safari's own property, from before it knew the display-mode media query
+  return typeof navigator !== 'undefined' && (navigator as { standalone?: boolean }).standalone === true;
 }

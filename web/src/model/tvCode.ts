@@ -22,15 +22,19 @@ export function formatTvCode(code: string): string {
   return code.length === CODE_LENGTH ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
 }
 
+/** What shows a code to approve: a TV, or the site installed on an iPhone's or iPad's Home Screen */
+export type CodeDevice = 'tv' | 'app';
+
 /** What to say when `approveTvSignIn` refuses a code, by its error code. */
-export function tvApprovalError(errorCode: string | undefined): string {
+export function codeApprovalError(errorCode: string | undefined, device: CodeDevice): string {
+  const isTv = device === 'tv';
   switch (errorCode) {
     case 'functions/not-found':
     case 'functions/invalid-argument':
-      return 'No TV is waiting with this code. Check it against the TV; codes expire after 10 minutes.';
+      return `No ${isTv ? 'TV' : 'app'} is waiting with this code. Check it against the ${isTv ? 'TV' : 'app'}; codes expire after 10 minutes.`;
     case 'functions/failed-precondition':
-      return 'This code was already approved. Your TV should sign in within a few seconds.';
+      return `This code was already approved. ${isTv ? 'Your TV' : 'The app'} should sign in within a few seconds.`;
     default:
-      return "Couldn't sign in on the TV. Check your connection and try again.";
+      return `Couldn't sign in ${isTv ? 'on the TV' : 'to the app'}. Check your connection and try again.`;
   }
 }

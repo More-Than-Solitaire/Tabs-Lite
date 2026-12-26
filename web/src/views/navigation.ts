@@ -24,7 +24,7 @@ const PERSONAL: NavLink[] = [
 /** What the automatic review left to admins, for them only. On phones it's behind the avatar too. */
 export const REVIEW: NavLink = { href: REVIEW_PATH, label: 'Review', icon: 'check' };
 
-/** The header's links. Search is only in them with Pro, and isn't advertised to anyone else. */
+/** The header's links. Search is only in them with Pro. */
 export const headerLinks = (isPlus: boolean, isAdmin: boolean): NavLink[] => [
   ...phoneLinks(isPlus),
   ...(isAdmin ? [REVIEW] : []),

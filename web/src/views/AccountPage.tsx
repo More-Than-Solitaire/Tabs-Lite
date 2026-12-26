@@ -12,17 +12,20 @@ import {
   useAccount,
   type AccountState,
 } from '../account/account';
+import { cancelAppSignIn, startAppSignIn, useAppSignIn, type AppSignIn } from '../account/appSignIn';
 import { getSyncStatus, requestSync, subscribeSyncStatus, type SyncStatus } from '../account/sync';
 import { loadSponsorships, useSponsorships } from '../account/sponsorship';
 import { accountSponsorship, isOnlySponsored, joinNames, longDate, sponsoredUntil, sponsorNames } from '../model/sponsorship';
+import { formatTvCode } from '../model/tvCode';
 import { navigate } from '../router';
+import { isIosApp } from '../store/install';
 import { Modal } from './components/Modal';
 import { ManageWebSubscription, PlusPurchase } from './components/PlusPurchase';
 import { NewResponsesLink } from './components/ReviewResponses';
 import { SponsorPro } from './components/SponsorPro';
 import { TermsNotice } from './components/TermsNotice';
 import { useTitle } from './components/useTitle';
-import { PLAY_SUBSCRIPTIONS_URL, ROKU_SUBSCRIPTIONS_URL, SUPPORT_EMAIL } from './links';
+import { isIos, PLAY_SUBSCRIPTIONS_URL, ROKU_SUBSCRIPTIONS_URL, SUPPORT_EMAIL } from './links';
 
 /** Whether the Roku app is out, as only it asks for a password (VITE_ROKU_ENABLED in web/.env) */
 const rokuAppReleased = import.meta.env.VITE_ROKU_ENABLED === 'true';
@@ -53,6 +56,8 @@ function PlusBenefits() {
     <div class="card">
       <h2>Tabs Lite Pro</h2>
       <ul class="benefits">
+        {/* elsewhere, search is in the app */}
+        {isIos() && <li>Search over a million tabs, and browse songs and artists</li>}
         <li>Sync favorites and playlists</li>
         <li>Share playlists and private tabs</li>
         <li>Bluetooth page turner and foot pedal support</li>
@@ -64,7 +69,28 @@ function PlusBenefits() {
   );
 }
 
+/** The installed iOS app waiting to be signed in: what to do in Safari, and the code to check there */
+function WaitingForSafari({ waiting }: { waiting: AppSignIn }) {
+  return (
+    <div class="card">
+      <h2>Finish in Safari</h2>
+      {waiting.email ? (
+        <p>We sent a sign-in link to {waiting.email}. Open it, check that it shows this code, and approve it:</p>
+      ) : (
+        <p>Open tabslite.com/app in Safari, sign in, and enter this code:</p>
+      )}
+      <p class="app-code">{formatTvCode(waiting.code)}</p>
+      <p>Then come back here. The app signs in by itself. The code works for 10 minutes.</p>
+      <button type="button" onClick={cancelAppSignIn}>
+        Start over
+      </button>
+    </div>
+  );
+}
+
 function SignedOut() {
+  const { waiting, problem } = useAppSignIn();
+  const inIosApp = isIosApp();
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -89,9 +115,18 @@ function SignedOut() {
       <h2>Accounts are free</h2>
       <p>You don't need Tabs Lite Pro to sign in, rate tabs, keep notes on them, or submit your own.</p>
       {until && <p class="status">Pro is sponsored for everyone until {longDate(until)}. Sign in with a free account to get it.</p>}
-      {error && <p class="status error">{error}</p>}
-      <div class="stack sign-in-options">
-        <button type="button" class="primary" disabled={busy} onClick={() => run(signInWithGoogle)}>
+      {(error || problem) && <p class="status error">{error || problem}</p>}
+      {waiting ? <WaitingForSafari waiting={waiting} /> : <div class="stack sign-in-options">
+        <button
+          type="button"
+          class="primary"
+          disabled={busy}
+          onClick={() => {
+            // in the installed iOS app the popup may never answer, which mustn't keep the other ways from being used
+            if (inIosApp) void signInWithGoogle().catch((e) => setError(describeAuthError(e)));
+            else void run(signInWithGoogle);
+          }}
+        >
           Sign in with Google
         </button>
         {sentTo ? (
@@ -102,6 +137,7 @@ function SignedOut() {
             onSubmit={(e) => {
               e.preventDefault();
               run(async () => {
+                if (inIosApp) return startAppSignIn(email.trim());
                 await sendEmailLink(email);
                 setSentTo(email.trim());
               });
@@ -116,8 +152,13 @@ function SignedOut() {
             </button>
           </form>
         )}
+        {inIosApp && (
+          <button type="button" class="link-button" disabled={busy} onClick={() => run(() => startAppSignIn(null))}>
+            Trouble signing in? Use Safari instead
+          </button>
+        )}
         <TermsNotice doing="signing in" />
-      </div>
+      </div>}
       <PlusBenefits />
     </>
   );

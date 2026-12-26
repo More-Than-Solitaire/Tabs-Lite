@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
-import { completeEmailSignIn, describeAuthError, isEmailSignInUrl, pendingEmail, useAccount } from '../account/account';
+import { APP_CODE_PARAM, completeEmailSignIn, describeAuthError, isEmailSignInUrl, pendingEmail, useAccount } from '../account/account';
+import { normalizeTvCode } from '../model/tvCode';
 import { navigate } from '../router';
 import type { QrCode as QrCodeComponent } from './components/QrCode';
 import { TermsNotice } from './components/TermsNotice';
 import { useTitle } from './components/useTitle';
-import { isAndroid, openInAppUrl } from './links';
+import { isAndroid, isIos, openInAppUrl } from './links';
 
 /** The QR library is only needed here, so it loads on demand. */
 function LazyQrCode(props: { text: string; label: string }) {
@@ -25,6 +26,9 @@ export function SignInPage() {
   const account = useAccount(true);
   const isLink = isEmailSignInUrl(location.href);
   const [email, setEmail] = useState(() => pendingEmail() ?? '');
+  /** Set if the link was asked for in the site's installed app, which is signed in from here by approving its code */
+  const [appCode] = useState(() => normalizeTvCode(new URLSearchParams(location.search).get(APP_CODE_PARAM) ?? ''));
+  const next = appCode ? `/app?code=${appCode}` : '/account';
   const [state, setState] = useState<{ kind: 'idle' | 'working' | 'done' } | { kind: 'error'; message: string }>({ kind: 'idle' });
   const autoEmail = pendingEmail();
 
@@ -35,7 +39,7 @@ export function SignInPage() {
     try {
       await completeEmailSignIn(address);
       setState({ kind: 'done' });
-      navigate('/account', true);
+      navigate(next, true);
     } catch (e) {
       setState({ kind: 'error', message: describeAuthError(e) });
     }
@@ -62,8 +66,8 @@ export function SignInPage() {
       <section>
         <h1>You're signed in</h1>
         <p>Signed in as {account.user.email}.</p>
-        <a class="button" href="/account">
-          Go to your account
+        <a class="button" href={next}>
+          {appCode ? 'Sign in to the app on your Home Screen' : 'Go to your account'}
         </a>
       </section>
     );
@@ -100,8 +104,8 @@ export function SignInPage() {
         </form>
       )}
 
-      <h2>Or sign in in the Android app</h2>
-      {isAndroid() ? (
+      {!isIos() && !appCode && <h2>Or sign in in the Android app</h2>}
+      {isIos() || appCode ? null : isAndroid() ? (
         <p>
           <a class="button" href={openInAppUrl(appPath)}>
             Open in Tabs Lite

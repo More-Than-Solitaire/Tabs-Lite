@@ -3,6 +3,7 @@ import './style.css';
 import type { ComponentChildren, ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { getAccount, initAccount, subscribeAccount, useAccount } from './account/account';
+import { resumeAppSignIn } from './account/appSignIn';
 import { startSharing } from './account/sharing';
 import { onProFeatureUsed, startSponsorships } from './account/sponsorship';
 import { startSync } from './account/sync';
@@ -39,7 +40,7 @@ import { SongPage } from './views/SongPage';
 import { TabGuidePage } from './views/TabGuide';
 import { TabPage } from './views/TabPage';
 import { TunerPage } from './views/TunerPage';
-import { TvPage } from './views/TvPage';
+import { ApproveCodePage } from './views/ApproveCodePage';
 import { AppBanner } from './views/components/AppBanner';
 import { InstallOffer } from './views/components/InstallOffer';
 import { ErrorBoundary } from './views/components/ErrorBoundary';
@@ -122,7 +123,8 @@ function App({ url }: { url: URL }) {
   if (/^\/responses\/?$/.test(path)) return <ResponsesPage />;
   if (/^\/review\/?$/.test(path)) return <AdminReview />;
   if (/^\/sign-in\/?$/.test(path)) return <SignInPage />;
-  if (/^\/tv\/?$/.test(path)) return <TvPage linkCode={url.searchParams.get('code') ?? ''} />;
+  if (/^\/tv\/?$/.test(path)) return <ApproveCodePage key="tv" device="tv" linkCode={url.searchParams.get('code') ?? ''} />;
+  if (/^\/app\/?$/.test(path)) return <ApproveCodePage key="app" device="app" linkCode={url.searchParams.get('code') ?? ''} />;
   // the TV cast page runs on its own, without the site around it (see the end of this file)
   if (TV_CAST_PATH.test(path)) return <FullPageLoad />;
 
@@ -179,8 +181,8 @@ function FullPageLoad() {
 }
 
 /**
- * Search, browse, artist and song pages are only for signed-in Pro accounts, and aren't advertised:
- * everyone else gets the home page, which points them to the app. `placeholder` stands for the page until it's known
+ * Search, browse, artist and song pages are only for signed-in Pro accounts: everyone else gets the home page,
+ * which points them to the app, or on iOS to Pro. `placeholder` stands for the page until it's known
  * whether the account has Pro.
  */
 function ProOnly({ placeholder, children }: { placeholder: ComponentChildren; children: ComponentChildren }) {
@@ -356,6 +358,7 @@ if (TV_CAST_PATH.test(location.pathname)) {
   startSponsorships();
   applyTheme();
   initAccount();
+  resumeAppSignIn();
   startSharing();
   startSync();
   startOfflineSync();
