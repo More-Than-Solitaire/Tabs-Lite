@@ -320,6 +320,8 @@ struct TuningPickerScreen: View {
     let viewModel: any TuningPickerViewModeling
     @Environment(Router.self) private var router
     @State private var editing: Tuning?
+    /// What was just tapped that needs Pro (the key of a string), or nil
+    @State private var proNeeded: String?
 
     private var state: TuningPickerUiState { viewModel.state }
     private var instrument: TunerInstrument { state.instrument ?? state.selected.instrument }
@@ -370,6 +372,7 @@ struct TuningPickerScreen: View {
         .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
         .navigationTitle(L.s("tuner_action_choose_tuning"))
         .navigationBarTitleDisplayMode(.inline)
+        .proNeededAlert($proNeeded) { router.push(.account) }
         .sheet(item: $editing) { tuning in
             CustomTuningEditor(tuning: tuning, useFlats: state.useFlats) { viewModel.saveCustomTuning(tuning: $0) }
         }
@@ -391,7 +394,7 @@ struct TuningPickerScreen: View {
                 if state.isPlus {
                     editing = newCustomTuning()
                 } else {
-                    router.push(.account)
+                    proNeeded = "message_custom_tuning_pro_needed"
                 }
             } label: {
                 Label(L.s("tuner_action_create_custom"), systemImage: "plus")
@@ -417,7 +420,7 @@ struct TuningPickerScreen: View {
         let locked = !tuning.isAvailable(isPlus: state.isPlus)
         return Button {
             if locked {
-                router.push(.account)
+                proNeeded = "message_tuning_pro_needed"
             } else {
                 viewModel.selectTuning(tuning: tuning)
                 router.pop()

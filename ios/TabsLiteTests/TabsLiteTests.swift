@@ -334,6 +334,20 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(search.state.results[0].typeCounts, [.chords: 2, .ukulele: 1, .tabs: 1])
     }
 
+    func testSearchingAllTypesIsForThatSearchOnly() {
+        let store = FakeStore()
+        store.settings.searchTabTypes = [.chords]
+        let search = FakeSearchViewModel(store: store, query: "greensleeves")
+        XCTAssertTrue(search.state.results.isEmpty)
+        XCTAssertTrue(search.state.canSearchAllTypes)
+
+        search.onSearchAllTypes()
+
+        XCTAssertEqual(search.state.results.count, 1)
+        XCTAssertFalse(search.state.canSearchAllTypes)
+        XCTAssertEqual(store.settings.searchTabTypes, [.chords])
+    }
+
     func testChordClickOpensItsShapes() {
         let tab = FakeTabViewModel(store: FakeStore(), tabId: "sample-amazing-grace")
         tab.onChordClick(chord: "G")

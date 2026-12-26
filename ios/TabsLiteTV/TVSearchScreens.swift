@@ -161,8 +161,16 @@ struct TVSearchResults: View {
             }
         } else if state.loadingState == .loading {
             ProgressView().frame(maxWidth: .infinity)
-        } else if state.results.isEmpty && state.allResultsLoaded {
-            Text(L.s("message_no_search_results")).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+        } else {
+            VStack(spacing: 24) {
+                if state.results.isEmpty && state.allResultsLoaded {
+                    Text(L.s("message_no_search_results")).foregroundStyle(.secondary)
+                }
+                // a song may only have tabs of a kind that's off, which search leaves out without saying so
+                if state.canSearchAllTypes { Button(L.s("action_search_all_types")) { viewModel.onSearchAllTypes() } }
+            }
+            .frame(maxWidth: .infinity)
+            .focusSection()
         }
     }
 }

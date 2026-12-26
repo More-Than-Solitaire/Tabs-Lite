@@ -23,6 +23,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.style.TextOverflow
@@ -166,6 +167,7 @@ private fun SearchDestination(
             onNavigateToPlaylistEntry = { id -> openTab(TabTarget.PlaylistEntry(id, TabSource.SEARCH)) { onNavigateToPlaylistEntryByEntryId(id) } },
             onNavigateToCreateTab = onNavigateToCreateTab,
             onTypeToggled = viewModel::onTypeToggled,
+            onSearchAllTypes = viewModel::onSearchAllTypes,
         )
     }
 }
@@ -185,6 +187,7 @@ fun SearchScreen(
     /** Writes a tab for the song searched for, or null where there's no query to write one for */
     onNavigateToCreateTab: ((songQuery: String) -> Unit)? = null,
     onTypeToggled: (TabType) -> Unit = {},
+    onSearchAllTypes: () -> Unit = {},
 ) {
     val lazyColumnState = rememberLazyListState()
 
@@ -225,6 +228,7 @@ fun SearchScreen(
             CenteredMessage {
                 Column {
                     InfoCard(text = stringResource(id = R.string.message_no_search_results))
+                    if (state.canSearchAllTypes) SearchAllTypesButton(onClick = onSearchAllTypes)
                     writeTab?.let { WriteTabRow(query = state.query, onClick = it) }
                 }
             }
@@ -256,6 +260,11 @@ fun SearchScreen(
                     // a later page failed: the results so far stay, and the page can be tried again
                     if (error != null) {
                         item { SearchErrorCard(error = error, onRetry = onRetry) }
+                    }
+
+                    // a song may only have tabs of a kind that's off, which search leaves out without saying so
+                    if (state.canSearchAllTypes) {
+                        item { SearchAllTypesButton(onClick = onSearchAllTypes) }
                     }
 
                     // once the results so far have shown, for a song that isn't among them
@@ -302,6 +311,14 @@ internal fun SearchErrorCard(error: LoadingState.Error, onRetry: () -> Unit) {
         TextButton(onClick = onRetry) {
             Text(text = stringResource(id = R.string.generic_action_try_again))
         }
+    }
+}
+
+/** Searches again without leaving out any kind of tab */
+@Composable
+private fun SearchAllTypesButton(onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(text = stringResource(id = R.string.action_search_all_types))
     }
 }
 

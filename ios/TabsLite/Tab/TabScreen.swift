@@ -24,6 +24,8 @@ struct TabScreen: View {
     /// the tab was opened from the cast bar
     @State private var remoteExpanded = false
     @State private var showingSimplify = false
+    /// What was just picked that needs Pro (the key of a string), or nil
+    @State private var proNeeded: String?
     @State private var showingAddToPlaylist = false
     @State private var showingNote = false
     /// The choice between a new version and a fix
@@ -161,6 +163,7 @@ struct TabScreen: View {
                 router.push(.account)
             }
         }
+        .proNeededAlert($proNeeded) { router.push(.account) }
         .sheet(isPresented: $showingAddToPlaylist) {
             AddToPlaylistSheet(
                 playlists: state.addToPlaylist.playlists,
@@ -518,7 +521,7 @@ struct TabScreen: View {
                 Button { showingEditChoice = true } label: { Label(L.s("action_edit_tab"), systemImage: "square.and.pencil") }
             }
             Divider()
-            ChordSettingsMenu(chords: state.chords, landscape: landscape, viewModel: viewModel, from: .menu) { router.push(.account) }
+            ChordSettingsMenu(chords: state.chords, landscape: landscape, viewModel: viewModel, from: .menu) { proNeeded = $0 }
             // only a tab with chords to follow can be followed; Android hides the switch otherwise
             if state.autoscroll.canFollowChords {
                 Picker(selection: Binding(get: { state.autoscroll.mode }, set: { viewModel.onAutoscrollModeChange(mode: $0) })) {

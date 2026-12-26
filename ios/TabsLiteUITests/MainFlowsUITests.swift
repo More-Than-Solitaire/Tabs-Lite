@@ -104,6 +104,52 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(versions.waitForExistence(timeout: Self.wait))
     }
 
+    /// Search leaves out the kinds of tab that aren't picked, which are all but chords at first
+    func testASongWithOnlyTabsIsFoundBySearchingAllKinds() {
+        launch("-route", "tabslite://search/greensleeves")
+        let searchAll = app.buttons["Search all kinds of tab"]
+        XCTAssertTrue(searchAll.waitForExistence(timeout: Self.wait))
+        keepScreenshot("search-no-results")
+        searchAll.tap()
+        let song = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Greensleeves")).firstMatch
+        XCTAssertTrue(song.waitForExistence(timeout: Self.wait))
+        keepScreenshot("search-all-kinds")
+    }
+
+    func testSharingAPlaylistSaysItNeedsPro() {
+        launch("-tab", "playlists", "-route", "tabslite://myplaylist/1")
+        let more = app.navigationBars.buttons["More"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: Self.wait))
+        more.tap()
+        let share = app.buttons["Share playlist"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: Self.wait))
+        share.tap()
+        expectProNeeded("Sharing playlists needs Tabs Lite Pro.", screenshot: "pro-needed-share")
+    }
+
+    /// The menu that picks the instrument can't show the alert itself, so the sheet it's in does
+    func testAProInstrumentSaysItNeedsPro() {
+        launch("-route", "tabslite://tab/sample-amazing-grace", "-openChord", "G")
+        let settings = app.buttons["Chord settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: Self.wait))
+        settings.tap()
+        let instruments = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Instrument")).firstMatch
+        XCTAssertTrue(instruments.waitForExistence(timeout: Self.wait))
+        instruments.tap()
+        let tenorBanjo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tenor banjo")).firstMatch
+        XCTAssertTrue(tenorBanjo.waitForExistence(timeout: Self.wait))
+        tenorBanjo.tap()
+        expectProNeeded("This instrument needs Tabs Lite Pro.", screenshot: "pro-needed-instrument")
+    }
+
+    /// Checks for the alert that says `message`, and that Get Pro in it opens the account screen
+    private func expectProNeeded(_ message: String, screenshot: String) {
+        XCTAssertTrue(app.alerts.staticTexts[message].waitForExistence(timeout: Self.wait))
+        keepScreenshot(screenshot)
+        app.alerts.buttons["Get Pro"].tap()
+        XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH %@", "Account")).firstMatch.waitForExistence(timeout: Self.wait))
+    }
+
     func testTabLinkShowsTheTab() {
         launch("-route", "tabslite://tab/sample-amazing-grace")
         XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))

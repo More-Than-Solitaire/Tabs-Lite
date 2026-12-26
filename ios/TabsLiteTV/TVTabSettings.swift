@@ -200,24 +200,27 @@ struct TVTabSettings: View {
     }
 }
 
-/// The instrument, tuning, flats and names of the chords. Picking a Pro instrument or tuning without Pro calls `onGetPro`;
+/// The instrument, tuning, flats and names of the chords. Picking a Pro instrument or tuning without Pro says so and offers `onGetPro`;
 /// an edition without Pro has none here.
 struct TVChordSettings: View {
     let viewModel: any TabViewModeling
     let from: UseFlatsToggleLocation
     let onGetPro: () -> Void
+    /// What was just picked that needs Pro (the key of a string), or nil
+    @State private var proNeeded: String?
 
     private var chords: TabChordsUiState { viewModel.state.chords }
 
     var body: some View {
         TVOptionMenu(
             label: L.s("ios_tuner_instrument"), options: chords.instrumentOptions, selected: chords.instrument, name: { proLabel($0.label, isPro: $0.isPlus) },
-            onSelect: { if $0.isPlus && !chords.isPlus { onGetPro() } else { viewModel.onInstrumentSelected(instrument: $0) } }
+            onSelect: { if $0.isPlus && !chords.isPlus { proNeeded = "message_instrument_pro_needed" } else { viewModel.onInstrumentSelected(instrument: $0) } }
         )
+        .proNeededAlert($proNeeded, onGetPro: onGetPro)
         if let tuning = chords.tuning, chords.tuningOptions.count > 1 {
             TVOptionMenu(
                 label: L.s("ios_tv_tuning"), options: chords.tuningOptions, selected: tuning, name: { proLabel($0.label, isPro: $0.isPlus) },
-                onSelect: { if $0.isAvailable(isPlus: chords.isPlus) { viewModel.onTuningSelected(tuning: $0) } else { onGetPro() } }
+                onSelect: { if $0.isAvailable(isPlus: chords.isPlus) { viewModel.onTuningSelected(tuning: $0) } else { proNeeded = "message_tuning_pro_needed" } }
             )
         }
         TVOptionMenu(

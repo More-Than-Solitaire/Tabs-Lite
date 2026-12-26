@@ -113,6 +113,12 @@ public struct SearchUiState: Hashable, Sendable {
         self.loadingState = loadingState
         self.allResultsLoaded = allResultsLoaded
     }
+
+    /// Whether every result has shown but some kinds of tab were left out, so searching all of them may find more
+    public var canSearchAllTypes: Bool {
+        guard allResultsLoaded, loadingState == .success, let selectedTypes else { return false }
+        return selectedTypes.count < TabType.allCases.count
+    }
 }
 
 /// `ui.search.SongVersionUiState`

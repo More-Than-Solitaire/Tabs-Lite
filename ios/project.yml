@@ -86,6 +86,7 @@ targetTemplates:
       - path: TabsLite/Bindings/SharingAdapters.swift
       - path: TabsLite/Bindings/ToolAdapters.swift
       - path: TabsLite/Common/FlowLayout.swift
+      - path: TabsLite/Common/ProNeededAlert.swift
       - path: TabsLite/Platform/AuthBridges.swift
       - path: TabsLite/Platform/FirebaseBridges.swift
       - path: TabsLite/Platform/KeepScreenOn.swift

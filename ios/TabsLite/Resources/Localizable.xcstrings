@@ -1176,6 +1176,18 @@
         }
       }
     },
+    "action_search_all_types": {
+      "comment": "Button after the last search result, or when nothing was found, that searches again for every kind of tab (chords, tabs, ukulele, bass, drums) when the user's filter leaves some out",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search all kinds of tab"
+          }
+        }
+      }
+    },
     "action_set_difficulty": {
       "comment": "Button in the create-tab editor, shown while the tab has no difficulty yet, that opens the difficulty choices",
       "extractionState": "manual",
@@ -5695,6 +5707,18 @@
         }
       }
     },
+    "message_custom_tuning_pro_needed": {
+      "comment": "Shown when someone without Tabs Lite Pro tries to create their own tuning in the tuner",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom tunings need Tabs Lite Pro."
+          }
+        }
+      }
+    },
     "message_declined_reason": {
       "comment": "Shown in the editor above the tab or fix that moderators declined, while the user changes it to submit it again. %s is the reason the moderators gave.",
       "extractionState": "manual",
@@ -6057,6 +6081,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "PDFs, images and Guitar Pro files can't be imported. You can check the tab in the editor before submitting it."
+          }
+        }
+      }
+    },
+    "message_instrument_pro_needed": {
+      "comment": "Shown when someone without Tabs Lite Pro picks an instrument for chord diagrams that needs it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This instrument needs Tabs Lite Pro."
           }
         }
       }
@@ -7287,6 +7323,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tuning deleted"
+          }
+        }
+      }
+    },
+    "message_tuning_pro_needed": {
+      "comment": "Shown when someone without Tabs Lite Pro picks a tuning, for chord diagrams or the tuner, that needs it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This tuning needs Tabs Lite Pro."
           }
         }
       }
