@@ -47,19 +47,29 @@ export function emptyDocument(): TabDocument {
 }
 
 /**
- * The column each chord is drawn at in the editor, by index into `chords`. A chord sits above
- * its offset unless the chord before it would overlap, in which case it moves right to leave one
- * space, as the tab view does with crowded chords (e.g. a chord-only line like
- * `{ch:Em7}   {ch:G}   {ch:Dsus4}`). Only the display moves; offsets are unchanged. `startOf` is the
- * column a character starts at, for lines with characters wider than one column.
+ * The columns chords are drawn at, given the `row` of the screen and the `column` of the character each is above: at least
+ * a space apart, as in the tab view (e.g. `{ch:Em7}   {ch:G}   {ch:Dsus4}`), and within the `widest` columns the screen has
+ * if a row's chords fit in them. Only the display moves; offsets are unchanged.
  */
-export function chordColumns(chords: PlacedChord[], startOf: (offset: number) => number = (offset) => offset): number[] {
-  const order = chords.map((_, i) => i).sort((a, b) => chords[a].offset - chords[b].offset || a - b);
+export function chordColumns(chords: { row: number; column: number; name: string }[], widest = Infinity): number[] {
   const columns = new Array<number>(chords.length);
-  let nextFree = 0;
-  for (const i of order) {
-    columns[i] = Math.max(startOf(chords[i].offset), nextFree);
-    nextFree = columns[i] + chords[i].name.length + 1;
+  const order = chords.map((_, i) => i).sort((a, b) => chords[a].row - chords[b].row || chords[a].column - chords[b].column || a - b);
+  for (let first = 0; first < order.length; ) {
+    let end = first;
+    let nextFree = 0;
+    for (; end < order.length && chords[order[end]].row === chords[order[first]].row; end++) {
+      const { column, name } = chords[order[end]];
+      columns[order[end]] = Math.max(column, nextFree);
+      nextFree = columns[order[end]] + name.length + 1;
+    }
+    const row = order.slice(first, end);
+    const needed = row.reduce((sum, i) => sum + chords[i].name.length + 1, -1);
+    let limit = needed <= widest ? widest : Infinity;
+    for (const i of row.reverse()) {
+      columns[i] = Math.min(columns[i], limit - chords[i].name.length);
+      limit = columns[i] - 1;
+    }
+    first = end;
   }
   return columns;
 }

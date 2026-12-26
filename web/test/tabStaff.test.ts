@@ -76,6 +76,28 @@ describe('tabStaff', () => {
     expect(clearCell(twelve, { line: 1, column: 2 }).lines[1]).toBe(staff[1]);
   });
 
+  it('keeps a fret apart from the one beside it', () => {
+    const five = writeFret(staff, { line: 0, column: 3 }, 5).lines;
+    const after = writeFret(five, { line: 0, column: 4 }, 7);
+    expect(after.lines[0]).toBe('e|-5-7--0-----|');
+    expect(after.cursor).toEqual({ line: 0, column: 5 });
+    expect(new Set(after.lines.map((line) => line.length)).size).toBe(1);
+
+    const before = writeFret(five, { line: 0, column: 2 }, 7);
+    expect(before.lines[0]).toBe('e|7-5---0-----|');
+    expect(before.cursor).toEqual({ line: 0, column: 2 });
+
+    // the second digit of a two-digit fret can still be changed
+    const twelve = writeFret(staff, { line: 1, column: 2 }, 12).lines;
+    expect(writeFret(twelve, { line: 1, column: 3 }, 3).lines[1]).toBe('B|13-1---1---|');
+  });
+
+  it('keeps a two-digit fret apart from the next', () => {
+    const one = writeFret(staff, { line: 1, column: 3 }, 1);
+    expect(one.lines[1]).toBe('B|-1-1---1---|');
+    expect(writeFret(one.lines, one.cursor, 12).lines[1]).toBe('B|-12-1---1---|');
+  });
+
   it('keeps the staff aligned when inserting and deleting a column', () => {
     const inserted = insertColumn(staff, { line: 1, column: 2 }).lines;
     expect(inserted).toEqual(['e|------0-----|', 'B|----1---1---|', 'G|---2-----2--|']);

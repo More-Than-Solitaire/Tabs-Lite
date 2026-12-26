@@ -212,24 +212,32 @@ function insert(lines: string[], cursor: StaffCursor, c: string): StaffEdit {
 function write(lines: string[], cursor: StaffCursor, value: string): StaffEdit {
   if (lines.length === 0) return { lines, cursor: { line: 0, column: 0 } };
   let current = lines;
-  const at = clampCursor(current, cursor);
+  let at = clampCursor(current, cursor);
   // the cursor is on a bar (or there's no room): make a column for the note
   const under = current[at.line][at.column];
   if (under === undefined || under === BAR) current = insert(current, at, FILLER).lines;
+  const isFret = isDigit(value[0]);
+  // over a digit, it may be one half of a two-digit fret that's being changed
+  const overEmpty = current[at.line][at.column] === FILLER;
+  if (isFret && overEmpty && isDigit(current[at.line][at.column - 1])) {
+    current = insert(current, at, FILLER).lines;
+    at = { ...at, column: at.column + 1 };
+  }
   let text = current[at.line];
   // writing over a two-digit fret clears its second digit
   if (isDigit(text[at.column]) && isDigit(text[at.column + 1])) text = text.slice(0, at.column + 1) + FILLER + text.slice(at.column + 2);
-  if (value.length > 1) {
-    const next = text[at.column + 1];
-    if (next === undefined || next !== FILLER) {
-      // no room on this string: widen the column on every string
-      current = current.map((line, i) => (i === at.line ? text : line));
-      current = insert(current, { ...at, column: at.column + 1 }, FILLER).lines;
-      text = current[at.line];
-    }
+  if (value.length > 1 && text[at.column + 1] !== FILLER) {
+    // no room on this string: widen the column on every string
+    current = current.map((line, i) => (i === at.line ? text : line));
+    current = insert(current, { ...at, column: at.column + 1 }, FILLER).lines;
+    text = current[at.line];
   }
   text = text.slice(0, at.column) + value + text.slice(at.column + value.length);
-  return { lines: current.map((line, i) => (i === at.line ? text : line)), cursor: at };
+  current = current.map((line, i) => (i === at.line ? text : line));
+  if (isFret && (overEmpty || value.length > 1) && isDigit(text[at.column + value.length])) {
+    current = insert(current, { ...at, column: at.column + value.length }, FILLER).lines;
+  }
+  return { lines: current, cursor: at };
 }
 
 const isDigit = (c: string | undefined) => c !== undefined && c >= '0' && c <= '9';

@@ -107,8 +107,10 @@ async function load() {
   const show = () => void run(() => router.useShownLocation());
   /** Opens something over the page; returns what closes it without Back */
   const open = (onBack: () => void) => run(() => router.useBackToClose(true, onBack))[0] as () => void;
+  /** Has the router ask before Back leaves the site */
+  const openUnder = (ask: () => void) => void run(() => router.useAskBeforeBackLeavesSite(true, ask));
   show();
-  return { ...router, show, open };
+  return { ...router, show, open, openUnder };
 }
 
 it('goes back to where a page was scrolled, and opens new pages at the top', async () => {
@@ -270,6 +272,33 @@ it('does not ask the guard when Back only closes something', async () => {
   fake.back();
   await settle();
   expect(asked).not.toHaveBeenCalled();
+});
+
+it('asks before Back leaves the site from its first page, once what is over the page is closed', async () => {
+  const { open, openUnder } = await load();
+  const closed = vi.fn();
+  const asked = vi.fn();
+  open(closed);
+  openUnder(asked);
+  await settle();
+  fake.back();
+  await settle();
+  expect(closed).toHaveBeenCalled();
+  expect(asked).not.toHaveBeenCalled();
+  fake.back();
+  await settle();
+  expect(asked).toHaveBeenCalled();
+  expect(location.pathname).toBe('/songs');
+});
+
+it('leaves asking to the guard when a page of the site is behind', async () => {
+  const { navigate, show, openUnder } = await load();
+  navigate('/create');
+  show();
+  const entries = fake.length;
+  openUnder(() => {});
+  await settle();
+  expect(fake.length).toBe(entries);
 });
 
 it('knows whether there is a page of its own to go back to', async () => {

@@ -255,8 +255,9 @@ export function fretPadKey(state: DocumentEditorState, key: FretPadKey, now: num
         previous.digit >= 1 &&
         previous.digit <= 2;
       joinsLastEdit = twoDigits;
-      lastDigit = twoDigits ? null : { cursor, digit: key.digit, time: now };
       edit = writeFret(lines, cursor, twoDigits ? previous.digit * 10 + key.digit : key.digit);
+      // where the digit went: making room for it beside another fret moves it
+      lastDigit = twoDigits ? null : { cursor: edit.cursor, digit: key.digit, time: now };
       break;
     }
     case 'symbol':

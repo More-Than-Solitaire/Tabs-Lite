@@ -282,16 +282,17 @@ function matchOverlays() {
 
 /**
  * While `open`, Back calls `close` instead of leaving the page. For what covers the page, such as a dialog or a menu;
- * closing it any other way leaves no history entry behind.
+ * closing it any other way leaves no history entry behind. `isUnderneath` is for what everything else open is over.
  */
-export function useBackToClose(open: boolean, close: () => void) {
+export function useBackToClose(open: boolean, close: () => void, isUnderneath = false) {
   const closeRef = useRef(close);
   closeRef.current = close;
   // a layout effect, so one dialog closing as another opens is seen as one change
   useLayoutEffect(() => {
     if (!open) return;
     const overlay: Overlay = { close: () => closeRef.current() };
-    overlays.push(overlay);
+    if (isUnderneath) overlays.unshift(overlay);
+    else overlays.push(overlay);
     queueMicrotask(matchOverlays);
     return () => {
       const index = overlays.indexOf(overlay);
@@ -300,6 +301,14 @@ export function useBackToClose(open: boolean, close: () => void) {
       queueMicrotask(matchOverlays);
     };
   }, [open]);
+}
+
+/**
+ * While `active`, Back calls `ask` on a page that has none of the app's own behind it. Back would leave the site there, or
+ * close a tab that another app opened, which the navigation guard never hears of and phones don't warn about.
+ */
+export function useAskBeforeBackLeavesSite(active: boolean, ask: () => void) {
+  useBackToClose(active && !canGoBack(), ask, true);
 }
 
 // Registered before any useLocation listener, so a declined Back is undone before pages see it.

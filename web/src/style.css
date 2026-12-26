@@ -2789,10 +2789,31 @@ fieldset.card legend {
   padding-top: 0.2em;
 }
 
+/* a copy of the text field's text under it, which is as tall as the text needs and tells where each letter is */
+.doc-mirror {
+  position: relative;
+  visibility: hidden;
+}
+
+.doc-mirror,
 .doc-input {
+  /* LINE_HEIGHT_EM in DocumentEditor.tsx */
+  line-height: 2.8;
+  letter-spacing: normal;
+  white-space: break-spaces;
+  overflow-wrap: break-word;
+}
+
+.doc-input {
+  position: absolute;
+  top: 0.2em;
+  /* iOS keeps a space at both sides of its text (textareaInset), which the copy doesn't have */
+  left: calc(-1 * var(--textarea-inset, 0px));
   display: block;
-  box-sizing: content-box;
-  width: 100%;
+  box-sizing: border-box;
+  width: calc(100% + 2 * var(--textarea-inset, 0px));
+  height: calc(100% - 0.2em);
+  min-height: 0;
   padding: 0;
   margin: 0;
   border: none;
@@ -2800,9 +2821,7 @@ fieldset.card legend {
   background: none;
   color: var(--fg);
   font: inherit;
-  /* LINE_HEIGHT_EM in DocumentEditor.tsx */
   line-height: 2.8;
-  white-space: pre;
   overflow: hidden;
   resize: none;
 }
@@ -4698,6 +4717,41 @@ fieldset.card legend {
 
   .tuner .pitch-trail {
     height: 3rem;
+  }
+}
+
+@media (min-width: 600px) and (max-height: 499.98px) and (pointer: coarse) {
+  /* The fret pad beside the staff it writes in, as there's no room for it under the staff */
+  .document-editor:has(.fret-pad) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 1rem;
+  }
+
+  .document-editor .editor-footer:has(.fret-pad) {
+    grid-area: 1 / 2 / span 2 / auto;
+    align-self: end;
+    border-top: none;
+  }
+
+  /* The keyboard leaves a line or two in sight, so nothing else takes room from them; closing it brings the rest back */
+  :root:has(.document-editor[data-writing]) .phone-header {
+    display: none;
+  }
+
+  .document-editor[data-writing] .editor-footer {
+    flex-wrap: nowrap;
+    padding-block: 0;
+  }
+
+  .document-editor[data-writing] .editor-footer :is(button, select) {
+    min-height: 2.25rem;
+    padding-block: 0;
+  }
+
+  .document-editor[data-writing] .review-button {
+    display: none;
   }
 }
 
