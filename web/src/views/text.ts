@@ -4,6 +4,10 @@ import { isIos } from './links';
 /** `text` with its first letter in upper case. */
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** What tells a version of a song apart from the others, as in the app: its capo, key and difficulty, whichever it has. */
+export const versionDetails = (version: { capo: number; tonality: string; difficulty: string }): string =>
+  [version.capo > 0 && `Capo ${version.capo}`, version.tonality, capitalize(version.difficulty)].filter(Boolean).join(' · ');
+
 /** Where the site keeps what isn't synced, as its user knows it: "on this device" in the installed app, which shows no browser */
 export const inThisPlace = (): string => (runsAsApp() ? 'on this device' : 'in this browser');
 

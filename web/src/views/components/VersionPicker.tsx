@@ -11,7 +11,7 @@ import { useBackToClose } from '../../router';
 import { reportError } from '../../sentry';
 import { useLibrary } from '../../store/library';
 import { songUrl, tabUrl } from '../routes';
-import { capitalize } from '../text';
+import { capitalize, versionDetails } from '../text';
 import { Icon, type IconName } from './Icon';
 import { Modal } from './Modal';
 
@@ -155,7 +155,7 @@ function VersionOptions({ tab, uid, onClose }: { tab: Tab; uid: string | null; o
 /** What tells a version apart: its number and part, its capo, key and difficulty, its rating, and what the user has to do with it. */
 function VersionOption({ version, uid }: { version: Tab; uid: string | null }) {
   const library = useLibrary();
-  const details = [version.capo > 0 && `Capo ${version.capo}`, version.tonality, capitalize(version.difficulty)].filter(Boolean).join(' · ');
+  const details = versionDetails(version);
   const rating = isPrivate(version) ? null : shortRating(version.rating, version.votes);
   return (
     <>

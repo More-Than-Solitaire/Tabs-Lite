@@ -60,6 +60,9 @@ import { CastBar } from './views/components/Cast';
 import { startCast, subscribeCast } from './data/cast';
 import { PLAY_STORE_URL } from './views/links';
 import { headerLinks, isCurrentLink } from './views/navigation';
+import { useTitle } from './views/components/useTitle';
+import { NotFound } from './views/components/NotFound';
+import { ProNeededPage } from './views/ProNeededPage';
 import { createUrl, inviteParam, parsePlaylistContext, searchKinds, transposeParam } from './views/routes';
 
 /** The TV cast page: `/cast`, or `/tv/cast`, its first address, which people may have saved on their TV */
@@ -151,8 +154,14 @@ function App({ url }: { url: URL }) {
   const content = contentPageFor(path);
   if (content) return <ContentPage key={content} page={content} />;
 
-  // anything else lands on the home page
-  return <HomePage />;
+  if (/^\/(index\.html)?$/.test(path)) return <HomePage />;
+  return <UnknownPage />;
+}
+
+/** What an address the site has no page for shows */
+function UnknownPage() {
+  useTitle('Page not found');
+  return <NotFound title="This page couldn't be found">Check the address, or start from the home page.</NotFound>;
 }
 
 /**
@@ -182,8 +191,8 @@ function FullPageLoad() {
 }
 
 /**
- * Search, browse, artist and song pages are only for signed-in Pro accounts: everyone else gets the home page,
- * which points them to the app, or on iOS to Pro. `placeholder` stands for the page until it's known
+ * Search, browse, artist and song pages are only for signed-in Pro accounts: everyone else is told
+ * so, and can sign in there and come back. `placeholder` stands for the page until it's known
  * whether the account has Pro.
  */
 function ProOnly({ placeholder, children }: { placeholder: ComponentChildren; children: ComponentChildren }) {
@@ -193,7 +202,7 @@ function ProOnly({ placeholder, children }: { placeholder: ComponentChildren; ch
     if (allowed) void onProFeatureUsed();
   }, [allowed]);
   if (!plusKnown) return <>{placeholder}</>;
-  return isPlus ? <>{children}</> : <HomePage />;
+  return isPlus ? <>{children}</> : <ProNeededPage />;
 }
 
 /** The review page, in a chunk of its own as only admins open it. Anyone else gets the home page, or signs in first. */

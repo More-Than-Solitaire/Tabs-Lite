@@ -30,7 +30,7 @@ function TopBar({ children }: { children?: ComponentChildren }) {
       // it sticks where the page has moved from
       const isScrolled = header.current.getBoundingClientRect().top - main.getBoundingClientRect().top > TITLE_FROM_PX;
       setScrolled(isScrolled);
-      // read each time, as a page can learn its name late; a page of search results only has the document's
+      // read each time, as a page can learn its name late, and some have no heading
       if (isScrolled) setTitle(main.querySelector('h1')?.textContent || document.title.replace(TITLE_SUFFIX, ''));
     };
     update();
