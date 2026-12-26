@@ -63,6 +63,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.UserMessage
+import com.gbros.tabslite.ui.common.ProNeededDialog
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.ui.common.nameRes
 import com.gbros.tabslite.appContainer
@@ -151,7 +152,7 @@ private val TWO_PANE_MIN_WIDTH = 600.dp
 
 /**
  * Picks the tuner's instrument and tuning: a list of instruments, then the chosen instrument's tunings (side by
- * side on wide screens). Without Pro, Pro options show a lock, and Pro tunings open the Pro screen when tapped.
+ * side on wide screens). Without Pro, Pro options show a lock, and say they need Pro when tapped.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -170,6 +171,9 @@ fun TuningPickerScreen(
     // saved across rotation: the instrument the editor is open for, and the id of the tuning being edited
     var editorInstrument by rememberSaveable { mutableStateOf<TunerInstrument?>(null) }
     var editingTuningId by rememberSaveable { mutableStateOf<String?>(null) }
+    // the message about the Pro option just tapped without Pro
+    var proNeeded by rememberSaveable { mutableStateOf<Int?>(null) }
+    proNeeded?.let { ProNeededDialog(text = it, onGetPro = onNavigateToAccount, onDismiss = { proNeeded = null }) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val twoPane = maxWidth >= TWO_PANE_MIN_WIDTH
@@ -184,8 +188,8 @@ fun TuningPickerScreen(
             TuningList(
                 instrument = instrument,
                 state = state,
-                onSelectTuning = { if (it.isAvailable(state.isPlus)) onSelectTuning(it) else onNavigateToAccount() },
-                onCreateCustom = { if (state.isPlus) { editingTuningId = null; editorInstrument = instrument } else onNavigateToAccount() },
+                onSelectTuning = { if (it.isAvailable(state.isPlus)) onSelectTuning(it) else proNeeded = R.string.message_tuning_pro_needed },
+                onCreateCustom = { if (state.isPlus) { editingTuningId = null; editorInstrument = instrument } else proNeeded = R.string.message_custom_tuning_pro_needed },
                 onEditCustom = { editingTuningId = it.id; editorInstrument = it.instrument },
                 onDeleteCustom = onDeleteCustomTuning,
                 onNavigateToAccount = onNavigateToAccount,

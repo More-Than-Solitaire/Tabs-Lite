@@ -46,6 +46,10 @@ data class SearchUiState(
     /** Whether this edition has accounts */
     val accountsAvailable: Boolean = true,
 ) {
+    /** Whether every result has shown but some kinds of tab were left out, so searching all of them may find more */
+    val canSearchAllTypes: Boolean
+        get() = allResultsLoaded && loadingState is LoadingState.Success && selectedTypes != null && selectedTypes.size < TabType.entries.size
+
     /** Null for the app's own create screen */
     val createTabOnWebUrl: String? get() = if (accountsAvailable) null else CreateOnWeb.create(query)
 }
@@ -163,6 +167,12 @@ class SearchViewModel(
 
         startSearch(updated)
         viewModelScope.launch { settings.setSearchTabTypes(updated) }
+    }
+
+    /** Searches again for every kind of tab, for this search only: the saved kinds stay what the user picked */
+    fun onSearchAllTypes() {
+        if (activeTypes.value == null) return
+        startSearch(TabType.entries.toSet())
     }
 
     /** Replaces the shown results with a new search for [types] */

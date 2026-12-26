@@ -82,6 +82,23 @@ class SearchByTypeTest {
     }
 
     @Test
+    fun aSongWithOnlyTabsIsFoundBySearchingAllTypes() = app.scenario {
+        backend.addTab(songName = "Frankenstein", artistName = "The Edgar Winter Group", type = "Tabs")
+
+        val search = newSearch("Frankenstein")
+        assertEquals(emptyList<String>(), search.state.shown().results.map { it.song.artistName })
+        assertEquals(true, search.state.shown().canSearchAllTypes)
+
+        search.searchAllTypes()
+
+        assertEquals(listOf("The Edgar Winter Group"), search.state.shown().results.map { it.song.artistName })
+        assertEquals(TabType.entries.toSet(), search.state.shown().selectedTypes)
+        assertEquals(false, search.state.shown().canSearchAllTypes)
+        // it was for that search only
+        assertEquals(setOf(TabType.Chords), newSearch("something else").state.shown().selectedTypes)
+    }
+
+    @Test
     fun aSongsVersionsAreShownOneTypeAtATime() = app.scenario {
         val chords = backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Chords", votes = 5)
         backend.addTab(songName = "Wonderwall", artistName = "Oasis", type = "Chords", version = 2, votes = 9)

@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.playlist
 
 import com.gbros.tabslite.ui.common.SongSelectionAddDialog
+import com.gbros.tabslite.ui.common.ProNeededDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -182,6 +183,7 @@ fun PlaylistScreen(
     var showDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
     // saved like the confirmation of removing someone, which is in the ViewModel and shows over it
     var showShareDialog by rememberSaveable { mutableStateOf(false) }
+    var showProNeeded by rememberSaveable { mutableStateOf(false) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     var showAddSongsDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveSongsDialog by rememberSaveable { mutableStateOf(false) }
@@ -212,7 +214,7 @@ fun PlaylistScreen(
                     {
                         focusManager.clearFocus()  // saves an edited title or description first
                         // without Pro, the owner can still see and remove the people it's shared with
-                        if (!state.isPlus && state.shareLink == null && state.memberCount == 0) onNavigateToAccount() else showShareDialog = true
+                        if (!state.isPlus && state.shareLink == null && state.memberCount == 0) showProNeeded = true else showShareDialog = true
                     }
                 } else null,
                 isShared = state.shareLink != null,
@@ -272,6 +274,14 @@ fun PlaylistScreen(
                 onNavigateBack()
             },
             onDismiss = { showDeleteConfirmation = false }
+        )
+    }
+
+    if (showProNeeded) {
+        ProNeededDialog(
+            text = R.string.message_playlist_share_pro_needed,
+            onGetPro = onNavigateToAccount,
+            onDismiss = { showProNeeded = false },
         )
     }
 

@@ -412,6 +412,9 @@ class TestSearchScreen internal constructor(
      * Tap the filter chip for [type], including or leaving out tabs of that type
      */
     fun tapTypeChip(type: TabType) = viewModel.onTypeToggled(type)
+
+    /** Tap Search all kinds of tab, under the last result */
+    fun searchAllTypes() = viewModel.onSearchAllTypes()
 }
 
 /**
