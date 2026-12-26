@@ -150,7 +150,7 @@ class SponsorshipTest {
         // the name is in the entitlement, so nothing needs to be read for it
         val reads = accountServer.sponsorshipReads
         val notice = useProFeature()
-        assertEquals(listOf("Sam"), notice?.names)
+        assertEquals(listOf("Tabs Lite staff"), notice?.names)
         assertEquals(endsAt, notice?.until?.toEpochMilliseconds())
         assertTrue(notice?.isForAccount == true)
         assertEquals(reads, accountServer.sponsorshipReads)
@@ -169,18 +169,18 @@ class SponsorshipTest {
 
     @Test
     fun anAccountSponsoredBothWaysSeesItsOwnSponsorFirst() = app.scenario {
-        accountServer.sponsorAccount("player", "a1", endsAt + DAY_MS, name = "Kim")
+        accountServer.sponsorAccount("player", "a1", endsAt + DAY_MS)
         sponsoredBySam()
         signIn("player")
 
-        assertEquals(listOf("Kim"), useProFeature()?.names)
+        assertEquals(listOf("Tabs Lite staff"), useProFeature()?.names)
         dismissSponsorNotice()
         val second = useProFeature()
         assertEquals(listOf("Sam"), second?.names)
         assertFalse(second?.isForAccount == true)
 
         val state = newAccountScreen().state.shown()
-        assertEquals(listOf("Kim"), state.proSponsors)
+        assertEquals(listOf("Tabs Lite staff"), state.proSponsors)
         assertTrue(state.isProSponsoredForAccount)
         assertEquals(endsAt + DAY_MS, state.proSponsoredUntil?.toEpochMilliseconds())
     }

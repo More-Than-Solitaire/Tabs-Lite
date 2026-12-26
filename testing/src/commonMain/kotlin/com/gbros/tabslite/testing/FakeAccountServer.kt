@@ -145,8 +145,8 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions, Spon
         sponsorships[id] = sponsorships.getValue(id).copy(name = name)
     }
 
-    /** An admin called [name] sponsors Pro for only [uid] until [endsAtMs], as the sponsorship [id]; a null name is of one who deleted their account */
-    fun sponsorAccount(uid: String, id: String, endsAtMs: Long, name: String? = "Sam") =
+    /** An admin sponsors Pro for only [uid] until [endsAtMs], as the sponsorship [id], from [name] or without saying who */
+    fun sponsorAccount(uid: String, id: String, endsAtMs: Long, name: String? = "Tabs Lite staff") =
         setEntitlement(uid, active = true, expiresAtMs = endsAtMs, source = "account_sponsor", extra = buildMap {
             put("id", id)
             if (name != null) put("name", name)

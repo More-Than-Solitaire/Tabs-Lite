@@ -35,7 +35,7 @@ data class Sponsorship(
 data class AccountSponsorship(
     /** Different each time the account is sponsored */
     val id: String,
-    /** Who it's from, or null once they deleted their account */
+    /** Who to say it's from ("Tabs Lite staff"), or null to say nothing */
     val name: String?,
     /** When it ends */
     val until: Instant,

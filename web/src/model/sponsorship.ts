@@ -19,7 +19,7 @@ export interface Sponsorship {
 export interface AccountSponsorship {
   /** Different each time the account is sponsored */
   id: string;
-  /** Who it's from, or null once they deleted their account */
+  /** Who to say it's from ("Tabs Lite staff"), or null to say nothing */
   name: string | null;
   /** When it ends */
   until: Date;
