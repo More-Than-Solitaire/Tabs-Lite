@@ -40,6 +40,7 @@ import com.gbros.tabslite.data.chord.Finger
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContent
+import com.gbros.tabslite.ui.create.NewTabKind
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.TabPlace
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -229,10 +230,10 @@ class TabScreenLayoutTest {
 
     @Test
     fun theVersionMenuMarksTheTabShownAndSaysWhatSetsVersionsApart() {
-        state = loaded.copy(songVersions = listOf(
+        state = loaded.copy(versionGroups = listOf(VersionGroup(NewTabKind.Chords, listOf(
             Tab("9", version = 1, votes = 30, rating = 4.6, tonalityName = "Em", difficulty = "novice", versionDescription = "\n Easier chords \nSee the video"),
             Tab("1", version = 2, votes = 20, rating = 4.5, capo = 2, versionDescription = "As on the record"),
-        ), versionMarks = mapOf("1" to VersionMarks(isOwn = true, isFavorite = true, inPlaylist = true)))
+        )), VersionGroup(NewTabKind.BassTabs, listOf(Tab("5", type = "Bass Tabs", version = 7)))), versionMarks = mapOf("1" to VersionMarks(isOwn = true, isFavorite = true, inPlaylist = true)))
         open()
 
         compose.onNode(hasText("Version 2") and hasClickAction()).performClick()
@@ -243,6 +244,13 @@ class TabScreenLayoutTest {
         for (mark in listOf("You wrote this", "In Favorites", "In a playlist")) {
             compose.onNodeWithContentDescription(mark, useUnmergedTree = true).assertIsDisplayed()
         }
+
+        // the kind shown can be closed, and the others opened
+        compose.onNodeWithText("Version 7").assertDoesNotExist()
+        compose.onNodeWithText("Chords (2)").performClick()
+        compose.onNode(hasText("As on the record", substring = true)).assertDoesNotExist()
+        compose.onNodeWithText("Bass tabs (1)").performClick()
+        compose.onNodeWithText("Version 7").assertIsDisplayed()
     }
 
     @Test

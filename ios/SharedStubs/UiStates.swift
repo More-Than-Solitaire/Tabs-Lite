@@ -418,6 +418,15 @@ public struct CastPickerUiState: Hashable, Sendable {
 /// `ui.tab.OwnFixStatus`: where the user's own fix to the tab is, while the tab is shown with it
 public enum OwnFixStatus: CaseIterable, Hashable, Sendable { case pending, declined }
 
+/// `ui.tab.VersionGroup`: one section of the version menu, where Chords are those for every instrument
+public struct VersionGroup: Hashable, Sendable, Identifiable {
+    public var kind: NewTabKind
+    /// Most voted first; never empty
+    public var versions: [Tab]
+    public var id: NewTabKind { kind }
+    public init(kind: NewTabKind, versions: [Tab]) { self.kind = kind; self.versions = versions }
+}
+
 /// `ui.tab.TabUiState`
 public struct TabUiState: Hashable, Sendable {
     public var loadingState: LoadingState = .loading
@@ -428,7 +437,8 @@ public struct TabUiState: Hashable, Sendable {
     public var isFavorite = false
     /// The tab came from the phone casting to this TV and isn't stored, so it can't go in Favorites or a playlist
     public var isCopyFromPhone = false
-    public var songVersions: [Tab] = []
+    /// The song's versions, in the version menu's sections: this tab's kind first
+    public var versionGroups: [VersionGroup] = []
     public var playlist: TabPlaylistUiState? = nil
     public var myRating: Int? = nil
     public var canRate = false

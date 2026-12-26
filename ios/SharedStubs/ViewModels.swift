@@ -99,6 +99,8 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onTransposeUpClick()
     func onTransposeDownClick()
     func onReload()
+    /// The version menu opened, so the song's versions of every kind are needed
+    func onVersionsOpened()
     /// Opens the chord sheet, which can switch to `original` if `chord` is simplified (`TabSpan.Kind.chord`)
     func onChordClick(chord: String, original: String?)
     func onChordDetailsOriginalChange(showOriginal: Bool)

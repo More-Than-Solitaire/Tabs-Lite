@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.tab
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -168,6 +169,7 @@ internal fun TvTabSheetsHost(
             sheets.tvSettings = false
             action()
         }
+        LaunchedEffect(Unit) { actions.onVersionsOpened() }
         TvTabSettingsPanel(
             state = state,
             actions = TvTabSettingsActions(

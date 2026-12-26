@@ -131,9 +131,10 @@ internal fun TabHeader(
         key = tab?.tonalityName.orEmpty(),
         version = tab?.version ?: 0,
         tabId = tab?.tabId.orEmpty(),
-        songVersions = state.songVersions,
+        versionGroups = state.versionGroups,
         versionMarks = state.versionMarks,
         onNavigateToTabById = navigation.toVersion,
+        onVersionsOpened = actions.onVersionsOpened,
         showVersions = !isTv,
     ) {
         if (state.hasChords) {

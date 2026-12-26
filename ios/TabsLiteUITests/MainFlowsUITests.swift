@@ -109,6 +109,16 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
     }
 
+    /// The song's other kinds of tab are in closed sections under the versions of the tab's own kind
+    func testVersionsOfOtherKindsCanBeOpened() {
+        launch("-route", "tabslite://tab/sample-amazing-grace", "-openSheet", "versions")
+        XCTAssertTrue(app.staticTexts["Chords (3)"].firstMatch.waitForExistence(timeout: Self.wait))
+        XCTAssertTrue(app.staticTexts["Version 1 · Ukulele"].firstMatch.exists)
+        app.staticTexts["Guitar tabs (1)"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "Intermediate").waitForExistence(timeout: Self.wait))
+        keepScreenshot("versions")
+    }
+
     /// The next song replaces the one showing, in the same place in the navigation stack
     func testNextShowsThePlaylistsNextSong() {
         // Favorites: Amazing Grace, then Scarborough Fair, by what their descriptions say

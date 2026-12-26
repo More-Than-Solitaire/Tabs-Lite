@@ -43,7 +43,7 @@ navigate only through `Router`.
 | `PinnedChords`, and `ChordRail` in landscape | `PinnedChordsStrip`, `ChordRail` (`Tab/ChordViews.swift`) | `TabChordsUiState.pinned`, `pinnedColumns`, `pinnedVariations`, `pinnedPianoChords` | `onChordClick`, `onPinnedChordColumnsChange` | Done |
 | `SimplifyChordsSheet` | `SimplifyChordsSheet` (`Tab/TabSheets.swift`) | `SimplifyChordsUiState.level`, `customize`, `customization`, `isPlus`, `active` | `onSimplifyLevelChange`, `onSimplifyCustomizeToggled`, `onSimplifyQualityToggled`, `onSimplifyKeepBassToggled`, `onSimplifyKeepRepeatsToggled` | Done |
 | `ChordSettingsMenu`, `InstrumentSelector` (`InstrumentTuningPicker`) | `ChordSettingsMenu` (`InstrumentTuningPickers`, `Common/InstrumentTuningPickers.swift`) | `TabChordsUiState` | as above, plus `onChordNotationChange`, `onChordsPinnedToggled` | Done |
-| `TabSummary`, `TabDescription`, `TabRating`, `TabNote` | `TabHeader` | `tab`, `songVersions`, `myRating`, `canRate`, `myNote`, `canEditNote` | `onRate`, `onSaveNote` | Done |
+| `TabSummary`, `TabDescription`, `TabRating`, `TabNote` | `TabHeader` | `tab`, `versionGroups`, `myRating`, `canRate`, `myNote`, `canEditNote` | `onRate`, `onSaveNote` | Done |
 | `TabTransposeSection` | `TransposeBar` | `transpose`, `chords.simplify.active` | transpose events | Done |
 | `AutoscrollFloatingActionButton` | `AutoscrollControls`, `AutoscrollDriver` (`Tab/Autoscroll.swift`) | `AutoscrollUiState` | autoscroll events | Done |
 | `TabPlaylistNavigation` | `PlaylistNavigationBar` | `TabPlaylistUiState.title`, `nextEntryId`, `previousEntryId` | navigates to `Route.playlistEntry` | Done |

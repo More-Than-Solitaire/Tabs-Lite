@@ -6,7 +6,7 @@ import { isFavorite } from '../../model/playlists';
 import { shortRating } from '../../model/rating';
 import { isAuthor, isPrivate } from '../../model/sharing';
 import { PENDING, REJECTED, type Tab } from '../../model/tab';
-import { versionOptions } from '../../model/versions';
+import { chordsInstrument, versionGroups } from '../../model/versions';
 import { useBackToClose } from '../../router';
 import { reportError } from '../../sentry';
 import { useLibrary } from '../../store/library';
@@ -16,7 +16,7 @@ import { Icon, type IconName } from './Icon';
 import { Modal } from './Modal';
 
 /**
- * A button with the version of the tab shown, which lists the song's other versions of the same type to switch to
+ * A button with the version of the tab shown, which lists the song's versions to switch to, in sections by kind
  * (Pro, like the app's): in a menu under it, or on phones a sheet.
  */
 export function VersionPicker({ tab, uid, phone }: { tab: Tab; uid: string | null; phone: boolean }) {
@@ -98,30 +98,39 @@ function VersionOptions({ tab, uid, onClose }: { tab: Tab; uid: string | null; o
 
   return (
     <>
-      <ul class="version-options">
-        {versionOptions(versions ?? [], tab).map((version) => (
-          <li key={version.id}>
-            {version.id === tab.id ? (
-              // not a link, which would leave the playlist the tab was opened from
-              <button type="button" class="version-option" aria-current="true" onClick={onClose}>
-                <VersionOption version={version} uid={uid} />
-              </button>
-            ) : (
-              <a
-                class="version-option"
-                href={tabUrl(version.id)}
-                data-replace
-                onClick={() => {
-                  cacheListedTab(version); // it's already downloaded, so opening it needn't read it again
-                  void onProFeatureUsed();
-                }}
-              >
-                <VersionOption version={version} uid={uid} />
-              </a>
-            )}
-          </li>
-        ))}
-      </ul>
+      {versionGroups(versions ?? [], tab).map((group, i) => (
+        <details key={group.kind} class="version-group" open={i === 0}>
+          <summary>
+            {group.kind}
+            {versions && <span class="count">{group.versions.length}</span>}
+            <Icon name="down" />
+          </summary>
+          <ul class="version-options">
+            {group.versions.map((version) => (
+              <li key={version.id}>
+                {version.id === tab.id ? (
+                  // not a link, which would leave the playlist the tab was opened from
+                  <button type="button" class="version-option" aria-current="true" onClick={onClose}>
+                    <VersionOption version={version} uid={uid} />
+                  </button>
+                ) : (
+                  <a
+                    class="version-option"
+                    href={tabUrl(version.id)}
+                    data-replace
+                    onClick={() => {
+                      cacheListedTab(version); // it's already downloaded, so opening it needn't read it again
+                      void onProFeatureUsed();
+                    }}
+                  >
+                    <VersionOption version={version} uid={uid} />
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
       {failed ? (
         <p class="status error" role="alert">
           Couldn't load the other versions.{' '}
@@ -154,6 +163,7 @@ function VersionOption({ version, uid }: { version: Tab; uid: string | null }) {
         <span class="version-title">
           Version {version.version || 1}
           {version.part && ` · ${capitalize(version.part)}`}
+          {chordsInstrument(version) && ` · ${chordsInstrument(version)}`}
           {isAuthor(version, uid) && <Mark icon="edit" label="Your tab" />}
           {isFavorite(library, version.id) && <Mark icon="heartFilled" label="In your favorites" />}
           {library.playlists.some((p) => p.entries.some((e) => e.tabId === version.id)) && <Mark icon="playlist" label="In a playlist" />}

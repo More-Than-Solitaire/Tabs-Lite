@@ -112,7 +112,11 @@ public final class FakeTabViewModel: TabViewModeling {
             state.castRemote = remote
         }
         state.isFavorite = store.isFavorite(tab.tabId)
-        state.songVersions = store.tabs.values.filter { $0.songId == tab.songId && $0.tabType != nil }.sorted { $0.votes > $1.votes }
+        let versions = store.tabs.values.filter { $0.songId == tab.songId && $0.tabType != nil }.sorted { $0.votes > $1.votes }
+        let kinds = Dictionary(grouping: versions) { NewTabKind.of($0.tabType, instrumentId: $0.instrument) }
+        let shownKind = NewTabKind.of(tab.tabType, instrumentId: tab.instrument)
+        state.versionGroups = ([shownKind] + NewTabKind.allCases.filter { $0 != shownKind })
+            .compactMap { kind in kinds[kind].map { VersionGroup(kind: kind, versions: $0) } }
         if let entryId, let entry = store.entry(entryId) {
             state.playlist = TabPlaylistUiState(title: store.playlist(entry.entry.playlistId)?.title ?? "", nextEntryId: entry.entry.nextEntryId, previousEntryId: entry.entry.prevEntryId)
         }
@@ -258,6 +262,9 @@ public final class FakeTabViewModel: TabViewModeling {
     public func onTransposeResetClick() { transpose = 0; refreshContent() }
     public func onTransposeUpClick() { transpose = transpose >= 11 ? -11 : transpose + 1; refreshContent() }
     public func onTransposeDownClick() { transpose = transpose <= -11 ? 11 : transpose - 1; refreshContent() }
+    /// The fakes have every version from the start
+    public func onVersionsOpened() {}
+
     public func onReload() {
         let before = (fontSize: fontSize, sliderPosition: autoscroll.sliderPosition, transpose: transpose)
         let defaults = (fontSize: FakeTabViewModel.defaultFontSize, sliderPosition: AutoscrollUiState().sliderPosition)

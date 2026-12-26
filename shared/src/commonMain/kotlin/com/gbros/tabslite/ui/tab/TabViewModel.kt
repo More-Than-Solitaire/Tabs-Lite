@@ -7,6 +7,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
+import com.gbros.tabslite.ui.create.NewTabKind
 import com.gbros.tabslite.ui.common.CreateOnWeb
 import com.gbros.tabslite.ui.common.createUserPlaylist
 import com.gbros.tabslite.ui.common.Message
@@ -61,7 +62,6 @@ import com.gbros.tabslite.data.tab.SuggestedFix
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.editor.FixLimit
 import com.gbros.tabslite.data.tab.TabTuning
-import com.gbros.tabslite.data.tab.kindKey
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.data.tab.TabContentBlock
@@ -419,9 +419,9 @@ data class TabUiState(
     val transpose: Int = 0,
     /** Whether the tab is in Favorites, as the user last set it */
     val isFavorite: Boolean = false,
-    /** The song's versions of the same type as this tab */
-    val songVersions: List<Tab> = emptyList(),
-    /** What the user has to do with each of [songVersions], by tab ID; one they have nothing to do with isn't in it */
+    /** The song's versions, in the version menu's sections: this tab's kind first */
+    val versionGroups: List<VersionGroup> = emptyList(),
+    /** What the user has to do with each version in [versionGroups], by tab ID; one they have nothing to do with isn't in it */
     val versionMarks: Map<String, VersionMarks> = emptyMap(),
     /** The user playlist this tab was opened from, or null if it wasn't opened from one */
     val playlist: TabPlaylistUiState? = null,
@@ -1019,10 +1019,10 @@ class TabViewModel(
         }
 
     /** What decides which versions the version picker lists for a tab */
-    private data class VersionsKey(val songId: String, val kind: String, val tabId: String)
+    private data class VersionsKey(val songId: String, val kind: NewTabKind, val tabId: String)
 
     /** What the version picker lists, with [TabUiState.versionMarks] */
-    private data class Versions(val tabs: List<Tab> = emptyList(), val marks: Map<String, VersionMarks> = emptyMap())
+    private data class Versions(val groups: List<VersionGroup> = emptyList(), val marks: Map<String, VersionMarks> = emptyMap())
 
     /** Everyone's private and taken-down versions of the song while admin mode is on, so turning it on adds them to an open tab's picker */
     private val hiddenVersions: Flow<List<Tab>> = combine(source.map { it?.tab?.songId }, account.isAdmin, ::Pair)
@@ -1045,12 +1045,11 @@ class TabViewModel(
     }
 
     /**
-     * The song's versions of the same type, so a chords tab's version picker doesn't list bass or drum tabs, and
-     * only the pending, private and taken-down tabs that are this one, the user's own, saved in a playlist or
-     * [hiddenVersions]; most voted first
+     * The song's versions, with only the pending, private and taken-down tabs that are this one, the user's own, saved in a
+     * playlist or [hiddenVersions]
      */
     private val songVersions: Flow<Versions> = combine(
-        source.map { it?.tab?.let { tab -> VersionsKey(tab.songId, tab.kindKey, tab.tabId) } }.distinctUntilChanged(),
+        source.map { it?.tab?.let { tab -> VersionsKey(tab.songId, tab.versionKind, tab.tabId) } }.distinctUntilChanged(),
         account.signedInUid,
     ) { key, uid -> key to uid }
         .flatMapLatest { (key, uid) ->
@@ -1061,8 +1060,8 @@ class TabViewModel(
                     .combine(playlists.observeSavedTabsOfSong(key.songId), ::Pair)
                     .combine(hiddenVersions) { (versions, saved), hidden -> (versions + hidden).distinctBy { it.tabId } to saved }
                     .combine(reviews.unreadTabIds) { (versions, saved), unread ->
-                        val shown = versions.filter { it.kindKey == key.kind }.sortedByDescending { it.votes }
-                        Versions(shown, versionMarks(shown, saved, uid, unread))
+                        val groups = versionGroups(versions, currentId = key.tabId, currentKind = key.kind)
+                        Versions(groups, versionMarks(groups.flatMap { it.versions }, saved, uid, unread))
                     }
             }
         }
@@ -1095,7 +1094,7 @@ class TabViewModel(
                 hasChords = content == null || content.contentBlocks.isEmpty() || content.chords.isNotEmpty(),
                 chordNames = content?.chords?.toList().orEmpty(),
                 isFavorite = isFavorite,
-                songVersions = versions.tabs,
+                versionGroups = versions.groups,
                 versionMarks = versions.marks,
                 playlist = playlist,
                 ownFix = source?.ownFix,
@@ -1488,6 +1487,20 @@ class TabViewModel(
                 throw ex
             } catch (ex: Exception) {
                 AppLog.i(TAG, "Couldn't fetch the versions of song ${tab.songId} for tab ${tab.tabId}", ex)
+            }
+        }
+    }
+
+    /** Fetches the song's versions of other kinds when the version menu opens, as opening a tab only makes sure of its own kind */
+    fun onVersionsOpened() {
+        val songId = source.value?.tab?.songId ?: return
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                tabs.refreshVersionsOnce(songId)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                AppLog.i(TAG, "Couldn't fetch the versions of song $songId for its version menu", ex)
             }
         }
     }

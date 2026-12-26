@@ -9,6 +9,8 @@ struct TVTabSettings: View {
     let onOpen: (TVRoute) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var reporting = false
+    /// The sections of versions the user opened or closed; the others are open only if they're the first, the kind of the tab shown
+    @State private var changedVersionGroups: [NewTabKind: Bool] = [:]
 
     private var state: TabUiState { viewModel.state }
 
@@ -55,6 +57,7 @@ struct TVTabSettings: View {
         .ignoresSafeArea()
         .presentationBackground(.clear)
         .onPlayPauseCommand { viewModel.onAutoscrollButtonClick() }
+        .onAppear { viewModel.onVersionsOpened() }
         .sheet(isPresented: $reporting) {
             TVFeedbackForm(heading: L.s("feedback_title_tab")) { viewModel.sendFeedback(message: $0, email: $1) }
         }
@@ -154,22 +157,36 @@ struct TVTabSettings: View {
 
     @ViewBuilder private var versions: some View {
         // last, since a popular song has dozens
-        let others = state.songVersions.filter { $0.tabId != state.tab?.tabId }
-        if !others.isEmpty {
+        if state.versionGroups.contains(where: { $0.versions.contains { $0.tabId != state.tab?.tabId } }) {
             Text(L.s("tab_tv_versions")).font(.headline).foregroundStyle(.secondary).padding(.top, 20)
-            ForEach(others, id: \.tabId) { version in
-                Button {
-                    dismiss()
-                    onOpen(.tab(tabId: version.tabId))
-                } label: {
+            ForEach(state.versionGroups) { group in
+                let isExpanded = changedVersionGroups[group.kind] ?? (group.kind == state.versionGroups.first?.kind)
+                Button { changedVersionGroups[group.kind] = !isExpanded } label: {
                     HStack {
-                        Text(L.s("tab_version_number", version.version))
+                        Text(L.s("song_versions_type_tab", group.kind.label, group.versions.count)).font(.headline)
                         Spacer()
-                        Text(version.ratingSummary).foregroundStyle(.secondary)
+                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                     }
                 }
+                if isExpanded { ForEach(group.versions, id: \.tabId) { versionButton($0) } }
             }
         }
+    }
+
+    private func versionButton(_ version: Tab) -> some View {
+        let isCurrent = version.tabId == state.tab?.tabId
+        return Button {
+            dismiss()
+            if !isCurrent { onOpen(.tab(tabId: version.tabId)) }
+        } label: {
+            HStack {
+                if isCurrent { Image(systemName: "checkmark") }
+                Text(version.versionMenuTitle)
+                Spacer()
+                Text(version.ratingSummary).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 
     private func zoom(_ factor: Double) {

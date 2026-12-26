@@ -39,6 +39,8 @@ class TabNavigation(
 class TabActions(
     /** Downloads the tab again */
     val onReload: () -> Unit = {},
+    /** The version menu opened, so the song's versions of every kind are needed */
+    val onVersionsOpened: () -> Unit = {},
     /** Adds the tab to Favorites, or removes it */
     val onFavorite: () -> Unit = {},
     /** The user picked the playlist [onAddToPlaylist] adds the tab to */
