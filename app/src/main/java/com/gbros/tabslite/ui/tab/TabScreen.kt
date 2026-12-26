@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -596,6 +597,8 @@ private fun TabViewModel.autoscrollActions() = TabAutoscrollActions(
     onButtonClick = ::onAutoscrollButtonClick,
     onSpeedChange = ::onAutoscrollSliderValueChange,
     onSpeedChangeFinished = ::onAutoscrollSliderValueChangeFinished,
+    onVolumeKeyStep = ::onVolumeKeyStep,
+    onVolumeKeyReleased = ::onVolumeKeyReleased,
     onModeChange = ::onAutoscrollModeChange,
     onContinue = ::onContinueAutoscroll,
     onFollowPositionSet = ::onFollowPositionSet,
@@ -767,6 +770,7 @@ fun TabScreen(
         if (castSync != null) {
             CastScrollSyncEffects(castSync, scrollState, layout.firstBlockItemIndex, layout.stickyHeaderItemIndex, phoneLeads = state.wantsMicrophone)
         }
+        var volumeKeySteps by remember { mutableIntStateOf(0) }
         TabKeys(
             state = state,
             focus = focus,
@@ -778,6 +782,11 @@ fun TabScreen(
             actions = actions,
             chordActions = chordActions,
             onToggleAutoscroll = autoscrollActions.onButtonClick,
+            onVolumeKeyStep = { faster ->
+                volumeKeySteps++
+                autoscrollActions.onVolumeKeyStep(faster)
+            },
+            onVolumeKeyReleased = autoscrollActions.onVolumeKeyReleased,
         )
 
         val sideMargins = tabSideMargins(layout)
@@ -859,7 +868,7 @@ fun TabScreen(
                         followStatus = state.autoscroll.followStatus,
                         onModeChange = autoscrollActions.onModeChange,
                         runningOpacity = state.autoscroll.buttonOpacity,
-                        revealed = rememberRevealOnManualScroll(scrollState, enabled = !state.autoscroll.paused),
+                        revealed = rememberRevealOnManualScroll(scrollState, enabled = !state.autoscroll.paused) or rememberRevealOnSpeedStep(volumeKeySteps),
                         atScreenEnd = !layout.panelAtEnd,
                     )
                 }

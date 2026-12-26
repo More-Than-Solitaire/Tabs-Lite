@@ -78,6 +78,7 @@ import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.ui.common.UserMessage
 import kotlin.concurrent.Volatile
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -201,6 +202,9 @@ data class AutoscrollUiState(
 
     /** A Tabs Lite Pro setting, so always false without Pro */
     val hideSystemBars: Boolean = Settings().autoscrollHideSystemBars,
+
+    /** Whether the user has the volume keys change the speed; [TabUiState.volumeKeysActive] says whether they do now */
+    val volumeKeysSetSpeed: Boolean = Settings().volumeKeysSetSpeed,
 ) {
     /** Whether the status and navigation bars should be hidden now */
     val systemBarsHidden: Boolean get() = hideSystemBars && !paused
@@ -499,6 +503,12 @@ data class TabUiState(
     /** Whether the screen should be listening to the microphone: chord following is on and playing, or calibrating */
     val wantsMicrophone: Boolean get() =
         calibration != null || (autoscroll.mode == AutoscrollMode.FollowChords && !autoscroll.paused)
+    /** Whether the volume keys change the autoscroll speed now: timed autoscroll runs, here or on a TV that shows this tab and says its speed */
+    val volumeKeysActive: Boolean get() {
+        if (!autoscroll.volumeKeysSetSpeed) return false
+        val tv = cast.remote?.takeIf { it.scrollsWith(tab?.tabId) }?.tv
+        return if (tv != null) tv.autoscroll && tv.autoscrollSpeed != null else !autoscroll.paused && autoscroll.mode == AutoscrollMode.Timed
+    }
     /** While casting, whether autoscroll is Smart Scroll on this phone, which the TV follows, rather than the TV's own timed autoscroll */
     val castFollowsChords: Boolean get() = autoscroll.mode == AutoscrollMode.FollowChords && cast.remote?.scrollsWith(tab?.tabId) == true
     /** Whether the remote shows autoscroll as running: the TV's, or with [castFollowsChords] Smart Scroll on this phone too */
@@ -1102,6 +1112,8 @@ class TabViewModel(
         val autoscrollButtonOpacity: Float,
         /** Whether to hide the system bars while autoscroll runs (false without Pro) */
         val autoscrollHideSystemBars: Boolean,
+        /** Whether the volume keys change the autoscroll speed while it runs */
+        val volumeKeysSetSpeed: Boolean,
         /** What a page turner press does ([PageTurnerMode.Off] without Pro) */
         val pageTurnerMode: PageTurnerMode,
         /** The signed-in user's ID, or null */
@@ -1128,6 +1140,7 @@ class TabViewModel(
             fontStyle = settings.fontStyle,
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
+            volumeKeysSetSpeed = settings.volumeKeysSetSpeed,
             pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             signedInUid = uid,
             email = user?.email,
@@ -1228,6 +1241,7 @@ class TabViewModel(
                 followStatus = followState?.status,
                 buttonOpacity = user.autoscrollButtonOpacity,
                 hideSystemBars = user.autoscrollHideSystemBars,
+                volumeKeysSetSpeed = user.volumeKeysSetSpeed,
             ),
             chords = chordsPart.chords,
             chordDetails = chordsPart.details,
@@ -1658,6 +1672,7 @@ class TabViewModel(
         when (action) {
             UserMessage.Action.CalibrateChordFollowing -> startCalibration()
             UserMessage.Action.UndoReloadReset -> undoReloadReset()
+            UserMessage.Action.TurnOffVolumeKeys -> viewModelScope.launch { settings.setVolumeKeysSetSpeed(false) }
             // nothing on this screen posts it
             UserMessage.Action.UndoDelete -> Unit
         }
@@ -1740,6 +1755,38 @@ class TabViewModel(
             resolveTabId()?.let { id -> tabs.saveAutoscrollPosition(id, sliderPosition) }
         }
         UsageMetrics.tabAutoscrollSpeedChanged(currentDisplayState())
+    }
+
+    /** A volume key changed the speed a step, here or on the TV that shows this tab; [onVolumeKeyReleased] saves it */
+    fun onVolumeKeyStep(faster: Boolean) {
+        val tv = castTvShowingThisTab()
+        if (tv != null) {
+            val speed = autoscrollSpeedStep(askedCastSpeed ?: tv.autoscrollSpeed ?: return, faster)
+            askedCastSpeed = speed
+            onCastAutoscrollSpeed(speed)
+        } else {
+            onAutoscrollSliderValueChange(autoscrollSpeedStep(screen.value.autoscroll.sliderPosition, faster))
+        }
+        showVolumeKeysTip()
+    }
+
+    /** The volume key that changed the speed was let go; the TV saves its own speed */
+    fun onVolumeKeyReleased() {
+        if (castTvShowingThisTab() == null) onAutoscrollSliderValueChangeFinished()
+    }
+
+    /** Whether this screen has checked for the volume keys tip, so quick presses don't show it twice before it's saved as shown */
+    private var volumeKeysTipChecked = false
+
+    /** Says, once ever, that the volume keys change the autoscroll speed, with a button to turn that off */
+    private fun showVolumeKeysTip() {
+        if (volumeKeysTipChecked) return
+        volumeKeysTipChecked = true
+        viewModelScope.launch {
+            if (settings.current().volumeKeysTipShown) return@launch
+            settings.setVolumeKeysTipShown(true)
+            screen.update { it.copy(userMessage = UserMessage(Message.VolumeKeysTip, action = UserMessage.Action.TurnOffVolumeKeys)) }
+        }
     }
 
     /** Starts or pauses autoscroll; on the TV instead while it shows this tab, which the phone then follows */
@@ -2701,6 +2748,9 @@ class TabViewModel(
                 cast.tvState.collect { tv -> if (tv == null || askedTranspose?.second?.let { sameKey(it, tv.transpose) } == true) askedTranspose = null }
             }
             viewModelScope.launch {
+                cast.tvState.collect { tv -> if (tv == null || tv.autoscrollSpeed?.let { said -> askedCastSpeed?.let { abs(it - said) < 0.01f } } == true) askedCastSpeed = null }
+            }
+            viewModelScope.launch {
                 // only a connection that fails now: the last error stays the state until the next try
                 cast.uiState.drop(1).collect { ui ->
                     // a code that didn't connect is explained in the picker, where it was typed
@@ -2813,6 +2863,9 @@ class TabViewModel(
 
     /** Kept until the TV says it has it, so quick taps add up */
     private var askedTranspose: Pair<String?, Int>? = null
+
+    /** The speed the volume keys last asked the TV for, kept until the TV says it has it, so quick presses add up */
+    private var askedCastSpeed: Float? = null
 
     /** If the TV shows this tab, it's transposed and saved here too, as the TV doesn't save it. */
     fun onCastTranspose(halfSteps: Int) {

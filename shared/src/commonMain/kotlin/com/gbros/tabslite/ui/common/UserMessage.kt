@@ -45,6 +45,8 @@ data class UserMessage(
         UndoReloadReset,
         /** Puts back what was just deleted */
         UndoDelete,
+        /** Gives the volume keys back to the volume, rather than the autoscroll speed */
+        TurnOffVolumeKeys,
     }
 
     private companion object {

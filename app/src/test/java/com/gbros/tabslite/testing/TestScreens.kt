@@ -528,6 +528,9 @@ class TestAdvancedSettingsScreen internal constructor(
     /** Turn admin mode on or off */
     fun setAdminMode(on: Boolean) = viewModel.setAdminMode(on)
 
+    /** Turn changing the autoscroll speed with the volume keys on or off */
+    fun setVolumeKeysSetSpeed(on: Boolean) = viewModel.setVolumeKeysSetSpeed(on)
+
     /** Set how opaque the autoscroll button is */
     fun setAutoscrollButtonOpacity(opacity: Float) = viewModel.setAutoscrollButtonOpacity(opacity)
 
@@ -826,6 +829,13 @@ class TestTabScreen internal constructor(
      * Press the autoscroll play/pause button
      */
     fun tapAutoscroll() = viewModel.onAutoscrollButtonClick()
+
+    /** Press a volume key while autoscroll runs, and let it go */
+    fun pressVolumeKey(up: Boolean) {
+        check(state.value.volumeKeysActive) { "The key would change the volume" }
+        viewModel.onVolumeKeyStep(faster = up)
+        viewModel.onVolumeKeyReleased()
+    }
 
     /** Pinch to zoom the tab's text by [factor], then let go */
     fun zoom(factor: Float) {

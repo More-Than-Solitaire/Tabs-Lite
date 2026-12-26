@@ -39,7 +39,7 @@ internal class TabFocus {
     val endControls = FocusRequester()
 }
 
-/** Handles the keys of a page turner, a TV's remote and a keyboard while the tab is on screen */
+/** Handles the keys of a page turner, a TV's remote and a keyboard, and the volume keys, while the tab is on screen */
 @Composable
 internal fun TabKeys(
     state: TabUiState,
@@ -54,6 +54,10 @@ internal fun TabKeys(
     actions: TabActions,
     chordActions: TabChordActions,
     onToggleAutoscroll: () -> Unit,
+    /** A volume key changed the autoscroll speed a step */
+    onVolumeKeyStep: (faster: Boolean) -> Unit,
+    /** The volume key that changed the autoscroll speed was let go */
+    onVolumeKeyReleased: () -> Unit,
 ) {
     val isTv = LocalIsTv.current
     val coroutineScope = rememberCoroutineScope()
@@ -69,6 +73,14 @@ internal fun TabKeys(
             onToggleAutoscroll = onToggleAutoscroll,
             scrollBy = { px -> if (state.wantsMicrophone) followScrolls.tryEmit(px) else coroutineScope.launch { scrollState.animateScrollBy(px) } },
         )
+    }
+
+    val volumeKeys = remember { VolumeKeySpeed() }
+    // a TV's volume keys are for its sound; Google TV doesn't even send them to apps
+    if (!isTv) {
+        OnKeyboardShortcut { event ->
+            volumeKeys.handle(event, active = state.volumeKeysActive, onStep = onVolumeKeyStep, onRelease = onVolumeKeyReleased)
+        }
     }
 
     if (isTv) {

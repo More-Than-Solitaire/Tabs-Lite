@@ -65,6 +65,10 @@ data class Settings(
 
     /** A Tabs Lite Pro setting, so read it with [autoscrollHideSystemBars] (isPlus) */
     val autoscrollHideSystemBars: Boolean = false,
+    /** Whether the volume keys change the autoscroll speed while autoscroll runs. Android phones and tablets only. */
+    val volumeKeysSetSpeed: Boolean = true,
+    /** Whether the message that the volume keys change the autoscroll speed, which offers to turn that off, has been shown */
+    val volumeKeysTipShown: Boolean = false,
     /** The ID of the tuning selected in the tuner, or null if none has been picked yet */
     val tunerTuningId: String? = null,
     /** The tuner's mode */
@@ -148,6 +152,8 @@ data class Settings(
                     ?: defaults.autoscrollButtonOpacity,
                 autoscrollHideSystemBars = values[Preference.AUTOSCROLL_HIDE_SYSTEM_BARS]?.toBooleanStrictOrNull()
                     ?: defaults.autoscrollHideSystemBars,
+                volumeKeysSetSpeed = values[Preference.VOLUME_KEYS_SET_SPEED]?.toBooleanStrictOrNull() ?: defaults.volumeKeysSetSpeed,
+                volumeKeysTipShown = values[Preference.VOLUME_KEYS_TIP_SHOWN]?.toBooleanStrictOrNull() ?: defaults.volumeKeysTipShown,
                 tunerTuningId = values[Preference.TUNER_TUNING_ID],
                 tunerMode = values[Preference.TUNER_MODE].toEnumOr(defaults.tunerMode),
                 tunerA4Hz = values[Preference.TUNER_A4]?.toDoubleOrNull()?.coerceIn(Note.MIN_A4_HZ, Note.MAX_A4_HZ) ?: defaults.tunerA4Hz,
@@ -293,6 +299,10 @@ class SettingsRepository(private val dataAccess: DataAccess) {
         save(Preference.AUTOSCROLL_BUTTON_OPACITY, opacity.coerceIn(0f, 1f).toString())
     /** Saves [Settings.autoscrollHideSystemBars] */
     suspend fun setAutoscrollHideSystemBars(hide: Boolean) = save(Preference.AUTOSCROLL_HIDE_SYSTEM_BARS, hide.toString())
+    /** Saves [Settings.volumeKeysSetSpeed] */
+    suspend fun setVolumeKeysSetSpeed(on: Boolean) = save(Preference.VOLUME_KEYS_SET_SPEED, on.toString())
+    /** Saves [Settings.volumeKeysTipShown] */
+    suspend fun setVolumeKeysTipShown(shown: Boolean) = save(Preference.VOLUME_KEYS_TIP_SHOWN, shown.toString())
     /** Saves [Settings.tunerTuningId] */
     suspend fun setTunerTuningId(tuningId: String) = save(Preference.TUNER_TUNING_ID, tuningId)
     /** Saves [Settings.tunerMode] */

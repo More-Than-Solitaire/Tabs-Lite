@@ -74,6 +74,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.AppLinks
 import com.gbros.tabslite.utilities.tvFieldKeys
 import com.gbros.tabslite.utilities.hasMicrophone
+import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.openWebPage
 import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
@@ -103,6 +104,7 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             onAutoscrollModeChange = viewModel::setAutoscrollMode,
             onAutoscrollButtonOpacityChange = viewModel::setAutoscrollButtonOpacity,
             onAutoscrollHideSystemBarsChange = viewModel::setAutoscrollHideSystemBars,
+            onVolumeKeysSetSpeedChange = viewModel::setVolumeKeysSetSpeed,
             onPageTurnerModeChange = viewModel::setPageTurnerMode,
             onNavigateToAccount = onNavigateToAccount,
             onNavigateToSignIn = onNavigateToSignIn,
@@ -124,6 +126,7 @@ fun AdvancedSettingsScreen(
     onAutoscrollModeChange: (AutoscrollMode) -> Unit,
     onAutoscrollButtonOpacityChange: (Float) -> Unit,
     onAutoscrollHideSystemBarsChange: (Boolean) -> Unit,
+    onVolumeKeysSetSpeedChange: (Boolean) -> Unit,
     onPageTurnerModeChange: (PageTurnerMode) -> Unit,
     onNavigateToAccount: () -> Unit,
     onNavigateToSignIn: () -> Unit,
@@ -155,6 +158,16 @@ fun AdvancedSettingsScreen(
                     signedIn = state.signedIn,
                     onModeChange = onAutoscrollModeChange,
                     onNavigateToSignIn = onNavigateToSignIn,
+                    modifier = Modifier.padding(top = 24.dp)
+                )
+            }
+            // a TV's volume keys are for its sound
+            if (!LocalIsTv.current) {
+                SwitchSetting(
+                    title = stringResource(id = R.string.volume_keys_speed_title),
+                    description = stringResource(id = R.string.volume_keys_speed_description),
+                    checked = state.volumeKeysSetSpeed,
+                    onCheckedChange = onVolumeKeysSetSpeedChange,
                     modifier = Modifier.padding(top = 24.dp)
                 )
             }
@@ -190,7 +203,14 @@ fun AdvancedSettingsScreen(
                 modifier = Modifier.padding(top = 24.dp)
             )
             if (state.showAdminMode) {
-                AdminModeSetting(on = state.adminMode, onChange = onAdminModeChange, modifier = Modifier.padding(top = 24.dp))
+                // whether an admin's account does what only admins can
+                SwitchSetting(
+                    title = stringResource(id = R.string.admin_mode_title),
+                    description = stringResource(id = R.string.admin_mode_description),
+                    checked = state.adminMode,
+                    onCheckedChange = onAdminModeChange,
+                    modifier = Modifier.padding(top = 24.dp)
+                )
             }
             CopyrightPolicyLink(modifier = Modifier.padding(top = 24.dp))
         }
@@ -293,27 +313,33 @@ private fun SmartScrollSetting(
     }
 }
 
-/** Whether an admin's account does what only admins can; for admins only */
+/** A setting that's on or off, with [description] under its title; see [ProSwitchSetting] for one that needs Pro */
 @Composable
-private fun AdminModeSetting(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+private fun SwitchSetting(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier
             .fillMaxWidth()
-            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = stringResource(id = R.string.admin_mode_title), style = MaterialTheme.typography.titleMedium)
+            Text(text = title, style = MaterialTheme.typography.titleMedium)
             Text(
-                text = stringResource(id = R.string.admin_mode_description),
+                text = description,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
         // the whole row toggles it, so the switch itself takes no clicks
-        Switch(checked = on, onCheckedChange = null)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -573,6 +599,7 @@ private fun AdvancedSettingsScreenPreview() {
             onAutoscrollModeChange = {},
             onAutoscrollButtonOpacityChange = {},
             onAutoscrollHideSystemBarsChange = {},
+            onVolumeKeysSetSpeedChange = {},
             onPageTurnerModeChange = {},
             onNavigateToAccount = {},
             onNavigateToSignIn = {},
@@ -594,6 +621,7 @@ private fun AdvancedSettingsScreenWithProPreview() {
             onAutoscrollModeChange = {},
             onAutoscrollButtonOpacityChange = {},
             onAutoscrollHideSystemBarsChange = {},
+            onVolumeKeysSetSpeedChange = {},
             onPageTurnerModeChange = {},
             onNavigateToAccount = {},
             onNavigateToSignIn = {},
