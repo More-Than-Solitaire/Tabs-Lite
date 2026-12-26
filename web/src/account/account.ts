@@ -47,6 +47,8 @@ export interface AccountState {
 
 /** Where emailed sign-in links continue to. Must be an authorized domain in Firebase Auth. */
 const SIGN_IN_PATH = '/sign-in/';
+/** The query parameter of an emailed link that carries the installed app's code (see `sendEmailLink`) */
+export const APP_CODE_PARAM = 'app';
 const PENDING_EMAIL_KEY = 'tabslite:pendingSignInEmail';
 /** Set while signed in, so the next visit loads Auth right away to restore the session. */
 const SIGNED_IN_HINT_KEY = 'tabslite:signedIn';
@@ -60,6 +62,8 @@ const listeners = new Set<(s: AccountState) => void>();
 let authPromise: Promise<Auth> | null = null;
 /** Whether the entitlement couldn't be loaded the last time, so it's tried again on `online` and focus */
 let entitlementFailed = false;
+/** How long the entitlement may take to load before the page goes on without it, in ms; a late answer still counts */
+const ENTITLEMENT_WAIT_MS = 8000;
 /** The least time between checks for new Pro on returning to the page: each one is a billed read */
 const PRO_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 /** When the entitlement was last asked for, in epoch ms */
@@ -133,6 +137,10 @@ export function initAccount() {
   } catch {
     // storage disabled
   }
+  // Auth asks the server before it restores the session, which takes up to a minute on a dead connection. Only what
+  // the pages show starts from the saved Pro: `user` stays null, as nothing can be read as the account yet.
+  const saved = hint ? readSavedEntitlement() : null;
+  if (isCurrent(saved)) setState({ entitlement: saved, isPlus: true, plusKnown: true });
   if (hint || isEmailSignInUrl(location.href)) void loadAuth().catch(() => setTimeout(restore, RESTORE_RETRY_MS));
   else setState({ ready: true, plusKnown: true });
 }
@@ -174,9 +182,12 @@ async function onUser(user: User | null) {
     setState({ ready: true, restoreFailed: false, user: null, entitlement: null, isPlus: false, isAdmin: false, plusKnown: true });
     return;
   }
-  // a token refresh for the same account keeps what's known; a new account waits for its entitlement
-  const isSame = state.user?.uid === user.uid;
-  setState({ ready: true, restoreFailed: false, plusKnown: isSame && state.plusKnown, isAdmin: isSame && state.isAdmin, user: { uid: user.uid, email: user.email, displayName: user.displayName } });
+  const signedIn = { ready: true, restoreFailed: false, user: { uid: user.uid, email: user.email, displayName: user.displayName } };
+  const saved = savedEntitlement(user.uid);
+  // a token refresh for the same account keeps what's known; a new account waits for its entitlement, unless its Pro was saved
+  if (state.user?.uid === user.uid) setState(signedIn);
+  else if (isCurrent(saved)) setState({ ...signedIn, entitlement: saved, isPlus: true, isAdmin: saved?.isAdmin === true, plusKnown: true });
+  else setState({ ...signedIn, entitlement: null, isPlus: false, isAdmin: false, plusKnown: false });
   await refreshEntitlement();
 }
 
@@ -185,6 +196,7 @@ export async function refreshEntitlement(): Promise<void> {
   const uid = state.user?.uid;
   if (!uid) return;
   entitlementCheckedAt = Date.now();
+  const goOn = setTimeout(() => state.user?.uid === uid && !state.plusKnown && useSavedEntitlement(uid), ENTITLEMENT_WAIT_MS);
   try {
     const snapshot = await getDoc(doc(db, 'entitlements', uid));
     if (state.user?.uid !== uid) return;
@@ -195,13 +207,19 @@ export async function refreshEntitlement(): Promise<void> {
     watchExpiry(entitlement);
   } catch (e) {
     console.warn("Couldn't load the Pro entitlement", e);
-    if (state.user?.uid !== uid) return;
-    entitlementFailed = true;
-    // until `plusKnown`, the state may still be another account's
-    const entitlement = savedEntitlement(uid) ?? (state.plusKnown ? state.entitlement : null);
-    setState({ entitlement, isPlus: isCurrent(entitlement), isAdmin: entitlement?.isAdmin === true, plusKnown: true });
-    watchExpiry(entitlement);
+    if (state.user?.uid === uid) useSavedEntitlement(uid);
+  } finally {
+    clearTimeout(goOn);
   }
+}
+
+/** Goes on with the entitlement last known for `uid`, the signed-in account, as it couldn't be loaded; it's tried again later. */
+function useSavedEntitlement(uid: string) {
+  entitlementFailed = true;
+  // until `plusKnown`, the state may still be another account's
+  const entitlement = savedEntitlement(uid) ?? (state.plusKnown ? state.entitlement : null);
+  setState({ entitlement, isPlus: isCurrent(entitlement), isAdmin: entitlement?.isAdmin === true, plusKnown: true });
+  watchExpiry(entitlement);
 }
 
 /** The longest a timer is set for: a longer one than about 24 days would go off at once */
@@ -227,17 +245,24 @@ function saveEntitlement(entitlement: (Entitlement & { uid: string }) | null) {
 
 /** The entitlement last loaded for `uid` in this browser, if any. */
 function savedEntitlement(uid: string): Entitlement | null {
+  const saved = readSavedEntitlement();
+  if (saved?.uid !== uid) return null;
+  const { uid: _, ...entitlement } = saved;
+  return entitlement;
+}
+
+/** The entitlement last loaded in this browser and the account it's for, if any. */
+function readSavedEntitlement(): (Entitlement & { uid: string }) | null {
   try {
     const saved = JSON.parse(localStorage.getItem(ENTITLEMENT_KEY) ?? 'null') as (Entitlement & { uid: string }) | null;
-    if (saved?.uid !== uid) return null;
-    const { uid: _, ...entitlement } = saved;
+    if (!saved) return null;
     const date = (value: Date | null | undefined) => (value ? new Date(value) : null); // JSON has dates as text
     return {
-      ...entitlement,
-      expiresAt: date(entitlement.expiresAt),
-      sponsoredUntil: date(entitlement.sponsoredUntil),
-      ownProUntil: date(entitlement.ownProUntil),
-      accountSponsorship: entitlement.accountSponsorship && { ...entitlement.accountSponsorship, until: new Date(entitlement.accountSponsorship.until) },
+      ...saved,
+      expiresAt: date(saved.expiresAt),
+      sponsoredUntil: date(saved.sponsoredUntil),
+      ownProUntil: date(saved.ownProUntil),
+      accountSponsorship: saved.accountSponsorship && { ...saved.accountSponsorship, until: new Date(saved.accountSponsorship.until) },
     };
   } catch {
     return null;
@@ -300,11 +325,21 @@ async function measureSignIn(method: string, signIn: () => Promise<void>): Promi
   }
 }
 
-export async function sendEmailLink(email: string): Promise<void> {
+/** Signs in with a custom token from the backend, for the installed app on an iPhone (`appSignIn.ts`). */
+export async function signInWithToken(token: string): Promise<void> {
+  await measureSignIn('app_code', async () => {
+    const auth = await loadAuth();
+    const { signInWithCustomToken } = await import('firebase/auth');
+    await signInWithCustomToken(auth, token);
+  });
+}
+
+/** Emails a sign-in link. With `appCode`, the code of an installed app waiting to be signed in, the link leads to approving it. */
+export async function sendEmailLink(email: string, appCode?: string): Promise<void> {
   const auth = await loadAuth();
   const { sendSignInLinkToEmail } = await import('firebase/auth');
   await sendSignInLinkToEmail(auth, email.trim(), {
-    url: location.origin + SIGN_IN_PATH,
+    url: location.origin + SIGN_IN_PATH + (appCode ? `?${APP_CODE_PARAM}=${appCode}` : ''),
     handleCodeInApp: true,
     // Lets the link open the app on Android, like links the app sends.
     android: { packageName: 'com.gbros.tabslite', installApp: false },

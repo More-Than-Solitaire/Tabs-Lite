@@ -5020,7 +5020,8 @@ fieldset.card legend {
 }
 
 /* the code a TV shows, on /tv */
-.tv-code {
+.tv-code,
+.app-code {
   font-family: monospace;
   font-size: 1.5rem;
   letter-spacing: 0.1em;
