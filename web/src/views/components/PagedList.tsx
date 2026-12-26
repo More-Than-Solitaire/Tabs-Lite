@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Pages } from '../../data/browse';
 import { useEntryState } from '../../router';
 import { reportError } from '../../sentry';
+import { LoadMore } from './LoadMore';
 import { Loading } from './Placeholders';
 
 /** What a paged list has loaded, and how to load more of it */
@@ -57,7 +58,7 @@ export function usePager<T>(create: () => Pages<T>, what = 'browse.page'): Paged
   return { ...state, more: () => !state.loading && load() };
 }
 
-/** A list that loads a page at a time, with a button for the next one */
+/** A list that loads a page at a time (`LoadMore`) */
 export function PagedList<T>({
   list,
   empty,
@@ -74,16 +75,9 @@ export function PagedList<T>({
   return (
     <>
       {list.items.length > 0 && render(list.items)}
-      {list.loading && (list.items.length > 0 ? <p class="status">Loading…</p> : <Loading>{loading}</Loading>)}
-      {list.error && <p class="status error">Couldn't load more. Check your connection and try again.</p>}
+      {list.loading && list.items.length === 0 && <Loading>{loading}</Loading>}
       {!list.loading && !list.error && list.items.length === 0 && <p class="status">{empty}</p>}
-      {!list.loading && !list.done && (list.items.length > 0 || list.error) && (
-        <p class="load-more">
-          <button type="button" onClick={list.more}>
-            {list.error ? 'Try again' : 'Show more'}
-          </button>
-        </p>
-      )}
+      {!list.done && (list.items.length > 0 || list.error) && <LoadMore label="Show more" loading={list.loading} failed={list.error} onMore={list.more} />}
     </>
   );
 }

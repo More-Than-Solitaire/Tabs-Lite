@@ -30,6 +30,7 @@ import {
 import { EditTabDialog } from './components/EditTabDialog';
 import { JoinInvite } from './components/JoinInvite';
 import { LoadProblem } from './components/LoadProblem';
+import { Modal } from './components/Modal';
 import { NotFound } from './components/NotFound';
 import { PhoneTab, PhoneTabFrame, type TabFacts } from './components/PhoneTab';
 import { TabPagePlaceholder } from './components/Placeholders';
@@ -62,6 +63,7 @@ import { tvAutoscrollSpeed } from '../model/cast';
 import { canOfferCast, CastButton, CastProblemMessage } from './components/Cast';
 import { useCastScrollSync, useTabCast, type CastProblem } from './components/useTabCast';
 import { ChordDialog } from './components/ChordDialog';
+import { askToConfirm } from './components/ConfirmDialog';
 import { ChordInstrumentPicker } from './components/ChordInstrumentPicker';
 import { ChordStrip } from './components/ChordStrip';
 import { openFeedback } from './components/Feedback';
@@ -747,9 +749,10 @@ function useTabActions({
   };
 
   /** Publish the admin's own tab, private or waiting for review. */
-  const publish = () => {
-    if (!confirm('Publish this tab? Anyone can find it in search, and it stops being private.')) return;
-    void change(() => (tab.status === PENDING ? publishOwnTab(tab) : setOwnTabStatus(tab, PENDING)), true);
+  const publish = async () => {
+    const sure = await askToConfirm({ title: 'Publish this tab?', text: 'Anyone can find it in search, and it stops being private.', action: 'Publish' });
+    if (!sure) return;
+    await change(() => (tab.status === PENDING ? publishOwnTab(tab) : setOwnTabStatus(tab, PENDING)), true);
   };
 
   /** Submit the author's private tab for review, or take a pending one back. */
@@ -759,9 +762,9 @@ function useTabActions({
       tab.status === REJECTED
         ? null
         : status === PENDING
-        ? 'Submit this tab for review? Once moderators approve it, anyone can find it in search, and it stops being private.'
-        : 'Take this tab back from review? It becomes private again, so only you and the people you share it with can see it.';
-    if (question && !confirm(question)) return;
+        ? { title: 'Submit this tab for review?', text: 'Once moderators approve it, anyone can find it in search, and it stops being private.', action: 'Submit for review' }
+        : { title: 'Take this tab back from review?', text: 'It becomes private again, so only you and the people you share it with can see it.', action: 'Take it back' };
+    if (question && !(await askToConfirm(question))) return;
     await change(() => setOwnTabStatus(tab, status), false);
   };
 
@@ -820,7 +823,7 @@ function useTabActions({
     /** Submits the author's private tab for review, or makes a pending or declined one private */
     changeStatus: () => void changeStatus(tab.status === PRIVATE ? PENDING : PRIVATE),
     /** Publishes the tab without review, or null for anyone but an admin with a tab of their own to publish */
-    publish: publishes && editable && (tab.status === PRIVATE || tab.status === PENDING) ? publish : null,
+    publish: publishes && editable && (tab.status === PRIVATE || tab.status === PENDING) ? () => void publish() : null,
     statusBusy,
     /** Asks other readers whether to write their own version or fix the tab, or null where they can't */
     contribute: canContribute ? () => setChoosingEdit(true) : null,
@@ -1189,17 +1192,30 @@ function useTabNote(tabId: string) {
 /** The user's note on the tab and what can be done with it (`useTabNote`) */
 export type TabNoteState = ReturnType<typeof useTabNote>;
 
-/** The user's note before the tab's content, or its editor. On phones only a note there is shows; the More sheet has the rest. */
+/** The user's note before the tab's content, or its editor. On phones only a note there is shows, and its editor is a sheet; the More sheet has the rest. */
 function TabNote({ note: { ready, signedIn, note, offer, draft, setDraft, cancel, save, retry, error }, phone }: { note: TabNoteState; phone: boolean }) {
-  if (phone && draft === null) {
+  const editor = draft !== null && (
+    <NoteEditor draft={draft} hasNote={note !== null} error={error} onInput={setDraft} onSave={save} onCancel={cancel} />
+  );
+  if (phone) {
+    /** Closes the sheet; a swipe that wasn't meant to can be undone */
+    const close = () => {
+      cancel();
+      if (draft !== null && draft !== (note ?? '')) showSnackbar("Your note wasn't saved", { label: 'Undo', run: () => setDraft(draft) });
+    };
     return (
       <>
+        {editor && (
+          <Modal title="Your note" onClose={close}>
+            {editor}
+          </Modal>
+        )}
         {note !== null && (
           <button type="button" class="tab-note-card" onClick={() => setDraft(note)}>
             <strong>Your note:</strong> {note}
           </button>
         )}
-        {error && <p class="status error">{error}</p>}
+        {error && !editor && <p class="status error">{error}</p>}
       </>
     );
   }
@@ -1212,45 +1228,7 @@ function TabNote({ note: { ready, signedIn, note, offer, draft, setDraft, cancel
       </div>
     );
   }
-  if (draft !== null) {
-    return (
-      <form
-        class="tab-note editing"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save(draft);
-        }}
-      >
-        <label for="tab-note-text">Your note</label>
-        <textarea
-          id="tab-note-text"
-          rows={4}
-          maxLength={MAX_NOTE_LENGTH}
-          placeholder="Only you can see this note"
-          value={draft}
-          onInput={(e) => setDraft(e.currentTarget.value)}
-          autoFocus
-        />
-        {error && <p class="status error">{error}</p>}
-        <div class="actions">
-          {note !== null && (
-            <button type="button" onClick={() => save('')}>
-              Delete
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={cancel}
-          >
-            Cancel
-          </button>
-          <button type="submit" class="primary">
-            Save
-          </button>
-        </div>
-      </form>
-    );
-  }
+  if (editor) return editor;
   return (
     <div class="tab-note">
       {offer === 'wait' && <span class="status">Loading your note…</span>}
@@ -1278,6 +1256,60 @@ function TabNote({ note: { ready, signedIn, note, offer, draft, setDraft, cancel
       )}
       {error && <span class="status error">{error}</span>}
     </div>
+  );
+}
+
+/** Writes the user's note on the tab. `draft` is what's written so far, and `hasNote` whether there's one saved to delete. */
+function NoteEditor({
+  draft,
+  hasNote,
+  error,
+  onInput,
+  onSave,
+  onCancel,
+}: {
+  draft: string;
+  hasNote: boolean;
+  /** Why it couldn't be saved, or '' */
+  error: string;
+  onInput: (text: string) => void;
+  /** Called with '' to delete the note */
+  onSave: (text: string) => void;
+  onCancel: () => void;
+}) {
+  return (
+    <form
+      class="tab-note editing"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(draft);
+      }}
+    >
+      <label for="tab-note-text">Your note</label>
+      <textarea
+        id="tab-note-text"
+        rows={4}
+        maxLength={MAX_NOTE_LENGTH}
+        placeholder="Only you can see this note"
+        value={draft}
+        onInput={(e) => onInput(e.currentTarget.value)}
+        autoFocus
+      />
+      {error && <p class="status error">{error}</p>}
+      <div class="actions">
+        {hasNote && (
+          <button type="button" onClick={() => onSave('')}>
+            Delete
+          </button>
+        )}
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="submit" class="primary">
+          Save
+        </button>
+      </div>
+    </form>
   );
 }
 

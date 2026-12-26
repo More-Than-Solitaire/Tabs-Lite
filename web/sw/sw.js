@@ -6,7 +6,9 @@
 const VERSION = self.__VERSION__;
 const PRECACHE = self.__PRECACHE__;
 const CACHE = `tabslite-${VERSION}`;
-/** How long a page load waits for the network before using the cached app: an installed app shows nothing until then. */
+/** A cache that's only there once the site has run as an installed app (src/serviceWorker.ts makes it) */
+const INSTALLED = 'installed-app';
+/** How long a page load waits for the network before using the cached app. */
 const NAVIGATION_TIMEOUT_MS = 1000;
 
 self.addEventListener('install', (event) => {
@@ -23,7 +25,8 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith('tabslite-') && key !== CACHE).map((key) => caches.delete(key))))
+      // the release before this one stays, for pages still open that load more of it; keys() is oldest first
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith('tabslite-') && key !== CACHE).slice(0, -1).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
@@ -52,6 +55,9 @@ self.addEventListener('fetch', (event) => {
  */
 async function navigation(request) {
   const cache = await caches.open(CACHE);
+  // an installed app opens at once, and the browser's own check for a new sw.js gets the next launch the new release
+  const installed = (await caches.has(INSTALLED)) && (await cache.match('/'));
+  if (installed) return installed;
   // `no-cache` asks Hosting whether the page changed rather than trusting the browser's HTTP cache:
   // an old copy of the page points at scripts the last deploy removed, and would load blank
   const network = fetch(request.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' });
@@ -68,7 +74,7 @@ async function navigation(request) {
 /** Built files have content hashes in their names, so a cached copy never goes stale. */
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE);
-  const cached = await cache.match(request);
+  const cached = (await cache.match(request)) || (await caches.match(request));
   if (cached) return cached;
   const response = await fetch(request);
   // A file that's no longer deployed comes back as the app's page (Hosting rewrites every missing

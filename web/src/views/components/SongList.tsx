@@ -1,5 +1,8 @@
 import type { Song } from '../../data/songs';
-import { songUrl } from '../routes';
+import type { Tab } from '../../model/tab';
+import { fullTypeOf } from '../../model/versions';
+import { songUrl, tabUrl } from '../routes';
+import { TextPlaceholder } from './Placeholders';
 
 /** Songs linking to their version lists. */
 export function SongList({ songs }: { songs: Song[] }) {
@@ -15,5 +18,18 @@ export function SongList({ songs }: { songs: Song[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** A row that opens the tab `tabId`, for a list with the `entry-list` class. Until `tab` is known, it says it's `loading` or only its ID. */
+export function SavedTabRow({ tabId, tab, loading = false }: { tabId: string; tab?: Tab; loading?: boolean }) {
+  return (
+    <li>
+      <a href={tabUrl(tabId)}>
+        <span class="song-name">{tab?.songName ?? (loading ? <TextPlaceholder width={14} label="Loading…" /> : tabId)}</span>
+        {tab && <span class="song-artist">{tab.artistName}</span>}
+        {tab && <span class="song-meta">{fullTypeOf(tab)}</span>}
+      </a>
+    </li>
   );
 }

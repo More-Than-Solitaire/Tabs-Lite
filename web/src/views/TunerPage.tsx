@@ -26,10 +26,13 @@ import {
 import { displayChord, type ChordNotation } from '../model/chord';
 import { noteName } from '../model/pianoChord';
 import { usePreferences } from '../store/settings';
+import { isIosApp, runsAsApp } from '../store/install';
 import {
   clampA4,
   customTunings,
+  hasUsedMicrophone,
   loadTunerSettings,
+  rememberMicrophone,
   saveTunerSettings,
   withCustomTuning,
   withoutCustomTuning,
@@ -105,13 +108,26 @@ export function TunerPage() {
     if (listener.current) void start();
   }, [stringsKey]);
 
-  // stop the microphone while the tab is hidden, like the app does when it's paused
+  // stop the microphone while the tab is hidden, and go on when it's back, like the app does
+  const pausedByHiding = useRef(false);
   useEffect(() => {
     const onVisibility = () => {
-      if (document.hidden && listener.current) stop('idle');
+      if (document.hidden) {
+        if (!listener.current) return;
+        stop('idle');
+        pausedByHiding.current = true;
+      } else if (pausedByHiding.current) {
+        pausedByHiding.current = false;
+        void start(true);
+      }
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  // the installed app's tuner listens as it opens, once it has been allowed to; iOS may ask again after a restart
+  useEffect(() => {
+    if (runsAsApp() && hasUsedMicrophone() && mic === 'idle') void start(true);
   }, []);
 
   function onFrame(result: PitchResult | null, now: number) {
@@ -140,12 +156,20 @@ export function TunerPage() {
     }
   }
 
-  async function start() {
+  /** Starts listening. `byItself` is without a tap, when failing only leaves the button to start it. */
+  async function start(byItself = false) {
     listener.current?.stop();
     listener.current = null;
     setMic('starting');
     try {
       const started = await listen(windowSizeFor(state.current.tuning.strings), onFrame);
+      if (document.hidden) {
+        // left before it had started
+        started.stop();
+        pausedByHiding.current = true;
+        setMic('idle');
+        return;
+      }
       if (unmounted.current) {
         // the page was left while the permission prompt was open: don't keep the microphone running
         started.stop();
@@ -153,9 +177,12 @@ export function TunerPage() {
       }
       listener.current = started;
       setMic('listening');
+      rememberMicrophone(true);
     } catch (e) {
       const name = (e as { name?: string }).name;
-      setMic(name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'error');
+      // refused: it mustn't ask each time the tuner opens
+      if (name === 'NotAllowedError') rememberMicrophone(false);
+      setMic(byItself ? 'idle' : name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'error');
     }
   }
 
@@ -296,11 +323,11 @@ export function TunerPage() {
       </div>
 
       {mic === 'idle' && (
-        <p class="hint">The tuner listens to your instrument through the microphone. Audio stays in your browser and is never recorded or sent anywhere.</p>
+        <p class="hint">The tuner listens to your instrument through the microphone. Audio stays on this device and is never recorded or sent anywhere.</p>
       )}
       {mic === 'denied' && (
         <p class="status error">
-          The tuner needs microphone access to hear your instrument. Allow it in your browser's site settings. You can still play reference tones and tune by ear.
+          The tuner needs microphone access to hear your instrument. {isIosApp() ? 'Close Tabs Lite and open it again to be asked again.' : "Allow it in your browser's site settings."} You can still play reference tones and tune by ear.
         </p>
       )}
       {mic === 'error' && <p class="status error">Couldn't open the microphone. Another app might be using it.</p>}

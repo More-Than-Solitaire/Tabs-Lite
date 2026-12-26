@@ -65,6 +65,9 @@ export const PHONE_QUERIES: Record<PhoneLayout, string> = {
   rail: '(min-width: 600px) and (max-height: 499.98px) and (pointer: coarse)',
 };
 
+/** Where the installed app is on a tablet, and gets navigation at the left; phones have layouts of their own */
+export const TABLET_APP_QUERY = '(min-width: 600px) and (min-height: 500px) and (pointer: coarse)';
+
 /** Whether the viewport is a tablet's, for the styles that follow the rules above. */
 export function isTablet(width: number, height: number): boolean {
   return Math.min(width, height) >= TABLET_MIN_SIZE;

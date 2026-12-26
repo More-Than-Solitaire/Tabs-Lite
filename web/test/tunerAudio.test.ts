@@ -1,14 +1,20 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-const node = () => ({ connect: vi.fn(), disconnect: vi.fn(), start: vi.fn(), stop: vi.fn() });
+const node = () => ({ connect: vi.fn(), disconnect: vi.fn(), start: vi.fn(), stop: vi.fn(), onended: null as (() => void) | null });
+/** The tones played, in order */
+const tones: ReturnType<typeof node>[] = [];
 const track = { stop: vi.fn() };
 const session = { type: 'auto' };
 const context = {
   state: 'running',
   sampleRate: 48_000,
   resume: vi.fn(async () => {}),
+  suspend: vi.fn(async () => {}),
   createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
-  createBufferSource: node,
+  createBufferSource: () => {
+    tones.push(node());
+    return tones.at(-1);
+  },
   createMediaStreamSource: node,
   createAnalyser: () => ({ ...node(), fftSize: 0, getFloatTimeDomainData: () => {} }),
 };
@@ -24,6 +30,8 @@ beforeEach(async () => {
   session.type = 'auto';
   context.state = 'running';
   context.resume.mockClear();
+  context.suspend.mockClear();
+  tones.length = 0;
   track.stop.mockClear();
   getUserMedia.mockReset().mockImplementation(async () => {
     typeWhenAsked = session.type;
@@ -56,10 +64,10 @@ it('can record before it asks for the microphone, and until it stops', async () 
   expect(track.stop).toHaveBeenCalled();
 });
 
-it('goes back to playback when the microphone is refused', async () => {
+it('lets go of the audio when the microphone is refused', async () => {
   getUserMedia.mockRejectedValue(new DOMException('', 'NotAllowedError'));
   await expect(audio.listen(4096, () => {})).rejects.toThrow();
-  expect(session.type).toBe('playback');
+  expect(session.type).toBe('auto');
 });
 
 it('releases the microphone if the audio cannot start', async () => {
@@ -67,7 +75,36 @@ it('releases the microphone if the audio cannot start', async () => {
   context.resume.mockRejectedValueOnce(new Error('interrupted'));
   await expect(audio.listen(4096, () => {})).rejects.toThrow('interrupted');
   expect(track.stop).toHaveBeenCalled();
-  expect(session.type).toBe('playback');
+  expect(session.type).toBe('auto');
+});
+
+it('gives up when the audio waits for a tap that never comes', async () => {
+  context.resume.mockReturnValueOnce(new Promise(() => {}));
+  const listening = expect(audio.listen(4096, () => {})).rejects.toThrow("didn't start");
+  await vi.advanceTimersByTimeAsync(5000);
+  await listening;
+  expect(track.stop).toHaveBeenCalled();
+});
+
+it("lets other apps' music go on once the last tone has ended", () => {
+  audio.playTone(440);
+  audio.playTone(220);
+  context.suspend.mockClear();
+  tones[0].onended!(); // cut short by the second
+  expect(context.suspend).not.toHaveBeenCalled();
+  tones[1].onended!();
+  expect(context.suspend).toHaveBeenCalledTimes(1);
+  expect(session.type).toBe('auto');
+});
+
+it('keeps the audio while the tuner listens', async () => {
+  const listener = await audio.listen(4096, () => {});
+  audio.playTone(440);
+  context.suspend.mockClear();
+  tones[0].onended!();
+  expect(context.suspend).not.toHaveBeenCalled();
+  listener.stop();
+  expect(context.suspend).toHaveBeenCalledTimes(1);
 });
 
 it.each(['suspended', 'interrupted'])('resumes audio that is %s', async (state) => {

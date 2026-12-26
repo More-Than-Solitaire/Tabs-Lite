@@ -2,11 +2,17 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { countMetric, failureOutcome, reportError } from '../sentry';
 import { fetchSearchPage } from '../data/search';
 import { isExpected, OfflineError } from '../model/errors';
+import { searchSaved } from '../model/savedSearch';
+import type { Tab } from '../model/tab';
 import { appendPage, SEARCH_KINDS, toggleKind, type SearchKind, type SearchSong } from '../model/songSearch';
 import { navigate, useEntryState } from '../router';
+import { findSavedTabs } from '../store/offline';
+import { useOnline } from '../store/online';
+import { LoadMore } from './components/LoadMore';
 import { LoadProblem } from './components/LoadProblem';
 import { Loading, SongResultsPlaceholder } from './components/Placeholders';
 import { SearchBox } from './components/SearchBox';
+import { SavedTabRow } from './components/SongList';
 import { SongResults } from './components/SongResults';
 import { useTitle } from './components/useTitle';
 import { createUrl, searchUrl } from './routes';
@@ -89,6 +95,12 @@ function Results({ query, kinds }: { query: string; kinds: SearchKind[] }) {
     return () => void current.current++;
   }, [attempt]);
 
+  const online = useOnline();
+  // it was only waiting for the connection
+  useEffect(() => {
+    if (online && state.kind === 'error' && state.offline) setAttempt((n) => n + 1);
+  }, [online]);
+
   const loadMore = () => {
     if (state.kind !== 'loaded' || state.more === 'loading') return;
     const search = current.current;
@@ -114,11 +126,8 @@ function Results({ query, kinds }: { query: string; kinds: SearchKind[] }) {
           <SongResultsPlaceholder />
         </Loading>
       )}
-      {state.kind === 'error' && (
-        <LoadProblem onRetry={() => setAttempt((n) => n + 1)}>
-          {state.offline ? "You're offline. Search needs a connection." : 'Search failed. Try again in a moment.'}
-        </LoadProblem>
-      )}
+      {state.kind === 'error' && !state.offline && <LoadProblem onRetry={() => setAttempt((n) => n + 1)}>Search failed. Try again in a moment.</LoadProblem>}
+      {state.kind === 'error' && state.offline && <SavedResults query={query} kinds={kinds} />}
       {state.kind === 'loaded' && query.trim() && (
         <>
           {state.fuzzy && state.songs.length > 0 && (
@@ -130,18 +139,38 @@ function Results({ query, kinds }: { query: string; kinds: SearchKind[] }) {
             </p>
           )}
           {state.songs.length > 0 && <SongResults songs={state.songs} />}
-          {state.hasMore && (
-            <div class="load-more">
-              <button type="button" onClick={loadMore} disabled={state.more === 'loading'}>
-                {state.more === 'loading' ? 'Loading…' : 'More results'}
-              </button>
-              {state.more === 'error' && <p class="status error">Couldn't load more results.</p>}
-            </div>
-          )}
+          {state.hasMore && <LoadMore label="More results" loading={state.more === 'loading'} failed={state.more === 'error'} onMore={loadMore} />}
           <p class="create-song-link">
             Can’t find the song? <a href={createUrl(query)}>Write a tab for “{query.trim()}”</a>
           </p>
         </>
+      )}
+    </>
+  );
+}
+
+/** Without a connection: what `query` finds among the tabs saved on this device. */
+function SavedResults({ query, kinds }: { query: string; kinds: SearchKind[] }) {
+  const [tabs, setTabs] = useState<Tab[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void findSavedTabs(() => true).then((saved) => !cancelled && setTabs(searchSaved(saved, query, kinds)));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  if (!tabs) return null;
+  return (
+    <>
+      <p class="status">
+        You're offline. {tabs.length > 0 ? 'These are the tabs saved on this device.' : `No tab saved on this device matches “${query.trim()}”. Searching for more needs a connection.`}
+      </p>
+      {tabs.length > 0 && (
+        <ul class="song-list entry-list">
+          {tabs.map((tab) => (
+            <SavedTabRow key={tab.id} tabId={tab.id} tab={tab} />
+          ))}
+        </ul>
       )}
     </>
   );

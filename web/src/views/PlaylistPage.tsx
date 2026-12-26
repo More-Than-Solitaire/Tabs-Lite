@@ -4,6 +4,7 @@ import { fullTypeOf } from '../model/versions';
 import { useAccount } from '../account/account';
 import { reportError } from '../sentry';
 import { fetchTabs, type Tab } from '../data/tabs';
+import { matchesSong } from '../model/savedSearch';
 import { deletePlaylist, displayOrder, FAVORITES_ID, getPlaylist, insertEntry, moveEntry, removeEntry, updatePlaylist, type PlaylistEntry } from '../model/playlists';
 import { navigate, useEntryState } from '../router';
 import { updateLibrary, useLibrary } from '../store/library';
@@ -17,12 +18,16 @@ import { Modal } from './components/Modal';
 import { PlaylistDialog } from './components/PlaylistDialog';
 import { TextPlaceholder } from './components/Placeholders';
 import { showSnackbar } from './components/Snackbar';
-import { usePhone } from './components/usePhone';
+import { useAppLayout, usePhone } from './components/usePhone';
 import { useTitle } from './components/useTitle';
 import { playlistTabUrl } from './routes';
+import { inThisPlace } from './text';
 import { ShareButton } from './components/ShareButton';
 import { useRowSwipe } from './components/useRowSwipe';
 import { useDragReorder } from './components/useDragReorder';
+
+/** How many songs a list has before it can be filtered: fewer are found at a glance */
+const FILTER_FROM = 10;
 
 /** Favorites (`/favorites`) or one playlist (`/playlist/:id`). */
 export function PlaylistPage({ playlistId }: { playlistId: string }) {
@@ -35,7 +40,10 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const [dialog, setDialog] = useState<'menu' | 'edit' | 'delete' | null>(null);
   const closeDialog = () => setDialog(null);
   const phone = usePhone();
-  /** Whether a phone shows each row's Remove button, for whoever can't or doesn't know to swipe */
+  const appLike = useAppLayout() !== null;
+  /** What's typed to find a song in the list */
+  const [filter, setFilter] = useEntryState('filter', '');
+  /** Whether an app's list shows each row's Remove button, for whoever can't or doesn't know to swipe */
   const [editing, setEditing] = useState(false);
   const [{ favoritesSort: sortBy }, updatePreferences] = usePreferences();
   const localOnly = useLocalOnlyGuard();
@@ -48,9 +56,10 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
     updateLibrary((lib) => updatePlaylist(lib, playlistId, (p) => moveEntry(p, from, to))),
   );
 
+  const swipes = appLike && ids.length > 0;
   // through a ref, since it's set up before the rows are known
   const removeRow = useRef((_: number) => {});
-  useRowSwipe(listRef, phone !== null && ids.length > 0, (index) => removeRow.current(index));
+  useRowSwipe(listRef, swipes, (index) => removeRow.current(index));
 
   useTitle(isFavorites ? 'Favorites' : playlist?.title || 'Playlist');
 
@@ -72,7 +81,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   if (!playlist) {
     return (
       <section>
-        <p class="status">This playlist doesn't exist on this browser.</p>
+        <p class="status">This playlist isn't {inThisPlace()}.</p>
         <a href="/playlists">All playlists</a>
       </section>
     );
@@ -85,6 +94,10 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   });
 
   const edit = (change: Parameters<typeof updatePlaylist>[2]) => updateLibrary((lib) => updatePlaylist(lib, playlistId, change));
+  const filterable = rows.length >= FILTER_FROM;
+  const filtering = filterable && filter.trim() !== '';
+  // what isn't known by name yet can't be found
+  const shown = filtering ? rows.filter(({ tab }) => tab && matchesSong(filter, tab)) : rows;
   const entryUrl = (row: (typeof rows)[number]) => playlistTabUrl(row.entry.tabId, { playlistId, index: row.index });
 
   /** Takes a tab out at once, and offers to put it back where it was */
@@ -95,11 +108,11 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
     requestAnimationFrame(() => {
       if (document.activeElement !== document.body) return;
       const buttons = listRef.current?.querySelectorAll<HTMLElement>('.row-actions button');
-      buttons?.[Math.min(rows.indexOf(row), buttons.length - 1)]?.focus({ preventScroll: true });
+      buttons?.[Math.min(shown.indexOf(row), buttons.length - 1)]?.focus({ preventScroll: true });
     });
   };
 
-  removeRow.current = (index) => rows[index] && localOnly.guard(() => remove(rows[index]));
+  removeRow.current = (index) => shown[index] && localOnly.guard(() => remove(shown[index]));
 
   return (
     <section>
@@ -111,7 +124,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
               ▶ Play
             </a>
           )}
-          {phone && rows.length > 0 && (
+          {appLike && rows.length > 0 && (
             <button type="button" onClick={() => setEditing(!editing)}>
               {editing ? 'Done' : 'Edit'}
             </button>
@@ -159,20 +172,38 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
         </p>
       )}
 
-      <ol ref={listRef} class={`song-list entry-list${reorder.drag ? ' reordering' : ''}`}>
-        {rows.map((row) => (
+      {filterable && (
+        <input
+          type="search"
+          class="list-filter"
+          value={filter}
+          placeholder={isFavorites ? 'Find in favorites' : 'Find in this playlist'}
+          aria-label={isFavorites ? 'Find in favorites' : 'Find in this playlist'}
+          dir="auto"
+          autoComplete="off"
+          autoCorrect="off"
+          enterKeyHint="done"
+          onInput={(e) => setFilter(e.currentTarget.value)}
+          // there's nothing to submit: the keyboard goes away, to show the list
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
+      )}
+      {filtering && shown.length === 0 && <p class="status">No songs here match “{filter.trim()}”.</p>}
+
+      <ol ref={listRef} class={`song-list entry-list${swipes ? ' swipes' : ''}${reorder.drag ? ' reordering' : ''}`}>
+        {shown.map((row) => (
           <EntryRow
             key={row.key}
             entry={row.entry}
             tab={row.tab}
             loading={!tabs && !error}
             href={entryUrl(row)}
-            removal={!phone || editing ? 'button' : 'swipe'}
+            removal={!appLike || editing ? 'button' : 'swipe'}
             onRemove={() => localOnly.guard(() => remove(row))}
             dragging={reorder.drag?.from === row.index}
             style={reorder.itemStyle(row.index)}
-            // Favorites are sorted, so their rows aren't in the order the reordering works in
-            handle={isFavorites || rows.length < 2 ? undefined : reorder.handleProps(row.index)}
+            // rows that are sorted or filtered aren't in the order the reordering works in
+            handle={isFavorites || filtering || rows.length < 2 ? undefined : reorder.handleProps(row.index)}
           />
         ))}
       </ol>

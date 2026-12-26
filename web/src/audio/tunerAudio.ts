@@ -23,12 +23,29 @@ const capturing = new Set<object>();
  */
 function updateAudioSession() {
   const session = (navigator as { audioSession?: { type: string } }).audioSession;
-  if (session) session.type = capturing.size > 0 ? 'play-and-record' : 'playback';
+  if (session) session.type = capturing.size > 0 ? 'play-and-record' : playing ? 'playback' : 'auto';
 }
 
-/** Starts the audio if it isn't running: new, or "interrupted" on iOS by a call or another app. */
+/** Lets go of the audio once nothing is heard or played, so other apps' music can carry on. */
+function releaseWhenIdle() {
+  if (capturing.size > 0 || playing) return;
+  void context?.suspend().catch(() => {});
+  updateAudioSession();
+}
+
+/** How long the audio may take to start, in ms: without a tap, a browser can leave it waiting for one for good */
+const START_TIMEOUT_MS = 3000;
+
+/** Starts the audio, which may be new, let go of, or "interrupted" on iOS by a call or another app. Fails if it doesn't start. */
 async function resume(ctx: AudioContext) {
-  if (ctx.state !== 'running') await ctx.resume();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error("The audio didn't start")), START_TIMEOUT_MS)));
+  try {
+    // even if it says it's running, since letting go of it may be under way
+    await Promise.race([ctx.resume(), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export interface Listener {
@@ -48,6 +65,7 @@ export async function listen(windowSize: number, onFrame: (result: PitchResult |
     stream?.getTracks().forEach((t) => t.stop());
     capturing.delete(capture);
     updateAudioSession();
+    releaseWhenIdle();
   };
   let ctx: AudioContext;
   let source: MediaStreamAudioSourceNode;
@@ -98,8 +116,10 @@ let playing: AudioBufferSourceNode | null = null;
  */
 export function playTone(hz: number): void {
   stopTone();
-  updateAudioSession();
   const ctx = audioContext();
+  const node = ctx.createBufferSource();
+  playing = node;
+  updateAudioSession();
   // refused during a call, for one, which leaves the tone silent as the phone wants it
   resume(ctx).catch(() => {});
   const rate = ctx.sampleRate;
@@ -118,11 +138,14 @@ export function playTone(hz: number): void {
   for (let i = 0; i < count; i++) {
     out[i] *= Math.min(1, i / attack) * Math.min(1, (count - i) / release) * TONE_GAIN;
   }
-  const node = ctx.createBufferSource();
   node.buffer = buffer;
   node.connect(ctx.destination);
+  node.onended = () => {
+    if (playing !== node) return; // another tone took over
+    playing = null;
+    releaseWhenIdle();
+  };
   node.start();
-  playing = node;
 }
 
 export function stopTone(): void {
@@ -132,4 +155,5 @@ export function stopTone(): void {
     // already stopped
   }
   playing = null;
+  releaseWhenIdle();
 }

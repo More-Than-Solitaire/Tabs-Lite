@@ -15,6 +15,8 @@ export function useSheetDrag(dialog: RefObject<HTMLDialogElement | null>, layout
   useEffect(() => {
     const el = dialog.current;
     if (!el) return;
+    /** Whether the finger is on the page behind the sheet, which mustn't scroll */
+    let outside = false;
     let start: { x: number; y: number } | null = null;
     let dragging = false;
     let distance = 0;
@@ -23,6 +25,7 @@ export function useSheetDrag(dialog: RefObject<HTMLDialogElement | null>, layout
 
     const onStart = (event: TouchEvent) => {
       const target = event.target as Element;
+      outside = target === el;
       // sliders and text are dragged for their own sake, and a tap on the backdrop closes it
       const own = target === el || target.closest('input[type="range"], textarea');
       start = layoutRef.current && event.touches.length === 1 && !own ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
@@ -30,6 +33,7 @@ export function useSheetDrag(dialog: RefObject<HTMLDialogElement | null>, layout
       distance = speed = 0;
     };
     const onMove = (event: TouchEvent) => {
+      if (outside && event.touches.length === 1 && event.cancelable) event.preventDefault();
       if (!start) return;
       const dx = event.touches[0].clientX - start.x;
       const dy = event.touches[0].clientY - start.y;

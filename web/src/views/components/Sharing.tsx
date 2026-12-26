@@ -5,6 +5,7 @@ import { cancelInviteLinks, hasLiveInvites, inviteToTab, leaveTab, removeTabRead
 import type { Tab } from '../../data/tabs';
 import { INVITE_LIFETIME_MS, isAuthor, type Access, type InviteTarget } from '../../model/sharing';
 import { reportError } from '../../sentry';
+import { askToConfirm } from './ConfirmDialog';
 import { Modal } from './Modal';
 
 /** "Shared with 2 people" style text. */
@@ -380,7 +381,13 @@ export function TabShareDialog({ tab, onClose, onChange }: { tab: Tab; onClose: 
   const [cancelled, setCancelled] = useState(0);
 
   const leave = async () => {
-    if (!confirm("Remove this tab from what's shared with you? You'll need a new invite to open it again.")) return;
+    const sure = await askToConfirm({
+      title: 'Remove your access?',
+      text: "The tab won't be shared with you any more. You'll need a new invite to open it again.",
+      action: 'Remove my access',
+      danger: true,
+    });
+    if (!sure) return;
     try {
       await leaveTab(tab);
       onChange(null);

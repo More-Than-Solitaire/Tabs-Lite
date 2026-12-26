@@ -30,6 +30,7 @@ export function Snackbar() {
   const [held, setHeld] = useState(false);
   useEffect(() => {
     listener = setShown;
+    setShown(message); // one from as the app started, before this was listening
     return () => void (listener = null);
   }, []);
   useEffect(() => {

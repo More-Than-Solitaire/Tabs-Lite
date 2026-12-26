@@ -1,5 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useAccount } from '../../account/account';
+import { runsAsApp } from '../../store/install';
+import { inThisPlace } from '../text';
 import { isAndroid, PLAY_STORE_URL } from '../links';
 import { Modal } from './Modal';
 
@@ -38,10 +40,10 @@ export function useLocalOnlyGuard() {
   };
 
   const dialog = pending && (
-    <Modal title="Saved only in this browser" onClose={() => setPending(null)}>
+    <Modal title={`Saved only ${inThisPlace()}`} onClose={() => setPending(null)}>
       <p>
-        Favorites and playlists you make on the web are kept only in this browser, so they're lost if you clear its data and don't show up
-        on your other devices.
+        Favorites and playlists you make here are kept only {inThisPlace()}, so they're lost if you {runsAsApp() ? 'delete the app' : 'clear its data'} and don't
+        show up on your other devices.
       </p>
       <p>
         {isAndroid()
@@ -83,7 +85,7 @@ export function LibraryBanner() {
       {isAndroid() ? (
         <>
           <p>
-            Your favorites and playlists are saved only in this browser. Get the Android app for the full experience, or{' '}
+            Your favorites and playlists are saved only {inThisPlace()}. Get the Android app for the full experience, or{' '}
             <a href="/account">get Pro</a> to sync them.
           </p>
           <a class="button primary" href={PLAY_STORE_URL}>
@@ -92,7 +94,7 @@ export function LibraryBanner() {
         </>
       ) : (
         <>
-          <p>Your favorites and playlists are saved only in this browser. Get Pro to sync them to your other devices.</p>
+          <p>Your favorites and playlists are saved only {inThisPlace()}. Get Pro to sync them to your other devices.</p>
           <a class="button primary" href="/account">
             Get Pro
           </a>

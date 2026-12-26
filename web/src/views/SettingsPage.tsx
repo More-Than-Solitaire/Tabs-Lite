@@ -12,6 +12,8 @@ import { FeedbackButton } from './components/Feedback';
 import { exportLibrary } from './components/exportLibrary';
 import { IosInstallSteps } from './components/InstallOffer';
 import { ProBadge } from './components/ProBadge';
+import { Switch } from './components/Switch';
+import { inThisPlace } from './text';
 import { useTitle } from './components/useTitle';
 import { PLAY_STORE_URL, SOURCE_CODE_URL, SUPPORT_EMAIL } from './links';
 
@@ -62,7 +64,7 @@ export function SettingsPage() {
             ['autoscroll', 'Start and stop autoscroll, adjust speed'],
             ['pageDown', 'Scroll a screen at a time'],
             ['lineDown', 'Scroll a few lines at a time'],
-            ['off', 'Browser default'],
+            ['off', 'Off'],
           ]}
           onChange={(pageTurnerMode) => {
             set({ pageTurnerMode });
@@ -72,17 +74,17 @@ export function SettingsPage() {
       </fieldset>
       <fieldset>
         <legend>Chords</legend>
-        <label class="check">
-          <input type="checkbox" checked={prefs.useFlats} onChange={(e) => set({ useFlats: e.currentTarget.checked })} /> Use flats
-          (B♭) instead of sharps (A♯)
+        <label class="setting-row">
+          <span>Use flats (B♭) instead of sharps (A♯)</span>
+          <Switch checked={prefs.useFlats} onChange={(useFlats) => set({ useFlats })} />
         </label>
-        <label class="check">
-          <input type="checkbox" checked={prefs.pinChords} onChange={(e) => set({ pinChords: e.currentTarget.checked })} /> Pin the
-          chord diagrams to the top while scrolling in portrait
+        <label class="setting-row">
+          <span>Pin the chord diagrams to the top while scrolling in portrait</span>
+          <Switch checked={prefs.pinChords} onChange={(pinChords) => set({ pinChords })} />
         </label>
-        <label class="check">
-          <input type="checkbox" checked={prefs.pinChordsLandscape} onChange={(e) => set({ pinChordsLandscape: e.currentTarget.checked })} />{' '}
-          Pin the chord diagrams beside the tab in landscape
+        <label class="setting-row">
+          <span>Pin the chord diagrams beside the tab in landscape</span>
+          <Switch checked={prefs.pinChordsLandscape} onChange={(pinChordsLandscape) => set({ pinChordsLandscape })} />
         </label>
         <div class="chord-instrument-setting">
           <span>Chord diagrams for</span>
@@ -107,10 +109,10 @@ export function SettingsPage() {
       <OfflineSettings />
       <fieldset>
         <legend>Backup</legend>
-        <p class="hint">Favorites and playlists are stored in this browser. Export them to keep a copy or move them to the app.</p>
+        <p class="hint">Favorites and playlists are stored {inThisPlace()}. Export them to keep a copy or move them to the app.</p>
         <button type="button" onClick={() => void exportLibrary()}>
           Export playlists
-        </button>{' '}
+        </button>
         <a href="/playlists">Import…</a>
       </fieldset>
       <fieldset>
