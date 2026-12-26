@@ -53,6 +53,8 @@ public protocol SearchViewModeling: AnyObject, Observable {
     /// Tries again to fetch the page that failed. `onMoreSearchResultsNeeded` does nothing after an error.
     func onRetry()
     func onTypeToggled(type: TabType)
+    /// Searches again for every kind of tab, for this search only: the saved kinds stay what the user picked
+    func onSearchAllTypes()
 }
 
 /// `ui.search.SongVersionViewModel`

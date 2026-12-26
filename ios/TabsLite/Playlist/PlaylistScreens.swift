@@ -9,6 +9,8 @@ struct PlaylistScreen: View {
     @State private var editMode: EditMode = .inactive
     @State private var confirmingDelete = false
     @State private var showingShare = false
+    /// What was just tapped that needs Pro (the key of a string), or nil
+    @State private var proNeeded: String?
     @State private var addingToPlaylist = false
     @State private var confirmingRemove = false
     /// What the title and description fields show: the playlist's, until the user edits them. The state starts
@@ -86,12 +88,12 @@ struct PlaylistScreen: View {
                     }
                 }
                 Menu {
-                    // sharing needs Pro: without it, Share opens the Pro screen (as on Android), unless the playlist
+                    // sharing needs Pro: without it, Share says so (as on Android), unless the playlist
                     // is already shared, whose owner can still see and remove the people it's shared with. An
                     // edition without Pro can't share playlists.
                     if state.canShare {
                         Button {
-                            if !state.isPlus && state.shareLink == nil && state.memberCount == 0 { router.push(.account) } else { showingShare = true }
+                            if !state.isPlus && state.shareLink == nil && state.memberCount == 0 { proNeeded = "message_playlist_share_pro_needed" } else { showingShare = true }
                         } label: {
                             Label(L.s("playlist_action_share"), systemImage: "square.and.arrow.up")
                         }
@@ -151,6 +153,7 @@ struct PlaylistScreen: View {
         } message: {
             Text(state.title)
         }
+        .proNeededAlert($proNeeded) { router.push(.account) }
         // the sheet shows sharing errors while it's open; one it showed is gone when it's opened again
         .sheet(isPresented: $showingShare, onDismiss: { if state.shareError != nil { viewModel.dismissShareError() } }) {
             SharePlaylistSheet(state: state, viewModel: viewModel) {

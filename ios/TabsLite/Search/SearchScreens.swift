@@ -76,10 +76,14 @@ struct SearchResultsScreen: View {
                         Button(L.s("generic_action_try_again")) { viewModel.onRetry() }
                     }
                     .padding(.top, 8)
-                } else if canWriteTab && state.loadingState != .loading && !state.results.isEmpty {
+                } else if state.loadingState != .loading && !state.results.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(L.s("message_song_not_found"))
-                        writeTabButton
+                        // a song may only have tabs of a kind that's off, which search leaves out without saying so
+                        if state.canSearchAllTypes { searchAllTypesButton.padding(.bottom, 8) }
+                        if canWriteTab {
+                            Text(L.s("message_song_not_found"))
+                            writeTabButton
+                        }
                     }
                     .padding(.top, 8)
                 }
@@ -113,6 +117,10 @@ struct SearchResultsScreen: View {
         purpose == .search && !state.query.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
+    private var searchAllTypesButton: some View {
+        Button { viewModel.onSearchAllTypes() } label: { Label(L.s("action_search_all_types"), systemImage: "magnifyingglass") }
+    }
+
     private var writeTabButton: some View {
         Button {
             router.push(.createTab(importUri: nil, songQuery: state.query))
@@ -137,6 +145,7 @@ struct SearchResultsScreen: View {
                 ContentUnavailableView {
                     Label(L.s("message_no_search_results"), systemImage: "magnifyingglass")
                 } actions: {
+                    if state.canSearchAllTypes { searchAllTypesButton }
                     if canWriteTab { writeTabButton }
                 }
             }

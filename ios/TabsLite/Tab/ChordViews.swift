@@ -9,10 +9,12 @@ struct ChordSheet: View {
     /// Whether the tab behind the sheet is landscape, whose chords are pinned or not apart from portrait
     let landscape: Bool
     let viewModel: any TabViewModeling
-    /// Close the sheet and open the Tabs Lite Pro screen, for a Pro instrument or tuning picked without Pro
+    /// Close the sheet and open the Tabs Lite Pro screen, to get Pro for an instrument or tuning that needs it
     let onGetPro: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var showsMissingNote = false
+    /// What was just picked that needs Pro (the key of a string), or nil
+    @State private var proNeeded: String?
 
     var body: some View {
         NavigationStack {
@@ -26,7 +28,7 @@ struct ChordSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    ChordSettingsMenu(chords: chords, landscape: landscape, viewModel: viewModel, from: .chordSheet, onGetPro: onGetPro)
+                    ChordSettingsMenu(chords: chords, landscape: landscape, viewModel: viewModel, from: .chordSheet) { proNeeded = $0 }
                 }
                 if !details.variations.isEmpty, let missingNote {
                     ToolbarItem(placement: .principal) {
@@ -50,6 +52,7 @@ struct ChordSheet: View {
                 }
             }
         }
+        .proNeededAlert($proNeeded, onGetPro: onGetPro)
         .presentationDetents([.medium, .large])
     }
 
@@ -126,7 +129,7 @@ struct ChordSheet: View {
 }
 
 /// The instrument, tuning, flats and notation for chords (`ChordSettingsMenu.kt`, `InstrumentSelector.kt`).
-/// Tabs Lite Pro instruments and tunings are marked Pro, and picking one without Pro calls `onGetPro` instead;
+/// Tabs Lite Pro instruments and tunings are marked Pro, and picking one without Pro calls `onProNeeded` instead;
 /// an edition without Pro leaves them out (`instrumentOptions`, `tuningOptions`).
 struct ChordSettingsMenu: View {
     let chords: TabChordsUiState
@@ -134,19 +137,20 @@ struct ChordSettingsMenu: View {
     let landscape: Bool
     let viewModel: any TabViewModeling
     let from: UseFlatsToggleLocation
-    let onGetPro: () -> Void
+    /// Given the key of the string that says what needs Pro. The screen shows it, as a menu can't show an alert.
+    let onProNeeded: (String) -> Void
 
     var body: some View {
         Menu {
             InstrumentTuningPickers(
                 instruments: chords.instrumentOptions.map { InstrumentPickerOption(value: $0, label: $0.label, isPro: $0.isPlus) },
                 instrument: Binding(get: { chords.instrument }, set: { instrument in
-                    if instrument.isPlus && !chords.isPlus { onGetPro() } else { viewModel.onInstrumentSelected(instrument: instrument) }
+                    if instrument.isPlus && !chords.isPlus { onProNeeded("message_instrument_pro_needed") } else { viewModel.onInstrumentSelected(instrument: instrument) }
                 }),
                 tunings: chords.tuningOptions.map { InstrumentPickerOption(value: $0, label: $0.label, isPro: $0.isPlus) },
                 tuning: Binding(get: { chords.tuning ?? chords.tuningOptions.first }, set: { tuning in
                     guard let tuning else { return }
-                    if tuning.isAvailable(isPlus: chords.isPlus) { viewModel.onTuningSelected(tuning: tuning) } else { onGetPro() }
+                    if tuning.isAvailable(isPlus: chords.isPlus) { viewModel.onTuningSelected(tuning: tuning) } else { onProNeeded("message_tuning_pro_needed") }
                 }),
                 isPlus: chords.isPlus
             )

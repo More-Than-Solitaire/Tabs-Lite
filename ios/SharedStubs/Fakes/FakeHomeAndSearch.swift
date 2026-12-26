@@ -137,6 +137,8 @@ public final class FakeSearchViewModel: SearchViewModeling {
     private let query: String
     private let artistId: String?
     private var loadingState: LoadingState = .success
+    /// Whether this search is for every kind of tab, whatever the saved ones are
+    private var searchesAllTypes = false
     public let tabSearchBarViewModel: any TabSearchBarViewModeling
 
     public init(store: FakeStore = .shared, query: String, artistId: String? = nil) {
@@ -148,8 +150,11 @@ public final class FakeSearchViewModel: SearchViewModeling {
         if query.lowercased() == "offline" { loadingState = .error(message: .messageSearchNoInternet) }
     }
 
+    /// The kinds of tab this search is for
+    private var types: Set<TabType> { searchesAllTypes ? Set(TabType.allCases) : store.settings.searchTabTypes }
+
     public var state: SearchUiState {
-        let types = store.settings.searchTabTypes
+        let types = self.types
         let tabs: [Tab]
         if let artistId {
             tabs = store.tabs.values.filter { $0.artistId == artistId && $0.tabType.map(types.contains) == true }.sorted { $0.votes > $1.votes }
@@ -168,10 +173,14 @@ public final class FakeSearchViewModel: SearchViewModeling {
     }
 
     public func onTypeToggled(type: TabType) {
-        var types = store.settings.searchTabTypes
+        var types = self.types
         if types.contains(type) { types.remove(type) } else { types.insert(type) }
-        if !types.isEmpty { store.settings.searchTabTypes = types }
+        guard !types.isEmpty else { return }
+        store.settings.searchTabTypes = types
+        searchesAllTypes = false
     }
+
+    public func onSearchAllTypes() { searchesAllTypes = true }
 }
 
 @Observable
