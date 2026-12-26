@@ -536,6 +536,19 @@ export function removeLines(content: EditorContent, start: number, end: number):
 }
 
 /**
+ * Puts `removed` back where it was: at `index` of `afterRemoval`, the content just after it was removed, which may have
+ * been edited since. Returns where it is now too.
+ */
+export function restoreLines(content: EditorContent, index: number, removed: DocLine[], afterRemoval: EditorContent): [EditorContent, number] {
+  const { lines } = content;
+  const changed = lines.findIndex(({ line }, i) => JSON.stringify(line) !== JSON.stringify(afterRemoval.lines[i]?.line));
+  const unchangedBefore = changed === -1 ? lines.length : changed;
+  // with an edit above it, its place is counted from the end instead
+  const at = index <= unchangedBefore ? index : Math.max(unchangedBefore, lines.length - (afterRemoval.lines.length - index));
+  return [editorContent([...lines.slice(0, at), ...removed, ...lines.slice(at)]), at];
+}
+
+/**
  * A line counts as a staff line if it's tablature; empty lines between staff lines (the gap between
  * two staves) belong to the staff too. A text section follows a staff at the end of the document, so
  * there's always somewhere to type after it.

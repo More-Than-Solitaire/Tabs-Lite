@@ -6,6 +6,7 @@ import {
   canUndo,
   addSectionHeader,
   cursorPlaced,
+  deletedStaff,
   deleteStaff,
   documentEditorState,
   type DocumentEditorState,
@@ -18,6 +19,7 @@ import {
   placeCursorAtEnd,
   redo,
   replaceContent,
+  restoreStaff,
   sectionTextChanged,
   staffCellTapped,
   staffCursorIn,
@@ -134,6 +136,19 @@ describe('document editor', () => {
   it('deletes a staff', () => {
     const tabbed = insertTablature(documentEditorState('[tab]Words[/tab]'), STANDARD_TUNING);
     expect(contentToMarkup(deleteStaff(tabbed, 1).content)).toBe('[tab]Words[/tab]');
+  });
+
+  it('puts a deleted staff back where it was, keeping what was written since', () => {
+    const before = documentEditorState('one\ne|--0--|\ntwo');
+    const after = deleteStaff(before, 1);
+    const deleted = deletedStaff(before, after, 1)!;
+    const restored = (markup: string) => contentToMarkup(restoreStaff({ ...after, content: documentEditorState(markup).content }, deleted).content);
+    expect(restored('one\ntwo')).toBe('one\ne|--0--|\ntwo');
+    expect(restored('one\ntwo\nthree')).toBe('one\ne|--0--|\ntwo\nthree');
+    expect(restored('zero\none\ntwo')).toBe('zero\none\ne|--0--|\ntwo');
+    // the restored staff can be undone too
+    expect(undo(restoreStaff(after, deleted)).markup).toBe(after.markup);
+    expect(deletedStaff(before, after, 0)).toBeNull();
   });
 
   it('moves the cursor into the staff a typed line of tablature becomes', () => {

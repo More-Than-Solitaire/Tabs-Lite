@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
-import { createTab, fetchSongInfo, songWriter, submitTabFix, updateOwnTab } from '../data/create';
+import { createTab, fetchSongInfo, newTabId, songWriter, submitTabFix, updateOwnTab, wasRefused } from '../data/create';
 import { fetchTab, refreshTab, type Tab } from '../data/tabs';
 import { OfflineError } from '../model/errors';
 import { hasNotesOutside } from '../model/editorContent';
@@ -39,10 +39,10 @@ import {
   type SongInfo,
   type SubmitProblem,
 } from '../model/newTab';
-import { addedStaff, changeStaffStrings, documentEditorState, instrumentAfter, insertTablature, redo, replaceContent, startEditing, undo, type DocumentEditorState } from '../model/documentEditor';
+import { addedStaff, changeStaffStrings, deletedStaff, deleteStaff, documentEditorState, instrumentAfter, insertTablature, redo, replaceContent, restoreStaff, startEditing, undo, type DocumentEditorState } from '../model/documentEditor';
 import { importedSongMatch, NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
 import { isFavorite, toggleFavorite } from '../model/playlists';
-import { changedSinceDraft, draftKey, sameDraft, type TabDraft } from '../model/tabDraft';
+import { changedSinceDraft, draftKey, sameDraft, tabToSend, type TabDraft, type UnansweredTab } from '../model/tabDraft';
 import {
   MAX_TAB_FILE_BYTES,
   readTabFile,
@@ -212,6 +212,8 @@ export function CreateTabPage({
   const [summary, setSummary] = useState(start?.summary ?? '');
   /** New tabs start private; their author can submit them for review later */
   const [keepPrivate, setKeepPrivate] = useState(start?.keepPrivate ?? true);
+  /** A new tab that was sent, though maybe without arriving, for sending it again */
+  const [unanswered, setUnansweredState] = useState(start?.unanswered);
   const [prefillError, setPrefillError] = useState('');
   const [submission, setSubmission] = useState<Submission>({ kind: 'idle' });
   /** When fixing or editing a tab: the tab as it is, to tell whether anything was changed */
@@ -266,7 +268,7 @@ export function CreateTabPage({
 
   useTitle(text.title);
 
-  const fieldsNow = (): TabDraft => ({ fields: { content: markup, ...details }, kind: tabKind, summary, picked, keepPrivate, original: writtenFrom });
+  const fieldsNow = (): TabDraft => ({ fields: { content: markup, ...details }, kind: tabKind, summary, picked, keepPrivate, original: writtenFrom, unanswered });
   const snapshot = fieldsNow();
 
   const setDoc = (next: DocumentEditorState) => {
@@ -287,8 +289,21 @@ export function CreateTabPage({
     setMarkupState(next.markup);
   };
 
+  /** Takes away the message about the staff deleted last, whose Undo would put it back a second time or in another tab */
+  const forgetDeletedStaff = useRef(() => {});
+  useEffect(() => () => forgetDeletedStaff.current(), []);
+
+  /** Delete the staff at `sectionIndex`, offering to put it back */
+  const removeStaff = (sectionIndex: number) => {
+    const before = docRef.current;
+    showDoc((s) => deleteStaff(s, sectionIndex));
+    const deleted = deletedStaff(before, docRef.current, sectionIndex);
+    if (deleted) forgetDeletedStaff.current = showSnackbar('Tablature deleted', { label: 'Undo', run: () => showDoc((s) => restoreStaff(s, deleted)) });
+  };
+
   /** Undo or redo the last edit, with the tab's instrument and tuning if it changed those too */
   const goThroughHistory = (step: 'undo' | 'redo') => {
+    forgetDeletedStaff.current();
     const instrument = instrumentAfter(docRef.current, step);
     showDoc((s) => (step === 'undo' ? undo : redo)(s, { kind: tabKind, tuning: details.tuning }));
     if (!instrument) return;
@@ -495,7 +510,7 @@ export function CreateTabPage({
   useEffect(() => {
     if (mayLeave.current) return;
     keepWorkingDraft(key, changed && submission.kind !== 'done' ? { draft: snapshot, isSavedDraft } : null);
-  }, [key, markup, details, tabKind, summary, picked, keepPrivate, writtenFrom, changed, isSavedDraft, submission.kind]);
+  }, [key, markup, details, tabKind, summary, picked, keepPrivate, writtenFrom, unanswered, changed, isSavedDraft, submission.kind]);
 
   // Ask before leaving the page (a link, Back) with changes, offering to save them as a draft; the
   // browser asks before reloading or closing it.
@@ -643,6 +658,7 @@ export function CreateTabPage({
    * picked yet
    */
   const applyImport = ({ imported, song: fileSong }: FileImport) => {
+    forgetDeletedStaff.current();
     showDoc((s) => replaceContent(s, imported.content));
     const capo =
       imported.capo !== null && imported.capo >= 0 && imported.capo <= MAX_CAPO && details.capo === startedWith.current.capo ? imported.capo : details.capo;
@@ -675,8 +691,22 @@ export function CreateTabPage({
     }
   };
 
+  /** Remembers the tab being sent (or that there's none), also in the draft the user saved, which leaving without changes doesn't save again */
+  const setUnanswered = (next: UnansweredTab | undefined) => {
+    setUnansweredState(next);
+    if (!saved) return;
+    const updated = { ...saved, unanswered: next };
+    setSaved(updated);
+    try {
+      saveDraft(key, updated);
+    } catch {
+      // storage is full or disabled: it's still kept while the page is open
+    }
+  };
+
   const submit = async () => {
     if (problems.length > 0 || !uid || submission.kind === 'submitting') return;
+    forgetDeletedStaff.current();
     setSubmission({ kind: 'submitting' });
     let addingSong = false;
     try {
@@ -716,7 +746,9 @@ export function CreateTabPage({
         });
         addingSong = false;
       }
-      const tab = await createTab(tabSongId, fields, keepPrivate, kindType(tabKind));
+      const sending = tabToSend(unanswered, tabSongId, keepPrivate, newTabId);
+      setUnanswered(sending);
+      const tab = await createTab(sending.id, tabSongId, fields, keepPrivate, kindType(tabKind));
       // Private and pending tabs don't show up in search, so keep the new one in Favorites.
       if (tab.status !== APPROVED) updateLibrary((lib) => (isFavorite(lib, tab.id) ? lib : toggleFavorite(lib, tab.id, 0)));
       forgetSavedDraft();
@@ -724,6 +756,8 @@ export function CreateTabPage({
       setSubmission({ kind: 'done', tabId: tab.id, published: tab.status === APPROVED });
     } catch (e) {
       reportError(e, addingSong ? 'create_tab.add_song' : 'create_tab.submit');
+      // the ID may be another account's tab by now, which would be refused every time
+      if (creating && !addingSong && wasRefused(e)) setUnanswered(undefined);
       const message = (e as Error)?.message ?? String(e);
       // it says there what went wrong, if it was closed meanwhile
       setShowReview(true);
@@ -895,6 +929,7 @@ export function CreateTabPage({
             footerEnd={reviewButton}
             changeTuningLabel={creating ? 'Change instrument or tuning' : hasTunings(type) ? 'Change tuning' : null}
             onChangeStaffTuning={setTuningStaff}
+            onDeleteStaff={removeStaff}
           />
         )}
       </div>
@@ -1395,9 +1430,11 @@ function ReviewDialog({
 }) {
   const { isAdmin } = useAccount();
   const submitting = submission.kind === 'submitting';
-  const submitText = publishes ? (mode === 'fix' ? 'Publish fix' : 'Publish') : mode === 'fix' ? 'Submit fix' : mode === 'edit' ? (resubmits ? 'Submit for review' : 'Save changes') : keepPrivate ? 'Save private tab' : 'Save tab';
+  /** Whether moderators get it, rather than it only being saved */
+  const submits = mode === 'fix' || resubmits || (mode !== 'edit' && !keepPrivate);
+  const submitText = publishes ? (mode === 'fix' ? 'Publish fix' : 'Publish') : mode === 'fix' ? 'Submit fix' : mode === 'edit' ? (resubmits ? 'Submit for review' : 'Save changes') : keepPrivate ? 'Save private tab' : 'Submit for review';
   return (
-    <Modal title={publishes ? 'Ready to publish?' : 'Ready to submit?'} onClose={onClose} class="review-dialog">
+    <Modal title={publishes ? 'Ready to publish?' : submits ? 'Ready to submit?' : 'Ready to save?'} onClose={onClose} class="review-dialog">
       {song?.songName && (
         <p class="artist">
           {song.songName} · {song.artistName}
@@ -1481,7 +1518,7 @@ function ReviewDialog({
       ) : (
         <div class="actions">
           <button type="button" class="primary" disabled={problems.length > 0 || !signedIn || submitting || submission.kind === 'done'} onClick={onSubmit}>
-            {submitting ? 'Saving…' : submitText}
+            {submitting ? (publishes ? 'Publishing…' : submits ? 'Submitting…' : 'Saving…') : submitText}
           </button>
         </div>
       )}
@@ -1592,8 +1629,8 @@ function TabCreatedDialog({ tabId, isPrivate, published }: { tabId: string; isPr
         <p>Thanks! Everyone can find your tab in search within a few minutes.</p>
       ) : isPrivate ? (
         <p>
-          Your private tab has been created and added to your favorites. Only you can see it until you share it or submit it
-          for review, so don’t remove it from your favorites or you won’t be able to find it again.
+          Your private tab has been saved and added to your favorites. Only you can see it until you share it or submit it for
+          review. Keep it in your favorites to find it again, since private tabs don’t show up in search.
         </p>
       ) : (
         <p>

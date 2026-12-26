@@ -18,9 +18,16 @@ function setMessage(next: Message | null) {
   listener?.(next);
 }
 
-/** Says what just happened at the bottom of the screen for a few seconds, in place of any message there. */
-export function showSnackbar(text: string, action?: Message['action']) {
-  setMessage({ text, action });
+/**
+ * Says what just happened at the bottom of the screen for a few seconds, in place of any message there. Returns a
+ * function that takes the message away early, for one whose action no longer applies.
+ */
+export function showSnackbar(text: string, action?: Message['action']): () => void {
+  const shown: Message = { text, action };
+  setMessage(shown);
+  return () => {
+    if (message === shown) setMessage(null);
+  };
 }
 
 /** Where `showSnackbar`'s messages show. The app has one, always there so screen readers announce what appears in it. */

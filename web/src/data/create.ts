@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore/lite';
+import { collection, deleteField, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore/lite';
 import { getAccount, loadAuth } from '../account/account';
 import { db } from '../firebase';
 import {
@@ -101,22 +101,58 @@ async function publishIfAdmin(tab: Tab): Promise<Tab> {
   return tab.status === PENDING && (await publishSubmission('tab', tab.id)) ? { ...tab, status: APPROVED, readers: [] } : tab;
 }
 
+/** An ID for a new tab, chosen before it's sent so that sending it again can't add another */
+export const newTabId = (): string => doc(collection(db, 'tabs')).id;
+
+/** Whether the server refused a write, so it certainly didn't arrive; after any other failure it may have */
+export const wasRefused = (e: unknown): boolean => (e as { code?: string } | null)?.code === 'permission-denied';
+
 /**
  * Creates a tab for a song and returns it: private (readable only by its author until they share
- * it), waiting for review, or published if the author is an admin.
+ * it), waiting for review, or published if the author is an admin. If an earlier try with the same
+ * `id` (from `newTabId`) did arrive, brings that tab up to date instead.
  */
-export async function createTab(songId: string, fields: NewTabFields, isPrivate: boolean, type: NewTabType): Promise<Tab> {
+export async function createTab(id: string, songId: string, fields: NewTabFields, isPrivate: boolean, type: NewTabType): Promise<Tab> {
   const uid = await submitterUid();
   // The rules compare the tab's song fields with the song document, so copy them from there.
   const song = await fetchSongInfo(songId);
   if (!song) throw new Error(`Song ${songId} not found in database`);
 
-  const ref = doc(collection(db, 'tabs'));
-  const data = newTabDocument(ref.id, song, fields, Date.now(), uid, isPrivate, type);
-  await setDoc(ref, data);
-  const tab = await publishIfAdmin(toTab(data));
+  const ref = doc(db, 'tabs', id);
+  const data = newTabDocument(id, song, fields, Date.now(), uid, isPrivate, type);
+  let created = toTab(data);
+  try {
+    await setDoc(ref, data);
+  } catch (e) {
+    if (!wasRefused(e)) throw e;
+    // the rules refuse creating a tab that's already there
+    try {
+      await updateDoc(ref, {
+        ...ownTabUpdate({ ...fields, tuning: data.tuning }),
+        // may have changed since the earlier try, and the tuning has to fit the instrument
+        type: data.type,
+        instrument: data.instrument ?? deleteField(),
+        updated_at: serverTimestamp(),
+      });
+    } catch {
+      // it was published already, or it was never there, so why creating it was refused is what matters
+      if (!(await isPublished(id, fields.content, uid))) throw e;
+      created = { ...created, status: APPROVED };
+    }
+  }
+  const tab = await publishIfAdmin(created);
   cacheTab(tab);
   return tab;
+}
+
+/** Whether the tab with `id` is online with this content, by `uid`, and approved */
+async function isPublished(id: string, content: string, uid: string): Promise<boolean> {
+  try {
+    const online = (await getDoc(doc(db, 'tabs', id))).data();
+    return online?.status === APPROVED && online.content === content && online.contributor?.user_id === uid;
+  } catch {
+    return false;
+  }
 }
 
 /**

@@ -7,7 +7,6 @@ import {
   canUndo,
   closeFretPad,
   cursorPlaced,
-  deleteStaff,
   editContent,
   editStaffAsText,
   fretPadKey,
@@ -35,7 +34,7 @@ import {
 } from '../../model/editorContent';
 import { chordColumns, chordSuggestions, sanitizeChordName } from '../../model/tabDocument';
 import { editorShortcut, isApplePlatform, TYPING_SELECTOR } from '../../model/shortcuts';
-import { STAFF_SYMBOLS } from '../../model/tabStaff';
+import { STAFF_SYMBOLS, staffOf } from '../../model/tabStaff';
 import { copiedText, rememberCopied } from '../../store/copiedText';
 import { isTouchScreen } from '../links';
 import { Icon } from './Icon';
@@ -66,6 +65,9 @@ const DRAG_SLOP_PX = 4;
 /** Keys that only move the cursor */
 const CURSOR_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
+/** Room left at the top of the screen when scrolling to the staff being written, for the title phones show there, in pixels */
+const TOP_ROOM_PX = 60;
+
 type Update = (update: (state: DocumentEditorState) => DocumentEditorState) => void;
 
 type ChordRequest =
@@ -88,6 +90,7 @@ export function DocumentEditor({
   footerEnd,
   changeTuningLabel,
   onChangeStaffTuning,
+  onDeleteStaff,
 }: {
   state: DocumentEditorState;
   onChange: Update;
@@ -104,6 +107,8 @@ export function DocumentEditor({
   changeTuningLabel: string | null;
   /** Ask which instrument and tuning the staff at `sectionIndex` is for */
   onChangeStaffTuning: (sectionIndex: number) => void;
+  /** Delete the staff at `sectionIndex` */
+  onDeleteStaff: (sectionIndex: number) => void;
 }) {
   const { content } = state;
   const [chordRequest, setChordRequest] = useState<ChordRequest | null>(null);
@@ -152,6 +157,20 @@ export function DocumentEditor({
   };
   useKeyboardInset(footer, keepCursorInSight);
   useEffect(keepCursorInSight, [state.selection]);
+
+  /** Scrolls the staff being written above the fret pad, or as much of it as fits with the cursor in sight */
+  const keepStaffInSight = () => {
+    const cell = root.current?.querySelector('.staff-cursor')?.getBoundingClientRect();
+    const cursor = cursorSection === null ? null : staffCursorIn(state, cursorSection);
+    if (!cell || !cursor || !footer.current || cursorSection === null) return;
+    const { start, end } = content.sections[cursorSection];
+    const [first, last] = staffOf(content.lines.slice(start, end).map(({ line }) => line.text), cursor.line);
+    const above = cell.top - (cursor.line - first) * cell.height - TOP_ROOM_PX;
+    const below = cell.bottom + (last - cursor.line) * cell.height - footer.current.getBoundingClientRect().top;
+    const by = below > 0 ? Math.min(below, cell.top - TOP_ROOM_PX) : Math.min(above, 0);
+    if (by !== 0) window.scrollBy({ top: by, behavior: 'instant' });
+  };
+  useEffect(keepStaffInSight, [state.selection, state.fretPadOpen]);
 
   const undoRedoRef = useRef({ undo: onUndo, redo: onRedo });
   undoRedoRef.current = { undo: onUndo, redo: onRedo };
@@ -233,7 +252,7 @@ export function DocumentEditor({
               onEditAsText={() => onChange((s) => editStaffAsText(s, index))}
               changeTuningLabel={changeTuningLabel}
               onChangeTuning={() => onChangeStaffTuning(index)}
-              onDelete={() => onChange((s) => deleteStaff(s, index))}
+              onDelete={() => onDeleteStaff(index)}
             />
           );
         })}
