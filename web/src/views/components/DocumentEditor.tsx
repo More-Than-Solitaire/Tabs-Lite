@@ -19,7 +19,6 @@ import {
   type FretPadKey,
 } from '../../model/documentEditor';
 import {
-  characterStart,
   contentChords,
   moveChordBy,
   moveChordTo,
@@ -36,10 +35,13 @@ import { chordColumns, chordSuggestions, sanitizeChordName } from '../../model/t
 import { editorShortcut, isApplePlatform, TYPING_SELECTOR } from '../../model/shortcuts';
 import { STAFF_SYMBOLS, staffOf } from '../../model/tabStaff';
 import { copiedText, rememberCopied } from '../../store/copiedText';
+import { useBackToClose } from '../../router';
 import { isTouchScreen } from '../links';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
+import { offsetAtPlace, placeOf, textareaInset, type Place, type TextSize } from './textGeometry';
 import { useKeyboardInset } from './useKeyboardInset';
+import { usePhone } from './usePhone';
 
 /** Section headings the Section menu offers, as in the app */
 const SECTIONS = ['Intro', 'Verse', 'Pre-Chorus', 'Chorus', 'Bridge', 'Solo', 'Outro'];
@@ -61,6 +63,9 @@ const LETTERS_TOP_EM = (LINE_HEIGHT_EM - 1.2) / 2;
 
 /** How far a chord has to be dragged before it moves rather than opening its menu, in pixels */
 const DRAG_SLOP_PX = 4;
+
+/** How long the screen has to stay still for the keyboard to have finished opening, in milliseconds */
+const KEYBOARD_SETTLED_MS = 200;
 
 /** Keys that only move the cursor */
 const CURSOR_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
@@ -145,20 +150,34 @@ export function DocumentEditor({
     }
   }, [state.focusRequest]);
 
-  /** Scrolls the line being written above the bar, which the on-screen keyboard pushes up over it */
+  /** Scrolls the line being written into what the bar, which the on-screen keyboard pushes up, leaves in sight */
   const keepCursorInSight = () => {
+    // the stylesheet makes room for writing on a phone's side, before anything is measured
+    root.current?.toggleAttribute('data-writing', isKeyboardOpen());
     const field = document.activeElement;
     if (!footer.current || !isKeyboardOpen() || !(field instanceof HTMLTextAreaElement) || !root.current?.contains(field)) return;
-    const lines = field.value.split('\n').length;
-    const line = field.value.slice(0, field.selectionEnd).split('\n').length;
-    const { top, height } = field.getBoundingClientRect();
-    const hidden = top + (height * line) / lines - footer.current.getBoundingClientRect().top;
+    const { top, bottom } = cursorRow(field);
+    const hidden = bottom - footer.current.getBoundingClientRect().top;
+    const above = top - (window.visualViewport?.offsetTop ?? 0);
     if (hidden > 0) window.scrollBy({ top: hidden, behavior: 'instant' });
+    else if (above < 0) window.scrollBy({ top: above, behavior: 'instant' });
   };
-  useKeyboardInset(footer, () => {
+  /** The height the keyboard left when the cursor was last kept in sight for it, and what does so again once the screen is still */
+  const keyboard = useRef<{ left: number; settling?: number }>({ left: 0 });
+  useKeyboardInset(root, () => {
     // before measuring: the stylesheet makes the bar shorter for it
     footer.current?.toggleAttribute('data-keyboard', isKeyboardOpen());
-    keepCursorInSight();
+    const left = window.visualViewport?.height ?? 0;
+    const { current } = keyboard;
+    if (left !== current.left) keepCursorInSight();
+    else if (!current.settling) return; // the user is scrolling, maybe away from the cursor
+    current.left = left;
+    // browsers scroll to the field themselves a moment after the keyboard opens, which can leave the line out of sight
+    window.clearTimeout(current.settling);
+    current.settling = window.setTimeout(() => {
+      current.settling = undefined;
+      keepCursorInSight();
+    }, KEYBOARD_SETTLED_MS);
   });
   useEffect(keepCursorInSight, [state.selection]);
 
@@ -170,11 +189,16 @@ export function DocumentEditor({
     const { start, end } = content.sections[cursorSection];
     const [first, last] = staffOf(content.lines.slice(start, end).map(({ line }) => line.text), cursor.line);
     const above = cell.top - (cursor.line - first) * cell.height - TOP_ROOM_PX;
-    const below = cell.bottom + (last - cursor.line) * cell.height - footer.current.getBoundingClientRect().top;
+    const pad = footer.current.getBoundingClientRect();
+    // on a phone's side, the pad is beside the staff rather than under it
+    const bottom = pad.left > cell.left ? window.innerHeight : pad.top;
+    const below = cell.bottom + (last - cursor.line) * cell.height - bottom;
     const by = below > 0 ? Math.min(below, cell.top - TOP_ROOM_PX) : Math.min(above, 0);
     if (by !== 0) window.scrollBy({ top: by, behavior: 'instant' });
   };
-  useEffect(keepStaffInSight, [state.selection, state.fretPadOpen]);
+  const phone = usePhone();
+  useEffect(keepStaffInSight, [state.selection, state.fretPadOpen, phone]);
+  useBackToClose(state.fretPadOpen, () => onChange(closeFretPad));
 
   const undoRedoRef = useRef({ undo: onUndo, redo: onRedo });
   undoRedoRef.current = { undo: onUndo, redo: onRedo };
@@ -316,76 +340,52 @@ export function DocumentEditor({
   );
 }
 
-/** A chord drawn above the text: the `index`th chord of document `line`, drawn `row` lines into the section at `column` */
+/** A chord drawn above the text: the `index`th chord of document `line`, above the character at `offset` of the section's line `row` */
 interface ChordMark {
   line: number;
   index: number;
   name: string;
   row: number;
-  column: number;
+  offset: number;
 }
 
-function chordMarks(content: EditorContent, section: EditorSection, startOf: (row: number, offset: number) => number): ChordMark[] {
-  const marks: ChordMark[] = [];
-  for (let line = section.start; line < section.end; line++) {
-    const editorLine = content.lines[line].line;
-    if (editorLine.kind !== 'chord') continue;
-    // crowded chords are drawn a space apart, as the tab view does; only the drawing moves
-    const row = line - section.start;
-    const columns = chordColumns(editorLine.chords, (offset) => startOf(row, offset));
-    editorLine.chords.forEach((chord, index) => marks.push({ line, index, name: chord.name, row, column: columns[index] }));
-  }
-  return marks;
-}
-
-/** The size of a character and a line of a section's textarea, and where its text starts, to turn a pointer into a place in the text */
-interface Metrics {
-  left: number;
-  top: number;
-  charWidth: number;
-  lineHeight: number;
-}
-
-function measure(textarea: HTMLTextAreaElement, probe: HTMLElement | null): Metrics {
-  const style = getComputedStyle(textarea);
-  const rect = textarea.getBoundingClientRect();
-  const fontSize = parseFloat(style.fontSize) || 16;
-  const lineHeight = parseFloat(style.lineHeight) || fontSize * LINE_HEIGHT_EM;
-  const charWidth = probe ? probe.getBoundingClientRect().width / PROBE.length : fontSize * 0.6;
-  return {
-    left: rect.left + textarea.clientLeft + parseFloat(style.paddingLeft),
-    top: rect.top + textarea.clientTop + parseFloat(style.paddingTop),
-    charWidth: charWidth || fontSize * 0.6,
-    lineHeight,
-  };
+function chordMarks(content: EditorContent, section: EditorSection): ChordMark[] {
+  return content.lines
+    .slice(section.start, section.end)
+    .flatMap(({ line }, row) => (line.kind === 'chord' ? line.chords.map(({ name, offset }, index) => ({ line: section.start + row, index, name, row, offset })) : []));
 }
 
 /** Text whose width, divided by its length, is the width of one character of the editor's font */
 const PROBE = '0000000000';
 
-/** Text whose characters are all one column wide in the editor's font, so where each is needn't be measured */
-const isOneColumnEach = (text: string) => /^[\x20-\x7e]*$/.test(text);
+/** Class of the copy of a section's text that wraps as its text field does, to measure where its characters are */
+const MIRROR_CLASS = 'doc-mirror';
 
-/**
- * Where each character of `line`'s text starts, in columns, and where the last one ends. Characters the monospace font
- * doesn't have, such as Japanese or an emoji, are drawn in another one, and tabs reach to the next stop.
- */
-function characterStarts(line: HTMLElement, charWidth: number): number[] {
-  const text = line.firstChild;
-  if (!text?.nodeValue) return [0];
-  const { left } = line.getBoundingClientRect();
-  const range = document.createRange();
-  const starts = [0];
-  for (let i = 0; i < text.nodeValue.length; i++) {
-    range.setStart(text, characterStart(text.nodeValue, i));
-    range.setEnd(text, i + 1);
-    starts.push(Math.max(starts[i], (range.getBoundingClientRect().right - left) / charWidth));
+/** The size of the text that `mirror` copies */
+function textSize(mirror: HTMLElement): TextSize {
+  const fontSize = parseFloat(getComputedStyle(mirror).fontSize) || 16;
+  const probe = mirror.parentElement?.querySelector('.ch-probe')?.getBoundingClientRect().width ?? 0;
+  return { charWidth: probe / PROBE.length || fontSize * 0.6, rowHeight: fontSize * LINE_HEIGHT_EM, width: mirror.getBoundingClientRect().width };
+}
+
+/** The top and bottom on the screen of the row of `field` with the cursor */
+function cursorRow(field: HTMLTextAreaElement): { top: number; bottom: number } {
+  const before = field.value.slice(0, field.selectionEnd).split('\n');
+  const { top, height } = field.getBoundingClientRect();
+  const mirror = field.parentElement?.querySelector<HTMLElement>(`.${MIRROR_CLASS}`);
+  if (!mirror) {
+    // a staff written as text doesn't wrap
+    const lineHeight = height / field.value.split('\n').length;
+    return { top: top + lineHeight * (before.length - 1), bottom: top + lineHeight * before.length };
   }
-  return starts;
+  const size = textSize(mirror);
+  const place = placeOf(mirror, before.length - 1, before[before.length - 1].length, size);
+  const rowTop = mirror.getBoundingClientRect().top + place.top;
+  return { top: rowTop, bottom: rowTop + size.rowHeight };
 }
 
 /**
- * A section of text in a textarea, with its chords drawn in the room above each line. Touching the text
+ * A section of text in a textarea that wraps, with its chords drawn in the room above each row. Touching the text
  * or a chord only moves the cursor; holding a chord opens its menu, or drags it above another letter of
  * the section. A mouse drags chords, and opens their menu with a click, without holding them.
  */
@@ -409,49 +409,42 @@ function ChordTextSection({
   onChordRequest: (request: ChordRequest) => void;
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
-  const probe = useRef<HTMLSpanElement>(null);
-  const [drag, setDrag] = useState<{ mark: number; dx: number; dy: number; target: DocPosition | null } | null>(null);
+  const mirror = useRef<HTMLDivElement>(null);
+  /** The chord being held or dragged, and where it would be dropped */
+  const [drag, setDrag] = useState<{ mark: number; dx: number; dy: number; target: (Place & { to: DocPosition }) | null } | null>(null);
   const text = textOf(content, section);
   const texts = text.split('\n');
-  const mirror = useRef<HTMLDivElement>(null);
-  /** Where the characters of the lines that need measuring start, by the line's text */
-  const [measured, setMeasured] = useState<ReadonlyMap<string, number[]>>(new Map());
-  const unmeasured = [...new Set(texts.filter((t) => !isOneColumnEach(t)))];
-  // before the browser paints, so chords aren't seen moving into place
-  useLayoutEffect(() => {
-    if (!mirror.current || !probe.current || unmeasured.every((t) => measured.has(t))) return;
-    const charWidth = probe.current.getBoundingClientRect().width / PROBE.length;
-    if (!charWidth) return;
-    const lines = [...mirror.current.children] as HTMLElement[];
-    setMeasured(new Map(lines.map((line) => [line.textContent ?? '', characterStarts(line, charWidth)])));
-  }, [text]);
+  const marks = chordMarks(content, section);
 
-  /** The column where the character at `offset` of a line starts; past the end of the text, each is one column */
-  const startOf = (row: number, offset: number): number => {
-    const starts = measured.get(texts[row]);
-    const length = texts[row].length;
-    return starts ? starts[Math.min(offset, length)] + Math.max(0, offset - length) : offset;
+  /** Puts each chord above its letter, wherever the text has wrapped to */
+  const placeChords = () => {
+    const copy = mirror.current;
+    if (!copy) return;
+    const size = textSize(copy);
+    const places = marks.map((mark) => placeOf(copy, mark.row, mark.offset, size));
+    const columns = chordColumns(
+      marks.map(({ name }, i) => ({ row: places[i].top, column: places[i].left / size.charWidth, name })),
+      size.width / size.charWidth,
+    );
+    const chords = copy.parentElement!.querySelectorAll<HTMLElement>('.doc-chord');
+    chords.forEach((chord, i) => {
+      chord.style.left = `${columns[i] * size.charWidth}px`;
+      chord.style.top = `${places[i].top + (size.rowHeight * LETTERS_TOP_EM) / LINE_HEIGHT_EM}px`;
+    });
   };
-  /** The offset in a line of the character at `column` of it */
-  const offsetAt = (row: number, column: number): number => {
-    const starts = measured.get(texts[row]);
-    const length = texts[row].length;
-    if (!starts || column >= starts[length]) return length + Math.floor(column - (starts ? starts[length] : length));
-    let offset = length;
-    while (offset > 0 && starts[offset] > column) offset--;
-    return characterStart(texts[row], offset);
-  };
-  const marks = chordMarks(content, section, startOf);
-  const widest = Math.max(0, ...texts.map((t, row) => startOf(row, t.length)), ...marks.map((m) => m.column + m.name.length));
+  const placeChordsRef = useRef(placeChords);
+  placeChordsRef.current = placeChords;
+  // before the browser paints, so chords aren't seen moving into place; moving the cursor leaves the content as it is
+  useLayoutEffect(placeChords, [content, section]);
+  useEffect(() => {
+    // the text wraps elsewhere once the screen turns
+    const observer = new ResizeObserver(() => placeChordsRef.current());
+    if (mirror.current) observer.observe(mirror.current);
+    return () => observer.disconnect();
+  }, []);
 
   /** The chord being pressed: whether it's held (or under a mouse, which needn't hold it), and whether it was dragged */
   const press = useRef<{ touch: boolean; held: boolean; moved: boolean } | null>(null);
-
-  /** The row of the section under a pointer, and the offset in it of the character there */
-  const placeAt = (clientX: number, clientY: number, metrics: Metrics) => {
-    const row = Math.min(Math.max(Math.floor((clientY - metrics.top) / metrics.lineHeight), 0), texts.length - 1);
-    return { row, offset: offsetAt(row, Math.max(0, (clientX - metrics.left) / metrics.charWidth)) };
-  };
 
   const report = (el: HTMLTextAreaElement, isComposing = false) => onChange((s) => sectionTextChanged(s, sectionIndex, el.value, el.selectionStart, el.selectionEnd, isComposing));
 
@@ -494,14 +487,15 @@ function ChordTextSection({
   };
 
   const startDrag = (e: PointerEvent, markIndex: number) => {
-    if (e.button !== 0 || !textarea.current) return;
+    const copy = mirror.current;
+    if (e.button !== 0 || !copy) return;
     const button = e.currentTarget as HTMLElement;
     button.setPointerCapture(e.pointerId);
-    const metrics = measure(textarea.current, probe.current);
+    const size = textSize(copy);
     const mark = marks[markIndex];
     // where the chord's left edge is, relative to the pointer: a chord goes above the letter at its left edge
     const rect = button.getBoundingClientRect();
-    const grabX = e.clientX - rect.left - metrics.charWidth / 2;
+    const grabX = e.clientX - rect.left - size.charWidth / 2;
     const startX = e.clientX;
     const startY = e.clientY;
     const touch = e.pointerType !== 'mouse';
@@ -526,9 +520,10 @@ function ChordTextSection({
       if (!pressed.moved && Math.hypot(dx, dy) < (touch ? HOLD_SLOP_PX : DRAG_SLOP_PX)) return;
       pressed.moved = true;
       // the chord sits above the letters, so it's dropped above the line under its bottom edge
-      const place = placeAt(ev.clientX - grabX, ev.clientY + metrics.lineHeight * 0.4, metrics);
-      target = { line: section.start + place.row, column: place.offset };
-      setDrag({ mark: markIndex, dx, dy, target });
+      const box = copy.getBoundingClientRect();
+      const at = offsetAtPlace(copy, { left: Math.max(0, ev.clientX - grabX - box.left), top: ev.clientY + size.rowHeight * 0.4 - box.top }, size);
+      target = { line: section.start + at.line, column: at.offset };
+      setDrag({ mark: markIndex, dx, dy, target: { ...placeOf(copy, at.line, at.offset, size), to: target } });
     };
     const end = (ev: PointerEvent) => {
       window.clearTimeout(hold);
@@ -553,22 +548,22 @@ function ChordTextSection({
     <div class="doc-section">
       <div
         class="doc-text"
-        style={{ width: `calc(${widest + 2}ch + 0.5rem)` }}
+        style={{ '--textarea-inset': `${textareaInset()}px` }}
         // a held chord is dragged, rather than scrolling the page
         onTouchMove={(e) => {
           if (drag && e.cancelable) e.preventDefault();
         }}
       >
-        <span ref={probe} class="ch-probe" aria-hidden="true">
+        <span class="ch-probe" aria-hidden="true">
           {PROBE}
         </span>
-        {unmeasured.length > 0 && (
-          <div ref={mirror} class="ch-probe" aria-hidden="true">
-            {unmeasured.map((line) => (
-              <div key={line}>{line}</div>
-            ))}
-          </div>
-        )}
+        <div ref={mirror} class={MIRROR_CLASS} aria-hidden="true">
+          {texts.map((line, row) => (
+            <div key={row} data-empty={line ? undefined : ''}>
+              {line || ' '}
+            </div>
+          ))}
+        </div>
         <textarea
           ref={(el) => {
             textarea.current = el;
@@ -576,9 +571,6 @@ function ChordTextSection({
           }}
           class="doc-input"
           value={text}
-          rows={texts.length}
-          style={{ height: `${texts.length * LINE_HEIGHT_EM}em` }}
-          wrap="off"
           spellcheck
           aria-label="Tab content"
           placeholder={showPlaceholder ? 'Type lyrics or text' : undefined}
@@ -600,14 +592,12 @@ function ChordTextSection({
           onCopy={(e) => reportCopy(e.currentTarget)}
           onCut={(e) => reportCopy(e.currentTarget)}
         />
-        {dropTarget && <span class="doc-drop" style={{ left: `${startOf(dropTarget.line - section.start, dropTarget.column)}ch`, top: `${(dropTarget.line - section.start) * LINE_HEIGHT_EM}em` }} />}
+        {dropTarget && <span class="doc-drop" style={{ left: `${dropTarget.left}px`, top: `${dropTarget.top}px` }} />}
         {marks.map((mark, i) => (
           <span
             key={`${mark.line}:${mark.index}`}
             class={`doc-chord${drag?.mark === i ? ' dragging' : ''}`}
             style={{
-              left: `${mark.column}ch`,
-              top: `${mark.row * LINE_HEIGHT_EM + LETTERS_TOP_EM}em`,
               transform: drag?.mark === i ? `translate(${drag.dx}px, calc(${drag.dy}px - 100%))` : undefined,
             }}
           >
@@ -736,9 +726,10 @@ function StaffGrid({
         tabIndex={0}
         role="group"
         aria-label={cursor ? `Tablature, string ${cursor.line + 1}, column ${cursor.column + 1}` : `Tablature: ${isTouchScreen() ? 'tap' : 'click'} a note to write in it`}
-        onMouseDown={(e) => {
+        // not as it's pressed: the fret pad moves the staff on a phone's side, and the click would go to what's there then
+        onClick={(e) => {
           const el = grid.current;
-          if (!el || e.button !== 0) return;
+          if (!el) return;
           const rect = el.getBoundingClientRect();
           const style = getComputedStyle(el);
           const charWidth = (probe.current?.getBoundingClientRect().width ?? 0) / PROBE.length || 9.6;

@@ -39,7 +39,7 @@ import {
   type SongInfo,
   type SubmitProblem,
 } from '../model/newTab';
-import { addedStaff, changeStaffStrings, deletedStaff, deleteStaff, documentEditorState, instrumentAfter, insertTablature, redo, replaceContent, restoreStaff, startEditing, undo, type DocumentEditorState } from '../model/documentEditor';
+import { addedStaff, changeStaffStrings, closeFretPad, deletedStaff, deleteStaff, documentEditorState, instrumentAfter, insertTablature, redo, replaceContent, restoreStaff, startEditing, undo, type DocumentEditorState } from '../model/documentEditor';
 import { importedSongMatch, NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
 import { isFavorite, toggleFavorite } from '../model/playlists';
 import { changedSinceDraft, draftKey, sameDraft, tabToSend, type TabDraft, type UnansweredTab } from '../model/tabDraft';
@@ -53,7 +53,7 @@ import {
   type TabFileSong,
 } from '../model/tabFile';
 import { fullTypeOf } from '../model/versions';
-import { goBack, guardNavigation, navigate } from '../router';
+import { goBack, guardNavigation, navigate, useAskBeforeBackLeavesSite, useBackToClose } from '../router';
 import { updateLibrary } from '../store/library';
 import { deleteSavedDraft, keepWorkingDraft, savedDraft, saveDraft, workingDraft } from '../store/tabDrafts';
 import { DocumentEditor } from './components/DocumentEditor';
@@ -530,6 +530,10 @@ export function CreateTabPage({
     };
   }, []);
 
+  // nothing of the site is behind the page, so leaving goes to its home page; from there, Back goes to where the user came from
+  useAskBeforeBackLeavesSite(unsaved && !leaving, () => setLeaving({ leave: () => navigate('/', true) }));
+  useBackToClose(showPreview, () => setShowPreview(false));
+
   /** Leave the page without asking, forgetting what was being written in it */
   const leaveWith = (leave: () => void) => {
     mayLeave.current = true;
@@ -800,6 +804,10 @@ export function CreateTabPage({
     setReviewed(true);
     setShowReview(true);
   };
+  const togglePreview = () => {
+    setDoc(closeFretPad(docRef.current));
+    setShowPreview((show) => !show);
+  };
   const submitting = submission.kind === 'submitting';
   const reviewButton = (
     <button type="button" class="primary review-button" onClick={openReview}>
@@ -820,7 +828,7 @@ export function CreateTabPage({
         </div>
         <div class="create-header-actions">
           <FeedbackButton compact subject={{ tags: { screen: 'create_tab' } }} />
-          <button type="button" aria-pressed={showPreview} onClick={() => setShowPreview((p) => !p)}>
+          <button type="button" aria-pressed={showPreview} onClick={togglePreview}>
             {showPreview ? 'Edit' : 'Preview'}
           </button>
         </div>

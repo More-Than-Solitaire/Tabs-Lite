@@ -114,12 +114,12 @@ describe('document editor', () => {
     state = fretPadKey(state, { kind: 'right' }, 10);
     state = fretPadKey(state, { kind: 'digit', digit: 1 }, 20);
     state = fretPadKey(state, { kind: 'digit', digit: 2 }, 30);
-    expect(staffText(state, staff).split('\n')[0].startsWith('e|312')).toBe(true);
+    expect(staffText(state, staff).split('\n')[0].startsWith('e|3-12-')).toBe(true);
     // too slow: the second digit replaces the first
     state = fretPadKey(state, { kind: 'down' }, 40);
     state = fretPadKey(state, { kind: 'digit', digit: 1 }, 50);
     state = fretPadKey(state, { kind: 'digit', digit: 5 }, 50 + TWO_DIGIT_WINDOW_MS);
-    expect(staffText(state, staff).split('\n')[1].startsWith('B|-5-')).toBe(true);
+    expect(staffText(state, staff).split('\n')[1].startsWith('B|--5-')).toBe(true);
   });
 
   it('opens the fret pad on a clicked cell, and shows a staff as text to type in', () => {
