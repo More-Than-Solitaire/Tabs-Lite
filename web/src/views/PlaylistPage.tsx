@@ -36,6 +36,8 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const isFavorites = playlistId === FAVORITES_ID;
   const [tabs, setTabs] = useEntryState<Map<string, Tab> | null>('tabs', null);
   const [error, setError] = useState(false);
+  /** Whether tabs that aren't saved on this device are still being downloaded */
+  const [loading, setLoading] = useState(true);
   /** The dialog that's open: the phone's menu, the playlist's name and description, or asking before deleting it */
   const [dialog, setDialog] = useState<'menu' | 'edit' | 'delete' | null>(null);
   const closeDialog = () => setDialog(null);
@@ -65,14 +67,15 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
 
   useEffect(() => {
     let cancelled = false;
+    const show = (result: Map<string, Tab>) => void (!cancelled && setTabs(result));
     setError(false);
-    fetchTabs(ids).then(
-      (result) => !cancelled && setTabs(result),
-      (e) => {
+    setLoading(true);
+    fetchTabs(ids, show)
+      .then(show, (e) => {
         reportError(e, 'playlist.load');
         if (!cancelled) setError(true);
-      },
-    );
+      })
+      .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
@@ -153,7 +156,8 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             <>
               <ShareButton playlistId={playlistId} title={playlist.title} />
               <button type="button" onClick={() => localOnly.guard(() => setDialog('edit'))}>
-                Edit
+                {/* the installed app on a tablet also has an Edit button for the songs */}
+                {appLike ? 'Edit details' : 'Edit'}
               </button>
               <button type="button" onClick={() => setDialog('delete')}>
                 Delete
@@ -196,7 +200,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             key={row.key}
             entry={row.entry}
             tab={row.tab}
-            loading={!tabs && !error}
+            loading={loading}
             href={entryUrl(row)}
             removal={!appLike || editing ? 'button' : 'swipe'}
             onRemove={() => localOnly.guard(() => remove(row))}

@@ -49,7 +49,7 @@ const AUTO_ADVANCE_DELAY_MS = 800;
 /** How far off (in cents) a note is drawn fully in the out-of-tune color. */
 const FULL_OFF_CENTS = 30;
 
-type MicState = 'idle' | 'starting' | 'listening' | 'denied' | 'error' | 'unsupported';
+type MicState = 'idle' | 'starting' | 'listening' | 'interrupted' | 'denied' | 'error' | 'unsupported';
 
 export function TunerPage() {
   const { isPlus } = useAccount(true);
@@ -160,9 +160,14 @@ export function TunerPage() {
   async function start(byItself = false) {
     listener.current?.stop();
     listener.current = null;
+    pausedByHiding.current = false;
     setMic('starting');
     try {
-      const started = await listen(windowSizeFor(state.current.tuning.strings), onFrame);
+      const started = await listen(windowSizeFor(state.current.tuning.strings), onFrame, () => {
+        stop('interrupted');
+        // a call or Siri may cover the app, and then it goes on once they're gone
+        pausedByHiding.current = true;
+      });
       if (document.hidden) {
         // left before it had started
         started.stop();
@@ -313,7 +318,7 @@ export function TunerPage() {
         ) : (
           mic !== 'unsupported' && (
             <button type="button" class="primary" disabled={mic === 'starting'} onClick={() => void start()}>
-              {mic === 'denied' || mic === 'error' ? 'Try the microphone again' : 'Start listening'}
+              {mic === 'interrupted' ? 'Listen again' : mic === 'denied' || mic === 'error' ? 'Try the microphone again' : 'Start listening'}
             </button>
           )
         )}
@@ -330,6 +335,7 @@ export function TunerPage() {
           The tuner needs microphone access to hear your instrument. {isIosApp() ? 'Close Tabs Lite and open it again to be asked again.' : "Allow it in your browser's site settings."} You can still play reference tones and tune by ear.
         </p>
       )}
+      {mic === 'interrupted' && <p class="status">Something else used the microphone, so the tuner stopped listening.</p>}
       {mic === 'error' && <p class="status error">Couldn't open the microphone. Another app might be using it.</p>}
       {mic === 'unsupported' && <p class="status error">This browser can't use the microphone here. You can still play reference tones and tune by ear.</p>}
 

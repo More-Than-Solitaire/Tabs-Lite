@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { useBackToClose } from '../../router';
+import { useKeyboardInset } from './useKeyboardInset';
 import { usePhone } from './usePhone';
 import { useSheetDrag } from './useSheetDrag';
 
@@ -81,24 +82,4 @@ export function Modal({
       </div>
     </dialog>
   );
-}
-
-/** Keeps `--keyboard` on `dialog` at how much of the screen's bottom the on-screen keyboard covers, which a sheet there has to clear. */
-function useKeyboardInset(dialog: { current: HTMLDialogElement | null }) {
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    const update = () => {
-      // zoomed in, the visible part is smaller without a keyboard
-      const covered = viewport.scale > 1.01 ? 0 : Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-      dialog.current?.style.setProperty('--keyboard', `${Math.round(covered)}px`);
-    };
-    update();
-    viewport.addEventListener('resize', update);
-    viewport.addEventListener('scroll', update);
-    return () => {
-      viewport.removeEventListener('resize', update);
-      viewport.removeEventListener('scroll', update);
-    };
-  }, []);
 }

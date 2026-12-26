@@ -40,6 +40,7 @@ import { copiedText, rememberCopied } from '../../store/copiedText';
 import { isTouchScreen } from '../links';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
+import { useKeyboardInset } from './useKeyboardInset';
 
 /** Section headings the Section menu offers, as in the app */
 const SECTIONS = ['Intro', 'Verse', 'Pre-Chorus', 'Chorus', 'Bridge', 'Solo', 'Outro'];
@@ -108,6 +109,7 @@ export function DocumentEditor({
   const [chordRequest, setChordRequest] = useState<ChordRequest | null>(null);
   const fields = useRef(new Map<number, HTMLElement>());
   const root = useRef<HTMLDivElement>(null);
+  const footer = useRef<HTMLDivElement>(null);
   const used = contentChords(content);
   const cursorSection = state.selection ? sectionIndexOf(content, state.selection.start) : null;
 
@@ -137,6 +139,19 @@ export function DocumentEditor({
       field.setSelectionRange(start, end);
     }
   }, [state.focusRequest]);
+
+  /** Scrolls the line being written above the bar, which the on-screen keyboard pushes up over it */
+  const keepCursorInSight = () => {
+    const field = document.activeElement;
+    if (!footer.current || !isKeyboardOpen() || !(field instanceof HTMLTextAreaElement) || !root.current?.contains(field)) return;
+    const lines = field.value.split('\n').length;
+    const line = field.value.slice(0, field.selectionEnd).split('\n').length;
+    const { top, height } = field.getBoundingClientRect();
+    const hidden = top + (height * line) / lines - footer.current.getBoundingClientRect().top;
+    if (hidden > 0) window.scrollBy({ top: hidden, behavior: 'instant' });
+  };
+  useKeyboardInset(footer, keepCursorInSight);
+  useEffect(keepCursorInSight, [state.selection]);
 
   const undoRedoRef = useRef({ undo: onUndo, redo: onRedo });
   undoRedoRef.current = { undo: onUndo, redo: onRedo };
@@ -224,7 +239,7 @@ export function DocumentEditor({
         })}
       </div>
 
-      <div class="editor-footer">
+      <div class="editor-footer" ref={footer}>
         {state.fretPadOpen ? (
           <FretPad onKey={(key) => onChange((s) => fretPadKey(s, key, Date.now()))} onDone={() => onChange(closeFretPad)} undoRedo={undoRedo} />
         ) : (
@@ -944,7 +959,7 @@ export function ChordPicker({
       >
         <label>
           Chord
-          <input ref={input} type="text" value={chord} autoFocus autoComplete="off" spellcheck={false} onInput={(e) => setChord(e.currentTarget.value)} />
+          <input ref={input} type="text" value={chord} autoFocus autoComplete="off" autoCorrect="off" spellcheck={false} onInput={(e) => setChord(e.currentTarget.value)} />
         </label>
         <div class="chord-suggestions">
           {chordSuggestions(chord, used).map((s) => (

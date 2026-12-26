@@ -41,11 +41,14 @@ export function knownTabNames(tabId: string): TabNames | null {
   return tabCache.get(id) ?? listedNames.get(id) ?? null;
 }
 
+/** How long a saved tab waits for the server to check it before it's shown anyway, in ms: a dead connection can take a minute to fail */
+const RECHECK_TIMEOUT_MS = 4000;
+
 /**
  * A tab by ID: from this page's cache, then the copy saved on this device, then Firestore. Every tab
  * downloaded is saved, like the app's local tab cache, so it opens offline next time. A saved private,
- * pending, taken-down or declined tab is checked with the server first when online, since its author can take
- * away access, moderators can approve or decline it, and an admin may not be one any more.
+ * pending, taken-down or declined tab is checked with the server first when online (for a few seconds), since its
+ * author can take away access, moderators can approve or decline it, and an admin may not be one any more.
  */
 export async function fetchTab(tabId: string): Promise<Tab | null> {
   const id = normalizeTabId(tabId);
@@ -54,10 +57,15 @@ export async function fetchTab(tabId: string): Promise<Tab | null> {
   const saved = (await getSavedTabs([id])).get(id);
   if (saved) {
     if (RECHECKED_STATUSES.includes(saved.tab.status) && navigator.onLine) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('The server took too long')), RECHECK_TIMEOUT_MS)));
       try {
-        return (await download([id])).get(id) ?? null;
+        // an answer that comes too late still updates or forgets the saved copy, for next time
+        return (await Promise.race([download([id]), timeout])).get(id) ?? null;
       } catch (e) {
         console.warn("Couldn't check a tab's status, so showing the saved copy", e);
+      } finally {
+        clearTimeout(timer);
       }
     }
     tabCache.set(id, saved.tab);
@@ -108,25 +116,30 @@ export function cacheTab(tab: Tab) {
 
 /**
  * Fetches several tabs, in batches. Tabs that don't exist are left out, and so are tabs that aren't
- * saved on this device while it's offline.
+ * saved on this device while it's offline. If some have to be downloaded, `onSaved` first gets the others, which
+ * a bad connection would otherwise keep waiting.
  */
-export async function fetchTabs(tabIds: string[]): Promise<Map<string, Tab>> {
+export async function fetchTabs(tabIds: string[], onSaved?: (tabs: Map<string, Tab>) => void): Promise<Map<string, Tab>> {
   const ids = [...new Set(tabIds.map(normalizeTabId))];
   const unsaved = ids.filter((id) => !tabCache.has(id));
   const saved = await getSavedTabs(unsaved);
   saved.forEach(({ tab }, id) => tabCache.set(id, tab));
   const missing = unsaved.filter((id) => !saved.has(id));
+  const known = () => {
+    const result = new Map<string, Tab>();
+    for (const id of ids) {
+      const tab = tabCache.get(id);
+      if (tab) result.set(id, tab);
+    }
+    return result;
+  };
+  if (missing.length > 0) onSaved?.(known());
   try {
     await download(missing);
   } catch (e) {
     if (!(e instanceof OfflineError)) throw e;
   }
-  const result = new Map<string, Tab>();
-  for (const id of ids) {
-    const tab = tabCache.get(id);
-    if (tab) result.set(id, tab);
-  }
-  return result;
+  return known();
 }
 
 function chunked(ids: string[], size: number): string[][] {

@@ -129,6 +129,7 @@ export function SongPicker({
         placeholder="Search songs"
         aria-label="Search songs"
         autoComplete="off"
+        autoCorrect="off"
         autoFocus={!startNewSong}
         onInput={(e) => onQueryChange(e.currentTarget.value)}
       />
@@ -148,11 +149,11 @@ export function SongPicker({
           <h3>New song</h3>
           <label>
             Song name
-            <input type="text" value={songName} maxLength={300} autoFocus={startNewSong} onInput={(e) => setSongName(e.currentTarget.value)} />
+            <input type="text" value={songName} maxLength={300} autoCorrect="off" autoFocus={startNewSong} onInput={(e) => setSongName(e.currentTarget.value)} />
           </label>
           <label>
             Artist name
-            <input type="text" value={artistName} maxLength={300} onInput={(e) => setArtistName(e.currentTarget.value)} />
+            <input type="text" value={artistName} maxLength={300} autoCorrect="off" onInput={(e) => setArtistName(e.currentTarget.value)} />
             {artist.match === 'checking' && <span class="status">Looking up the artist…</span>}
             {artist.match === 'existing' && <span class="status">Artist found on Tabs Lite</span>}
             {artist.match === 'new' && <span class="status">New artist: added along with your tab</span>}

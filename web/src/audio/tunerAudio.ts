@@ -52,11 +52,19 @@ export interface Listener {
   stop(): void;
 }
 
+/** How long the microphone may be silenced before it counts as taken away, in ms: some interruptions pass by themselves */
+const INTERRUPTED_AFTER_MS = 1000;
+
 /**
  * Start listening to the microphone and call `onFrame` with each detection, about every 21 ms.
- * Asks for microphone permission the first time.
+ * Asks for microphone permission the first time. `onInterrupted` is called once if a call, Siri or another app takes
+ * the microphone, after which nothing more is heard; the listener still has to be stopped.
  */
-export async function listen(windowSize: number, onFrame: (result: PitchResult | null, timeMs: number) => void): Promise<Listener> {
+export async function listen(
+  windowSize: number,
+  onFrame: (result: PitchResult | null, timeMs: number) => void,
+  onInterrupted: () => void = () => {},
+): Promise<Listener> {
   const capture = {};
   capturing.add(capture);
   updateAudioSession(); // first, or iOS has the microphone opened by a session that can't record
@@ -94,8 +102,27 @@ export async function listen(windowSize: number, onFrame: (result: PitchResult |
     onFrame(detector.detect(buffer), performance.now());
   }, intervalMs);
 
+  const tracks = stream.getTracks();
+  let check: number | undefined;
+  const onChange = () => {
+    window.clearTimeout(check);
+    check = window.setTimeout(() => {
+      if (ctx.state === 'running' && tracks.every((t) => t.readyState === 'live' && !t.muted)) return;
+      unwatch();
+      onInterrupted();
+    }, INTERRUPTED_AFTER_MS);
+  };
+  const unwatch = () => {
+    window.clearTimeout(check);
+    ctx.removeEventListener('statechange', onChange);
+    for (const t of tracks) for (const type of ['ended', 'mute']) t.removeEventListener(type, onChange);
+  };
+  ctx.addEventListener('statechange', onChange);
+  for (const t of tracks) for (const type of ['ended', 'mute']) t.addEventListener(type, onChange);
+
   return {
     stop() {
+      unwatch(); // first, since letting go of the audio changes its state too
       window.clearInterval(timer);
       source.disconnect();
       release();

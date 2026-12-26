@@ -178,6 +178,8 @@ export function SearchBox({
           placeholder="Search songs or artists"
           aria-label="Search songs or artists"
           autoComplete="off"
+          // iOS would change names it doesn't know
+          autoCorrect="off"
           autoFocus={autoFocus}
           role="combobox"
           // Preact's types want a datalist with role="combobox"; the list here is our own listbox
