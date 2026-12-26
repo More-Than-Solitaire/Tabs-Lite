@@ -598,6 +598,33 @@ button[aria-pressed='true'] {
   font-weight: 600;
 }
 
+.suggestion-saved {
+  flex: none;
+  display: flex;
+  color: var(--primary);
+}
+
+.suggestion-song {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.suggestion-song > :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestion-song strong {
+  font-weight: 600;
+}
+
+.suggestion-song small {
+  color: var(--muted);
+}
+
 .suggestion-action {
   flex: none;
   display: flex;
@@ -1610,14 +1637,10 @@ span.more-versions {
   white-space: pre;
 }
 
-/* Lines with chords get room above every row (including wrapped rows) for the chords. */
-.lyric-line.has-chords {
-  line-height: calc(var(--tab-line-height) * 2);
-}
-
 /*
  * A word (or run of spaces) with chords in it: one box that wraps as a piece, at least as wide as its
- * chords plus a space, with the chords drawn above it in the room the line height leaves.
+ * chords plus a space, with the chords in it above the text. So only the rows with chords are taller: a long line's
+ * other rows would have a gap above them.
  */
 .word {
   /* An inline-block's baseline is its last line's, so the text (below the chords) lines up with the line */
@@ -1636,13 +1659,7 @@ span.more-versions {
   white-space: pre-wrap;
 }
 
-/*
- * One row of chords overhangs the line above, in the room the line height leaves for it. If the chords
- * have to wrap onto more rows, those take room, so they push the text down rather than covering the
- * line above.
- */
 .word-chords {
-  margin-top: calc(var(--tab-line-height) * -1em);
   line-height: var(--tab-line-height);
   white-space: pre-wrap;
 }

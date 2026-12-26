@@ -13,6 +13,7 @@ import { occurrenceKeys } from '../model/reorder';
 import { ActionRow } from './components/ActionRow';
 import { FeedbackButton, openFeedback } from './components/Feedback';
 import { Icon } from './components/Icon';
+import { FILTER_FROM, ListFilter } from './components/ListFilter';
 import { LibraryBanner, useLocalOnlyGuard } from './components/LocalOnly';
 import { Modal } from './components/Modal';
 import { PlaylistDialog } from './components/PlaylistDialog';
@@ -25,9 +26,6 @@ import { inThisPlace } from './text';
 import { ShareButton } from './components/ShareButton';
 import { useRowSwipe } from './components/useRowSwipe';
 import { useDragReorder } from './components/useDragReorder';
-
-/** How many songs a list has before it can be filtered: fewer are found at a glance */
-const FILTER_FROM = 10;
 
 /** Favorites (`/favorites`) or one playlist (`/playlist/:id`). */
 export function PlaylistPage({ playlistId }: { playlistId: string }) {
@@ -176,22 +174,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
         </p>
       )}
 
-      {filterable && (
-        <input
-          type="search"
-          class="list-filter"
-          value={filter}
-          placeholder={isFavorites ? 'Find in favorites' : 'Find in this playlist'}
-          aria-label={isFavorites ? 'Find in favorites' : 'Find in this playlist'}
-          dir="auto"
-          autoComplete="off"
-          autoCorrect="off"
-          enterKeyHint="done"
-          onInput={(e) => setFilter(e.currentTarget.value)}
-          // there's nothing to submit: the keyboard goes away, to show the list
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-        />
-      )}
+      {filterable && <ListFilter label={isFavorites ? 'Find in favorites' : 'Find in this playlist'} value={filter} onChange={setFilter} />}
       {filtering && shown.length === 0 && <p class="status">No songs here match “{filter.trim()}”.</p>}
 
       <ol ref={listRef} class={`song-list entry-list${swipes ? ' swipes' : ''}${reorder.drag ? ' reordering' : ''}`}>

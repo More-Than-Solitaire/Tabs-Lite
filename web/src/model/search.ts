@@ -110,6 +110,12 @@ export function highlightMatch(suggestion: string, query: string): MatchPart[] {
   ].filter((part) => part.text);
 }
 
+/** The suggestions among `shown` that still contain what's typed, to show until `query`'s own arrive. */
+export function stillMatching(shown: readonly string[], query: string): string[] {
+  const q = cleanQuery(query).toLowerCase();
+  return q ? shown.filter((s) => s.toLowerCase().includes(q)) : [];
+}
+
 export const MAX_RECENT_SEARCHES = 5;
 
 /** Puts `query` first in the recent searches, without duplicates (ignoring case), keeping at most `max`. */

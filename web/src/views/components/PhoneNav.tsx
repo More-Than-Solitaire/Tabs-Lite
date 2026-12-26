@@ -94,9 +94,10 @@ export function PhoneNav({ path, layout }: { path: string; layout: AppLayout }) 
           aria-current={isCurrentLink(href, path) ? 'page' : undefined}
           onClick={(event) => {
             event.preventDefault();
-            // the page it's on already: back to its top, like apps do
-            if (path === href) window.scrollTo({ top: 0, behavior: 'smooth' });
-            else openSection(href);
+            if (path !== href) openSection(href);
+            // the page it's on already: back to its top, like apps do, and from there to typing a search
+            else if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
+            else document.querySelector<HTMLElement>('main [data-search-field]')?.focus();
           }}
         >
           <span class="nav-pill">

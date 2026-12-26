@@ -1,10 +1,12 @@
 import { useRef, useState } from 'preact/hooks';
 import { ActionRow } from './components/ActionRow';
 import { ShareButton } from './components/ShareButton';
-import { createPlaylist, importPlaylistFile, parsePlaylistFile, type Playlist } from '../model/playlists';
-import { navigate } from '../router';
+import { createPlaylist, filterPlaylists, importPlaylistFile, parsePlaylistFile, sortPlaylists, type Playlist } from '../model/playlists';
+import { navigate, useEntryState } from '../router';
 import { getLibrary, updateLibrary, useLibrary } from '../store/library';
+import { usePreferences, type PlaylistsSortBy } from '../store/settings';
 import { exportLibrary } from './components/exportLibrary';
+import { FILTER_FROM, ListFilter } from './components/ListFilter';
 import { LibraryBanner, useLocalOnlyGuard } from './components/LocalOnly';
 import { OpenLink } from './components/OpenLink';
 import { PlaylistDialog } from './components/PlaylistDialog';
@@ -20,6 +22,11 @@ export function PlaylistsPage() {
   const localOnly = useLocalOnlyGuard();
 
   const phone = usePhone();
+  const [{ playlistsSort }, updatePreferences] = usePreferences();
+  /** What's typed to find a playlist */
+  const [filter, setFilter] = useEntryState('filter', '');
+  const filterable = library.playlists.length >= FILTER_FROM;
+  const shown = sortPlaylists(filterable ? filterPlaylists(library.playlists, filter) : library.playlists, playlistsSort);
 
   useTitle('Playlists');
 
@@ -66,12 +73,26 @@ export function PlaylistsPage() {
     <section>
       <div class="page-title">
         <h1>Playlists</h1>
-        {!phone && (
+        {(!phone || library.playlists.length > 1) && (
           <div class="actions">
-            <button type="button" class="primary" onClick={newPlaylist}>
-              New playlist
-            </button>
-            {importExport}
+            {!phone && (
+              <>
+                <button type="button" class="primary" onClick={newPlaylist}>
+                  New playlist
+                </button>
+                {importExport}
+              </>
+            )}
+            {library.playlists.length > 1 && (
+              <label class="inline">
+                Sort{' '}
+                <select value={playlistsSort} onChange={(e) => updatePreferences({ playlistsSort: e.currentTarget.value as PlaylistsSortBy })}>
+                  <option value="name">Name</option>
+                  <option value="dateCreated">Date added</option>
+                  <option value="dateModified">Last changed</option>
+                </select>
+              </label>
+            )}
           </div>
         )}
       </div>
@@ -87,12 +108,12 @@ export function PlaylistsPage() {
       )}
       <OpenLink />
 
+      {filterable && <ListFilter label="Find a playlist" value={filter} onChange={setFilter} />}
+      {filterable && shown.length === 0 && <p class="status">No playlists match “{filter.trim()}”.</p>}
       <ul class="song-list playlists">
-        {[...library.playlists]
-          .sort((a, b) => a.title.localeCompare(b.title))
-          .map((p) => (
-            <PlaylistRow key={p.id} playlist={p} phone={phone !== null} />
-          ))}
+        {shown.map((p) => (
+          <PlaylistRow key={p.id} playlist={p} phone={phone !== null} />
+        ))}
       </ul>
       {library.playlists.length === 0 && <p class="status">No playlists yet. Create one, or add a tab to a playlist from the tab page.</p>}
 

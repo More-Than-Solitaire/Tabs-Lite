@@ -7,6 +7,7 @@ import {
   queryVariants,
   rankSongs,
   songArtistSplits,
+  stillMatching,
   titleCase,
   type SongHit,
 } from '../src/model/search';
@@ -134,4 +135,11 @@ describe('parseRecentSearches', () => {
     expect(parseRecentSearches(null)).toEqual([]);
     expect(parseRecentSearches({ a: 1 })).toEqual([]);
   });
+});
+
+describe('stillMatching', () => {
+  it('keeps the suggestions that contain what is typed now', () => {
+    expect(stillMatching(['Harbor Lights', 'The Quiet Harbor', 'Hard Rain'], ' harb')).toEqual(['Harbor Lights', 'The Quiet Harbor']);
+  });
+  it('keeps none once the field is empty', () => expect(stillMatching(['Harbor Lights'], ' ')).toEqual([]));
 });

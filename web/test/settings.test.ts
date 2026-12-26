@@ -26,6 +26,7 @@ describe('parsePreferences', () => {
       pinChordsLandscape: false,
       pinnedChordColumns: 3,
       favoritesSort: 'songName',
+      playlistsSort: 'dateModified',
       simplifyLevel: 1,
       simplifyCustom: true,
       chordCustomization: { added: ['DOM7'], removed: ['MINOR'], keepBass: true, keepRepeats: true },

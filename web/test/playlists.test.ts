@@ -3,6 +3,7 @@ import {
   createPlaylist,
   displayOrder,
   emptyLibrary,
+  filterPlaylists,
   FAVORITES_ID,
   importPlaylistFile,
   insertEntry,
@@ -11,12 +12,14 @@ import {
   parseLibrary,
   parsePlaylistFile,
   removeEntry,
+  sortPlaylists,
   toggleFavorite,
   toPlaylistFile,
   updatePlaylist,
   appendEntry,
   newPlaylistId,
   upgradePlaylistId,
+  type Playlist,
 } from '../src/model/playlists';
 
 describe('favorites', () => {
@@ -129,5 +132,22 @@ describe('playlist IDs', () => {
   it('are upgraded when the library loads', () => {
     const library = parseLibrary({ playlists: [{ id: '3f2b8c1e-4d5a-4b6c-9e7f-0a1b2c3d4e5f', title: 'Gig', entries: [] }] });
     expect(library.playlists[0].id).toBe('3f2b8c1e4d5a4b6c9e7f0a1b2c3d4e5f');
+  });
+});
+
+describe('the list of playlists', () => {
+  const made = (title: string, dateCreated: number, dateModified: number, description = ''): Playlist => ({ id: title, title, description, dateCreated, dateModified, entries: [] });
+  const lists = [made('Wedding', 3, 4, 'With Milo'), made('campfire', 1, 9), made('Practice', 2, 5)];
+  const titles = (playlists: Playlist[]) => playlists.map((p) => p.title);
+
+  it('sorts by name whatever the case, or newest first', () => {
+    expect(titles(sortPlaylists(lists, 'name'))).toEqual(['campfire', 'Practice', 'Wedding']);
+    expect(titles(sortPlaylists(lists, 'dateCreated'))).toEqual(['Wedding', 'Practice', 'campfire']);
+    expect(titles(sortPlaylists(lists, 'dateModified'))).toEqual(['campfire', 'Practice', 'Wedding']);
+  });
+  it('finds every word in the title or description', () => {
+    expect(titles(filterPlaylists(lists, 'milo WED'))).toEqual(['Wedding']);
+    expect(filterPlaylists(lists, 'milo camp')).toEqual([]);
+    expect(filterPlaylists(lists, ' ')).toHaveLength(3);
   });
 });
