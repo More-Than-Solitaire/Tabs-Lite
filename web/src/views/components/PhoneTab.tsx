@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { returnAfterSignIn } from '../../account/account';
 import { artistUrl } from '../../data/songs';
 import { PRIVATE, REJECTED, type Tab } from '../../model/tab';
+import { linkify } from '../../model/tabContent';
 import type { PhoneLayout } from '../../model/tabLayout';
 import { songUrl } from '../routes';
 import type { PlaylistPlace, TabActionsState, TabNoteState } from '../TabPage';
@@ -350,7 +351,7 @@ export function PhoneTab({
             <Fact name="Capo">{tab.capo > 0 ? `Fret ${tab.capo}` : 'None'}</Fact>
             <Fact name="Key">{facts.key}</Fact>
           </dl>
-          {tab.versionDescription.trim() && <p class="details-description">{tab.versionDescription.trim()}</p>}
+          {tab.versionDescription.trim() && <Description text={tab.versionDescription.trim()} />}
           {rating}
         </Modal>
       )}
@@ -404,6 +405,23 @@ export function PhoneTab({
 
       {dialogs}
     </article>
+  );
+}
+
+/** What the tab's author wrote about it, with the links in it to tap. */
+function Description({ text }: { text: string }) {
+  return (
+    <p class="details-description">
+      {linkify(text).map((part, i) =>
+        part.kind === 'link' ? (
+          <a key={i} href={part.href} target="_blank" rel="noopener noreferrer">
+            {part.text}
+          </a>
+        ) : (
+          part.kind === 'text' && part.text
+        ),
+      )}
+    </p>
   );
 }
 
