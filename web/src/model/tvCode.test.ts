@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTvCode, isCompleteTvCode, normalizeTvCode, tvApprovalError } from './tvCode';
+import { codeApprovalError, formatTvCode, isCompleteTvCode, normalizeTvCode } from './tvCode';
 
 describe('TV sign-in codes', () => {
   it('reads a code however it was typed', () => {
@@ -15,8 +15,9 @@ describe('TV sign-in codes', () => {
   });
 
   it('explains a refused code', () => {
-    expect(tvApprovalError('functions/not-found')).toContain('No TV is waiting');
-    expect(tvApprovalError('functions/failed-precondition')).toContain('already approved');
-    expect(tvApprovalError(undefined)).toContain("Couldn't sign in");
+    expect(codeApprovalError('functions/not-found', 'tv')).toContain('No TV is waiting');
+    expect(codeApprovalError('functions/not-found', 'app')).not.toContain('TV');
+    expect(codeApprovalError('functions/failed-precondition', 'tv')).toContain('already approved');
+    expect(codeApprovalError(undefined, 'app')).toContain("Couldn't sign in");
   });
 });

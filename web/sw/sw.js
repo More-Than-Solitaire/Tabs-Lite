@@ -6,8 +6,8 @@
 const VERSION = self.__VERSION__;
 const PRECACHE = self.__PRECACHE__;
 const CACHE = `tabslite-${VERSION}`;
-/** How long a page load waits for the network before using the cached app. */
-const NAVIGATION_TIMEOUT_MS = 4000;
+/** How long a page load waits for the network before using the cached app: an installed app shows nothing until then. */
+const NAVIGATION_TIMEOUT_MS = 1000;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

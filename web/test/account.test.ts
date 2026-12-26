@@ -75,6 +75,50 @@ it('keeps Pro when the page opens offline, until it expires', async () => {
   vi.useRealTimers();
 });
 
+it('shows saved Pro before the session is restored, and before the entitlement loads', async () => {
+  await online(HOUR);
+  await open('a');
+  vi.resetModules();
+  page = new EventTarget();
+  vi.stubGlobal('window', page);
+  getDoc.mockReturnValue(new Promise(() => {})); // a dead connection: nothing ever answers
+  const account = await import('../src/account/account');
+  account.initAccount();
+  // nobody is signed in yet, so nothing is read as the account
+  expect(account.getAccount()).toMatchObject({ isPlus: true, plusKnown: true, ready: false, user: null });
+  await account.loadAuth();
+  auth.onUser(user('a'));
+  expect(account.getAccount()).toMatchObject({ isPlus: true, plusKnown: true, ready: true, user: { uid: 'a' } });
+  // the saved Pro was another account's
+  auth.onUser(user('b'));
+  expect(account.getAccount()).toMatchObject({ isPlus: false, plusKnown: false, user: { uid: 'b' } });
+});
+
+it("doesn't wait forever for an account without saved Pro, and takes a late answer", async () => {
+  vi.resetModules();
+  page = new EventTarget();
+  vi.stubGlobal('window', page);
+  vi.useFakeTimers();
+  try {
+    let answer = (_: unknown) => {};
+    getDoc.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const account = await import('../src/account/account');
+    account.initAccount();
+    await account.loadAuth();
+    auth.onUser(user('a'));
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(account.getAccount().plusKnown).toBe(false);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(account.getAccount()).toMatchObject({ plusKnown: true, isPlus: false });
+    await online(HOUR);
+    answer(await getDoc());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(account.getAccount().isPlus).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('turns Pro off when it runs out while the page is open, unless it was renewed', async () => {
   await online(300);
   const account = await open('a');

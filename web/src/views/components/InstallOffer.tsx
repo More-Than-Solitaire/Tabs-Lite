@@ -29,6 +29,7 @@ export function InstallOffer({ path }: { path: string }) {
       installOffer({
         installed: isInstalled(),
         dismissed,
+        isPlus,
         favorites: getLibrary().favorites.entries.length,
         path,
         canPrompt: canPromptInstall(),
@@ -36,7 +37,7 @@ export function InstallOffer({ path }: { path: string }) {
         android: isAndroid(),
         appBannerDismissed: appBannerDismissedBefore,
       }),
-    [path, dismissed],
+    [path, dismissed, isPlus],
   );
   if (!offer) return null;
 
@@ -65,19 +66,27 @@ export function InstallOffer({ path }: { path: string }) {
           </button>
         </>
       ) : (
-        <span>
-          Keep Tabs Lite on your Home Screen: tap{' '}
-          <svg class="share-icon" viewBox="0 0 24 24" role="img" aria-label="the Share button">
-            <path d="M12 15V3m0 0L8 7m4-4 4 4M7 10H5v11h14V10h-2" />
-          </svg>{' '}
-          Share, then Add to Home Screen.
-          {/* Safari gives a Home Screen app its own storage */}
-          {!isPlus && ' It keeps its own favorites, so the ones here stay in this browser.'}
-        </span>
+        <IosInstallSteps isPlus={isPlus} />
       )}
       <button type="button" class="icon-button" aria-label="Dismiss" onClick={dismiss}>
         ✕
       </button>
     </aside>
+  );
+}
+
+/** How to add the site to an iPhone's or iPad's Home Screen, and what doesn't come along: iOS gives it storage of its own. */
+export function IosInstallSteps({ isPlus }: { isPlus: boolean }) {
+  return (
+    <span>
+      Keep Tabs Lite on your Home Screen: tap{' '}
+      <svg class="share-icon" viewBox="0 0 24 24" role="img" aria-label="the Share button">
+        <path d="M12 15V3m0 0L8 7m4-4 4 4M7 10H5v11h14V10h-2" />
+      </svg>{' '}
+      Share (it may be in the browser's ••• menu), then Add to Home Screen.{' '}
+      {isPlus
+        ? 'Sign in again when you open it there, and your favorites and playlists sync to it.'
+        : 'It keeps its own favorites, so the ones here stay in this browser.'}
+    </span>
   );
 }

@@ -15,12 +15,12 @@ import { SearchBox } from './components/SearchBox';
 import { usePhone } from './components/usePhone';
 import type { SearchSong } from '../model/songSearch';
 import { SongResults } from './components/SongResults';
-import { isAndroid, openInAppUrl } from './links';
+import { isAndroid, isIos, openInAppUrl } from './links';
 import { playlistUrl, tabUrl } from './routes';
 
 /**
  * The landing page. Signed-in Pro accounts get search and browse; everyone else is pointed to the
- * Android app. Until a signed-in account's Pro status is known, it shows a placeholder.
+ * Android app, or on an iPhone or iPad, which has no app, to Pro. Until a signed-in account's Pro status is known, it shows a placeholder.
  */
 export function HomePage() {
   const { isPlus, plusKnown } = useAccount();
@@ -33,12 +33,13 @@ export function HomePage() {
   return isPlus ? <DiscoveryHome /> : <AppPromoHome />;
 }
 
-/** For everyone without Pro: finding tabs happens in the Android app, so this points people on Android to it. */
+/** For everyone without Pro: finding tabs happens in the Android app, so this points people on Android to it, and people on iOS to Pro. */
 function AppPromoHome() {
   const account = useAccount();
   const signedIn = account.ready && !!account.user;
   const android = isAndroid();
-  const accountButton = android ? 'button small' : 'button primary large';
+  const ios = isIos();
+  const accountButton = android || ios ? 'button small' : 'button primary large';
   const phone = usePhone();
 
   return (
@@ -60,6 +61,8 @@ function AppPromoHome() {
         <p class="hero-text">
           {android
             ? 'Search over a million tabs, save your favorites and build setlists in the Android app.'
+            : ios
+            ? 'Save your favorites, build setlists and tune your instrument here. With Tabs Lite Pro, search over a million tabs and keep Tabs Lite on your Home Screen, with your playlists synced.'
             : 'Save your favorites, build setlists and tune your instrument here. Searching over a million tabs is in the Android app.'}
         </p>
         <div class="hero-actions">
@@ -67,6 +70,11 @@ function AppPromoHome() {
           {android && (
             <a class="button primary large" href={openInAppUrl('/')}>
               Get it on Google Play
+            </a>
+          )}
+          {ios && (
+            <a class="button primary large" href="/account">
+              Get Tabs Lite Pro
             </a>
           )}
           {account.ready &&
@@ -117,7 +125,7 @@ const QUICK_LINKS = [
 
 /**
  * The home page for signed-in Pro accounts: search, browse links, their library and popular songs.
- * Not advertised to anyone else.
+ * Only advertised on iPhones and iPads, which have no app to search in.
  */
 function DiscoveryHome() {
   const library = useLibrary();
