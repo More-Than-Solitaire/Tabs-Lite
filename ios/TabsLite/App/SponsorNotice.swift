@@ -33,9 +33,9 @@ struct SponsorNoticeModifier: ViewModifier {
         top.present(alert, animated: true)
     }
 
-    /// "Pro has been sponsored for everyone by Sam and Kim, until December 24, 2027."
+    /// "Pro has been sponsored for everyone by Sam and Kim, until December 24, 2027.", or "for you"
     static func message(_ notice: SponsorNotice) -> String {
-        L.s("sponsor_notice_message", names(notice.names), notice.until.formatted(date: .long, time: .omitted))
+        L.s(notice.isForAccount ? "sponsor_notice_message_account" : "sponsor_notice_message", names(notice.names), notice.until.formatted(date: .long, time: .omitted))
     }
 
     /// "Sam", "Sam and Kim", or "Sam, Kim and Lee"

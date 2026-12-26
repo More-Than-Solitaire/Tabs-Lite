@@ -6,7 +6,7 @@ import { countMetric, reportError } from '../sentry';
 import { callFunction, getAccount, refreshEntitlement, subscribeAccount } from './account';
 
 /**
- * Pro that someone sponsors for everyone, mirroring the app's SponsorshipRepository: who sponsors it, the dialog that
+ * Pro that someone sponsors for everyone, or an admin for one account, mirroring the app's SponsorshipRepository: who sponsors it, the dialog that
  * says so the first time an account uses a Pro feature, and the account's own sponsorships.
  */
 
@@ -115,19 +115,23 @@ export async function onProFeatureUsed(): Promise<void> {
   const uid = getAccount().user?.uid;
   // checked before anything is read, as most accounts with their own Pro never need it
   if (!uid || !getAccount().isPlus || state.notice || !needsNotice()) return;
-  await loadSponsorships();
+  // an account's own sponsor is in its entitlement, so there's nothing to wait for
+  if (!noticeFor(getAccount().entitlement, [], allShownIds())) await loadSponsorships();
   const account = getAccount();
   if (account.user?.uid !== uid || !account.isPlus || state.notice) return;
-  const notice = noticeFor(account.entitlement, state.active, [...shownIds(), ...shownThisVisit]);
+  const notice = noticeFor(account.entitlement, state.active, allShownIds());
   if (!notice) return;
   setState({ notice });
   countMetric('sponsor.notice_shown', { sponsors: notice.names.length });
 }
 
-/** Whether the account's Pro is only sponsored; `noticeFor` with a made-up sponsor, so there's one rule */
+/** The IDs of every sponsorship the dialog has shown, whether or not they could be saved */
+const allShownIds = () => [...shownIds(), ...shownThisVisit];
+
+/** Whether the account may need the dialog; `noticeFor` with a made-up sponsor, so there's one rule */
 function needsNotice(): boolean {
   const soon = new Date(Date.now() + 1000);
-  return noticeFor(getAccount().entitlement, [{ id: '', name: '-', endsAt: soon, proUntil: soon }], []) !== null;
+  return noticeFor(getAccount().entitlement, [{ id: '', name: '-', endsAt: soon, proUntil: soon }], allShownIds()) !== null;
 }
 
 /** Closes the dialog, which isn't shown again until someone else sponsors Pro */
@@ -152,7 +156,8 @@ export async function thankSponsors(): Promise<void> {
   if (!notice || !uid) return;
   countMetric('sponsor.thanked');
   try {
-    await Promise.all(notice.ids.map((id) => setDoc(doc(db, 'sponsorships', id, 'thanks', uid), { uid, createdAt: serverTimestamp() })));
+    const thanks = (id: string) => (notice.forAccount ? doc(db, 'accountSponsorships', uid, 'thanks', id) : doc(db, 'sponsorships', id, 'thanks', uid));
+    await Promise.all(notice.ids.map((id) => setDoc(thanks(id), { uid, createdAt: serverTimestamp() })));
   } catch (e) {
     reportError(e, 'sponsorship.thank');
   }

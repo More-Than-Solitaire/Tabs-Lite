@@ -14,7 +14,7 @@ import {
 } from '../account/account';
 import { getSyncStatus, requestSync, subscribeSyncStatus, type SyncStatus } from '../account/sync';
 import { loadSponsorships, useSponsorships } from '../account/sponsorship';
-import { isOnlySponsored, joinNames, longDate, sponsoredUntil, sponsorNames } from '../model/sponsorship';
+import { accountSponsorship, isOnlySponsored, joinNames, longDate, sponsoredUntil, sponsorNames } from '../model/sponsorship';
 import { navigate } from '../router';
 import { Modal } from './components/Modal';
 import { ManageWebSubscription, PlusPurchase } from './components/PlusPurchase';
@@ -134,7 +134,10 @@ function SignedIn({ account }: { account: AccountState }) {
   if (account.isPlus && e) {
     const until = sponsoredUntil(active) ?? e.sponsoredUntil;
     const names = sponsorNames(active);
-    if (isOnlySponsored(e) && until) status = `Pro is sponsored for everyone${names.length ? ` by ${joinNames(names)},` : ''} until ${longDate(until)}.`;
+    const own = accountSponsorship(e);
+    const by = (sponsors: string[]) => (sponsors.length ? ` by ${joinNames(sponsors)},` : '');
+    if (isOnlySponsored(e) && own && !(until && until > own.until)) status = `Pro is sponsored for you${by(own.name ? [own.name] : [])} until ${longDate(own.until)}.`;
+    else if (isOnlySponsored(e) && until) status = `Pro is sponsored for everyone${by(names)} until ${longDate(until)}.`;
     else status = e.hasNoEndDate ? 'Pro is active with no end date.' : `Pro is active until ${e.expiresAt?.toLocaleDateString()}.`;
   }
 

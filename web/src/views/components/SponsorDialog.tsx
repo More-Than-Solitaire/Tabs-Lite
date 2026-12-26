@@ -9,7 +9,7 @@ export function SponsorDialog() {
   return (
     <Modal title="This is a Pro feature" onClose={dismissSponsorNotice}>
       <p>
-        Pro has been sponsored for everyone by <strong>{joinNames(notice.names)}</strong>, until {longDate(notice.until)}.
+        Pro has been sponsored for {notice.forAccount ? 'you' : 'everyone'} by <strong>{joinNames(notice.names)}</strong>, until {longDate(notice.until)}.
       </p>
       <div class="actions">
         <button type="button" class="primary" onClick={() => void thankSponsors()}>

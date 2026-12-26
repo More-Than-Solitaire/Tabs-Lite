@@ -333,14 +333,17 @@ public struct TabRemoteUiState: Hashable, Sendable {
 
 /// `data.SponsorNotice`: who sponsors the Pro the user has
 public struct SponsorNotice: Hashable, Sendable {
-    /// The approved names of everyone who sponsors Pro now, at least one
+    /// The approved names of everyone who sponsors Pro now, or of who sponsors it for this account; at least one
     public var names: [String]
     /// When the last of their sponsorships ends
     public var until: Date
+    /// Whether it's sponsored for only this account, rather than for everyone
+    public var isForAccount: Bool
 
-    public init(names: [String], until: Date) {
+    public init(names: [String], until: Date, isForAccount: Bool = false) {
         self.names = names
         self.until = until
+        self.isForAccount = isForAccount
     }
 }
 

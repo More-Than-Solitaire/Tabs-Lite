@@ -95,6 +95,8 @@ class AccountRepository(
         val renews: Boolean = hasPlaySubscription || hasAppStoreSubscription,
         /** When the Pro someone sponsors for everyone ends, or null if the account has none */
         val sponsoredUntil: Instant? = null,
+        /** The Pro an admin sponsors for only this account, or null if it has none */
+        val accountSponsorship: AccountSponsorship? = null,
         /** Whether this account sponsors Pro for everyone */
         val isSponsor: Boolean = false,
         /** When the account's own Pro ends, from whichever other source lasts longest; null if it has none */
@@ -113,16 +115,20 @@ class AccountRepository(
         /** Whether this entitlement grants Pro at [now] */
         fun grantsProAt(now: Instant): Boolean = proEndsAt?.let { now < it } ?: false
 
-        /** Whether the account has Pro at [now] only because someone sponsors it for everyone */
+        /** [accountSponsorship], or null if it has ended by [now] */
+        fun accountSponsorshipAt(now: Instant): AccountSponsorship? = accountSponsorship?.takeIf { now < it.until }
+
+        /** Whether the account has Pro at [now] only because someone sponsors it, for everyone or for this account */
         fun isOnlySponsoredAt(now: Instant): Boolean =
-            sponsoredUntil?.let { now < it } == true && ownProUntil?.let { now < (if (renews) it + RENEWAL_GRACE else it) } != true
+            (sponsoredUntil?.let { now < it } == true || accountSponsorshipAt(now) != null) && ownProUntil?.let { now < (if (renews) it + RENEWAL_GRACE else it) } != true
 
         companion object {
             /** Reads an `entitlements/{uid}` document, with `expiresAt` in epoch milliseconds */
             fun fromDocument(fields: Map<String, Any?>): Entitlement {
                 val sources = fields["sources"] as? Map<*, *>
                 val manual = sources?.get("manual") as? Map<*, *>
-                val sponsor = sources?.get("sponsor") as? Map<*, *>
+                val sponsor = sources?.get(SPONSOR) as? Map<*, *>
+                val accountSponsor = sources?.get(ACCOUNT_SPONSOR) as? Map<*, *>
                 return Entitlement(
                     active = fields["active"] as? Boolean ?: false,
                     expiresAt = (fields["expiresAt"] as? Number)?.toLong()?.let(Instant::fromEpochMilliseconds),
@@ -131,8 +137,11 @@ class AccountRepository(
                     hasAppStoreSubscription = sources?.containsKey("app_store") == true,
                     renews = listOf("google_play", "app_store", "roku", "stripe").any { sources?.containsKey(it) == true },
                     sponsoredUntil = sponsor?.let(::activeUntil),
+                    accountSponsorship = accountSponsor?.let(::activeUntil)?.let { until ->
+                        (accountSponsor["id"] as? String)?.let { id -> AccountSponsorship(id, accountSponsor["name"] as? String, until) }
+                    },
                     isSponsor = sponsor?.get("isSponsor") == true,
-                    ownProUntil = sources?.filterKeys { it != "sponsor" }?.values?.mapNotNull { (it as? Map<*, *>)?.let(::activeUntil) }?.maxOrNull(),
+                    ownProUntil = sources?.filterKeys { it != SPONSOR && it != ACCOUNT_SPONSOR }?.values?.mapNotNull { (it as? Map<*, *>)?.let(::activeUntil) }?.maxOrNull(),
                     hasSources = !sources.isNullOrEmpty(),
                     isAdmin = fields["admin"] == true,
                 )
@@ -141,6 +150,12 @@ class AccountRepository(
             /** When one of the document's sources ends, or null if it's inactive */
             private fun activeUntil(source: Map<*, *>): Instant? =
                 if (source["active"] == true) (source["expiresAt"] as? Number)?.toLong()?.let(Instant::fromEpochMilliseconds) else null
+
+            /** The source of Pro sponsored for everyone */
+            private const val SPONSOR = "sponsor"
+
+            /** The source of Pro sponsored for only this account */
+            private const val ACCOUNT_SPONSOR = "account_sponsor"
 
             /** How long past [expiresAt] a renewing subscription still grants Pro */
             val RENEWAL_GRACE = 10.minutes

@@ -22,7 +22,7 @@ describe('whose Pro it is', () => {
 
 describe('the notice', () => {
   it('names an approved sponsor once', () => {
-    expect(noticeFor(sponsored, [sponsorship('a', 'Sam')], [], now)).toEqual({ names: ['Sam'], until: inDays(200), ids: ['a'] });
+    expect(noticeFor(sponsored, [sponsorship('a', 'Sam')], [], now)).toEqual({ names: ['Sam'], until: inDays(200), ids: ['a'], forAccount: false });
     expect(noticeFor(sponsored, [sponsorship('a', 'Sam')], ['a'], now)).toBeNull();
   });
 
@@ -33,7 +33,7 @@ describe('the notice', () => {
 
   it('shows again with both names for a second sponsor', () => {
     const notice = noticeFor(sponsored, [sponsorship('a', 'Sam'), sponsorship('b', 'Kim', 300)], ['a'], now);
-    expect(notice).toEqual({ names: ['Sam', 'Kim'], until: inDays(300), ids: ['a', 'b'] });
+    expect(notice).toEqual({ names: ['Sam', 'Kim'], until: inDays(300), ids: ['a', 'b'], forAccount: false });
   });
 
   it("isn't for subscribers, sponsors or people without Pro", () => {
@@ -41,6 +41,19 @@ describe('the notice', () => {
     expect(noticeFor({ ...sponsored, ownProUntil: inDays(10) }, active, [], now)).toBeNull();
     expect(noticeFor({ ...sponsored, isSponsor: true }, active, [], now)).toBeNull();
     expect(noticeFor(null, active, [], now)).toBeNull();
+  });
+
+  it("names the account's own sponsor first, once, and not when they have their own Pro", () => {
+    const own = { accountSponsorship: { id: 'own', name: 'Kim', until: inDays(100) } };
+    const notice = { names: ['Kim'], until: inDays(100), ids: ['own'], forAccount: true };
+    expect(noticeFor(own, [], [], now)).toEqual(notice);
+    expect(noticeFor({ ...sponsored, ...own }, [sponsorship('a', 'Sam')], [], now)).toEqual(notice);
+    expect(noticeFor({ ...sponsored, ...own }, [sponsorship('a', 'Sam')], ['own'], now)?.names).toEqual(['Sam']);
+    // Sam sponsors everyone, but it hasn't reached this account
+    expect(noticeFor(own, [sponsorship('a', 'Sam')], ['own'], now)).toBeNull();
+    expect(noticeFor({ ...own, ownProUntil: inDays(10) }, [], [], now)).toBeNull();
+    expect(noticeFor({ accountSponsorship: { ...own.accountSponsorship, name: null } }, [], [], now)).toBeNull();
+    expect(noticeFor(own, [], [], inDays(100))).toBeNull();
   });
 
   it('leaves out one that has ended', () => {
@@ -150,6 +163,16 @@ describe('on the site', () => {
     expect(firestore.getDocs).toHaveBeenCalledTimes(1);
     await site.thankSponsors();
     expect(firestore.setDoc).not.toHaveBeenCalled();
+  });
+
+  it("thanks the account's own sponsor, without reading who sponsors everyone", async () => {
+    signIn('alice', { accountSponsorship: { id: 'own', name: 'Kim', until: soon() } });
+    for (let i = 0; i < 2; i++) {
+      await site.onProFeatureUsed();
+      await site.thankSponsors();
+    }
+    expect(firestore.setDoc.mock.calls).toEqual([['accountSponsorships/alice/thanks/own', { uid: 'alice', createdAt: 'now' }]]);
+    expect(firestore.getDocs).not.toHaveBeenCalled();
   });
 
   it('gets sponsored Pro for a new account, once', async () => {

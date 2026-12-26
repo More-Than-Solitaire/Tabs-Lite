@@ -34,6 +34,17 @@ class SponsorshipModelTest {
     }
 
     @Test
+    fun proSponsoredForTheAccountIsntItsOwn() {
+        val sponsored = "account_sponsor" to source(100) + mapOf("id" to "a1", "name" to "Sam")
+        assertEquals(AccountSponsorship("a1", "Sam", now + 100.days), entitlement(sponsored).accountSponsorshipAt(now))
+        assertNull(entitlement(sponsored).accountSponsorshipAt(now + 100.days))
+        assertTrue(entitlement(sponsored).isOnlySponsoredAt(now))
+        assertFalse(entitlement(sponsored).isOnlySponsoredAt(now + 100.days))
+        assertFalse(entitlement(sponsored, "manual" to source(300)).isOnlySponsoredAt(now))
+        assertNull(entitlement("account_sponsor" to source(100, active = false) + ("id" to "a1")).accountSponsorship)
+    }
+
+    @Test
     fun theSponsorIsMarked() {
         assertFalse(entitlement("sponsor" to source(300)).isSponsor)
         assertTrue(entitlement("sponsor" to source(300) + ("isSponsor" to true)).isSponsor)
@@ -66,6 +77,14 @@ class SponsorshipModelTest {
         val firestore = FakeFirestoreBridge()
         BridgedSponsorshipSource(firestore).thank("s1", "alice")
         assertEquals("sponsorships/s1/thanks/alice", firestore.sets.single().first)
+        assertEquals(setOf("uid", "createdAt"), firestore.sets.single().second.keys)
+    }
+
+    @Test
+    fun thanksForTheAccountsOwnSponsorshipAreKeptWithTheAccount() = runTest {
+        val firestore = FakeFirestoreBridge()
+        BridgedSponsorshipSource(firestore).thankForAccount("a1", "alice")
+        assertEquals("accountSponsorships/alice/thanks/a1", firestore.sets.single().first)
         assertEquals(setOf("uid", "createdAt"), firestore.sets.single().second.keys)
     }
 

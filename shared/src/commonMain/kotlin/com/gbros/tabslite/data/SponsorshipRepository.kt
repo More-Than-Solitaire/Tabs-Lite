@@ -23,17 +23,19 @@ import kotlin.time.Instant
 
 /** The dialog that says who sponsors the Pro the user has */
 data class SponsorNotice(
-    /** The approved names of everyone who sponsors Pro now, at least one */
+    /** The approved names of everyone who sponsors Pro now, or of who sponsors it for this account; at least one */
     val names: List<String>,
     /** When the last of their sponsorships ends */
     val until: Instant,
     /** The sponsorships in it, which Thanks goes to */
     val sponsorshipIds: List<String>,
+    /** Whether it's sponsored for only this account, rather than for everyone */
+    val isForAccount: Boolean = false,
 )
 
 /**
- * Pro that someone sponsors for everyone: who sponsors it, the notice that says so, and sponsoring it from this
- * device. The Pro itself is part of the account's entitlement ([AccountRepository]).
+ * Pro that someone sponsors for everyone, or an admin for one account: who sponsors it, the notice that says so, and
+ * sponsoring it for everyone from this device. The Pro itself is part of the account's entitlement ([AccountRepository]).
  */
 class SponsorshipRepository(
     /** Remembers which sponsors the notice has shown, and the name typed for a purchase under way */
@@ -171,19 +173,35 @@ class SponsorshipRepository(
     /** Shows [notice] if the user has Pro only because it's sponsored, and by someone whose name they haven't seen */
     private suspend fun considerNotice() {
         if (_notice.value != null || !hasOnlySponsoredPro()) return
+        val sponsorship = account.entitlement.value?.accountSponsorshipAt(clock.now())
+        if (sponsorship?.name != null && sponsorship.id !in shownIds()) {
+            // the account may have changed while the shown ones were read
+            if (account.entitlement.value?.accountSponsorship != sponsorship) return
+            show(SponsorNotice(listOf(sponsorship.name), sponsorship.until, listOf(sponsorship.id), isForAccount = true))
+            return
+        }
+        if (!hasProSponsoredForEveryone()) return
         refresh()
         val now = clock.now()
         // Pro that ended since it loaded, or a name that isn't approved yet, isn't shown
         val named = _active.value.filter { it.proUntil > now && it.name != null }
         val shown = shownIds()
-        if (named.none { it.id !in shown } || !hasOnlySponsoredPro()) return
-        _notice.value = SponsorNotice(names = named.mapNotNull { it.name }, until = named.maxOf { it.shownEnd(now) }, sponsorshipIds = named.map { it.id })
-        UsageMetrics.sponsorNoticeShown(named.size)
+        if (named.none { it.id !in shown } || !hasOnlySponsoredPro() || !hasProSponsoredForEveryone()) return
+        show(SponsorNotice(names = named.mapNotNull { it.name }, until = named.maxOf { it.shownEnd(now) }, sponsorshipIds = named.map { it.id }))
     }
 
-    /** Whether the signed in account has Pro that someone else pays for, and none of its own */
-    private fun hasOnlySponsoredPro(): Boolean =
-        account.isPlus.value && account.entitlement.value?.let { it.isOnlySponsoredAt(clock.now()) && !it.isSponsor } == true
+    /** Shows [notice], and counts that it was shown */
+    private fun show(notice: SponsorNotice) {
+        _notice.value = notice
+        UsageMetrics.sponsorNoticeShown(notice.names.size)
+    }
+
+    /** Whether the signed in account has Pro that's sponsored, and none of its own */
+    private fun hasOnlySponsoredPro(): Boolean = account.isPlus.value && account.entitlement.value?.isOnlySponsoredAt(clock.now()) == true
+
+    /** Whether the signed in account has the Pro someone else sponsors for everyone */
+    private fun hasProSponsoredForEveryone(): Boolean =
+        account.entitlement.value?.let { entitlement -> !entitlement.isSponsor && entitlement.sponsoredUntil?.let { clock.now() < it } == true } == true
 
     /** The sponsorships the notice has shown on this device */
     private suspend fun shownIds(): Set<String> =
@@ -207,7 +225,7 @@ class SponsorshipRepository(
             // each waits until the server has it, which offline can take until long after the dialog is gone
             scope.launch {
                 try {
-                    source.thank(id, uid)
+                    if (shown.isForAccount) source.thankForAccount(id, uid) else source.thank(id, uid)
                 } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {

@@ -9145,6 +9145,30 @@
         }
       }
     },
+    "sponsor_active_account": {
+      "comment": "Subscription status when someone gave Tabs Lite Pro to only this user. %1$@ is a date",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro is sponsored for you until %1$@"
+          }
+        }
+      }
+    },
+    "sponsor_active_account_by": {
+      "comment": "Subscription status when someone gave Tabs Lite Pro to only this user. %1$@ is the name of the person who gave it, %2$@ is a date",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro is sponsored for you by %1$@, until %2$@"
+          }
+        }
+      }
+    },
     "sponsor_active_by": {
       "comment": "Subscription status when someone else paid for Tabs Lite Pro for everyone. %1$@ is their name (or several names), %2$@ is a date",
       "extractionState": "manual",
@@ -9333,6 +9357,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pro has been sponsored for everyone by %1$@, until %2$@."
+          }
+        }
+      }
+    },
+    "sponsor_notice_message_account": {
+      "comment": "Body of that dialog when someone gave Pro to only this user. %1$@ is the name of the person who gave it, %2$@ is a date",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro has been sponsored for you by %1$@, until %2$@."
           }
         }
       }
