@@ -21,6 +21,7 @@ import { usePhone } from './components/usePhone';
 import { useTitle } from './components/useTitle';
 import { playlistTabUrl } from './routes';
 import { ShareButton } from './components/ShareButton';
+import { useRowSwipe } from './components/useRowSwipe';
 import { useDragReorder } from './components/useDragReorder';
 
 /** Favorites (`/favorites`) or one playlist (`/playlist/:id`). */
@@ -34,6 +35,8 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const [dialog, setDialog] = useState<'menu' | 'edit' | 'delete' | null>(null);
   const closeDialog = () => setDialog(null);
   const phone = usePhone();
+  /** Whether a phone shows each row's Remove button, for whoever can't or doesn't know to swipe */
+  const [editing, setEditing] = useState(false);
   const [{ favoritesSort: sortBy }, updatePreferences] = usePreferences();
   const localOnly = useLocalOnlyGuard();
   const { isPlus } = useAccount();
@@ -44,6 +47,10 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const reorder = useDragReorder(listRef, ids.length, (from, to) =>
     updateLibrary((lib) => updatePlaylist(lib, playlistId, (p) => moveEntry(p, from, to))),
   );
+
+  // through a ref, since it's set up before the rows are known
+  const removeRow = useRef((_: number) => {});
+  useRowSwipe(listRef, phone !== null && ids.length > 0, (index) => removeRow.current(index));
 
   useTitle(isFavorites ? 'Favorites' : playlist?.title || 'Playlist');
 
@@ -92,6 +99,8 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
     });
   };
 
+  removeRow.current = (index) => rows[index] && localOnly.guard(() => remove(rows[index]));
+
   return (
     <section>
       <div class="page-title">
@@ -101,6 +110,11 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             <a class="button primary" href={entryUrl(rows[0])}>
               ▶ Play
             </a>
+          )}
+          {phone && rows.length > 0 && (
+            <button type="button" onClick={() => setEditing(!editing)}>
+              {editing ? 'Done' : 'Edit'}
+            </button>
           )}
           {isFavorites ? (
             <label class="inline">
@@ -153,6 +167,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             tab={row.tab}
             loading={!tabs && !error}
             href={entryUrl(row)}
+            removal={!phone || editing ? 'button' : 'swipe'}
             onRemove={() => localOnly.guard(() => remove(row))}
             dragging={reorder.drag?.from === row.index}
             style={reorder.itemStyle(row.index)}
@@ -232,6 +247,7 @@ function EntryRow({
   tab,
   loading,
   href,
+  removal,
   onRemove,
   dragging,
   style,
@@ -241,6 +257,8 @@ function EntryRow({
   tab?: Tab;
   loading: boolean;
   href: string;
+  /** Whether the row has a Remove button, or only shows one when it's swiped (`useRowSwipe`) */
+  removal: 'button' | 'swipe';
   onRemove: () => void;
   dragging: boolean;
   style?: { transform: string };
@@ -271,16 +289,18 @@ function EntryRow({
         )}
       </a>
       <NewResponseIcon tabId={tab?.id ?? entry.tabId} />
-      <span class="row-actions">
-        <button
-          type="button"
-          class="icon-button"
-          aria-label={`Remove ${name}`}
-          onClick={onRemove}
-        >
-          ✕
+      {removal === 'button' ? (
+        <span class="row-actions">
+          <button type="button" class="icon-button" aria-label={`Remove ${name}`} onClick={onRemove}>
+            ✕
+          </button>
+        </span>
+      ) : (
+        // only there to be swiped to: Edit is the way for keyboards and screen readers
+        <button type="button" class="swipe-remove" tabIndex={-1} aria-hidden="true">
+          Remove
         </button>
-      </span>
+      )}
     </li>
   );
 }
