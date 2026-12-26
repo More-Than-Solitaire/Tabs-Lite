@@ -86,7 +86,7 @@ export function IosInstallSteps({ isPlus }: { isPlus: boolean }) {
       Share (it may be in the browser's ••• menu), then Add to Home Screen.{' '}
       {isPlus
         ? 'Sign in again when you open it there, and your favorites and playlists sync to it.'
-        : 'It keeps its own favorites, so the ones here stay in this browser.'}
+        : 'It keeps its own favorites. To bring the ones here, use Export on the Playlists page first, then Import in the app.'}
     </span>
   );
 }

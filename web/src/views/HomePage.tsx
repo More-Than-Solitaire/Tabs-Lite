@@ -219,17 +219,17 @@ function YourLibrary() {
     [library.favorites],
   );
   const [tabs, setTabs] = useEntryState<Map<string, Tab> | null>('recentFavorites', null);
+  /** Whether tabs that aren't saved on this device are still being downloaded */
+  const [loading, setLoading] = useState(true);
   const idKey = recent.map((e) => e.tabId).join(',');
 
   useEffect(() => {
     let cancelled = false;
-    fetchTabs(recent.map((e) => e.tabId)).then(
-      (result) => !cancelled && setTabs(result),
-      (e) => {
-        reportError(e, 'home.recent');
-        if (!cancelled) setTabs(new Map());
-      },
-    );
+    const show = (result: Map<string, Tab>) => void (!cancelled && setTabs(result));
+    setLoading(true);
+    fetchTabs(recent.map((e) => e.tabId), show)
+      .then(show, (e) => reportError(e, 'home.recent'))
+      .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
@@ -245,7 +245,7 @@ function YourLibrary() {
           </div>
           <ul class="song-list entry-list">
             {recent.map(({ tabId }) => (
-              <SavedTabRow key={tabId} tabId={tabId} tab={tabs?.get(tabId)} loading={!tabs} />
+              <SavedTabRow key={tabId} tabId={tabId} tab={tabs?.get(tabId)} loading={loading} />
             ))}
           </ul>
         </section>

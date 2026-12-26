@@ -1,13 +1,17 @@
 import { parseDraft, type TabDraft } from '../model/tabDraft';
+import { runsAsApp } from './install';
 
 /**
  * Tab drafts on this browser. A saved draft (the user chose Save draft) is in localStorage and opens
  * the next time the create tab page opens for the same thing. What's being written is also kept in
- * sessionStorage as it changes, so reloading the page doesn't lose it (as the app keeps it across
- * process death); that one takes precedence while it's there.
+ * as it changes, so reloading the page doesn't lose it (as the app keeps it across process death); that
+ * one takes precedence while it's there.
  */
 const SAVED_KEY = 'tabslite:tab-drafts';
 const WORKING_KEY = 'tabslite:tab-draft:';
+
+/** Where what's being written is kept: per browser tab, or for good in the installed app, whose sessionStorage goes when the phone closes it */
+const workingStorage = (): Storage => (runsAsApp() ? localStorage : sessionStorage);
 
 function savedDrafts(): Record<string, unknown> {
   try {
@@ -40,10 +44,10 @@ export function deleteSavedDraft(key: string) {
   }
 }
 
-/** What was being written for `key` in this browser tab before it reloaded, and whether it carried on from a saved draft */
+/** What was being written for `key` before this browser tab reloaded or the installed app was closed, and whether it carried on from a saved draft */
 export function workingDraft(key: string): { draft: TabDraft; isSavedDraft: boolean } | null {
   try {
-    const value = JSON.parse(sessionStorage.getItem(WORKING_KEY + key) ?? 'null');
+    const value = JSON.parse(workingStorage().getItem(WORKING_KEY + key) ?? 'null');
     const draft = parseDraft(value?.draft);
     return draft ? { draft, isSavedDraft: value.isSavedDraft === true } : null;
   } catch {
@@ -51,11 +55,11 @@ export function workingDraft(key: string): { draft: TabDraft; isSavedDraft: bool
   }
 }
 
-/** Keep what's being written for `key` until this browser tab closes, or forget it (`null`) */
+/** Keep what's being written for `key` until this browser tab closes (in the installed app, until it's forgotten), or forget it (`null`) */
 export function keepWorkingDraft(key: string, working: { draft: TabDraft; isSavedDraft: boolean } | null) {
   try {
-    if (working) sessionStorage.setItem(WORKING_KEY + key, JSON.stringify(working));
-    else sessionStorage.removeItem(WORKING_KEY + key);
+    if (working) workingStorage().setItem(WORKING_KEY + key, JSON.stringify(working));
+    else workingStorage().removeItem(WORKING_KEY + key);
   } catch {
     // storage full or disabled: a reload loses what was written, and the page warns before one
   }

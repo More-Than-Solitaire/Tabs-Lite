@@ -2902,7 +2902,8 @@ fieldset.card legend {
 /* The bar under the editor: chords and sections to add, or the fret pad, and the review button */
 .editor-footer {
   position: sticky;
-  bottom: 0;
+  /* above the on-screen keyboard (useKeyboardInset.ts) */
+  bottom: var(--keyboard, 0px);
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
@@ -2911,7 +2912,7 @@ fieldset.card legend {
   gap: 0.5rem;
   margin-top: 0.75rem;
   /* down to the edge of the screen, with its buttons above the home indicator */
-  padding: 0.5rem 0 calc(0.5rem + var(--safe-bottom));
+  padding: 0.5rem 0 calc(0.5rem + max(0px, var(--safe-bottom) - var(--keyboard, 0px)));
   border-top: 1px solid var(--border);
   background: var(--bg);
 }

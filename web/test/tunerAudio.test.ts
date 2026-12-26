@@ -3,9 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const node = () => ({ connect: vi.fn(), disconnect: vi.fn(), start: vi.fn(), stop: vi.fn(), onended: null as (() => void) | null });
 /** The tones played, in order */
 const tones: ReturnType<typeof node>[] = [];
-const track = { stop: vi.fn() };
+const track = Object.assign(new EventTarget(), { stop: vi.fn(), readyState: 'live', muted: false });
 const session = { type: 'auto' };
-const context = {
+const context = Object.assign(new EventTarget(), {
   state: 'running',
   sampleRate: 48_000,
   resume: vi.fn(async () => {}),
@@ -17,7 +17,7 @@ const context = {
   },
   createMediaStreamSource: node,
   createAnalyser: () => ({ ...node(), fftSize: 0, getFloatTimeDomainData: () => {} }),
-};
+});
 /** The session's type at the moment the microphone was asked for */
 let typeWhenAsked = '';
 const getUserMedia = vi.fn();
@@ -33,6 +33,7 @@ beforeEach(async () => {
   context.suspend.mockClear();
   tones.length = 0;
   track.stop.mockClear();
+  track.muted = false;
   getUserMedia.mockReset().mockImplementation(async () => {
     typeWhenAsked = session.type;
     return { getTracks: () => [track] };
@@ -119,4 +120,28 @@ it('works in browsers without audio sessions', async () => {
   vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } });
   audio.playTone(440);
   (await audio.listen(4096, () => {})).stop();
+});
+
+it('says when a call or another app takes the microphone, but not when it comes back at once', async () => {
+  const onInterrupted = vi.fn();
+  const listener = await audio.listen(4096, () => {}, onInterrupted);
+  track.muted = true;
+  track.dispatchEvent(new Event('mute'));
+  track.muted = false;
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(onInterrupted).not.toHaveBeenCalled();
+  context.state = 'interrupted';
+  context.dispatchEvent(new Event('statechange'));
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(onInterrupted).toHaveBeenCalledTimes(1);
+  listener.stop();
+});
+
+it('is not interrupted by its own stopping', async () => {
+  const onInterrupted = vi.fn();
+  (await audio.listen(4096, () => {}, onInterrupted)).stop();
+  context.state = 'suspended';
+  context.dispatchEvent(new Event('statechange'));
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(onInterrupted).not.toHaveBeenCalled();
 });

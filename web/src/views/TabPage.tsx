@@ -1321,13 +1321,11 @@ function usePlaylistOrder(playlist: Playlist | undefined, sortBy: SortBy): numbe
   useEffect(() => {
     if (!ids) return;
     let cancelled = false;
-    fetchTabs(ids.split(',')).then(
-      (result) => !cancelled && setTabs(result),
-      (e: unknown) => {
-        console.warn("Couldn't load the names of your favorites", e);
-        if (!cancelled) setTabs(new Map());
-      },
-    );
+    const show = (result: Map<string, Tab>) => void (!cancelled && setTabs(result));
+    fetchTabs(ids.split(','), show).then(show, (e: unknown) => {
+      console.warn("Couldn't load the names of your favorites", e);
+      if (!cancelled) setTabs((known) => known ?? new Map());
+    });
     return () => {
       cancelled = true;
     };

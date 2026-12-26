@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useAccount } from '../../account/account';
 import { runsAsApp } from '../../store/install';
-import { inThisPlace } from '../text';
+import { inThisPlace, mayForgetLibrary } from '../text';
 import { isAndroid, PLAY_STORE_URL } from '../links';
 import { Modal } from './Modal';
 
@@ -44,6 +44,7 @@ export function useLocalOnlyGuard() {
       <p>
         Favorites and playlists you make here are kept only {inThisPlace()}, so they're lost if you {runsAsApp() ? 'delete the app' : 'clear its data'} and don't
         show up on your other devices.
+        {mayForgetLibrary() && ' The browser may also delete them if you don’t visit this site for a week.'}
       </p>
       <p>
         {isAndroid()
@@ -94,7 +95,10 @@ export function LibraryBanner() {
         </>
       ) : (
         <>
-          <p>Your favorites and playlists are saved only {inThisPlace()}. Get Pro to sync them to your other devices.</p>
+          <p>
+            Your favorites and playlists are saved only {inThisPlace()}
+            {mayForgetLibrary() && ', and it may delete them if you don’t visit for a week'}. Get Pro to sync them to your other devices.
+          </p>
           <a class="button primary" href="/account">
             Get Pro
           </a>
