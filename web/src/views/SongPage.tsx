@@ -10,7 +10,7 @@ import { NotFound } from './components/NotFound';
 import { SongPagePlaceholder } from './components/Placeholders';
 import { useTitle } from './components/useTitle';
 import { createTabUrl, tabUrl } from './routes';
-import { capitalize } from './text';
+import { capitalize, versionDetails } from './text';
 
 type State = { kind: 'loading' } | { kind: 'notFound' } | { kind: 'error' } | { kind: 'loaded'; song: Song | null; versions: Tab[] };
 
@@ -118,8 +118,7 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
                 {tab.part ? `${capitalize(tab.part)} · ` : ''}Version {tab.version || 1}
               </a>
               <span class="song-meta">
-                {ratingSummary(tab.rating, tab.votes)}
-                {tab.difficulty && ` · ${tab.difficulty}`}
+                {[versionDetails(tab), ratingSummary(tab.rating, tab.votes)].filter(Boolean).join(' · ')}
               </span>
             </li>
           ))}

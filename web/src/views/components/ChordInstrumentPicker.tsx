@@ -1,5 +1,4 @@
 import { onProFeatureUsed } from '../../account/sponsorship';
-import { navigate } from '../../router';
 import {
   INSTRUMENTS,
   TUNINGS,
@@ -11,6 +10,7 @@ import {
   type ChordInstrument,
 } from '../../model/chordInstruments';
 import type { Preferences } from '../../store/settings';
+import { offerPro } from './getPro';
 import { InstrumentTuningPicker } from './InstrumentTuningPicker';
 import { ProBadge } from './ProBadge';
 
@@ -25,7 +25,7 @@ interface Props {
 
 /**
  * Pick the instrument chord diagrams are shown for and, when it has more than one, the tuning. The
- * Pro ones are marked; picking one without Tabs Lite Pro opens the account page instead.
+ * Pro ones are marked; picking one without Tabs Lite Pro says so and offers it instead.
  */
 export function ChordInstrumentPicker({ choice, isPlus, onChange, chordTunings }: Props) {
   const tunings = isStringInstrument(choice.instrument) ? TUNINGS[choice.instrument] : [];
@@ -33,7 +33,7 @@ export function ChordInstrumentPicker({ choice, isPlus, onChange, chordTunings }
 
   const chooseInstrument = (instrument: ChordInstrument) => {
     if (!isAvailable(instrument, null, isPlus)) {
-      navigate('/account');
+      void offerPro(`Chords for ${instrumentInfo(instrument).label.toLowerCase()} need Tabs Lite Pro.`);
       return;
     }
     onChange({ instrument });
@@ -44,7 +44,7 @@ export function ChordInstrumentPicker({ choice, isPlus, onChange, chordTunings }
     const tuning = tunings.find((t) => t.notes === notes);
     if (!tuning || !isStringInstrument(choice.instrument)) return;
     if (!isAvailable(choice.instrument, tuning, isPlus)) {
-      navigate('/account');
+      void offerPro('Alternate tunings need Tabs Lite Pro.');
       return;
     }
     onChange({ instrument: choice.instrument, chordTunings: { ...chordTunings, [choice.instrument]: notes } });

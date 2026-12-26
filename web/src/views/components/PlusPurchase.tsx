@@ -15,6 +15,8 @@ const webPaymentsEnabled = import.meta.env.VITE_STRIPE_ENABLED === 'true';
 /** What the subscribe buttons say Pro costs, which have to match the Stripe prices the backend sells */
 const YEARLY_PRICE = '$7/year';
 const MONTHLY_PRICE = '$1/month';
+/** What Pro costs, for someone who has to sign in before buying it; null if it isn't sold here */
+export const PRO_PRICE = webPaymentsEnabled ? `${YEARLY_PRICE} or ${MONTHLY_PRICE}` : null;
 
 /** The query the backend's `createStripeCheckout` adds to `returnUrl` when a checkout was paid (`?checkout=success`) */
 export const CHECKOUT_PARAM = 'checkout';

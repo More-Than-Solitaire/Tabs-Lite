@@ -16,7 +16,7 @@ import { usePhone } from './components/usePhone';
 import type { SearchSong } from '../model/songSearch';
 import { SavedTabRow } from './components/SongList';
 import { SongResults } from './components/SongResults';
-import { isAndroid, isIos, openInAppUrl } from './links';
+import { isAndroid, isIos, openInAppUrl, PLAY_STORE_URL } from './links';
 import { playlistUrl } from './routes';
 
 /**
@@ -64,7 +64,12 @@ function AppPromoHome() {
             ? 'Search over a million tabs, save your favorites and build setlists in the Android app.'
             : ios
             ? 'Save your favorites, build setlists and tune your instrument here. With Tabs Lite Pro, search over a million tabs and keep Tabs Lite on your Home Screen, with your playlists synced.'
-            : 'Save your favorites, build setlists and tune your instrument here. Searching over a million tabs is in the Android app.'}
+            : (
+              <>
+                Save your favorites, build setlists and tune your instrument here. Searching over a million tabs is in the{' '}
+                <a href={PLAY_STORE_URL}>Android app</a>.
+              </>
+            )}
         </p>
         <div class="hero-actions">
           {/* opens the app if it's installed and the Play Store otherwise; there's no app for other devices */}
@@ -84,7 +89,7 @@ function AppPromoHome() {
                 Account
               </a>
             ) : (
-              <a class={accountButton} href="/sign-in">
+              <a class={accountButton} href="/account">
                 Sign in / Sign up
               </a>
             ))}

@@ -787,6 +787,11 @@ button[aria-pressed='true'] {
   font-size: 1.05rem;
 }
 
+/* the usual link color is too faint on the banner */
+.hero-text a {
+  color: inherit;
+}
+
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2267,6 +2272,10 @@ select {
 .benefits li::marker {
   content: '✓  ';
   color: var(--chord);
+}
+
+.benefits + .stack {
+  margin-top: 1rem;
 }
 
 .sign-in-options {

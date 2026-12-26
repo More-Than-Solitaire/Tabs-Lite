@@ -37,7 +37,7 @@ export function PlaylistsPage() {
       const after = updateLibrary((lib) => importPlaylistFile(lib, parsed));
       const playlists = after.playlists.length - before.playlists.length;
       const favorites = after.favorites.entries.length - before.favorites.entries.length;
-      setMessage({ text: `Imported ${playlists} playlists and ${favorites} new favorites.` });
+      setMessage({ text: `Imported ${playlists === 1 ? '1 playlist' : `${playlists} playlists`} and ${favorites === 1 ? '1 new favorite' : `${favorites} new favorites`}.` });
     } catch (e) {
       setMessage({ text: e instanceof Error ? e.message : String(e), error: true });
     }

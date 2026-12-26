@@ -29,6 +29,7 @@ export function SearchPage({ query, kinds }: { query: string; kinds: SearchKind[
 
   return (
     <section class="search-page">
+      <h1 class="visually-hidden">{query || 'Search'}</h1>
       <SearchBox initial={query} kinds={kinds} />
       <div class="type-pills" role="group" aria-label="Kinds of tab">
         {SEARCH_KINDS.map((k) => (
@@ -140,6 +141,12 @@ function Results({ query, kinds }: { query: string; kinds: SearchKind[] }) {
           )}
           {state.songs.length > 0 && <SongResults songs={state.songs} />}
           {state.hasMore && <LoadMore label="More results" loading={state.more === 'loading'} failed={state.more === 'error'} onMore={loadMore} />}
+          {/* a song may only have tabs of a kind that's off, which search leaves out without saying so */}
+          {!state.hasMore && kinds.length < SEARCH_KINDS.length && (
+            <button type="button" onClick={() => navigate(searchUrl(query, SEARCH_KINDS), true)}>
+              Search all kinds of tab
+            </button>
+          )}
           <p class="create-song-link">
             Can’t find the song? <a href={createUrl(query)}>Write a tab for “{query.trim()}”</a>
           </p>
