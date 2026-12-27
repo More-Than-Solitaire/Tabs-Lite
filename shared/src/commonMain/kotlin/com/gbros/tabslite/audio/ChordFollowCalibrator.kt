@@ -378,7 +378,7 @@ object ChordFollowCalibrator {
     }
 
     /** For each frame of [recording], the index of the chord the player was on, or -1 if it's too close to a change to tell */
-    private fun labels(recording: ChordCalibrationRecording): IntArray {
+    internal fun labels(recording: ChordCalibrationRecording): IntArray {
         val changes = recording.changes
         var c = 0
         return IntArray(recording.frames.size) { f ->
@@ -449,7 +449,7 @@ object ChordFollowCalibrator {
      * Follows [recording] with [calibration] as the app would (searching for the key) and reports how it went. A frame
      * counts as right when following is on the chord the player was on, anywhere in a run of it written several times.
      */
-    private fun replay(
+    internal fun replay(
         recording: ChordCalibrationRecording,
         labels: IntArray,
         capo: Int,
