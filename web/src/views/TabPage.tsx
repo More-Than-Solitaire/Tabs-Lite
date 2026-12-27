@@ -403,6 +403,8 @@ function TabView({
     pinned,
     onPinnedChange: (pin: boolean) => updatePrefs(landscape ? { pinChordsLandscape: pin } : { pinChords: pin }),
     onChord: showChord,
+    // on phones it's in the top bar
+    hidePin: phone !== null,
   };
   // in the side rail, pinned chords stick on their own, beside the tab
   const pinnedAbove = pinned && hasChords && railWidth === 0;
@@ -463,21 +465,11 @@ function TabView({
         }
       : null;
 
-  const autoscrolling = together ? tvAutoscroll : scrolling;
-  /** Whether a tap paused autoscroll, so another carries on; a tab that's only being read never starts to scroll by itself */
-  const pausedByTap = useRef(false);
-  useEffect(() => {
-    if (autoscrolling) pausedByTap.current = false;
-  }, [autoscrolling]);
   const pinch = usePinchedText(article, fontSize, (size) => updateSettings(() => ({ fontSize: size })), together ? onFontSizeChange : null);
   useTabGestures(article, phone, {
     ...pinch,
     mouse: phone !== null,
-    onTap: () => {
-      if (!autoscrolling && !pausedByTap.current) return;
-      setAutoscroll(!autoscrolling);
-      pausedByTap.current = autoscrolling;
-    },
+    onTap: bars.reveal,
     songs: playlistPlace && { next: playlistPlace.next !== null, previous: playlistPlace.previous !== null },
     onSwipe: (to) => {
       const url = playlistPlace?.[to];
@@ -529,7 +521,7 @@ function TabView({
         note={note}
         rating={ratingControl}
         place={playlistPlace}
-        transposeControl={<TransposeButtons transpose={transpose} onTranspose={setTranspose} />}
+        transposeControl={<TransposeButtons transpose={transpose} onTranspose={setTranspose} compact />}
         castButton={castButton}
         castMessage={castMessage}
         scrolling={together ? tvAutoscroll : scrolling}
@@ -551,7 +543,6 @@ function TabView({
                 pinned,
                 onPinnedChange: chordStrip.onPinnedChange,
                 pinnedStrip: pinnedAbove && <ChordStrip {...chordStripAbove} fingers={false} />,
-                strip: <ChordStrip {...chordStrip} hidePin />,
                 picker: <ChordInstrumentPicker choice={choice} isPlus={isPlus} chordTunings={prefs.chordTunings} onChange={updatePrefs} />,
               }
             : null
@@ -905,15 +896,24 @@ function TabActions({ tab, actions }: { tab: Tab; actions: TabActionsState }) {
 }
 
 /** Transposes down and up a half step, with the half steps between them, which resets it. */
-function TransposeButtons({ transpose, onTranspose }: { transpose: number; onTranspose: (change: (current: number) => number) => void }) {
+function TransposeButtons({
+  transpose,
+  onTranspose,
+  compact = false,
+}: {
+  transpose: number;
+  onTranspose: (change: (current: number) => number) => void;
+  /** Whether it says either "Transpose" or by how much, like the app's, rather than both */
+  compact?: boolean;
+}) {
+  const halfSteps = transpose > 0 ? `+${transpose}` : `${transpose}`;
   return (
     <div class="group transpose" role="group" aria-label="Transpose">
       <button type="button" aria-label="Transpose down" onClick={() => onTranspose((t) => t - 1)}>
         −
       </button>
       <button type="button" class="value" title="Reset transpose" disabled={transpose === 0} onClick={() => onTranspose(() => 0)}>
-        <span class="wide-only">Transpose </span>
-        {transpose > 0 ? `+${transpose}` : transpose}
+        {compact ? (transpose === 0 ? 'Transpose' : `${halfSteps} ✕`) : `Transpose ${halfSteps}`}
       </button>
       <button type="button" aria-label="Transpose up" onClick={() => onTranspose((t) => t + 1)}>
         +

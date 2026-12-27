@@ -185,7 +185,8 @@ export interface UnitChord {
  * chords is drawn as one box, with its chords above it in order, each over its letter unless the
  * chord before it is in the way, in which case it moves right. The box is at least as wide as its
  * chords plus a space, so a word's chords never run into the next word's: the room goes between
- * words, and words are never split.
+ * words, and words are never split. A word shorter than its chords also takes the words after it that
+ * have none, so the chords hang over those instead of leaving a gap in the lyrics.
  */
 export type LyricUnit = { text: string } | { text: string; chords: UnitChord[] };
 
@@ -219,5 +220,40 @@ export function toLyricUnits(line: TabLine): LyricUnit[] {
     if (unitText === '' && unitChords.length === 0) return;
     units.push(unitChords.length ? { text: unitText, chords: unitChords } : { text: unitText });
   });
-  return units;
+  return hangChords(units);
+}
+
+/** About how wide a bold character of a chord's name is, in characters of lyrics: a guess on the wide side, as too few words leave a gap */
+const CHORD_CHARACTER_WIDTH = 1.4;
+
+/** About how wide a space is, in characters of lyrics */
+const SPACE_WIDTH = 0.5;
+
+/** About how many characters of lyrics a unit's chords reach over, with the space after each */
+function chordsReach(chords: UnitChord[]): number {
+  return chords.reduce((end, { offset, chord }) => Math.max(offset, end) + chord.length * CHORD_CHARACTER_WIDTH + SPACE_WIDTH, 0);
+}
+
+/** Joins each word its chords are wider than with the words after it, up to the next chord, until there's text under all of them. */
+function hangChords(units: LyricUnit[]): LyricUnit[] {
+  const joined: LyricUnit[] = [];
+  for (let i = 0; i < units.length; i++) {
+    const unit = units[i];
+    if (!('chords' in unit)) {
+      joined.push(unit);
+      continue;
+    }
+    let { text } = unit;
+    const reach = chordsReach(unit.chords);
+    while (text.length < reach) {
+      // only whole words: a space at the end wouldn't be under the chord, but in the way of wrapping
+      const isSpace = units[i + 1]?.text.trim() === '';
+      const word = units[i + (isSpace ? 2 : 1)];
+      if (!word || 'chords' in word || 'chords' in units[i + 1]) break;
+      text += (isSpace ? units[i + 1].text : '') + word.text;
+      i += isSpace ? 2 : 1;
+    }
+    joined.push({ text, chords: unit.chords });
+  }
+  return joined;
 }

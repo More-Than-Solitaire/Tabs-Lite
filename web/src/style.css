@@ -3673,6 +3673,13 @@ fieldset.card legend {
   margin: 0;
 }
 
+.edit-tab-dialog .add-version-source {
+  margin-top: -0.35rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
 .edit-tab-dialog .button {
   padding: 0.7rem 1rem;
   text-align: center;
@@ -4739,12 +4746,45 @@ fieldset.card legend {
     --bars: 4.5rem;
   }
 
-  :root[data-nav='tab'] {
-    --bars: 4rem;
+  :root[data-nav='tab'][data-playlist-row] {
+    --bars: 2.75rem;
   }
 
-  :root[data-nav='tab'][data-playlist-row] {
-    --bars: 6.75rem;
+  /* autoscroll's button floats over the end of the tab, and messages go above it */
+  :root[data-nav='tab'] main {
+    padding-bottom: calc(5rem + var(--bars, 0px));
+  }
+
+  :root[data-nav='tab'] .snackbar-area {
+    margin-bottom: 3.75rem;
+  }
+
+  .tab-float {
+    position: fixed;
+    right: calc(1rem + var(--safe-right));
+    bottom: calc(1rem + var(--safe-bottom) + var(--bars, 0px));
+  }
+
+  .playlist-row {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 2;
+  }
+
+  /* Home (Pro): the search is in the avatar's row and ends before it, so neither covers the other however the page is
+     scrolled. The heading is only for screen readers and the bar shown once it's scrolled away. */
+  .hero.compact .hero-title {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .hero.compact .search-box:not(.open) {
+    margin: 0 3rem 1rem 0;
+  }
+
+  .hero.compact .search-box:not(.open) input {
+    height: 2.75rem;
+    padding-block: 0;
   }
 
   .phone-nav {
@@ -4788,6 +4828,12 @@ fieldset.card legend {
 @media (min-width: 600px) and (max-height: 499.98px) and (pointer: coarse) {
   :root[data-nav='rail'] body {
     padding-left: calc(4.75rem + var(--safe-left));
+  }
+
+  /* over the end of the tab's own column, so it's clear of the chords beside it */
+  .tab-float {
+    position: sticky;
+    bottom: calc(0.75rem + var(--safe-bottom));
   }
 
   .phone-nav {
@@ -5406,9 +5452,14 @@ fieldset.card legend {
     font-size: 0.875rem;
   }
 
-  .phone-tab .tab-summary {
-    flex-wrap: nowrap;
+  /* Transposing at the left and the versions at the right, as in the app */
+  .tab-key {
+    display: flex;
+    flex: 1 0 auto;
+    align-items: center;
     justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
   }
 
   .tab-summary .tab-meta {
@@ -5462,23 +5513,32 @@ fieldset.card legend {
     display: none;
   }
 
-  .tab-tools .transpose {
-    display: flex;
-    align-items: center;
-    border: 1px solid var(--border);
-    border-radius: 1.5rem;
+  .pin-chords[aria-pressed='true'] {
+    border-color: transparent;
+    background: none;
+    color: var(--primary);
   }
 
-  .tab-tools .transpose button {
-    min-width: 2.6rem;
+  .tab-key .transpose {
+    display: flex;
+    align-items: center;
+    border-radius: 1.5rem;
+    background: var(--secondary-container);
+    color: var(--on-secondary-container);
+  }
+
+  .tab-key .transpose button {
+    min-width: 2.75rem;
     padding: 0;
     border: none;
     background: none;
+    color: inherit;
     font-size: 1.25rem;
   }
 
-  .tab-tools .transpose .value {
-    min-width: 2.75rem;
+  /* as wide as the word, so the buttons stay under the finger */
+  .tab-key .transpose .value {
+    min-width: 5.25rem;
     font-size: 0.95rem;
     font-weight: 600;
     opacity: 1;
@@ -5518,43 +5578,33 @@ fieldset.card legend {
     transition: opacity 0.25s;
   }
 
+  /* Autoscroll's speed: up is faster, like the app's */
   .speed {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: 0.75rem;
-    min-width: 0;
-    padding: 0 0.75rem;
-    color: var(--muted);
-    font-size: 0.8rem;
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    padding: 0.75rem 0;
+    border-radius: 1.5rem;
+    background: var(--surface);
+    transition: opacity 0.25s;
   }
 
   .speed input {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .tab-bottom {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 2;
-    padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
-    background: var(--surface);
-    transition: background-color 0.25s;
-  }
-
-  .tab-bottom .tab-tools {
-    justify-content: space-between;
-    height: 4rem;
-    padding: 0 0.6rem;
+    width: 1.5rem;
+    height: min(12.5rem, 40vh);
+    min-height: 0;
+    margin: 0;
+    writing-mode: vertical-lr;
+    direction: rtl;
+    touch-action: none;
   }
 
   .playlist-row {
     display: flex;
     align-items: center;
-    height: 2.75rem;
-    padding: 0 0.25rem;
-    border-bottom: 1px solid var(--border);
+    height: calc(2.75rem + var(--safe-bottom));
+    padding: 0 calc(0.25rem + var(--safe-right)) var(--safe-bottom) calc(0.25rem + var(--safe-left));
+    background: var(--surface);
     transition: opacity 0.25s;
   }
 
@@ -5570,13 +5620,12 @@ fieldset.card legend {
     white-space: nowrap;
   }
 
-  /* on a phone's side, over the end of the tab's own column, so it's clear of the chords beside it */
   .tab-float {
-    position: sticky;
-    bottom: calc(0.75rem + var(--safe-bottom));
     z-index: 1;
     display: flex;
-    justify-content: flex-end;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
     pointer-events: none;
   }
 
@@ -5584,10 +5633,9 @@ fieldset.card legend {
     pointer-events: auto;
   }
 
+  /* centered over the button */
   .tab-float .speed {
-    margin-right: 0.5rem;
-    border-radius: 1.5rem;
-    background: var(--surface);
+    margin-right: 0.375rem;
   }
 
   /* Autoscrolling: only a faint pause button, and the chords if they're pinned. Still there for the keyboard, which brings the rest back. */
@@ -5603,18 +5651,13 @@ fieldset.card legend {
 
   .bars-hidden .tab-bar,
   .bars-hidden .playlist-row,
-  .bars-hidden .tab-bottom .speed {
+  .bars-hidden .speed {
     opacity: 0;
+    pointer-events: none;
   }
 
   .bars-hidden .tab-top:not(:has(.chord-strip)) {
     background: none;
-  }
-
-  .bars-hidden .tab-bottom {
-    border: none;
-    background: none;
-    pointer-events: none;
   }
 
   .bars-hidden .play-button {
@@ -5640,21 +5683,10 @@ fieldset.card legend {
     text-align: center;
   }
 
-  .chords-options {
+  .diagram-setting {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
     gap: 0.5rem;
-  }
-
-  .modal .chord-strip {
-    margin: 0 -1.25rem;
-  }
-
-  .modal .chord-strip-list {
-    padding: 0 0.75rem;
-    scrollbar-width: none;
   }
 
   .details-links {
@@ -5694,20 +5726,8 @@ fieldset.card legend {
 
 /* The smallest phones: the tab's controls still fit their row */
 @media (max-width: 349.98px) {
-  .tab-bottom .tab-tools {
-    padding: 0 0.25rem;
-  }
-
-  .tab-tools .transpose button {
-    min-width: 2.3rem;
-  }
-
-  .tab-tools .transpose .value {
-    min-width: 2.25rem;
-  }
-
-  .play-button {
-    width: 3.25rem;
+  .tab-key .transpose .value {
+    min-width: 4.75rem;
   }
 
   /* six strings in a row */
@@ -5729,7 +5749,7 @@ fieldset.card legend {
   .modal,
   .tab-top,
   .tab-bar,
-  .tab-bottom,
+  .speed,
   .playlist-row,
   .play-button,
   .phone-tab .chord-rail-wrapper {
@@ -5848,7 +5868,7 @@ fieldset.card legend {
 /* What stays put while the page under it changes. Only during a transition: a name makes the header a stacking context,
    which would put its search suggestions behind the page. */
 [data-page-move] .phone-nav,
-[data-page-move] .tab-bottom {
+[data-page-move] .playlist-row {
   view-transition-name: bottom-bar;
 }
 
@@ -5909,8 +5929,9 @@ fieldset.card legend {
   .version-button .icon,
   .version-menu,
   .tab-note-card,
-  .tab-bottom,
+  .tab-key,
   .tab-float,
+  .playlist-row,
   .phone-header,
   .phone-nav,
   .snackbar-area,

@@ -3,8 +3,9 @@ import { reportError } from '../sentry';
 import { artistUrl, fetchSong, fetchSongVersions, type Song } from '../data/songs';
 import type { Tab } from '../data/tabs';
 import { shortRating } from '../model/rating';
-import { selectedType, typeCounts, versionsOfType } from '../model/versions';
+import { mostVoted, selectedType, typeCounts, versionsOfType } from '../model/versions';
 import { navigate, useEntryState } from '../router';
+import { AddVersionDialog } from './components/AddVersionDialog';
 import { LoadProblem } from './components/LoadProblem';
 import { NotFound } from './components/NotFound';
 import { SongPagePlaceholder } from './components/Placeholders';
@@ -20,6 +21,7 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
   const [state, setState] = useEntryState<State>('song', { kind: 'loading' });
   /** Goes up to load the song again after it failed */
   const [attempt, setAttempt] = useState(0);
+  const [addingVersion, setAddingVersion] = useState(false);
 
   useEffect(() => {
     if (state.kind === 'loaded') return; // came back to it
@@ -62,6 +64,8 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
   const types = typeCounts(state.versions);
   const shownType = selectedType(type, types);
   const versions = versionsOfType(state.versions, shownType);
+  /** What a new version can start from: the most popular one of the type shown */
+  const popular = mostVoted(versions);
   const selectType = (t: string) => {
     const url = new URL(location.href);
     url.searchParams.set('type', t);
@@ -80,11 +84,18 @@ export function SongPage({ songId, type }: { songId: string; type: string | null
       </header>
       {state.song && (
         <div class="tab-actions">
-          <a class="button" href={createTabUrl(songId)}>
-            + Add a version
-          </a>
+          {popular ? (
+            <button type="button" aria-haspopup="dialog" onClick={() => setAddingVersion(true)}>
+              + Add a version
+            </button>
+          ) : (
+            <a class="button" href={createTabUrl(songId)}>
+              + Add a version
+            </a>
+          )}
         </div>
       )}
+      {addingVersion && popular && <AddVersionDialog songId={songId} popular={popular} onClose={() => setAddingVersion(false)} />}
       <div class="type-pills" role="radiogroup" aria-label="Type">
         {types.map(({ type: t, count }) => (
           <button

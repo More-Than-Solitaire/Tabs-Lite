@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
-/** How long the bars stay after a tap or the last use of them, in ms */
+/** How long the bars stay after a tap, scrolling by hand or the last use of them, in ms */
 const SHOWN_MS = 3_000;
 
 /** Whether the tab's bars are hidden, and what shows them for a moment */
@@ -29,6 +29,16 @@ export function useFadingBars(fade: boolean): FadingBars {
     return () => {
       clearTimeout(timer.current);
       setRevealed(false);
+    };
+  }, [fade]);
+  // scrolling by hand: autoscroll sends neither of these
+  useEffect(() => {
+    if (!fade) return;
+    window.addEventListener('touchmove', reveal, { passive: true });
+    window.addEventListener('wheel', reveal, { passive: true });
+    return () => {
+      window.removeEventListener('touchmove', reveal);
+      window.removeEventListener('wheel', reveal);
     };
   }, [fade]);
   return { hidden: fade && !revealed, reveal };
