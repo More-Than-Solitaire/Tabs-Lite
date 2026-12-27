@@ -103,9 +103,13 @@ private struct TVTabContent: View {
                 iconButton("text.badge.plus", L.s("title_add_to_playlist_dialog")) { addingToPlaylist = true }
             }
             if state.hasChords {
-                iconButton(state.chords.pinnedInLandscape ? "pin.fill" : "pin", L.s("ios_pin_chords")) {
-                    viewModel.onChordsPinnedToggled(pinChords: !state.chords.pinnedInLandscape, landscape: true)
+                Button { viewModel.onChordsPinnedToggled(pinChords: !state.chords.pinnedInLandscape, landscape: true) } label: {
+                    // the hidden symbol makes the button the size of the others, whose icons are symbols
+                    Image(systemName: "pin").hidden().overlay {
+                        Image(state.chords.pinnedInLandscape ? "PinFilled" : "Pin").resizable().aspectRatio(contentMode: .fill)
+                    }
                 }
+                .accessibilityLabel(L.s("ios_pin_chords"))
                 .accessibilityAddTraits(state.chords.pinnedInLandscape ? .isSelected : [])
             }
             iconButton("gearshape.fill", L.s("tab_tv_settings")) { showingSettings = true }
