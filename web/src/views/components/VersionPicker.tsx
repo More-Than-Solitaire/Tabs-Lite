@@ -6,7 +6,7 @@ import { isFavorite } from '../../model/playlists';
 import { shortRating } from '../../model/rating';
 import { isAuthor, isPrivate } from '../../model/sharing';
 import { PENDING, REJECTED, type Tab } from '../../model/tab';
-import { chordsInstrument, noOthersText, versionGroups } from '../../model/versions';
+import { chordsInstrument, versionGroups } from '../../model/versions';
 import { useBackToClose } from '../../router';
 import { reportError } from '../../sentry';
 import { useLibrary } from '../../store/library';
@@ -74,7 +74,7 @@ export function VersionPicker({ tab, uid, phone }: { tab: Tab; uid: string | nul
   );
 }
 
-/** The versions to switch to, loaded when it's first shown, and a note when there aren't others. */
+/** The versions to switch to, loaded when it's first shown, and a line that says those are all of them. */
 function VersionOptions({ tab, uid, onClose }: { tab: Tab; uid: string | null; onClose: () => void }) {
   const [versions, setVersions] = useState(() => knownSongVersions(tab.songId));
   const [failed, setFailed] = useState(false);
@@ -96,12 +96,9 @@ function VersionOptions({ tab, uid, onClose }: { tab: Tab; uid: string | null; o
     };
   }, [tab.songId, attempt]);
 
-  const groups = versionGroups(versions ?? [], tab);
-  /** Null until they're loaded, as there may be others */
-  const noOthers = versions && noOthersText(groups);
   return (
     <>
-      {groups.map((group, i) => (
+      {versionGroups(versions ?? [], tab).map((group, i) => (
         <details key={group.kind} class="version-group" open={i === 0}>
           <summary>
             {group.kind}
@@ -148,7 +145,7 @@ function VersionOptions({ tab, uid, onClose }: { tab: Tab; uid: string | null; o
           </p>
         )
       )}
-      {noOthers && <p class="no-other-versions">{noOthers}</p>}
+      {versions && <p class="versions-end">That’s all, folks!</p>}
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canDisplay, chordsInstrument, noOthersText, selectedType, typeCounts, typeOf, versionGroups, versionsOfType } from '../src/model/versions';
+import { canDisplay, chordsInstrument, selectedType, typeCounts, typeOf, versionGroups, versionsOfType } from '../src/model/versions';
 
 const v = (type: string, content = '[ch]C[/ch]', instrument?: string) => ({ type, instrument, content });
 
@@ -74,14 +74,6 @@ describe('versionsOfType', () => {
   it('keeps the order and drops undisplayable versions', () => {
     const tabs = [v('Tabs', 'a'), v('Chords'), v('Tabs', ''), v('Tabs', 'b')];
     expect(versionsOfType(tabs, 'Tabs').map((t) => t.content)).toEqual(['a', 'b']);
-  });
-});
-
-describe('noOthersText', () => {
-  it('says when a song has no other versions, or no other types', () => {
-    expect(noOthersText([{ kind: 'Chords', versions: ['a'] }])).toBe('This is the only version of this song.');
-    expect(noOthersText([{ kind: 'Chords', versions: ['a', 'b'] }])).toBe('This song has no other types of tab.');
-    expect(noOthersText([{ kind: 'Chords', versions: ['a'] }, { kind: 'Guitar Tabs', versions: ['b'] }])).toBeNull();
   });
 });
 

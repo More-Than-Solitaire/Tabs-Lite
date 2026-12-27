@@ -144,12 +144,6 @@ export function versionGroups<T extends Version & { id: string; votes: number }>
     .sort((a, b) => rank(a.kind) - rank(b.kind) || a.kind.localeCompare(b.kind));
 }
 
-/** What the version menu says when `groups` has nothing else to switch to, or no other section; null when it has both */
-export function noOthersText(groups: VersionGroup<unknown>[]): string | null {
-  if (groups.length > 1) return null;
-  return groups[0].versions.length === 1 ? 'This is the only version of this song.' : 'This song has no other types of tab.';
-}
-
 /** The instrument a chord sheet is for ("Ukulele"), which tells it apart in the menu's Chords section; blank for guitar and tablature */
 export function chordsInstrument(tab: Pick<Version, 'type' | 'instrument'>): string {
   const type = fullTypeOf(tab);

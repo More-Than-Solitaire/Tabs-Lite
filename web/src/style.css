@@ -1388,7 +1388,7 @@ span.more-versions {
   margin: 0.5rem 0.75rem;
 }
 
-.no-other-versions {
+.versions-end {
   margin: 0;
   padding: 0.5rem 0.75rem;
   color: var(--muted);
