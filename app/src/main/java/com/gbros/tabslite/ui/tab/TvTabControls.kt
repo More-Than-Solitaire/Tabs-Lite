@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -59,6 +58,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -152,7 +152,7 @@ internal fun TvTabTopBar(
                 if (showPin) {
                     IconToggleButton(checked = chordsPinned, onCheckedChange = onChordsPinnedToggled) {
                         Icon(
-                            imageVector = if (chordsPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                            imageVector = if (chordsPinned) Icons.Filled.PushPin else ImageVector.vectorResource(R.drawable.ic_chords),
                             contentDescription = stringResource(R.string.tab_pin_chords),
                         )
                     }

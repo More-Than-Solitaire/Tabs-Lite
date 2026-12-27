@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A chord diagram's grid, the same as the website's `chords` icon (Icon.tsx) -->
+<vector
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#000"
+        android:pathData="M4 3h16v2H4zM4 6h1.5v15H4zm4.8 0h1.5v15H8.800zm4.900 0h1.500v15h-1.500zM18.500 6H20v15h-1.500zM5 10h14v1.300H5zm0 5h14v1.300H5zm0 4.700h14V21H5z" />
+</vector>
