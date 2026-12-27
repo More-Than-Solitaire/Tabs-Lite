@@ -71,19 +71,7 @@ struct ChordSheet: View {
     /// The chord the diagrams are of: a simpler one when there are no shapes for the one tapped
     private var shownChord: String { chords.chordNotation.display(details.simplerChord ?? details.chord) }
 
-    /// What to say when there are no shapes for the chord (`missingChordNote`), or nil when its own are shown
-    private var missingNote: String? {
-        let chord = chords.chordNotation.display(details.chord)
-        let missing: String
-        if let simpler = details.simplerChord {
-            missing = L.s("chord_missing_simpler_shown", chord, chords.chordNotation.display(simpler))
-        } else if details.variations.isEmpty {
-            missing = L.s("chord_missing", chord)
-        } else {
-            return nil
-        }
-        return details.missingReported ? missing + " " + L.s("chord_missing_reported") : missing
-    }
+    private var missingNote: String? { chords.missingNote(details) }
 
     @ViewBuilder private var content: some View {
         switch details.loadingState {

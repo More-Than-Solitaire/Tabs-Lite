@@ -138,15 +138,7 @@ struct TVSearchResults: View {
         .onChange(of: state.results.map(\.id)) { loadMoreIfAtEnd() }
     }
 
-    /// Fetches the next page when the end of the results is on screen, but not after an error, which waits for Try again
-    private func loadMoreIfAtEnd() {
-        guard !state.allResultsLoaded else { return }
-        switch state.loadingState {
-        case .loading, .error: return
-        case .notStarted, .success: break
-        }
-        if state.results.last.map({ visibleIds.contains($0.id) }) ?? true { viewModel.onMoreSearchResultsNeeded() }
-    }
+    private func loadMoreIfAtEnd() { viewModel.loadMore(ifAtEndOf: visibleIds) }
 
     /// "Chords 5 · Tabs 2"
     private func counts(_ result: SongSearchResult) -> String {

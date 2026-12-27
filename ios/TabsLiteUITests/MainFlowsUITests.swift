@@ -379,6 +379,10 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(ada.waitForExistence(timeout: Self.wait))
         XCTAssertTrue(app.buttons["Remove Grace"].exists)
         ada.tap()
+        // it asks first
+        let remove = app.buttons["Remove"]
+        XCTAssertTrue(remove.waitForExistence(timeout: Self.wait))
+        remove.tap()
         waitUntilGone(ada)
         XCTAssertTrue(app.buttons["Remove Grace"].exists)
     }
@@ -388,6 +392,10 @@ final class MainFlowsUITests: XCTestCase {
         let ben = app.buttons["Remove Ben"]
         XCTAssertTrue(ben.waitForExistence(timeout: Self.wait))
         ben.tap()
+        // it asks first
+        let remove = app.buttons["Remove"]
+        XCTAssertTrue(remove.waitForExistence(timeout: Self.wait))
+        remove.tap()
         waitUntilGone(ben)
         XCTAssertTrue(app.buttons["Remove Grace"].exists)
     }

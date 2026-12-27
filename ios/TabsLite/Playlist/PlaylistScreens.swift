@@ -280,7 +280,7 @@ private struct SharePlaylistSheet: View {
                 }
 
                 if state.memberCount > 0 || !(state.people ?? []).isEmpty {
-                    PeopleWithAccessSection(people: state.people, removing: state.removingMembers, error: state.peopleError, onRetry: { viewModel.loadPeople() }) { viewModel.removeMember(uid: $0) }
+                    PeopleWithAccessSection(people: state.people, removing: state.removingMembers, error: state.peopleError, onRetry: { viewModel.loadPeople() }) { viewModel.askToRemoveMember(uid: $0) }
                 }
             }
             .navigationTitle(L.s("playlist_action_share"))
@@ -292,6 +292,11 @@ private struct SharePlaylistSheet: View {
         .onChange(of: state.memberCount, initial: true) { _, count in
             if count > 0 { viewModel.loadPeople() }
         }
+        .removePersonSheet(
+            state.confirmingRemoval, isTab: false,
+            onConfirm: { viewModel.onRemoveMemberConfirmed(links: $0) { link in Task { @MainActor in presentShareSheet(for: link) } } },
+            onDismiss: { viewModel.onRemoveMemberDismissed() }
+        )
         .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown)
     }
 }

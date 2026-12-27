@@ -33,6 +33,7 @@ import com.gbros.tabslite.ui.common.SongSelection
 import com.gbros.tabslite.ui.common.SongSelectionUiState
 import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.common.UserMessage
+import com.gbros.tabslite.ui.common.launchFeedback
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -445,14 +446,8 @@ class HomeViewModel(
     }
 
     /** Sends the user's feedback, with the screenshot if they kept it; does nothing if [message] is blank */
-    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
-        if (message.isBlank()) return
-        val tags = UserFeedback.tags(signedIn = account.signedInUid.value != null, pro = account.isPlus.value)
-        viewModelScope.launch {
-            val sent = withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
-            progress.update { it.copy(userMessage = UserMessage(if (sent) Message.FeedbackSent else Message.FeedbackFailed)) }
-        }
-    }
+    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) =
+        viewModelScope.launchFeedback(feedback, account, ioDispatcher, message, email, screenshot) { progress.update { state -> state.copy(userMessage = it) } }
 
     /** Called once the screen has shown the user message, so it isn't shown again */
     fun onUserMessageShown() {

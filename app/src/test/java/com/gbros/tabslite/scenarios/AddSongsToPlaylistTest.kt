@@ -2,6 +2,7 @@ package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.testing.playlistOf
 import com.gbros.tabslite.testing.TestHomeScreen
 import com.gbros.tabslite.ui.common.SortBy
 import org.junit.Assert.assertEquals
@@ -25,18 +26,6 @@ class AddSongsToPlaylistTest {
         val tab = backend.addTab(songName = songName, artistName = "Artist")
         newTabScreen(tab.tabId).tapFavorite()
         settle()
-    }
-
-    /** Creates a playlist named [title] holding [songs] in order; returns its ID. */
-    private fun TestApp.playlistOf(title: String, vararg songs: String): Int {
-        newHome().createPlaylist(title)
-        val playlist = newHome().state.shown().playlists.single { it.title == title }
-        for (song in songs) {
-            val tab = backend.addTab(songName = song, artistName = "Artist")
-            newTabScreen(tab.tabId).addToPlaylist(playlist)
-            settle()
-        }
-        return playlist.playlistId
     }
 
     /** The song names the playlist screen shows for [playlistId], in order. */

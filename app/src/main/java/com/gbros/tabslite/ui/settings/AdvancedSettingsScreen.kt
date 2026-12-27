@@ -18,8 +18,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -29,7 +27,6 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.TextField
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -61,6 +58,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.AutoscrollMode
@@ -136,11 +134,7 @@ fun AdvancedSettingsScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(text = stringResource(id = R.string.advanced_settings_title)) },
-            navigationIcon = {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(id = R.string.generic_action_back))
-                }
-            }
+            navigationIcon = { BackButton(onClick = onNavigateBack) }
         )
         Column(
             modifier = Modifier
@@ -217,8 +211,51 @@ fun AdvancedSettingsScreen(
     }
 }
 
-/** Whether the app is light or dark, or follows the device */
+/** A setting's choice, with a menu of its [options]; those that are [isLocked] need Pro, so they're marked and can't be picked */
 @OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> SettingDropdown(
+    selected: T,
+    options: List<T>,
+    labelResId: (T) -> Int,
+    onSelected: (T) -> Unit,
+    isLocked: (T) -> Boolean = { false },
+) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = Modifier.padding(top = 8.dp)
+    ) {
+        TextField(
+            value = stringResource(id = labelResId(selected)),
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            colors = ExposedDropdownMenuDefaults.textFieldColors(),
+            modifier = Modifier.tvFieldKeys { expanded = true }.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                val locked = isLocked(option)
+                DropdownMenuItem(
+                    text = { Text(stringResource(id = labelResId(option))) },
+                    onClick = {
+                        onSelected(option)
+                        expanded = false
+                    },
+                    enabled = !locked,
+                    trailingIcon = if (locked) {
+                        { ProBadge(isPlus = false) }
+                    } else null
+                )
+            }
+        }
+    }
+}
+
+/** Whether the app is light or dark, or follows the device */
 @Composable
 private fun ThemeSetting(
     theme: ThemeSelection,
@@ -227,33 +264,12 @@ private fun ThemeSetting(
 ) {
     Column(modifier = modifier) {
         Text(text = stringResource(id = R.string.theme_selection_title), style = MaterialTheme.typography.titleMedium)
-        var expanded by remember { mutableStateOf(false) }
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = it },
-            modifier = Modifier.padding(top = 8.dp)
-        ) {
-            TextField(
-                value = stringResource(id = theme.labelResId()),
-                onValueChange = {},
-                readOnly = true,
-                singleLine = true,
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                modifier = Modifier.tvFieldKeys { expanded = true }.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-            )
-            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                listOf(ThemeSelection.System, ThemeSelection.ForceLight, ThemeSelection.ForceDark).forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(id = option.labelResId())) },
-                        onClick = {
-                            onThemeChange(option)
-                            expanded = false
-                        }
-                    )
-                }
-            }
-        }
+        SettingDropdown(
+            selected = theme,
+            options = listOf(ThemeSelection.System, ThemeSelection.ForceLight, ThemeSelection.ForceDark),
+            labelResId = ThemeSelection::labelResId,
+            onSelected = onThemeChange,
+        )
     }
 }
 
@@ -399,7 +415,6 @@ private fun ChordNotationSetting(
  * What a Bluetooth page turner or foot pedal press does on the tab screen; a Pro setting, so without Pro
  * the dropdown shows Off, its other modes are marked Pro and disabled, and a button gets Pro.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PageTurnerSetting(
     mode: PageTurnerMode,
@@ -414,39 +429,14 @@ private fun PageTurnerSetting(
             description = stringResource(id = R.string.page_turner_setting_description),
             isPro = isPro,
         )
-        var expanded by remember { mutableStateOf(false) }
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = it },
-            modifier = Modifier.padding(top = 8.dp)
-        ) {
-            TextField(
-                value = stringResource(id = (if (isPro) mode else PageTurnerMode.Off).labelResId()),
-                onValueChange = {},
-                readOnly = true,
-                singleLine = true,
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                modifier = Modifier.tvFieldKeys { expanded = true }.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-            )
-            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                PageTurnerMode.entries.forEach { option ->
-                    // Off is what free accounts have, so only the other modes need Pro
-                    val locked = !isPro && option != PageTurnerMode.Off
-                    DropdownMenuItem(
-                        text = { Text(stringResource(id = option.labelResId())) },
-                        onClick = {
-                            onModeChange(option)
-                            expanded = false
-                        },
-                        enabled = !locked,
-                        trailingIcon = if (locked) {
-                            { ProBadge(isPlus = false) }
-                        } else null
-                    )
-                }
-            }
-        }
+        SettingDropdown(
+            selected = if (isPro) mode else PageTurnerMode.Off,
+            options = PageTurnerMode.entries,
+            labelResId = PageTurnerMode::labelResId,
+            onSelected = onModeChange,
+            // Off is what free accounts have, so only the other modes need Pro
+            isLocked = { !isPro && it != PageTurnerMode.Off },
+        )
         GetProButton(isPro = isPro, onNavigateToAccount = onNavigateToAccount)
     }
 }

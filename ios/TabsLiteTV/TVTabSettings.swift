@@ -272,7 +272,7 @@ struct TVChordDetails: View {
             ProgressView()
         } else {
             VStack(alignment: .leading, spacing: 40) {
-                if let note = missingNote(details) { Text(note).foregroundStyle(.secondary) }
+                if let note = chords.missingNote(details) { Text(note).foregroundStyle(.secondary) }
                 // focusable, so the remote can scroll through them
                 if chords.instrument == .piano {
                     ForEach(details.pianoVoicings, id: \.self) { voicing in
@@ -289,20 +289,6 @@ struct TVChordDetails: View {
                 }
             }
         }
-    }
-
-    /// Why the shapes aren't of the chord itself, or there are none; nil when they are
-    private func missingNote(_ details: ChordDetailsUiState) -> String? {
-        let chord = chords.chordNotation.display(details.chord)
-        let missing: String
-        if let simpler = details.simplerChord {
-            missing = L.s("chord_missing_simpler_shown", chord, chords.chordNotation.display(simpler))
-        } else if chords.instrument != .piano && details.variations.isEmpty {
-            missing = L.s("chord_missing", chord)
-        } else {
-            return nil
-        }
-        return details.missingReported ? missing + " " + L.s("chord_missing_reported") : missing
     }
 }
 

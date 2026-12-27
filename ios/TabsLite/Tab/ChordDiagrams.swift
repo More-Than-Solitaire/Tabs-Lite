@@ -170,3 +170,20 @@ struct PianoKeyboardView: View {
         .accessibilityLabel(voicing.inversion == 0 ? L.s("piano_root_position") : L.s("piano_inversion", voicing.inversion))
     }
 }
+
+extension TabChordsUiState {
+    /// What to say when there are no shapes for the chord in `details` (`missingChordNote`), or nil when its own are shown; piano
+    /// chords always have theirs
+    func missingNote(_ details: ChordDetailsUiState) -> String? {
+        let chord = chordNotation.display(details.chord)
+        let missing: String
+        if let simpler = details.simplerChord {
+            missing = L.s("chord_missing_simpler_shown", chord, chordNotation.display(simpler))
+        } else if instrument != .piano && details.variations.isEmpty {
+            missing = L.s("chord_missing", chord)
+        } else {
+            return nil
+        }
+        return details.missingReported ? missing + " " + L.s("chord_missing_reported") : missing
+    }
+}

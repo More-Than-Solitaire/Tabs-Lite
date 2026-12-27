@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.Group
@@ -40,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.withPlainLineBreaks
 import kotlinx.coroutines.delay
@@ -85,11 +85,7 @@ fun PlaylistHeader(
                         .onFocusChanged { titleField.focusChanged(it.isFocused) }
                 )
             },
-            navigationIcon = {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.generic_action_back))
-                }
-            },
+            navigationIcon = { BackButton(onClick = onNavigateBack) },
             actions = {
                 if (onSharePlaylist != null) {
                     IconButton(onClick = onSharePlaylist) {

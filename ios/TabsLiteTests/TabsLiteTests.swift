@@ -758,7 +758,13 @@ final class SharingTests: XCTestCase {
         XCTAssertNil(sharing.state.people)
         sharing.loadPeople()
         XCTAssertEqual(sharing.state.people?.map(\.name), ["Ada", "Grace"])
-        sharing.removePerson(uid: "uid-ada")
+        sharing.askToRemovePerson(uid: "uid-ada")
+        XCTAssertEqual(sharing.state.confirmingRemoval?.person.name, "Ada")
+        sharing.onRemovePersonDismissed()
+        XCTAssertNil(sharing.state.confirmingRemoval)
+        XCTAssertEqual(sharing.state.people?.count, 2)
+        sharing.askToRemovePerson(uid: "uid-ada")
+        sharing.onRemovePersonConfirmed(links: .keep) { _ in XCTFail("the links were kept") }
         XCTAssertEqual(sharing.state.people?.map(\.name), ["Grace"])
         XCTAssertFalse(store.tabs[SampleData.myPrivateTabId]!.readers.contains("uid-ada"))
     }
@@ -768,7 +774,8 @@ final class SharingTests: XCTestCase {
         let playlist = FakePlaylistViewModel(store: store, playlistId: 2)
         XCTAssertEqual(playlist.state.memberCount, 2)
         playlist.loadPeople()
-        playlist.removeMember(uid: "uid-ben")
+        playlist.askToRemoveMember(uid: "uid-ben")
+        playlist.onRemoveMemberConfirmed(links: .keep) { _ in XCTFail("the links were kept") }
         XCTAssertEqual(playlist.state.people?.map(\.uid), ["uid-grace"])
         XCTAssertEqual(playlist.state.memberCount, 1)
     }
