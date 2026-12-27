@@ -104,9 +104,9 @@ private struct TVTabContent: View {
             }
             if state.hasChords {
                 Button { viewModel.onChordsPinnedToggled(pinChords: !state.chords.pinnedInLandscape, landscape: true) } label: {
-                    // the hidden symbol makes the button the size of the others, whose icons are symbols
-                    Image(systemName: "pin").hidden().overlay {
-                        Image(state.chords.pinnedInLandscape ? "PinFilled" : "Pin").resizable().aspectRatio(contentMode: .fill)
+                    // the symbol, hidden while the chords aren't pinned, keeps the button the size of the others, whose icons are symbols
+                    Image(systemName: "pin.fill").opacity(state.chords.pinnedInLandscape ? 1 : 0).overlay {
+                        if !state.chords.pinnedInLandscape { Image("Chords").resizable().aspectRatio(contentMode: .fill) }
                     }
                 }
                 .accessibilityLabel(L.s("ios_pin_chords"))
