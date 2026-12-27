@@ -406,6 +406,11 @@ function TabView({
   };
   // in the side rail, pinned chords stick on their own, beside the tab
   const pinnedAbove = pinned && hasChords && railWidth === 0;
+  const chordStripAbove = {
+    ...chordStrip,
+    rows: pinnedAbove ? prefs.pinnedChordRows : null,
+    onRowsChange: pinnedAbove ? (pinnedChordRows: number) => updatePrefs({ pinnedChordRows }) : undefined,
+  };
 
   const content = (
     <>
@@ -545,7 +550,7 @@ function TabView({
             ? {
                 pinned,
                 onPinnedChange: chordStrip.onPinnedChange,
-                pinnedStrip: pinnedAbove && <ChordStrip {...chordStrip} fingers={false} />,
+                pinnedStrip: pinnedAbove && <ChordStrip {...chordStripAbove} fingers={false} />,
                 strip: <ChordStrip {...chordStrip} hidePin />,
                 picker: <ChordInstrumentPicker choice={choice} isPlus={isPlus} chordTunings={prefs.chordTunings} onChange={updatePrefs} />,
               }
@@ -584,7 +589,7 @@ function TabView({
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
       <div class={pinnedAbove ? 'tab-controls pinned' : 'tab-controls'} data-covers={pinnedAbove ? '' : undefined}>
-        {hasChords && railWidth === 0 && <ChordStrip {...chordStrip} />}
+        {hasChords && railWidth === 0 && <ChordStrip {...chordStripAbove} />}
         <TabToolbar
           toolbarRef={toolbar}
           covers={!pinnedAbove}

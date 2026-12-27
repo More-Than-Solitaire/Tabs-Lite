@@ -12,7 +12,6 @@ import {
 import type { Preferences } from '../../store/settings';
 import { offerPro } from './getPro';
 import { InstrumentTuningPicker } from './InstrumentTuningPicker';
-import { ProBadge } from './ProBadge';
 
 interface Props {
   /** What's shown now, after the Pro fallback. */
@@ -29,7 +28,6 @@ interface Props {
  */
 export function ChordInstrumentPicker({ choice, isPlus, onChange, chordTunings }: Props) {
   const tunings = isStringInstrument(choice.instrument) ? TUNINGS[choice.instrument] : [];
-  const needsPro = instrumentInfo(choice.instrument).pro || tunings.length > 1;
 
   const chooseInstrument = (instrument: ChordInstrument) => {
     if (!isAvailable(instrument, null, isPlus)) {
@@ -54,14 +52,14 @@ export function ChordInstrumentPicker({ choice, isPlus, onChange, chordTunings }
   return (
     <div class="chord-instrument-picker">
       <InstrumentTuningPicker
-        instruments={INSTRUMENTS.map((i) => ({ value: i.id, label: i.pro && !isPlus ? `${i.label} (Pro)` : i.label }))}
+        instruments={INSTRUMENTS.map((i) => ({ value: i.id, label: i.label, pro: i.pro }))}
         instrument={choice.instrument}
         onInstrument={chooseInstrument}
-        tunings={tunings.map((t) => ({ value: t.notes, label: t.pro && !isPlus ? `${tuningLabel(t)} (Pro)` : tuningLabel(t) }))}
+        tunings={tunings.map((t) => ({ value: t.notes, label: tuningLabel(t), pro: t.pro }))}
         tuning={choice.tuning?.notes ?? ''}
         onTuning={chooseTuning}
+        isPlus={isPlus}
       />
-      {needsPro && <ProBadge isPro={isPlus} />}
     </div>
   );
 }

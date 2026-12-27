@@ -25,6 +25,7 @@ describe('parsePreferences', () => {
       pinChords: true,
       pinChordsLandscape: false,
       pinnedChordColumns: 3,
+      pinnedChordRows: 2,
       favoritesSort: 'songName',
       playlistsSort: 'dateModified',
       simplifyLevel: 1,
@@ -50,6 +51,7 @@ describe('parsePreferences', () => {
       pinChords: true,
       pinChordsLandscape: 'no',
       pinnedChordColumns: 0,
+      pinnedChordRows: 1.5,
     });
     expect(parsed).toEqual({ ...defaults, pinChords: true, chordCustomization: { added: ['MIN7'], removed: [], keepBass: null, keepRepeats: null } });
   });
