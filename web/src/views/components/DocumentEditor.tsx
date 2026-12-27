@@ -57,7 +57,7 @@ const LINE_HEIGHT_EM = 2.8;
 /** Where a line's letters start below the top of the line, in ems: below the room for the chord */
 const LETTERS_TOP_EM = (LINE_HEIGHT_EM - 1.2) / 2;
 
-/** How far a chord has to be dragged before it moves rather than opening its menu, in pixels */
+/** How far a chord has to be dragged before it moves rather than being selected, in pixels */
 const DRAG_SLOP_PX = 4;
 
 /** How soon, in milliseconds, and how close, in pixels, a second tap has to follow the first to select a word */
@@ -76,7 +76,6 @@ type Update = (update: (state: DocumentEditorState) => DocumentEditorState) => v
 
 type ChordRequest =
   | { kind: 'addAtCursor' }
-  | { kind: 'menu'; line: number; index: number }
   | { kind: 'rename'; line: number; index: number; current: string };
 
 /**
@@ -227,8 +226,7 @@ export function DocumentEditor({
     };
   }, []);
 
-  // a mouse gets the menu from a click on the chord, and the bar shouldn't change with every arrow key
-  const selectedChord = isTouchScreen() ? state.selectedChord : null;
+  const { selectedChord } = state;
 
   const setField = (index: number) => (el: HTMLElement | null) => {
     if (el) fields.current.set(index, el);
@@ -265,7 +263,6 @@ export function DocumentEditor({
                 fieldRef={setField(index)}
                 onChange={onChange}
                 onMoveCursor={onMoveCursor}
-                onChordRequest={setChordRequest}
               />
             );
           }
@@ -297,7 +294,6 @@ export function DocumentEditor({
           <ChordMenu
             content={content}
             chord={selectedChord}
-            inBar
             // the cursor goes with the chord, which mustn't open a closed keyboard
             onChange={(update) => tapped(() => onChange(update))()}
             onRename={(current) => setChordRequest({ ...selectedChord, kind: 'rename', current })}
@@ -337,15 +333,6 @@ export function DocumentEditor({
             onChange((s) => renameChord(s, { line: chordRequest.line, index: chordRequest.index }, name));
             setChordRequest(null);
           }}
-          onClose={() => setChordRequest(null)}
-        />
-      )}
-      {chordRequest?.kind === 'menu' && (
-        <ChordMenu
-          content={content}
-          chord={{ line: chordRequest.line, index: chordRequest.index }}
-          onChange={onChange}
-          onRename={(current) => setChordRequest({ ...chordRequest, kind: 'rename', current })}
           onClose={() => setChordRequest(null)}
         />
       )}
@@ -399,8 +386,8 @@ function cursorRow(field: HTMLTextAreaElement): { top: number; bottom: number } 
 
 /**
  * A section of text in a textarea that wraps, with its chords drawn in the room above each row. Touching the text
- * or a chord only moves the cursor, at a chord to select it. Holding a chord, or just beside it, opens its menu, or drags
- * it above another letter of the section. A mouse drags chords, and opens their menu with a click, without holding them.
+ * or a chord only moves the cursor, at a chord to select it. Holding a chord, or just beside it, does too, or drags it
+ * above another letter of the section. A mouse drags chords without holding them.
  */
 function ChordTextSection({
   content,
@@ -412,7 +399,6 @@ function ChordTextSection({
   fieldRef,
   onChange,
   onMoveCursor,
-  onChordRequest,
 }: {
   content: EditorContent;
   section: EditorSection;
@@ -425,7 +411,6 @@ function ChordTextSection({
   fieldRef: (el: HTMLElement | null) => void;
   onChange: Update;
   onMoveCursor: Update;
-  onChordRequest: (request: ChordRequest) => void;
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const mirror = useRef<HTMLDivElement>(null);
@@ -507,9 +492,6 @@ function ChordTextSection({
     onChange((s) => selectChord(s, { line, index }));
   };
 
-  /** A dialog would close the keyboard, so while that's open the bar above it is the menu */
-  const openMenu = (mark: ChordMark) => (isTouchScreen() && isKeyboardOpen() ? selectMark(mark) : onChordRequest({ kind: 'menu', line: mark.line, index: mark.index }));
-
   /** The text beside a chord was tapped, in the room where the chord can be held: does what the text field would */
   const textTapped = ({ clientX, clientY }: MouseEvent) => {
     const copy = mirror.current;
@@ -532,7 +514,7 @@ function ChordTextSection({
     const pressed = press.current;
     press.current = null;
     // a screen reader's click comes without a press
-    if (!pressed) return openMenu(mark);
+    if (!pressed) return selectMark(mark);
     if (!pressed.touch || pressed.held) return;
     if (pressed.onName) selectMark(pressed.mark);
     else textTapped(e);
@@ -594,7 +576,7 @@ function ChordTextSection({
       button.removeEventListener('pointercancel', end);
       setDrag(null);
       if (ev.type === 'pointercancel') return;
-      if (pressed.held && !pressed.moved) openMenu(mark);
+      if (pressed.held && !pressed.moved) selectMark(mark);
       else if (target) {
         const to = target;
         onChange((s) => editContent(s, (content) => moveChordTo(content, mark.line, mark.index, to)));
@@ -681,7 +663,7 @@ function ChordTextSection({
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  openMenu(mark);
+                  selectMark(mark);
                 }
               }}
             >
@@ -957,11 +939,10 @@ function FretPad({ onKey, onDone, undoRedo }: { onKey: (key: FretPadKey) => void
   );
 }
 
-/** Change, move or delete one chord: a dialog, or with `inBar` a row of buttons for the bar, which keep the focus in the text */
+/** Change, move or delete one chord: a row of buttons for the bar, which can't cover the chord and keep the focus in the text */
 function ChordMenu({
   content,
   chord: place,
-  inBar = false,
   onChange,
   onRename,
   onClose,
@@ -969,69 +950,39 @@ function ChordMenu({
   content: EditorContent;
   /** Which chord it's for */
   chord: ChordPlace;
-  inBar?: boolean;
   onChange: Update;
   onRename: (current: string) => void;
   onClose: () => void;
 }) {
   const editorLine = content.lines[place.line]?.line;
   const chord = editorLine?.kind === 'chord' ? editorLine.chords[place.index] : undefined;
-  useEffect(() => {
-    if (!chord) onClose();
-  }, [chord]);
   if (!chord) return null;
   // moving pushes the chords in the way along, so this one keeps its place in the line's order
   const move = (delta: number) => onChange((s) => moveChord(s, place, delta));
   const remove = () => {
     onChange((s) => editContent(s, (content) => removeChordAt(content, place.line, place.index)));
-    if (!inBar) onClose();
   };
-  if (inBar) {
-    return (
-      <div class="chord-bar-row chord-menu" role="toolbar" aria-label={`Chord ${chord.name}`} onMouseDown={keepFocus}>
-        <div class="chord-bar">
-          <strong>{chord.name}</strong>
-          <button type="button" aria-label="Move left" disabled={chord.offset === 0} onClick={() => move(-1)}>
-            ←
-          </button>
-          <button type="button" aria-label="Move right" onClick={() => move(1)}>
-            →
-          </button>
-          <button type="button" onClick={() => onRename(chord.name)}>
-            Change
-          </button>
-          <button type="button" class="danger" onClick={remove}>
-            Delete
-          </button>
-        </div>
-        <button type="button" class="icon-button" aria-label="Close" onClick={onClose}>
-          ✕
-        </button>
-      </div>
-    );
-  }
   return (
-    <Modal title={`Chord ${chord.name}`} onClose={onClose}>
-      <div class="actions">
-        <button type="button" disabled={chord.offset === 0} onClick={() => move(-1)}>
-          ← Move left
+    <div class="chord-bar-row chord-menu" role="toolbar" aria-label={`Chord ${chord.name}`} onMouseDown={keepFocus}>
+      <div class="chord-bar">
+        <strong>{chord.name}</strong>
+        <button type="button" aria-label="Move left" disabled={chord.offset === 0} onClick={() => move(-1)}>
+          ←
         </button>
-        <button type="button" onClick={() => move(1)}>
-          Move right →
+        <button type="button" aria-label="Move right" onClick={() => move(1)}>
+          →
         </button>
-      </div>
-      <div class="actions">
         <button type="button" onClick={() => onRename(chord.name)}>
-          Change chord
+          Change
         </button>
         <button type="button" class="danger" onClick={remove}>
-          Delete chord
-        </button>
-        <button type="button" class="primary" onClick={onClose}>
-          Done
+          Delete
         </button>
       </div>
-    </Modal>
+      <button type="button" class="icon-button" aria-label="Close" onClick={onClose}>
+        ✕
+      </button>
+    </div>
   );
 }
 

@@ -3183,7 +3183,7 @@ fieldset.card legend {
   font-weight: 700;
 }
 
-/* What to do with the chord the cursor is at, on touch screens */
+/* What to do with the chord the cursor is at */
 .chord-menu .chord-bar {
   align-items: center;
 }

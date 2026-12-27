@@ -8,7 +8,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsFocused
@@ -43,7 +42,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** What touching the visual tab editor does: a tap moves the cursor, and holding a chord drags it or opens its menu */
+/** What touching the visual tab editor does: a tap moves the cursor, and holding a chord drags or selects it */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
@@ -113,15 +112,15 @@ class DocumentEditorTouchTest {
         assertEquals(6, actions.cursor)
         assertEquals(ChordPlace(0, 0), actions.selected)
         field.assertIsFocused()
-        compose.onNodeWithText("Change chord").assertDoesNotExist()
         assertTrue(haptics.isEmpty())
     }
 
     @Test
-    fun holdingAChordOpensItsMenu() {
+    fun holdingAChordSelectsIt() {
         chord.performTouchInput { longClick() }
 
-        compose.onNodeWithText("Change chord").assertIsDisplayed()
+        assertEquals(ChordPlace(0, 0), actions.selected)
+        assertEquals(6, actions.cursor)
         assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
         assertEquals(null, actions.droppedAt)
     }
@@ -138,7 +137,7 @@ class DocumentEditorTouchTest {
 
         assertEquals(DocPosition(0, 0), actions.droppedAt)
         assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
-        compose.onNodeWithText("Change chord").assertDoesNotExist()
+        assertEquals(null, actions.selected)
     }
 
     /** A place in the field [right] dp past the chord's right edge, at the height of the chord */
@@ -150,11 +149,12 @@ class DocumentEditorTouchTest {
     }
 
     @Test
-    fun holdingJustBesideAChordOpensItsMenuRatherThanSelectingAWord() {
+    fun holdingJustBesideAChordSelectsItRatherThanAWord() {
         val place = beside(15f)
         field.performTouchInput { longClick(place) }
 
-        compose.onNodeWithText("Change chord").assertIsDisplayed()
+        assertEquals(ChordPlace(0, 0), actions.selected)
+        assertEquals(6, actions.cursor)
         assertTrue(actions.selections.none { it.min != it.max })
         assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
     }
@@ -189,7 +189,7 @@ class DocumentEditorTouchTest {
         compose.waitForIdle()
 
         assertTrue("${actions.selections}", actions.selections.any { it.min == 22 && it.max == 28 })
-        compose.onNodeWithText("Change chord").assertDoesNotExist()
+        assertEquals(null, actions.selected)
     }
 
     @Test
@@ -254,7 +254,7 @@ class DocumentEditorTouchTest {
 
         assertEquals(null, actions.droppedAt)
         assertTrue(haptics.isEmpty())
-        compose.onNodeWithText("Change chord").assertDoesNotExist()
+        assertEquals(null, actions.selected)
     }
 
     @Test

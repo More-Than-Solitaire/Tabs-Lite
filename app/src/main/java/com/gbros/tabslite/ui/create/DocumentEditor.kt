@@ -100,10 +100,8 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
@@ -124,14 +122,12 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.ChordLine
 import com.gbros.tabslite.data.tab.editor.ChordPlace
 import com.gbros.tabslite.data.tab.editor.DocPosition
-import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
 import com.gbros.tabslite.data.tab.editor.EditorSection
 import com.gbros.tabslite.data.tab.editor.StaffCursor
@@ -314,10 +310,7 @@ fun DocumentEditor(
                                 undoneAt = undoneAt,
                                 onAim = { offset -> value = value.copy(selection = TextRange(offset)) },
                                 onValueChange = onValueChange,
-                                onChangeChord = { line, chordIndex, name -> chordPicker = ChordPickerRequest.Rename(line, chordIndex, name) },
-                                onMoveChord = actions::moveChord,
                                 onDropChord = actions::moveChordTo,
-                                onDeleteChord = actions::removeChord,
                                 selectedChord = state.selectedChord,
                                 onSelectChord = actions::selectChord,
                                 onFocused = actions::closeFretPad,
@@ -425,8 +418,8 @@ private fun chordMarks(content: EditorContent, section: EditorSection): List<Cho
 
 /**
  * A section of text, with its chords drawn in the room above each line. A tap only ever moves the cursor, on a chord
- * to the letter it's above, which selects it. Holding a chord, or just beside it, opens its menu, or drags it above
- * another letter of the section.
+ * to the letter it's above, which selects it. Holding a chord, or just beside it, does too, or drags it above another
+ * letter of the section.
  */
 @Composable
 private fun ChordTextField(
@@ -444,10 +437,7 @@ private fun ChordTextField(
     /** Puts the cursor of the field, which doesn't have the focus yet, at this offset of its text without telling the ViewModel */
     onAim: (offset: Int) -> Unit,
     onValueChange: (TextFieldValue) -> Unit,
-    onChangeChord: (line: Int, chordIndex: Int, name: String) -> Unit,
-    onMoveChord: (line: Int, chordIndex: Int, delta: Int) -> Unit,
     onDropChord: (line: Int, chordIndex: Int, to: DocPosition) -> Unit,
-    onDeleteChord: (line: Int, chordIndex: Int) -> Unit,
     /** The chord to highlight, or null for none */
     selectedChord: ChordPlace?,
     /** Called for a chord that was tapped, once the cursor is at it */
@@ -461,8 +451,6 @@ private fun ChordTextField(
     var dropTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     // the chord being held (one of the marks) and how far it has been dragged, or null
     var held by remember { mutableStateOf<Pair<Int, Offset>?>(null) }
-    // which of the marks has its menu open, or null
-    var menuFor by remember { mutableStateOf<Int?>(null) }
     val haptics = LocalHapticFeedback.current
     val systemConfiguration = LocalViewConfiguration.current
     val fieldConfiguration = remember(systemConfiguration) { FieldViewConfiguration(systemConfiguration) }
@@ -543,6 +531,7 @@ private fun ChordTextField(
 
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     isAimed = false
+                    isOnChord = true
                     try {
                         held = index to Offset.Zero
                         val dragged = dragHeld(down) { by ->
@@ -552,7 +541,10 @@ private fun ChordTextField(
                         val mark = currentMarks.getOrNull(index)
                         when {
                             dragged == null || mark == null -> {}
-                            dragged == Offset.Zero -> menuFor = index
+                            dragged == Offset.Zero -> {
+                                awaitPointerEvent(PointerEventPass.Final)
+                                chordTapped(mark)
+                            }
                             else -> targetOf(index, dragged)?.let { currentOnDropChord(mark.line, mark.chordIndex, positionOf(currentText, currentSection.start, it)) }
                         }
                     } finally {
@@ -610,17 +602,11 @@ private fun ChordTextField(
             modifier = Modifier.matchParentSize(),
             content = {
                 marks.forEachIndexed { index, mark ->
-                    ChordMenuButton(
+                    PlacedChordName(
                         name = mark.name,
                         isSelected = selectedChord == ChordPlace(mark.line, mark.chordIndex),
                         dragged = held?.takeIf { it.first == index }?.second,
-                        menuExpanded = menuFor == index,
-                        onMenuExpandedChange = { menuFor = if (it) index else null },
                         onTap = { chordTapped(mark) },
-                        onChange = { onChangeChord(mark.line, mark.chordIndex, mark.name) },
-                        onMoveLeft = { onMoveChord(mark.line, mark.chordIndex, -1) },
-                        onMoveRight = { onMoveChord(mark.line, mark.chordIndex, 1) },
-                        onDelete = { onDeleteChord(mark.line, mark.chordIndex) },
                     )
                 }
             }
@@ -683,8 +669,8 @@ private suspend fun AwaitPointerEventScope.awaitHold(down: PointerInputChange): 
     } == null
 
 /**
- * Follows the finger that went [down] until it's let go, keeping it from the text and from scrolling. Calls [onDrag] with
- * how far it has gone, and returns that: zero if it stayed where it was, or null if the touch was cancelled.
+ * Follows the finger that went [down] until it's let go, keeping it from the text and from scrolling once it moves. Calls
+ * [onDrag] with how far it has gone, and returns that: zero if it stayed where it was, or null if the touch was cancelled.
  */
 private suspend fun AwaitPointerEventScope.dragHeld(down: PointerInputChange, onDrag: (Offset) -> Unit): Offset? {
     var by = Offset.Zero
@@ -695,9 +681,11 @@ private suspend fun AwaitPointerEventScope.dragHeld(down: PointerInputChange, on
         val change = changes.firstOrNull { it.id == down.id } ?: return null
         val isCancelled = change.isConsumed
         by += change.positionChangeIgnoreConsumed()
-        changes.forEach { it.consume() }
-        if (change.changedToUpIgnoreConsumed()) return if (isCancelled) null else if (moved) by else Offset.Zero
-        if (!moved && by.getDistance() > viewConfiguration.touchSlop) moved = true
+        val isUp = change.changedToUpIgnoreConsumed()
+        if (!isUp && by.getDistance() > viewConfiguration.touchSlop) moved = true
+        // one that stays is a tap to the field
+        if (moved) changes.forEach { it.consume() }
+        if (isUp) return if (isCancelled) null else if (moved) by else Offset.Zero
         if (moved) onDrag(by)
     }
 }
@@ -817,31 +805,18 @@ private fun StaffField(
 }
 
 /**
- * A chord above the text, moved by [dragged] while it's held (null while it isn't), with its menu if [menuExpanded].
- * [ChordTextField] handles touches on it; [onTap] is for screen readers.
+ * A chord above the text, moved by [dragged] while it's held (null while it isn't). [ChordTextField] handles touches on
+ * it; [onTap] is for screen readers.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChordMenuButton(
-    name: String,
-    isSelected: Boolean,
-    dragged: Offset?,
-    menuExpanded: Boolean,
-    onMenuExpandedChange: (Boolean) -> Unit,
-    onTap: () -> Unit,
-    onChange: () -> Unit,
-    onMoveLeft: () -> Unit,
-    onMoveRight: () -> Unit,
-    onDelete: () -> Unit,
-) {
+private fun PlacedChordName(name: String, isSelected: Boolean, dragged: Offset?, onTap: () -> Unit) {
     val optionsLabel = stringResource(id = R.string.action_chord_options)
     Box(
         modifier = Modifier
             .zIndex(if (dragged != null) 1f else 0f)
             .semantics(mergeDescendants = true) {
                 selected = isSelected
-                onClick { onTap(); true }
-                onLongClick(label = optionsLabel) { onMenuExpandedChange(true); true }
+                onClick(label = optionsLabel) { onTap(); true }
             }
             .graphicsLayer {
                 translationX = dragged?.x ?: 0f
@@ -849,37 +824,6 @@ private fun ChordMenuButton(
             }
     ) {
         ChordName(text = name, fontSizeSp = EDITOR_FONT_SIZE_SP, highlighted = isSelected || dragged != null)
-        val keyboardIsOpen = WindowInsets.isImeVisible
-        DropdownMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { onMenuExpandedChange(false) },
-            // a menu that takes the focus closes the keyboard
-            properties = remember(menuExpanded) { PopupProperties(focusable = !keyboardIsOpen) },
-            // the usual color is hard to tell from the editor's background
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            shadowElevation = 8.dp,
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(id = R.string.action_change_chord)) },
-                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
-                onClick = { onMenuExpandedChange(false); onChange() }
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(id = R.string.action_move_chord_left)) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) },
-                onClick = onMoveLeft // keep the menu open so the chord can be nudged repeatedly
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(id = R.string.action_move_chord_right)) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null) },
-                onClick = onMoveRight
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(id = R.string.generic_action_delete)) },
-                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
-                onClick = { onMenuExpandedChange(false); onDelete() }
-            )
-        }
     }
 }
 
