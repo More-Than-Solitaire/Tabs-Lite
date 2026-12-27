@@ -37,6 +37,8 @@ import com.gbros.tabslite.ui.theme.AppTheme
 private val HEIGHT = 40.dp
 /** Each of the down and up buttons, with room for the control's round end */
 private val BUTTON_WIDTH = 42.dp
+/** The room around the cross that resets it, which keeps it clear of the number and of the up button */
+private val RESET_WIDTH = 48.dp
 
 /**
  * One control to transpose down (left) and up (right), saying "Transpose" between them or, once transposed, by how many half
@@ -83,9 +85,11 @@ private fun TransposedBy(halfSteps: Int, modifier: Modifier) {
             text = if (halfSteps > 0) "+$halfSteps" else "$halfSteps",
             style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
-            modifier = Modifier.semantics { contentDescription = description },
+            modifier = Modifier.padding(start = 8.dp).semantics { contentDescription = description },
         )
-        Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.tab_transpose_reset), modifier = Modifier.padding(start = 4.dp).size(16.dp))
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.width(RESET_WIDTH)) {
+            Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.tab_transpose_reset), modifier = Modifier.size(20.dp))
+        }
     }
 }
 
