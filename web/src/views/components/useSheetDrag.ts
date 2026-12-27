@@ -26,8 +26,8 @@ export function useSheetDrag(dialog: RefObject<HTMLDialogElement | null>, layout
     const onStart = (event: TouchEvent) => {
       const target = event.target as Element;
       outside = target === el;
-      // sliders and text are dragged for their own sake, and a tap on the backdrop closes it
-      const own = target === el || target.closest('input[type="range"], textarea');
+      // sliders, text and open menus are dragged for their own sake, and a tap on the backdrop closes it
+      const own = target === el || target.closest('input[type="range"], textarea, select');
       start = layoutRef.current && event.touches.length === 1 && !own ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
       dragging = false;
       distance = speed = 0;

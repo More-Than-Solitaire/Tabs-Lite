@@ -49,10 +49,28 @@ export function widestChordRail(availableWidth: number, chordWidth: number, gap:
 /**
  * How many chord diagrams wide the rail becomes when its edge is dragged `distance` outwards
  * (negative makes it narrower) from `startColumns`: the nearest whole number of chords, each
- * `columnWidth` including the space between them, up to `widest`.
+ * `columnWidth` including the space between them, up to `widest`. 0 means dragged shut, which unpins the chords.
  */
 export function draggedChordRailColumns(startColumns: number, distance: number, columnWidth: number, widest: number): number {
-  return Math.max(1, Math.min(widest, Math.round(startColumns + distance / columnWidth)));
+  return Math.max(0, Math.min(Math.max(1, widest), Math.round(startColumns + distance / columnWidth)));
+}
+
+/**
+ * The most rows the user can make the chords pinned above the tab: as many as fit in `availableHeight`, but no more than
+ * the tab's `chordCount`, and at least one.
+ */
+export function tallestPinnedChords(availableHeight: number, rowHeight: number, gap: number, chordCount: number): number {
+  return widestChordRail(availableHeight, rowHeight, gap, chordCount);
+}
+
+/** How many chords go across each of `rows` rows, so only the last row can have fewer */
+export function pinnedChordsPerRow(rows: number, chordCount: number): number {
+  return Math.max(1, Math.ceil(chordCount / Math.max(1, rows)));
+}
+
+/** Like [draggedChordRailColumns], for the rows of the chords pinned above the tab: `distance` is downwards */
+export function draggedPinnedChordRows(startRows: number, distance: number, rowHeight: number, tallest: number): number {
+  return draggedChordRailColumns(startRows, distance, rowHeight, tallest);
 }
 
 /** A phone's layout: `bar` upright, with controls at the bottom; `rail` on its side, with navigation at the left */
