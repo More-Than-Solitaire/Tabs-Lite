@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.DropdownMenu
@@ -163,7 +162,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                 // a toggle, so a screen reader says whether the chords are pinned
                 IconToggleButton(checked = chordsPinned, onCheckedChange = onChordsPinnedToggled) {
                     Icon(
-                        imageVector = if (chordsPinned) Icons.Filled.PushPin else ImageVector.vectorResource(R.drawable.ic_chords),
+                        imageVector = ImageVector.vectorResource(if (chordsPinned) R.drawable.ic_chords_pinned else R.drawable.ic_chords),
                         contentDescription = stringResource(R.string.tab_pin_chords),
                     )
                 }
