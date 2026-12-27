@@ -34,6 +34,7 @@ function ignoreReleaseClick() {
 
 /** The press under way */
 interface Press {
+  /** Where it started, in window px */
   x: number;
   y: number;
   /** Whether it has been held long enough, and `hold` was called */

@@ -24,6 +24,7 @@ export interface SongSelection {
   enabled: boolean;
   /** Whether any are picked, so a tap picks or unpicks instead of opening the song */
   selecting: boolean;
+  /** Whether the song is picked */
   isSelected: (key: string) => boolean;
   /** Props for the song's row */
   rowProps: (key: string) => Record<string, unknown>;
