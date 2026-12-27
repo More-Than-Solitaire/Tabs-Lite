@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useAccount } from '../../account/account';
+import { hasFlag, setFlag } from '../../store/flags';
 import { runsAsApp } from '../../store/install';
 import { inThisPlace, mayForgetLibrary } from '../text';
 import { isAndroid, PLAY_STORE_URL } from '../links';
@@ -7,22 +8,6 @@ import { Modal } from './Modal';
 
 /** Set once someone chooses Continue, so the warning shows once per visit (per browser tab). */
 const ACKNOWLEDGED_KEY = 'tabslite:localOnlyAck';
-
-function acknowledged(): boolean {
-  try {
-    return sessionStorage.getItem(ACKNOWLEDGED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function acknowledge() {
-  try {
-    sessionStorage.setItem(ACKNOWLEDGED_KEY, '1');
-  } catch {
-    // can't remember it; the warning shows again next time
-  }
-}
 
 /**
  * Without Pro, favorites and playlists made on the web stay in this browser. `guard(action)` runs
@@ -35,7 +20,7 @@ export function useLocalOnlyGuard() {
 
   const guard = (action: () => void) => {
     // someone who may have Pro isn't told to get it while that loads
-    if (isPlus || !plusKnown || acknowledged()) action();
+    if (isPlus || !plusKnown || hasFlag(ACKNOWLEDGED_KEY, 'session')) action();
     else setPending(() => action);
   };
 
@@ -63,7 +48,7 @@ export function useLocalOnlyGuard() {
         <button
           type="button"
           onClick={() => {
-            acknowledge();
+            setFlag(ACKNOWLEDGED_KEY, true, 'session');
             pending();
             setPending(null);
           }}

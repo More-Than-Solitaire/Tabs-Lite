@@ -332,16 +332,12 @@ sub LoadNames(library as object)
         end for
     end for
     names = {}
-    ' the answers hold whole tabs, so a few at a time, and not without end
+    ' not without end: a library can hold thousands of songs
     while missing.Count() > 0 and names.Count() < 300
-        ids = []
-        while missing.Count() > 0 and ids.Count() < 15
-            ids.Push(missing.Shift().EncodeUriComponent())
-        end while
-        answer = SendRequest(ApiUrl() + "/tabs?ids=" + ids.Join(","), {}, "")
-        if answer.code <> 200 or answer.json = invalid or answer.json.tabs = invalid then exit while
-        for each found in answer.json.tabs
-            if IsTabId(found.id) then names[found.id] = { song: TextOr(found.song_name, ""), artist: TextOr(found.artist_name, "") }
+        found = NextPublicTabs(missing)
+        if found = invalid then exit while
+        for each item in found
+            names[item.id] = { song: TextOr(item.song_name, ""), artist: TextOr(item.artist_name, "") }
         end for
     end while
     if names.Count() > 0 then m.top.result = { action: "names", status: "ok", message: "", data: names }

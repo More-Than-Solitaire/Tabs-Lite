@@ -4,32 +4,23 @@ import Observation
 import Shared
 import SharedStubs
 
-@Observable
-final class AccountAdapter: AccountViewModeling {
-    private let kotlin: Shared.AccountViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.AccountUiState
-    @ObservationIgnored private var collector: StateCollector?
+final class AccountAdapter: ViewModelAdapter<Shared.AccountViewModel, Shared.AccountUiState, SharedStubs.AccountUiState>, AccountViewModeling {
     #if !os(tvOS)
     /// Whether the user is confirming with Apple before their account is deleted, so a second tap doesn't ask again
-    @ObservationIgnored private var isRevokingApple = false
+    private var isRevokingApple = false
     #endif
 
     init(_ kotlin: Shared.AccountViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.AccountUiState(kotlin.state.value)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.AccountUiState(value)
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.AccountUiState($0) }
     }
-
-    deinit { lifetime.clear() }
 
     func subscribe(monthly: Bool) { kotlin.subscribe(host: NoUiHost.shared, plan: monthly ? .monthly : .yearly) }
     func restorePurchases() { kotlin.restorePurchases() }
     func signInWithApple(idToken: String, rawNonce: String) { kotlin.signInWithApple(idToken: idToken, rawNonce: rawNonce) }
     func signInWithGoogle() { kotlin.signInWithGoogle(host: NoUiHost.shared) }
+    func signInWithPasskey() { kotlin.signInWithPasskey(host: NoUiHost.shared) }
+    func addPasskey() { kotlin.addPasskey(host: NoUiHost.shared) }
+    func removePasskey(id: String) { kotlin.removePasskey(id: id) }
     func sendEmailLink(email: String) { kotlin.sendEmailLink(email: email) }
     func finishEmailSignIn(email: String) { kotlin.finishEmailSignIn(email: email) }
     func retryLink() { kotlin.retryLink() }
@@ -70,6 +61,16 @@ extension SharedStubs.AccountUiState {
         linkState = SharedStubs.LinkState(state.linkState)
         emailLinkSentTo = state.emailLinkSentTo
         needsEmailToFinishSignIn = state.needsEmailToFinishSignIn
+        arePasskeysAvailable = state.arePasskeysAvailable
+        passkeys = state.passkeys?.map { passkey in
+            SharedStubs.PasskeyItem(
+                id: passkey.id,
+                name: passkey.name,
+                createdAt: Date(timeIntervalSince1970: Double(passkey.createdAt.toEpochMilliseconds()) / 1000),
+                lastUsedAt: passkey.lastUsedAt.map { Date(timeIntervalSince1970: Double($0.toEpochMilliseconds()) / 1000) }
+            )
+        }
+        passkeysFailed = state.passkeysFailed
         isBusy = state.isBusy
         errorMessage = state.error.map { L.s($0.message.key, $0.details ?? "") }
     }
@@ -96,27 +97,17 @@ extension SharedStubs.LinkState {
     }
 }
 
-@Observable
-final class SharedPlaylistAdapter: SharedPlaylistViewModeling {
-    private let kotlin: Shared.SharedPlaylistViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.SharedPlaylistUiState
-    @ObservationIgnored private var collector: StateCollector?
+final class SharedPlaylistAdapter: ViewModelAdapter<Shared.SharedPlaylistViewModel, Shared.SharedPlaylistUiState, SharedStubs.SharedPlaylistUiState>, SharedPlaylistViewModeling {
     /// Called once with the copy the ViewModel saved (its `savedCopyPlaylistId`)
     private let onSavedCopy = OneShotCallback<Int>(keepsUnclaimed: true)
 
     init(_ kotlin: Shared.SharedPlaylistViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.SharedPlaylistUiState(kotlin.state.value)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            guard let self else { return }
-            state = SharedStubs.SharedPlaylistUiState(value)
-            onSavedCopy.deliver(value.savedCopyPlaylistId.map { Int($0.intValue) }) { self.kotlin.onSavedCopyOpened() }
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.SharedPlaylistUiState($0) }
     }
 
-    deinit { lifetime.clear() }
+    override func received(_ value: Shared.SharedPlaylistUiState) {
+        onSavedCopy.deliver(value.savedCopyPlaylistId.map { Int($0.intValue) }) { self.kotlin.onSavedCopyOpened() }
+    }
 
     func retry() { kotlin.retry() }
 

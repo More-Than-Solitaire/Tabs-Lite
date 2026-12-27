@@ -100,17 +100,7 @@ struct SearchResultsScreen: View {
         .onChange(of: state.results.map(\.id)) { loadMoreIfAtEnd() }
     }
 
-    /// Fetches the next page when the end of the results is on screen. Not after an error, which waits for
-    /// Try again.
-    private func loadMoreIfAtEnd() {
-        guard !state.allResultsLoaded else { return }
-        switch state.loadingState {
-        case .loading, .error: return
-        case .notStarted, .success: break
-        }
-        let atEnd = state.results.last.map { visibleIds.contains($0.id) } ?? true
-        if atEnd { viewModel.onMoreSearchResultsNeeded() }
-    }
+    private func loadMoreIfAtEnd() { viewModel.loadMore(ifAtEndOf: visibleIds) }
 
     /// Whether the results end with writing a tab for the song searched for (`SearchScreen.kt`'s `WriteTabRow`)
     private var canWriteTab: Bool {

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.data.AccountError
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.AccountUser
+import com.gbros.tabslite.data.Passkey
 import com.gbros.tabslite.data.ProPlan
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.Sponsorship
@@ -18,6 +19,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -85,6 +87,12 @@ data class AccountUiState(
      * their email address to finish signing in
      */
     val needsEmailToFinishSignIn: Boolean = false,
+    /** Whether passkeys can be used on this device, to sign in or for the account */
+    val arePasskeysAvailable: Boolean = false,
+    /** The signed in account's passkeys, oldest first, or null while they aren't loaded */
+    val passkeys: List<Passkey>? = null,
+    /** Whether [passkeys] couldn't be loaded */
+    val passkeysFailed: Boolean = false,
     /** Whether the user signed in with this screen's own buttons, rather than with an emailed link, which says so itself */
     val signedInHere: Boolean = false,
     /** Whether an account action (signing in or out, sending a sign-in link, deleting the account) is running */
@@ -117,6 +125,10 @@ class AccountViewModel(
         val nothingToRestore: Boolean = false,
         /** Whether the last action was signing in and didn't fail; the user may have cancelled it */
         val finishedSigningIn: Boolean = false,
+        /** [AccountUiState.passkeys] */
+        val passkeys: List<Passkey>? = null,
+        /** [AccountUiState.passkeysFailed] */
+        val passkeysFailed: Boolean = false,
     )
 
     /** Whether this edition has Pro */
@@ -194,6 +206,21 @@ class AccountViewModel(
 
     init {
         viewModelScope.launch { sponsorships.refresh() }
+        if (account.arePasskeysAvailable) {
+            viewModelScope.launch {
+                account.signedInUid.collectLatest { uid ->
+                    // never one account's under another
+                    progress.update { it.copy(passkeys = null, passkeysFailed = false) }
+                    if (uid != null) loadPasskeys()
+                }
+            }
+        }
+    }
+
+    /** Loads the signed in account's passkeys into [progress] */
+    private suspend fun loadPasskeys() {
+        val loaded = account.loadPasskeys()
+        progress.update { it.copy(passkeys = loaded, passkeysFailed = loaded == null) }
     }
 
     /** The sponsored Pro that [AccountUiState] shows */
@@ -249,6 +276,9 @@ class AccountViewModel(
             linkState = account.linkState,
             needsEmailToFinishSignIn = account.pendingEmailLink != null,
             emailLinkSentTo = progress.emailLinkSentTo,
+            arePasskeysAvailable = this.account.arePasskeysAvailable,
+            passkeys = progress.passkeys,
+            passkeysFailed = progress.passkeysFailed,
             signedInHere = account.user != null && progress.finishedSigningIn,
             isBusy = progress.isBusy,
             error = progress.error,
@@ -289,6 +319,31 @@ class AccountViewModel(
     /** Signs in with Google, showing progress and then any error */
     fun signInWithGoogle(host: UiHost) = runSignIn {
         account.signInWithGoogle(host)
+    }
+
+    /** Signs in with a passkey the user picks, showing progress and then any error */
+    fun signInWithPasskey(host: UiHost) = runSignIn {
+        account.signInWithPasskey(host)
+    }
+
+    /** Adds a passkey of this device to the signed in account */
+    fun addPasskey(host: UiHost) = runBusy {
+        when (val result = account.addPasskey(host)) {
+            is AccountRepository.AddPasskeyResult.Added -> {
+                // if the others didn't load, showing only this one would hide them
+                if (progress.value.passkeys == null) loadPasskeys() else progress.update { it.copy(passkeys = it.passkeys.orEmpty() + result.passkey) }
+                null
+            }
+            AccountRepository.AddPasskeyResult.Cancelled -> null
+            is AccountRepository.AddPasskeyResult.Failed -> result.error
+        }
+    }
+
+    /** Removes the passkey [id] from the signed in account */
+    fun removePasskey(id: String) = runBusy {
+        val error = account.removePasskey(id)
+        if (error == null) progress.update { state -> state.copy(passkeys = state.passkeys?.filter { it.id != id }) }
+        error
     }
 
     /** Signs in with the ID token and raw nonce from Sign in with Apple */

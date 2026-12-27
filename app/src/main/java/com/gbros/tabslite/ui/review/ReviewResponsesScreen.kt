@@ -9,12 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Text
@@ -32,6 +30,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.ui.common.CenteredListWidth
@@ -68,11 +67,7 @@ fun ReviewResponsesScreen(state: ReviewResponsesUiState, onNavigateToTab: (tabId
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(stringResource(R.string.title_review_responses)) },
-            navigationIcon = {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.generic_action_back))
-                }
-            },
+            navigationIcon = { BackButton(onClick = onNavigateBack) },
         )
         if (state.responses.isNotEmpty()) {
             CenteredListWidth(contentPadding = navigationBarPadding()) { padding ->

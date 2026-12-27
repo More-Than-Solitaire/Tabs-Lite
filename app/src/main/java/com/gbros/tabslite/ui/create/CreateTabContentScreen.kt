@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
@@ -58,6 +57,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.ui.common.ListMaxWidth
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.appContainer
@@ -397,11 +397,7 @@ fun CreateTabContentScreen(
                         }
                     }
                 },
-                navigationIcon = {
-                    IconButton(onClick = leave) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(id = R.string.generic_action_back))
-                    }
-                },
+                navigationIcon = { BackButton(onClick = leave) },
                 actions = {
                     IconButton(onClick = {
                         keyboardController?.hide()

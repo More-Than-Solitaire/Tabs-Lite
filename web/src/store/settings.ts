@@ -46,6 +46,8 @@ export interface Preferences {
   pinChordsLandscape: boolean;
   /** How many chords wide the pinned chords are in landscape, in every tab; null fits them to the screen until the user chooses. */
   pinnedChordColumns: number | null;
+  /** How many rows of chords are pinned above the tab in portrait, in every tab; null for one, until the user drags them taller. */
+  pinnedChordRows: number | null;
   favoritesSort: SortBy;
   playlistsSort: PlaylistsSortBy;
   /** How far chords are simplified, from 0 (majors only) to ORIGINAL_LEVEL (every chord as written). */
@@ -69,6 +71,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   pinChords: false,
   pinChordsLandscape: true,
   pinnedChordColumns: null,
+  pinnedChordRows: null,
   favoritesSort: 'dateAdded',
   playlistsSort: 'name',
   simplifyLevel: ORIGINAL_LEVEL,
@@ -88,6 +91,11 @@ export function loadPreferences(): Preferences {
   return parsePreferences(read('preferences'));
 }
 
+/** A stored whole number from 1 up, or null for anything else */
+function count(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : null;
+}
+
 /**
  * Stored settings, with the default for each one that's missing or isn't a value this version
  * knows: another version of the page may have stored it.
@@ -96,7 +104,6 @@ export function parsePreferences(value: unknown): Preferences {
   const stored = isObject(value) ? value : {};
   const defaults = DEFAULT_PREFERENCES;
   const level = stored.simplifyLevel;
-  const columns = stored.pinnedChordColumns;
   return {
     useFlats: bool(stored.useFlats, defaults.useFlats),
     chordNotation: oneOf(CHORD_NOTATIONS, stored.chordNotation, defaults.chordNotation),
@@ -111,7 +118,8 @@ export function parsePreferences(value: unknown): Preferences {
     pageTurnerMode: oneOf(PAGE_TURNER_MODES, stored.pageTurnerMode, defaults.pageTurnerMode),
     pinChords: bool(stored.pinChords, defaults.pinChords),
     pinChordsLandscape: bool(stored.pinChordsLandscape, defaults.pinChordsLandscape),
-    pinnedChordColumns: typeof columns === 'number' && Number.isInteger(columns) && columns >= 1 ? columns : defaults.pinnedChordColumns,
+    pinnedChordColumns: count(stored.pinnedChordColumns),
+    pinnedChordRows: count(stored.pinnedChordRows),
     favoritesSort: oneOf(SORTS, stored.favoritesSort, defaults.favoritesSort),
     playlistsSort: oneOf(PLAYLISTS_SORTS, stored.playlistsSort, defaults.playlistsSort),
     simplifyLevel: typeof level === 'number' && Number.isInteger(level) && level >= 0 && level <= ORIGINAL_LEVEL ? level : defaults.simplifyLevel,

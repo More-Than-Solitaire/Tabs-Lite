@@ -13,14 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +44,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.sync.SharedPlaylist
 import com.gbros.tabslite.ui.common.navigationBarPadding
@@ -152,11 +151,7 @@ fun SharedPlaylistScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
             },
-            navigationIcon = {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.generic_action_back))
-                }
-            },
+            navigationIcon = { BackButton(onClick = onNavigateBack) },
         )
 
         when (status) {

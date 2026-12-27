@@ -57,6 +57,20 @@ public protocol SearchViewModeling: AnyObject, Observable {
     func onSearchAllTypes()
 }
 
+public extension SearchViewModeling {
+    /// Fetches the next page when the last result is one of `visibleIds`, the results on screen. Not after an error, which
+    /// waits for Try again.
+    func loadMore(ifAtEndOf visibleIds: Set<String>) {
+        guard !state.allResultsLoaded else { return }
+        switch state.loadingState {
+        case .loading, .error: return
+        case .notStarted, .success: break
+        }
+        let atEnd = state.results.last.map { visibleIds.contains($0.id) } ?? true
+        if atEnd { onMoreSearchResultsNeeded() }
+    }
+}
+
 /// `ui.search.SongVersionViewModel`
 public protocol SongVersionViewModeling: AnyObject, Observable {
     var state: SongVersionUiState { get }
@@ -210,8 +224,13 @@ public protocol PlaylistViewModeling: AnyObject, Observable {
     func invite(onInvited: @escaping (_ link: String) -> Void)
     /// Load who the playlist is shared with
     func loadPeople()
-    /// Stop sharing the playlist with the person with `uid`
-    func removeMember(uid: String)
+    /// Ask before removing the person with `uid`, checking for invite links that still work: `state.confirmingRemoval`
+    func askToRemoveMember(uid: String)
+    /// Don't remove the person asked about
+    func onRemoveMemberDismissed()
+    /// Remove the person asked about, doing `links` with the invite links that still work; `onNewLink` gets the new one, if
+    /// they're replaced
+    func onRemoveMemberConfirmed(links: InviteLinksChoice, onNewLink: @escaping (_ link: String) -> Void)
 }
 
 /// `ui.common.JoinViewModel`: joining a private tab or playlist with the invite from its link
@@ -228,7 +247,13 @@ public protocol TabSharingViewModeling: AnyObject, Observable {
     func createInvite(onCreated: @escaping (_ link: String) -> Void)
     /// Load who has access, for the tab's author
     func loadPeople()
-    func removePerson(uid: String)
+    /// Ask before removing the person with `uid`, checking for invite links that still work: `state.confirmingRemoval`
+    func askToRemovePerson(uid: String)
+    /// Don't remove the person asked about
+    func onRemovePersonDismissed()
+    /// Remove the person asked about, doing `links` with the invite links that still work; `onNewLink` gets the new one, if
+    /// they're replaced
+    func onRemovePersonConfirmed(links: InviteLinksChoice, onNewLink: @escaping (_ link: String) -> Void)
     /// Stop having access to a tab someone else shared with the user
     func leave()
     func onMessageShown()
@@ -371,6 +396,10 @@ public protocol AccountViewModeling: AnyObject, Observable {
     func restorePurchases()
     func signInWithApple(idToken: String, rawNonce: String)
     func signInWithGoogle()
+    func signInWithPasskey()
+    /// Add a passkey of this device to the account
+    func addPasskey()
+    func removePasskey(id: String)
     func sendEmailLink(email: String)
     func finishEmailSignIn(email: String)
     func retryLink()

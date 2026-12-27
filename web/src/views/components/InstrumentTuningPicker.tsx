@@ -1,7 +1,11 @@
+import { ProMark } from './ProBadge';
+
 /** An instrument or tuning to pick; `value` is what picking it gives */
 export interface PickerOption<T extends string = string> {
   value: T;
   label: string;
+  /** Whether it's marked as a Tabs Lite Pro one */
+  pro?: boolean;
 }
 
 /**
@@ -15,6 +19,7 @@ export function InstrumentTuningPicker<I extends string>({
   tunings,
   tuning,
   onTuning,
+  isPlus = true,
 }: {
   instruments: PickerOption<I>[];
   instrument: I;
@@ -23,6 +28,8 @@ export function InstrumentTuningPicker<I extends string>({
   /** Empty if none is picked, or there's none */
   tuning: string;
   onTuning: (tuning: string) => void;
+  /** Whether the user has Pro, which only matters if some options need it */
+  isPlus?: boolean;
 }) {
   return (
     <>
@@ -37,10 +44,9 @@ export function InstrumentTuningPicker<I extends string>({
             onInstrument(picked);
           }}
         >
+          <PickedOption />
           {instruments.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
+            <Option key={option.value} option={option} isPlus={isPlus} />
           ))}
         </select>
       )}
@@ -54,18 +60,42 @@ export function InstrumentTuningPicker<I extends string>({
             onTuning(picked);
           }}
         >
+          <PickedOption />
           {!tunings.some((option) => option.value === tuning) && (
             <option value={tuning} disabled>
               Set tuning
             </option>
           )}
           {tunings.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
+            <Option key={option.value} option={option} isPlus={isPlus} />
           ))}
         </select>
       )}
     </>
+  );
+}
+
+/** What the closed menu shows in browsers that can style it (`appearance: base-select`), where the stylesheet leaves out the Pro mark */
+function PickedOption() {
+  return (
+    <button type="button">
+      <selectedcontent />
+    </button>
+  );
+}
+
+/** One choice, with a Pro badge after a Pro one. Browsers that can't style a menu only show its text: "Drop D (Pro)". */
+function Option({ option, isPlus }: { option: PickerOption; isPlus: boolean }) {
+  return (
+    <option value={option.value}>
+      {option.label}
+      {option.pro && (
+        <span class="option-pro">
+          <span class="option-text"> (</span>
+          <ProMark isPro={isPlus} />
+          <span class="option-text">)</span>
+        </span>
+      )}
+    </option>
   );
 }

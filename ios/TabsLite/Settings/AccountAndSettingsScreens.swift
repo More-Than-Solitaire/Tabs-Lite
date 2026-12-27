@@ -138,6 +138,7 @@ struct AccountScreen: View {
     @Environment(\.openURL) private var openURL
     @State private var email = ""
     @State private var confirmingDelete = false
+    @State private var removingPasskey: PasskeyItem?
     @State private var appleNonce = ""
     @Environment(\.colorScheme) private var colorScheme
 
@@ -157,6 +158,7 @@ struct AccountScreen: View {
                 freeSection
                 if !state.isSignedIn { signInSection }
             }
+            if state.isSignedIn && state.arePasskeysAvailable { passkeysSection }
             if state.isSignedIn { signedInSection }
         }
         .readableWidth()
@@ -180,6 +182,12 @@ struct AccountScreen: View {
             Button(L.s("account_action_delete"), role: .destructive) { viewModel.deleteAccount() }
         } message: {
             Text(L.s(state.proAvailable ? "account_delete_confirm_message" : "ios_account_delete_confirm_message_free"))
+        }
+        .alert(L.s("passkeys_remove_title"), isPresented: Binding(get: { removingPasskey != nil }, set: { if !$0 { removingPasskey = nil } }), presenting: removingPasskey) { passkey in
+            Button(L.s("generic_action_delete"), role: .destructive) { viewModel.removePasskey(id: passkey.id) }
+            Button(L.s("generic_action_close"), role: .cancel) {}
+        } message: { passkey in
+            Text(L.s("passkeys_remove_message", passkey.name))
         }
     }
 
@@ -334,6 +342,13 @@ struct AccountScreen: View {
             }
             .buttonStyle(.bordered)
 
+            if state.arePasskeysAvailable {
+                Button { viewModel.signInWithPasskey() } label: {
+                    Label(L.s("account_action_sign_in_passkey"), systemImage: "person.badge.key.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+            }
+
             if let sentTo = state.emailLinkSentTo {
                 Text(L.s("account_email_link_sent", sentTo)).font(.footnote)
             }
@@ -354,6 +369,36 @@ struct AccountScreen: View {
         } header: {
             Text(L.s("action_sign_in"))
         }
+    }
+
+    /// The account's passkeys, with adding and removing them
+    private var passkeysSection: some View {
+        Section {
+            if state.passkeysFailed { Text(L.s("passkeys_load_failed")).foregroundStyle(.red) }
+            ForEach(state.passkeys ?? []) { passkey in
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(passkey.name)
+                        Text(passkeyDates(passkey)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button(role: .destructive) { removingPasskey = passkey } label: { Image(systemName: "trash") }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(L.s("passkeys_remove", passkey.name))
+                }
+            }
+            Button(L.s("passkeys_action_add")) { viewModel.addPasskey() }
+        } header: {
+            Text(L.s("passkeys_title"))
+        } footer: {
+            Text(L.s("passkeys_about"))
+        }
+    }
+
+    private func passkeyDates(_ passkey: PasskeyItem) -> String {
+        let added = passkey.createdAt.formatted(date: .long, time: .omitted)
+        guard let used = passkey.lastUsedAt else { return L.s("passkeys_added", added) }
+        return L.s("passkeys_added_and_used", added, used.formatted(date: .long, time: .omitted))
     }
 
     private var signedInSection: some View {

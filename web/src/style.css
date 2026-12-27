@@ -1547,6 +1547,48 @@ span.more-versions {
   scrollbar-width: thin;
 }
 
+/* The handle goes under the diagrams and the pin button */
+.chord-strip.resizes-rows {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+/* Dragged shut: letting go unpins them */
+.chord-strip.shut .chord-strip-list {
+  opacity: 0.4;
+}
+
+.chord-rows-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 4.5rem;
+  height: 1.5rem;
+  /* a line of its own, in the middle */
+  margin: 0 calc(50% - 2.25rem);
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.chord-rows-handle::before {
+  content: '';
+  width: 2rem;
+  height: 0.25rem;
+  border-radius: 0.125rem;
+  background: var(--muted);
+  transition: width 0.15s;
+}
+
+.chord-rows-handle:active::before {
+  width: 3rem;
+}
+
+@media (hover: hover) {
+  .chord-rows-handle:hover::before {
+    width: 3rem;
+  }
+}
+
 .chord-strip-item {
   display: flex;
   flex-direction: column;
@@ -1837,6 +1879,72 @@ span.more-versions {
 
 .chord-instrument-picker select {
   max-width: 100%;
+}
+
+/* Where the browser can style menus, their Pro options have a badge, as in the app; elsewhere they say "(Pro)" */
+@supports (appearance: base-select) {
+  .chord-instrument-picker select,
+  .chord-instrument-picker select::picker(select) {
+    appearance: base-select;
+  }
+
+  .chord-instrument-picker select::picker-icon {
+    display: none;
+  }
+
+  .chord-instrument-picker select > button {
+    all: unset;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chord-instrument-picker select::picker(select) {
+    /* the whole width of the screen is free to it: too wide for its place, it wouldn't open upwards at the bottom either */
+    position-area: self-end span-all;
+    position-try-fallbacks: self-start span-all;
+    justify-self: anchor-center;
+    max-width: calc(100vw - 1rem);
+    margin: 0.25rem 0.5rem;
+    padding: 0.25rem 0;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--bg);
+    color: var(--fg);
+    box-shadow: 0 3px 10px rgb(0 0 0 / 0.3);
+  }
+
+  .chord-instrument-picker option {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.75rem;
+    white-space: normal;
+  }
+
+  .chord-instrument-picker option:is(:hover, :focus-visible) {
+    background: var(--secondary-container);
+  }
+
+  .chord-instrument-picker option::checkmark {
+    order: 1;
+  }
+
+  .chord-instrument-picker option:not(:has(.option-pro))::checkmark {
+    margin-left: auto;
+  }
+
+  .chord-instrument-picker .option-pro {
+    margin-left: auto;
+  }
+
+  .chord-instrument-picker :is(.option-text, selectedcontent .option-pro) {
+    display: none;
+  }
 }
 
 .chord-instrument-setting {
@@ -2294,6 +2402,24 @@ select {
 
 .benefits + .stack {
   margin-top: 1rem;
+}
+
+.passkeys {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.passkeys li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+}
+
+.passkeys .hint {
+  margin: 0;
 }
 
 .sign-in-options {
@@ -5144,6 +5270,8 @@ fieldset.card legend {
 
   .modal header.untitled .modal-title {
     position: absolute;
+    /* from the header's right edge: clipped or not, sticking out of the sheet would make it scroll sideways */
+    right: 0;
     clip-path: inset(50%);
     white-space: nowrap;
   }
@@ -5261,7 +5389,7 @@ fieldset.card legend {
 
   .tab-top .chord-strip {
     margin: 0;
-    padding: 0.25rem 0.5rem;
+    padding: 0.25rem 0.5rem 0;
     border-bottom: 1px solid var(--border);
   }
 
@@ -5794,7 +5922,8 @@ fieldset.card legend {
   .app-banner,
   .cast-bar,
   .cast-problem,
-  .chord-rail-handle {
+  .chord-rail-handle,
+  .chord-rows-handle {
     display: none;
   }
 

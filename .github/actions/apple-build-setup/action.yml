@@ -1,0 +1,45 @@
+name: Set up an Apple app's build
+description: The JDK and Gradle for building the shared Kotlin framework, and the saved Kotlin/Native compiler and Swift packages
+
+outputs:
+  spm-cache-hit:
+    description: Whether the Swift packages were restored from an entry for exactly this project.yml
+    value: ${{ steps.spm.outputs.cache-hit }}
+  spm-cache-key:
+    description: The key to save the Swift packages under
+    value: ${{ steps.spm.outputs.cache-primary-key }}
+
+runs:
+  using: composite
+  steps:
+    # The image's own JDK: setup-java doesn't find it on macOS and downloads one, which fails when Adoptium is down
+    - name: Use JDK 25
+      shell: bash
+      run: |
+        echo "JAVA_HOME=${JAVA_HOME_25_arm64:?}" >> "$GITHUB_ENV"
+        echo "$JAVA_HOME_25_arm64/bin" >> "$GITHUB_PATH"
+
+    # Only the kotlin-cache job saves this cache. setup-gradle prefers an entry saved by a job with the same ID, however
+    # old, so this job must never save one.
+    - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      with:
+        cache-read-only: true
+
+    # The Kotlin/Native compiler and its iOS dependencies, downloaded on first use. This cache (saved by the kotlin-cache
+    # job) and the Swift packages' (saved by the iPhone app's job) are only saved from master: a PR's entries can only be used by
+    # that PR, and at 0.4 and 1.4 GB they push master's out of the repository's 10 GB of cache.
+    - name: Restore Kotlin/Native
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.konan
+        key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+        restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
+
+    # Swift packages (Firebase)
+    - name: Restore Swift packages
+      id: spm
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ios/build/SourcePackages
+        key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
+        restore-keys: spm-${{ runner.os }}-

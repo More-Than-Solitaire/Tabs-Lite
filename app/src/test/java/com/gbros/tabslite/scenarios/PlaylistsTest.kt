@@ -1,6 +1,7 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.testing.playlistOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -13,20 +14,6 @@ class PlaylistsTest {
     /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
-
-    /**
-     * A playlist named [title] holding [songs], added in that order from each tab's screen
-     */
-    private fun TestApp.playlistOf(title: String, vararg songs: String): Int {
-        newHome().createPlaylist(title)
-        val playlist = newHome().state.shown().playlists.single { it.title == title }
-        for (song in songs) {
-            val tab = backend.addTab(songName = song, artistName = "Artist")
-            newTabScreen(tab.tabId).addToPlaylist(playlist)
-            settle()
-        }
-        return playlist.playlistId
-    }
 
     /** The song names the playlist screen shows for [playlistId], in order. */
     private fun TestApp.songsIn(playlistId: Int) = newPlaylistScreen(playlistId).state.shown().songs.map { it.tab.songName }

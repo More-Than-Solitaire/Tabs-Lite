@@ -23,6 +23,7 @@ import com.gbros.tabslite.data.NoAccountAuth
 import com.gbros.tabslite.data.NoAccountFunctions
 import com.gbros.tabslite.data.NoEntitlements
 import com.gbros.tabslite.data.NoGoogleSignIn
+import com.gbros.tabslite.data.NoPasskeys
 import com.gbros.tabslite.data.NoProPurchases
 import com.gbros.tabslite.data.NoSponsorships
 import com.gbros.tabslite.data.SponsorshipRepository
@@ -97,6 +98,9 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * The Google accounts on the device, as the account picker offers them
      */
     val googleAccounts = FakeGoogleSignIn()
+
+    /** The passkeys on the device, as its prompts offer them */
+    val devicePasskeys = FakePasskeys()
 
     /**
      * The device's app store, selling Tabs Lite Pro
@@ -774,6 +778,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         // what an edition without accounts wires
         auth = if (edition.accountsAvailable) accountServer else NoAccountAuth,
         googleSignIn = if (edition.accountsAvailable) googleAccounts else NoGoogleSignIn,
+        passkeys = if (edition.accountsAvailable) devicePasskeys else NoPasskeys,
         entitlements = if (edition.accountsAvailable) accountServer else NoEntitlements,
         accountFunctions = if (edition.accountsAvailable) accountServer else NoAccountFunctions,
         purchases = { if (edition.proAvailable) playStore else NoProPurchases },

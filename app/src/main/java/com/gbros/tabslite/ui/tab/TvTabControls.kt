@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -72,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.ui.common.versionMenuDetails
@@ -137,9 +137,7 @@ internal fun TvTabTopBar(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
             Box(Modifier.focusRequester(backFocus).focusGroup()) {
-                navigationIcon?.invoke() ?: IconButton(onClick = onNavigateBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.generic_action_back))
-                }
+                navigationIcon?.invoke() ?: BackButton(onClick = onNavigateBack)
             }
             Text(
                 // the tab's own title is below it at the top

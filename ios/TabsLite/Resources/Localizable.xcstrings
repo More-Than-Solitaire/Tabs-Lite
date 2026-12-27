@@ -85,6 +85,18 @@
         }
       }
     },
+    "account_action_sign_in_passkey": {
+      "comment": "Button to sign in with a passkey (the device's fingerprint, face or screen lock)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in with a passkey"
+          }
+        }
+      }
+    },
     "account_action_sign_out": {
       "comment": "Button to sign out of the Tabs Lite account",
       "extractionState": "manual",
@@ -6319,6 +6331,78 @@
         }
       }
     },
+    "message_passkey_already_added": {
+      "comment": "Shown on the account screen when adding a passkey on a device that already has one",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device already has a passkey for your account."
+          }
+        }
+      }
+    },
+    "message_passkey_failed": {
+      "comment": "Shown on the account screen when adding, removing or signing in with a passkey failed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That didn't work. Check your internet connection and try again."
+          }
+        }
+      }
+    },
+    "message_passkey_not_found": {
+      "comment": "Shown on the account screen when signing in with a passkey and the device has none",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Tabs Lite passkey found on this device. Sign in another way, then you can add one here."
+          }
+        }
+      }
+    },
+    "message_passkey_not_working": {
+      "comment": "Shown on the account screen when signing in with a passkey that was removed from the account",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That passkey doesn't work for Tabs Lite any more. Sign in another way."
+          }
+        }
+      }
+    },
+    "message_passkey_sign_in_again": {
+      "comment": "Shown on the account screen when adding a passkey long after signing in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For your security, sign out and sign in again, then add the passkey within 10 minutes."
+          }
+        }
+      }
+    },
+    "message_passkey_too_many": {
+      "comment": "Shown on the account screen when adding a passkey to an account that has 10",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An account can have 10 passkeys. Remove one first."
+          }
+        }
+      }
+    },
     "message_pdf_export_failed": {
       "comment": "Error message shown when exporting a tab to a PDF file failed",
       "extractionState": "manual",
@@ -7431,6 +7515,114 @@
           "stringUnit": {
             "state": "translated",
             "value": "What pressing a Bluetooth page turner or foot pedal does while a tab is open."
+          }
+        }
+      }
+    },
+    "passkeys_about": {
+      "comment": "Explains what passkeys are for, above the list of them",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in with your fingerprint, face or screen lock, with nothing to type."
+          }
+        }
+      }
+    },
+    "passkeys_action_add": {
+      "comment": "Button to add a passkey of this device to the account",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a passkey"
+          }
+        }
+      }
+    },
+    "passkeys_added": {
+      "comment": "Under a passkey's name; %1$@ is the date it was added",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added %1$@"
+          }
+        }
+      }
+    },
+    "passkeys_added_and_used": {
+      "comment": "Under a passkey's name; %1$@ is the date it was added and %2$@ the date it was last used",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added %1$@, last used %2$@"
+          }
+        }
+      }
+    },
+    "passkeys_load_failed": {
+      "comment": "Shown in place of the list of passkeys when it couldn't be loaded",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load your passkeys."
+          }
+        }
+      }
+    },
+    "passkeys_remove": {
+      "comment": "Description of the button that removes a passkey from the account; %1$@ is the passkey's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %1$@"
+          }
+        }
+      }
+    },
+    "passkeys_remove_message": {
+      "comment": "Body of the dialog that confirms removing a passkey; %1$@ is its name, usually a device",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@” will no longer sign in to your account. You can also delete it from the device or password manager it's saved in."
+          }
+        }
+      }
+    },
+    "passkeys_remove_title": {
+      "comment": "Title of the dialog that confirms removing a passkey from the account",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove passkey?"
+          }
+        }
+      }
+    },
+    "passkeys_title": {
+      "comment": "Title of the account screen's section that lists the account's passkeys",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passkeys"
           }
         }
       }

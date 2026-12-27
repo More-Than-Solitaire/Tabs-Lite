@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.UserMessage
+import com.gbros.tabslite.ui.common.launchFeedback
 import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.Screenshot
@@ -811,14 +812,8 @@ class CreateTabViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CreateTabUiState(mode = mode, tabLoad = form.value.tabLoad))
 
-    override fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
-        if (message.isBlank()) return
-        val tags = UserFeedback.tags(signedIn = account.signedInUid.value != null, pro = account.isPlus.value, "screen" to "create_tab")
-        viewModelScope.launch {
-            val sent = withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
-            userMessage.value = UserMessage(if (sent) Message.FeedbackSent else Message.FeedbackFailed)
-        }
-    }
+    override fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) =
+        viewModelScope.launchFeedback(feedback, account, ioDispatcher, message, email, screenshot, "screen" to "create_tab") { userMessage.value = it }
 
     override fun dismissTabGuideCard() {
         viewModelScope.launch { settings.setTabGuideCardDismissed(true) }

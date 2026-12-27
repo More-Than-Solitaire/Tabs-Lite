@@ -5,23 +5,10 @@ import Observation
 import Shared
 import SharedStubs
 
-@Observable
-final class CreateTabAdapter: CreateTabViewModeling {
-    private let kotlin: Shared.CreateTabViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.CreateTabUiState
-    @ObservationIgnored private var collector: StateCollector?
-
+final class CreateTabAdapter: ViewModelAdapter<Shared.CreateTabViewModel, Shared.CreateTabUiState, SharedStubs.CreateTabUiState>, CreateTabViewModeling {
     init(_ kotlin: Shared.CreateTabViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.CreateTabUiState(kotlin.state.value)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.CreateTabUiState(value)
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.CreateTabUiState($0) }
     }
-
-    deinit { lifetime.clear() }
 
     func dismissTabGuideCard() { kotlin.dismissTabGuideCard() }
     func makeNewVersion(openReview: Bool) { kotlin.makeNewVersion(openReview: openReview) }

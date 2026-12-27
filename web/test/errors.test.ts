@@ -13,6 +13,9 @@ describe('error codes', () => {
     expect(isCancelledSignIn({ code: 'auth/popup-closed-by-user' })).toBe(true);
     expect(isCancelledSignIn({ code: 'auth/cancelled-popup-request' })).toBe(true);
     expect(isCancelledSignIn({ code: 'auth/popup-blocked' })).toBe(false);
+    expect(isCancelledSignIn({ name: 'NotAllowedError', code: 'ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY' })).toBe(true);
+    // the microphone's refusal has the same name
+    expect(isCancelledSignIn(new DOMException('no', 'NotAllowedError'))).toBe(false);
   });
 
   it('knows a refusal from a failure', () => {

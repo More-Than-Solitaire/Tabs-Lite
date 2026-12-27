@@ -56,6 +56,7 @@ import { fullTypeOf } from '../model/versions';
 import { goBack, guardNavigation, navigate, useAskBeforeBackLeavesSite, useBackToClose } from '../router';
 import { updateLibrary } from '../store/library';
 import { deleteSavedDraft, keepWorkingDraft, savedDraft, saveDraft, workingDraft } from '../store/tabDrafts';
+import { askToConfirm } from './components/ConfirmDialog';
 import { DocumentEditor } from './components/DocumentEditor';
 import { FeedbackButton } from './components/Feedback';
 import { Icon } from './components/Icon';
@@ -247,7 +248,6 @@ export function CreateTabPage({
   const fileInput = useRef<HTMLInputElement>(null);
   const [importError, setImportError] = useState('');
   /** A file read while the editor has the user's changes, waiting for them to say it may replace them */
-  const [pendingImport, setPendingImport] = useState<FileImport | null>(null);
   const [importedSong, setImportedSong] = useState<ImportedSong | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   // opened from a search for a song to write a tab of: pick it first
@@ -261,8 +261,6 @@ export function CreateTabPage({
   const [reviewed, setReviewed] = useState(false);
   /** Leaving with changes: goes where the user was going, once they say what to do with the changes */
   const [leaving, setLeaving] = useState<{ leave: () => void } | null>(null);
-  const [askToDiscardDraft, setAskToDiscardDraft] = useState(false);
-  const [askToLoadLatest, setAskToLoadLatest] = useState(false);
   const [draftError, setDraftError] = useState('');
   const [songPickerQuery, setSongPickerQuery] = useState(songQuery);
 
@@ -593,6 +591,18 @@ export function CreateTabPage({
     leaveWith(leave);
   };
 
+  /** Whether the user agrees to lose what they've written */
+  const confirmDiscard = () =>
+    askToConfirm({ title: 'Discard changes?', text: 'What you’ve written in this tab will be lost.', action: 'Discard', cancel: 'Keep editing' });
+
+  /** Throws away the draft the user saved, and leaves, once they confirm it */
+  const discardDraft = async () => {
+    if (!(await confirmDiscard())) return;
+    setIsSavedDraft(false);
+    setSaved(null);
+    discardAndLeave(leavePage);
+  };
+
   /** Whether the review offers to make the fix a new version, since moderators may decline one this big */
   const isBigFix = useMemo(
     () => showReview && mode === 'fix' && !!original && isBigChange(original.content, markup, details.versionDescription),
@@ -687,8 +697,9 @@ export function CreateTabPage({
       }
       const read: FileImport = { imported: readTabFile(fileText), song: songOfTabFile(fileText) };
       const edited = /\S/.test(markup) && markup !== startedWith.current.content;
-      if (edited) setPendingImport(read);
-      else applyImport(read);
+      const replaces =
+        !edited || (await askToConfirm({ title: 'Replace the tab?', text: 'The file’s tab replaces what’s in the editor now.', action: 'Replace' }));
+      if (replaces) applyImport(read);
     } catch (e) {
       // the file the user picked isn't a tab, or couldn't be read: theirs to fix, so not reported
       setImportError(`Couldn’t import the file. ${(e as Error)?.message ?? String(e)}`);
@@ -841,7 +852,7 @@ export function CreateTabPage({
       {tabChanged && (
         <div class="notice notice-action">
           <span>This tab has changed since you saved this draft.</span>
-          <button type="button" class="link-button" onClick={() => setAskToLoadLatest(true)}>
+          <button type="button" class="link-button" onClick={async () => (await confirmDiscard()) && loadLatestVersion()}>
             Load latest version
           </button>
         </div>
@@ -850,7 +861,7 @@ export function CreateTabPage({
       {isSavedDraft && !tabChanged && (
         <div class="notice notice-action">
           <span>You’re carrying on from your saved draft.</span>
-          <button type="button" class="link-button" onClick={() => setAskToDiscardDraft(true)}>
+          <button type="button" class="link-button" onClick={() => void discardDraft()}>
             Discard
           </button>
         </div>
@@ -1023,26 +1034,6 @@ export function CreateTabPage({
         />
       )}
 
-      {pendingImport && (
-        <Modal title="Replace the tab?" onClose={() => setPendingImport(null)}>
-          <p>The file’s tab replaces what’s in the editor now.</p>
-          <div class="actions">
-            <button type="button" onClick={() => setPendingImport(null)}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              class="primary"
-              onClick={() => {
-                applyImport(pendingImport);
-                setPendingImport(null);
-              }}
-            >
-              Replace
-            </button>
-          </div>
-        </Modal>
-      )}
       {leaving && (
         <Modal title="Save as a draft?" onClose={() => setLeaving(null)}>
           <p>A draft stays {inThisPlace()}, and opens the next time you come back to write this tab.</p>
@@ -1055,48 +1046,6 @@ export function CreateTabPage({
             </button>
             <button type="button" class="primary" onClick={() => saveDraftAndLeave(leaving.leave)}>
               Save draft
-            </button>
-          </div>
-        </Modal>
-      )}
-      {askToDiscardDraft && (
-        <Modal title="Discard changes?" onClose={() => setAskToDiscardDraft(false)}>
-          <p>What you’ve written in this tab will be lost.</p>
-          <div class="actions">
-            <button type="button" onClick={() => setAskToDiscardDraft(false)}>
-              Keep editing
-            </button>
-            <button
-              type="button"
-              class="primary"
-              onClick={() => {
-                setAskToDiscardDraft(false);
-                setIsSavedDraft(false);
-                setSaved(null);
-                discardAndLeave(leavePage);
-              }}
-            >
-              Discard
-            </button>
-          </div>
-        </Modal>
-      )}
-      {askToLoadLatest && (
-        <Modal title="Discard changes?" onClose={() => setAskToLoadLatest(false)}>
-          <p>What you’ve written in this tab will be lost.</p>
-          <div class="actions">
-            <button type="button" onClick={() => setAskToLoadLatest(false)}>
-              Keep editing
-            </button>
-            <button
-              type="button"
-              class="primary"
-              onClick={() => {
-                setAskToLoadLatest(false);
-                loadLatestVersion();
-              }}
-            >
-              Discard
             </button>
           </div>
         </Modal>

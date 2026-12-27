@@ -474,6 +474,15 @@ class TestAccountScreen internal constructor(
      */
     fun signInWithGoogle() = viewModel.signInWithGoogle(TestUiHost)
 
+    /** Tap Sign in with a passkey and pick the newest one on the device */
+    fun signInWithPasskey() = viewModel.signInWithPasskey(TestUiHost)
+
+    /** Tap Add a passkey and confirm with the device's screen lock */
+    fun addPasskey() = viewModel.addPasskey(TestUiHost)
+
+    /** Remove the passkey [id] and confirm */
+    fun removePasskey(id: String) = viewModel.removePasskey(id)
+
     /**
      * Enter [email] to finish signing in with the sign-in link that opened the app
      */
@@ -1091,3 +1100,15 @@ class TestTabShareDialog internal constructor(
 
 /** Every version the version menu lists, section by section */
 fun TabUiState.listedVersions(): List<Tab> = versionGroups.flatMap { it.versions }
+
+/** Makes a playlist named [title] holding [songs], added in that order from each tab's screen; returns its ID */
+fun TestApp.playlistOf(title: String, vararg songs: String): Int {
+    newHome().createPlaylist(title)
+    val playlist = newHome().state.shown().playlists.single { it.title == title }
+    for (song in songs) {
+        val tab = backend.addTab(songName = song, artistName = "Artist")
+        newTabScreen(tab.tabId).addToPlaylist(playlist)
+        settle()
+    }
+    return playlist.playlistId
+}
