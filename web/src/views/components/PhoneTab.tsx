@@ -158,7 +158,7 @@ export function PhoneTab({
           aria-pressed={chords.pinned}
           onClick={() => chords.onPinnedChange(!chords.pinned)}
         >
-          <Icon name={chords.pinned ? 'pin' : 'chords'} />
+          <Icon name={chords.pinned ? 'chordsPinned' : 'chords'} />
         </button>
       )}
     </>
