@@ -1,9 +1,10 @@
 import type { RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { getCast, onTvMessage, seekTv, sendContentToTv, sendToTv, subscribeCast, useCast, type CastState } from '../../data/cast';
-import { CastScrollFollower, contentPositionAt, yForContentPosition, type BlockSpan, type CastCommand, type TvState } from '../../model/cast';
+import { CastScrollFollower, contentPositionAt, yForContentPosition, type CastCommand, type TvState } from '../../model/cast';
 import type { Tab } from '../../model/tab';
 import { countMetric } from '../../sentry';
+import { measureCastLayout, type CastLayout } from './castLayout';
 
 /** How many times to ask the TV to open the tab: the TV app may still be starting, as Cast launches it */
 const OPEN_ATTEMPTS = 10;
@@ -272,21 +273,13 @@ export function useCastScrollSync(together: boolean, article: RefObject<HTMLElem
  * Where the tab's header and content blocks are, in px from the top of the document, and how far below the top of
  * the window the two screens line up: under the sticky controls once they're stuck there. Null before the page shows.
  */
-function measure(article: HTMLElement | null, sticky: HTMLElement | null): { headerTop: number; blocks: BlockSpan[]; lineOffset: number } | null {
+function measure(article: HTMLElement | null, sticky: HTMLElement | null): (CastLayout & { lineOffset: number }) | null {
   if (!article) return null;
-  const scrollY = window.scrollY;
-  const elements = article.querySelectorAll<HTMLElement>('.cast-content > .block');
-  const blocks: BlockSpan[] = [];
-  elements.forEach((el, i) => {
-    const rect = el.getBoundingClientRect();
-    blocks.push({ top: rect.top + scrollY, bottom: rect.bottom + scrollY });
-    if (i > 0) blocks[i - 1].bottom = blocks[i].top;
-  });
   // pinned chords stick together with the toolbar, in a wrapper
   const stuck = sticky?.parentElement?.classList.contains('pinned') ? sticky.parentElement : sticky;
   const rect = stuck?.getBoundingClientRect();
   // it sticks below the notch, where there is one
   const stuckTop = stuck ? parseFloat(getComputedStyle(stuck).top) || 0 : 0;
   const lineOffset = rect && rect.top <= stuckTop + 1 ? Math.max(0, rect.bottom) : 0;
-  return { headerTop: article.getBoundingClientRect().top + scrollY, blocks, lineOffset };
+  return { ...measureCastLayout(article), lineOffset };
 }

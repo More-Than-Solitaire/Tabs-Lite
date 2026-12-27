@@ -3,7 +3,6 @@
  * Tabs Lite TV app phones cast to (`CastRepository.kt` in the app). The SDK is only loaded for Pro accounts
  * (`startCast`), like the app's, so nobody else pays for it.
  */
-import { useEffect, useState } from 'preact/hooks';
 import {
   CAST_APPLICATION_ID,
   CAST_NAMESPACE,
@@ -15,6 +14,7 @@ import {
   type TvState,
 } from '../model/cast';
 import { countMetric, reportError, setReportTags } from '../sentry';
+import { createStore, useStore } from '../store/state';
 
 /** The Web Sender SDK script; it calls `__onGCastApiAvailable` once loaded */
 const SENDER_SDK_URL = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
@@ -68,9 +68,7 @@ declare global {
   }
 }
 
-let state: CastState = { status: { kind: 'unavailable' }, tv: null };
-/** Called with every change to `state` */
-const listeners = new Set<(s: CastState) => void>();
+const store = createStore<CastState>({ status: { kind: 'unavailable' }, tv: null });
 /** Called with every message from the TV that isn't unknown, including states */
 const messageListeners = new Set<(m: TvMessage) => void>();
 let context: CastContext | null = null;
@@ -83,23 +81,17 @@ let started = false;
 
 /** The latest casting state */
 export function getCast(): CastState {
-  return state;
+  return store.get();
 }
 
 /** Calls `listener` with every change to the casting state; returns the function that stops it */
 export function subscribeCast(listener: (s: CastState) => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return store.subscribe(listener);
 }
 
 /** The casting state, re-rendering on changes */
 export function useCast(): CastState {
-  const [s, set] = useState(state);
-  useEffect(() => {
-    set(state);
-    return subscribeCast(set);
-  }, []);
-  return s;
+  return useStore(store);
 }
 
 /** Calls `listener` with each message the TV sends; returns the function that stops it */
@@ -110,8 +102,7 @@ export function onTvMessage(listener: (m: TvMessage) => void): () => void {
 
 /** Replaces the state and tells the listeners */
 function update(next: Partial<CastState>) {
-  state = { ...state, ...next };
-  listeners.forEach((l) => l(state));
+  store.set({ ...store.get(), ...next });
 }
 
 /**
@@ -144,7 +135,7 @@ function init() {
   const types = framework.CastContextEventType;
   context.addEventListener(types.CAST_STATE_CHANGED, ({ castState }) => {
     if (castState === 'NO_DEVICES_AVAILABLE' || castState === 'NOT_CONNECTED') {
-      if (state.status.kind === 'idle' || state.status.kind === 'unavailable') update({ status: { kind: 'idle', devices: castState === 'NOT_CONNECTED' } });
+      if (store.get().status.kind === 'idle' || store.get().status.kind === 'unavailable') update({ status: { kind: 'idle', devices: castState === 'NOT_CONNECTED' } });
     }
   });
   context.addEventListener(types.SESSION_STATE_CHANGED, ({ sessionState, errorCode }) => {
@@ -217,7 +208,7 @@ export function chooseTv(): void {
 
 /** Sends `command` to the TV while connected */
 export function sendToTv(command: CastCommand): void {
-  if (!session || state.status.kind !== 'connected') return;
+  if (!session || store.get().status.kind !== 'connected') return;
   const text = encodeCommand(command.type === 'OpenTab' ? { ...command, session: sessionId ?? undefined } : command);
   session.sendMessage(CAST_NAMESPACE, text).catch((e) => reportError(e, 'cast.send'));
 }

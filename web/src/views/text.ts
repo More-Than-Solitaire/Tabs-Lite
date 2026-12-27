@@ -13,3 +13,6 @@ export const inThisPlace = (): string => (runsAsApp() ? 'on this device' : 'in t
 
 /** Whether the browser may delete what the site keeps by itself: Safari does after 7 days of use without a visit, but not to an installed app */
 export const mayForgetLibrary = (): boolean => isIos() && !runsAsApp();
+
+/** How many songs a playlist has, like `1 song` or `12 songs` */
+export const songCount = (count: number): string => (count === 1 ? '1 song' : `${count} songs`);

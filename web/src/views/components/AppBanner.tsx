@@ -1,33 +1,18 @@
-import { useState } from 'preact/hooks';
 import { useLocation } from '../../router';
+import { hasFlag, useDismissed } from '../../store/flags';
 import { isAndroid, openInAppUrl } from '../links';
 
 const DISMISSED_KEY = 'tabslite:appBannerDismissed';
 
 /** Whether the banner was dismissed, now or on an earlier visit. */
-export function appBannerDismissed(): boolean {
-  try {
-    return localStorage.getItem(DISMISSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
+export const appBannerDismissed = (): boolean => hasFlag(DISMISSED_KEY);
 
 /** On Android, offers to open this page in the app. The home page makes its own offer, so not there. */
 export function AppBanner() {
   const { pathname, search } = useLocation();
-  const [dismissed, setDismissed] = useState(appBannerDismissed);
+  const [dismissed, dismiss] = useDismissed(DISMISSED_KEY);
 
   if (dismissed || !isAndroid() || pathname === '/') return null;
-
-  const dismiss = () => {
-    setDismissed(true);
-    try {
-      localStorage.setItem(DISMISSED_KEY, '1');
-    } catch {
-      // can't remember it; the banner comes back next visit
-    }
-  };
 
   return (
     <aside class="app-banner">

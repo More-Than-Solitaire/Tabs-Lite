@@ -1,5 +1,4 @@
 import { REJECTED } from '../model/tab';
-import { useEffect, useState } from 'preact/hooks';
 import {
   arrayRemove,
   arrayUnion,
@@ -55,6 +54,7 @@ import { getLibrary } from '../store/library';
 import { findSavedTabs } from '../store/offline';
 import { getAccount, loadAuth, subscribeAccount, useAccount, type AccountState } from './account';
 import { onProFeatureUsed } from './sponsorship';
+import { createStore, useStore } from '../store/state';
 
 /**
  * Sharing, like the app's PlaylistSharing and TabRepository:
@@ -115,15 +115,8 @@ function forgetInvites(playlistId: string) {
   }
 }
 
-let shares = new Map<string, PlaylistShare>();
+const store = createStore(new Map<string, PlaylistShare>());
 let loadedFor: string | null = null;
-const listeners = new Set<(s: Map<string, PlaylistShare>) => void>();
-
-function setShares(next: Map<string, PlaylistShare>) {
-  shares = next;
-  listeners.forEach((l) => l(next));
-}
-
 export function startSharing() {
   let current: string | null = null;
   let requested = false;
@@ -133,7 +126,7 @@ export function startSharing() {
       current = uid;
       requested = false;
       loadedFor = null;
-      setShares(new Map());
+      store.set(new Map());
     }
     // with Pro, playlist sync reads the same documents and calls `updateShares`
     if (!uid || requested || !account.plusKnown || account.isPlus) return;
@@ -166,7 +159,7 @@ function setSharesFrom(uid: string, docs: Iterable<[string, DocumentData]>): Map
     if (share) next.set(id, share);
   }
   loadedFor = uid;
-  setShares(next);
+  store.set(next);
   return next;
 }
 
@@ -198,22 +191,10 @@ async function refreshShare(uid: string, id: string): Promise<void> {
   const data = (await getDoc(doc(db, PLAYLISTS, id))).data();
   if (loadedFor !== uid) return; // another account signed in meanwhile
   const share = data ? shareOf(id, data, invitedPlaylists(), Date.now()) : null;
-  const next = new Map(shares);
+  const next = new Map(store.get());
   if (share) next.set(id, share);
   else next.delete(id);
-  setShares(next);
-}
-
-/** What `select` makes of how the account's playlists are shared, kept up to date. It's run again when `key` changes. */
-function useShares<T>(select: (shares: Map<string, PlaylistShare>) => T, key?: string): T {
-  const [selected, setSelected] = useState(() => select(shares));
-  useEffect(() => {
-    setSelected(select(shares));
-    const listener = (s: Map<string, PlaylistShare>) => setSelected(select(s));
-    listeners.add(listener);
-    return () => void listeners.delete(listener);
-  }, [key]);
-  return selected;
+  store.set(next);
 }
 
 /**
@@ -222,13 +203,13 @@ function useShares<T>(select: (shares: Map<string, PlaylistShare>) => T, key?: s
  */
 export function usePlaylistShare(id: string): PlaylistShare | null {
   const { isPlus } = useAccount();
-  const share = useShares((s) => s.get(id) ?? null, id);
+  const share = useStore(store, (s) => s.get(id) ?? null, id);
   return isPlus ? share : null;
 }
 
 /** IDs of the account's playlists shared with a link, even while that's paused without Pro, since it comes back. */
 export function useShareLinks(): Set<string> {
-  return useShares((s) => new Set([...s].filter(([, share]) => share.link).map(([id]) => id)));
+  return useStore(store, (s) => new Set([...s].filter(([, share]) => share.link).map(([id]) => id)));
 }
 
 /** Song and artist names of the tabs that can be loaded, by the IDs given. */
@@ -303,7 +284,7 @@ export async function sharePlaylist(id: string): Promise<string> {
   const uid = sharerUid();
   const playlist = shareablePlaylist(id);
   try {
-    const current = loadedFor === uid ? shares : await refreshShares();
+    const current = loadedFor === uid ? store.get() : await refreshShares();
     const share = current.get(id);
     if (share?.link) return shareLink(id);
     if (share?.members) throw new ShareError('This playlist is shared with people. Remove them before sharing it with a link.');
@@ -325,7 +306,7 @@ export async function sharePlaylist(id: string): Promise<string> {
 /** Stop sharing a playlist with a link, so the link stops working. */
 export async function stopSharing(id: string): Promise<void> {
   const uid = getAccount().user?.uid;
-  if (!uid || !shares.get(id)?.link) return;
+  if (!uid || !store.get().get(id)?.link) return;
   try {
     await updateDoc(doc(db, PLAYLISTS, id), { visibility: VISIBILITY_PRIVATE });
     await refreshShare(uid, id);
@@ -383,7 +364,7 @@ export async function invitePlaylist(id: string): Promise<string> {
   const uid = sharerUid();
   const playlist = shareablePlaylist(id);
   try {
-    const current = loadedFor === uid ? shares : await refreshShares();
+    const current = loadedFor === uid ? store.get() : await refreshShares();
     if (current.get(id)?.link) throw new ShareError('Stop sharing this playlist with a link before inviting people to it.');
     await writeSharedDocument(playlist, uid, VISIBILITY_PRIVATE);
     const { secret, expiresAt } = await createInvite(doc(db, PLAYLISTS, id), uid);
