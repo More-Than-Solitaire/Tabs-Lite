@@ -55,11 +55,9 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.chord.ChordMarker
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.ChordVariation
-import com.gbros.tabslite.data.chord.Finger
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.data.tab.TabContentBlock
@@ -393,66 +391,12 @@ private fun ChordModalBottomSheetPreview (showModal: Boolean) {
     """.trimIndent())
         var bottomSheetTrigger by remember { mutableStateOf(showModal) }
         var chordToShow by remember { mutableStateOf("Am") }
-        val chords = listOf(
-        ChordVariation("varid1234", "Am",
-            arrayListOf(
-                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
-                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
-                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
-            ),
-            arrayListOf(
-                ChordMarker.Open(1),
-                ChordMarker.Open(5)
-            ),
-            arrayListOf(
-                ChordMarker.Muted(6)
-            ),
-            arrayListOf(),
-            Instrument.Guitar,
-            "E A D G B E"
-        ),
-        ChordVariation("varid1234", "Am",
-            arrayListOf(
-                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
-                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
-                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
-            ),
-            arrayListOf(
-                ChordMarker.Open(1),
-                ChordMarker.Open(5)
-            ),
-            arrayListOf(
-                ChordMarker.Muted(6)
-            ),
-            arrayListOf(),
-            Instrument.Guitar,
-            "E A D G B E"
-        ),
-        ChordVariation("varid1234", "Am",
-            arrayListOf(
-                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
-                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
-                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
-            ),
-            arrayListOf(
-                ChordMarker.Open(1),
-                ChordMarker.Open(5)
-            ),
-            arrayListOf(
-                ChordMarker.Muted(6)
-            ),
-            arrayListOf(),
-            Instrument.Guitar,
-            "E A D G B E"
-        )
-    )
-
         val blocks = listOf(TabContentBlock(testCase1, tab = true))
 
         if (bottomSheetTrigger) {
             ChordModalBottomSheet(
                 title = chordToShow,
-                chordVariations = chords,
+                chordVariations = List(3) { SampleAm },
                 pianoVoicings = emptyList(),
                 instrument = Instrument.Guitar,
                 tuning = ChordTuning.standard(Instrument.Guitar),

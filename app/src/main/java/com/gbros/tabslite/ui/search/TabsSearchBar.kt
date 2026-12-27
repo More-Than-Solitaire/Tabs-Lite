@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,6 +54,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.tab.Tab
@@ -101,9 +101,7 @@ fun rememberTabsSearchBarState(viewModel: TabSearchBarViewModel, queryRevision: 
 /** The back arrow in [searchBar], which closes the bar if it's open, and otherwise calls [onNavigateBack] */
 @Composable
 internal fun SearchBarBackButton(searchBar: TabsSearchBarState, onNavigateBack: () -> Unit) {
-    IconButton(onClick = { if (searchBar.expanded) searchBar.onExpandedChange(false) else onNavigateBack() }) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(id = R.string.generic_action_back))
-    }
+    BackButton(onClick = { if (searchBar.expanded) searchBar.onExpandedChange(false) else onNavigateBack() })
 }
 
 /**

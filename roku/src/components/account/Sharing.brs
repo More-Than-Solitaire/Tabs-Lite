@@ -273,21 +273,32 @@ function PublicNames(playlist as object) as object
     ids = []
     seen = {}
     for each entry in playlist.entries
-        if not seen.DoesExist(entry.tabId) then ids.Push(entry.tabId.EncodeUriComponent())
+        if not seen.DoesExist(entry.tabId) then ids.Push(entry.tabId)
         seen[entry.tabId] = true
     end for
     names = {}
     while ids.Count() > 0
-        some = []
-        ' the answers hold whole tabs, so a few at a time
-        while ids.Count() > 0 and some.Count() < 15
-            some.Push(ids.Shift())
-        end while
-        answer = SendRequest(ApiUrl() + "/tabs?ids=" + some.Join(","), {}, "")
-        if answer.code <> 200 or answer.json = invalid or answer.json.tabs = invalid then return invalid
-        for each found in answer.json.tabs
-            if IsTabId(found.id) then names[found.id] = { song: TextOr(found.song_name, ""), artist: TextOr(found.artist_name, ""), pending: TextOr(found.status, "") = "pending" }
+        found = NextPublicTabs(ids)
+        if found = invalid then return invalid
+        for each item in found
+            names[item.id] = { song: TextOr(item.song_name, ""), artist: TextOr(item.artist_name, ""), pending: TextOr(item.status, "") = "pending" }
         end for
     end while
     return names
+end function
+
+' Takes the next few tab IDs off ids, as the answers hold whole tabs, and returns those of their tabs that are public. Invalid if they
+' couldn't be loaded.
+function NextPublicTabs(ids as object) as object
+    some = []
+    while ids.Count() > 0 and some.Count() < 15
+        some.Push(ids.Shift().EncodeUriComponent())
+    end while
+    answer = SendRequest(ApiUrl() + "/tabs?ids=" + some.Join(","), {}, "")
+    if answer.code <> 200 or answer.json = invalid or answer.json.tabs = invalid then return invalid
+    tabs = []
+    for each found in answer.json.tabs
+        if IsTabId(found.id) then tabs.Push(found)
+    end for
+    return tabs
 end function

@@ -47,6 +47,33 @@ final class OneShotCallback<Value> {
     }
 }
 
+/// What the adapters share: owns the Kotlin ViewModel, keeps its `state` converted to the Swift one the screens use, and
+/// clears the ViewModel when the adapter goes away. `Value` is the Kotlin state, `State` the Swift one.
+@Observable
+class ViewModelAdapter<Kotlin: AnyObject, Value, State> {
+    @ObservationIgnored let kotlin: Kotlin
+    private(set) var state: State
+    @ObservationIgnored private let lifetime: ViewModelLifetime
+    @ObservationIgnored private var collector: StateCollector?
+
+    /// `lifetime` is the ViewModel's, made by the subclass, which knows it is one
+    init(_ kotlin: Kotlin, _ lifetime: ViewModelLifetime, _ flow: SkieSwiftStateFlow<Value>, convert: @escaping (Value) -> State) {
+        self.kotlin = kotlin
+        self.lifetime = lifetime
+        state = convert(flow.value)
+        collector = StateCollector(flow) { [weak self] value in
+            guard let self else { return }
+            state = convert(value)
+            received(value)
+        }
+    }
+
+    deinit { lifetime.clear() }
+
+    /// Called with each Kotlin state once `state` shows it, for what the ViewModel answers once in it
+    func received(_ value: Value) {}
+}
+
 // MARK: - Search bar
 
 @Observable
@@ -75,23 +102,10 @@ final class TabSearchBarAdapter: TabSearchBarViewModeling {
 
 // MARK: - Who sponsors Pro
 
-@Observable
-final class SponsorNoticeAdapter: SponsorNoticeViewModeling {
-    private let kotlin: Shared.SponsorNoticeViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.SponsorNoticeUiState
-    @ObservationIgnored private var collector: StateCollector?
-
+final class SponsorNoticeAdapter: ViewModelAdapter<Shared.SponsorNoticeViewModel, Shared.SponsorNoticeUiState, SharedStubs.SponsorNoticeUiState>, SponsorNoticeViewModeling {
     init(_ kotlin: Shared.SponsorNoticeViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.SponsorNoticeUiState(kotlin.state.value)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.SponsorNoticeUiState(value)
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.SponsorNoticeUiState($0) }
     }
-
-    deinit { lifetime.clear() }
 
     func onThank() { kotlin.onThank() }
     func onDismiss() { kotlin.onDismiss() }
@@ -99,42 +113,18 @@ final class SponsorNoticeAdapter: SponsorNoticeViewModeling {
 
 // MARK: - Cast bar
 
-@Observable
-final class CastBarAdapter: CastBarViewModeling {
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.CastBarUiState
-    @ObservationIgnored private var collector: StateCollector?
-
+final class CastBarAdapter: ViewModelAdapter<Shared.CastBarViewModel, Shared.CastBarUiState, SharedStubs.CastBarUiState>, CastBarViewModeling {
     init(_ kotlin: Shared.CastBarViewModel) {
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.CastBarUiState(kotlin.state.value)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.CastBarUiState(value)
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.CastBarUiState($0) }
     }
-
-    deinit { lifetime.clear() }
 }
 
 // MARK: - Cast picker
 
-@Observable
-final class CastPickerAdapter: CastPickerViewModeling {
-    private let kotlin: Shared.CastPickerViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.CastPickerUiState
-    @ObservationIgnored private var collector: StateCollector?
-
+final class CastPickerAdapter: ViewModelAdapter<Shared.CastPickerViewModel, Shared.CastPickerUiState, SharedStubs.CastPickerUiState>, CastPickerViewModeling {
     init(_ kotlin: Shared.CastPickerViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.CastPickerUiState(kotlin.state.value)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.CastPickerUiState(value)
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.CastPickerUiState($0) }
     }
-
-    deinit { lifetime.clear() }
 
     func opened() { kotlin.opened() }
     func closed() { kotlin.closed() }
@@ -150,25 +140,13 @@ final class CastPickerAdapter: CastPickerViewModeling {
 
 // MARK: - Home
 
-@Observable
-final class HomeAdapter: HomeViewModeling {
-    private let kotlin: Shared.HomeViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.HomeUiState
+final class HomeAdapter: ViewModelAdapter<Shared.HomeViewModel, Shared.HomeUiState, SharedStubs.HomeUiState>, HomeViewModeling {
     let tabSearchBarViewModel: any TabSearchBarViewModeling
-    @ObservationIgnored private var collector: StateCollector?
 
     init(_ kotlin: Shared.HomeViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.HomeUiState(kotlin.state.value)
         tabSearchBarViewModel = TabSearchBarAdapter(kotlin.tabSearchBarViewModel)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.HomeUiState(value)
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.HomeUiState($0) }
     }
-
-    deinit { lifetime.clear() }
 
     func onStorageFullTryAgain() { kotlin.onStorageFullTryAgain() }
     func setTextStyle(style: SharedStubs.FontStyle) { kotlin.setTextStyle(style: style.sameCase(in: Shared.FontStyle.self)) }
@@ -195,25 +173,13 @@ final class HomeAdapter: HomeViewModeling {
 
 // MARK: - Search
 
-@Observable
-final class SearchAdapter: SearchViewModeling {
-    private let kotlin: Shared.SearchViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.SearchUiState
+final class SearchAdapter: ViewModelAdapter<Shared.SearchViewModel, Shared.SearchUiState, SharedStubs.SearchUiState>, SearchViewModeling {
     let tabSearchBarViewModel: any TabSearchBarViewModeling
-    @ObservationIgnored private var collector: StateCollector?
 
     init(_ kotlin: Shared.SearchViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.SearchUiState(kotlin.state.value)
         tabSearchBarViewModel = TabSearchBarAdapter(kotlin.tabSearchBarViewModel)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.SearchUiState(value)
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.SearchUiState($0) }
     }
-
-    deinit { lifetime.clear() }
 
     func onMoreSearchResultsNeeded() { kotlin.onMoreSearchResultsNeeded() }
     func onRetry() { kotlin.onRetry() }
@@ -221,25 +187,13 @@ final class SearchAdapter: SearchViewModeling {
     func onSearchAllTypes() { kotlin.onSearchAllTypes() }
 }
 
-@Observable
-final class SongVersionAdapter: SongVersionViewModeling {
-    private let kotlin: Shared.SongVersionViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.SongVersionUiState
+final class SongVersionAdapter: ViewModelAdapter<Shared.SongVersionViewModel, Shared.SongVersionUiState, SharedStubs.SongVersionUiState>, SongVersionViewModeling {
     let tabSearchBarViewModel: any TabSearchBarViewModeling
-    @ObservationIgnored private var collector: StateCollector?
 
     init(_ kotlin: Shared.SongVersionViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.SongVersionUiState(kotlin.state.value)
         tabSearchBarViewModel = TabSearchBarAdapter(kotlin.tabSearchBarViewModel)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.SongVersionUiState(value)
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.SongVersionUiState($0) }
     }
-
-    deinit { lifetime.clear() }
 
     func onRetry() { kotlin.onRetry() }
     func onTypeSelected(type: SharedStubs.TabType) { kotlin.onTypeSelected(type: type.sameCase(in: Shared.TabType.self)) }
@@ -247,23 +201,10 @@ final class SongVersionAdapter: SongVersionViewModeling {
 
 // MARK: - Tab
 
-@Observable
-final class TabAdapter: TabViewModeling {
-    private let kotlin: Shared.TabViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.TabUiState
-    @ObservationIgnored private var collector: StateCollector?
-
+final class TabAdapter: ViewModelAdapter<Shared.TabViewModel, Shared.TabUiState, SharedStubs.TabUiState>, TabViewModeling {
     init(_ kotlin: Shared.TabViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.TabUiState(kotlin.state.value)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.TabUiState(value)
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.TabUiState($0) }
     }
-
-    deinit { lifetime.clear() }
 
     func onExport(format: SharedStubs.TabFileFormat, exportFile: URL) {
         kotlin.onExport(format: format.sameCase(in: Shared.TabFileFormat.self), exportFile: PickedFiles.document(exportFile))
@@ -339,27 +280,17 @@ final class TabAdapter: TabViewModeling {
 
 // MARK: - Playlists
 
-@Observable
-final class PlaylistAdapter: PlaylistViewModeling {
-    private let kotlin: Shared.PlaylistViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.PlaylistUiState
-    @ObservationIgnored private var collector: StateCollector?
+final class PlaylistAdapter: ViewModelAdapter<Shared.PlaylistViewModel, Shared.PlaylistUiState, SharedStubs.PlaylistUiState>, PlaylistViewModeling {
     /// Called once with the link the ViewModel made (its `linkToSend`), to send it
     private let onLink = OneShotCallback<String>()
 
     init(_ kotlin: Shared.PlaylistViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.PlaylistUiState(kotlin.state.value)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            guard let self else { return }
-            state = SharedStubs.PlaylistUiState(value)
-            onLink.deliver(value.linkToSend) { self.kotlin.onLinkSent() }
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.PlaylistUiState($0) }
     }
 
-    deinit { lifetime.clear() }
+    override func received(_ value: Shared.PlaylistUiState) {
+        onLink.deliver(value.linkToSend) { self.kotlin.onLinkSent() }
+    }
 
     func share(onShared: @escaping (String) -> Void) {
         onLink.wait(onShared)
@@ -385,5 +316,10 @@ final class PlaylistAdapter: PlaylistViewModeling {
         kotlin.invite()
     }
     func loadPeople() { kotlin.loadPeople() }
-    func removeMember(uid: String) { kotlin.removeMember(uid: uid) }
+    func askToRemoveMember(uid: String) { kotlin.askToRemoveMember(uid: uid) }
+    func onRemoveMemberDismissed() { kotlin.onRemoveMemberDismissed() }
+    func onRemoveMemberConfirmed(links: SharedStubs.InviteLinksChoice, onNewLink: @escaping (String) -> Void) {
+        if links == .replace { onLink.wait(onNewLink) }
+        kotlin.onRemoveMemberConfirmed(links: links.sameCase(in: Shared.InviteLinksChoice.self))
+    }
 }

@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useMemo } from 'preact/hooks';
 import { useAccount } from '../../account/account';
 import { installOffer, isIosBrowser } from '../../model/install';
+import { useDismissed } from '../../store/flags';
 import { getLibrary } from '../../store/library';
 import { canPromptInstall, isInstalled, promptInstall } from '../../store/install';
 import { isAndroid } from '../links';
@@ -11,18 +12,10 @@ const DISMISSED_KEY = 'tabslite:installOfferDismissed';
 /** Read as the page loads, so dismissing the Android app's banner doesn't bring up this offer in its place */
 const appBannerDismissedBefore = appBannerDismissed();
 
-function wasDismissed(): boolean {
-  try {
-    return localStorage.getItem(DISMISSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 /** Offers to install the site to someone who has a few favorites, until they dismiss it (see `installOffer`). */
 export function InstallOffer({ path }: { path: string }) {
   const { isPlus } = useAccount();
-  const [dismissed, setDismissed] = useState(wasDismissed);
+  const [dismissed, dismiss] = useDismissed(DISMISSED_KEY);
   // decided as each page opens: appearing later would push down what's being read
   const offer = useMemo(
     () =>
@@ -40,15 +33,6 @@ export function InstallOffer({ path }: { path: string }) {
     [path, dismissed, isPlus],
   );
   if (!offer) return null;
-
-  const dismiss = () => {
-    setDismissed(true);
-    try {
-      localStorage.setItem(DISMISSED_KEY, '1');
-    } catch {
-      // can't remember it; the offer comes back next visit
-    }
-  };
 
   return (
     <aside class="app-banner" aria-label="Install Tabs Lite">

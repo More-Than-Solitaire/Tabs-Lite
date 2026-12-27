@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.ui.common.InviteLinksChoice
 import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.ui.common.PeopleSharing
 import com.gbros.tabslite.ui.common.RemovePersonUiState
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.PlaylistRepository
@@ -30,6 +31,7 @@ import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.ui.common.SongSelection
 import com.gbros.tabslite.ui.common.SongSelectionUiState
 import com.gbros.tabslite.ui.common.UserMessage
+import com.gbros.tabslite.ui.common.launchFeedback
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,32 +118,19 @@ class PlaylistViewModel(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
-    /** The sharing work in progress and its results, which [state] shows */
+    /** Sharing the playlist with a link: the work in progress and its result, which [state] shows */
     private data class ShareProgress(
         /** Whether the playlist is being shared or unshared */
         val isUpdating: Boolean = false,
         /** The last sharing error to show, or null */
         val error: Message? = null,
-        /** The last invite link made, or null */
-        val inviteLink: String? = null,
-        /** Whether an invite link is being made */
-        val isCreatingInvite: Boolean = false,
-        /** A link just made, for the screen to send once, or null */
-        val linkToSend: String? = null,
-        /** Who the playlist is shared with; null until loaded */
-        val people: List<SharingRules.Access>? = null,
-        /** Whether [people] is being loaded */
-        val isLoadingPeople: Boolean = false,
-        /** Why [people] couldn't be loaded, or null */
-        val peopleError: Message? = null,
-        /** The uids of the people being removed */
-        val removingMembers: Set<String> = emptySet(),
-        /** Asking before removing someone, or null */
-        val confirmingRemoval: RemovePersonUiState? = null,
     )
 
-    /** The sharing work in progress and its results */
+    /** The link sharing in progress and its result */
     private val shareProgress = MutableStateFlow(ShareProgress())
+
+    /** Inviting people to the playlist, listing them and removing them */
+    private val people = PeopleSharing(viewModelScope, account, showMessage = { userMessage.value = it }, target = { PlaylistTarget() })
 
     /** The songs picked from the playlist, which can be added to any other one */
     private val selection = SongSelection(playlists, viewModelScope, excludedPlaylistId = playlistId)
@@ -156,8 +145,8 @@ class PlaylistViewModel(
         playlists.observePlaylistTabs(playlistId),
         account.isPlus,
         combine(playlists.observeShareLink(playlistId), playlists.observeMembers(playlistId)) { link, members -> link to members },
-        shareProgress,
-    ) { playlist, songs, isPlus, (shareLink, members), share ->
+        combine(shareProgress, people.progress, ::Pair),
+    ) { playlist, songs, isPlus, (shareLink, members), (share, people) ->
         PlaylistUiState(
             title = playlist?.title.orEmpty(),
             description = playlist?.description.orEmpty(),
@@ -169,14 +158,14 @@ class PlaylistViewModel(
             isUpdatingShare = share.isUpdating,
             shareError = share.error,
             memberCount = members.size,
-            inviteLink = share.inviteLink,
-            isCreatingInvite = share.isCreatingInvite,
-            linkToSend = share.linkToSend,
-            people = share.people,
-            isLoadingPeople = share.isLoadingPeople,
-            peopleError = share.peopleError,
-            removingMembers = share.removingMembers,
-            confirmingRemoval = share.confirmingRemoval?.copy(canMakeNewLink = isPlus),
+            inviteLink = people.inviteLink,
+            isCreatingInvite = people.isCreatingInvite,
+            linkToSend = people.linkToSend,
+            people = people.people,
+            isLoadingPeople = people.isLoadingPeople,
+            peopleError = people.peopleError,
+            removingMembers = people.removing,
+            confirmingRemoval = people.confirmingRemoval?.copy(canMakeNewLink = isPlus),
         )
     }
 
@@ -195,14 +184,12 @@ class PlaylistViewModel(
     /** Shares the playlist with a link, or gets its link if it's already shared; the link is then in [PlaylistUiState.linkToSend] */
     fun share() = updateShare(Message.PlaylistShareFailed) {
         val link = playlists.share(playlistId)
-        shareProgress.update { it.copy(linkToSend = link) }
+        people.send(link)
         account.onProFeatureUsed()
     }
 
     /** The screen sent [PlaylistUiState.linkToSend], so it isn't sent again */
-    fun onLinkSent() {
-        shareProgress.update { it.copy(linkToSend = null) }
-    }
+    fun onLinkSent() = people.onLinkSent()
 
     /** Stops sharing the playlist with a link */
     fun stopSharing() = updateShare(Message.PlaylistUnshareFailed) {
@@ -243,114 +230,19 @@ class PlaylistViewModel(
     }
 
     /** Each tap makes another, so a link can be sent to one person at a time. */
-    fun invite() {
-        if (shareProgress.value.isCreatingInvite) return
-        shareProgress.update { it.copy(isCreatingInvite = true) }
-        userMessage.value = null  // the share dialog shows the last try's error until now
-        viewModelScope.launch {
-            try {
-                val link = playlists.invite(playlistId)
-                shareProgress.update { it.copy(isCreatingInvite = false, inviteLink = link, linkToSend = link) }
-                account.onProFeatureUsed()
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                val message = sharingFailureMessage(ex, TAG, "Couldn't create an invite to playlist $playlistId", "playlist.invite", Message.InviteFailed)
-                shareProgress.update { it.copy(isCreatingInvite = false) }
-                userMessage.value = UserMessage(message, isError = true)
-            }
-        }
-    }
+    fun invite() = people.invite()
 
     /** Loads who the playlist is shared with into [PlaylistUiState.people] */
-    fun loadPeople() {
-        if (shareProgress.value.isLoadingPeople) return
-        shareProgress.update { it.copy(isLoadingPeople = true, peopleError = null) }
-        viewModelScope.launch {
-            try {
-                val people = playlists.peopleWithAccess(playlistId)
-                shareProgress.update { it.copy(isLoadingPeople = false, people = people) }
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                val message = sharingFailureMessage(ex, TAG, "Couldn't load who has access to playlist $playlistId", "access.list", Message.PeopleLoadFailed)
-                shareProgress.update { it.copy(isLoadingPeople = false, peopleError = message) }
-            }
-        }
-    }
-
-    /** Leaves the invite links as they are ([askToRemoveMember] asks first) */
-    fun removeMember(uid: String) = removeMember(uid, InviteLinksChoice.Keep)
+    fun loadPeople() = people.loadPeople()
 
     /** Asks before removing the person with [uid], checking for invite links that still work */
-    fun askToRemoveMember(uid: String) {
-        val person = shareProgress.value.people?.firstOrNull { it.uid == uid } ?: return
-        if (uid in shareProgress.value.removingMembers) return
-        shareProgress.update { it.copy(confirmingRemoval = RemovePersonUiState(person)) }
-        viewModelScope.launch {
-            val hasLinks = try {
-                playlists.hasLiveInvites(playlistId)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                AppLog.w(TAG, "Couldn't check for invites to playlist $playlistId", ex)
-                null
-            }
-            shareProgress.update { p ->
-                val asking = p.confirmingRemoval?.takeIf { it.person.uid == uid } ?: return@update p
-                p.copy(confirmingRemoval = asking.copy(hasLiveInvites = hasLinks, checkFailed = hasLinks == null))
-            }
-        }
-    }
+    fun askToRemoveMember(uid: String) = people.askToRemove(uid)
 
     /** Doesn't remove the person [askToRemoveMember] asked about */
-    fun onRemoveMemberDismissed() {
-        shareProgress.update { it.copy(confirmingRemoval = null) }
-    }
+    fun onRemoveMemberDismissed() = people.onRemoveDismissed()
 
     /** Removes the person [askToRemoveMember] asked about, doing [links] with the invite links that still work */
-    fun onRemoveMemberConfirmed(links: InviteLinksChoice) {
-        val asking = shareProgress.value.confirmingRemoval ?: return
-        shareProgress.update { it.copy(confirmingRemoval = null) }
-        removeMember(asking.person.uid, if (asking.hasLiveInvites == true) links else InviteLinksChoice.Keep)
-    }
-
-    /**
-     * Unless [links] is Keep, the invite links that still work are cancelled first: if removing them then
-     * fails, they can't come back while it's tried again.
-     */
-    private fun removeMember(uid: String, links: InviteLinksChoice) {
-        if (uid in shareProgress.value.removingMembers) return
-        shareProgress.update { it.copy(removingMembers = it.removingMembers + uid) }
-        viewModelScope.launch {
-            try {
-                // cancelling the links may only reach the server once back online; removing them still goes on
-                val linksQueued = links != InviteLinksChoice.Keep && queued { playlists.cancelInviteLinks(playlistId) }
-                val removalQueued = queued { playlists.removeMember(playlistId, uid) }
-                shareProgress.update { it.copy(removingMembers = it.removingMembers - uid, people = it.people?.filter { person -> person.uid != uid }) }
-                if (linksQueued || removalQueued) {
-                    // shown as done, which it will be once the device is back online
-                    userMessage.value = UserMessage(Message.SharingQueued)
-                } else if (links == InviteLinksChoice.Replace) {
-                    invite()
-                }
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                val message = sharingFailureMessage(ex, TAG, "Couldn't remove someone from playlist $playlistId", "access.remove", Message.AccessRemoveFailed)
-                shareProgress.update { it.copy(removingMembers = it.removingMembers - uid) }
-                userMessage.value = UserMessage(message, isError = true)
-            }
-        }
-    }
-
-    /** Whether [write] only reaches the server once the device is back online ([WriteQueuedException]) */
-    private suspend fun queued(write: suspend () -> Unit): Boolean = try {
-        write()
-        false
-    } catch (ex: WriteQueuedException) {
-        true
-    }
+    fun onRemoveMemberConfirmed(links: InviteLinksChoice) = people.onRemoveConfirmed(links)
 
     /** By entry IDs, so it's right even before the state shows an earlier move. */
     fun moveEntry(entryId: Int, targetEntryId: Int, after: Boolean) {
@@ -410,12 +302,22 @@ class PlaylistViewModel(
     }
 
     /** Sends the user's feedback, with the screenshot if they kept it; does nothing if [message] is blank */
-    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
-        if (message.isBlank()) return
-        val tags = UserFeedback.tags(signedIn = account.signedInUid.value != null, pro = account.isPlus.value)
-        viewModelScope.launch {
-            val sent = withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
-            userMessage.value = UserMessage(if (sent) Message.FeedbackSent else Message.FeedbackFailed)
-        }
+    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) =
+        viewModelScope.launchFeedback(feedback, account, ioDispatcher, message, email, screenshot) { userMessage.value = it }
+
+    /** The playlist, for [people] to share */
+    private inner class PlaylistTarget : PeopleSharing.Target {
+        override val logName = "playlist $playlistId"
+        override val inviteReport = "playlist.invite"
+
+        override suspend fun invite() = playlists.invite(playlistId)
+
+        override suspend fun peopleWithAccess() = playlists.peopleWithAccess(playlistId)
+
+        override suspend fun hasLiveInvites() = playlists.hasLiveInvites(playlistId)
+
+        override suspend fun cancelInviteLinks() = playlists.cancelInviteLinks(playlistId)
+
+        override suspend fun remove(uid: String) = playlists.removeMember(playlistId, uid)
     }
 }

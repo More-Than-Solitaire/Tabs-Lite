@@ -85,18 +85,25 @@ export async function saveTabs(tabs: Tab[], now = Date.now()): Promise<void> {
   });
 }
 
-/** The saved tabs that pass `test`, read without marking them as used. */
-export async function findSavedTabs(test: (tab: Tab) => boolean): Promise<Tab[]> {
-  const found: Tab[] = [];
-  await transaction(TABS, 'readonly', (store) => {
+/** Calls `visit` with every saved tab, one at a time, so they aren't all in memory at once; its cursor can delete it. */
+function forEachSavedTab(mode: IDBTransactionMode, visit: (saved: SavedTab, cursor: IDBCursorWithValue) => void): Promise<void> {
+  return transaction(TABS, mode, (store): void => {
     const request = store.openCursor();
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) return;
-      const tab = withDefaults((cursor.value as SavedTab).tab);
-      if (test(tab)) found.push(tab);
+      visit(cursor.value as SavedTab, cursor);
       cursor.continue();
     };
+  });
+}
+
+/** The saved tabs that pass `test`, read without marking them as used. */
+export async function findSavedTabs(test: (tab: Tab) => boolean): Promise<Tab[]> {
+  const found: Tab[] = [];
+  await forEachSavedTab('readonly', (saved) => {
+    const tab = withDefaults(saved.tab);
+    if (test(tab)) found.push(tab);
   });
   return found;
 }
@@ -104,16 +111,7 @@ export async function findSavedTabs(test: (tab: Tab) => boolean): Promise<Tab[]>
 /** ID and last use of every saved tab, without loading their content. */
 export async function savedTabInfo(): Promise<SavedTabInfo[]> {
   const info: SavedTabInfo[] = [];
-  await transaction(TABS, 'readonly', (store) => {
-    const request = store.openCursor();
-    request.onsuccess = () => {
-      const cursor = request.result;
-      if (!cursor) return;
-      const saved = cursor.value as SavedTab;
-      info.push({ id: saved.id, usedAt: saved.usedAt });
-      cursor.continue();
-    };
-  });
+  await forEachSavedTab('readonly', ({ id, usedAt }) => info.push({ id, usedAt }));
   return info;
 }
 
@@ -126,14 +124,8 @@ export async function deleteSavedTabs(ids: string[]): Promise<void> {
 
 /** Deletes every saved tab with one of these statuses, e.g. private tabs when the account signs out. */
 export async function deleteSavedTabsWithStatus(statuses: readonly Tab['status'][]): Promise<void> {
-  await transaction(TABS, 'readwrite', (store) => {
-    const request = store.openCursor();
-    request.onsuccess = () => {
-      const cursor = request.result;
-      if (!cursor) return;
-      if (statuses.includes((cursor.value as SavedTab).tab?.status)) cursor.delete();
-      cursor.continue();
-    };
+  await forEachSavedTab('readwrite', (saved, cursor) => {
+    if (statuses.includes(saved.tab?.status)) cursor.delete();
   });
 }
 

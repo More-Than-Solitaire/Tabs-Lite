@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -62,6 +61,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.common.ProNeededDialog
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
@@ -203,11 +203,7 @@ fun TuningPickerScreen(
                     title = {
                         Text(stringResource(tuningsPage?.nameRes ?: R.string.tuner_action_choose_tuning))
                     },
-                    navigationIcon = {
-                        IconButton(onClick = if (onTunings) onShowInstrumentList else onNavigateBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.generic_action_back))
-                        }
-                    }
+                    navigationIcon = { BackButton(onClick = if (onTunings) onShowInstrumentList else onNavigateBack) }
                 )
             },
             contentWindowInsets = WindowInsets(0)

@@ -13,6 +13,7 @@ import { PlaylistDialog } from './components/PlaylistDialog';
 import { usePhone } from './components/usePhone';
 import { useTitle } from './components/useTitle';
 import { playlistUrl } from './routes';
+import { songCount } from './text';
 
 export function PlaylistsPage() {
   const library = useLibrary();
@@ -142,7 +143,7 @@ export function PlaylistsPage() {
 
 function PlaylistRow({ playlist, phone }: { playlist: Playlist; phone: boolean }) {
   const count = playlist.entries.length;
-  const size = count === 1 ? '1 song' : `${count} songs`;
+  const size = songCount(count);
   return (
     <li>
       <a href={playlistUrl(playlist.id)}>

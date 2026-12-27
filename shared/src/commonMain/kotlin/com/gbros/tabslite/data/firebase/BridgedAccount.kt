@@ -228,6 +228,10 @@ class BridgedAccountFunctions(private val functions: FunctionsBridge) : AccountF
         }
     }
 
+    override suspend fun approveTvSignIn(userCode: String) {
+        call("approveTvSignIn", mapOf("userCode" to userCode))
+    }
+
     /** What the callable function [name] returned; throws [AccountFunctions.FunctionException] if it fails */
     private suspend fun call(name: String, data: Map<String, Any?>?): Any? = try {
         functions.call(name, data)
