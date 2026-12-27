@@ -447,6 +447,26 @@ final class EditorUndoTests: XCTestCase {
         XCTAssertFalse(vm.state.editor.canUndo)
     }
 
+    func testDeletingTheLetterUnderTheSelectedChordDeletesTheChord() {
+        let vm = editor()
+        type("Today is", in: vm)
+        func moveCursor(to offset: Int) { vm.sectionTextChanged(sectionIndex: 0, text: "Today is", selection: TextSelection(offset), composition: nil) }
+        moveCursor(to: 6)
+        vm.addChordAtCursor(name: "G")
+        XCTAssertNil(vm.state.editor.selectedChord)
+        moveCursor(to: 0)
+        moveCursor(to: 6)
+        XCTAssertEqual(vm.state.editor.selectedChord, ChordPlace(line: 0, chordIndex: 0))
+        vm.moveChord(line: 0, chordIndex: 0, delta: 1)
+        XCTAssertEqual(vm.state.editor.selection?.start, DocPosition(line: 0, column: 7))
+        vm.moveChord(line: 0, chordIndex: 0, delta: -1)
+
+        moveCursor(to: 7)
+        vm.sectionTextChanged(sectionIndex: 0, text: "Today s", selection: TextSelection(6), composition: nil)
+        XCTAssertEqual(vm.state.content, "[tab]Today s[/tab]")
+        XCTAssertNil(vm.state.editor.selectedChord)
+    }
+
     func testChordsAndStavesAreUndone() {
         let vm = editor()
         vm.tuningUpdated(tuning: .standard)

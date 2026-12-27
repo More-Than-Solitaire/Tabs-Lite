@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.create
 
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tab.editor.ChordPlace
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
@@ -25,6 +26,8 @@ data class DocumentEditorState(
     val content: EditorContent = EditorContent.fromMarkup(""),
     /** Where the cursor or selection is, or null when there's none */
     val selection: DocSelection? = null,
+    /** The chord the bar can change, move or delete, as the cursor was put at it; null while typing. Deleting the letter under it deletes it too. */
+    val selectedChord: ChordPlace? = null,
     /** The text the keyboard is still composing, if any */
     val composition: TextSelection? = null,
     /** Goes up whenever the cursor should take the focus */
@@ -56,9 +59,13 @@ interface IDocumentEditorActions {
     fun placeCursorAtEnd()
     /** Puts chord [name] above the character after the cursor, or in a row after the chord before it if no words are between */
     fun addChordAtCursor(name: String)
+    /** Selects chord [chordIndex] of [line] for the bar to change, once the cursor is at it */
+    fun selectChord(line: Int, chordIndex: Int)
+    /** Leaves the cursor where it is, but with no chord selected */
+    fun deselectChord()
     /** Renames chord [chordIndex] of [line] to [name] */
     fun renameChord(line: Int, chordIndex: Int, name: String)
-    /** Moves chord [chordIndex] of [line] [delta] columns, pushing any chords in the way */
+    /** Moves chord [chordIndex] of [line] [delta] columns, pushing any chords in the way. The cursor goes with the selected one. */
     fun moveChord(line: Int, chordIndex: Int, delta: Int)
     /** Moves chord [chordIndex] of [line] to [to], where it was dragged */
     fun moveChordTo(line: Int, chordIndex: Int, to: DocPosition)

@@ -7430,7 +7430,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To add a chord, place the cursor and use the bar below. Hold a chord to move, change, or delete it."
+            "value": "To add a chord, place the cursor and use the bar below. Tap a chord to change, move, or delete it, or hold it to drag it."
           }
         }
       }

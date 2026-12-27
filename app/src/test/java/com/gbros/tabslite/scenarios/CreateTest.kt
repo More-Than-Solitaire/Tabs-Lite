@@ -3,6 +3,7 @@ package com.gbros.tabslite.scenarios
 import androidx.lifecycle.SavedStateHandle
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.tab.TabContent
+import com.gbros.tabslite.data.tab.editor.ChordPlace
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorSection
@@ -10,6 +11,7 @@ import com.gbros.tabslite.data.tab.editor.FixLimit
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.create.ArtistMatch
+import com.gbros.tabslite.ui.create.TextSelection
 import com.gbros.tabslite.ui.create.CreateTabMode
 import com.gbros.tabslite.ui.create.FretPadKey
 import com.gbros.tabslite.ui.create.NewTabKind
@@ -317,6 +319,72 @@ class CreateTest {
         screen.submitTab()
         val content = newTabScreen(screen.state.shown().createdTabId!!).state.shown().tab?.content.orEmpty()
         assertTrue(content, content.contains("{ch:Em7}Today is {ch:G}gonna be the day"))
+    }
+
+    @Test
+    fun puttingTheCursorAtAChordSelectsItAndTypingDoesnt() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        fun editor() = screen.state.shown().editor
+        screen.writeInEditor("Today is gonna be", cursor = 6)
+        screen.addChordAtCursor("G")
+        assertEquals("the bar still offers more chords to add", null, editor().selectedChord)
+
+        // only the cursor moves: away, then back to the chord
+        screen.writeInEditor("Today is gonna be", cursor = 0)
+        assertEquals(null, editor().selectedChord)
+        screen.writeInEditor("Today is gonna be", cursor = 6)
+        assertEquals(ChordPlace(0, 0), editor().selectedChord)
+        // the keyboard reports the word it starts composing there
+        screen.sectionTextChanged(0, "Today is gonna be", TextSelection(6), TextSelection(6, 8))
+        assertEquals(ChordPlace(0, 0), editor().selectedChord)
+
+        // the cursor goes along with the chord, so it can be moved again
+        repeat(3) { screen.moveChord(0, 0, 1) }
+        assertEquals(DocPosition(0, 9), editor().selection?.start)
+        assertEquals(ChordPlace(0, 0), editor().selectedChord)
+        screen.renameChord(0, 0, "Em7")
+        assertEquals(ChordPlace(0, 0), editor().selectedChord)
+        assertEquals("[tab]Today is {ch:Em7}gonna be[/tab]", screen.state.shown().content)
+
+        screen.writeInEditor("Today is not gonna be", cursor = 13)
+        assertEquals(null, editor().selectedChord)
+        screen.selectChord(0, 0)
+        screen.deselectChord()
+        assertEquals(null, editor().selectedChord)
+        screen.selectChord(0, 0)
+        screen.removeChord(0, 0)
+        assertEquals(null, editor().selectedChord)
+        assertEquals("[tab]Today is not gonna be[/tab]", screen.state.shown().content)
+    }
+
+    @Test
+    fun deletingTheLetterUnderTheSelectedChordDeletesTheChord() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newCreateTab(wonderwall.songId)
+        screen.writeInEditor("Today is gonna", cursor = 6)
+        screen.addChordAtCursor("G")
+
+        // Backspace after the letter: the chord stays while it isn't selected
+        screen.writeInEditor("Today is gonna", cursor = 7)
+        assertEquals(ChordPlace(0, 0), screen.state.shown().editor.selectedChord)
+        screen.deselectChord()
+        screen.writeInEditor("Today s gonna", cursor = 6)
+        assertEquals("[tab]Today {ch:G}s gonna[/tab]", screen.state.shown().content)
+        screen.undo()
+
+        screen.writeInEditor("Today is gonna", cursor = 0)
+        screen.writeInEditor("Today is gonna", cursor = 7)
+        screen.writeInEditor("Today s gonna", cursor = 6)
+        assertEquals("[tab]Today s gonna[/tab]", screen.state.shown().content)
+        screen.undo()
+        assertEquals("[tab]Today {ch:G}is gonna[/tab]", screen.state.shown().content)
+
+        // the letter before the chord isn't the one it's above
+        screen.writeInEditor("Today is gonna", cursor = 0)
+        screen.writeInEditor("Today is gonna", cursor = 6)
+        screen.writeInEditor("Todayis gonna", cursor = 5)
+        assertEquals("[tab]Today{ch:G}is gonna[/tab]", screen.state.shown().content)
     }
 
     @Test

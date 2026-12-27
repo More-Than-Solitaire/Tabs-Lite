@@ -44,6 +44,8 @@ final class CreateTabAdapter: ViewModelAdapter<Shared.CreateTabViewModel, Shared
     func textCopied() { kotlin.textCopied() }
     func placeCursorAtEnd() { kotlin.placeCursorAtEnd() }
     func addChordAtCursor(name: String) { kotlin.addChordAtCursor(name: name) }
+    func selectChord(line: Int, chordIndex: Int) { kotlin.selectChord(line: Int32(line), chordIndex: Int32(chordIndex)) }
+    func deselectChord() { kotlin.deselectChord() }
     func renameChord(line: Int, chordIndex: Int, name: String) { kotlin.renameChord(line: Int32(line), chordIndex: Int32(chordIndex), name: name) }
     func moveChord(line: Int, chordIndex: Int, delta: Int) { kotlin.moveChord(line: Int32(line), chordIndex: Int32(chordIndex), delta: Int32(delta)) }
     func removeChord(line: Int, chordIndex: Int) { kotlin.removeChord(line: Int32(line), chordIndex: Int32(chordIndex)) }
@@ -122,6 +124,7 @@ extension SharedStubs.DocumentEditorState {
         self.init()
         content = SharedStubs.EditorContent(state.content)
         selection = state.selection.map { SharedStubs.DocSelection(start: SharedStubs.DocPosition($0.start), end: SharedStubs.DocPosition($0.end)) }
+        selectedChord = state.selectedChord.map { SharedStubs.ChordPlace(line: Int($0.line), chordIndex: Int($0.chordIndex)) }
         composition = state.composition.map(SharedStubs.TextSelection.init)
         focusRequest = Int(state.focusRequest)
         cursorFromHistory = state.cursorFromHistory

@@ -630,6 +630,9 @@ public struct TextSelection: Hashable, Sendable {
 public struct DocumentEditorState: Hashable, Sendable {
     public var content = EditorContent.fromMarkup("")
     public var selection: DocSelection? = nil
+    /// The chord the bar can change, move or delete, as the cursor was put at it; nil while typing. Deleting the letter
+    /// under it deletes it too.
+    public var selectedChord: ChordPlace? = nil
     public var composition: TextSelection? = nil
     public var focusRequest = 0
     /// Whether undo or redo moved the cursor last, which should only take the focus if the keyboard is open already
