@@ -69,7 +69,8 @@ type Update = (update: (state: DocumentEditorState) => DocumentEditorState) => v
 
 type ChordRequest =
   | { kind: 'addAtCursor' }
-  | { kind: 'menu'; line: number; index: number }
+  /** `inBar` shows it above the keyboard that's open, which a dialog would close */
+  | { kind: 'menu'; line: number; index: number; inBar: boolean }
   | { kind: 'rename'; line: number; index: number; current: string };
 
 /**
@@ -220,6 +221,10 @@ export function DocumentEditor({
     };
   }, []);
 
+  const barMenu = chordRequest?.kind === 'menu' && chordRequest.inBar ? chordRequest : null;
+  // typing, moving the cursor or undoing can leave another chord at its place, or none
+  useEffect(() => setChordRequest((request) => (request?.kind === 'menu' && request.inBar ? null : request)), [state.selection, state.focusRequest]);
+
   const setField = (index: number) => (el: HTMLElement | null) => {
     if (el) fields.current.set(index, el);
     else fields.current.delete(index);
@@ -281,6 +286,16 @@ export function DocumentEditor({
       <div class="editor-footer" ref={footer}>
         {state.fretPadOpen ? (
           <FretPad onKey={(key) => onChange((s) => fretPadKey(s, key, Date.now()))} onDone={() => onChange(closeFretPad)} undoRedo={undoRedo} />
+        ) : barMenu ? (
+          <ChordMenu
+            content={content}
+            line={barMenu.line}
+            index={barMenu.index}
+            inBar
+            onChange={onChange}
+            onRename={(current) => setChordRequest({ ...barMenu, kind: 'rename', current })}
+            onClose={() => setChordRequest(null)}
+          />
         ) : (
           <ChordBar
             undoRedo={undoRedo}
@@ -318,7 +333,7 @@ export function DocumentEditor({
           onClose={() => setChordRequest(null)}
         />
       )}
-      {chordRequest?.kind === 'menu' && (
+      {chordRequest?.kind === 'menu' && !chordRequest.inBar && (
         <ChordMenu
           content={content}
           line={chordRequest.line}
@@ -461,7 +476,7 @@ function ChordTextSection({
       return same && !s.fretPadOpen ? s : sectionTextChanged(s, sectionIndex, el.value, el.selectionStart, el.selectionEnd);
     });
 
-  const openMenu = (mark: ChordMark) => onChordRequest({ kind: 'menu', line: mark.line, index: mark.index });
+  const openMenu = (mark: ChordMark) => onChordRequest({ kind: 'menu', line: mark.line, index: mark.index, inBar: isKeyboardOpen() });
 
   /** A click on a chord: a tap puts the cursor at the letter it's above, and a mouse or a held touch was dealt with when it was let go */
   const chordClicked = (mark: ChordMark) => {
@@ -598,6 +613,12 @@ function ChordTextSection({
               class="chord"
               aria-label={`Chord ${mark.name}`}
               onPointerDown={(e) => startDrag(e, i)}
+              onMouseDown={keepFocus}
+              onFocus={(e) => {
+                // Chrome on Android focuses what's held, with no mousedown to prevent; without the text's focus, the
+                // keyboard closes and the page moves under the finger
+                if (press.current?.touch && isKeyboardOpen() && e.relatedTarget instanceof HTMLTextAreaElement) e.relatedTarget.focus({ preventScroll: true });
+              }}
               onClick={() => chordClicked(mark)}
               // holding a chord would open the browser's own menu
               onContextMenu={(e) => e.preventDefault()}
@@ -880,11 +901,12 @@ function FretPad({ onKey, onDone, undoRedo }: { onKey: (key: FretPadKey) => void
   );
 }
 
-/** Change, move or delete one chord */
+/** Change, move or delete one chord: a dialog, or with `inBar` a row of buttons for the bar, which keep the focus in the text */
 function ChordMenu({
   content,
   line,
   index,
+  inBar = false,
   onChange,
   onRename,
   onClose,
@@ -892,6 +914,7 @@ function ChordMenu({
   content: EditorContent;
   line: number;
   index: number;
+  inBar?: boolean;
   onChange: Update;
   onRename: (current: string) => void;
   onClose: () => void;
@@ -901,9 +924,38 @@ function ChordMenu({
   useEffect(() => {
     if (!chord) onClose();
   }, [chord]);
+  useBackToClose(inBar, onClose);
   if (!chord) return null;
   // moving pushes the chords in the way along, so this one keeps its place in the line's order
   const move = (delta: number) => onChange((s) => editContent(s, (content) => moveChordBy(content, line, index, delta)));
+  const remove = () => {
+    onChange((s) => editContent(s, (content) => removeChordAt(content, line, index)));
+    onClose();
+  };
+  if (inBar) {
+    return (
+      <div class="chord-bar-row chord-menu" role="toolbar" aria-label={`Chord ${chord.name}`} onMouseDown={keepFocus}>
+        <div class="chord-bar">
+          <strong>{chord.name}</strong>
+          <button type="button" aria-label="Move left" disabled={chord.offset === 0} onClick={() => move(-1)}>
+            ←
+          </button>
+          <button type="button" aria-label="Move right" onClick={() => move(1)}>
+            →
+          </button>
+          <button type="button" onClick={() => onRename(chord.name)}>
+            Change
+          </button>
+          <button type="button" class="danger" onClick={remove}>
+            Delete
+          </button>
+        </div>
+        <button type="button" class="icon-button" aria-label="Close" onClick={onClose}>
+          ✕
+        </button>
+      </div>
+    );
+  }
   return (
     <Modal title={`Chord ${chord.name}`} onClose={onClose}>
       <div class="actions">
@@ -918,14 +970,7 @@ function ChordMenu({
         <button type="button" onClick={() => onRename(chord.name)}>
           Change chord
         </button>
-        <button
-          type="button"
-          class="danger"
-          onClick={() => {
-            onChange((s) => editContent(s, (content) => removeChordAt(content, line, index)));
-            onClose();
-          }}
-        >
+        <button type="button" class="danger" onClick={remove}>
           Delete chord
         </button>
         <button type="button" class="primary" onClick={onClose}>

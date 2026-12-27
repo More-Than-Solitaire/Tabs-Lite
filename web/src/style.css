@@ -3179,6 +3179,21 @@ fieldset.card legend {
   font-weight: 700;
 }
 
+/* What to do with the chord being held, while the keyboard is open */
+.chord-menu .chord-bar {
+  align-items: center;
+}
+
+.chord-menu strong {
+  padding-right: 0.2rem;
+  color: var(--chord);
+  font-family: var(--mono);
+}
+
+.chord-menu button {
+  padding-inline: 0.8rem;
+}
+
 .review-button {
   margin-left: auto;
 }
