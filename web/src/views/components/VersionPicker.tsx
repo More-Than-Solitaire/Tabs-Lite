@@ -6,11 +6,11 @@ import { isFavorite } from '../../model/playlists';
 import { shortRating } from '../../model/rating';
 import { isAuthor, isPrivate } from '../../model/sharing';
 import { PENDING, REJECTED, type Tab } from '../../model/tab';
-import { chordsInstrument, versionGroups } from '../../model/versions';
+import { chordsInstrument, noOthersText, versionGroups } from '../../model/versions';
 import { useBackToClose } from '../../router';
 import { reportError } from '../../sentry';
 import { useLibrary } from '../../store/library';
-import { songUrl, tabUrl } from '../routes';
+import { tabUrl } from '../routes';
 import { capitalize, versionDetails } from '../text';
 import { Icon, type IconName } from './Icon';
 import { Modal } from './Modal';
@@ -74,7 +74,7 @@ export function VersionPicker({ tab, uid, phone }: { tab: Tab; uid: string | nul
   );
 }
 
-/** The versions to switch to, loaded when it's first shown, and a link to the song's versions of every type. */
+/** The versions to switch to, loaded when it's first shown, and a note when there aren't others. */
 function VersionOptions({ tab, uid, onClose }: { tab: Tab; uid: string | null; onClose: () => void }) {
   const [versions, setVersions] = useState(() => knownSongVersions(tab.songId));
   const [failed, setFailed] = useState(false);
@@ -96,9 +96,12 @@ function VersionOptions({ tab, uid, onClose }: { tab: Tab; uid: string | null; o
     };
   }, [tab.songId, attempt]);
 
+  const groups = versionGroups(versions ?? [], tab);
+  /** Null until they're loaded, as there may be others */
+  const noOthers = versions && noOthersText(groups);
   return (
     <>
-      {versionGroups(versions ?? [], tab).map((group, i) => (
+      {groups.map((group, i) => (
         <details key={group.kind} class="version-group" open={i === 0}>
           <summary>
             {group.kind}
@@ -145,9 +148,7 @@ function VersionOptions({ tab, uid, onClose }: { tab: Tab; uid: string | null; o
           </p>
         )
       )}
-      <a class="all-versions" href={songUrl(tab.songId)}>
-        All types and versions
-      </a>
+      {noOthers && <p class="no-other-versions">{noOthers}</p>}
     </>
   );
 }
