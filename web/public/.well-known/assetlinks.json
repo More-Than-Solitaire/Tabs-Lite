@@ -14,5 +14,19 @@
         "9D:C3:4B:E7:36:CF:74:2B:EA:52:90:2A:C6:16:0C:D8:9A:93:7C:F9:ED:28:41:DE:04:9A:1A:56:6B:09:48:AA"
       ]
     }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.gbros.tabslite",
+      "sha256_cert_fingerprints": [
+        "12:A6:6F:5C:72:95:FA:22:8D:89:1B:3C:2C:B8:13:DE:98:EA:21:7F:69:77:64:BE:D8:0F:2B:9B:0B:DE:10:82",
+        "49:80:5B:38:5A:A9:7F:72:5A:37:22:D3:D1:95:DE:84:A3:76:10:4A:AD:26:BD:FB:08:D5:2A:59:CB:CB:97:47",
+        "9D:C3:4B:E7:36:CF:74:2B:EA:52:90:2A:C6:16:0C:D8:9A:93:7C:F9:ED:28:41:DE:04:9A:1A:56:6B:09:48:AA"
+      ]
+    }
   }
 ]

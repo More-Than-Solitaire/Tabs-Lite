@@ -2404,6 +2404,24 @@ select {
   margin-top: 1rem;
 }
 
+.passkeys {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.passkeys li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+}
+
+.passkeys .hint {
+  margin: 0;
+}
+
 .sign-in-options {
   max-width: 24rem;
 }

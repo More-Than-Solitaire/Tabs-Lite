@@ -13,6 +13,7 @@ import {
   type AccountState,
 } from '../account/account';
 import { cancelAppSignIn, startAppSignIn, useAppSignIn, type AppSignIn } from '../account/appSignIn';
+import { passkeysAvailable, signInWithPasskey } from '../account/passkeys';
 import { getSyncStatus, requestSync, subscribeSyncStatus, type SyncStatus } from '../account/sync';
 import { loadSponsorships, useSponsorships } from '../account/sponsorship';
 import { accountSponsorship, isOnlySponsored, joinNames, longDate, sponsoredUntil, sponsorNames } from '../model/sponsorship';
@@ -20,6 +21,7 @@ import { formatTvCode } from '../model/tvCode';
 import { navigate } from '../router';
 import { isIosApp } from '../store/install';
 import { Modal } from './components/Modal';
+import { Passkeys } from './components/Passkeys';
 import { ManageWebSubscription, PlusPurchase, PRO_PRICE } from './components/PlusPurchase';
 import { NewResponsesLink } from './components/ReviewResponses';
 import { SponsorPro } from './components/SponsorPro';
@@ -128,6 +130,11 @@ function SignedOut() {
         >
           Sign in with Google
         </button>
+        {passkeysAvailable() && (
+          <button type="button" disabled={busy} onClick={() => run(signInWithPasskey)}>
+            Sign in with a passkey
+          </button>
+        )}
         {/* it stays after sending, as in the app, to send another link or correct the address */}
         <form
           class="stack"
@@ -224,6 +231,7 @@ function SignedIn({ account }: { account: AccountState }) {
         {account.plusKnown && <PlusPurchase account={account} />}
       </div>
       <SponsorPro account={account} />
+      <Passkeys />
       {error && <p class="status error">{error}</p>}
       <div class="actions">
         <button type="button" onClick={() => signOut().catch((err) => setError(describeAuthError(err)))}>
