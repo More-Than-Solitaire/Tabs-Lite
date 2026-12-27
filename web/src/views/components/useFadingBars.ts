@@ -10,7 +10,7 @@ export interface FadingBars {
   reveal: () => void;
 }
 
-/** Hides the phone's bars while `fade` (it's autoscrolling), except for a moment at the start and after they're used, or while the keyboard is in them. */
+/** Hides the tab's bars while `fade` (it's autoscrolling), except for a moment at the start and after they're used, or while the keyboard is in them. */
 export function useFadingBars(fade: boolean): FadingBars {
   const [revealed, setRevealed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

@@ -250,11 +250,6 @@ export function fitsInMessage(text: string): boolean {
   return new TextEncoder().encode(text).length <= MAX_MESSAGE_BYTES;
 }
 
-/** The TV's autoscroll slider (0 to 1) for the website's speed `value` from `min` to `max` */
-export function tvAutoscrollSpeed(value: number, min: number, max: number): number {
-  return max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0;
-}
-
 /**
  * Where a content block is on the page, in px from the top of the document: from its own top to the next block's
  * (so the gap between two blocks counts as the first's), or to its bottom for the last

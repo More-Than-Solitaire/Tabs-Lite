@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newCastCode, formatCastCode, msUntilRenew, CAST_CODE_ALPHABET, PAIRING_LIFETIME_MS, RENEW_BEFORE_MS } from './castCode';
-import { autoscrollPxPerSecond, clampFontSize, normalizeSteps, parseCustomization, pxPerDp, simplifyFromCommand } from './tvView';
+import { clampFontSize, normalizeSteps, parseCustomization, pxPerDp, simplifyFromCommand } from './tvView';
 
 describe('cast codes', () => {
   it('makes six characters from the alphabet, skipping bytes that would favor some', () => {
@@ -25,14 +25,6 @@ describe('the TV view', () => {
   it('treats the window as a 540 dp tall TV screen', () => {
     expect(pxPerDp(1080)).toBe(2);
     expect(pxPerDp(300)).toBe(1);
-  });
-
-  it("autoscrolls at the app's speeds", () => {
-    // the middle of the slider is 17.2 ms per reference pixel of 1/2.75 dp
-    expect(autoscrollPxPerSecond(0.5, 2.75)).toBeCloseTo(1000 / 17.2);
-    expect(autoscrollPxPerSecond(1, 2.75)).toBeCloseTo(1000 / 1.8);
-    expect(autoscrollPxPerSecond(0, 2)).toBe(0);
-    expect(autoscrollPxPerSecond(0.2, 2)).toBeLessThan(autoscrollPxPerSecond(0.3, 2));
   });
 
   it('keeps text sizes in range', () => {

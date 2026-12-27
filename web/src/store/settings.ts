@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { autoscrollSliderFor, DEFAULT_AUTOSCROLL_SPEED } from '../model/autoscroll';
 import { CHORD_NOTATIONS, type ChordNotation } from '../model/chord';
 import { INSTRUMENTS, type ChordInstrument, type StringInstrument } from '../model/chordInstruments';
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL, QUALITIES, type ChordCustomization, type ChordQuality } from '../model/chordSimplify';
@@ -9,7 +10,8 @@ export interface TabSettings {
   transpose: number;
   /** The text size chosen for this tab; missing means the default for the screen (`defaultFontSize`). */
   fontSize?: number;
-  scrollSpeed: number;
+  /** The autoscroll slider's position, 0 (no movement) to 1 (fastest), as in the app */
+  autoscrollSpeed: number;
 }
 
 /** Chord diagrams: stringed instruments' shapes come from Firestore, piano voicings are computed. */
@@ -57,7 +59,7 @@ export interface Preferences {
   chordCustomization: ChordCustomization;
 }
 
-export const DEFAULT_TAB_SETTINGS: TabSettings = { transpose: 0, scrollSpeed: 5 };
+export const DEFAULT_TAB_SETTINGS: TabSettings = { transpose: 0, autoscrollSpeed: DEFAULT_AUTOSCROLL_SPEED };
 /** The tab text size on phones; tablets show it bigger unless the tab has its own size (`defaultFontSize`). */
 export const DEFAULT_FONT_SIZE = 15;
 const DEFAULT_PREFERENCES: Preferences = {
@@ -143,9 +145,13 @@ function parseCustomization(value: unknown): ChordCustomization {
 export function parseTabSettings(value: unknown): TabSettings {
   const stored = isObject(value) ? value : {};
   const number = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+  const slider = number(stored.autoscrollSpeed);
+  // stored before the slider had the app's speeds, from 1 to 10: keep the pace the tab was played at
+  const oldSpeed = number(stored.scrollSpeed);
   const settings: TabSettings = {
     transpose: number(stored.transpose) ?? DEFAULT_TAB_SETTINGS.transpose,
-    scrollSpeed: number(stored.scrollSpeed) ?? DEFAULT_TAB_SETTINGS.scrollSpeed,
+    autoscrollSpeed:
+      slider !== undefined ? Math.min(1, Math.max(0, slider)) : oldSpeed !== undefined ? autoscrollSliderFor(4 * 1.4 ** oldSpeed) : DEFAULT_TAB_SETTINGS.autoscrollSpeed,
   };
   const fontSize = number(stored.fontSize);
   return fontSize === undefined ? settings : { ...settings, fontSize };

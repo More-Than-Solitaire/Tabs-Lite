@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { autoscrollPxPerSecond } from '../src/model/autoscroll';
 import { describe, expect, it } from 'vitest';
 import { NO_CUSTOMIZATION, ORIGINAL_LEVEL } from '../src/model/chordSimplify';
 import { PHONE_QUERIES } from '../src/model/tabLayout';
@@ -59,9 +60,17 @@ describe('parsePreferences', () => {
 
 describe('parseTabSettings', () => {
   it('keeps the numbers stored for a tab, and no text size unless one was chosen', () => {
-    expect(parseTabSettings(undefined)).toEqual({ transpose: 0, scrollSpeed: 5 });
-    expect(parseTabSettings({ transpose: -2, fontSize: 18, scrollSpeed: 7 })).toEqual({ transpose: -2, fontSize: 18, scrollSpeed: 7 });
-    expect(parseTabSettings({ transpose: '3', fontSize: null })).toEqual({ transpose: 0, scrollSpeed: 5 });
+    expect(parseTabSettings(undefined)).toEqual({ transpose: 0, autoscrollSpeed: 0.5 });
+    expect(parseTabSettings({ transpose: -2, fontSize: 18, autoscrollSpeed: 0 })).toEqual({ transpose: -2, fontSize: 18, autoscrollSpeed: 0 });
+    expect(parseTabSettings({ transpose: '3', fontSize: null })).toEqual({ transpose: 0, autoscrollSpeed: 0.5 });
+  });
+
+  it("reads speeds stored before the slider had the app's, at the pace they had", () => {
+    // what used to be the default
+    expect(parseTabSettings({ scrollSpeed: 5 }).autoscrollSpeed).toBe(0.5);
+    const faster = parseTabSettings({ scrollSpeed: 8 }).autoscrollSpeed;
+    expect(autoscrollPxPerSecond(faster) / (4 * 1.4 ** 8)).toBeCloseTo(1, 1);
+    expect(parseTabSettings({ scrollSpeed: 1 }).autoscrollSpeed).toBeGreaterThan(0);
   });
 });
 
