@@ -22,7 +22,17 @@ const CANCELLED_SIGN_IN_CODES = ['auth/popup-closed-by-user', 'auth/cancelled-po
 
 /** Whether a sign-in failed only because the user gave it up. */
 export function isCancelledSignIn(error: unknown): boolean {
-  return CANCELLED_SIGN_IN_CODES.includes(errorCode(error) ?? '');
+  return CANCELLED_SIGN_IN_CODES.includes(errorCode(error) ?? '') || isPasskeyError(error, 'NotAllowedError');
+}
+
+/** Whether a passkey couldn't be added because this device has one for the account. */
+export function isPasskeyAlreadyHere(error: unknown): boolean {
+  return isPasskeyError(error, 'InvalidStateError');
+}
+
+/** Whether `error` is the browser's `name` from a passkey prompt; it also uses these names for the microphone and others */
+function isPasskeyError(error: unknown, name: string): boolean {
+  return (error as { name?: unknown } | null | undefined)?.name === name && !!errorCode(error)?.startsWith('ERROR_');
 }
 
 /** Whether Firestore refused because the document is gone or this account may not use it. */

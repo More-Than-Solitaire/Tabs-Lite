@@ -2,13 +2,13 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Auth, User } from 'firebase/auth';
 import { doc, getDoc, Timestamp } from 'firebase/firestore/lite';
 import { app, db, EMULATOR, useEmulators } from '../firebase';
-import { errorCode, isCancelledSignIn } from '../model/errors';
+import { errorCode, isCancelledSignIn, isPasskeyAlreadyHere } from '../model/errors';
 import { proEndsAt, type ProOwner } from '../model/sponsorship';
 import { countMetric, failureOutcome } from '../sentry';
 
 /**
- * Tabs Lite accounts on the web, mirroring the app's AccountRepository: Firebase sign-in (Google or an
- * emailed link), the account's Pro entitlement (`entitlements/{uid}`, written only by the backend)
+ * Tabs Lite accounts on the web, mirroring the app's AccountRepository: Firebase sign-in (Google, an
+ * emailed link, or a passkey through `passkeys.ts`), the account's Pro entitlement (`entitlements/{uid}`, written only by the backend)
  * and account deletion. Firebase Auth is loaded on demand so pages don't pay for it until someone
  * has signed in on this browser.
  */
@@ -315,7 +315,7 @@ export async function signInWithGoogle(): Promise<void> {
 }
 
 /** Counts how sign-ins turn out (the same metric as the app's), passing on any error */
-async function measureSignIn(method: string, signIn: () => Promise<void>): Promise<void> {
+export async function measureSignIn(method: string, signIn: () => Promise<void>): Promise<void> {
   try {
     await signIn();
     countMetric('account.sign_in', { method, outcome: 'success' });
@@ -327,11 +327,14 @@ async function measureSignIn(method: string, signIn: () => Promise<void>): Promi
 
 /** Signs in with a custom token from the backend, for the installed app on an iPhone (`appSignIn.ts`). */
 export async function signInWithToken(token: string): Promise<void> {
-  await measureSignIn('app_code', async () => {
-    const auth = await loadAuth();
-    const { signInWithCustomToken } = await import('firebase/auth');
-    await signInWithCustomToken(auth, token);
-  });
+  await measureSignIn('app_code', () => startSession(token));
+}
+
+/** Signs in with a custom token from the backend, without counting it as a sign-in. */
+export async function startSession(token: string): Promise<void> {
+  const auth = await loadAuth();
+  const { signInWithCustomToken } = await import('firebase/auth');
+  await signInWithCustomToken(auth, token);
 }
 
 /** Emails a sign-in link. With `appCode`, the code of an installed app waiting to be signed in, the link leads to approving it. */
@@ -458,6 +461,7 @@ export async function deleteAccount(): Promise<void> {
 /** Readable text for a Firebase error code, or `''` for a sign-in the user gave up. */
 export function describeAuthError(e: unknown): string {
   if (isCancelledSignIn(e)) return '';
+  if (isPasskeyAlreadyHere(e)) return 'This device already has a passkey for your account.';
   switch (errorCode(e)) {
     case 'auth/popup-blocked':
       return 'The sign-in window was blocked. Allow pop-ups for this site and try again.';
