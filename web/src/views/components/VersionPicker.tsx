@@ -10,7 +10,7 @@ import { chordsInstrument, versionGroups } from '../../model/versions';
 import { useBackToClose } from '../../router';
 import { reportError } from '../../sentry';
 import { useLibrary } from '../../store/library';
-import { songUrl, tabUrl } from '../routes';
+import { tabUrl } from '../routes';
 import { capitalize, versionDetails } from '../text';
 import { Icon, type IconName } from './Icon';
 import { Modal } from './Modal';
@@ -74,7 +74,7 @@ export function VersionPicker({ tab, uid, phone }: { tab: Tab; uid: string | nul
   );
 }
 
-/** The versions to switch to, loaded when it's first shown, and a link to the song's versions of every type. */
+/** The versions to switch to, loaded when it's first shown, and a line that says those are all of them. */
 function VersionOptions({ tab, uid, onClose }: { tab: Tab; uid: string | null; onClose: () => void }) {
   const [versions, setVersions] = useState(() => knownSongVersions(tab.songId));
   const [failed, setFailed] = useState(false);
@@ -145,9 +145,7 @@ function VersionOptions({ tab, uid, onClose }: { tab: Tab; uid: string | null; o
           </p>
         )
       )}
-      <a class="all-versions" href={songUrl(tab.songId)}>
-        All types and versions
-      </a>
+      {versions && <p class="versions-end">That’s all, folks!</p>}
     </>
   );
 }

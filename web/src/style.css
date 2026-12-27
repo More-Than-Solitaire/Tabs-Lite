@@ -1388,9 +1388,11 @@ span.more-versions {
   margin: 0.5rem 0.75rem;
 }
 
-.all-versions {
-  display: block;
-  padding: 0.75rem;
+.versions-end {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 /* After the tab content, so it's rated once it's been seen */
