@@ -42,21 +42,13 @@ import { Modal } from './Modal';
 import { offsetAtPlace, placeOf, textareaInset, type Place, type TextSize } from './textGeometry';
 import { useKeyboardInset } from './useKeyboardInset';
 import { usePhone } from './usePhone';
+import { HOLD_MS, HOLD_SLOP_PX, HOLD_VIBRATION_MS } from './useLongPress';
 
 /** Section headings the Section menu offers, as in the app */
 const SECTIONS = ['Intro', 'Verse', 'Pre-Chorus', 'Chorus', 'Bridge', 'Solo', 'Outro'];
 
 /** How tall each line of text is, as a multiple of the font size (`--doc-line` in style.css): the room above the letters holds the chords */
 const LINE_HEIGHT_EM = 2.8;
-
-/** How long a chord has to be touched before it's held, to drag it or open its menu, in milliseconds */
-const HOLD_MS = 500;
-
-/** How far a finger may wander while touching a chord before it's scrolling rather than holding it, in pixels */
-const HOLD_SLOP_PX = 10;
-
-/** How long the phone vibrates once a chord is held, in milliseconds */
-const HOLD_VIBRATION_MS = 20;
 
 /** Where a line's letters start below the top of the line, in ems: below the room for the chord */
 const LETTERS_TOP_EM = (LINE_HEIGHT_EM - 1.2) / 2;

@@ -47,6 +47,95 @@ export const SUFFIX: Record<ChordQuality, string> = {
   HALF_DIM: 'm7b5',
 };
 
+/** What each kind is called, what it is and how common it is in songs: the app's `chord_quality_*` and `chord_commonness_*` strings. */
+export const QUALITY_INFO: Record<ChordQuality, { name: string; description: string; commonness: string }> = {
+  MAJOR: {
+    name: 'Major',
+    description: 'The root, a major third and a fifth. The bright, settled sound most songs are built on. Simplified chords always keep it.',
+    commonness: 'Very common: in most songs.',
+  },
+  MINOR: {
+    name: 'Minor',
+    description: 'The root, a minor third and a fifth. Darker or sadder than a major chord.',
+    commonness: 'Very common: in most songs.',
+  },
+  DOM7: {
+    name: 'Seventh',
+    description: 'A major chord with a minor seventh added. It pulls toward the next chord, and is at home in blues, rock and country.',
+    commonness: 'Very common: in most songs.',
+  },
+  MIN7: {
+    name: 'Minor seventh',
+    description: 'A minor chord with a minor seventh added. A softer, mellow minor, heard in pop, soul and jazz.',
+    commonness: 'Common: in many songs.',
+  },
+  MAJ7: {
+    name: 'Major seventh',
+    description: 'A major chord with a major seventh added. Dreamy and smooth, heard in jazz, bossa nova and soft pop.',
+    commonness: 'Common: in many songs.',
+  },
+  SUS4: {
+    name: 'Suspended fourth',
+    description: 'The third is swapped for a fourth. Sounds open and unfinished, and usually moves back to the major chord.',
+    commonness: 'Common: in many songs.',
+  },
+  SUS2: {
+    name: 'Suspended second',
+    description: 'The third is swapped for a second. Open and airy, neither major nor minor, and popular in pop and worship music.',
+    commonness: 'Common: in many songs.',
+  },
+  DIM: {
+    name: 'Diminished',
+    description: 'The root, a minor third and a flat fifth. Tense and unstable, usually played briefly on the way to another chord.',
+    commonness: 'Uncommon: in some songs.',
+  },
+  AUG: {
+    name: 'Augmented',
+    description: 'The root, a major third and a sharp fifth. Tense and dreamlike, mostly a short passing chord.',
+    commonness: 'Rare: in few songs.',
+  },
+  POWER: {
+    name: 'Power chord',
+    description: "Just the root and the fifth, with no third, so it's neither major nor minor. A staple of rock and metal guitar.",
+    commonness: 'Common: in many songs.',
+  },
+  SIX: {
+    name: 'Sixth',
+    description: 'A major chord with a sixth added. Sweet and a little old-fashioned, heard in jazz, swing and 50s pop.',
+    commonness: 'Uncommon: in some songs.',
+  },
+  MINOR_SIX: {
+    name: 'Minor sixth',
+    description: 'A minor chord with a major sixth added. Moody and mysterious, mostly in jazz and film music.',
+    commonness: 'Rare: in few songs.',
+  },
+  ADD9: {
+    name: 'Added ninth',
+    description: 'A major chord with a ninth added. A richer, shimmering major, heard in pop, rock and worship music.',
+    commonness: 'Common: in many songs.',
+  },
+  SEVEN_SUS4: {
+    name: 'Seventh suspended fourth',
+    description: 'A seventh chord with the third swapped for a fourth. Usually leads into the seventh or major chord, in rock, funk and gospel.',
+    commonness: 'Uncommon: in some songs.',
+  },
+  MIN_MAJ7: {
+    name: 'Minor major seventh',
+    description: 'A minor chord with a major seventh added. Dark and dramatic, like a spy film theme, and seldom heard outside jazz.',
+    commonness: 'Rare: in few songs.',
+  },
+  DIM7: {
+    name: 'Diminished seventh',
+    description: 'A diminished chord with a diminished seventh added. Very tense, used as a passing chord in classical music, jazz and ragtime.',
+    commonness: 'Uncommon: in some songs.',
+  },
+  HALF_DIM: {
+    name: 'Half-diminished',
+    description: 'A diminished chord with a minor seventh added. Mostly in jazz, on the way to a seventh chord.',
+    commonness: 'Uncommon: in some songs.',
+  },
+};
+
 /** The simpler kind a chord becomes when its own kind isn't kept. Every chain ends at MAJOR. */
 const FALLBACK: Record<ChordQuality, ChordQuality | null> = {
   MAJOR: null,

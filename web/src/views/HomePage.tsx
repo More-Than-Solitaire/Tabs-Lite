@@ -5,8 +5,9 @@ import { reportError } from '../sentry';
 import { useAccount } from '../account/account';
 import { fetchTopSongs } from '../data/search';
 import { fetchTabs, type Tab } from '../data/tabs';
-import type { Playlist } from '../model/playlists';
-import { useLibrary } from '../store/library';
+import { FAVORITES_ID, insertEntries, removeEntries, updatePlaylist, type Playlist } from '../model/playlists';
+import { isPrivate } from '../model/sharing';
+import { updateLibrary, useLibrary } from '../store/library';
 import { FeatureList } from './components/FeatureList';
 import { LoadProblem } from './components/LoadProblem';
 import { HomePlaceholder, Loading, SongResultsPlaceholder } from './components/Placeholders';
@@ -15,7 +16,9 @@ import { SearchBox } from './components/SearchBox';
 import { usePhone } from './components/usePhone';
 import type { SearchSong } from '../model/songSearch';
 import { SavedTabRow } from './components/SongList';
-import { SongResults } from './components/SongResults';
+import { resultKey, SongResults } from './components/SongResults';
+import { showSnackbar } from './components/Snackbar';
+import { useSongSelection, type SongSelection } from './components/SongSelection';
 import { isAndroid, isIos, openInAppUrl, PLAY_STORE_URL } from './links';
 import { playlistUrl } from './routes';
 import { songCount } from './text';
@@ -139,9 +142,33 @@ function DiscoveryHome() {
   const library = useLibrary();
   const phone = usePhone();
   const hasLibrary = library.favorites.entries.length > 0 || library.playlists.length > 0;
+  const favorites = useRecentFavorites();
+  const popular = usePopularSongs();
+  const { selection, bar } = useSongSelection(
+    [
+      ...favorites.recent.map(({ tabId, transpose }) => {
+        const tab = favorites.tabs?.get(tabId);
+        return { key: favoriteKey(tabId), tabId, transpose, isPrivate: !!tab && isPrivate(tab), removable: true };
+      }),
+      ...(Array.isArray(popular.songs) ? popular.songs : []).flatMap((song) =>
+        song.versions.slice(0, 1).map((best) => ({ key: resultKey(song), tabId: best.id, transpose: 0, isPrivate: false, removable: false })),
+      ),
+    ],
+    {
+      onRemove: (keys) => {
+        const removed = library.favorites.entries.map((entry, index) => ({ index, entry })).filter(({ entry }) => keys.includes(favoriteKey(entry.tabId)));
+        updateLibrary((lib) => updatePlaylist(lib, FAVORITES_ID, (p) => removeEntries(p, removed.map((r) => r.index))));
+        showSnackbar(`Removed ${songCount(removed.length)} from favorites`, {
+          label: 'Undo',
+          run: () => updateLibrary((lib) => updatePlaylist(lib, FAVORITES_ID, (p) => insertEntries(p, removed))),
+        });
+      },
+    },
+  );
 
   return (
     <div class="home">
+      {bar}
       <section class="hero compact">
         <div class="hero-title">
           <img src="/icon.png" alt="" width="64" height="64" />
@@ -169,8 +196,8 @@ function DiscoveryHome() {
       </nav>
       <OpenLink />
 
-      {hasLibrary && <YourLibrary />}
-      <PopularSongs />
+      {hasLibrary && <YourLibrary favorites={favorites} selection={selection} />}
+      <PopularSongs popular={popular} selection={selection} />
     </div>
   );
 }
@@ -178,8 +205,8 @@ function DiscoveryHome() {
 /** How many popular songs the home page lists; `/top` sends up to 50 */
 const POPULAR_SHOWN = 20;
 
-/** The songs most viewed on Tabs Lite in the last 30 days, each with its best chords. */
-function PopularSongs() {
+/** The songs most viewed on Tabs Lite in the last 30 days: null while they load. `retry` loads them again after they failed. */
+function usePopularSongs() {
   const [popular, setPopular] = useEntryState<SearchSong[] | 'error' | null>('popular', null);
   /** Goes up to load the songs again after they failed */
   const [attempt, setAttempt] = useState(0);
@@ -200,25 +227,33 @@ function PopularSongs() {
     };
   }, [attempt]);
 
+  return { songs: popular, retry: () => setAttempt((n) => n + 1) };
+}
+
+/** The most viewed songs, each with its best chords. */
+function PopularSongs({ popular: { songs, retry }, selection }: { popular: ReturnType<typeof usePopularSongs>; selection: SongSelection }) {
   return (
     <section>
       <div class="section-title">
         <h2>Popular on Tabs Lite</h2>
         <a href="/songs">More songs</a>
       </div>
-      {popular === null && (
+      {songs === null && (
         <Loading>
           <SongResultsPlaceholder rows={POPULAR_SHOWN} />
         </Loading>
       )}
-      {popular === 'error' && <LoadProblem onRetry={() => setAttempt((n) => n + 1)}>Couldn't load popular songs.</LoadProblem>}
-      {Array.isArray(popular) && <SongResults songs={popular} />}
+      {songs === 'error' && <LoadProblem onRetry={retry}>Couldn't load popular songs.</LoadProblem>}
+      {Array.isArray(songs) && <SongResults songs={songs} selection={selection} />}
     </section>
   );
 }
 
-/** Signed in: recent favorites and playlists instead of the feature tour. */
-function YourLibrary() {
+/** The key a recent favorite is picked by */
+const favoriteKey = (tabId: string): string => `favorite:${tabId}`;
+
+/** The favorites added last, with the tabs that are known so far. */
+function useRecentFavorites() {
   const library = useLibrary();
   const recent = useMemo(
     () => [...library.favorites.entries].sort((a, b) => b.dateAdded - a.dateAdded).slice(0, RECENT_FAVORITES),
@@ -241,6 +276,12 @@ function YourLibrary() {
     };
   }, [idKey]);
 
+  return { recent, tabs, loading };
+}
+
+/** Signed in: recent favorites and playlists instead of the feature tour. */
+function YourLibrary({ favorites: { recent, tabs, loading }, selection }: { favorites: ReturnType<typeof useRecentFavorites>; selection: SongSelection }) {
+  const library = useLibrary();
   return (
     <>
       {recent.length > 0 && (
@@ -249,9 +290,9 @@ function YourLibrary() {
             <h2>Recent favorites</h2>
             <a href="/favorites">All {library.favorites.entries.length}</a>
           </div>
-          <ul class="song-list entry-list">
+          <ul class={`song-list entry-list${selection.enabled ? ' selectable' : ''}`}>
             {recent.map(({ tabId }) => (
-              <SavedTabRow key={tabId} tabId={tabId} tab={tabs?.get(tabId)} loading={loading} />
+              <SavedTabRow key={tabId} tabId={tabId} tab={tabs?.get(tabId)} loading={loading} songKey={favoriteKey(tabId)} selection={selection} />
             ))}
           </ul>
         </section>

@@ -40,6 +40,7 @@ import {
 } from '../store/tuner';
 import { Modal } from './components/Modal';
 import { ProBadge } from './components/ProBadge';
+import { useLongPress } from './components/useLongPress';
 import { useTitle } from './components/useTitle';
 import { useWakeLock } from './components/useWakeLock';
 
@@ -83,6 +84,8 @@ export function TunerPage() {
   state.current.mode = mode;
   state.current.tuning = tuning;
   state.current.tuned = tuned;
+
+  const longPress = useLongPress();
 
   useTitle('Tuner');
   useWakeLock();
@@ -301,6 +304,7 @@ export function TunerPage() {
                 aria-pressed={mode === 'Manual' ? i === selectedString : undefined}
                 aria-label={`String ${i + 1}, ${nameWithOctave(midi, useFlats, notation)}${tuned.has(i) ? ', tuned' : ''}`}
                 onClick={() => selectString(i)}
+                {...longPress(() => playReference(i))}
               >
                 {displayChord(noteName(midi, useFlats), notation)}
                 <small>{Math.floor(midi / 12) - 1}</small>

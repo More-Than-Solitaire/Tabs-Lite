@@ -146,6 +146,34 @@ export function insertEntry(playlist: Playlist, index: number, entry: PlaylistEn
   return touch({ ...playlist, entries }, now);
 }
 
+/** Adds the tabs of `songs` to the end, in their order. With `skipPresent`, leaves out the ones already there, as Favorites has each tab once. */
+export function appendEntries(playlist: Playlist, songs: readonly Pick<PlaylistEntry, 'tabId' | 'transpose'>[], skipPresent = false, now = Date.now()): Playlist {
+  const present = new Set(skipPresent ? playlist.entries.map((e) => e.tabId) : []);
+  const added: PlaylistEntry[] = [];
+  for (const { tabId, transpose } of songs) {
+    if (skipPresent && present.has(tabId)) continue;
+    present.add(tabId);
+    added.push({ tabId, transpose, dateAdded: now });
+  }
+  return added.length ? touch({ ...playlist, entries: [...playlist.entries, ...added] }, now) : playlist;
+}
+
+/** Takes the entries of these tabs added at `dateAdded` back out: undoes `appendEntries`. */
+export function removeAdded(playlist: Playlist, tabIds: readonly string[], dateAdded: number, now = Date.now()): Playlist {
+  return touch({ ...playlist, entries: playlist.entries.filter((e) => e.dateAdded !== dateAdded || !tabIds.includes(e.tabId)) }, now);
+}
+
+/** Takes out the entries at `indexes` */
+export function removeEntries(playlist: Playlist, indexes: readonly number[], now = Date.now()): Playlist {
+  return touch({ ...playlist, entries: playlist.entries.filter((_, i) => !indexes.includes(i)) }, now);
+}
+
+/** Puts entries back at the indexes they had: undoes `removeEntries`. */
+export function insertEntries(playlist: Playlist, removed: readonly { index: number; entry: PlaylistEntry }[], now = Date.now()): Playlist {
+  // from the first on, so each index counts the ones put back before it
+  return [...removed].sort((a, b) => a.index - b.index).reduce((p, { index, entry }) => insertEntry(p, index, entry, now), playlist);
+}
+
 export function moveEntry(playlist: Playlist, from: number, to: number, now = Date.now()): Playlist {
   if (to < 0 || to >= playlist.entries.length || from === to) return playlist;
   const entries = [...playlist.entries];
