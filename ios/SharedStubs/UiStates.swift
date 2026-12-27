@@ -850,7 +850,29 @@ public struct AccountUiState: Hashable, Sendable {
     public var linkState: LinkState = .idle
     public var emailLinkSentTo: String? = nil
     public var needsEmailToFinishSignIn = false
+    /// Whether passkeys can be used in this build, to sign in or for the account
+    public var arePasskeysAvailable = false
+    /// The account's passkeys, oldest first, or nil while they aren't loaded
+    public var passkeys: [PasskeyItem]? = nil
+    /// Whether `passkeys` couldn't be loaded
+    public var passkeysFailed = false
     public var isBusy = false
     public var errorMessage: String? = nil
     public init() {}
+}
+
+/// `data.Passkey`: one of the account's passkeys, on this device or another
+public struct PasskeyItem: Hashable, Sendable, Identifiable {
+    public let id: String
+    public let name: String
+    public let createdAt: Date
+    /// To within a day, or nil if it was never used
+    public let lastUsedAt: Date?
+
+    public init(id: String, name: String, createdAt: Date, lastUsedAt: Date?) {
+        self.id = id
+        self.name = name
+        self.createdAt = createdAt
+        self.lastUsedAt = lastUsedAt
+    }
 }

@@ -396,6 +396,10 @@ public protocol AccountViewModeling: AnyObject, Observable {
     func restorePurchases()
     func signInWithApple(idToken: String, rawNonce: String)
     func signInWithGoogle()
+    func signInWithPasskey()
+    /// Add a passkey of this device to the account
+    func addPasskey()
+    func removePasskey(id: String)
     func sendEmailLink(email: String)
     func finishEmailSignIn(email: String)
     func retryLink()

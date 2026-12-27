@@ -777,6 +777,7 @@
     <string name="tv_approve_already" translation_description="Shown on a phone when the TV\'s code was approved a moment ago">This code was already approved. Your TV should sign in within a few seconds.</string>
     <string name="tv_approve_failed" translation_description="Error shown on a phone when a TV couldn\'t be signed in, for example without internet">Couldn\'t sign in on the TV. Check your connection and try again.</string>
     <string name="account_action_sign_in_google" translation_description="Button to sign in with a Google account">Sign in with Google</string>
+    <string name="account_action_sign_in_passkey" translation_description="Button to sign in with a passkey (the device's fingerprint, face or screen lock)">Sign in with a passkey</string>
     <string name="account_email_label" translation_description="Label of the email address field on the sign-in screen">Email</string>
     <string name="account_action_send_email_link" translation_description="Button that emails a passwordless sign-in link to the address the user entered">Email me a sign-in link</string>
     <string name="account_email_link_sent" translation_description="Shown after a sign-in link was emailed. %1$s is the email address">We sent a sign-in link to %1$s. Open it on this device to finish signing in.</string>
@@ -803,6 +804,21 @@
     <string name="message_google_sign_in_failed" translation_description="Shown on the account screen when signing in with Google failed">Google sign-in didn\'t work. Try again, or sign in with an email link.</string>
     <string name="message_google_sign_in_no_account" translation_description="Shown on the account screen when the user tried to sign in with Google and the device has no Google account">No Google account found on this device. Add one in system settings, or sign in with an email link.</string>
     <string name="message_google_sign_in_unavailable" translation_description="Shown on the account screen when this version of the app can't sign in with Google">Google sign-in isn\'t available in this version of the app.</string>
+    <string name="passkeys_title" translation_description="Title of the account screen's section that lists the account's passkeys">Passkeys</string>
+    <string name="passkeys_about" translation_description="Explains what passkeys are for, above the list of them">Sign in with your fingerprint, face or screen lock, with nothing to type.</string>
+    <string name="passkeys_action_add" translation_description="Button to add a passkey of this device to the account">Add a passkey</string>
+    <string name="passkeys_added" translation_description="Under a passkey's name; %1$s is the date it was added">Added %1$s</string>
+    <string name="passkeys_added_and_used" translation_description="Under a passkey's name; %1$s is the date it was added and %2$s the date it was last used">Added %1$s, last used %2$s</string>
+    <string name="passkeys_load_failed" translation_description="Shown in place of the list of passkeys when it couldn't be loaded">Couldn\'t load your passkeys.</string>
+    <string name="passkeys_remove" translation_description="Description of the button that removes a passkey from the account; %1$s is the passkey's name">Remove %1$s</string>
+    <string name="passkeys_remove_title" translation_description="Title of the dialog that confirms removing a passkey from the account">Remove passkey?</string>
+    <string name="passkeys_remove_message" translation_description="Body of the dialog that confirms removing a passkey; %1$s is its name, usually a device">“%1$s” will no longer sign in to your account. You can also delete it from the device or password manager it\'s saved in.</string>
+    <string name="message_passkey_already_added" translation_description="Shown on the account screen when adding a passkey on a device that already has one">This device already has a passkey for your account.</string>
+    <string name="message_passkey_failed" translation_description="Shown on the account screen when adding, removing or signing in with a passkey failed">That didn\'t work. Check your internet connection and try again.</string>
+    <string name="message_passkey_not_found" translation_description="Shown on the account screen when signing in with a passkey and the device has none">No Tabs Lite passkey found on this device. Sign in another way, then you can add one here.</string>
+    <string name="message_passkey_not_working" translation_description="Shown on the account screen when signing in with a passkey that was removed from the account">That passkey doesn\'t work for Tabs Lite any more. Sign in another way.</string>
+    <string name="message_passkey_sign_in_again" translation_description="Shown on the account screen when adding a passkey long after signing in">For your security, sign out and sign in again, then add the passkey within 10 minutes.</string>
+    <string name="message_passkey_too_many" translation_description="Shown on the account screen when adding a passkey to an account that has 10">An account can have 10 passkeys. Remove one first.</string>
     <string name="message_sign_in_link_used" translation_description="Shown on the account screen when an emailed sign-in link can't be used again">This sign-in link has already been used.</string>
     <string name="message_store_purchase_failed" translation_description="Shown on the account screen when buying Tabs Lite Pro couldn't be started. The store is Google Play or the App Store">The store couldn\'t start the purchase.</string>
     <string name="message_store_unreachable" translation_description="Shown on the account screen when restoring a purchase failed. The store is Google Play or the App Store">The store couldn\'t be reached.</string>

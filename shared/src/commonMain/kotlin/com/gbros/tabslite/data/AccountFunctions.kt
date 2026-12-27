@@ -8,7 +8,7 @@ interface AccountFunctions {
             /** `linkPlayPurchase`/`linkAppStorePurchase`: the purchase is already linked to another account */
             const val ALREADY_EXISTS = "ALREADY_EXISTS"
 
-            /** `linkPlayPurchase`/`linkAppStorePurchase`: the purchase was made from another account */
+            /** `linkPlayPurchase`/`linkAppStorePurchase`: the purchase was made from another account. `finishPasskeySignIn`: the passkey doesn't work. */
             const val PERMISSION_DENIED = "PERMISSION_DENIED"
 
             /** `approveTvSignIn`: no TV is waiting with this code (it's wrong, expired or already used) */
@@ -16,8 +16,11 @@ interface AccountFunctions {
             /** `approveTvSignIn`: the code isn't 8 letters */
             const val INVALID_ARGUMENT = "INVALID_ARGUMENT"
 
-            /** `approveTvSignIn`: the code was approved already */
+            /** `approveTvSignIn`: the code was approved already. Adding a passkey: the user has to sign in again first. */
             const val FAILED_PRECONDITION = "FAILED_PRECONDITION"
+
+            /** `startPasskeyRegistration`: the account has as many passkeys as it can */
+            const val RESOURCE_EXHAUSTED = "RESOURCE_EXHAUSTED"
         }
     }
 
@@ -78,6 +81,42 @@ interface AccountFunctions {
      * @throws FunctionException if the backend refused it
      */
     suspend fun approveTvSignIn(userCode: String): Unit = throw UnsupportedOperationException("TVs are approved on the website on this platform")
+
+    /**
+     * The options to sign in with a passkey (`startPasskeySignIn`), for [Passkeys.get]
+     * @throws FunctionException if the backend refused it
+     */
+    suspend fun startPasskeySignIn(): String = throw UnsupportedOperationException("No passkeys")
+
+    /**
+     * The custom token for the account of the passkey that gave [answer] (`finishPasskeySignIn`)
+     * @throws FunctionException if the backend refused it, with [FunctionException.PERMISSION_DENIED] for a passkey that no longer works
+     */
+    suspend fun finishPasskeySignIn(answer: String): String = throw UnsupportedOperationException("No passkeys")
+
+    /**
+     * The options to add a passkey to the signed-in account (`startPasskeyRegistration`), for [Passkeys.create]
+     * @throws FunctionException if the backend refused it, with [FunctionException.FAILED_PRECONDITION] if the user has to sign in again first
+     */
+    suspend fun startPasskeyRegistration(): String = throw UnsupportedOperationException("No passkeys")
+
+    /**
+     * Adds the passkey that gave [answer] to the signed-in account, called [name] (`finishPasskeyRegistration`)
+     * @throws FunctionException if the backend refused it, as [startPasskeyRegistration]
+     */
+    suspend fun finishPasskeyRegistration(answer: String, name: String): Passkey = throw UnsupportedOperationException("No passkeys")
+
+    /**
+     * The signed-in account's passkeys, oldest first (`listPasskeys`)
+     * @throws FunctionException if the backend refused it
+     */
+    suspend fun listPasskeys(): List<Passkey> = emptyList()
+
+    /**
+     * Stops the passkey [id] from signing in to the signed-in account (`deletePasskey`)
+     * @throws FunctionException if the backend refused it
+     */
+    suspend fun deletePasskey(id: String): Unit = throw UnsupportedOperationException("No passkeys")
 }
 
 /** [secret] is never shown, put in a link or logged. */

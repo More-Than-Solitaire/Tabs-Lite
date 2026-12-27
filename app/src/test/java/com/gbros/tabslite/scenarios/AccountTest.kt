@@ -55,6 +55,89 @@ class AccountTest {
     }
 
     @Test
+    fun aPasskeyAddedToTheAccountSignsInToIt() = app.scenario {
+        signIn("player")
+        val screen = newAccountScreen()
+        assertEquals(emptyList<Any>(), screen.state.shown().passkeys)
+
+        screen.addPasskey()
+        assertEquals(listOf("Test Phone"), screen.state.shown().passkeys?.map { it.name })
+        screen.addPasskey()
+        assertEquals(AccountError(Message.PasskeyAlreadyAdded), screen.state.shown().error)
+        assertEquals(1, screen.state.shown().passkeys?.size)
+
+        screen.signOut()
+        assertFalse(screen.state.shown().isSignedIn)
+        assertNull(screen.state.shown().passkeys)
+        screen.signInWithPasskey()
+
+        val state = screen.state.shown()
+        assertEquals("player@example.com", state.signedInEmail)
+        assertTrue(state.signedInHere)
+        assertEquals(1, state.passkeys?.size)
+        assertNull(state.error)
+    }
+
+    @Test
+    fun aRemovedPasskeyNoLongerSignsIn() = app.scenario {
+        signIn("player")
+        accountServer.addPasskeyElsewhere("player", "laptop", "Laptop")
+        val screen = newAccountScreen()
+        screen.addPasskey()
+        val (laptop, phone) = screen.state.shown().passkeys.orEmpty()
+        assertEquals("Laptop", laptop.name)
+
+        screen.removePasskey(phone.id)
+        assertEquals(listOf(laptop), screen.state.shown().passkeys)
+        screen.signOut()
+        assertFalse(screen.state.shown().isSignedIn)
+        screen.signInWithPasskey()
+
+        assertFalse(screen.state.shown().isSignedIn)
+        assertEquals(AccountError(Message.PasskeyNotWorking), screen.state.shown().error)
+    }
+
+    @Test
+    fun signingInWithoutAPasskeySaysSoAndClosingThePromptDoesnt() = app.scenario {
+        val screen = newAccountScreen()
+
+        screen.signInWithPasskey()
+        assertEquals(AccountError(Message.PasskeyNotFound), screen.state.shown().error)
+
+        devicePasskeys.userCancels = true
+        screen.signInWithPasskey()
+        assertNull(screen.state.shown().error)
+        assertFalse(screen.state.shown().isSignedIn)
+    }
+
+    @Test
+    fun addingAPasskeyLongAfterSigningInAsksToSignInAgain() = app.scenario {
+        signIn("player")
+        accountServer.signInIsOld = true
+        val screen = newAccountScreen()
+
+        screen.addPasskey()
+
+        assertEquals(AccountError(Message.PasskeySignInAgain), screen.state.shown().error)
+        assertEquals(emptyList<String>(), devicePasskeys.saved)
+    }
+
+    @Test
+    fun passkeysThatCouldntLoadAreAllThereOnceOneIsAdded() = app.scenario {
+        signIn("player")
+        accountServer.addPasskeyElsewhere("player", "laptop", "Laptop")
+        accountServer.unreachable = true
+        val screen = newAccountScreen()
+        assertTrue(screen.state.shown().passkeysFailed)
+
+        accountServer.unreachable = false
+        screen.addPasskey()
+
+        assertEquals(listOf("Laptop", "Test Phone"), screen.state.shown().passkeys?.map { it.name })
+        assertFalse(screen.state.shown().passkeysFailed)
+    }
+
+    @Test
     fun signingInAnotherWayIsntSignedInHere() = app.scenario {
         val screen = newAccountScreen()
 

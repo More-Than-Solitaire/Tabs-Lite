@@ -6,6 +6,8 @@ import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.GoogleSignIn
 import com.gbros.tabslite.data.OwnSponsorship
+import com.gbros.tabslite.data.Passkey
+import com.gbros.tabslite.data.Passkeys
 import com.gbros.tabslite.data.TvSignInCode
 import com.gbros.tabslite.data.TvSignInPoll
 import com.gbros.tabslite.data.UiHost
@@ -159,6 +161,62 @@ class BridgedGoogleSignIn(private val bridge: GoogleSignInBridge) : GoogleSignIn
     override suspend fun clearCredentials() = bridge.signOut()
 }
 
+/** Told how a passkey prompt ended */
+interface PasskeyCallback {
+    /** Called with the passkey's answer, as WebAuthn's JSON */
+    fun onAnswer(json: String)
+
+    /** Called if the user closed the prompt; iOS says the same if there's no passkey to sign in with */
+    fun onCancelled()
+
+    /** Called if this device already has a passkey for the account */
+    fun onAlreadyAdded()
+
+    /** Called if it failed for another reason */
+    fun onError(error: FirebaseBridgeError)
+}
+
+/** The platform's passkey prompts */
+interface PasskeyBridge {
+    /** Passkeys need the app to be associated with tabslite.com, which a build may not be */
+    val isAvailable: Boolean
+
+    /** What to call a passkey made on this device */
+    val deviceName: String
+
+    /** Shows the prompt that makes a passkey for WebAuthn's creation options */
+    fun create(optionsJson: String, callback: PasskeyCallback)
+
+    /** Shows the prompt that picks a passkey for WebAuthn's request options */
+    fun get(optionsJson: String, callback: PasskeyCallback)
+}
+
+/** [Passkeys] over [PasskeyBridge], which shows its prompts over the app's own window, so the [UiHost] isn't used */
+class BridgedPasskeys(private val bridge: PasskeyBridge) : Passkeys {
+    override val isAvailable: Boolean get() = bridge.isAvailable
+
+    override val deviceName: String get() = bridge.deviceName
+
+    override suspend fun create(host: UiHost, optionsJson: String): Passkeys.Result = await { bridge.create(optionsJson, it) }
+
+    override suspend fun get(host: UiHost, optionsJson: String): Passkeys.Result = await { bridge.get(optionsJson, it) }
+
+    /** Runs [start] with a callback and returns how it ended; throws [FirebaseBridgeException] if it fails */
+    private suspend fun await(start: (PasskeyCallback) -> Unit): Passkeys.Result = suspendCancellableCoroutine { continuation ->
+        start(
+            object : PasskeyCallback {
+                override fun onAnswer(json: String) = continuation.resume(Passkeys.Result.Answer(json))
+
+                override fun onCancelled() = continuation.resume(Passkeys.Result.Cancelled)
+
+                override fun onAlreadyAdded() = continuation.resume(Passkeys.Result.AlreadyAdded)
+
+                override fun onError(error: FirebaseBridgeError) = continuation.resumeWithException(FirebaseBridgeException(error.code, error.message))
+            },
+        )
+    }
+}
+
 /** The platform has no window object to pass as a [UiHost]: its bridges find their own */
 object NoUiHost : UiHost
 
@@ -226,6 +284,25 @@ class BridgedAccountFunctions(private val functions: FunctionsBridge) : AccountF
             "expired" -> TvSignInPoll.Expired
             else -> TvSignInPoll.Pending
         }
+    }
+
+    override suspend fun startPasskeySignIn(): String = (call("startPasskeySignIn", null) as Map<*, *>)["options"] as String
+
+    override suspend fun finishPasskeySignIn(answer: String): String =
+        (call("finishPasskeySignIn", mapOf("response" to answer)) as Map<*, *>)["token"] as String
+
+    override suspend fun startPasskeyRegistration(): String = (call("startPasskeyRegistration", null) as Map<*, *>)["options"] as String
+
+    override suspend fun finishPasskeyRegistration(answer: String, name: String): Passkey {
+        val data = call("finishPasskeyRegistration", mapOf("response" to answer, "name" to name)) as Map<*, *>
+        return Passkey.fromMap(data["passkey"] as Map<*, *>)
+    }
+
+    override suspend fun listPasskeys(): List<Passkey> =
+        ((call("listPasskeys", null) as Map<*, *>)["passkeys"] as List<*>).map { Passkey.fromMap(it as Map<*, *>) }
+
+    override suspend fun deletePasskey(id: String) {
+        call("deletePasskey", mapOf("id" to id))
     }
 
     override suspend fun approveTvSignIn(userCode: String) {

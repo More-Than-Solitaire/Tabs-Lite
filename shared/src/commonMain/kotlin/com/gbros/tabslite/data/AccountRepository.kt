@@ -44,6 +44,8 @@ class AccountRepository(
     private val auth: AccountAuth,
     /** The account picker [signInWithGoogle] gets an ID token from */
     private val googleSignIn: GoogleSignIn,
+    /** The passkey prompts, for [signInWithPasskey] and [addPasskey] */
+    private val passkeys: Passkeys = NoPasskeys,
     /** Watches the signed in account's entitlement */
     private val entitlements: EntitlementSource,
     /** The backend calls for linking purchases, deleting the account and TV sign-in */
@@ -302,6 +304,9 @@ class AccountRepository(
     /** Whether [signInWithGoogle] can be used in this build */
     val isGoogleSignInAvailable: Boolean get() = googleSignIn.isAvailable
 
+    /** Whether [signInWithPasskey] and [addPasskey] can be used on this device */
+    val arePasskeysAvailable: Boolean get() = passkeys.isAvailable
+
     /** Safe to call more than once */
     fun start() {
         if (initialized) return
@@ -487,6 +492,84 @@ class AccountRepository(
             UsageMetrics.signInFinished("apple", if (ErrorReports.isExpected(ex)) UsageMetrics.Outcome.OFFLINE else UsageMetrics.Outcome.ERROR)
             AccountError(ex)
         }
+    }
+
+    /** Signs in to the account of the passkey the user picks. Returns null on success or if they cancelled, otherwise what went wrong. */
+    suspend fun signInWithPasskey(host: UiHost): AccountError? = try {
+        val outcome = when (val result = passkeys.get(host, functions.startPasskeySignIn())) {
+            is Passkeys.Result.Answer -> {
+                auth.signInWithCustomToken(functions.finishPasskeySignIn(result.json))
+                UsageMetrics.Outcome.SUCCESS
+            }
+            Passkeys.Result.Cancelled -> UsageMetrics.Outcome.CANCELLED
+            Passkeys.Result.NoPasskey, Passkeys.Result.AlreadyAdded -> UsageMetrics.Outcome.UNAVAILABLE
+        }
+        UsageMetrics.signInFinished("passkey", outcome)
+        if (outcome == UsageMetrics.Outcome.UNAVAILABLE) AccountError(Message.PasskeyNotFound) else null
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: Exception) {
+        val isRefused = (ex as? AccountFunctions.FunctionException)?.code == AccountFunctions.FunctionException.PERMISSION_DENIED
+        if (!isRefused) ErrorReports.unexpected(TAG, "Passkey sign-in failed", ex, "account.sign_in.passkey")
+        UsageMetrics.signInFinished(
+            "passkey",
+            when {
+                isRefused -> UsageMetrics.Outcome.UNAVAILABLE
+                ErrorReports.isExpected(ex) -> UsageMetrics.Outcome.OFFLINE
+                else -> UsageMetrics.Outcome.ERROR
+            },
+        )
+        AccountError(if (isRefused) Message.PasskeyNotWorking else Message.PasskeyFailed)
+    }
+
+    /** The outcome of [addPasskey] */
+    sealed interface AddPasskeyResult {
+        /** The signed in account now has [passkey] too */
+        data class Added(val passkey: Passkey) : AddPasskeyResult
+        /** The user closed the prompt */
+        data object Cancelled : AddPasskeyResult
+        /** It wasn't added because of [error] */
+        data class Failed(val error: AccountError) : AddPasskeyResult
+    }
+
+    /** Makes a passkey on this device that signs in to the signed in account, which must have signed in minutes ago */
+    suspend fun addPasskey(host: UiHost): AddPasskeyResult = try {
+        when (val result = passkeys.create(host, functions.startPasskeyRegistration())) {
+            is Passkeys.Result.Answer -> AddPasskeyResult.Added(functions.finishPasskeyRegistration(result.json, passkeys.deviceName))
+            Passkeys.Result.Cancelled -> AddPasskeyResult.Cancelled
+            Passkeys.Result.AlreadyAdded -> AddPasskeyResult.Failed(AccountError(Message.PasskeyAlreadyAdded))
+            Passkeys.Result.NoPasskey -> AddPasskeyResult.Failed(AccountError(Message.PasskeyFailed))
+        }
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: Exception) {
+        val message = when ((ex as? AccountFunctions.FunctionException)?.code) {
+            AccountFunctions.FunctionException.FAILED_PRECONDITION -> Message.PasskeySignInAgain
+            AccountFunctions.FunctionException.RESOURCE_EXHAUSTED -> Message.PasskeyTooMany
+            else -> Message.PasskeyFailed.also { ErrorReports.unexpected(TAG, "Couldn't add a passkey", ex, "account.passkey.add") }
+        }
+        AddPasskeyResult.Failed(AccountError(message))
+    }
+
+    /** The signed in account's passkeys, oldest first, or null if they couldn't be loaded */
+    suspend fun loadPasskeys(): List<Passkey>? = try {
+        functions.listPasskeys()
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: Exception) {
+        ErrorReports.unexpected(TAG, "Couldn't load the passkeys", ex, "account.passkey.list")
+        null
+    }
+
+    /** Stops the passkey [id] from signing in to the signed in account. Returns null on success, otherwise what went wrong. */
+    suspend fun removePasskey(id: String): AccountError? = try {
+        functions.deletePasskey(id)
+        null
+    } catch (ex: CancellationException) {
+        throw ex
+    } catch (ex: Exception) {
+        ErrorReports.unexpected(TAG, "Couldn't remove a passkey", ex, "account.passkey.remove")
+        AccountError(Message.PasskeyFailed)
     }
 
     /** Returns null on success, otherwise what went wrong */

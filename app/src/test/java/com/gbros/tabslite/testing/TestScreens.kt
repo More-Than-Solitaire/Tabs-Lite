@@ -474,6 +474,15 @@ class TestAccountScreen internal constructor(
      */
     fun signInWithGoogle() = viewModel.signInWithGoogle(TestUiHost)
 
+    /** Tap Sign in with a passkey and pick the newest one on the device */
+    fun signInWithPasskey() = viewModel.signInWithPasskey(TestUiHost)
+
+    /** Tap Add a passkey and confirm with the device's screen lock */
+    fun addPasskey() = viewModel.addPasskey(TestUiHost)
+
+    /** Remove the passkey [id] and confirm */
+    fun removePasskey(id: String) = viewModel.removePasskey(id)
+
     /**
      * Enter [email] to finish signing in with the sign-in link that opened the app
      */

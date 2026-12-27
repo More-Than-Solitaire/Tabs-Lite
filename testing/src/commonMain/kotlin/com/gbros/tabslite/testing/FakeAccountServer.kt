@@ -9,6 +9,7 @@ import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.OwnSponsorship
+import com.gbros.tabslite.data.Passkey
 import com.gbros.tabslite.data.Sponsorship
 import com.gbros.tabslite.data.SponsorshipSource
 import com.gbros.tabslite.data.TvSignInCode
@@ -325,6 +326,51 @@ class FakeAccountServer : AccountAuth, EntitlementSource, AccountFunctions, Spon
             ?: throw AccountFunctions.FunctionException(AccountFunctions.FunctionException.NOT_FOUND, "No TV has this code")
         if (tv.approvedBy != null) throw AccountFunctions.FunctionException(AccountFunctions.FunctionException.FAILED_PRECONDITION, "Approved already")
         tv.approvedBy = uid
+    }
+
+    /** Every account's passkeys, with the uid each signs in to */
+    private val passkeys = mutableListOf<Pair<String, Passkey>>()
+
+    /** Whether the user signed in too long ago to add a passkey */
+    var signInIsOld = false
+
+    /** Somebody adds the passkey [id] to [uid] on another device */
+    fun addPasskeyElsewhere(uid: String, id: String, name: String) {
+        passkeys += uid to Passkey(id, name, createdAt = Clock.System.now(), lastUsedAt = null)
+    }
+
+    override suspend fun startPasskeySignIn(): String {
+        if (unreachable) throw AccountFunctions.FunctionException("UNAVAILABLE", "Try again")
+        return "{}"
+    }
+
+    override suspend fun finishPasskeySignIn(answer: String): String {
+        val owner = passkeys.firstOrNull { it.second.id == answer }?.first
+            ?: throw AccountFunctions.FunctionException(AccountFunctions.FunctionException.PERMISSION_DENIED, "That passkey doesn't work")
+        return CUSTOM_TOKEN_PREFIX + owner
+    }
+
+    override suspend fun startPasskeyRegistration(): String {
+        if (unreachable) throw AccountFunctions.FunctionException("UNAVAILABLE", "Try again")
+        if (signInIsOld) throw AccountFunctions.FunctionException(AccountFunctions.FunctionException.FAILED_PRECONDITION, "Sign in again")
+        val existing = listPasskeys()
+        if (existing.size >= 10) throw AccountFunctions.FunctionException(AccountFunctions.FunctionException.RESOURCE_EXHAUSTED, "Too many")
+        return existing.joinToString { it.id }
+    }
+
+    override suspend fun finishPasskeyRegistration(answer: String, name: String): Passkey {
+        addPasskeyElsewhere(requireNotNull(signedIn.value).uid, answer, name)
+        return passkeys.last().second
+    }
+
+    override suspend fun listPasskeys(): List<Passkey> {
+        if (unreachable) throw AccountFunctions.FunctionException("UNAVAILABLE", "Try again")
+        return passkeys.filter { it.first == signedIn.value?.uid }.map { it.second }
+    }
+
+    override suspend fun deletePasskey(id: String) {
+        if (unreachable) throw AccountFunctions.FunctionException("UNAVAILABLE", "Try again")
+        passkeys.removeAll { (uid, passkey) -> uid == signedIn.value?.uid && passkey.id == id }
     }
 
     override suspend fun signInWithCustomToken(token: String) = signInAs(token.removePrefix(CUSTOM_TOKEN_PREFIX))

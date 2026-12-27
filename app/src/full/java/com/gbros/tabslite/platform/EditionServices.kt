@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.data.GoogleSignIn
+import com.gbros.tabslite.data.Passkeys
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.StoreReview
 import com.gbros.tabslite.data.cast.AppleTvs
@@ -39,6 +40,9 @@ object EditionServices : FirebaseEditionServices() {
 
     /** Google sign-in through Credential Manager */
     fun googleSignIn(context: Context): GoogleSignIn = CredentialManagerGoogleSignIn(context)
+
+    /** Passkeys through Credential Manager */
+    fun passkeys(context: Context): Passkeys = CredentialManagerPasskeys(context)
 
     /** Pro purchases through Play Billing, whose work runs in [scope] */
     fun purchases(context: Context, scope: CoroutineScope): ProPurchases = PlayBillingPurchases(context, scope)

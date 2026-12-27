@@ -25,6 +25,9 @@ For the free edition, skip the items below about In-App Purchase, the subscripti
 - [ ] **Universal Links.** Replace `TEAMID` in `web/public/.well-known/apple-app-site-association` with the team ID
   and deploy the web app (it's served as `application/json`, see `firebase.json`). The app already has
   `applinks:tabslite.com`.
+- [ ] **Passkeys.** Once the team ID is in the deployed association file (its `webcredentials` too), set `TABSLITE_PASSKEYS` to
+  `YES` in `project.yml`, and try them on a real iPhone, which nobody has yet: add one in the app and sign in with it on
+  tabslite.com, and the other way round. The app already has `webcredentials:tabslite.com`, and the backend needs nothing.
 - [x] **Register the iOS app in Firebase.** Done: "Tabs Lite iOS" (`1:442430777802:ios:8be7845186f70a9255c733`), with
   its `GoogleService-Info.plist` committed in `ios/TabsLite`. Still to do once the team ID exists: add the team ID (and
   later the App Store ID) to the app in the Firebase console, so Hosting serves the association file for

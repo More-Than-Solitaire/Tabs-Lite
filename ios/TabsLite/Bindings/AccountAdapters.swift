@@ -18,6 +18,9 @@ final class AccountAdapter: ViewModelAdapter<Shared.AccountViewModel, Shared.Acc
     func restorePurchases() { kotlin.restorePurchases() }
     func signInWithApple(idToken: String, rawNonce: String) { kotlin.signInWithApple(idToken: idToken, rawNonce: rawNonce) }
     func signInWithGoogle() { kotlin.signInWithGoogle(host: NoUiHost.shared) }
+    func signInWithPasskey() { kotlin.signInWithPasskey(host: NoUiHost.shared) }
+    func addPasskey() { kotlin.addPasskey(host: NoUiHost.shared) }
+    func removePasskey(id: String) { kotlin.removePasskey(id: id) }
     func sendEmailLink(email: String) { kotlin.sendEmailLink(email: email) }
     func finishEmailSignIn(email: String) { kotlin.finishEmailSignIn(email: email) }
     func retryLink() { kotlin.retryLink() }
@@ -58,6 +61,16 @@ extension SharedStubs.AccountUiState {
         linkState = SharedStubs.LinkState(state.linkState)
         emailLinkSentTo = state.emailLinkSentTo
         needsEmailToFinishSignIn = state.needsEmailToFinishSignIn
+        arePasskeysAvailable = state.arePasskeysAvailable
+        passkeys = state.passkeys?.map { passkey in
+            SharedStubs.PasskeyItem(
+                id: passkey.id,
+                name: passkey.name,
+                createdAt: Date(timeIntervalSince1970: Double(passkey.createdAt.toEpochMilliseconds()) / 1000),
+                lastUsedAt: passkey.lastUsedAt.map { Date(timeIntervalSince1970: Double($0.toEpochMilliseconds()) / 1000) }
+            )
+        }
+        passkeysFailed = state.passkeysFailed
         isBusy = state.isBusy
         errorMessage = state.error.map { L.s($0.message.key, $0.details ?? "") }
     }

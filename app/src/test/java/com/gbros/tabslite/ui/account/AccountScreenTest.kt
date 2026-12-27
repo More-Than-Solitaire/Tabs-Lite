@@ -6,9 +6,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.gbros.tabslite.data.Passkey
 import com.gbros.tabslite.data.ProPlan
 import com.gbros.tabslite.data.TvSignInState
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -23,6 +25,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
+import kotlin.time.Instant
 
 /** The account screen's layout */
 @RunWith(RobolectricTestRunner::class)
@@ -43,6 +46,33 @@ class AccountScreenTest {
         val pro = compose.onNodeWithText("Tabs Lite Pro").getUnclippedBoundsInRoot()
         assertTrue(free.bottom <= signIn.top)
         assertTrue(signIn.bottom <= pro.top)
+    }
+
+    @Test
+    fun passkeysAreOnlyOfferedWhereTheDeviceHasThem() {
+        var state by mutableStateOf(AccountUiState())
+        show { state }
+        compose.onNodeWithText("Sign in with a passkey").assertDoesNotExist()
+
+        state = AccountUiState(arePasskeysAvailable = true)
+        compose.onNodeWithText("Sign in with a passkey").assertIsDisplayed()
+
+        state = AccountUiState(isSignedIn = true)
+        compose.onNodeWithText("Passkeys").assertDoesNotExist()
+    }
+
+    @Test
+    fun removingAPasskeyAsksFirst() {
+        val removed = mutableListOf<String>()
+        val laptop = Passkey("laptop", "Laptop", createdAt = Instant.fromEpochMilliseconds(0), lastUsedAt = null)
+        compose.setContent {
+            AppTheme { PasskeysCard(listOf(laptop), failed = false, enabled = true, onAdd = {}, onRemove = { removed += it }) }
+        }
+
+        compose.onNodeWithContentDescription("Remove Laptop").performClick()
+        compose.runOnIdle { assertEquals(emptyList<String>(), removed) }
+        compose.onNodeWithText("Delete").performClick()
+        compose.runOnIdle { assertEquals(listOf("laptop"), removed) }
     }
 
     @Test

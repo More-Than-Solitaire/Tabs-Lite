@@ -48,6 +48,7 @@ class AndroidAppContainer private constructor(
     backend = EditionServices.backend,
     auth = EditionServices.auth(context),
     googleSignIn = EditionServices.googleSignIn(context),
+    passkeys = EditionServices.passkeys(context),
     entitlements = EditionServices.entitlements(),
     accountFunctions = EditionServices.accountFunctions(),
     purchases = { scope -> EditionServices.purchases(context, scope) },
