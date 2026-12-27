@@ -138,8 +138,7 @@ describe('toLyricUnits', () => {
     expect(toLyricUnits({ text: 'a   b', chords: [{ column: 3, chord: 'C' }] })).toEqual([
       { text: 'a' },
       { text: '  ' },
-      { text: ' ', chords: [{ offset: 0, chord: 'C' }] },
-      { text: 'b' },
+      { text: ' b', chords: [{ offset: 0, chord: 'C' }] },
     ]);
   });
 
@@ -158,6 +157,38 @@ describe('toLyricUnits', () => {
       { text: 'wonderwall', chords: [{ offset: 9, chord: 'Cadd9' }] },
       { text: ' ', chords: [{ offset: 0, chord: 'Em7' }] },
       { text: ' ', chords: [{ offset: 0, chord: 'G' }] },
+    ]);
+  });
+
+  it('hangs a chord wider than its word over the words after it (WEB-H)', () => {
+    // "{ch:D/F#}Up from the {ch:G}grave"
+    expect(
+      toLyricUnits({
+        text: 'Up from the grave',
+        chords: [
+          { column: 0, chord: 'D/F#' },
+          { column: 12, chord: 'G' },
+        ],
+      }),
+    ).toEqual([
+      { text: 'Up from', chords: [{ offset: 0, chord: 'D/F#' }] },
+      { text: ' ' },
+      { text: 'the' },
+      { text: ' ' },
+      { text: 'grave', chords: [{ offset: 0, chord: 'G' }] },
+    ]);
+  });
+
+  it('keeps a chord clear of the next one, even over a short word', () => {
+    // "{ch:D/F#}in {ch:A}victory": there's no word between them to hang over
+    const chords = [
+      { column: 0, chord: 'D/F#' },
+      { column: 3, chord: 'A' },
+    ];
+    expect(toLyricUnits({ text: 'in victory', chords })).toEqual([
+      { text: 'in', chords: [{ offset: 0, chord: 'D/F#' }] },
+      { text: ' ' },
+      { text: 'victory', chords: [{ offset: 0, chord: 'A' }] },
     ]);
   });
 

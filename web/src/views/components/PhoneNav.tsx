@@ -35,7 +35,13 @@ function TopBar({ children }: { children?: ComponentChildren }) {
     };
     update();
     window.addEventListener('scroll', update, { passive: true });
-    return () => window.removeEventListener('scroll', update);
+    // what's above the page can come and go, and the page load, without a scroll
+    const observer = new ResizeObserver(update);
+    observer.observe(document.body);
+    return () => {
+      window.removeEventListener('scroll', update);
+      observer.disconnect();
+    };
   }, []);
   return (
     <header class="phone-header" ref={header}>

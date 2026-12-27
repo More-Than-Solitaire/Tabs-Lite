@@ -152,6 +152,11 @@ export function chordsInstrument(tab: Pick<Version, 'type' | 'instrument'>): str
   return type === DEFAULT_TYPE && tab.instrument?.trim().toLowerCase() === 'piano' ? 'Piano' : '';
 }
 
+/** The version most people rated, or undefined if there are none */
+export function mostVoted<T extends { votes: number }>(versions: T[]): T | undefined {
+  return versions.reduce<T | undefined>((best, tab) => (best && best.votes >= tab.votes ? best : tab), undefined);
+}
+
 /** The displayable versions of one type, keeping their order. */
 export function versionsOfType<T extends Version>(tabs: T[], type: string): T[] {
   return tabs.filter((tab) => canDisplay(tab) && typeOf(tab) === type);

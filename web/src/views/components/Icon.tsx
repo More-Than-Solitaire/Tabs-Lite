@@ -18,6 +18,7 @@ const PATHS = {
   pause: 'M6 19h4V5H6v14zm8-14v14h4V5h-4z',
   textSize: 'M2 4v3h5v12h3V7h5V4H2zm19 5h-9v3h3v7h3v-7h3V9z',
   chords: 'M4 3h16v2H4zM4 6h1.5v15H4zm4.8 0h1.5v15H8.800zm4.900 0h1.500v15h-1.500zM18.500 6H20v15h-1.500zM5 10h14v1.300H5zm0 5h14v1.300H5zm0 4.700h14V21H5z',
+  pin: 'M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.660-1.340 3-3 3v2h5.970v7l1 1 1-1v-7H19v-2c-1.660 0-3-1.340-3-3z',
   previous: 'M6 6h2v12H6zm3.500 6 8.500 6V6z',
   next: 'M6 18l8.500-6L6 6v12zM16 6v12h2V6h-2z',
   add: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z',

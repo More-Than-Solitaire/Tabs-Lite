@@ -1,17 +1,15 @@
 import type { ComponentChildren, RefObject } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { returnAfterSignIn } from '../../account/account';
 import { artistUrl } from '../../data/songs';
 import { PRIVATE, REJECTED, type Tab } from '../../model/tab';
 import { linkify } from '../../model/tabContent';
-import type { PhoneLayout } from '../../model/tabLayout';
 import { songUrl } from '../routes';
 import type { PlaylistPlace, TabActionsState, TabNoteState } from '../TabPage';
 import { ActionRow } from './ActionRow';
 import { BackButton } from './BackButton';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
-import { Switch } from './Switch';
 import type { FadingBars } from './useFadingBars';
 
 /** What's written on a tab besides its music, as it's shown. `tuning` and `key` are blank when it doesn't say. */
@@ -23,7 +21,7 @@ export interface TabFacts {
 }
 
 /** The sheets this screen opens itself; the others belong to the tab page */
-type Sheet = 'more' | 'details' | 'text' | 'chords';
+type Sheet = 'more' | 'details' | 'text';
 
 /** The top bar over what a tab's page shows before or instead of the tab: Back, and `names` while the tab loads if they're known. */
 export function PhoneTabFrame({ up, names, children }: { up: string; names: { songName: string; artistName: string } | null; children: ComponentChildren }) {
@@ -45,11 +43,11 @@ export function PhoneTabFrame({ up, names, children }: { up: string; names: { so
 }
 
 /**
- * The tab screen on phones: a slim bar over the tab with the song, and the controls in reach of a thumb under it (beside
- * the song on a phone's side). The rest is in sheets. The bars fade while the tab autoscrolls, until a tap on it pauses.
+ * The tab screen on phones, laid out like the Android app's: a slim bar over the tab with the song, transposing and the
+ * versions at the top of the tab, and autoscroll's button floating over its corner. The rest is in the More sheet. While
+ * the tab autoscrolls, everything but a faint button fades, until a tap or scrolling by hand.
  */
 export function PhoneTab({
-  layout,
   article,
   top,
   bars,
@@ -79,7 +77,6 @@ export function PhoneTab({
   body,
   dialogs,
 }: {
-  layout: PhoneLayout;
   article: RefObject<HTMLElement | null>;
   /** Set to what sticks to the top of the screen */
   top: RefObject<HTMLDivElement | null>;
@@ -120,8 +117,6 @@ export function PhoneTab({
     onPinnedChange: (pinned: boolean) => void;
     /** The diagrams under the top bar, or false when they aren't pinned there */
     pinnedStrip: ComponentChildren;
-    /** The diagrams for their sheet */
-    strip: ComponentChildren;
     /** Chooses the diagrams' instrument and tuning */
     picker: ComponentChildren;
   } | null;
@@ -137,16 +132,7 @@ export function PhoneTab({
     close();
     action();
   };
-  const upright = layout === 'bar';
   const meta = [facts.type, facts.capo, facts.key && `Key ${facts.key}`, ratingText].filter(Boolean).join(' · ');
-
-  // the stylesheet leaves more room under the tab for the playlist's row
-  const hasPlaylistRow = upright && place !== null;
-  useEffect(() => {
-    const { dataset } = document.documentElement;
-    if (hasPlaylistRow) dataset.playlistRow = '';
-    return () => void delete dataset.playlistRow;
-  }, [hasPlaylistRow]);
 
   const playlistLink = (step: 'previous' | 'next') => {
     const href = place?.[step];
@@ -163,16 +149,18 @@ export function PhoneTab({
   };
   const tools = (
     <>
-      {transposeControl}
+      {castButton}
       {chords && (
-        <button type="button" class="icon-button" aria-label="Chords" aria-haspopup="dialog" onClick={() => setSheet('chords')}>
-          <Icon name="chords" />
+        <button
+          type="button"
+          class="icon-button pin-chords"
+          aria-label="Pin chord diagrams"
+          aria-pressed={chords.pinned}
+          onClick={() => chords.onPinnedChange(!chords.pinned)}
+        >
+          <Icon name={chords.pinned ? 'pin' : 'chords'} />
         </button>
       )}
-      <button type="button" class="icon-button" aria-label="Text and chords" aria-haspopup="dialog" onClick={() => setSheet('text')}>
-        <Icon name="textSize" />
-      </button>
-      {castButton}
     </>
   );
   const playButton = (
@@ -184,13 +172,6 @@ export function PhoneTab({
     >
       <Icon name={scrolling ? 'pause' : 'play'} />
     </button>
-  );
-  const speed = (
-    <label class="speed">
-      <span aria-hidden="true">Slower</span>
-      {speedSlider}
-      <span aria-hidden="true">Faster</span>
-    </label>
   );
   // using a bar keeps it, and tabbing to it brings it back
   const barEvents = { onPointerDown: bars.reveal, onInput: bars.reveal, onKeyDown: bars.reveal, onFocusIn: bars.reveal };
@@ -206,17 +187,12 @@ export function PhoneTab({
               {tab.songName}{' '}
               <small>
                 {tab.artistName}
-                {!upright && place && ` · ${place.name} ${place.number} of ${place.count}`}
               </small>
             </button>
           </h1>
-          {!upright && (
-            <div class="tab-tools" role="toolbar" aria-label="Tab controls">
-              {place && playlistLink('previous')}
-              {place && playlistLink('next')}
-              {tools}
-            </div>
-          )}
+          <div class="tab-tools" role="toolbar" aria-label="Tab controls">
+            {tools}
+          </div>
           <button
             type="button"
             class="icon-button favorite"
@@ -238,44 +214,33 @@ export function PhoneTab({
           <span>{meta}</span>
           <Icon name="down" />
         </button>
-        {versionPicker}
+        <div class="tab-key">
+          {transposeControl}
+          {versionPicker}
+        </div>
       </div>
       {status}
       {castMessage}
 
-      {upright ? (
-        <>
-          {body()}
-          {rating}
-        </>
-      ) : (
-        <>
-          {body(
-            <div class="tab-float" data-bar {...barEvents}>
-              {scrolling && !bars.hidden && speed}
-              {playButton}
-            </div>,
-          )}
-          {rating}
-        </>
+      {body(
+        <div class="tab-float" data-bar {...barEvents}>
+          {scrolling && <div class="speed">{speedSlider}</div>}
+          {playButton}
+        </div>,
       )}
+      {rating}
 
-      {upright && (
-        <div class="tab-bottom" data-bar data-covers={covers} {...barEvents}>
-          {place && (
-            <nav class="playlist-row" aria-label="Playlist">
-              {playlistLink('previous')}
-              <a href={place.url}>
-                <strong>{place.name}</strong> · {place.number} of {place.count}
-              </a>
-              {playlistLink('next')}
-            </nav>
-          )}
-          <div class="tab-tools" role="toolbar" aria-label="Tab controls">
-            {scrolling ? speed : tools}
-            {playButton}
-          </div>
-        </div>
+      {place && (
+        <nav class="playlist-card-nav" aria-label="Playlist">
+          <a href={place.url}>
+            <strong>{place.name}</strong>
+            <small>
+              {place.number} of {place.count}
+            </small>
+          </a>
+          {playlistLink('previous')}
+          {playlistLink('next')}
+        </nav>
       )}
 
       {sheet === 'more' && (
@@ -288,6 +253,9 @@ export function PhoneTab({
               Share
             </ActionRow>
             <NoteRow note={note} close={close} />
+            <ActionRow icon="textSize" onClick={() => setSheet('text')}>
+              {chords ? 'Text and chords' : 'Text size'}
+            </ActionRow>
             <ActionRow icon="info" onClick={() => setSheet('details')}>
               {rating ? 'Details and rating' : 'Details'}
             </ActionRow>
@@ -382,24 +350,11 @@ export function PhoneTab({
             </div>
           </div>
           {chords && (
-            <label class="setting-row">
-              <span>Keep chord diagrams on screen</span>
-              <Switch checked={chords.pinned} onChange={chords.onPinnedChange} />
-            </label>
+            <div class="diagram-setting">
+              <span>Chord diagrams</span>
+              {chords.picker}
+            </div>
           )}
-        </Modal>
-      )}
-
-      {sheet === 'chords' && chords && (
-        <Modal title="Chords" class="clear-sheet" onClose={close}>
-          {/* a chord opens its own sheet in this one's place */}
-          <div onClick={(e) => (e.target as Element).closest('.chord-strip-item') && close()}>{chords.strip}</div>
-          <div class="chords-options">
-            {chords.picker}
-            <button type="button" onClick={closeAnd(() => chords.onPinnedChange(!chords.pinned))}>
-              {chords.pinned ? 'Unpin' : 'Keep on screen'}
-            </button>
-          </div>
         </Modal>
       )}
 
