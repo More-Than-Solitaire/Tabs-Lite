@@ -3,6 +3,7 @@ import type { Tab } from '../../model/tab';
 import { fullTypeOf } from '../../model/versions';
 import { songUrl, tabUrl } from '../routes';
 import { TextPlaceholder } from './Placeholders';
+import { SelectionMark, type SongSelection } from './SongSelection';
 
 /** Songs linking to their version lists. */
 export function SongList({ songs }: { songs: Song[] }) {
@@ -21,11 +22,27 @@ export function SongList({ songs }: { songs: Song[] }) {
   );
 }
 
-/** A row that opens the tab `tabId`, for a list with the `entry-list` class. Until `tab` is known, it says it's `loading` or only its ID. */
-export function SavedTabRow({ tabId, tab, loading = false }: { tabId: string; tab?: Tab; loading?: boolean }) {
+/**
+ * A row that opens the tab `tabId`, for a list with the `entry-list` class. Until `tab` is known, it says it's `loading` or
+ * only its ID. With `selection`, it can be picked, by the key `songKey`.
+ */
+export function SavedTabRow({
+  tabId,
+  tab,
+  loading = false,
+  songKey = tabId,
+  selection,
+}: {
+  tabId: string;
+  tab?: Tab;
+  loading?: boolean;
+  songKey?: string;
+  selection?: SongSelection;
+}) {
   return (
-    <li>
-      <a href={tabUrl(tabId)}>
+    <li class={selection?.isSelected(songKey) ? 'selected' : undefined} {...selection?.rowProps(songKey)}>
+      {selection?.selecting && <SelectionMark selected={selection.isSelected(songKey)} />}
+      <a href={tabUrl(tabId)} {...selection?.linkProps(songKey)}>
         <span class="song-name">{tab?.songName ?? (loading ? <TextPlaceholder width={14} label="Loading…" /> : tabId)}</span>
         {tab && <span class="song-artist">{tab.artistName}</span>}
         {tab && <span class="song-meta">{fullTypeOf(tab)}</span>}

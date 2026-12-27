@@ -141,7 +141,8 @@ button,
   text-decoration: none;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   opacity: 0.45;
   cursor: default;
 }
@@ -161,7 +162,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-button:not(:disabled):active,
+button:not(:disabled, [aria-disabled='true']):active,
 .button:active,
 .site-header a:active,
 .letter-bar a:active,
@@ -4552,6 +4553,69 @@ fieldset.card legend {
   transition:
     translate 0.2s ease-out,
     width 0.2s ease-out;
+}
+
+/* Picking songs with a long press (SongSelection.tsx) */
+.selectable a {
+  /* instead of Safari's preview of the page */
+  -webkit-touch-callout: none;
+}
+
+.selectable li.selected,
+.selectable .result-row.selected {
+  background-color: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.selectable .selected :is(a, .song-meta, .song-artist, .result-rating small) {
+  color: inherit;
+}
+
+.selection-mark {
+  flex: none;
+  align-self: center;
+  margin-left: 0.5rem;
+  color: var(--muted);
+}
+
+.selection-mark.selected {
+  color: var(--chord);
+}
+
+/* over the top of the page, its heading and its buttons */
+.selection-bar {
+  position: fixed;
+  z-index: 3;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: calc(0.25rem + var(--safe-top)) calc(0.5rem + var(--safe-right)) 0.25rem calc(0.5rem + var(--safe-left));
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.selection-bar strong {
+  flex: 1;
+}
+
+.selection-bar .icon-button {
+  display: grid;
+  place-items: center;
+  min-width: 3rem;
+  min-height: 3rem;
+  padding: 0;
+  color: inherit;
+}
+
+:root[data-nav='rail'] .selection-bar {
+  left: calc(4.75rem + var(--safe-left));
+  padding-left: 0.5rem;
+}
+
+:root[data-nav='tablet'] .selection-bar {
+  left: calc(5.5rem + var(--safe-left));
+  padding-left: 0.5rem;
 }
 
 /* A setting, with its control at the end */

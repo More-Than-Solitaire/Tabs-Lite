@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useShareLinks } from '../../account/sharing';
-import { appendEntry, createPlaylist, deletePlaylist, MAX_PLAYLIST_TITLE_LENGTH, updatePlaylist, type Playlist } from '../../model/playlists';
+import { appendEntries, createPlaylist, deletePlaylist, MAX_PLAYLIST_TITLE_LENGTH, removeAdded, updatePlaylist, type Playlist } from '../../model/playlists';
 import { updateLibrary, useLibrary } from '../../store/library';
 import { ActionRow } from './ActionRow';
 import { Modal } from './Modal';
@@ -10,50 +10,60 @@ import { songCount } from '../text';
 /** What a playlist is called in a message */
 const titleOf = (playlist: Playlist) => playlist.title || 'Untitled playlist';
 
-/** Adds the tab to `playlist` and offers to undo it, which also deletes the playlist if it was made for this (`isNew`). */
-function addTab(playlist: Playlist, tabId: string, transpose: number, isNew: boolean) {
+/** A tab to add to a playlist */
+export interface SongToAdd {
+  tabId: string;
+  /** How many semitones it's transposed by */
+  transpose: number;
+  /** Private tabs can't go in a playlist shared with a link, which anyone can open */
+  isPrivate: boolean;
+}
+
+/** Adds the tabs to `playlist` and offers to undo it, which also deletes the playlist if it was made for this (`isNew`). `leftOut` is whether some couldn't be added. */
+function addSongs(playlist: Playlist, songs: SongToAdd[], isNew: boolean, leftOut = false) {
   const now = Date.now();
-  updateLibrary((lib) => updatePlaylist(lib, playlist.id, (p) => appendEntry(p, tabId, transpose, now)));
-  showSnackbar(`Added to ${titleOf(playlist)}`, {
+  const tabIds = songs.map((s) => s.tabId);
+  updateLibrary((lib) => updatePlaylist(lib, playlist.id, (p) => appendEntries(p, songs, false, now)));
+  const message = `Added to ${titleOf(playlist)}`;
+  showSnackbar(leftOut ? `${message}, except private tabs: anyone with its link could see them` : message, {
     label: 'Undo',
-    run: () =>
-      updateLibrary((lib) =>
-        isNew
-          ? deletePlaylist(lib, playlist.id)
-          : updatePlaylist(lib, playlist.id, (p) => ({
-              ...p,
-              entries: p.entries.filter((e) => e.tabId !== tabId || e.dateAdded !== now),
-              dateModified: Date.now(),
-            })),
-      ),
+    run: () => updateLibrary((lib) => (isNew ? deletePlaylist(lib, playlist.id) : updatePlaylist(lib, playlist.id, (p) => removeAdded(p, tabIds, now)))),
   });
 }
 
 /**
- * Adds a tab to the playlist tapped, or to a new one named here. A private tab can't go in a playlist shared with a
- * link, which anyone can open.
+ * Adds tabs to the playlist tapped, or to a new one named here. `excludedId` is a playlist not to offer, and `onPicked`
+ * is called once a playlist was chosen.
  */
 export function AddToPlaylistDialog({
-  tabId,
-  transpose,
-  isPrivate = false,
+  songs,
+  excludedId,
+  onPicked,
   onClose,
 }: {
-  tabId: string;
-  transpose: number;
-  isPrivate?: boolean;
+  songs: SongToAdd[];
+  excludedId?: string;
+  onPicked?: () => void;
   onClose: () => void;
 }) {
-  const { playlists } = useLibrary();
+  const library = useLibrary();
+  const playlists = library.playlists.filter((p) => p.id !== excludedId);
   const linkShared = useShareLinks();
   const [naming, setNaming] = useState(playlists.length === 0);
   const [newTitle, setNewTitle] = useState('');
 
+  /** The songs that can go in `playlist` */
+  const allowedIn = (playlist: Playlist) => (linkShared.has(playlist.id) ? songs.filter((s) => !s.isPrivate) : songs);
+  /** Whether every song is in `playlist` already */
+  const allIn = (playlist: Playlist) => songs.every((s) => playlist.entries.some((e) => e.tabId === s.tabId));
+
   const pick = (playlist: Playlist) => {
+    const allowed = allowedIn(playlist);
+    const add = () => addSongs(playlist, allowed, false, allowed.length < songs.length);
     onClose();
-    if (playlist.entries.some((e) => e.tabId === tabId)) {
-      showSnackbar(`Already in ${titleOf(playlist)}`, { label: 'Add again', run: () => addTab(playlist, tabId, transpose, false) });
-    } else addTab(playlist, tabId, transpose, false);
+    onPicked?.();
+    if (allIn(playlist)) showSnackbar(`Already in ${titleOf(playlist)}`, { label: 'Add again', run: add });
+    else add();
   };
   const create = () => {
     let created: Playlist | undefined;
@@ -63,7 +73,8 @@ export function AddToPlaylistDialog({
       return library;
     });
     onClose();
-    if (created) addTab(created, tabId, transpose, true);
+    onPicked?.();
+    if (created) addSongs(created, songs, true);
   };
 
   return (
@@ -102,14 +113,14 @@ export function AddToPlaylistDialog({
         <div class="action-list ruled">
           {playlists.map((p) => {
             const count = songCount(p.entries.length);
-            const here = p.entries.some((e) => e.tabId === tabId);
-            const blocked = isPrivate && linkShared.has(p.id);
+            const here = allIn(p);
+            const blocked = allowedIn(p).length === 0;
             return (
               <ActionRow
                 key={p.id}
                 icon={here ? 'check' : 'playlist'}
                 disabled={blocked}
-                detail={blocked ? "Shared with a link that anyone can open, so private tabs can't be added. Invite people to it instead." : here ? `Already in it · ${count}` : count}
+                detail={blocked ? "Shared with a link that anyone can open, so private tabs can't be added. Invite people to it instead." : here ? `${songs.length > 1 ? 'All already in it' : 'Already in it'} · ${count}` : count}
                 onClick={() => pick(p)}
               >
                 {titleOf(p)}

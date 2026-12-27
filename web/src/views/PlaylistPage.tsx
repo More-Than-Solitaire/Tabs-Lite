@@ -6,7 +6,8 @@ import { useAccount } from '../account/account';
 import { reportError } from '../sentry';
 import { fetchTabs, type Tab } from '../data/tabs';
 import { matchesSong } from '../model/savedSearch';
-import { deletePlaylist, displayOrder, FAVORITES_ID, getPlaylist, insertEntry, moveEntry, removeEntry, updatePlaylist, type PlaylistEntry } from '../model/playlists';
+import { isPrivate } from '../model/sharing';
+import { deletePlaylist, displayOrder, FAVORITES_ID, getPlaylist, insertEntries, insertEntry, moveEntry, removeEntries, removeEntry, updatePlaylist, type PlaylistEntry } from '../model/playlists';
 import { navigate, useEntryState } from '../router';
 import { updateLibrary, useLibrary } from '../store/library';
 import { usePreferences, type SortBy } from '../store/settings';
@@ -23,8 +24,9 @@ import { showSnackbar } from './components/Snackbar';
 import { useAppLayout, usePhone } from './components/usePhone';
 import { useTitle } from './components/useTitle';
 import { playlistTabUrl } from './routes';
-import { inThisPlace } from './text';
+import { inThisPlace, songCount } from './text';
 import { ShareButton } from './components/ShareButton';
+import { SelectionMark, useSongSelection, type SongSelection } from './components/SongSelection';
 import { useRowSwipe } from './components/useRowSwipe';
 import { useDragReorder } from './components/useDragReorder';
 
@@ -71,7 +73,30 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
     updateLibrary((lib) => updatePlaylist(lib, playlistId, (p) => moveEntry(p, from, to))),
   );
 
-  const swipes = appLike && ids.length > 0;
+  const keys = occurrenceKeys(ids);
+  const rows = playlist
+    ? displayOrder(playlist, sortBy, tabs).map((index) => {
+        const entry = playlist.entries[index];
+        return { entry, index, key: keys[index], tab: tabs?.get(entry.tabId) };
+      })
+    : [];
+  const { selection, bar } = useSongSelection(
+    rows.map(({ entry, key, tab }) => ({ key, tabId: entry.tabId, transpose: entry.transpose, isPrivate: !!tab && isPrivate(tab), removable: true })),
+    {
+      excludedId: playlistId,
+      onRemove: (picked) => {
+        const removed = rows.filter((row) => picked.includes(row.key)).map(({ index, entry }) => ({ index, entry }));
+        updateLibrary((lib) => updatePlaylist(lib, playlistId, (p) => removeEntries(p, removed.map((r) => r.index))));
+        showSnackbar(`Removed ${songCount(removed.length)}`, {
+          label: 'Undo',
+          run: () => updateLibrary((lib) => updatePlaylist(lib, playlistId, (p) => insertEntries(p, removed))),
+        });
+      },
+    },
+  );
+
+  // a swipe would remove one song while others are picked
+  const swipes = appLike && ids.length > 0 && !selection.selecting;
   // through a ref, since it's set up before the rows are known
   const removeRow = useRef((_: number) => {});
   useRowSwipe(listRef, swipes, (index) => removeRow.current(index));
@@ -103,12 +128,6 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
     );
   }
 
-  const keys = occurrenceKeys(ids);
-  const rows = displayOrder(playlist, sortBy, tabs).map((index) => {
-    const entry = playlist.entries[index];
-    return { entry, index, key: keys[index], tab: tabs?.get(entry.tabId) };
-  });
-
   const edit = (change: Parameters<typeof updatePlaylist>[2]) => updateLibrary((lib) => updatePlaylist(lib, playlistId, change));
   const filterable = rows.length >= FILTER_FROM;
   const filtering = filterable && filter.trim() !== '';
@@ -132,6 +151,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
 
   return (
     <section>
+      {bar}
       <div class="page-title">
         <h1>{isFavorites ? 'Favorites' : playlist.title || 'Untitled playlist'}</h1>
         <div class="actions">
@@ -209,11 +229,13 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
       {filterable && <ListFilter label={isFavorites ? 'Find in favorites' : 'Find in this playlist'} value={filter} onChange={setFilter} />}
       {filtering && shown.length === 0 && <p class="status">No songs here match “{filter.trim()}”.</p>}
 
-      <ol ref={listRef} class={`song-list entry-list${swipes ? ' swipes' : ''}${reorder.drag ? ' reordering' : ''}`}>
+      <ol ref={listRef} class={`song-list entry-list${swipes ? ' swipes' : ''}${selection.enabled ? ' selectable' : ''}${reorder.drag ? ' reordering' : ''}`}>
         {shown.map((row) => (
           <EntryRow
             key={row.key}
+            songKey={row.key}
             entry={row.entry}
+            selection={selection}
             tab={row.tab}
             loading={loading}
             href={entryUrl(row)}
@@ -271,7 +293,9 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
 }
 
 function EntryRow({
+  songKey,
   entry,
+  selection,
   tab,
   loading,
   href,
@@ -281,7 +305,10 @@ function EntryRow({
   style,
   handle,
 }: {
+  /** The row's key in `selection` */
+  songKey: string;
   entry: PlaylistEntry;
+  selection: SongSelection;
   tab?: Tab;
   loading: boolean;
   href: string;
@@ -296,15 +323,16 @@ function EntryRow({
   const transpose = entry.transpose ? ` · ${entry.transpose > 0 ? '+' : ''}${entry.transpose}` : '';
   const name = tab?.songName ?? (loading ? 'song' : entry.tabId);
   return (
-    <li class={dragging ? 'dragging' : undefined} style={style}>
-      {handle && (
+    <li class={dragging ? 'dragging' : selection.isSelected(songKey) ? 'selected' : undefined} style={style} {...selection.rowProps(songKey)}>
+      {selection.selecting && <SelectionMark selected={selection.isSelected(songKey)} />}
+      {handle && !selection.selecting && (
         <button type="button" class="icon-button drag-handle" aria-label={`Reorder ${name}`} title="Drag to reorder, or use the arrow keys" {...handle}>
           <svg viewBox="160 280 640 400" width="20" height="20" aria-hidden="true">
             <path fill="currentColor" d="M160 600v-80h640v80H160Zm0-160v-80h640v80H160Z" />
           </svg>
         </button>
       )}
-      <a href={href}>
+      <a href={href} {...selection.linkProps(songKey)}>
         <span class="song-name">{loading && !tab ? <TextPlaceholder width={14} label="Loading…" /> : name}</span>
         {loading && !tab && <TextPlaceholder width={9} />}
         {tab && <span class="song-artist">{tab.artistName}</span>}
@@ -317,7 +345,7 @@ function EntryRow({
         )}
       </a>
       <NewResponseIcon tabId={tab?.id ?? entry.tabId} />
-      {removal === 'button' ? (
+      {selection.selecting ? null : removal === 'button' ? (
         <span class="row-actions">
           <button type="button" class="icon-button" aria-label={`Remove ${name}`} onClick={onRemove}>
             ✕

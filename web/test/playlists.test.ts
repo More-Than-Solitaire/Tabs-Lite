@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendEntries,
   createPlaylist,
   displayOrder,
   emptyLibrary,
   filterPlaylists,
   FAVORITES_ID,
   importPlaylistFile,
+  insertEntries,
   insertEntry,
   isFavorite,
   moveEntry,
   parseLibrary,
   parsePlaylistFile,
+  removeAdded,
+  removeEntries,
   removeEntry,
   sortPlaylists,
   toggleFavorite,
@@ -29,6 +33,34 @@ describe('favorites', () => {
     expect(lib.favorites.entries[0]).toEqual({ tabId: '7567-1', transpose: 2, dateAdded: 100 });
     lib = toggleFavorite(lib, '7567-1', 0, 200);
     expect(isFavorite(lib, '7567-1')).toBe(false);
+  });
+});
+
+describe('several songs at once', () => {
+  const [, empty] = createPlaylist(emptyLibrary(), 'Set', '', 1);
+  const songs = ['a', 'b', 'a'].map((tabId) => ({ tabId, transpose: 2 }));
+  const ids = (p: Playlist) => p.entries.map((e) => e.tabId);
+
+  it('adds them in order, and undoing it keeps what was there', () => {
+    const before = appendEntry(empty, 'a', 0, 5);
+    const added = appendEntries(before, songs, false, 10);
+    expect(ids(added)).toEqual(['a', 'a', 'b', 'a']);
+    expect(added.entries[1]).toEqual({ tabId: 'a', transpose: 2, dateAdded: 10 });
+    expect(removeAdded(added, ['a', 'b'], 10).entries).toEqual(before.entries);
+  });
+
+  it('adds only the ones that are missing to Favorites, each once', () => {
+    expect(ids(appendEntries(empty, songs, true))).toEqual(['a', 'b']);
+    const full = appendEntries(empty, songs, true);
+    expect(appendEntries(full, songs, true)).toBe(full);
+  });
+
+  it('removes them, and undoing it puts each back where it was', () => {
+    const p = appendEntries(empty, ['a', 'b', 'c', 'b', 'd'].map((tabId) => ({ tabId, transpose: 0 })), false, 10);
+    const removed = [3, 0, 4].map((index) => ({ index, entry: p.entries[index] }));
+    const rest = removeEntries(p, [3, 0, 4]);
+    expect(ids(rest)).toEqual(['b', 'c']);
+    expect(insertEntries(rest, removed).entries).toEqual(p.entries);
   });
 });
 

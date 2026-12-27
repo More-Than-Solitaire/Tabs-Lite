@@ -793,7 +793,7 @@ function useTabActions({
   const dialogs = (
     <>
       {addingToPlaylist && (
-        <AddToPlaylistDialog tabId={tab.id} transpose={transpose} isPrivate={privateTab} onClose={() => setAddingToPlaylist(false)} />
+        <AddToPlaylistDialog songs={[{ tabId: tab.id, transpose, isPrivate: privateTab }]} onClose={() => setAddingToPlaylist(false)} />
       )}
       {sharingPrivately && <TabShareDialog tab={tab} onClose={() => setSharingPrivately(false)} onChange={onTabChange} />}
       {choosingEdit && canContribute && (

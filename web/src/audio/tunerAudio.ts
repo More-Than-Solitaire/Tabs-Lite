@@ -149,6 +149,8 @@ export function playTone(hz: number): void {
   updateAudioSession();
   // refused during a call, for one, which leaves the tone silent as the phone wants it
   resume(ctx).catch(() => {});
+  // a finger still holding a string doesn't count as a tap yet, so the first tone may have to wait until it lets go
+  if (ctx.state !== 'running') window.addEventListener('touchend', () => playing === node && void resume(ctx).catch(() => {}), { once: true, capture: true });
   const rate = ctx.sampleRate;
   const count = Math.floor((rate * TONE_DURATION_MS) / 1000);
   const buffer = ctx.createBuffer(1, count, rate);

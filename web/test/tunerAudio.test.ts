@@ -18,6 +18,8 @@ const context = Object.assign(new EventTarget(), {
   createMediaStreamSource: node,
   createAnalyser: () => ({ ...node(), fftSize: 0, getFloatTimeDomainData: () => {} }),
 });
+/** What waits for a finger to let go */
+let touchEnd: (() => void) | null = null;
 /** The session's type at the moment the microphone was asked for */
 let typeWhenAsked = '';
 const getUserMedia = vi.fn();
@@ -39,6 +41,8 @@ beforeEach(async () => {
     return { getTracks: () => [track] };
   });
   vi.stubGlobal('window', globalThis);
+  touchEnd = null;
+  vi.stubGlobal('addEventListener', (type: string, listener: () => void) => void (type === 'touchend' && (touchEnd = listener)));
   vi.stubGlobal('navigator', { audioSession: session, mediaDevices: { getUserMedia } });
   vi.stubGlobal('AudioContext', function () {
     return context;
@@ -114,6 +118,19 @@ it.each(['suspended', 'interrupted'])('resumes audio that is %s', async (state) 
   expect(context.resume).toHaveBeenCalledTimes(1);
   (await audio.listen(4096, () => {})).stop();
   expect(context.resume).toHaveBeenCalledTimes(2);
+});
+
+it('starts a tone played by a long press once the finger lets go, unless another took over', () => {
+  context.state = 'suspended';
+  audio.playTone(440);
+  const letGo = touchEnd!;
+  context.resume.mockClear();
+  letGo();
+  expect(context.resume).toHaveBeenCalledTimes(1);
+  audio.playTone(220);
+  context.resume.mockClear();
+  letGo();
+  expect(context.resume).not.toHaveBeenCalled();
 });
 
 it('works in browsers without audio sessions', async () => {
