@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
 import { errorCode, isExpected } from '../model/errors';
 import { reportError } from '../sentry';
 import { callFunction, describeAuthError, sendEmailLink, signInWithToken, subscribeAccount } from './account';
+import { createStore, useStore } from '../store/state';
 
 /**
  * Signing in to the site installed on an iPhone's or iPad's Home Screen. iOS gives it storage apart from Safari's, where
@@ -35,10 +35,9 @@ const KEY = 'tabslite:appSignIn';
 const EXPIRED = 'That code has expired. Try again.';
 
 let current: Stored | null = null;
-let state: AppSignInState = { waiting: null, problem: '' };
+const store = createStore<AppSignInState>({ waiting: null, problem: '' });
 let timer: ReturnType<typeof setInterval> | undefined;
 let polling = false;
-const listeners = new Set<(s: AppSignInState) => void>();
 
 /** Waits for `next` from now on, or for nothing, and says `problem` */
 function wait(next: Stored | null, problem = '') {
@@ -51,8 +50,7 @@ function wait(next: Stored | null, problem = '') {
   } catch {
     // storage disabled: it's forgotten if the app closes
   }
-  state = { waiting: next && { code: next.code, email: next.email }, problem };
-  listeners.forEach((l) => l(state));
+  store.set({ waiting: next && { code: next.code, email: next.email }, problem });
 }
 
 /** Gets a code and emails the link that carries it to `email`, or with null only shows it. Throws if either fails. */
@@ -116,11 +114,5 @@ async function poll(): Promise<void> {
 
 /** The sign-in being waited for, kept up to date */
 export function useAppSignIn(): AppSignInState {
-  const [s, set] = useState(state);
-  useEffect(() => {
-    set(state);
-    listeners.add(set);
-    return () => void listeners.delete(set);
-  }, []);
-  return s;
+  return useStore(store);
 }

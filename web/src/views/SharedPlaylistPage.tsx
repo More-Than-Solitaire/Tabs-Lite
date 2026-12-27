@@ -18,6 +18,7 @@ import { useLocalOnlyGuard } from './components/LocalOnly';
 import { useTitle } from './components/useTitle';
 import { useUidChange } from './components/useUidChange';
 import { dropInvite, playlistUrl, sharedTabUrl } from './routes';
+import { songCount } from './text';
 
 type State =
   | { kind: 'loading' }
@@ -119,7 +120,7 @@ export function SharedPlaylistPage({ shareId, invite }: { shareId: string; invit
       <h1>{playlist.title || 'Shared playlist'}</h1>
       {playlist.description && <p>{playlist.description}</p>}
       <p class="hint">
-        {member ? 'Shared with you' : 'Shared playlist'} · {playlist.entries.length === 1 ? '1 song' : `${playlist.entries.length} songs`}
+        {member ? 'Shared with you' : 'Shared playlist'} · {songCount(playlist.entries.length)}
       </p>
       {!member && (
         <div class="actions">

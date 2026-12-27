@@ -4,23 +4,10 @@ import Observation
 import Shared
 import SharedStubs
 
-@Observable
-final class TunerAdapter: TunerViewModeling {
-    private let kotlin: Shared.TunerViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.TunerUiState
-    @ObservationIgnored private var collector: StateCollector?
-
+final class TunerAdapter: ViewModelAdapter<Shared.TunerViewModel, Shared.TunerUiState, SharedStubs.TunerUiState>, TunerViewModeling {
     init(_ kotlin: Shared.TunerViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.TunerUiState(kotlin.state.value)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.TunerUiState(value)
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.TunerUiState($0) }
     }
-
-    deinit { lifetime.clear() }
 
     func startListening() { kotlin.startListening() }
     func stopListening() { kotlin.stopListening() }
@@ -32,23 +19,10 @@ final class TunerAdapter: TunerViewModeling {
     func onPermissionResult(granted: Bool) { kotlin.onPermissionResult(granted: granted) }
 }
 
-@Observable
-final class TuningPickerAdapter: TuningPickerViewModeling {
-    private let kotlin: Shared.TuningPickerViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.TuningPickerUiState
-    @ObservationIgnored private var collector: StateCollector?
-
+final class TuningPickerAdapter: ViewModelAdapter<Shared.TuningPickerViewModel, Shared.TuningPickerUiState, SharedStubs.TuningPickerUiState>, TuningPickerViewModeling {
     init(_ kotlin: Shared.TuningPickerViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.TuningPickerUiState(kotlin.state.value)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.TuningPickerUiState(value)
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.TuningPickerUiState($0) }
     }
-
-    deinit { lifetime.clear() }
 
     func showInstrument(instrument: SharedStubs.TunerInstrument) { kotlin.showInstrument(instrument: instrument.sameCase(in: Shared.TunerInstrument.self)) }
     func showInstrumentList() { kotlin.showInstrumentList() }
@@ -61,40 +35,16 @@ final class TuningPickerAdapter: TuningPickerViewModeling {
     }
 }
 
-@Observable
-final class ReviewResponsesAdapter: ReviewResponsesViewModeling {
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.ReviewResponsesUiState
-    @ObservationIgnored private var collector: StateCollector?
-
+final class ReviewResponsesAdapter: ViewModelAdapter<Shared.ReviewResponsesViewModel, Shared.ReviewResponsesUiState, SharedStubs.ReviewResponsesUiState>, ReviewResponsesViewModeling {
     init(_ kotlin: Shared.ReviewResponsesViewModel) {
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.ReviewResponsesUiState(kotlin.state.value)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.ReviewResponsesUiState(value)
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.ReviewResponsesUiState($0) }
     }
-
-    deinit { lifetime.clear() }
 }
 
-@Observable
-final class AdvancedSettingsAdapter: AdvancedSettingsViewModeling {
-    private let kotlin: Shared.AdvancedSettingsViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.AdvancedSettingsUiState
-    @ObservationIgnored private var collector: StateCollector?
-
+final class AdvancedSettingsAdapter: ViewModelAdapter<Shared.AdvancedSettingsViewModel, Shared.AdvancedSettingsUiState, SharedStubs.AdvancedSettingsUiState>, AdvancedSettingsViewModeling {
     init(_ kotlin: Shared.AdvancedSettingsViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.AdvancedSettingsUiState(kotlin.state.value)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.AdvancedSettingsUiState(value)
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.AdvancedSettingsUiState($0) }
     }
-
-    deinit { lifetime.clear() }
 
     func setAppTheme(theme: SharedStubs.ThemeSelection) { kotlin.setAppTheme(theme: theme.sameCase(in: Shared.ThemeSelection.self)) }
     func setAutoscrollMode(mode: SharedStubs.AutoscrollMode) { kotlin.setAutoscrollMode(mode: mode.sameCase(in: Shared.AutoscrollMode.self)) }

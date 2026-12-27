@@ -99,8 +99,8 @@ export function encodeCommand(command: CastCommand): string {
   return JSON.stringify({ v: CAST_PROTOCOL_VERSION, message: { type: COMMAND + type, ...fields } });
 }
 
-/** The TV's message in `text`, `unknown` if it's from a newer protocol or of a type this doesn't know, or null if it isn't one of ours */
-export function decodeTvMessage(text: string): TvMessage | null {
+/** The message wrapped in `text`, `newer` if it's from a newer protocol, or null if it isn't one of ours */
+function openEnvelope(text: string): Record<string, unknown> | 'newer' | null {
   let envelope: unknown;
   try {
     envelope = JSON.parse(text);
@@ -109,8 +109,13 @@ export function decodeTvMessage(text: string): TvMessage | null {
   }
   if (!isObject(envelope) || !isObject(envelope.message)) return null;
   const version = typeof envelope.v === 'number' ? envelope.v : CAST_PROTOCOL_VERSION;
-  if (version > CAST_PROTOCOL_VERSION) return { type: 'unknown' };
-  const m = envelope.message;
+  return version > CAST_PROTOCOL_VERSION ? 'newer' : envelope.message;
+}
+
+/** The TV's message in `text`, `unknown` if it's from a newer protocol or of a type this doesn't know, or null if it isn't one of ours */
+export function decodeTvMessage(text: string): TvMessage | null {
+  const m = openEnvelope(text);
+  if (!m || m === 'newer') return m && { type: 'unknown' };
   switch (m.type) {
     case TV_MESSAGE + 'State':
       return { type: 'State', state: readState(m) };
@@ -146,16 +151,8 @@ function readState(m: Record<string, unknown>): TvState {
 
 /** The command in `text`, `unknown` if it's from a newer protocol or of a type this doesn't know, or null if it isn't one of ours (or is missing a field it needs, as the app's decoding fails) */
 export function decodeCommand(text: string): CastCommand | { type: 'unknown' } | null {
-  let envelope: unknown;
-  try {
-    envelope = JSON.parse(text);
-  } catch {
-    return null;
-  }
-  if (!isObject(envelope) || !isObject(envelope.message)) return null;
-  const version = typeof envelope.v === 'number' ? envelope.v : CAST_PROTOCOL_VERSION;
-  if (version > CAST_PROTOCOL_VERSION) return { type: 'unknown' };
-  const m = envelope.message;
+  const m = openEnvelope(text);
+  if (!m || m === 'newer') return m && { type: 'unknown' };
   if (typeof m.type !== 'string' || !m.type.startsWith(COMMAND)) return { type: 'unknown' };
   const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
   const optional = <T>(v: unknown, check: (v: unknown) => v is T): T | undefined => (check(v) ? v : undefined);

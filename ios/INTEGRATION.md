@@ -105,12 +105,12 @@ Swift implements use callbacks (section 7).
 
 ## 3. One adapter per ViewModel
 
-Each adapter (`HomeAdapter`, `TabAdapter`, ... in `ios/TabsLite/Bindings`) is an `@Observable` class that owns
+Each adapter (`HomeAdapter`, `TabAdapter`, ... in `ios/TabsLite/Bindings`) is a `ViewModelAdapter`, an `@Observable` class that owns
 the Kotlin ViewModel, collects its `StateFlow` on the main actor (`StateCollector`), converts each Kotlin UI
 state to its Swift struct, and forwards the screen's events. It clears the Kotlin ViewModel from its `deinit`
 (`ViewModelLifetime(viewModel:).clear()`, since `ViewModel.clear` is internal), which ends the
 `viewModelScope`. A value the ViewModel answers once in its state (a link to send, a saved copy to open) goes
-to whoever asked through `OneShotCallback`.
+to whoever asked through `OneShotCallback`, from the adapter's `received(_:)`.
 
 The conversions are convert-inits (`SharedStubs.TabUiState(_: Shared.TabUiState)`, in `Conversions.swift` and
 beside each adapter). Most names exist in both modules, so that code qualifies every type with its module. The

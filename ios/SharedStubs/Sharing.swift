@@ -114,6 +114,32 @@ public struct JoinUiState: Hashable, Sendable {
     }
 }
 
+// MARK: - Removing someone
+
+/// `ui.common.RemovePersonUiState`: asking before removing someone. Invite links that still work would let them come
+/// back, so if there are any, the user picks what happens to them.
+public struct RemovePersonUiState: Hashable, Sendable {
+    /// Who would be removed
+    public var person: SharingRules.Access
+    /// Whether any invite links still work; nil until that's known
+    public var hasLiveInvites: Bool?
+    /// Checking for invite links failed (offline, say), so it can't go ahead
+    public var checkFailed: Bool
+    /// Whether the user has Pro, so they can replace the links with a new one
+    public var canMakeNewLink: Bool
+    public init(person: SharingRules.Access, hasLiveInvites: Bool? = nil, checkFailed: Bool = false, canMakeNewLink: Bool = false) {
+        self.person = person
+        self.hasLiveInvites = hasLiveInvites
+        self.checkFailed = checkFailed
+        self.canMakeNewLink = canMakeNewLink
+    }
+}
+
+/// `ui.common.InviteLinksChoice`: what happens to the invite links that still work when someone is removed
+public enum InviteLinksChoice: String, CaseIterable, Hashable, Sendable {
+    case cancel, replace, keep
+}
+
 // MARK: - A private tab's share sheet
 
 /// `ui.common.TabSharingUiState`
@@ -133,6 +159,8 @@ public struct TabSharingUiState: Hashable, Sendable {
     public var peopleError: MessageKey? = nil
     /// The uids of the people being removed
     public var removing: Set<String> = []
+    /// Asking before removing someone, or nil
+    public var confirmingRemoval: RemovePersonUiState? = nil
     public var isLeaving = false
     /// Whether the user stopped having access to the tab (someone else's) from here
     public var hasLeft = false

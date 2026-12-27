@@ -12,6 +12,7 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
     private var userMessage: UserMessage?
     private var inviteLink: String?
     private var peopleLoaded = false
+    private var removingUid: String?
     private var loaded: Bool
 
     /// - Parameter loadDelay: how long the state stays empty before the playlist arrives, as the real ViewModel's
@@ -48,6 +49,7 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
         state.memberCount = members.count
         state.inviteLink = inviteLink
         state.people = peopleLoaded ? members : nil
+        state.confirmingRemoval = RemovePersonUiState.asking(about: removingUid, among: state.people, inviteLink: inviteLink, isPro: store.hasPro)
         let targets = store.playlists.filter { $0.playlistId != playlistId }
         state.selection = SongSelectionUiState(selectedEntryIds: selectedEntryIds, playlists: targets, targetPlaylist: targets.first { $0.playlistId == targetPlaylistId } ?? targets.first)
         state.selection.canAddToFavorites = state.songs.contains { selectedEntryIds.contains($0.entry.entryId) && !store.isFavorite($0.tab.tabId) }
@@ -81,9 +83,14 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
         }
     }
     public func loadPeople() { peopleLoaded = true }
-    public func removeMember(uid: String) {
-        guard let syncId = store.playlist(playlistId)?.syncId else { return }
-        store.playlistMembers[syncId]?.removeAll { $0.uid == uid }
+    public func askToRemoveMember(uid: String) { removingUid = uid }
+    public func onRemoveMemberDismissed() { removingUid = nil }
+    public func onRemoveMemberConfirmed(links: InviteLinksChoice, onNewLink: @escaping (_ link: String) -> Void) {
+        guard let uid = removingUid else { return }
+        removingUid = nil
+        if let syncId = store.playlist(playlistId)?.syncId { store.playlistMembers[syncId]?.removeAll { $0.uid == uid } }
+        if links != .keep { inviteLink = nil }
+        if links == .replace { invite(onInvited: onNewLink) }
     }
     public func stopSharing() {
         guard let syncId = store.playlist(playlistId)?.syncId else { return }

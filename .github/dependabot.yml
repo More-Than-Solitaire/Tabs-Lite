@@ -1,8 +1,8 @@
 version: 2
 updates:
-  # Keeps the SHA-pinned actions in .github/workflows current.
+  # Keeps the SHA-pinned actions in .github/workflows and .github/actions current.
   - package-ecosystem: github-actions
-    directory: /
+    directories: ['/', '/.github/actions/*']
     schedule:
       interval: weekly
     groups:

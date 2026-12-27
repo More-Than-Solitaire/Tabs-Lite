@@ -59,6 +59,7 @@ public final class FakeTabSharingViewModel: TabSharingViewModeling {
     private var inviteLink: String?
     private var peopleLoaded = false
     private var hasLeft = false
+    private var removingUid: String?
     private var message: UserMessage?
 
     public init(store: FakeStore = .shared, tabId: String) {
@@ -76,6 +77,7 @@ public final class FakeTabSharingViewModel: TabSharingViewModeling {
         state.inviteLink = inviteLink
         state.people = peopleLoaded ? store.tabAccess[tabId] ?? [] : nil
         state.hasLeft = hasLeft
+        state.confirmingRemoval = RemovePersonUiState.asking(about: removingUid, among: state.people, inviteLink: inviteLink, isPro: store.hasPro)
         state.message = message
         state.proAvailable = store.proAvailable
         return state
@@ -95,7 +97,15 @@ public final class FakeTabSharingViewModel: TabSharingViewModeling {
         if state.isAuthor { peopleLoaded = true }
     }
 
-    public func removePerson(uid: String) { store.removeReader(tabId: tabId, uid: uid) }
+    public func askToRemovePerson(uid: String) { removingUid = uid }
+    public func onRemovePersonDismissed() { removingUid = nil }
+    public func onRemovePersonConfirmed(links: InviteLinksChoice, onNewLink: @escaping (_ link: String) -> Void) {
+        guard let uid = removingUid else { return }
+        removingUid = nil
+        store.removeReader(tabId: tabId, uid: uid)
+        if links != .keep { inviteLink = nil }
+        if links == .replace { createInvite(onCreated: onNewLink) }
+    }
 
     public func leave() {
         guard let uid = store.uid, !state.isAuthor else { return }
@@ -104,4 +114,12 @@ public final class FakeTabSharingViewModel: TabSharingViewModeling {
     }
 
     public func onMessageShown() { message = nil }
+}
+
+extension RemovePersonUiState {
+    /// Asking before removing the person with `uid` among `people`, where the only invite that can still work is `inviteLink`
+    static func asking(about uid: String?, among people: [SharingRules.Access]?, inviteLink: String?, isPro: Bool) -> RemovePersonUiState? {
+        guard let person = people?.first(where: { $0.uid == uid }) else { return nil }
+        return RemovePersonUiState(person: person, hasLiveInvites: inviteLink != nil, canMakeNewLink: isPro)
+    }
 }

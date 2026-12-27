@@ -65,6 +65,91 @@ packages:
     from: "4.8.6"
 
 targetTemplates:
+  # An edition of the iPhone and iPad app; ${edition} is Full or Free. The targets add their sources, as they leave out
+  # different files.
+  AppleMobileApp:
+    type: application
+    platform: iOS
+    sources:
+      # the App Store privacy manifest: required-reason APIs and the data this edition collects (RELEASING.md)
+      - path: PrivacyManifests/${edition}/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    dependencies:
+      - target: SharedStubs
+      - package: Firebase
+        product: FirebaseFirestore
+      - package: Firebase
+        product: FirebaseFunctions
+      - package: Firebase
+        product: FirebaseAuth
+      - package: GoogleSignIn
+        product: GoogleSignIn
+      - package: Sentry
+        product: Sentry
+    # The shared Kotlin code (:shared) as the static Shared.framework, built by Gradle for this build's
+    # configuration and SDK (Kotlin Multiplatform's embedAndSignAppleFrameworkForXcode). Needs a JDK 25.
+    preBuildScripts:
+      - name: Build the shared Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: bash "$SRCROOT/scripts/build-shared-framework.sh"
+    info:
+      properties:
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundlePackageType: $(PRODUCT_BUNDLE_PACKAGE_TYPE)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleDevelopmentRegion: $(DEVELOPMENT_LANGUAGE)
+        LSRequiresIPhoneOS: true
+        CFBundleDisplayName: Tabs Lite
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.music
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSMicrophoneUsageDescription: Tabs Lite listens to your instrument to tune it and to follow the chords you play.
+        ITSAppUsesNonExemptEncryption: false
+        # Firebase: GoogleService-Info.plist, unless TABSLITE_FIREBASE_USE_PLIST is NO (CI), which uses the
+        # TABSLITE_FIREBASE_* settings instead (see FirebaseSetup)
+        TabsLiteFirebaseUsePlist: $(TABSLITE_FIREBASE_USE_PLIST)
+        TabsLiteFirebaseProjectID: $(TABSLITE_FIREBASE_PROJECT_ID)
+        TabsLiteFirebaseAppID: $(TABSLITE_FIREBASE_APP_ID)
+        TabsLiteFirebaseAPIKey: $(TABSLITE_FIREBASE_API_KEY)
+        TabsLiteFirebaseSenderID: $(TABSLITE_FIREBASE_SENDER_ID)
+        TabsLiteFirebaseEmulatorHost: $(TABSLITE_FIREBASE_EMULATOR_HOST)
+        # Sentry is off when this is empty (ios/RELEASING.md)
+        SentryDSN: $(SENTRY_DSN)
+        CFBundleURLTypes:
+          - CFBundleURLName: com.gbros.tabslite
+            CFBundleURLSchemes:
+              - tabslite
+          # Google sign-in's redirect back to the app: REVERSED_CLIENT_ID from GoogleService-Info.plist
+          - CFBundleURLName: com.gbros.tabslite.google-sign-in
+            CFBundleURLSchemes:
+              - $(TABSLITE_GOOGLE_REVERSED_CLIENT_ID)
+    entitlements:
+      path: TabsLite/TabsLite.entitlements
+      properties:
+        com.apple.developer.associated-domains:
+          - applinks:tabslite.com
+          # Firebase email sign-in links (AccountRepository.EMAIL_LINK_CONTINUE_URL)
+          - applinks:tabslite.firebaseapp.com
+        com.apple.developer.applesignin:
+          - Default
+    settings:
+      groups: [app, services]
+
   # An edition of the Apple TV app; ${edition} is Full or Free, which only differ behind `#if FREE`
   AppleTVApp:
     type: application
@@ -170,109 +255,36 @@ targets:
 
   # The full edition (App Store): Firebase, accounts, Tabs Lite Pro with StoreKit, and Sentry
   TabsLite:
-    type: application
-    platform: iOS
+    templates: [AppleMobileApp]
+    templateAttributes:
+      edition: Full
     sources:
       - path: TabsLite
         excludes:
           # the TabsLiteFree target's
           - Info-Free.plist
-      # the App Store privacy manifest: required-reason APIs and the data this edition collects (RELEASING.md)
-      - path: PrivacyManifests/Full/PrivacyInfo.xcprivacy
-        buildPhase: resources
     dependencies:
-      - target: SharedStubs
-      - package: Firebase
-        product: FirebaseFirestore
-      - package: Firebase
-        product: FirebaseFunctions
-      - package: Firebase
-        product: FirebaseAuth
-      - package: GoogleSignIn
-        product: GoogleSignIn
-      - package: Sentry
-        product: Sentry
       # the dynamic framework, which needs no linker flags
       - package: GoogleCast
         product: GoogleCastDynamic
-    # The shared Kotlin code (:shared) as the static Shared.framework, built by Gradle for this build's
-    # configuration and SDK (Kotlin Multiplatform's embedAndSignAppleFrameworkForXcode). Needs a JDK 25.
-    preBuildScripts:
-      - name: Build the shared Kotlin framework
-        basedOnDependencyAnalysis: false
-        script: bash "$SRCROOT/scripts/build-shared-framework.sh"
     info:
       path: TabsLite/Info.plist
       properties:
-        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
-        CFBundleExecutable: $(EXECUTABLE_NAME)
-        CFBundleName: $(PRODUCT_NAME)
-        CFBundlePackageType: $(PRODUCT_BUNDLE_PACKAGE_TYPE)
-        CFBundleInfoDictionaryVersion: "6.0"
-        CFBundleDevelopmentRegion: $(DEVELOPMENT_LANGUAGE)
-        LSRequiresIPhoneOS: true
-        CFBundleDisplayName: Tabs Lite
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        LSApplicationCategoryType: public.app-category.music
-        UILaunchScreen:
-          UIColorName: LaunchBackground
-        UIApplicationSceneManifest:
-          UIApplicationSupportsMultipleScenes: true
-        UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
-        UISupportedInterfaceOrientations~ipad:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationPortraitUpsideDown
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
-        NSMicrophoneUsageDescription: Tabs Lite listens to your instrument to tune it and to follow the chords you play.
-        ITSAppUsesNonExemptEncryption: false
         # Google Cast looks for TVs on the Wi-Fi, by its app ID (GoogleCastSetup.applicationID); iOS asks the user
         # the first time they open the picker of TVs
         NSLocalNetworkUsageDescription: Tabs Lite looks for TVs on your Wi-Fi to show tabs on them.
         NSBonjourServices:
           - _googlecast._tcp
           - _57B97574._googlecast._tcp
-        # Firebase: GoogleService-Info.plist, unless TABSLITE_FIREBASE_USE_PLIST is NO (CI), which uses the
-        # TABSLITE_FIREBASE_* settings instead (see FirebaseSetup)
-        TabsLiteFirebaseUsePlist: $(TABSLITE_FIREBASE_USE_PLIST)
-        TabsLiteFirebaseProjectID: $(TABSLITE_FIREBASE_PROJECT_ID)
-        TabsLiteFirebaseAppID: $(TABSLITE_FIREBASE_APP_ID)
-        TabsLiteFirebaseAPIKey: $(TABSLITE_FIREBASE_API_KEY)
-        TabsLiteFirebaseSenderID: $(TABSLITE_FIREBASE_SENDER_ID)
-        TabsLiteFirebaseEmulatorHost: $(TABSLITE_FIREBASE_EMULATOR_HOST)
-        # Sentry is off when this is empty (ios/RELEASING.md)
-        SentryDSN: $(SENTRY_DSN)
-        CFBundleURLTypes:
-          - CFBundleURLName: com.gbros.tabslite
-            CFBundleURLSchemes:
-              - tabslite
-          # Google sign-in's redirect back to the app: REVERSED_CLIENT_ID from GoogleService-Info.plist
-          - CFBundleURLName: com.gbros.tabslite.google-sign-in
-            CFBundleURLSchemes:
-              - $(TABSLITE_GOOGLE_REVERSED_CLIENT_ID)
-    entitlements:
-      path: TabsLite/TabsLite.entitlements
-      properties:
-        com.apple.developer.associated-domains:
-          - applinks:tabslite.com
-          # Firebase email sign-in links (AccountRepository.EMAIL_LINK_CONTINUE_URL)
-          - applinks:tabslite.firebaseapp.com
-        com.apple.developer.applesignin:
-          - Default
-    settings:
-      groups: [app, services]
 
   # The free edition (Edition.FREE): the same app with accounts and what they give for free, but no Tabs Lite Pro,
   # so no StoreKit or casting, for a developer account that only publishes free apps. Its code differs from
   # TabsLite's only behind `#if FREE`. It has TabsLite's bundle ID, so only one of them can be on the App Store
   # (or a device) at a time, and one can replace the other as an update.
   TabsLiteFree:
-    type: application
-    platform: iOS
+    templates: [AppleMobileApp]
+    templateAttributes:
+      edition: Free
     sources:
       - path: TabsLite
         excludes:
@@ -281,85 +293,9 @@ targets:
           - Platform/GoogleCast.swift
           - Info.plist
           - Info-Free.plist
-      # the App Store privacy manifest: required-reason APIs and the data this edition collects (RELEASING.md)
-      - path: PrivacyManifests/Free/PrivacyInfo.xcprivacy
-        buildPhase: resources
-    dependencies:
-      - target: SharedStubs
-      - package: Firebase
-        product: FirebaseFirestore
-      - package: Firebase
-        product: FirebaseFunctions
-      - package: Firebase
-        product: FirebaseAuth
-      - package: GoogleSignIn
-        product: GoogleSignIn
-      - package: Sentry
-        product: Sentry
-    # The shared Kotlin code (:shared) as the static Shared.framework, built by Gradle for this build's
-    # configuration and SDK (Kotlin Multiplatform's embedAndSignAppleFrameworkForXcode). Needs a JDK 25.
-    preBuildScripts:
-      - name: Build the shared Kotlin framework
-        basedOnDependencyAnalysis: false
-        script: bash "$SRCROOT/scripts/build-shared-framework.sh"
     info:
       path: TabsLite/Info-Free.plist
-      properties:
-        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
-        CFBundleExecutable: $(EXECUTABLE_NAME)
-        CFBundleName: $(PRODUCT_NAME)
-        CFBundlePackageType: $(PRODUCT_BUNDLE_PACKAGE_TYPE)
-        CFBundleInfoDictionaryVersion: "6.0"
-        CFBundleDevelopmentRegion: $(DEVELOPMENT_LANGUAGE)
-        LSRequiresIPhoneOS: true
-        CFBundleDisplayName: Tabs Lite
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        LSApplicationCategoryType: public.app-category.music
-        UILaunchScreen:
-          UIColorName: LaunchBackground
-        UIApplicationSceneManifest:
-          UIApplicationSupportsMultipleScenes: true
-        UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
-        UISupportedInterfaceOrientations~ipad:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationPortraitUpsideDown
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
-        NSMicrophoneUsageDescription: Tabs Lite listens to your instrument to tune it and to follow the chords you play.
-        ITSAppUsesNonExemptEncryption: false
-        # Firebase: GoogleService-Info.plist, unless TABSLITE_FIREBASE_USE_PLIST is NO (CI), which uses the
-        # TABSLITE_FIREBASE_* settings instead (see FirebaseSetup)
-        TabsLiteFirebaseUsePlist: $(TABSLITE_FIREBASE_USE_PLIST)
-        TabsLiteFirebaseProjectID: $(TABSLITE_FIREBASE_PROJECT_ID)
-        TabsLiteFirebaseAppID: $(TABSLITE_FIREBASE_APP_ID)
-        TabsLiteFirebaseAPIKey: $(TABSLITE_FIREBASE_API_KEY)
-        TabsLiteFirebaseSenderID: $(TABSLITE_FIREBASE_SENDER_ID)
-        TabsLiteFirebaseEmulatorHost: $(TABSLITE_FIREBASE_EMULATOR_HOST)
-        # Sentry is off when this is empty (ios/RELEASING.md)
-        SentryDSN: $(SENTRY_DSN)
-        CFBundleURLTypes:
-          - CFBundleURLName: com.gbros.tabslite
-            CFBundleURLSchemes:
-              - tabslite
-          # Google sign-in's redirect back to the app: REVERSED_CLIENT_ID from GoogleService-Info.plist
-          - CFBundleURLName: com.gbros.tabslite.google-sign-in
-            CFBundleURLSchemes:
-              - $(TABSLITE_GOOGLE_REVERSED_CLIENT_ID)
-    entitlements:
-      path: TabsLite/TabsLite.entitlements
-      properties:
-        com.apple.developer.associated-domains:
-          - applinks:tabslite.com
-          # Firebase email sign-in links (AccountRepository.EMAIL_LINK_CONTINUE_URL)
-          - applinks:tabslite.firebaseapp.com
-        com.apple.developer.applesignin:
-          - Default
     settings:
-      groups: [app, services]
       base:
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) FREE
 

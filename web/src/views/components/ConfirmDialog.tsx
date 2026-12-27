@@ -8,6 +8,8 @@ interface Question {
   text: string;
   /** The button that goes ahead, which says what it does */
   action: string;
+  /** The button that doesn't; Cancel by default */
+  cancel?: string;
   /** Whether it deletes or gives up something */
   danger?: boolean;
 }
@@ -42,7 +44,7 @@ export function ConfirmDialog() {
       <p>{asked.text}</p>
       <div class="actions">
         <button type="button" onClick={() => answer(false)}>
-          Cancel
+          {asked.cancel ?? 'Cancel'}
         </button>
         <button type="button" class={asked.danger ? 'danger' : 'primary'} onClick={() => answer(true)}>
           {asked.action}

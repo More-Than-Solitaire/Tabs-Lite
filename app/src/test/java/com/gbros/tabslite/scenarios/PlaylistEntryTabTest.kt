@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.testing.playlistOf
 import com.gbros.tabslite.testing.TestTabScreen
 import com.gbros.tabslite.ui.tab.TabPlaylistUiState
 import com.gbros.tabslite.utilities.UsageMetrics
@@ -25,20 +26,6 @@ class PlaylistEntryTabTest {
     /** The freshly installed app this test runs on. */
     @get:Rule
     val app = TestApp()
-
-    /**
-     * A playlist named [title] holding [songs], added in that order from each tab's screen
-     */
-    private fun TestApp.playlistOf(title: String, vararg songs: String): Int {
-        newHome().createPlaylist(title)
-        val playlist = newHome().state.shown().playlists.single { it.title == title }
-        for (song in songs) {
-            val tab = backend.addTab(songName = song, artistName = "Artist")
-            newTabScreen(tab.tabId).addToPlaylist(playlist)
-            settle()
-        }
-        return playlist.playlistId
-    }
 
     /** The entry IDs of the songs in the playlist with [playlistId], in order */
     private fun TestApp.entriesIn(playlistId: Int): List<Int> = newPlaylistScreen(playlistId).state.shown().songs.map { it.entry.entryId }

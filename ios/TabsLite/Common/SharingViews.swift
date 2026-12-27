@@ -239,6 +239,66 @@ struct PeopleWithAccessSection: View {
     }
 }
 
+/// Asks before removing someone from a private tab (`isTab`) or playlist (`RemovePersonDialog` in `PeopleWithAccess.kt`).
+/// While invite links still work, which could let them back in, it offers cancelling them, replacing them with a new one
+/// (Pro), or keeping them.
+private struct RemovePersonSheet: View {
+    let state: RemovePersonUiState
+    let isTab: Bool
+    let onConfirm: (InviteLinksChoice) -> Void
+    let onDismiss: () -> Void
+
+    private var name: String {
+        state.person.name.trimmingCharacters(in: .whitespaces).isEmpty ? L.s("person_without_name") : state.person.name
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(L.s(isTab ? "remove_person_tab" : "remove_person_playlist"))
+                    if isTab && state.person.playlist != nil { Text(L.s("remove_person_through_playlist")) }
+                    if state.checkFailed {
+                        Label(L.s("remove_person_check_failed"), systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                    } else if state.hasLiveInvites == nil {
+                        HStack(spacing: 8) { ProgressView(); Text(L.s("remove_person_checking_links")) }
+                    } else if state.hasLiveInvites == true {
+                        Text(L.s("remove_person_live_links"))
+                    }
+                }
+                if let hasLinks = state.hasLiveInvites {
+                    Section {
+                        if hasLinks {
+                            Button(L.s("action_remove_cancel_links"), role: .destructive) { onConfirm(.cancel) }
+                            if state.canMakeNewLink { Button(L.s("action_remove_new_link")) { onConfirm(.replace) } }
+                            Button(L.s("action_remove_keep_links")) { onConfirm(.keep) }
+                        } else {
+                            Button(L.s("action_remove_person_confirm"), role: .destructive) { onConfirm(.keep) }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(L.s("remove_person_title", name))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L.s("generic_action_cancel"), action: onDismiss) }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+extension View {
+    /// Asks before removing the person `state` is about, while it isn't nil
+    func removePersonSheet(
+        _ state: RemovePersonUiState?, isTab: Bool, onConfirm: @escaping (InviteLinksChoice) -> Void, onDismiss: @escaping () -> Void
+    ) -> some View {
+        sheet(isPresented: Binding(get: { state != nil }, set: { if !$0 { onDismiss() } })) {
+            if let state { RemovePersonSheet(state: state, isTab: isTab, onConfirm: onConfirm, onDismiss: onDismiss) }
+        }
+    }
+}
+
 // MARK: - A private tab's share sheet
 
 /// Shares a private tab with people (`TabShareDialog.kt`): an invite link (Pro), and for its author, who has
@@ -274,7 +334,7 @@ struct TabShareSheet: View {
                     }
                 }
                 if state.showsPeople {
-                    PeopleWithAccessSection(people: state.people, removing: state.removing, error: state.peopleError, onRetry: { viewModel.loadPeople() }) { viewModel.removePerson(uid: $0) }
+                    PeopleWithAccessSection(people: state.people, removing: state.removing, error: state.peopleError, onRetry: { viewModel.loadPeople() }) { viewModel.askToRemovePerson(uid: $0) }
                 } else if !state.isAuthor {
                     Section {
                         Text(L.s("description_leave_shared_tab"))
@@ -297,6 +357,11 @@ struct TabShareSheet: View {
         .onChange(of: state.hasLeft) { _, hasLeft in
             if hasLeft { onLeft() }
         }
+        .removePersonSheet(
+            state.confirmingRemoval, isTab: true,
+            onConfirm: { viewModel.onRemovePersonConfirmed(links: $0) { link in Task { @MainActor in presentShareSheet(for: link) } } },
+            onDismiss: { viewModel.onRemovePersonDismissed() }
+        )
         .onDisappear { viewModel.onMessageShown() }
     }
 }

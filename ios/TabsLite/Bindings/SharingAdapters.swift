@@ -5,56 +5,38 @@ import Observation
 import Shared
 import SharedStubs
 
-@Observable
-final class JoinAdapter: JoinViewModeling {
-    private let kotlin: Shared.JoinViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.JoinUiState
-    @ObservationIgnored private var collector: StateCollector?
-
+final class JoinAdapter: ViewModelAdapter<Shared.JoinViewModel, Shared.JoinUiState, SharedStubs.JoinUiState>, JoinViewModeling {
     init(_ kotlin: Shared.JoinViewModel, target: SharedStubs.SharingRules.Target) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.JoinUiState(kotlin.state.value, target: target)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            self?.state = SharedStubs.JoinUiState(value, target: target)
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.JoinUiState($0, target: target) }
     }
-
-    deinit { lifetime.clear() }
 
     func onNameChange(name: String) { kotlin.onNameChange(name: name) }
     func join() { kotlin.join() }
 }
 
-@Observable
-final class TabSharingAdapter: TabSharingViewModeling {
-    private let kotlin: Shared.TabSharingViewModel
-    private let lifetime: ViewModelLifetime
-    private(set) var state: SharedStubs.TabSharingUiState
-    @ObservationIgnored private var collector: StateCollector?
+final class TabSharingAdapter: ViewModelAdapter<Shared.TabSharingViewModel, Shared.TabSharingUiState, SharedStubs.TabSharingUiState>, TabSharingViewModeling {
     /// Called once with the invite link the ViewModel made (its `linkToSend`), to send it
     private let onCreatedLink = OneShotCallback<String>()
 
     init(_ kotlin: Shared.TabSharingViewModel) {
-        self.kotlin = kotlin
-        lifetime = ViewModelLifetime(viewModel: kotlin)
-        state = SharedStubs.TabSharingUiState(kotlin.state.value)
-        collector = StateCollector(kotlin.state) { [weak self] value in
-            guard let self else { return }
-            state = SharedStubs.TabSharingUiState(value)
-            onCreatedLink.deliver(value.linkToSend) { self.kotlin.onLinkSent() }
-        }
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.TabSharingUiState($0) }
     }
 
-    deinit { lifetime.clear() }
+    override func received(_ value: Shared.TabSharingUiState) {
+        onCreatedLink.deliver(value.linkToSend) { self.kotlin.onLinkSent() }
+    }
 
     func createInvite(onCreated: @escaping (String) -> Void) {
         onCreatedLink.wait(onCreated)
         kotlin.createInvite()
     }
     func loadPeople() { kotlin.loadPeople() }
-    func removePerson(uid: String) { kotlin.removePerson(uid: uid) }
+    func askToRemovePerson(uid: String) { kotlin.askToRemovePerson(uid: uid) }
+    func onRemovePersonDismissed() { kotlin.onRemovePersonDismissed() }
+    func onRemovePersonConfirmed(links: SharedStubs.InviteLinksChoice, onNewLink: @escaping (String) -> Void) {
+        if links == .replace { onCreatedLink.wait(onNewLink) }
+        kotlin.onRemovePersonConfirmed(links: links.sameCase(in: Shared.InviteLinksChoice.self))
+    }
     func leave() { kotlin.leave() }
     func onMessageShown() { kotlin.onMessageShown() }
 }
@@ -64,6 +46,17 @@ final class TabSharingAdapter: TabSharingViewModeling {
 extension SharedStubs.SharingRules.Access {
     init(_ access: Shared.SharingRules.Access) {
         self.init(uid: access.uid, name: access.name, joinedAtMs: access.joinedAtMs, playlist: access.playlist)
+    }
+}
+
+extension SharedStubs.RemovePersonUiState {
+    init(_ state: Shared.RemovePersonUiState) {
+        self.init(
+            person: SharedStubs.SharingRules.Access(state.person),
+            hasLiveInvites: state.hasLiveInvites?.boolValue,
+            checkFailed: state.checkFailed,
+            canMakeNewLink: state.canMakeNewLink
+        )
     }
 }
 
@@ -106,6 +99,7 @@ extension SharedStubs.TabSharingUiState {
         isLoadingPeople = state.isLoadingPeople
         peopleError = state.peopleError.map(SharedStubs.MessageKey.init)
         removing = state.removing
+        confirmingRemoval = state.confirmingRemoval.map(SharedStubs.RemovePersonUiState.init)
         isLeaving = state.isLeaving
         hasLeft = state.hasLeft
         message = state.message.map(SharedStubs.UserMessage.init)

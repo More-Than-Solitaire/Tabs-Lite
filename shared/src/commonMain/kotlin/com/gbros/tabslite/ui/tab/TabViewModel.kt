@@ -77,6 +77,7 @@ import com.gbros.tabslite.utilities.OwnTabStatus
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.ui.common.UserMessage
+import com.gbros.tabslite.ui.common.launchFeedback
 import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
@@ -1635,19 +1636,8 @@ class TabViewModel(
     }
 
     /** Sends the problem the user reported with this tab; while casting, it also says how casting stands */
-    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) {
-        if (message.isBlank()) return
-        val tags = UserFeedback.tags(
-            signedIn = account.signedInUid.value != null,
-            pro = account.isPlus.value,
-            "tab_id" to (source.value?.tab?.tabId ?: tabId),
-            *castFeedbackTags(),
-        )
-        viewModelScope.launch {
-            val sent = withContext(ioDispatcher) { feedback.send(UserFeedback(message, email, tags), screenshot) }
-            screen.update { it.copy(userMessage = UserMessage(if (sent) Message.FeedbackSent else Message.FeedbackFailed)) }
-        }
-    }
+    fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) =
+        viewModelScope.launchFeedback(feedback, account, ioDispatcher, message, email, screenshot, "tab_id" to (source.value?.tab?.tabId ?: tabId), *castFeedbackTags()) { screen.update { state -> state.copy(userMessage = it) } }
 
     /** What feedback sent from the remote says about casting; nothing while not casting */
     private fun castFeedbackTags(): Array<Pair<String, Any?>> {
@@ -2444,36 +2434,25 @@ class TabViewModel(
     }
 
     /** Deletes the user's own private tab; [TabUiState.isTabDeleted] is set once it's gone, so the screen closes */
-    fun onDeleteTab() {
-        val tab = source.value?.tab ?: return
-        if (!tab.isPrivate || !tab.isWrittenBy(account.signedInUid.value) || screen.value.changingStatus) {
-            AppLog.w(TAG, "Delete of tab ${tab.tabId} ignored: not the user's own private tab, or already changing")
-            return
-        }
-        screen.update { it.copy(changingStatus = true) }
-        viewModelScope.launch(ioDispatcher) {
-            try {
-                // also when the server only answers later, while the screen is still open
-                tabs.deleteOwnTab(tab) { screen.update { it.copy(deleted = true) } }
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: WriteQueuedException) {
-                AppLog.i(TAG, "The server hasn't answered yet about deleting tab ${tab.tabId}", ex)
-                showQueued()
-            } catch (ex: Exception) {
-                ErrorReports.unexpected(TAG, "Couldn't delete tab ${tab.tabId}", ex, "tab.delete", ErrorReports.tags("tab_id" to tab.tabId))
-                screen.update { it.copy(userMessage = UserMessage(Message.TabDeleteFailed, isError = true)) }
-            } finally {
-                screen.update { it.copy(changingStatus = false) }
-            }
-        }
+    fun onDeleteTab() = changeOwnTab("delete", what = "tab.delete", failed = Message.TabDeleteFailed, isAllowed = { it.isPrivate }) { tab ->
+        // also when the server only answers later, while the screen is still open
+        tabs.deleteOwnTab(tab) { screen.update { it.copy(deleted = true) } }
     }
 
-    /** Runs [change] on the user's own private, pending or declined tab; ignored for other tabs or while one is running. [what] is for the log. */
-    private fun changeOwnTab(what: String, change: suspend (Tab) -> Unit) {
+    /**
+     * Runs [change] on the user's own private, pending or declined tab; ignored for tabs that aren't or that [isAllowed] refuses, or while
+     * one is running. [change] is named [name] in the log, and if it fails it's reported as [what] and the user sees [failed].
+     */
+    private fun changeOwnTab(
+        name: String,
+        what: String = "tab.set_status",
+        failed: Message = Message.TabStatusChangeFailed,
+        isAllowed: (Tab) -> Boolean = { true },
+        change: suspend (Tab) -> Unit,
+    ) {
         val tab = source.value?.tab ?: return
-        if (!tab.isEditableBy(account.signedInUid.value) || screen.value.changingStatus) {
-            AppLog.w(TAG, "Status change of tab ${tab.tabId} ignored: not the user's own unpublished tab, or already changing")
+        if (!tab.isEditableBy(account.signedInUid.value) || !isAllowed(tab) || screen.value.changingStatus) {
+            AppLog.w(TAG, "Change to tab ${tab.tabId} ignored ($name): not the user's own unpublished tab, or already changing")
             return
         }
         screen.update { it.copy(changingStatus = true) }
@@ -2483,11 +2462,11 @@ class TabViewModel(
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: WriteQueuedException) {
-                AppLog.i(TAG, "The server hasn't answered yet about a change to own tab ${tab.tabId} ($what)", ex)
+                AppLog.i(TAG, "The server hasn't answered yet about a change to own tab ${tab.tabId} ($name)", ex)
                 showQueued()
             } catch (ex: Exception) {
-                ErrorReports.unexpected(TAG, "Couldn't change own tab ${tab.tabId} ($what)", ex, "tab.set_status", ErrorReports.tags("tab_id" to tab.tabId))
-                screen.update { it.copy(userMessage = UserMessage(Message.TabStatusChangeFailed, isError = true)) }
+                ErrorReports.unexpected(TAG, "Couldn't change own tab ${tab.tabId} ($name)", ex, what, ErrorReports.tags("tab_id" to tab.tabId))
+                screen.update { it.copy(userMessage = UserMessage(failed, isError = true)) }
             } finally {
                 screen.update { it.copy(changingStatus = false) }
             }
