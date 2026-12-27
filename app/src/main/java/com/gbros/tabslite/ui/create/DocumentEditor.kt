@@ -84,6 +84,7 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
@@ -483,6 +484,21 @@ private fun ChordTextField(
     // whether onAim moved the cursor, which nothing was told yet
     var isAimed by remember { mutableStateOf(false) }
 
+    // whether the finger that's down is on a chord's name, so the field shouldn't move the cursor to it
+    var isOnChord by remember { mutableStateOf(false) }
+
+    // the touch handler keeps the functions it started with, so they can only use what's current
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val currentOnSelectChord by rememberUpdatedState(onSelectChord)
+    val currentSection by rememberUpdatedState(section)
+    fun chordTapped(mark: ChordMark) {
+        isAimed = false
+        currentOnValueChange(currentValue.copy(selection = TextRange(mark.anchor.coerceAtMost(currentValue.text.length)), composition = null))
+        focusRequester.requestFocus()
+        keyboardController?.show()
+        currentOnSelectChord(mark.line, mark.chordIndex)
+    }
+
     /** Where the chord [mark] would go if it was dropped after dragging it this far */
     fun targetOf(mark: Int, dragged: Offset): Pair<Int, Int>? {
         val textLayout = layout ?: return null
@@ -499,17 +515,31 @@ private fun ChordTextField(
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    // a tap gives the field the focus before it moves the cursor, and the field scrolls to where its cursor is then
-                    if (!isFocused) layout?.let {
-                        isAimed = true
-                        currentOnAim(it.getOffsetForPosition(down.position))
-                    }
                     val sideways = if (down.type == PointerType.Touch) CHORD_REACH_SIDEWAYS.toPx() else 0f
                     val upright = if (down.type == PointerType.Touch) CHORD_REACH_UPRIGHT.toPx() else 0f
                     val index = chordNear(chordBounds, down.position, sideways, upright)
+                    val touchedMark = index?.takeIf { chordBounds[it]?.contains(down.position) == true }?.let(currentMarks::getOrNull)
+                    isOnChord = touchedMark != null
+                    // a tap gives the field the focus before it moves the cursor, and the field scrolls to where its cursor is then
+                    if (!isFocused) layout?.let {
+                        isAimed = true
+                        currentOnAim(touchedMark?.anchor?.coerceAtMost(currentText.length) ?: it.getOffsetForPosition(down.position))
+                    }
                     // taps stay the field's own, so only its long press has to be kept from selecting a word
                     currentFieldConfiguration.ignoresLongPress = index != null
-                    if (index == null || !awaitHold(down)) return@awaitEachGesture
+                    if (index == null) return@awaitEachGesture
+                    if (!awaitHold(down)) {
+                        // one that's consumed already was cancelled
+                        val isTap = currentEvent.changes.singleOrNull()?.changedToUp() == true
+                        if (touchedMark != null && isTap) {
+                            // the field has to see the tap first: it closes the menu it may have open for selected text
+                            awaitPointerEvent(PointerEventPass.Final)
+                            chordTapped(touchedMark)
+                        }
+                        // or the field would ignore what's typed next
+                        isOnChord = false
+                        return@awaitEachGesture
+                    }
 
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     isAimed = false
@@ -523,9 +553,10 @@ private fun ChordTextField(
                         when {
                             dragged == null || mark == null -> {}
                             dragged == Offset.Zero -> menuFor = index
-                            else -> targetOf(index, dragged)?.let { currentOnDropChord(mark.line, mark.chordIndex, positionOf(currentText, section.start, it)) }
+                            else -> targetOf(index, dragged)?.let { currentOnDropChord(mark.line, mark.chordIndex, positionOf(currentText, currentSection.start, it)) }
                         }
                     } finally {
+                        isOnChord = false
                         held = null
                         dropTarget = null
                     }
@@ -545,7 +576,7 @@ private fun ChordTextField(
         CompositionLocalProvider(LocalViewConfiguration provides fieldConfiguration) {
             BasicTextField(
                 value = value,
-                onValueChange = onValueChange,
+                onValueChange = { if (!isOnChord) onValueChange(it) },
                 textStyle = fieldStyle,
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 visualTransformation = SectionHeaderTransformation,
@@ -585,13 +616,7 @@ private fun ChordTextField(
                         dragged = held?.takeIf { it.first == index }?.second,
                         menuExpanded = menuFor == index,
                         onMenuExpandedChange = { menuFor = if (it) index else null },
-                        onTap = {
-                            isAimed = false
-                            onValueChange(value.copy(selection = TextRange(mark.anchor.coerceAtMost(value.text.length)), composition = null))
-                            focusRequester.requestFocus()
-                            keyboardController?.show()
-                            onSelectChord(mark.line, mark.chordIndex)
-                        },
+                        onTap = { chordTapped(mark) },
                         onChange = { onChangeChord(mark.line, mark.chordIndex, mark.name) },
                         onMoveLeft = { onMoveChord(mark.line, mark.chordIndex, -1) },
                         onMoveRight = { onMoveChord(mark.line, mark.chordIndex, 1) },
@@ -793,7 +818,7 @@ private fun StaffField(
 
 /**
  * A chord above the text, moved by [dragged] while it's held (null while it isn't), with its menu if [menuExpanded].
- * [ChordTextField] handles holding and dragging it, which also work from just beside it.
+ * [ChordTextField] handles touches on it; [onTap] is for screen readers.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -809,24 +834,14 @@ private fun ChordMenuButton(
     onMoveRight: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val currentOnTap by rememberUpdatedState(onTap)
     val optionsLabel = stringResource(id = R.string.action_chord_options)
     Box(
         modifier = Modifier
             .zIndex(if (dragged != null) 1f else 0f)
             .semantics(mergeDescendants = true) {
                 selected = isSelected
-                onClick { currentOnTap(); true }
+                onClick { onTap(); true }
                 onLongClick(label = optionsLabel) { onMenuExpandedChange(true); true }
-            }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown()
-                    waitForUpOrCancellation()?.let {
-                        it.consume()
-                        currentOnTap()
-                    }
-                }
             }
             .graphicsLayer {
                 translationX = dragged?.x ?: 0f

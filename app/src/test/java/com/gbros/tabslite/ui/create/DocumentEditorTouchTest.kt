@@ -22,6 +22,9 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.performTouchInput
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.ChordPlace
@@ -190,6 +193,47 @@ class DocumentEditorTouchTest {
     }
 
     @Test
+    fun touchesOnAChordUseTheContentAsItIsNow() {
+        val staff = "e|--0--|\nB|--1--|"
+        fun show(markup: String) = compose.runOnIdle { state = state.copy(content = EditorContent.fromMarkup(markup), revision = state.revision + 1) }
+        show("another {ch:Am}line entirely")
+        chord.performTouchInput { click() }
+        assertEquals("another line entirely", actions.text)
+        assertEquals(8, actions.cursor)
+
+        // the same text field, further down the document
+        show("one\n$staff\nsome {ch:Am}words")
+        show("one\ntwo\nthree\n$staff\nsome {ch:Am}words")
+        chord.performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            repeat(10) { moveBy(Offset(-width / 2f, 0f)) }
+            up()
+        }
+        assertEquals(DocPosition(5, 0), actions.droppedAt)
+    }
+
+    @Test
+    fun textCanBeTypedAfterAChordWasTappedHeldOrScrolledFrom() {
+        val touches = listOf<TouchInjectionScope.() -> Unit>(
+            { click() },
+            {
+                down(center)
+                advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+                repeat(10) { moveBy(Offset(-width / 2f, 0f)) }
+                up()
+            },
+            { swipeUp() },
+        )
+        touches.forEachIndexed { i, touch ->
+            chord.performTouchInput(touch)
+            compose.waitForIdle()
+            field.performTextInput("typed$i")
+            assertTrue("after touch $i: ${actions.text}", "typed$i" in actions.text)
+        }
+    }
+
+    @Test
     fun theBarMovesTheSelectedChordUntilItsClosed() {
         compose.runOnIdle { state = state.copy(selection = DocSelection(DocPosition(0, 6)), selectedChord = ChordPlace(0, 0)) }
         compose.onNodeWithContentDescription("Move right").performClick()
@@ -228,6 +272,9 @@ class DocumentEditorTouchTest {
         /** The offset in the text the cursor was last moved to, or null */
         var cursor: Int? = null
 
+        /** The text reported last */
+        var text = ""
+
         /** Everything reported as selected, oldest first */
         val selections = mutableListOf<TextSelection>()
 
@@ -246,6 +293,7 @@ class DocumentEditorTouchTest {
         override fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) {
             cursor = selection.start
             selections += selection
+            this.text = text
         }
         override fun textCopied() {}
         override fun placeCursorAtEnd() {

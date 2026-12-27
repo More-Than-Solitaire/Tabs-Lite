@@ -605,7 +605,7 @@ final class ChordTextUIView: UITextView, ContentTextInput {
     }
 
     /// Put the cursor before the letter the tapped chord is above. A tap beside the chord is the text's own.
-    @objc private func chordTapped(_ button: UIButton, event: UIEvent?) {
+    @objc private func chordTapped(_ button: ChordButton, event: UIEvent?) {
         if let touch = event?.touches(for: button)?.first, !button.bounds.contains(touch.location(in: button)) { return }
         guard let index = buttons.firstIndex(of: button), marks.indices.contains(index) else { return }
         becomeFirstResponder()
