@@ -8,6 +8,8 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.data.GoogleSignIn
 import com.gbros.tabslite.data.NoGoogleSignIn
+import com.gbros.tabslite.data.NoPasskeys
+import com.gbros.tabslite.data.Passkeys
 import com.gbros.tabslite.data.NoProPurchases
 import com.gbros.tabslite.data.NoStoreReview
 import com.gbros.tabslite.data.ProPurchases
@@ -32,6 +34,9 @@ object EditionServices : FirebaseEditionServices() {
 
     /** None: a TV signs in with a code approved on a phone */
     fun googleSignIn(context: Context): GoogleSignIn = NoGoogleSignIn
+
+    /** No passkeys: a TV signs in with a code */
+    fun passkeys(context: Context): Passkeys = NoPasskeys
 
     /** None: Pro is bought elsewhere, and being cast to doesn't need it */
     fun purchases(context: Context, scope: CoroutineScope): ProPurchases = NoProPurchases

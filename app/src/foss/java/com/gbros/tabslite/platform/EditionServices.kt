@@ -20,6 +20,8 @@ import com.gbros.tabslite.data.NoAccountAuth
 import com.gbros.tabslite.data.NoAccountFunctions
 import com.gbros.tabslite.data.NoEntitlements
 import com.gbros.tabslite.data.NoGoogleSignIn
+import com.gbros.tabslite.data.NoPasskeys
+import com.gbros.tabslite.data.Passkeys
 import com.gbros.tabslite.data.NoProPurchases
 import com.gbros.tabslite.data.NoSponsorships
 import com.gbros.tabslite.data.NoStoreReview
@@ -55,6 +57,9 @@ object EditionServices {
 
     /** None: this edition has no accounts */
     fun googleSignIn(context: Context): GoogleSignIn = NoGoogleSignIn
+
+    /** No accounts, so no passkeys */
+    fun passkeys(context: Context): Passkeys = NoPasskeys
 
     /** None: this edition has no Pro */
     fun entitlements(): EntitlementSource = NoEntitlements

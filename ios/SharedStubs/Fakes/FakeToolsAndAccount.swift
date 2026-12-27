@@ -187,6 +187,7 @@ public final class FakeAccountViewModel: AccountViewModeling {
     private var emailLinkSentTo: String?
     private var purchaseFailed = false
     private var nothingToRestore = false
+    private var passkeys = [PasskeyItem(id: "1", name: "Chrome on Windows", createdAt: Date(timeIntervalSince1970: Double(SampleData.now) / 1000), lastUsedAt: nil)]
 
     public init(store: FakeStore = .shared, billing: StoreBilling = FakeStoreBilling(), googleSignIn: GoogleSignInProvider = FakeGoogleSignIn()) {
         self.store = store
@@ -209,6 +210,8 @@ public final class FakeAccountViewModel: AccountViewModeling {
         state.nothingToRestore = nothingToRestore
         state.linkState = store.hasPro ? .linked : .idle
         state.emailLinkSentTo = emailLinkSentTo
+        state.arePasskeysAvailable = true
+        state.passkeys = store.isSignedIn ? passkeys : nil
         state.isBusy = isBusy
         state.errorMessage = errorMessage
         return state
@@ -240,6 +243,11 @@ public final class FakeAccountViewModel: AccountViewModeling {
         }
     }
 
+    public func signInWithPasskey() { store.signedInEmail = "you@example.com" }
+    public func addPasskey() {
+        passkeys.append(PasskeyItem(id: UUID().uuidString, name: "iPhone", createdAt: Date(timeIntervalSince1970: Double(SampleData.now) / 1000), lastUsedAt: nil))
+    }
+    public func removePasskey(id: String) { passkeys.removeAll { $0.id == id } }
     public func sendEmailLink(email: String) { emailLinkSentTo = email }
     public func finishEmailSignIn(email: String) { store.signedInEmail = email; emailLinkSentTo = nil }
     public func retryLink() {}

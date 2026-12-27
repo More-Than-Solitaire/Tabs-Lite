@@ -1,5 +1,8 @@
 package com.gbros.tabslite.data.firebase
 
+import com.gbros.tabslite.data.Passkey
+import com.gbros.tabslite.data.Passkeys
+import kotlin.time.Instant
 import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.AccountUser
 import com.gbros.tabslite.data.EntitlementSource
@@ -105,6 +108,53 @@ class BridgedAccountTest {
             }
         },
     )
+
+    @Test
+    fun passkeysPassTheirOptionsAndAnswersAsTheyAre() = runTest {
+        val calls = mutableListOf<Pair<String, Map<String, Any?>?>>()
+        val passkey = mapOf("id" to "1", "name" to "iPhone", "createdAt" to 1_000.0, "lastUsedAt" to null)
+        val functions = functionsReturning(
+            mapOf(
+                "startPasskeySignIn" to mapOf("options" to "{\"challenge\":\"c\"}"),
+                "finishPasskeySignIn" to mapOf("token" to "t"),
+                "finishPasskeyRegistration" to mapOf("passkey" to passkey),
+                "listPasskeys" to mapOf("passkeys" to listOf(passkey, passkey + ("lastUsedAt" to 2_000L))),
+            ),
+            calls,
+        )
+
+        assertEquals("{\"challenge\":\"c\"}", functions.startPasskeySignIn())
+        assertEquals("t", functions.finishPasskeySignIn("answer"))
+        val added = functions.finishPasskeyRegistration("made", "iPhone")
+        assertEquals(Passkey("1", "iPhone", createdAt = Instant.fromEpochMilliseconds(1_000), lastUsedAt = null), added)
+        assertEquals(listOf(null, Instant.fromEpochMilliseconds(2_000)), functions.listPasskeys().map { it.lastUsedAt })
+        assertEquals("finishPasskeySignIn" to mapOf("response" to "answer"), calls[1])
+        assertEquals("finishPasskeyRegistration" to mapOf("response" to "made", "name" to "iPhone"), calls[2])
+    }
+
+    @Test
+    fun aPasskeyPromptEndsAsTheBridgeSays() = runTest {
+        var end: (PasskeyCallback) -> Unit = {}
+        val passkeys = BridgedPasskeys(
+            object : PasskeyBridge {
+                override val isAvailable = true
+                override val deviceName = "iPhone"
+
+                override fun create(optionsJson: String, callback: PasskeyCallback) = end(callback)
+
+                override fun get(optionsJson: String, callback: PasskeyCallback) = end(callback)
+            },
+        )
+
+        end = { it.onAnswer("answer") }
+        assertEquals("answer", (passkeys.get(NoUiHost, "{}") as Passkeys.Result.Answer).json)
+        end = { it.onCancelled() }
+        assertEquals(Passkeys.Result.Cancelled, passkeys.get(NoUiHost, "{}"))
+        end = { it.onAlreadyAdded() }
+        assertEquals(Passkeys.Result.AlreadyAdded, passkeys.create(NoUiHost, "{}"))
+        end = { it.onError(FirebaseBridgeError("PASSKEY_1004", "failed")) }
+        assertFailsWith<FirebaseBridgeException> { passkeys.create(NoUiHost, "{}") }
+    }
 
     @Test
     fun aTvSignsInWithTheCodeItShows() = runTest {

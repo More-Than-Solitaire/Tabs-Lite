@@ -40,6 +40,7 @@ final class SharedApp {
             backend: backend,
             auth: auth,
             googleSignIn: BridgedGoogleSignIn(bridge: GoogleSignInService.shared),
+            passkeys: BridgedPasskeys(bridge: PasskeyService()),
             entitlements: BridgedEntitlementSource(firestore: firestore),
             sponsorships: BridgedSponsorshipSource(firestore: firestore),
             accountFunctions: BridgedAccountFunctions(functions: functions),

@@ -2,6 +2,7 @@ package com.gbros.tabslite.platform
 
 import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.OwnSponsorship
+import com.gbros.tabslite.data.Passkey
 import com.gbros.tabslite.data.TvSignInCode
 import com.gbros.tabslite.data.TvSignInPoll
 import com.google.firebase.functions.HttpsCallableResult
@@ -64,6 +65,29 @@ class FirebaseAccountFunctions : AccountFunctions {
 
     override suspend fun approveTvSignIn(userCode: String) {
         call { Firebase.functions.getHttpsCallable("approveTvSignIn").call(mapOf("userCode" to userCode)).await() }
+    }
+
+    override suspend fun startPasskeySignIn(): String =
+        call { Firebase.functions.getHttpsCallable("startPasskeySignIn").call().await().fields() }["options"] as String
+
+    override suspend fun finishPasskeySignIn(answer: String): String =
+        call { Firebase.functions.getHttpsCallable("finishPasskeySignIn").call(mapOf("response" to answer)).await().fields() }["token"] as String
+
+    override suspend fun startPasskeyRegistration(): String =
+        call { Firebase.functions.getHttpsCallable("startPasskeyRegistration").call().await().fields() }["options"] as String
+
+    override suspend fun finishPasskeyRegistration(answer: String, name: String): Passkey {
+        val data = call { Firebase.functions.getHttpsCallable("finishPasskeyRegistration").call(mapOf("response" to answer, "name" to name)).await().fields() }
+        return Passkey.fromMap(data["passkey"] as Map<*, *>)
+    }
+
+    override suspend fun listPasskeys(): List<Passkey> {
+        val data = call { Firebase.functions.getHttpsCallable("listPasskeys").call().await().fields() }
+        return (data["passkeys"] as List<*>).map { Passkey.fromMap(it as Map<*, *>) }
+    }
+
+    override suspend fun deletePasskey(id: String) {
+        call { Firebase.functions.getHttpsCallable("deletePasskey").call(mapOf("id" to id)).await() }
     }
 
     /** The function's result, as the map of fields it returns */

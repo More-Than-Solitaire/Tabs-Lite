@@ -26,6 +26,8 @@ import com.gbros.tabslite.data.cast.NoCastTransport
 import com.gbros.tabslite.data.DefaultData
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.GoogleSignIn
+import com.gbros.tabslite.data.NoPasskeys
+import com.gbros.tabslite.data.Passkeys
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.ProPurchases
@@ -93,6 +95,7 @@ open class AppContainer(
     /** The phone's connection to the TV app, started once the account has Pro */
     private val castTransport: CastTransport = NoCastTransport,
     sponsorshipSource: SponsorshipSource = NoSponsorships,
+    passkeys: Passkeys = NoPasskeys,
     castReceiverTransport: CastReceiverTransport = NoCastReceiverTransport,
     /** Settings changed without a release, such as how many chord following sessions are recorded */
     private val remoteSettings: RemoteSettings = RemoteSettings.None,
@@ -125,6 +128,7 @@ open class AppContainer(
             scope = appScope,
             auth = auth,
             googleSignIn = googleSignIn,
+            passkeys = passkeys,
             entitlements = entitlements,
             functions = accountFunctions,
             purchases = purchases(appScope),

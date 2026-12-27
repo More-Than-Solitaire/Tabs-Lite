@@ -43,6 +43,8 @@ settingGroups:
     CODE_SIGN_STYLE: Automatic
     FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
     OTHER_LDFLAGS: $(inherited) -framework Shared
+    # NO until apple-app-site-association has the team ID, as passkeys only fail before that (ios/RELEASING.md)
+    TABSLITE_PASSKEYS: NO
     # the Gradle build writes outside the sandbox
     ENABLE_USER_SCRIPT_SANDBOXING: NO
 
@@ -239,6 +241,7 @@ targets:
         # Firebase: GoogleService-Info.plist, unless TABSLITE_FIREBASE_USE_PLIST is NO (CI), which uses the
         # TABSLITE_FIREBASE_* settings instead (see FirebaseSetup)
         TabsLiteFirebaseUsePlist: $(TABSLITE_FIREBASE_USE_PLIST)
+        TabsLitePasskeys: $(TABSLITE_PASSKEYS)
         TabsLiteFirebaseProjectID: $(TABSLITE_FIREBASE_PROJECT_ID)
         TabsLiteFirebaseAppID: $(TABSLITE_FIREBASE_APP_ID)
         TabsLiteFirebaseAPIKey: $(TABSLITE_FIREBASE_API_KEY)
@@ -261,6 +264,8 @@ targets:
           - applinks:tabslite.com
           # Firebase email sign-in links (AccountRepository.EMAIL_LINK_CONTINUE_URL)
           - applinks:tabslite.firebaseapp.com
+          # Passkeys, once TABSLITE_PASSKEYS is on
+          - webcredentials:tabslite.com
         com.apple.developer.applesignin:
           - Default
     settings:
@@ -334,6 +339,7 @@ targets:
         # Firebase: GoogleService-Info.plist, unless TABSLITE_FIREBASE_USE_PLIST is NO (CI), which uses the
         # TABSLITE_FIREBASE_* settings instead (see FirebaseSetup)
         TabsLiteFirebaseUsePlist: $(TABSLITE_FIREBASE_USE_PLIST)
+        TabsLitePasskeys: $(TABSLITE_PASSKEYS)
         TabsLiteFirebaseProjectID: $(TABSLITE_FIREBASE_PROJECT_ID)
         TabsLiteFirebaseAppID: $(TABSLITE_FIREBASE_APP_ID)
         TabsLiteFirebaseAPIKey: $(TABSLITE_FIREBASE_API_KEY)
@@ -356,6 +362,8 @@ targets:
           - applinks:tabslite.com
           # Firebase email sign-in links (AccountRepository.EMAIL_LINK_CONTINUE_URL)
           - applinks:tabslite.firebaseapp.com
+          # Passkeys, once TABSLITE_PASSKEYS is on
+          - webcredentials:tabslite.com
         com.apple.developer.applesignin:
           - Default
     settings:

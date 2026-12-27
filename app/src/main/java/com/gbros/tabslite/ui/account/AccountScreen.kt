@@ -138,6 +138,9 @@ fun NavGraphBuilder.accountScreen(onNavigateBack: () -> Unit, onSignedIn: () -> 
             onNavigateBack = onNavigateBack,
             onSubscribe = { plan -> context.findActivity()?.let { viewModel.subscribe(ActivityUiHost(it), plan) } },
             onSignInWithGoogle = { context.findActivity()?.let { viewModel.signInWithGoogle(ActivityUiHost(it)) } },
+            onSignInWithPasskey = { context.findActivity()?.let { viewModel.signInWithPasskey(ActivityUiHost(it)) } },
+            onAddPasskey = { context.findActivity()?.let { viewModel.addPasskey(ActivityUiHost(it)) } },
+            onRemovePasskey = viewModel::removePasskey,
             onSendEmailLink = { email -> viewModel.sendEmailLink(email) },
             onFinishEmailSignIn = viewModel::finishEmailSignIn,
             onRetryLink = viewModel::retryLink,
@@ -178,6 +181,10 @@ fun AccountScreen(
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
     onDismissError: () -> Unit,
+    /** The passkey actions, only used if [AccountUiState.arePasskeysAvailable] */
+    onSignInWithPasskey: () -> Unit = {},
+    onAddPasskey: () -> Unit = {},
+    onRemovePasskey: (id: String) -> Unit = {},
     /** On a TV, what it shows to sign in, in place of the other ways to */
     tvSignIn: (@Composable () -> Unit)? = null,
     /** Opens sponsoring Pro for everyone; null where it isn't offered */
@@ -230,6 +237,8 @@ fun AccountScreen(
                     onSignOut = onSignOut,
                     onDeleteAccount = onDeleteAccount,
                     onSponsor = onSponsor,
+                    onAddPasskey = onAddPasskey,
+                    onRemovePasskey = onRemovePasskey,
                 )
             } else if (tvSignIn != null) {
                 tvSignIn()
@@ -239,6 +248,7 @@ fun AccountScreen(
                     state = state,
                     isGoogleSignInAvailable = isGoogleSignInAvailable,
                     onSignInWithGoogle = onSignInWithGoogle,
+                    onSignInWithPasskey = onSignInWithPasskey,
                     onSendEmailLink = onSendEmailLink,
                     onFinishEmailSignIn = onFinishEmailSignIn
                 )
@@ -355,6 +365,7 @@ private fun SignedOutContent(
     state: AccountUiState,
     isGoogleSignInAvailable: Boolean,
     onSignInWithGoogle: () -> Unit,
+    onSignInWithPasskey: () -> Unit,
     onSendEmailLink: (email: String) -> Unit,
     onFinishEmailSignIn: (email: String) -> Unit
 ) {
@@ -371,7 +382,7 @@ private fun SignedOutContent(
         Text(text = stringResource(id = R.string.account_free_title), style = MaterialTheme.typography.titleLarge)
         Text(text = stringResource(id = R.string.account_free_prompt))
     }
-    SignInOptions(state, isGoogleSignInAvailable, onSignInWithGoogle, onSendEmailLink)
+    SignInOptions(state, isGoogleSignInAvailable, onSignInWithGoogle, onSignInWithPasskey, onSendEmailLink)
 
     state.proSponsoredUntil?.let { until ->
         InfoCard(text = stringResource(id = R.string.sponsor_sign_in_to_get, until.formatLongDate()))
@@ -382,12 +393,13 @@ private fun SignedOutContent(
     PlusBenefits()
 }
 
-/** Sign in with Google (if [isGoogleSignInAvailable]) or by an emailed link */
+/** Sign in with Google (if [isGoogleSignInAvailable]), a passkey (if the device has them) or an emailed link */
 @Composable
 private fun SignInOptions(
     state: AccountUiState,
     isGoogleSignInAvailable: Boolean,
     onSignInWithGoogle: () -> Unit,
+    onSignInWithPasskey: () -> Unit,
     onSendEmailLink: (email: String) -> Unit
 ) {
     var email by rememberSaveable { mutableStateOf("") }
@@ -395,6 +407,11 @@ private fun SignInOptions(
     if (isGoogleSignInAvailable) {
         Button(modifier = Modifier.fillMaxWidth(), onClick = onSignInWithGoogle, enabled = !state.isBusy) {
             Text(text = stringResource(id = R.string.account_action_sign_in_google))
+        }
+    }
+    if (state.arePasskeysAvailable) {
+        OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = onSignInWithPasskey, enabled = !state.isBusy) {
+            Text(text = stringResource(id = R.string.account_action_sign_in_passkey))
         }
     }
 
@@ -512,6 +529,8 @@ private fun SignedInContent(
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
     onSponsor: (() -> Unit)?,
+    onAddPasskey: () -> Unit,
+    onRemovePasskey: (id: String) -> Unit,
 ) {
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
@@ -576,6 +595,10 @@ private fun SignedInContent(
         ) {
             Text(text = stringResource(id = R.string.account_action_manage_subscription))
         }
+    }
+
+    if (state.arePasskeysAvailable) {
+        PasskeysCard(state.passkeys, state.passkeysFailed, enabled = !state.isBusy, onAdd = onAddPasskey, onRemove = onRemovePasskey)
     }
 
     OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = onSignOut, enabled = !state.isBusy) {

@@ -7,6 +7,7 @@ import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.AppDatabase
 import com.gbros.tabslite.data.EntitlementSource
 import com.gbros.tabslite.data.GoogleSignIn
+import com.gbros.tabslite.data.Passkeys
 import com.gbros.tabslite.data.NoProPurchases
 import com.gbros.tabslite.data.ProPurchases
 import com.gbros.tabslite.data.SponsorshipSource
@@ -32,6 +33,7 @@ fun createIosAppContainer(
     backend: TabsBackend,
     auth: AccountAuth,
     googleSignIn: GoogleSignIn,
+    passkeys: Passkeys,
     entitlements: EntitlementSource,
     sponsorships: SponsorshipSource,
     accountFunctions: AccountFunctions,
@@ -55,6 +57,7 @@ fun createIosAppContainer(
         backend = backend,
         auth = auth,
         googleSignIn = googleSignIn,
+        passkeys = passkeys,
         entitlements = entitlements,
         sponsorshipSource = sponsorships,
         accountFunctions = accountFunctions,
