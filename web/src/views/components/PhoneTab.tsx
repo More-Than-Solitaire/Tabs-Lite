@@ -1,10 +1,9 @@
 import type { ComponentChildren, RefObject } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { returnAfterSignIn } from '../../account/account';
 import { artistUrl } from '../../data/songs';
 import { PRIVATE, REJECTED, type Tab } from '../../model/tab';
 import { linkify } from '../../model/tabContent';
-import type { PhoneLayout } from '../../model/tabLayout';
 import { songUrl } from '../routes';
 import type { PlaylistPlace, TabActionsState, TabNoteState } from '../TabPage';
 import { ActionRow } from './ActionRow';
@@ -49,7 +48,6 @@ export function PhoneTabFrame({ up, names, children }: { up: string; names: { so
  * the tab autoscrolls, everything but a faint button fades, until a tap or scrolling by hand.
  */
 export function PhoneTab({
-  layout,
   article,
   top,
   bars,
@@ -79,7 +77,6 @@ export function PhoneTab({
   body,
   dialogs,
 }: {
-  layout: PhoneLayout;
   article: RefObject<HTMLElement | null>;
   /** Set to what sticks to the top of the screen */
   top: RefObject<HTMLDivElement | null>;
@@ -135,16 +132,7 @@ export function PhoneTab({
     close();
     action();
   };
-  const upright = layout === 'bar';
   const meta = [facts.type, facts.capo, facts.key && `Key ${facts.key}`, ratingText].filter(Boolean).join(' · ');
-
-  // the stylesheet leaves more room under the tab for the playlist's row
-  const hasPlaylistRow = upright && place !== null;
-  useEffect(() => {
-    const { dataset } = document.documentElement;
-    if (hasPlaylistRow) dataset.playlistRow = '';
-    return () => void delete dataset.playlistRow;
-  }, [hasPlaylistRow]);
 
   const playlistLink = (step: 'previous' | 'next') => {
     const href = place?.[step];
@@ -199,13 +187,10 @@ export function PhoneTab({
               {tab.songName}{' '}
               <small>
                 {tab.artistName}
-                {!upright && place && ` · ${place.name} ${place.number} of ${place.count}`}
               </small>
             </button>
           </h1>
           <div class="tab-tools" role="toolbar" aria-label="Tab controls">
-            {!upright && place && playlistLink('previous')}
-            {!upright && place && playlistLink('next')}
             {tools}
           </div>
           <button
@@ -245,12 +230,15 @@ export function PhoneTab({
       )}
       {rating}
 
-      {upright && place && (
-        <nav class="playlist-row" aria-label="Playlist" data-bar data-covers={covers} {...barEvents}>
-          {playlistLink('previous')}
+      {place && (
+        <nav class="playlist-card-nav" aria-label="Playlist">
           <a href={place.url}>
-            <strong>{place.name}</strong> · {place.number} of {place.count}
+            <strong>{place.name}</strong>
+            <small>
+              {place.number} of {place.count}
+            </small>
           </a>
+          {playlistLink('previous')}
           {playlistLink('next')}
         </nav>
       )}

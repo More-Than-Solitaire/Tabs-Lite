@@ -4746,13 +4746,9 @@ fieldset.card legend {
     --bars: 4.5rem;
   }
 
-  :root[data-nav='tab'][data-playlist-row] {
-    --bars: 2.75rem;
-  }
-
   /* autoscroll's button floats over the end of the tab, and messages go above it */
   :root[data-nav='tab'] main {
-    padding-bottom: calc(5rem + var(--bars, 0px));
+    padding-bottom: 5rem;
   }
 
   :root[data-nav='tab'] .snackbar-area {
@@ -4762,13 +4758,7 @@ fieldset.card legend {
   .tab-float {
     position: fixed;
     right: calc(1rem + var(--safe-right));
-    bottom: calc(1rem + var(--safe-bottom) + var(--bars, 0px));
-  }
-
-  .playlist-row {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 2;
+    bottom: calc(1rem + var(--safe-bottom));
   }
 
   /* Home (Pro): the search is in the avatar's row and ends before it, so neither covers the other however the page is
@@ -5599,25 +5589,34 @@ fieldset.card legend {
     touch-action: none;
   }
 
-  .playlist-row {
+  /* The playlist the tab was opened from, at the end of the tab as in the app */
+  .playlist-card-nav {
     display: flex;
     align-items: center;
-    height: calc(2.75rem + var(--safe-bottom));
-    padding: 0 calc(0.25rem + var(--safe-right)) var(--safe-bottom) calc(0.25rem + var(--safe-left));
+    margin-top: 1.5rem;
+    padding: 0.25rem 0.25rem 0.25rem 1rem;
+    border-radius: 0.75rem;
     background: var(--surface);
-    transition: opacity 0.25s;
   }
 
-  .playlist-row > a:not(.button) {
+  .playlist-card-nav > a:not(.button) {
     flex: 1;
-    overflow: hidden;
+    min-width: 0;
+    padding: 0.4rem 0;
     color: var(--fg);
-    font-size: 0.875rem;
-    line-height: 2.75rem;
-    text-align: center;
     text-decoration: none;
+  }
+
+  .playlist-card-nav strong,
+  .playlist-card-nav small {
+    display: block;
+    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .playlist-card-nav small {
+    color: var(--muted);
   }
 
   .tab-float {
@@ -5650,7 +5649,6 @@ fieldset.card legend {
   }
 
   .bars-hidden .tab-bar,
-  .bars-hidden .playlist-row,
   .bars-hidden .speed {
     opacity: 0;
     pointer-events: none;
@@ -5750,7 +5748,6 @@ fieldset.card legend {
   .tab-top,
   .tab-bar,
   .speed,
-  .playlist-row,
   .play-button,
   .phone-tab .chord-rail-wrapper {
     animation: none;
@@ -5867,8 +5864,7 @@ fieldset.card legend {
 
 /* What stays put while the page under it changes. Only during a transition: a name makes the header a stacking context,
    which would put its search suggestions behind the page. */
-[data-page-move] .phone-nav,
-[data-page-move] .playlist-row {
+[data-page-move] .phone-nav {
   view-transition-name: bottom-bar;
 }
 
@@ -5931,7 +5927,7 @@ fieldset.card legend {
   .tab-note-card,
   .tab-key,
   .tab-float,
-  .playlist-row,
+  .playlist-card-nav,
   .phone-header,
   .phone-nav,
   .snackbar-area,

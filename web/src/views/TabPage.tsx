@@ -501,7 +501,6 @@ function TabView({
   if (phone) {
     return (
       <PhoneTab
-        layout={phone}
         article={article}
         top={toolbar}
         bars={bars}
