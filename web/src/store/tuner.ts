@@ -1,5 +1,6 @@
 /** Tuner settings, in localStorage like the other settings. Mirrors the app's TUNER_* preferences. */
 import { DEFAULT_A4_HZ, fromStored, MAX_A4_HZ, MIN_A4_HZ, presetsFor, type StoredCustomTuning, type Tuning, type TunerMode, toStored } from '../model/tuner';
+import { hasFlag, setFlag } from './flags';
 
 export interface TunerSettings {
   tuningId: string;
@@ -36,23 +37,10 @@ export function saveTunerSettings(settings: TunerSettings): void {
 const MICROPHONE_KEY = 'tabslite:tunerMicrophone';
 
 /** Whether the tuner was allowed to use the microphone the last time it asked. */
-export function hasUsedMicrophone(): boolean {
-  try {
-    return localStorage.getItem(MICROPHONE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
+export const hasUsedMicrophone = (): boolean => hasFlag(MICROPHONE_KEY);
 
 /** Remembers whether the tuner was allowed to use the microphone. */
-export function rememberMicrophone(allowed: boolean): void {
-  try {
-    if (allowed) localStorage.setItem(MICROPHONE_KEY, '1');
-    else localStorage.removeItem(MICROPHONE_KEY);
-  } catch {
-    // storage disabled: the tuner waits for its button each time
-  }
-}
+export const rememberMicrophone = (allowed: boolean): void => setFlag(MICROPHONE_KEY, allowed);
 
 export function clampA4(hz: number): number {
   return Number.isFinite(hz) ? Math.min(MAX_A4_HZ, Math.max(MIN_A4_HZ, hz)) : DEFAULT_A4_HZ;

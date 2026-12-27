@@ -1100,3 +1100,15 @@ class TestTabShareDialog internal constructor(
 
 /** Every version the version menu lists, section by section */
 fun TabUiState.listedVersions(): List<Tab> = versionGroups.flatMap { it.versions }
+
+/** Makes a playlist named [title] holding [songs], added in that order from each tab's screen; returns its ID */
+fun TestApp.playlistOf(title: String, vararg songs: String): Int {
+    newHome().createPlaylist(title)
+    val playlist = newHome().state.shown().playlists.single { it.title == title }
+    for (song in songs) {
+        val tab = backend.addTab(songName = song, artistName = "Artist")
+        newTabScreen(tab.tabId).addToPlaylist(playlist)
+        settle()
+    }
+    return playlist.playlistId
+}

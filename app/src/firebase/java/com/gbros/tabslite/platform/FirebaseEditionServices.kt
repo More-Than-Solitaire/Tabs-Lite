@@ -8,6 +8,7 @@ import com.gbros.tabslite.data.AccountAuth
 import com.gbros.tabslite.data.AccountFunctions
 import com.gbros.tabslite.data.ChordFollowRecordingStore
 import com.gbros.tabslite.data.EntitlementSource
+import com.gbros.tabslite.data.firebase.BridgedAccountFunctions
 import com.gbros.tabslite.data.firebase.BridgedEntitlementSource
 import com.gbros.tabslite.data.SponsorshipSource
 import com.gbros.tabslite.data.firebase.BridgedRemotePlaylistStore
@@ -45,7 +46,7 @@ abstract class FirebaseEditionServices {
     fun sponsorships(): SponsorshipSource = BridgedSponsorshipSource(firestore)
 
     /** The backend's account functions (linking purchases, deleting the account, TV sign-in) */
-    fun accountFunctions(): AccountFunctions = FirebaseAccountFunctions()
+    fun accountFunctions(): AccountFunctions = BridgedAccountFunctions(functions)
 
     /** Synced and shared playlists, in Firestore */
     fun remotePlaylists(): RemotePlaylistStore = BridgedRemotePlaylistStore(firestore)

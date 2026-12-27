@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect } from 'preact/hooks';
 import type { Auth, User } from 'firebase/auth';
 import { doc, getDoc, Timestamp } from 'firebase/firestore/lite';
 import { app, db, EMULATOR, useEmulators } from '../firebase';
 import { errorCode, isCancelledSignIn } from '../model/errors';
 import { proEndsAt, type ProOwner } from '../model/sponsorship';
 import { countMetric, failureOutcome } from '../sentry';
+import { createStore, useStore } from '../store/state';
 
 /**
  * Tabs Lite accounts on the web, mirroring the app's AccountRepository: Firebase sign-in (Google or an
@@ -57,8 +58,7 @@ const RESTORE_RETRY_MS = 5000;
 /** The signed-in account's last known Pro entitlement, so Pro works until it expires when it can't be loaded (offline). */
 const ENTITLEMENT_KEY = 'tabslite:entitlement';
 
-let state: AccountState = { ready: false, user: null, entitlement: null, isPlus: false, isAdmin: false, plusKnown: false };
-const listeners = new Set<(s: AccountState) => void>();
+const store = createStore<AccountState>({ ready: false, user: null, entitlement: null, isPlus: false, isAdmin: false, plusKnown: false });
 let authPromise: Promise<Auth> | null = null;
 /** Whether the entitlement couldn't be loaded the last time, so it's tried again on `online` and focus */
 let entitlementFailed = false;
@@ -70,12 +70,11 @@ const PRO_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 let entitlementCheckedAt = 0;
 
 function setState(change: Partial<AccountState>) {
-  state = { ...state, ...change };
-  listeners.forEach((l) => l(state));
+  store.set({ ...store.get(), ...change });
 }
 
 export function getAccount(): AccountState {
-  return state;
+  return store.get();
 }
 
 /** The account once any saved session is restored. Doesn't load Auth if nobody signed in here. */
@@ -90,7 +89,7 @@ export function whenPlusKnown(): Promise<AccountState> {
 
 /** Resolves with the account state as soon as [matches] is true of it */
 function whenAccount(matches: (s: AccountState) => boolean): Promise<AccountState> {
-  if (matches(state)) return Promise.resolve(state);
+  if (matches(store.get())) return Promise.resolve(store.get());
   return new Promise((resolve) => {
     const unsubscribe = subscribeAccount((s) => {
       if (!matches(s)) return;
@@ -101,8 +100,7 @@ function whenAccount(matches: (s: AccountState) => boolean): Promise<AccountStat
 }
 
 export function subscribeAccount(listener: (s: AccountState) => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return store.subscribe(listener);
 }
 
 /**
@@ -110,20 +108,17 @@ export function subscribeAccount(listener: (s: AccountState) => void): () => voi
  * nobody has signed in on this browser yet (Account, Sign in).
  */
 export function useAccount(load = false): AccountState {
-  const [s, set] = useState(state);
   useEffect(() => {
     if (load) loadAuth().catch(() => {});
-    set(state);
-    return subscribeAccount(set);
   }, [load]);
-  return s;
+  return useStore(store);
 }
 
 /** Start restoring a saved session if this browser has signed in before. */
 export function initAccount() {
   const restore = () => loadAuth().catch(() => {});
   const retry = () => {
-    if (state.restoreFailed) void restore();
+    if (store.get().restoreFailed) void restore();
     else if (entitlementFailed) void refreshEntitlement();
   };
   window.addEventListener('online', retry);
@@ -147,7 +142,7 @@ export function initAccount() {
 
 /** Loads the entitlement again if the account had no Pro, so Pro granted or bought elsewhere shows without a reload. */
 function checkForNewPro() {
-  if (!state.user || !state.plusKnown || state.isPlus) return;
+  if (!store.get().user || !store.get().plusKnown || store.get().isPlus) return;
   if (Date.now() - entitlementCheckedAt >= PRO_CHECK_INTERVAL_MS) void refreshEntitlement();
 }
 
@@ -163,7 +158,7 @@ export function loadAuth(): Promise<Auth> {
       console.warn("Couldn't load Firebase Auth", e);
       authPromise = null; // so the next call tries again
       // don't keep pages waiting for the session: they go on signed out until it's restored
-      if (!state.ready) setState({ ready: true, plusKnown: true, restoreFailed: true });
+      if (!store.get().ready) setState({ ready: true, plusKnown: true, restoreFailed: true });
     });
   }
   return authPromise;
@@ -185,7 +180,7 @@ async function onUser(user: User | null) {
   const signedIn = { ready: true, restoreFailed: false, user: { uid: user.uid, email: user.email, displayName: user.displayName } };
   const saved = savedEntitlement(user.uid);
   // a token refresh for the same account keeps what's known; a new account waits for its entitlement, unless its Pro was saved
-  if (state.user?.uid === user.uid) setState(signedIn);
+  if (store.get().user?.uid === user.uid) setState(signedIn);
   else if (isCurrent(saved)) setState({ ...signedIn, entitlement: saved, isPlus: true, isAdmin: saved?.isAdmin === true, plusKnown: true });
   else setState({ ...signedIn, entitlement: null, isPlus: false, isAdmin: false, plusKnown: false });
   await refreshEntitlement();
@@ -193,13 +188,13 @@ async function onUser(user: User | null) {
 
 /** Reloads the Pro entitlement, e.g. after a purchase. If it can't be loaded, the last known one still applies. */
 export async function refreshEntitlement(): Promise<void> {
-  const uid = state.user?.uid;
+  const uid = store.get().user?.uid;
   if (!uid) return;
   entitlementCheckedAt = Date.now();
-  const goOn = setTimeout(() => state.user?.uid === uid && !state.plusKnown && useSavedEntitlement(uid), ENTITLEMENT_WAIT_MS);
+  const goOn = setTimeout(() => store.get().user?.uid === uid && !store.get().plusKnown && useSavedEntitlement(uid), ENTITLEMENT_WAIT_MS);
   try {
     const snapshot = await getDoc(doc(db, 'entitlements', uid));
-    if (state.user?.uid !== uid) return;
+    if (store.get().user?.uid !== uid) return;
     const entitlement = snapshot.exists() ? parseEntitlement(snapshot.data()) : null;
     entitlementFailed = false;
     saveEntitlement(entitlement && { uid, ...entitlement });
@@ -207,7 +202,7 @@ export async function refreshEntitlement(): Promise<void> {
     watchExpiry(entitlement);
   } catch (e) {
     console.warn("Couldn't load the Pro entitlement", e);
-    if (state.user?.uid === uid) useSavedEntitlement(uid);
+    if (store.get().user?.uid === uid) useSavedEntitlement(uid);
   } finally {
     clearTimeout(goOn);
   }
@@ -217,7 +212,7 @@ export async function refreshEntitlement(): Promise<void> {
 function useSavedEntitlement(uid: string) {
   entitlementFailed = true;
   // until `plusKnown`, the state may still be another account's
-  const entitlement = savedEntitlement(uid) ?? (state.plusKnown ? state.entitlement : null);
+  const entitlement = savedEntitlement(uid) ?? (store.get().plusKnown ? store.get().entitlement : null);
   setState({ entitlement, isPlus: isCurrent(entitlement), isAdmin: entitlement?.isAdmin === true, plusKnown: true });
   watchExpiry(entitlement);
 }

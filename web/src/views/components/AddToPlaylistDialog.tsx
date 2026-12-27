@@ -5,6 +5,7 @@ import { updateLibrary, useLibrary } from '../../store/library';
 import { ActionRow } from './ActionRow';
 import { Modal } from './Modal';
 import { showSnackbar } from './Snackbar';
+import { songCount } from '../text';
 
 /** What a playlist is called in a message */
 const titleOf = (playlist: Playlist) => playlist.title || 'Untitled playlist';
@@ -100,7 +101,7 @@ export function AddToPlaylistDialog({
       {playlists.length > 0 && (
         <div class="action-list ruled">
           {playlists.map((p) => {
-            const count = p.entries.length === 1 ? '1 song' : `${p.entries.length} songs`;
+            const count = songCount(p.entries.length);
             const here = p.entries.some((e) => e.tabId === tabId);
             const blocked = isPrivate && linkShared.has(p.id);
             return (

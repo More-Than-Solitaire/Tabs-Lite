@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Mic
@@ -76,6 +75,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import kotlinx.serialization.Serializable
 import com.gbros.tabslite.R
+import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.common.nameRes
 import com.gbros.tabslite.data.chord.ChordNotation
@@ -249,11 +249,7 @@ fun TunerScreen(
                     Icon(Icons.Default.ArrowDropDown, contentDescription = stringResource(R.string.tuner_action_choose_tuning))
                 }
             },
-            navigationIcon = {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.generic_action_back))
-                }
-            },
+            navigationIcon = { BackButton(onClick = onNavigateBack) },
             actions = {
                 IconButton(onClick = { showSettings = true }) {
                     Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.tuner_action_settings))

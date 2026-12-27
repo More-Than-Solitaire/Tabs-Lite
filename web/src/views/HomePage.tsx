@@ -18,6 +18,7 @@ import { SavedTabRow } from './components/SongList';
 import { SongResults } from './components/SongResults';
 import { isAndroid, isIos, openInAppUrl, PLAY_STORE_URL } from './links';
 import { playlistUrl } from './routes';
+import { songCount } from './text';
 
 /**
  * The landing page. Signed-in Pro accounts get search and browse; everyone else is pointed to the
@@ -282,7 +283,7 @@ function PlaylistCard({ playlist }: { playlist: Playlist }) {
       <a class="playlist-card" href={playlistUrl(playlist.id)}>
         <span class="playlist-title">{playlist.title || 'Untitled playlist'}</span>
         {playlist.description && <span class="playlist-description">{playlist.description}</span>}
-        <span class="song-meta">{count === 1 ? '1 song' : `${count} songs`}</span>
+        <span class="song-meta">{songCount(count)}</span>
       </a>
     </li>
   );

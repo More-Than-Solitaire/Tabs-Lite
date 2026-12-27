@@ -1,3 +1,4 @@
+import { askToConfirm } from './components/ConfirmDialog';
 import { NewResponseIcon } from './components/ReviewResponses';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fullTypeOf } from '../model/versions';
@@ -37,8 +38,22 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   /** Whether tabs that aren't saved on this device are still being downloaded */
   const [loading, setLoading] = useState(true);
   /** The dialog that's open: the phone's menu, the playlist's name and description, or asking before deleting it */
-  const [dialog, setDialog] = useState<'menu' | 'edit' | 'delete' | null>(null);
+  const [dialog, setDialog] = useState<'menu' | 'edit' | null>(null);
   const closeDialog = () => setDialog(null);
+  /** Deletes the playlist once the user confirms it */
+  const confirmDelete = async () => {
+    closeDialog();
+    const sure = await askToConfirm({
+      title: `Delete “${playlist?.title || 'Untitled playlist'}”?`,
+      text: `This deletes the playlist${isPlus ? ' from all your devices' : ''}. If you've shared it, other people can't open it any more. This can't be undone.`,
+      action: 'Delete playlist',
+      cancel: 'Keep it',
+      danger: true,
+    });
+    if (!sure) return;
+    updateLibrary((lib) => deletePlaylist(lib, playlistId));
+    navigate('/playlists', true);
+  };
   const phone = usePhone();
   const appLike = useAppLayout() !== null;
   /** What's typed to find a song in the list */
@@ -159,7 +174,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
                 {/* the installed app on a tablet also has an Edit button for the songs */}
                 {appLike ? 'Edit details' : 'Edit'}
               </button>
-              <button type="button" onClick={() => setDialog('delete')}>
+              <button type="button" onClick={() => void confirmDelete()}>
                 Delete
               </button>
               <FeedbackButton />
@@ -227,7 +242,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             >
               Edit name and description
             </ActionRow>
-            <ActionRow icon="delete" danger onClick={() => setDialog('delete')}>
+            <ActionRow icon="delete" danger onClick={() => void confirmDelete()}>
               Delete playlist
             </ActionRow>
             <ActionRow
@@ -239,28 +254,6 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             >
               Send feedback
             </ActionRow>
-          </div>
-        </Modal>
-      )}
-      {dialog === 'delete' && (
-        <Modal title={`Delete “${playlist.title || 'Untitled playlist'}”?`} onClose={closeDialog}>
-          <p>
-            This deletes the playlist{isPlus && ' from all your devices'}. If you've shared it, other people can't open it any more. This can't be undone.
-          </p>
-          <div class="actions">
-            <button type="button" onClick={closeDialog}>
-              Keep it
-            </button>
-            <button
-              type="button"
-              class="danger"
-              onClick={() => {
-                updateLibrary((lib) => deletePlaylist(lib, playlistId));
-                navigate('/playlists', true);
-              }}
-            >
-              Delete playlist
-            </button>
           </div>
         </Modal>
       )}

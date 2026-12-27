@@ -1,35 +1,18 @@
 import { useState } from 'preact/hooks';
+import { useDismissed } from '../../store/flags';
 import { TabGuidePages } from '../TabGuide';
 import { Modal } from './Modal';
 
 const DISMISSED_KEY = 'tabslite:tabGuideDismissed';
-
-/** Whether the card was closed on an earlier visit */
-function wasDismissed(): boolean {
-  try {
-    return localStorage.getItem(DISMISSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Offers the guide to writing tabs above the editor, until it's closed (the app's `TabGuideCard`). The guide opens in a
  * dialog rather than at `/guide`, since leaving the editor would ask what to do with the tab being written.
  */
 export function TabGuideCard() {
-  const [dismissed, setDismissed] = useState(wasDismissed);
+  const [dismissed, dismiss] = useDismissed(DISMISSED_KEY);
   const [open, setOpen] = useState(false);
   if (dismissed) return null;
-
-  const dismiss = () => {
-    setDismissed(true);
-    try {
-      localStorage.setItem(DISMISSED_KEY, '1');
-    } catch {
-      // can't remember it; the card comes back next visit
-    }
-  };
 
   return (
     <>

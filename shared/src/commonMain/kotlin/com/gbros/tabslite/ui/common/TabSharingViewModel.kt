@@ -7,7 +7,6 @@ import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.Tab
-import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,24 +71,8 @@ class TabSharingViewModel(
     private val account: AccountRepository,
 ) : ViewModel() {
 
-    /** What this screen keeps track of itself, rather than reading from the tab or account */
+    /** What this screen keeps track of itself, besides [people]'s work */
     private data class Progress(
-        /** The invite link last made here, or null */
-        val inviteLink: String? = null,
-        /** Whether an invite link is being made */
-        val isCreatingInvite: Boolean = false,
-        /** An invite link the screen hasn't sent yet, or null */
-        val linkToSend: String? = null,
-        /** Who has access besides the author, or null until loaded */
-        val people: List<SharingRules.Access>? = null,
-        /** Whether [people] is loading */
-        val isLoadingPeople: Boolean = false,
-        /** Why [people] couldn't be loaded, or null */
-        val peopleError: Message? = null,
-        /** The uids of the people being removed */
-        val removing: Set<String> = emptySet(),
-        /** Asking before removing someone, or null */
-        val confirmingRemoval: RemovePersonUiState? = null,
         /** Whether the user is leaving the tab */
         val isLeaving: Boolean = false,
         /** Whether the user left the tab from here */
@@ -105,21 +88,29 @@ class TabSharingViewModel(
     private val tab: StateFlow<Tab?> = playlists.observeTabWithFavoriteTranspose(tabId).map { it?.tab }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** Inviting people, and for the author listing and removing them */
+    private val people = PeopleSharing(
+        viewModelScope,
+        account,
+        showMessage = { message -> progress.update { it.copy(message = message) } },
+        target = { tab.value?.let(::TabTarget) },
+    )
+
     /** What the screen shows */
-    val state: StateFlow<TabSharingUiState> = combine(tab, account.signedInUid, account.isPlus, account.isSharingOn, progress) { tab, uid, isPro, isSharingOn, progress ->
+    val state: StateFlow<TabSharingUiState> = combine(tab, account.signedInUid, account.isPlus, account.isSharingOn, combine(progress, people.progress, ::Pair)) { tab, uid, isPro, isSharingOn, (progress, people) ->
         TabSharingUiState(
             isAuthor = tab?.isWrittenBy(uid) == true,
             isPro = isPro,
             proAvailable = account.proAvailable,
             readerCount = tab?.readers?.size ?: 0,
-            inviteLink = progress.inviteLink,
-            isCreatingInvite = progress.isCreatingInvite,
-            linkToSend = progress.linkToSend,
-            people = progress.people,
-            isLoadingPeople = progress.isLoadingPeople,
-            peopleError = progress.peopleError,
-            removing = progress.removing,
-            confirmingRemoval = progress.confirmingRemoval?.copy(canMakeNewLink = isPro),
+            inviteLink = people.inviteLink,
+            isCreatingInvite = people.isCreatingInvite,
+            linkToSend = people.linkToSend,
+            people = people.people,
+            isLoadingPeople = people.isLoadingPeople,
+            peopleError = people.peopleError,
+            removing = people.removing,
+            confirmingRemoval = people.confirmingRemoval?.copy(canMakeNewLink = isPro),
             isLeaving = progress.isLeaving,
             hasLeft = progress.hasLeft,
             message = progress.message,
@@ -128,101 +119,21 @@ class TabSharingViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabSharingUiState(proAvailable = account.proAvailable))
 
     /** Each tap makes another, so a link can be sent to one person at a time. */
-    fun createInvite() {
-        val tab = tab.value ?: return
-        if (progress.value.isCreatingInvite) return
-        progress.update { it.copy(isCreatingInvite = true, message = null) }
-        viewModelScope.launch {
-            try {
-                val link = tabs.invite(tab, account.signedInUid.value, account.isPlus.value)
-                progress.update { it.copy(inviteLink = link, linkToSend = link, isCreatingInvite = false) }
-                account.onProFeatureUsed()
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                val message = sharingFailureMessage(ex, TAG, "Couldn't create an invite to tab $tabId", "tab.invite", Message.InviteFailed)
-                progress.update { it.copy(isCreatingInvite = false, message = UserMessage(message, isError = true)) }
-            }
-        }
-    }
+    fun createInvite() = people.invite()
 
     /** Loads who has access into [TabSharingUiState.people]; only for the tab's author */
     fun loadPeople() {
-        val tab = tab.value ?: return
-        if (!tab.isWrittenBy(account.signedInUid.value) || progress.value.isLoadingPeople) return
-        progress.update { it.copy(isLoadingPeople = true, peopleError = null) }
-        viewModelScope.launch {
-            try {
-                val people = tabs.peopleWithAccess(tab)
-                progress.update { it.copy(people = people, isLoadingPeople = false) }
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                val message = sharingFailureMessage(ex, TAG, "Couldn't load who has access to tab $tabId", "access.list", Message.PeopleLoadFailed)
-                progress.update { it.copy(isLoadingPeople = false, peopleError = message) }
-            }
-        }
+        if (tab.value?.isWrittenBy(account.signedInUid.value) == true) people.loadPeople()
     }
-
-    /** Leaves the invite links as they are ([askToRemovePerson] asks first) */
-    fun removePerson(uid: String) = removePerson(uid, InviteLinksChoice.Keep)
 
     /** Asks before removing [uid], checking for invite links that still work: [TabSharingUiState.confirmingRemoval] */
-    fun askToRemovePerson(uid: String) {
-        val tab = tab.value ?: return
-        val person = progress.value.people?.firstOrNull { it.uid == uid } ?: return
-        if (uid in progress.value.removing) return
-        progress.update { it.copy(confirmingRemoval = RemovePersonUiState(person)) }
-        viewModelScope.launch {
-            val hasLinks = try {
-                tabs.hasLiveInvites(tab)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                AppLog.w(TAG, "Couldn't check for invites to tab $tabId", ex)
-                null
-            }
-            progress.update { p ->
-                val asking = p.confirmingRemoval?.takeIf { it.person.uid == uid } ?: return@update p
-                p.copy(confirmingRemoval = asking.copy(hasLiveInvites = hasLinks, checkFailed = hasLinks == null))
-            }
-        }
-    }
+    fun askToRemovePerson(uid: String) = people.askToRemove(uid)
 
     /** Closes the question without removing anyone */
-    fun onRemovePersonDismissed() {
-        progress.update { it.copy(confirmingRemoval = null) }
-    }
+    fun onRemovePersonDismissed() = people.onRemoveDismissed()
 
     /** Removes the person asked about, doing [links] with the live invite links (Keep if none are known to work) */
-    fun onRemovePersonConfirmed(links: InviteLinksChoice) {
-        val asking = progress.value.confirmingRemoval ?: return
-        progress.update { it.copy(confirmingRemoval = null) }
-        removePerson(asking.person.uid, if (asking.hasLiveInvites == true) links else InviteLinksChoice.Keep)
-    }
-
-    /**
-     * Unless [links] is Keep, the invite links that still work are cancelled first: if removing them then
-     * fails, they can't come back while it's tried again.
-     */
-    private fun removePerson(uid: String, links: InviteLinksChoice) {
-        val tab = tab.value ?: return
-        if (uid in progress.value.removing) return
-        progress.update { it.copy(removing = it.removing + uid) }
-        viewModelScope.launch {
-            try {
-                if (links != InviteLinksChoice.Keep) tabs.cancelInviteLinks(tab)
-                tabs.removeReader(tab, uid)
-                progress.update { it.copy(removing = it.removing - uid, people = it.people?.filter { person -> person.uid != uid }) }
-                if (links == InviteLinksChoice.Replace) createInvite()
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                val message = sharingFailureMessage(ex, TAG, "Couldn't remove someone from tab $tabId", "access.remove", Message.AccessRemoveFailed)
-                progress.update { it.copy(removing = it.removing - uid, message = UserMessage(message, isError = true)) }
-            }
-        }
-    }
+    fun onRemovePersonConfirmed(links: InviteLinksChoice) = people.onRemoveConfirmed(links)
 
     /** Removes the signed in user from the tab's readers; not for its author */
     fun leave() {
@@ -249,7 +160,21 @@ class TabSharingViewModel(
     }
 
     /** Clears [TabSharingUiState.linkToSend] once the screen has sent it */
-    fun onLinkSent() {
-        progress.update { it.copy(linkToSend = null) }
+    fun onLinkSent() = people.onLinkSent()
+
+    /** [tab], for [people] to share */
+    private inner class TabTarget(private val tab: Tab) : PeopleSharing.Target {
+        override val logName = "tab ${tab.tabId}"
+        override val inviteReport = "tab.invite"
+
+        override suspend fun invite() = tabs.invite(tab, account.signedInUid.value, account.isPlus.value)
+
+        override suspend fun peopleWithAccess() = tabs.peopleWithAccess(tab)
+
+        override suspend fun hasLiveInvites() = tabs.hasLiveInvites(tab)
+
+        override suspend fun cancelInviteLinks() = tabs.cancelInviteLinks(tab)
+
+        override suspend fun remove(uid: String) = tabs.removeReader(tab, uid)
     }
 }

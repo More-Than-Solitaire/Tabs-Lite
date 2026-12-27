@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'preact/hooks';
 import { collection, doc, getDocs, limit, query, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore/lite';
 import { db } from '../firebase';
 import { noticeFor, type SponsorNotice, type Sponsorship } from '../model/sponsorship';
 import { countMetric, reportError } from '../sentry';
 import { callFunction, getAccount, refreshEntitlement, subscribeAccount } from './account';
+import { createStore, useStore } from '../store/state';
 
 /**
  * Pro that someone sponsors for everyone, or an admin for one account, mirroring the app's SponsorshipRepository: who sponsors it, the dialog that
@@ -43,8 +43,7 @@ const KEEP_FOR_MS = 6 * 60 * 60 * 1000;
 /** How long after failing to load them they're tried again */
 const RETRY_AFTER_MS = 60 * 1000;
 
-let state: SponsorshipState = { active: [], notice: null };
-const listeners = new Set<(s: SponsorshipState) => void>();
+const store = createStore<SponsorshipState>({ active: [], notice: null });
 let loadedAt = 0;
 let failedAt = 0;
 let loading: Promise<void> | null = null;
@@ -52,21 +51,12 @@ let loading: Promise<void> | null = null;
 let claimedFor: string | null = null;
 
 function setState(change: Partial<SponsorshipState>) {
-  state = { ...state, ...change };
-  listeners.forEach((l) => l(state));
+  store.set({ ...store.get(), ...change });
 }
 
 /** Who sponsors Pro and the dialog about it, re-rendering on changes */
 export function useSponsorships(): SponsorshipState {
-  const [s, set] = useState(state);
-  useEffect(() => {
-    set(state);
-    listeners.add(set);
-    return () => {
-      listeners.delete(set);
-    };
-  }, []);
-  return s;
+  return useStore(store);
 }
 
 /** Loads who sponsors Pro, unless it was loaded in the last few hours or just failed. Never throws. */
@@ -114,12 +104,12 @@ let shownThisVisit: string[] = [];
 export async function onProFeatureUsed(): Promise<void> {
   const uid = getAccount().user?.uid;
   // checked before anything is read, as most accounts with their own Pro never need it
-  if (!uid || !getAccount().isPlus || state.notice || !needsNotice()) return;
+  if (!uid || !getAccount().isPlus || store.get().notice || !needsNotice()) return;
   // an account's own sponsor is in its entitlement, so there's nothing to wait for
   if (!noticeFor(getAccount().entitlement, [], allShownIds())) await loadSponsorships();
   const account = getAccount();
-  if (account.user?.uid !== uid || !account.isPlus || state.notice) return;
-  const notice = noticeFor(account.entitlement, state.active, allShownIds());
+  if (account.user?.uid !== uid || !account.isPlus || store.get().notice) return;
+  const notice = noticeFor(account.entitlement, store.get().active, allShownIds());
   if (!notice) return;
   setState({ notice });
   countMetric('sponsor.notice_shown', { sponsors: notice.names.length });
@@ -136,7 +126,7 @@ function needsNotice(): boolean {
 
 /** Closes the dialog, which isn't shown again until someone else sponsors Pro */
 export function dismissSponsorNotice(): void {
-  const notice = state.notice;
+  const notice = store.get().notice;
   if (!notice) return;
   shownThisVisit = [...shownThisVisit, ...notice.ids];
   try {
@@ -150,7 +140,7 @@ export function dismissSponsorNotice(): void {
 
 /** Closes the dialog and thanks everyone in it. The backend counts an account's thanks once. */
 export async function thankSponsors(): Promise<void> {
-  const notice = state.notice;
+  const notice = store.get().notice;
   const uid = getAccount().user?.uid;
   dismissSponsorNotice();
   if (!notice || !uid) return;
@@ -170,7 +160,7 @@ export function startSponsorships(): void {
     const current = account.user?.uid ?? null;
     if (current !== uid) {
       uid = current;
-      if (state.notice) setState({ notice: null }); // it was for the account that signed out
+      if (store.get().notice) setState({ notice: null }); // it was for the account that signed out
     }
     // an account that existed then has an entitlement from the sponsor, even once it has ended
     const hadPro = account.entitlement !== null && account.entitlement.hasSources !== false;
@@ -181,7 +171,7 @@ export function startSponsorships(): void {
 async function claim(uid: string): Promise<void> {
   claimedFor = uid;
   await loadSponsorships();
-  if (!state.active.length || getAccount().user?.uid !== uid) return;
+  if (!store.get().active.length || getAccount().user?.uid !== uid) return;
   try {
     await callFunction('claimSponsoredPro');
     await refreshEntitlement();

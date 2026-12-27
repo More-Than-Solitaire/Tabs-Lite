@@ -116,8 +116,9 @@ final class MainFlowsUITests: XCTestCase {
         keepScreenshot("search-all-kinds")
     }
 
+    /// On a playlist that isn't shared yet: one that is opens its share sheet, with Pro or not
     func testSharingAPlaylistSaysItNeedsPro() {
-        launch("-tab", "playlists", "-route", "tabslite://myplaylist/1")
+        launch("-tab", "playlists", "-route", "tabslite://myplaylist/3")
         let more = app.navigationBars.buttons["More"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: Self.wait))
         more.tap()
@@ -379,6 +380,10 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(ada.waitForExistence(timeout: Self.wait))
         XCTAssertTrue(app.buttons["Remove Grace"].exists)
         ada.tap()
+        // it asks first
+        let remove = app.buttons["Remove"]
+        XCTAssertTrue(remove.waitForExistence(timeout: Self.wait))
+        remove.tap()
         waitUntilGone(ada)
         XCTAssertTrue(app.buttons["Remove Grace"].exists)
     }
@@ -388,6 +393,10 @@ final class MainFlowsUITests: XCTestCase {
         let ben = app.buttons["Remove Ben"]
         XCTAssertTrue(ben.waitForExistence(timeout: Self.wait))
         ben.tap()
+        // it asks first
+        let remove = app.buttons["Remove"]
+        XCTAssertTrue(remove.waitForExistence(timeout: Self.wait))
+        remove.tap()
         waitUntilGone(ben)
         XCTAssertTrue(app.buttons["Remove Grace"].exists)
     }

@@ -10,7 +10,7 @@ import { answerOffer, type CastConnection } from '../data/castConnection';
 import { createPairing, deletePairing, listenForOffer, sendAnswer, type Pairing } from '../data/castPairing';
 import { fetchTab } from '../data/tabs';
 import { MAX_FRAME_MS } from '../model/autoscroll';
-import { contentPositionAt, EMPTY_TV_STATE, yForContentPosition, type BlockSpan, type CastCommand, type TvState } from '../model/cast';
+import { contentPositionAt, EMPTY_TV_STATE, yForContentPosition, type CastCommand, type TvState } from '../model/cast';
 import { formatCastCode, msUntilRenew } from '../model/castCode';
 import { CastReceiver, type OpenTab } from '../model/castReceiver';
 import { transposeContent } from '../model/chord';
@@ -30,6 +30,7 @@ import {
   type TvSimplify,
 } from '../model/tvView';
 import { countMetric, reportError, setReportTags } from '../sentry';
+import { measureCastLayout } from './components/castLayout';
 import { TabContentBlocks } from './components/TabContentBlocks';
 import { useWakeLock } from './components/useWakeLock';
 import { useTitle } from './components/useTitle';
@@ -318,19 +319,8 @@ function TvTab({ tabId, receiver }: { tabId: string; receiver: CastReceiver }) {
     receiver.openApplied(open);
   }, [tab, open, tabId, receiver]);
 
-  /** Where the tab's header and content blocks are on the page, in px from the top of the document */
-  const measure = (): { headerTop: number; blocks: BlockSpan[] } | null => {
-    const el = article.current;
-    if (!el) return null;
-    const scrollY = window.scrollY;
-    const blocks: BlockSpan[] = [];
-    el.querySelectorAll<HTMLElement>('.cast-content > .block').forEach((block, i) => {
-      const rect = block.getBoundingClientRect();
-      blocks.push({ top: rect.top + scrollY, bottom: rect.bottom + scrollY });
-      if (i > 0) blocks[i - 1].bottom = blocks[i].top;
-    });
-    return { headerTop: el.getBoundingClientRect().top + scrollY, blocks };
-  };
+  /** Where the tab is on the page, or null before it shows */
+  const measure = () => article.current && measureCastLayout(article.current);
 
   // the phone's remote: scrolling here, everything else in the view settings
   const fontPxRef = useRef(fontPx);

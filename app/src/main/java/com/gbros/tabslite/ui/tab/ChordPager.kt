@@ -34,11 +34,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
-import com.gbros.tabslite.data.chord.ChordMarker
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordVariation
-import com.gbros.tabslite.data.chord.Finger
-import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChord
 import com.gbros.tabslite.data.chord.PianoChordVoicing
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -203,121 +200,16 @@ fun PianoChordPagerPreview() {
 @Preview
 @Composable
 fun UkulelePreview() {
-    val chords = listOf(
-        ChordVariation("varid1234", "Am",
-            arrayListOf(
-                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
-                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
-                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
-            ),
-            arrayListOf(
-                ChordMarker.Open(1),
-            ),
-            arrayListOf(),
-            arrayListOf(),
-            Instrument.Ukulele,
-            "G C E A"
-        ),
-        ChordVariation("varid1234", "Am",
-            arrayListOf(
-                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
-                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
-                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
-            ),
-            arrayListOf(
-                ChordMarker.Open(1),
-                ChordMarker.Open(5)
-            ),
-            arrayListOf(
-                ChordMarker.Muted(6)
-            ),
-            arrayListOf(),
-            Instrument.Ukulele,
-            "G C E A"
-        ),
-        ChordVariation("varid1234", "Am",
-            arrayListOf(
-                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
-                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
-                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
-            ),
-            arrayListOf(
-                ChordMarker.Open(1),
-                ChordMarker.Open(5)
-            ),
-            arrayListOf(
-                ChordMarker.Muted(6)
-            ),
-            arrayListOf(),
-            Instrument.Ukulele,
-            "G C E A"
-        )
-    )
-
     AppTheme {
-        ChordPager(title = "Am", chordVariations = chords)
+        ChordPager(title = "Am", chordVariations = List(3) { SampleUkuleleAm })
     }
 }
 
 /** Preview of the pager with guitar shapes. */
 @Composable @Preview
 fun ChordPagerPreview() {
-    val chords = listOf(
-        ChordVariation("varid1234", "Am",
-            arrayListOf(
-                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
-                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
-                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
-            ),
-            arrayListOf(
-                ChordMarker.Open(1),
-                ChordMarker.Open(5)
-            ),
-            arrayListOf(
-                ChordMarker.Muted(6)
-            ),
-            arrayListOf(),
-            Instrument.Guitar,
-            "E A D G B E"
-        ),
-        ChordVariation("varid1234", "Am",
-            arrayListOf(
-                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
-                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
-                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
-            ),
-            arrayListOf(
-                ChordMarker.Open(1),
-                ChordMarker.Open(5)
-            ),
-            arrayListOf(
-                ChordMarker.Muted(6)
-            ),
-            arrayListOf(),
-            Instrument.Guitar,
-            "E A D G B E"
-        ),
-        ChordVariation("varid1234", "Am",
-            arrayListOf(
-                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
-                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
-                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
-            ),
-            arrayListOf(
-                ChordMarker.Open(1),
-                ChordMarker.Open(5)
-            ),
-            arrayListOf(
-                ChordMarker.Muted(6)
-            ),
-            arrayListOf(),
-            Instrument.Guitar,
-            "E A D G B E"
-        )
-    )
-
     AppTheme {
-        ChordPager(title = "Am", chordVariations = chords)
+        ChordPager(title = "Am", chordVariations = List(3) { SampleAm })
     }
 }
 
@@ -325,60 +217,7 @@ fun ChordPagerPreview() {
 /** Preview of the pager with a barred guitar shape. */
 @Composable @Preview
 fun ChordPagerBarredChordsPreview() {
-    val chords = listOf(
-        ChordVariation("varid1234", "Am",
-            noteChordMarkers = arrayListOf(
-                ChordMarker.Note(fret = 4, string = 2, finger = Finger.MIDDLE),
-                ChordMarker.Note(fret = 5, string = 3, finger = Finger.RING),
-                ChordMarker.Note(fret = 5, string = 4, finger = Finger.PINKY)
-            ),
-            openChordMarkers = arrayListOf(),
-            mutedChordMarkers = arrayListOf(
-                ChordMarker.Muted(6)
-            ),
-            barChordMarkers = arrayListOf(
-                ChordMarker.Bar(fret = 3, startString = 1, endString = 5, finger = Finger.INDEX)
-            ),
-            Instrument.Guitar,
-            "E A D G B E"
-        ),
-        ChordVariation("varid1234", "Am",
-            arrayListOf(
-                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
-                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
-                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
-            ),
-            arrayListOf(
-                ChordMarker.Open(1),
-                ChordMarker.Open(5)
-            ),
-            arrayListOf(
-                ChordMarker.Muted(6)
-            ),
-            arrayListOf(),
-            Instrument.Guitar,
-            "E A D G B E"
-        ),
-        ChordVariation("varid1234", "Am",
-            arrayListOf(
-                ChordMarker.Note(fret = 1, string = 4, finger = Finger.INDEX),
-                ChordMarker.Note(fret = 2, string = 3, finger = Finger.MIDDLE),
-                ChordMarker.Note(fret = 2, string = 2, finger = Finger.RING)
-            ),
-            arrayListOf(
-                ChordMarker.Open(1),
-                ChordMarker.Open(5)
-            ),
-            arrayListOf(
-                ChordMarker.Muted(6)
-            ),
-            arrayListOf(),
-            Instrument.Guitar,
-            "E A D G B E"
-        )
-    )
-
     AppTheme {
-        ChordPager(title = "Am", chordVariations = chords)
+        ChordPager(title = "Am", chordVariations = listOf(SampleBarredAm, SampleAm, SampleAm))
     }
 }

@@ -522,6 +522,8 @@ public struct PlaylistUiState: Hashable, Sendable {
     public var peopleError: MessageKey? = nil
     /// The uids of the people being removed
     public var removingMembers: Set<String> = []
+    /// Asking before removing someone, or nil
+    public var confirmingRemoval: RemovePersonUiState? = nil
     public var selection = SongSelectionUiState()
     public var userMessage: UserMessage? = nil
     /// Kotlin's: whether the playlist has a Share button; sharing is a Pro feature, so an edition without Pro has none
