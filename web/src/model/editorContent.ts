@@ -391,6 +391,46 @@ export function endOfContent(content: EditorContent): DocPosition {
   return positionIn(text, section.start, text.length);
 }
 
+/** Which chord of the document it is: the `index`th of `line` */
+export interface ChordPlace {
+  line: number;
+  index: number;
+}
+
+/** Where the letter of `text` that a chord at `offset` is above starts and ends, or null if it's above a space or past the end */
+const letterUnder = (text: string, offset: number): [number, number] | null => (/\S/.test(text[offset] ?? '') ? [offset, characterEnd(text, offset + 1)] : null);
+
+/**
+ * The chord above the letter after `cursor` (or past the end of its line, if the cursor is there), or else above the one
+ * before it, as a tap on a letter can put the cursor at either side; null if there's none
+ */
+export function chordAt(content: EditorContent, cursor: DocPosition): ChordPlace | null {
+  const line = content.lines[cursor.line]?.line;
+  if (line?.kind !== 'chord') return null;
+  let index = line.chords.findIndex(({ offset }) => Math.min(offset, line.text.length) === cursor.column);
+  if (index < 0) index = line.chords.findIndex(({ offset }) => letterUnder(line.text, offset)?.[1] === cursor.column);
+  return index < 0 ? null : { line: cursor.line, index };
+}
+
+/** Whether the edit that made `section`'s text `newText`, leaving the cursor at `newCursor`, deleted the letter under `chord`, and maybe more */
+export function deletesLetterUnder(content: EditorContent, chord: ChordPlace, section: EditorSection, newText: string, newCursor: number): boolean {
+  const line = content.lines[chord.line]?.line;
+  const placed = line?.kind === 'chord' ? line.chords[chord.index] : undefined;
+  const letter = line && placed && letterUnder(line.text, placed.offset);
+  if (!letter) return false;
+  const lineStart = offsetIn(content, section, { line: chord.line, column: 0 });
+  const oldText = textOf(content, section);
+  const end = newCursor + oldText.length - newText.length;
+  return newCursor <= lineStart + letter[0] && end >= lineStart + letter[1] && newText === oldText.slice(0, newCursor) + oldText.slice(end);
+}
+
+/** Where the cursor goes for `chord`: before the letter it's above, or at the end of its line; null if there's no such chord */
+export function cursorAtChord(content: EditorContent, { line, index }: ChordPlace): DocPosition | null {
+  const editorLine = content.lines[line]?.line;
+  const chord = editorLine?.kind === 'chord' ? editorLine.chords[index] : undefined;
+  return chord && editorLine ? { line, column: Math.min(chord.offset, editorLine.text.length) } : null;
+}
+
 export function renameChordAt(content: EditorContent, line: number, chordIndex: number, name: string): EditorContent {
   const cleanName = sanitizeChordName(name);
   if (!cleanName) return content;

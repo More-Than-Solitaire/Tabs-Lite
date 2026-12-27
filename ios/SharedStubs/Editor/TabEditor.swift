@@ -98,6 +98,13 @@ public struct DocSelection: Hashable, Sendable {
     public init(start: DocPosition, end: DocPosition? = nil) { self.start = start; self.end = end ?? start }
 }
 
+/// `ChordPlace`: which chord of the document it is, the `chordIndex`th of `line`
+public struct ChordPlace: Hashable, Sendable {
+    public let line: Int
+    public let chordIndex: Int
+    public init(line: Int, chordIndex: Int) { self.line = line; self.chordIndex = chordIndex }
+}
+
 /// `CopiedText`: text copied or cut in the editor with the chords above it, which the pasteboard doesn't keep
 public struct CopiedText: Hashable, Sendable {
     /// The content it was copied from, to tell a cut from a later edit
@@ -280,6 +287,53 @@ public struct EditorContent: Hashable, Sendable {
         var newLines = lines
         newLines.insert(DocLine(line: .chord(ChordLine("")), origin: neighbourOrigin(at)), at: at)
         return (EditorContent(lines: newLines), DocPosition(line: at, column: 0))
+    }
+
+    /// The chord above the letter after `cursor` (or past the end of its line, if the cursor is there), or else above the
+    /// one before it, as a tap on a letter can put the cursor at either side; nil if there's none
+    public func chordAt(_ cursor: DocPosition) -> ChordPlace? {
+        guard lines.indices.contains(cursor.line), let line = lines[cursor.line].line.chordLine else { return nil }
+        let length = line.text.u16Count
+        let index = line.chords.firstIndex { min($0.offset, length) == cursor.column }
+            ?? line.chords.firstIndex { Self.letterUnder(line.text, $0)?.upperBound == cursor.column }
+        return index.map { ChordPlace(line: cursor.line, chordIndex: $0) }
+    }
+
+    /// Where the cursor goes for `chord`: before the letter it's above, or at the end of its line; nil if there's no such chord
+    public func cursorAt(_ chord: ChordPlace) -> DocPosition? {
+        guard let line = chordLine(of: chord) else { return nil }
+        return DocPosition(line: chord.line, column: min(line.chords[chord.chordIndex].offset, line.text.u16Count))
+    }
+
+    /// The name of `chord`, or nil if there's no such chord
+    public func nameOf(_ chord: ChordPlace) -> String? { chordLine(of: chord)?.chords[chord.chordIndex].name }
+
+    /// Whether the edit that made `section`'s text `newText`, leaving the cursor at `newCursor`, deleted the letter under
+    /// `chord`, and maybe more
+    public func deletesLetterUnder(_ chord: ChordPlace, _ section: EditorSection, _ newText: String, newCursor: Int) -> Bool {
+        guard let line = chordLine(of: chord), let letter = Self.letterUnder(line.text, line.chords[chord.chordIndex]) else { return false }
+        let lineStart = offsetIn(section, DocPosition(line: chord.line, column: 0))
+        let oldText = textOf(section)
+        let end = newCursor + oldText.u16Count - newText.u16Count
+        guard newCursor <= lineStart + letter.lowerBound, end >= lineStart + letter.upperBound, end <= oldText.u16Count else { return false }
+        return newText == oldText.u16Replacing(newCursor, end, with: "")
+    }
+
+    /// The line `chord` is on, or nil if there's no such chord
+    private func chordLine(of chord: ChordPlace) -> ChordLine? {
+        guard lines.indices.contains(chord.line), let line = lines[chord.line].line.chordLine, line.chords.indices.contains(chord.chordIndex) else { return nil }
+        return line
+    }
+
+    /// The columns of the letter of `text` that `chord` is above, or nil if it's above a space or past the end
+    private static func letterUnder(_ text: String, _ chord: PlacedChord) -> Range<Int>? {
+        let ns = text as NSString
+        guard chord.offset < ns.length else { return nil }
+        let range = ns.rangeOfComposedCharacterSequence(at: chord.offset)
+        guard !ns.substring(with: range).isBlankText else { return nil }
+        // Kotlin counts an accent written as its own character apart from its letter
+        let isPair = UTF16.isLeadSurrogate(ns.character(at: chord.offset)) && chord.offset + 1 < ns.length
+        return chord.offset..<(chord.offset + (isPair ? 2 : 1))
     }
 
     public func renameChord(line: Int, chordIndex: Int, name: String) -> EditorContent {

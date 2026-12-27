@@ -6,15 +6,21 @@
 import {
   addChordAtCursorOf,
   backspaceChord,
+  chordAt,
   contentFromMarkup,
   contentToMarkup,
   copyText,
+  cursorAtChord,
+  deletesLetterUnder,
   editSection,
   endOfContent,
   insertSectionHeader,
   insertStaff,
+  moveChordBy,
   positionIn,
+  removeChordAt,
   removeLines,
+  renameChordAt,
   renameStavesStrings,
   replaceLines,
   restoreLines,
@@ -22,6 +28,7 @@ import {
   spreadChordRow,
   textOf,
   withTextLineAt,
+  type ChordPlace,
   type CopiedText,
   type DocLine,
   type DocPosition,
@@ -61,6 +68,8 @@ export interface DocumentEditorState {
   /** What undo and redo go back to */
   history: EditorHistory;
   selection: DocSelection | null;
+  /** The chord the bar can change, move or delete, as the cursor was put at it; null while typing. Deleting the letter under it deletes it too. */
+  selectedChord: ChordPlace | null;
   /** The fret pad writes in the staff with the cursor */
   fretPadOpen: boolean;
   /** The staff with the cursor is shown as text to type in, instead of as a grid */
@@ -88,6 +97,7 @@ export function documentEditorState(markup: string): DocumentEditorState {
     markup,
     history: EMPTY_HISTORY,
     selection: null,
+    selectedChord: null,
     fretPadOpen: false,
     staffAsText: false,
     focusRequest: 0,
@@ -115,9 +125,33 @@ function afterEdit(before: DocumentEditorState, next: DocumentEditorState, recor
   return { ...next, markup: contentToMarkup(next.content), history: record(before.history) };
 }
 
-/** Changes only the content, as moving or renaming a chord does */
+/** Changes only the content, as dragging or deleting a chord does */
 export function editContent(state: DocumentEditorState, edit: (content: EditorContent) => EditorContent): DocumentEditorState {
-  return afterEdit(state, { ...state, content: edit(state.content) });
+  return afterEdit(state, { ...state, content: edit(state.content), selectedChord: null });
+}
+
+/** Puts the cursor at a chord and selects it, for the bar to change; nothing changes if there's no such chord */
+export function selectChord(state: DocumentEditorState, chord: ChordPlace): DocumentEditorState {
+  const cursor = cursorAtChord(state.content, chord);
+  return cursor ? { ...state, selection: collapsed(cursor), selectedChord: chord, fretPadOpen: false } : state;
+}
+
+/** Leaves the cursor where it is, but with no chord selected */
+export const deselectChord = (state: DocumentEditorState): DocumentEditorState => ({ ...state, selectedChord: null });
+
+/** Whether `chord` is the selected one */
+const isSelected = ({ selectedChord }: DocumentEditorState, chord: ChordPlace) => selectedChord?.line === chord.line && selectedChord.index === chord.index;
+
+/** Moves a chord `delta` columns, pushing any chords in the way; the cursor goes with it if it's selected */
+export function moveChord(state: DocumentEditorState, chord: ChordPlace, delta: number): DocumentEditorState {
+  const moved = editContent(state, (content) => moveChordBy(content, chord.line, chord.index, delta));
+  return isSelected(state, chord) ? { ...selectChord(moved, chord), focusRequest: state.focusRequest + 1 } : moved;
+}
+
+/** Renames a chord, which stays selected if it was */
+export function renameChord(state: DocumentEditorState, chord: ChordPlace, name: string): DocumentEditorState {
+  const renamed = editContent(state, (content) => renameChordAt(content, chord.line, chord.index, name));
+  return isSelected(state, chord) ? selectChord(renamed, chord) : renamed;
 }
 
 /** Whether there's an edit to undo */
@@ -148,6 +182,7 @@ function goTo(state: DocumentEditorState, step: [EditorSnapshot, EditorHistory] 
     ...state,
     ...snapshot,
     history,
+    selectedChord: null,
     fretPadOpen: state.fretPadOpen && isInStaff,
     staffAsText: snapshot.staffAsText && isInStaff && !state.fretPadOpen,
     // a textarea whose text is replaced puts its cursor at the end, so it's put back; but closing the fret pad leaves
@@ -181,16 +216,23 @@ export function sectionTextChanged(
   const backspaced = textChanged ? backspaceChord(state.content, sectionIndex, text, state.selection, Math.max(selectionStart, selectionEnd)) : null;
   if (backspaced) return afterEdit(state, movedTo(state, ...backspaced));
   const clip = state.copied ? { copied: state.copied, selection: state.selection, cursor: Math.max(selectionStart, selectionEnd) } : undefined;
-  const content = textChanged ? editSection(state.content, sectionIndex, text, clip, Math.max(selectionStart, selectionEnd)) : state.content;
+  const { selectedChord } = state;
+  const deletesChord = textChanged && selectedChord && deletesLetterUnder(state.content, selectedChord, section, text, Math.max(selectionStart, selectionEnd));
+  const source = deletesChord ? removeChordAt(state.content, selectedChord.line, selectedChord.index) : state.content;
+  const content = textChanged ? editSection(source, sectionIndex, text, clip, Math.max(selectionStart, selectionEnd)) : state.content;
   // the edited section's lines start where they did, so the field's selection maps onto them directly
   const start = positionIn(text, section.start, Math.min(selectionStart, selectionEnd));
   const end = positionIn(text, section.start, Math.max(selectionStart, selectionEnd));
   // typing a line of tablature moves it into a staff of its own; the cursor goes with it, to keep typing
   const movedIntoStaff = textChanged && sectionIndexOf(content, start) !== sectionIndex;
+  const selection = { start, end };
+  const cursorMoved = !state.selection || !samePlace(state.selection.start, start) || !samePlace(state.selection.end, end);
   const next: DocumentEditorState = {
     ...state,
     content,
-    selection: { start, end },
+    selection,
+    // while writing, the bar would take the place of the chords to insert
+    selectedChord: textChanged ? null : !cursorMoved ? state.selectedChord : samePlace(start, end) ? chordAt(content, start) : null,
     focusRequest: movedIntoStaff ? state.focusRequest + 1 : state.focusRequest,
     fretPadOpen: false,
     staffAsText: movedIntoStaff ? true : section.kind === 'text' ? false : state.staffAsText,
@@ -206,7 +248,7 @@ export function cursorPlaced(state: DocumentEditorState): DocumentEditorState {
   const { selection } = state;
   if (!selection || state.fretPadOpen || selection.start.line !== selection.end.line || selection.start.column !== selection.end.column) return state;
   const [content, cursor] = spreadChordRow(state.content, selection.start);
-  return content === state.content ? state : movedTo(state, content, cursor);
+  return content === state.content ? state : { ...movedTo(state, content, cursor), selectedChord: chordAt(content, cursor) };
 }
 
 /** Put the cursor at the end of the content, as when the empty space below it is clicked */
@@ -229,7 +271,7 @@ export function staffCellTapped(state: DocumentEditorState, sectionIndex: number
   // a line that isn't a string of a staff can only be edited as text
   if (!lines[line] || !isStringLine(lines[line])) return editStaffAsText(state, sectionIndex);
   const cursor = clampCursor(lines, { line, column });
-  return { ...state, selection: collapsed({ line: section.start + cursor.line, column: cursor.column }), staffAsText: false, fretPadOpen: true, lastDigit: null };
+  return { ...state, selection: collapsed({ line: section.start + cursor.line, column: cursor.column }), selectedChord: null, staffAsText: false, fretPadOpen: true, lastDigit: null };
 }
 
 /** A key of the fret pad (or the keyboard, while a staff has the cursor) was pressed; `now` is the time in ms */
@@ -311,6 +353,7 @@ export function editStaffAsText(state: DocumentEditorState, sectionIndex: number
   return {
     ...state,
     selection: cursorIsElsewhere ? collapsed({ line: section.start, column: 0 }) : state.selection,
+    selectedChord: null,
     fretPadOpen: false,
     staffAsText: true,
     focusRequest: state.focusRequest + 1,
@@ -321,7 +364,7 @@ export function editStaffAsText(state: DocumentEditorState, sectionIndex: number
 export function deleteStaff(state: DocumentEditorState, sectionIndex: number): DocumentEditorState {
   const section = staffSection(state, sectionIndex);
   if (!section) return state;
-  return afterEdit(state, { ...state, content: removeLines(state.content, section.start, section.end), selection: null, fretPadOpen: false, staffAsText: false, lastDigit: null });
+  return afterEdit(state, { ...state, content: removeLines(state.content, section.start, section.end), selection: null, selectedChord: null, fretPadOpen: false, staffAsText: false, lastDigit: null });
 }
 
 /** A staff that was deleted: the `lines` that were at `index`, and the content without them, to tell where they go if it's edited since */
@@ -341,7 +384,7 @@ export function deletedStaff(before: DocumentEditorState, after: DocumentEditorS
 export function restoreStaff(state: DocumentEditorState, { index, lines, remaining }: DeletedStaff): DocumentEditorState {
   const [content, at] = restoreLines(state.content, index, lines, remaining);
   const moved = (position: DocPosition) => (position.line >= at ? { ...position, line: position.line + lines.length } : position);
-  return afterEdit(state, { ...state, content, selection: state.selection && { start: moved(state.selection.start), end: moved(state.selection.end) }, lastDigit: null });
+  return afterEdit(state, { ...state, content, selection: state.selection && { start: moved(state.selection.start), end: moved(state.selection.end) }, selectedChord: null, lastDigit: null });
 }
 
 /**
@@ -350,7 +393,7 @@ export function restoreStaff(state: DocumentEditorState, { index, lines, remaini
  */
 export function changeStaffStrings(state: DocumentEditorState, sectionIndex: number | null, from: string[], to: string[], was?: TabInstrument): DocumentEditorState {
   const content = renameStavesStrings(state.content, from, to, sectionIndex);
-  return afterEdit(state, { ...state, content, selection: null, fretPadOpen: false, staffAsText: false, lastDigit: null }, (history) =>
+  return afterEdit(state, { ...state, content, selection: null, selectedChord: null, fretPadOpen: false, staffAsText: false, lastDigit: null }, (history) =>
     edited(history, { ...snapshotOf(state), instrument: was }),
   );
 }
@@ -364,7 +407,7 @@ export function addChordAtCursor(state: DocumentEditorState, name: string): Docu
   const before = cursorOrEnd(state);
   const [withLine, at] = withTextLineAt(state.content, before);
   const [content, cursor] = addChordAtCursorOf(withLine, at, name);
-  return afterEdit(state, cursor === before ? { ...state, content } : { ...movedTo(state, content, cursor), staffAsText: false });
+  return afterEdit(state, cursor === before ? { ...state, content, selectedChord: null } : { ...movedTo(state, content, cursor), staffAsText: false });
 }
 
 /** Start a new section such as `[Chorus]` at the cursor */
@@ -391,7 +434,7 @@ export function staffCursorIn(state: DocumentEditorState, sectionIndex: number):
 
 /** The editor showing `content` with the cursor moved to `cursor`, which takes the focus */
 function movedTo(state: DocumentEditorState, content: EditorContent, cursor: DocPosition): DocumentEditorState {
-  return { ...state, content, selection: collapsed(cursor), focusRequest: state.focusRequest + 1, fretPadOpen: false, lastDigit: null };
+  return { ...state, content, selection: collapsed(cursor), selectedChord: null, focusRequest: state.focusRequest + 1, fretPadOpen: false, lastDigit: null };
 }
 
 /** The cursor, or the end of the content if it hasn't been placed */
@@ -408,6 +451,15 @@ function staffSection(state: DocumentEditorState, sectionIndex: number): EditorS
 
 function staffLines(content: EditorContent, section: EditorSection): string[] {
   return content.lines.slice(section.start, section.end).map(({ line }) => line.text);
+}
+
+const samePlace = (a: DocPosition, b: DocPosition): boolean => a.line === b.line && a.column === b.column;
+
+/** Where the word around `offset` of `text` starts and ends; both are `offset` if it isn't in or beside one */
+export function wordAt(text: string, offset: number): [number, number] {
+  const before = /[\p{L}\p{M}\p{N}'’]*$/u.exec(text.slice(0, offset))![0].length;
+  const after = /^[\p{L}\p{M}\p{N}'’]*/u.exec(text.slice(offset))![0].length;
+  return [offset - before, offset + after];
 }
 
 const collapsed = (position: DocPosition): DocSelection => ({ start: position, end: position });

@@ -69,6 +69,15 @@ struct DocumentEditorView: View {
             if state.editor.fretPadOpen {
                 FretPadView(history: history, onKey: { actions.fretPadKey(key: $0) }, onDone: { actions.closeFretPad() })
                     .transition(.move(edge: .bottom))
+            } else if let chord = state.editor.selectedChord, let name = content.nameOf(chord) {
+                SelectedChordBar(
+                    history: history,
+                    name: name,
+                    onMove: { actions.moveChord(line: chord.line, chordIndex: chord.chordIndex, delta: $0) },
+                    onChange: { chordPicker = .rename(line: chord.line, chordIndex: chord.chordIndex, current: name) },
+                    onDelete: { actions.removeChord(line: chord.line, chordIndex: chord.chordIndex) },
+                    onClose: { actions.deselectChord() }
+                )
             } else {
                 EditorChordBar(
                     history: history,
@@ -136,6 +145,7 @@ struct DocumentEditorView: View {
                 selection: selection,
                 revision: revision,
                 marks: ChordMark.marks(content, section),
+                selectedChord: state.editor.selectedChord,
                 showPlaceholder: content.sections.count == 1,
                 focus: focus,
                 history: history,
@@ -144,6 +154,7 @@ struct DocumentEditorView: View {
                 onChangeChord: { mark in chordPicker = .rename(line: mark.line, chordIndex: mark.chordIndex, current: mark.name) },
                 onMoveChord: { mark, delta in actions.moveChord(line: mark.line, chordIndex: mark.chordIndex, delta: delta) },
                 onDeleteChord: { mark in actions.removeChord(line: mark.line, chordIndex: mark.chordIndex) },
+                onSelectChord: { mark in actions.selectChord(line: mark.line, chordIndex: mark.chordIndex) },
                 onFocused: { actions.closeFretPad() }
             )
         case .staff:
@@ -350,13 +361,15 @@ struct ChordMark: Hashable {
 }
 
 /// A section of text with its chords drawn in the room above each line. A tap only ever moves the cursor, on a chord
-/// to the letter it's above; holding a chord opens its menu.
+/// to the letter it's above, which selects it; holding a chord, or just beside it, opens its menu.
 struct ChordTextEditor: UIViewRepresentable {
     let text: String
     let selection: Range<Int>?
     /// `DocumentEditorState.revision`: the view takes `text` and `selection` only when it goes up
     let revision: Int
     let marks: [ChordMark]
+    /// The chord to highlight, or nil for none
+    let selectedChord: ChordPlace?
     let showPlaceholder: Bool
     let focus: FocusRequest
     let history: EditorUndoRedo
@@ -366,6 +379,8 @@ struct ChordTextEditor: UIViewRepresentable {
     let onChangeChord: (ChordMark) -> Void
     let onMoveChord: (ChordMark, Int) -> Void
     let onDeleteChord: (ChordMark) -> Void
+    /// A chord was tapped, and the cursor is at it
+    let onSelectChord: (ChordMark) -> Void
     let onFocused: () -> Void
 
     func makeUIView(context: Context) -> ChordTextUIView {
@@ -381,10 +396,11 @@ struct ChordTextEditor: UIViewRepresentable {
         coordinator.onChange = onChange
         coordinator.onFocus = onFocused
         view.onCopy = onCopy
+        view.onSelectChord = onSelectChord
         view.editorUndoManager.history = history
         view.placeholder = showPlaceholder ? L.s("hint_visual_editor_line") : nil
         coordinator.sync(view, text: text, selection: selection, revision: revision) { view.setStyledText($0) }
-        view.setMarks(marks) { [weak view] mark in
+        view.setMarks(marks, selected: selectedChord) { [weak view] mark in
             // the menu stays open to move the chord again, unless moving it re-sorted its line's chords: the menu
             // would then act on whichever chord took its place
             let move = { (delta: Int) in
@@ -413,6 +429,8 @@ struct ChordTextEditor: UIViewRepresentable {
 final class ChordTextUIView: UITextView, ContentTextInput {
     /// The selected text is about to be copied or cut: the pasteboard only gets the text, without its chords
     var onCopy: (() -> Void)?
+    /// A chord was tapped, and the cursor is at it
+    var onSelectChord: ((ChordMark) -> Void)?
     var placeholder: String? {
         didSet {
             placeholderLabel.text = placeholder
@@ -423,7 +441,7 @@ final class ChordTextUIView: UITextView, ContentTextInput {
     override var undoManager: UndoManager? { editorUndoManager }
     private let placeholderLabel = UILabel()
     private var marks: [ChordMark] = []
-    private var buttons: [UIButton] = []
+    private var buttons: [ChordButton] = []
     private(set) var monoFont = EditorFont.mono()
     private var charWidth: CGFloat { EditorFont.charWidth(monoFont) }
     private var lineHeight: CGFloat { (monoFont.pointSize * EditorFont.lineHeightMultiple).rounded() }
@@ -502,14 +520,14 @@ final class ChordTextUIView: UITextView, ContentTextInput {
 
     // MARK: chords
 
-    func setMarks(_ marks: [ChordMark], menu: (ChordMark) -> UIMenu) {
+    func setMarks(_ marks: [ChordMark], selected: ChordPlace? = nil, menu: (ChordMark) -> UIMenu) {
         self.marks = marks
         while buttons.count < marks.count {
             var configuration = UIButton.Configuration.plain()
             configuration.contentInsets = NSDirectionalEdgeInsets(top: 1, leading: 3, bottom: 1, trailing: 3)
-            let button = UIButton(configuration: configuration)
+            let button = ChordButton(configuration: configuration)
             // a tap moves the cursor, so the menu opens when the chord is held
-            button.addTarget(self, action: #selector(chordTapped(_:)), for: .touchUpInside)
+            button.addTarget(self, action: #selector(chordTapped(_:event:)), for: .touchUpInside)
             addSubview(button)
             buttons.append(button)
         }
@@ -519,6 +537,9 @@ final class ChordTextUIView: UITextView, ContentTextInput {
             title.uiKit.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .monospacedSystemFont(ofSize: EditorFont.size - 1, weight: .bold))
             button.configuration?.attributedTitle = title
             button.tintColor = .tintColor
+            let isSelected = selected == ChordPlace(line: mark.line, chordIndex: mark.chordIndex)
+            button.configuration?.background.backgroundColor = isSelected ? UIColor.tintColor.withAlphaComponent(0.25) : .clear
+            button.accessibilityTraits = isSelected ? [.button, .selected] : .button
             button.menu = menu(mark)
             button.accessibilityLabel = mark.name
         }
@@ -583,18 +604,54 @@ final class ChordTextUIView: UITextView, ContentTextInput {
         return Place(lineTop: line.minY, baseline: line.minY + layoutManager.location(forGlyphAt: glyph).y, x: glyphRect.maxX + extra)
     }
 
-    /// Put the cursor before the letter the tapped chord is above
-    @objc private func chordTapped(_ button: UIButton) {
+    /// Put the cursor before the letter the tapped chord is above. A tap beside the chord is the text's own.
+    @objc private func chordTapped(_ button: UIButton, event: UIEvent?) {
+        if let touch = event?.touches(for: button)?.first, !button.bounds.contains(touch.location(in: button)) { return }
         guard let index = buttons.firstIndex(of: button), marks.indices.contains(index) else { return }
         becomeFirstResponder()
         selectedRange = NSRange(location: min(marks[index].anchor, textStorage.length), length: 0)
+        onSelectChord?(marks[index])
     }
 
-    /// The text's own taps and long presses would take a touch on a chord from its button and menu
+    /// The chord nearest to `point` among those that can be held from there, or nil. While text is selected, only from on
+    /// the chord: the room around it would be in the way of the selection's handles.
+    private func chordButton(near point: CGPoint) -> ChordButton? {
+        func distance(_ button: ChordButton) -> CGFloat {
+            let frame = button.frame
+            return hypot(max(frame.minX - point.x, point.x - frame.maxX, 0), max(frame.minY - point.y, point.y - frame.maxY, 0))
+        }
+        let reach = selectedRange.length > 0 ? .zero : ChordButton.reach
+        return buttons.filter { $0.frame.insetBy(dx: -reach.width, dy: -reach.height).contains(point) }.min { distance($0) < distance($1) }
+    }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        return hit == nil ? nil : chordButton(near: point) ?? hit
+    }
+
+    /// The text's own taps and long presses would take a touch on a chord from its button and menu. Beside a chord, only
+    /// its long presses would.
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        if gestureRecognizer.view === self, !(gestureRecognizer is UIPanGestureRecognizer),
-           buttons.contains(where: { $0.frame.contains(gestureRecognizer.location(in: self)) }) {
-            return false
+        if gestureRecognizer.view === self, !(gestureRecognizer is UIPanGestureRecognizer) {
+            let point = gestureRecognizer.location(in: self)
+            if let button = chordButton(near: point), gestureRecognizer is UILongPressGestureRecognizer || button.frame.contains(point) {
+                return false
+            }
+        }
+        return super.gestureRecognizerShouldBegin(gestureRecognizer)
+    }
+}
+
+/// A chord above the text, which `ChordTextUIView` also gives the touches just beside it
+final class ChordButton: UIButton {
+    /// How far beside, and above or below, a chord it can still be held; any further below, a word under a chord
+    /// couldn't be held to select it
+    static let reach = CGSize(width: 20, height: 8)
+
+    /// A button keeps the taps on it from the views it's in, but one beside the chord is for the text
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        if gestureRecognizer is UITapGestureRecognizer, gestureRecognizer.view !== self, !bounds.contains(gestureRecognizer.location(in: self)) {
+            return true
         }
         return super.gestureRecognizerShouldBegin(gestureRecognizer)
     }
@@ -1029,6 +1086,48 @@ struct EditorChordBar: View {
             }
         }
         .background(.bar)
+    }
+}
+
+/// What takes `EditorChordBar`'s place while the chord `name` is selected (`SelectedChordBar`): Undo and Redo, and
+/// buttons to change, move or delete the chord, or to go back to that bar
+private struct SelectedChordBar: View {
+    let history: EditorUndoRedo
+    let name: String
+    let onMove: (_ delta: Int) -> Void
+    let onChange: () -> Void
+    let onDelete: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            UndoRedoButtons(history: history)
+                .padding(.leading, 4)
+            Divider().frame(height: 24)
+            Text(verbatim: name)
+                .bold()
+                .foregroundStyle(.tint)
+                .lineLimit(1)
+                .padding(.horizontal, 8)
+            Spacer(minLength: 0)
+            button("action_move_chord_left", systemImage: "arrow.left") { onMove(-1) }
+            button("action_move_chord_right", systemImage: "arrow.right") { onMove(1) }
+            button("action_change_chord", systemImage: "pencil", action: onChange)
+            button("generic_action_delete", systemImage: "trash", action: onDelete)
+            button("generic_action_close", systemImage: "xmark", action: onClose)
+        }
+        .padding(.vertical, 4)
+        .background(.bar)
+    }
+
+    private func button(_ key: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(L.s(key))
     }
 }
 

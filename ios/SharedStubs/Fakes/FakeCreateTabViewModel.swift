@@ -251,6 +251,12 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         set { updateEditor { $0.selection = newValue } }
     }
 
+    /// The fields don't show which chord is selected, so it needs no new revision
+    private var selectedChord: ChordPlace? {
+        get { form.editor.selectedChord }
+        set { form.editor.selectedChord = newValue }
+    }
+
     private var editorComposition: TextSelection? {
         get { form.editor.composition }
         set { updateEditor { $0.composition = newValue } }
@@ -290,10 +296,22 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         defer { takingInTyping = false }
         // a word the keyboard is still composing was typed, even if it's the one that was copied
         let clip = composition == nil ? store.copiedText.map { ClipState(copied: $0, selection: editorSelection, cursor: selection.max) } : nil
-        if textChanged { editor = editor.editSection(sectionIndex, text, clip: clip) }
+        if textChanged {
+            var source = editor
+            if let chord = selectedChord, source.deletesLetterUnder(chord, section, text, newCursor: selection.max) {
+                source = source.removeChord(line: chord.line, chordIndex: chord.chordIndex)
+            }
+            editor = source.editSection(sectionIndex, text, clip: clip)
+        }
         // the edited section's lines start where they did, so the field's selection maps onto them directly
         let start = EditorContent.positionIn(text, firstLine: section.start, offset: selection.min)
+        let selectionBefore = editorSelection
         editorSelection = DocSelection(start: start, end: EditorContent.positionIn(text, firstLine: section.start, offset: selection.max))
+        if textChanged {
+            selectedChord = nil
+        } else if editorSelection != selectionBefore {
+            selectedChord = selection.min == selection.max ? editor.chordAt(start) : nil
+        }
         editorComposition = composition
         fretPadOpen = false
         if section.kind == .text { staffAsText = false }
@@ -325,6 +343,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         guard let section = editor.sections.last else { return }
         let text = editor.textOf(section)
         editorSelection = DocSelection(start: EditorContent.positionIn(text, firstLine: section.start, offset: text.utf16.count))
+        selectedChord = nil
         editorComposition = nil
         fretPadOpen = false
         staffAsText = false
@@ -341,6 +360,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
             return
         }
         let cursor = TabStaff.clamp(lines, StaffCursor(line: line, column: column))
+        selectedChord = nil
         editorSelection = DocSelection(start: DocPosition(line: section.start + cursor.line, column: cursor.column))
         editorComposition = nil
         staffAsText = false
@@ -394,6 +414,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
 
     public func editStaffAsText(sectionIndex: Int) {
         guard let section = editor.sections[safe: sectionIndex] else { return }
+        selectedChord = nil
         if let position = editorSelection?.start, editor.sectionIndexOf(position) == sectionIndex {} else {
             editorSelection = DocSelection(start: DocPosition(line: section.start, column: 0))
         }
@@ -406,6 +427,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     public func deleteStaff(sectionIndex: Int) {
         guard let section = editor.sections[safe: sectionIndex], section.kind == .staff else { return }
         let before = snapshot
+        selectedChord = nil
         fretPadOpen = false
         staffAsText = false
         let removed = Array(editor.lines[section.start..<section.end])
@@ -432,6 +454,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
             form.tuning = tunings.isEmpty ? nil : tuning
         }
         let strings = tunings.isEmpty ? ["B", "S", "HH", "C"] : tuning?.strings ?? []
+        selectedChord = nil
         fretPadOpen = false
         staffAsText = false
         editorSelection = nil
@@ -482,6 +505,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         updateEditor {
             $0.content = step.content
             $0.selection = step.selection
+            $0.selectedChord = nil
             $0.composition = nil
             $0.staffAsText = step.staffAsText && isInStaff && !$0.fretPadOpen
             // closing the fret pad leaves the keyboard closed, which would open under a finger still tapping Undo
@@ -505,8 +529,15 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         }
     }
 
-    public func renameChord(line: Int, chordIndex: Int, name: String) { editEditor { $0.renameChord(line: line, chordIndex: chordIndex, name: name) } }
-    public func moveChord(line: Int, chordIndex: Int, delta: Int) { editEditor { $0.moveChord(line: line, chordIndex: chordIndex, delta: delta) } }
+    public func selectChord(line: Int, chordIndex: Int) {
+        let chord = ChordPlace(line: line, chordIndex: chordIndex)
+        selectedChord = editor.cursorAt(chord) == nil ? nil : chord
+    }
+
+    public func deselectChord() { selectedChord = nil }
+
+    public func renameChord(line: Int, chordIndex: Int, name: String) { editEditor(keeping: ChordPlace(line: line, chordIndex: chordIndex)) { $0.renameChord(line: line, chordIndex: chordIndex, name: name) } }
+    public func moveChord(line: Int, chordIndex: Int, delta: Int) { editEditor(keeping: ChordPlace(line: line, chordIndex: chordIndex)) { $0.moveChord(line: line, chordIndex: chordIndex, delta: delta) } }
     public func removeChord(line: Int, chordIndex: Int) { editEditor { $0.removeChord(line: line, chordIndex: chordIndex) } }
 
     public func insertSectionHeader(name: String) {
@@ -549,13 +580,17 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     private func moveCursorAfterEdit(_ content: EditorContent, _ cursor: DocPosition) {
         editor = content
         editorSelection = DocSelection(start: cursor)
+        selectedChord = nil
         editorComposition = nil
         editorFocusRequest += 1
     }
 
-    private func editEditor(_ edit: (EditorContent) -> EditorContent) {
+    /// `chord` stays selected if it is, and the cursor goes with it
+    private func editEditor(keeping chord: ChordPlace? = nil, _ edit: (EditorContent) -> EditorContent) {
         let before = snapshot
         editor = edit(editor)
+        if selectedChord != chord { selectedChord = nil }
+        if let selectedChord, let cursor = editor.cursorAt(selectedChord) { editorSelection = DocSelection(start: cursor) }
         onEdited(before: before)
     }
 
@@ -564,6 +599,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         history = EditorHistory()
         showHistory()
         editor = EditorContent.fromMarkup(markup)
+        selectedChord = nil
         editorSelection = nil
         editorComposition = nil
     }

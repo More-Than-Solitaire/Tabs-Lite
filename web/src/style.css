@@ -3035,6 +3035,10 @@ fieldset.card legend {
 
 .doc-chord.dragging button {
   cursor: grabbing;
+}
+
+.doc-chord.selected button,
+.doc-chord.dragging button {
   background: var(--primary-container);
   color: var(--on-primary-container);
 }
@@ -3179,7 +3183,7 @@ fieldset.card legend {
   font-weight: 700;
 }
 
-/* What to do with the chord being held, while the keyboard is open */
+/* What to do with the chord the cursor is at, on touch screens */
 .chord-menu .chord-bar {
   align-items: center;
 }
@@ -4309,6 +4313,26 @@ fieldset.card legend {
   .link-button,
   .shared-badge {
     min-height: 0;
+  }
+
+  /* a chord can be held from just beside it, but not so far below that the words under it can't be */
+  .doc-chord button {
+    position: relative;
+  }
+
+  .doc-chord button::after {
+    content: '';
+    position: absolute;
+    inset: -0.5rem -1.25rem;
+  }
+
+  .doc-text[data-selecting] .doc-chord button::after {
+    content: none;
+  }
+
+  /* or the room around a chord at the end of a line would make the page scroll sideways */
+  .doc-text {
+    overflow-x: clip;
   }
 
   /* these reach past what's drawn instead */

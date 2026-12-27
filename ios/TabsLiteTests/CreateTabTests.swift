@@ -52,6 +52,20 @@ final class CreateTabKotlinAgreementTests: XCTestCase {
         }
     }
 
+    /// The fake ViewModel selects and deletes the chords Kotlin's does
+    func testTheChordAtTheCursorIsKotlins() {
+        for markup in ["{ch:G}A{ch:C}m {ch:D}azing", "Am{ch:G} azing{ch:C}", "{ch:Em}\u{1F3B8}a"] {
+            let kotlin = Shared.EditorContent.companion.fromMarkup(content: markup)
+            let swift = SharedStubs.EditorContent(kotlin)
+            let text = swift.textOf(swift.sections[0])
+            for column in 0...text.utf16.count {
+                let expected = kotlin.chordAt(cursor: Shared.DocPosition(line: 0, column: Int32(column)))
+                let chord = swift.chordAt(SharedStubs.DocPosition(line: 0, column: column))
+                XCTAssertEqual(chord?.chordIndex, expected.map { Int($0.chordIndex) }, "\(markup) at \(column)")
+            }
+        }
+    }
+
     func testTheCapoRangeIsKotlins() {
         let range = Shared.CreateTabViewModel.companion.CAPO_RANGE
         XCTAssertEqual(SharedStubs.CreateTabUiState.capoRange, Int(range.first)...Int(range.last))
@@ -189,9 +203,30 @@ final class ChordTextTouchTests: XCTestCase {
         let button = try XCTUnwrap(view.subviews.compactMap { $0 as? UIButton }.first)
         XCTAssertFalse(button.showsMenuAsPrimaryAction)
         XCTAssertNotNil(button.menu)
+        var selected: ChordMark?
+        view.onSelectChord = { selected = $0 }
         button.sendActions(for: .touchUpInside)
 
         XCTAssertEqual(view.selectedRange, NSRange(location: 14, length: 0))
+        XCTAssertEqual(selected?.name, "Am")
+    }
+
+    /// A touch just beside a chord can hold it, unless text is selected, whose handles may be there
+    func testAChordIsHeldFromJustBesideIt() throws {
+        let content = EditorContent.fromMarkup("[Verse]\nfirst {ch:Am}line that goes on")
+        let section = content.sections[0]
+        let view = ChordTextUIView()
+        view.frame = CGRect(x: 0, y: 0, width: 360, height: 200)
+        view.setStyledText(content.textOf(section))
+        view.setMarks(ChordMark.marks(content, section)) { _ in UIMenu(children: []) }
+        view.layoutIfNeeded()
+
+        let button = try XCTUnwrap(view.subviews.compactMap { $0 as? ChordButton }.first)
+        let beside = CGPoint(x: button.frame.maxX + 15, y: button.frame.midY)
+        XCTAssertIdentical(view.hitTest(beside, with: nil), button)
+        XCTAssertNotIdentical(view.hitTest(CGPoint(x: button.frame.maxX + 40, y: button.frame.midY), with: nil), button)
+        view.selectedRange = NSRange(location: 0, length: 5)
+        XCTAssertNotIdentical(view.hitTest(beside, with: nil), button)
     }
 }
 

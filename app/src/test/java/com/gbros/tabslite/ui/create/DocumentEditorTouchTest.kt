@@ -19,9 +19,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tab.editor.ChordPlace
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
@@ -105,6 +108,7 @@ class DocumentEditorTouchTest {
         chord.performTouchInput { click() }
 
         assertEquals(6, actions.cursor)
+        assertEquals(ChordPlace(0, 0), actions.selected)
         field.assertIsFocused()
         compose.onNodeWithText("Change chord").assertDoesNotExist()
         assertTrue(haptics.isEmpty())
@@ -132,6 +136,68 @@ class DocumentEditorTouchTest {
         assertEquals(DocPosition(0, 0), actions.droppedAt)
         assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
         compose.onNodeWithText("Change chord").assertDoesNotExist()
+    }
+
+    /** A place in the field [right] dp past the chord's right edge, at the height of the chord */
+    private fun beside(right: Float): Offset {
+        val density = compose.density.density
+        val chordBounds = chord.fetchSemanticsNode().boundsInRoot
+        val fieldBounds = field.fetchSemanticsNode().boundsInRoot
+        return Offset(chordBounds.right + right * density, chordBounds.center.y) - fieldBounds.topLeft
+    }
+
+    @Test
+    fun holdingJustBesideAChordOpensItsMenuRatherThanSelectingAWord() {
+        val place = beside(15f)
+        field.performTouchInput { longClick(place) }
+
+        compose.onNodeWithText("Change chord").assertIsDisplayed()
+        assertTrue(actions.selections.none { it.min != it.max })
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+    }
+
+    @Test
+    fun holdingJustBesideAChordThenDraggingMovesIt() {
+        val place = beside(15f)
+        field.performTouchInput {
+            down(place)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            repeat(10) { moveBy(Offset(-width / 10f, 0f)) }
+            up()
+        }
+
+        assertEquals(DocPosition(0, 0), actions.droppedAt)
+        assertTrue(actions.selections.none { it.min != it.max })
+    }
+
+    @Test
+    fun tappingJustBesideAChordPutsTheCursorThere() {
+        val place = beside(15f)
+        field.performTouchInput { click(place) }
+        compose.waitForIdle()
+
+        assertTrue("cursor at ${actions.cursor}", actions.cursor!! > 6)
+        assertEquals(null, actions.selected)
+    }
+
+    @Test
+    fun holdingAWordAwayFromTheChordsSelectsIt() {
+        field.performTouchInput { longClick(Offset(10f, height / lines.size * 3.8f)) }
+        compose.waitForIdle()
+
+        assertTrue("${actions.selections}", actions.selections.any { it.min == 22 && it.max == 28 })
+        compose.onNodeWithText("Change chord").assertDoesNotExist()
+    }
+
+    @Test
+    fun theBarMovesTheSelectedChordUntilItsClosed() {
+        compose.runOnIdle { state = state.copy(selection = DocSelection(DocPosition(0, 6)), selectedChord = ChordPlace(0, 0)) }
+        compose.onNodeWithContentDescription("Move right").performClick()
+        assertEquals(1, actions.moved)
+        compose.onNodeWithText("Tablature").assertDoesNotExist()
+
+        compose.runOnIdle { state = state.copy(selectedChord = null) }
+        compose.onNodeWithContentDescription("Move right").assertDoesNotExist()
     }
 
     @Test
@@ -162,22 +228,40 @@ class DocumentEditorTouchTest {
         /** The offset in the text the cursor was last moved to, or null */
         var cursor: Int? = null
 
+        /** Everything reported as selected, oldest first */
+        val selections = mutableListOf<TextSelection>()
+
         /** Whether the cursor was sent to the end of the content */
         var placedAtEnd = false
+
+        /** The chord selected last, or null */
+        var selected: ChordPlace? = null
+
+        /** How far the chord was moved with the bar */
+        var moved = 0
 
         /** Where the chord was dropped, or null */
         var droppedAt: DocPosition? = null
 
         override fun sectionTextChanged(sectionIndex: Int, text: String, selection: TextSelection, composition: TextSelection?) {
             cursor = selection.start
+            selections += selection
         }
         override fun textCopied() {}
         override fun placeCursorAtEnd() {
             placedAtEnd = true
         }
         override fun addChordAtCursor(name: String) {}
+        override fun selectChord(line: Int, chordIndex: Int) {
+            selected = ChordPlace(line, chordIndex)
+        }
+        override fun deselectChord() {
+            selected = null
+        }
         override fun renameChord(line: Int, chordIndex: Int, name: String) {}
-        override fun moveChord(line: Int, chordIndex: Int, delta: Int) {}
+        override fun moveChord(line: Int, chordIndex: Int, delta: Int) {
+            moved += delta
+        }
         override fun moveChordTo(line: Int, chordIndex: Int, to: DocPosition) {
             droppedAt = to
         }

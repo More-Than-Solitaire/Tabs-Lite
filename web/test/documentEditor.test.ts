@@ -7,6 +7,7 @@ import {
   addSectionHeader,
   cursorPlaced,
   deletedStaff,
+  deselectChord,
   deleteStaff,
   documentEditorState,
   type DocumentEditorState,
@@ -16,17 +17,21 @@ import {
   instrumentAfter,
   fretPadKey,
   insertTablature,
+  moveChord,
   placeCursorAtEnd,
   redo,
+  renameChord,
   replaceContent,
   restoreStaff,
   sectionTextChanged,
+  selectChord,
   staffCellTapped,
   staffCursorIn,
   startEditing,
   textCopied,
   TWO_DIGIT_WINDOW_MS,
   undo,
+  wordAt,
 } from '../src/model/documentEditor';
 import { contentToMarkup, moveChordBy, parseCopied, storableCopied, textOf } from '../src/model/editorContent';
 import { STANDARD_TUNING } from '../src/model/newTab';
@@ -47,6 +52,52 @@ describe('document editor', () => {
     const typed = sectionTextChanged(documentEditorState(''), 0, 'Hello world', 6, 6);
     expect(contentToMarkup(addChordAtCursor(typed, 'G').content)).toBe('[tab]Hello {ch:G}world[/tab]');
     expect(contentToMarkup(addChordAtCursor(documentEditorState('[tab]Hi[/tab]'), 'C').content)).toBe('[tab]Hi{ch:C}[/tab]');
+  });
+
+  it('selects the chord the cursor is put at, but not while writing', () => {
+    const text = 'Today is gonna be';
+    let state = addChordAtCursor(sectionTextChanged(documentEditorState(''), 0, text, 6, 6), 'G');
+    expect(state.selectedChord).toBeNull();
+    state = sectionTextChanged(sectionTextChanged(state, 0, text, 0, 0), 0, text, 6, 6);
+    expect(state.selectedChord).toEqual({ line: 0, index: 0 });
+    // the text field reports the same cursor more than once
+    expect(sectionTextChanged(state, 0, text, 6, 6).selectedChord).toEqual({ line: 0, index: 0 });
+    expect(sectionTextChanged(state, 0, text, 6, 8).selectedChord).toBeNull();
+    expect(sectionTextChanged(state, 0, 'Today it is gonna be', 9, 9).selectedChord).toBeNull();
+    expect(deselectChord(state)).toEqual({ ...state, selectedChord: null });
+  });
+
+  it('keeps the selected chord selected, with the cursor at it, as it is moved and renamed', () => {
+    const chord = { line: 0, index: 0 };
+    let state = selectChord(documentEditorState('[tab]Today {ch:G}is gonna be[/tab]'), chord);
+    for (let i = 0; i < 3; i++) state = moveChord(state, chord, 1);
+    state = renameChord(state, chord, 'Em7');
+    expect(contentToMarkup(state.content)).toBe('[tab]Today is {ch:Em7}gonna be[/tab]');
+    expect(state.selection?.start).toEqual({ line: 0, column: 9 });
+    expect(state.selectedChord).toEqual(chord);
+    expect(undo(state).selectedChord).toBeNull();
+    // one that isn't selected leaves the cursor alone
+    expect(moveChord(deselectChord(state), chord, 1).selection?.start).toEqual({ line: 0, column: 9 });
+  });
+
+  it('deletes the selected chord with the letter under it, but not another', () => {
+    const start = documentEditorState('[tab]Today {ch:G}is gonna[/tab]');
+    const at = (cursor: number) => sectionTextChanged(start, 0, 'Today is gonna', cursor, cursor);
+    // Backspace after the letter, and Delete before it
+    expect(at(7).selectedChord).toEqual({ line: 0, index: 0 });
+    const deleted = sectionTextChanged(at(7), 0, 'Today s gonna', 6, 6);
+    expect(contentToMarkup(deleted.content)).toBe('[tab]Today s gonna[/tab]');
+    expect(contentToMarkup(undo(deleted).content)).toContain('{ch:G}is');
+    expect(contentToMarkup(sectionTextChanged(at(6), 0, 'Today s gonna', 6, 6).content)).toBe('[tab]Today s gonna[/tab]');
+    // the letter before the chord, or no chord selected
+    expect(contentToMarkup(sectionTextChanged(at(6), 0, 'Todayis gonna', 5, 5).content)).toBe('[tab]Today{ch:G}is gonna[/tab]');
+    expect(contentToMarkup(sectionTextChanged(deselectChord(at(7)), 0, 'Today s gonna', 6, 6).content)).toBe('[tab]Today {ch:G}s gonna[/tab]');
+  });
+
+  it('finds the word that is double tapped', () => {
+    expect(wordAt("Où that's it", 7)).toEqual([3, 9]);
+    expect(wordAt('Où est', 1)).toEqual([0, 2]);
+    expect(wordAt('a  b', 2)).toEqual([2, 2]);
   });
 
   it('puts chords on a line below the staff the cursor is in', () => {

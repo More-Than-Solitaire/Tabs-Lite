@@ -284,6 +284,10 @@ public protocol DocumentEditorActions: AnyObject {
     func placeCursorAtEnd()
     /// Put a chord above the character after the cursor, or in a row after the chord before it if no words are between
     func addChordAtCursor(name: String)
+    /// Select a chord for the bar to change, once the cursor is at it
+    func selectChord(line: Int, chordIndex: Int)
+    /// Leave the cursor where it is, but with no chord selected
+    func deselectChord()
     func renameChord(line: Int, chordIndex: Int, name: String)
     func moveChord(line: Int, chordIndex: Int, delta: Int)
     func removeChord(line: Int, chordIndex: Int)

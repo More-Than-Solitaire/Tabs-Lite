@@ -9,6 +9,9 @@ data class DocLine(val line: EditorLine, val origin: LineOrigin)
 /** A place in the document: a line, and a character in it */
 data class DocPosition(val line: Int, val column: Int)
 
+/** Which chord of the document it is: the [chordIndex]th of [line] */
+data class ChordPlace(val line: Int, val chordIndex: Int)
+
 /** [start] is never after [end]. */
 data class DocSelection(val start: DocPosition, val end: DocPosition = start)
 
@@ -150,6 +153,34 @@ data class EditorContent(val lines: List<DocLine>) {
         // finishing a word that was copied also ends with its text; only a paste replaces what was selected, or nothing
         if (start != end && clip.selection?.let(::offsetsOf) != start to end) return null
         return KnownEdit(start, end, clip.copied.lines)
+    }
+
+    /**
+     * The chord above the letter after [cursor] (or past the end of its line, if the cursor is there), or else above the
+     * one before it, as a tap on a letter can put the cursor at either side; null if there's none
+     */
+    fun chordAt(cursor: DocPosition): ChordPlace? {
+        val line = lines.getOrNull(cursor.line)?.line as? ChordLine ?: return null
+        val index = line.chords.indexOfFirst { it.offset.coerceAtMost(line.text.length) == cursor.column }.takeIf { it != -1 }
+            ?: line.chords.indexOfFirst { letterUnder(line.text, it)?.last == cursor.column - 1 }
+        return if (index == -1) null else ChordPlace(cursor.line, index)
+    }
+
+    /** Whether the edit that made [section]'s text [newText], leaving the cursor at [newCursor], deleted the letter under [chord], and maybe more */
+    fun deletesLetterUnder(chord: ChordPlace, section: EditorSection, newText: String, newCursor: Int): Boolean {
+        val line = lines.getOrNull(chord.line)?.line as? ChordLine ?: return false
+        val letter = line.chords.getOrNull(chord.chordIndex)?.let { letterUnder(line.text, it) } ?: return false
+        val lineStart = offsetIn(section, DocPosition(chord.line, 0))
+        val oldText = textOf(section)
+        val end = newCursor + oldText.length - newText.length
+        return newCursor <= lineStart + letter.first && end > lineStart + letter.last && newText == oldText.removeRange(newCursor, end)
+    }
+
+    /** Where the cursor goes for [chord]: before the letter it's above, or at the end of its line; null if there's no such chord */
+    fun cursorAt(chord: ChordPlace): DocPosition? {
+        val line = lines.getOrNull(chord.line)?.line as? ChordLine ?: return null
+        val offset = line.chords.getOrNull(chord.chordIndex)?.offset ?: return null
+        return DocPosition(chord.line, offset.coerceAtMost(line.text.length))
     }
 
     /** Adds chord [name] at [column] of [line]; nothing changes if [line] isn't text or the name is empty once cleaned */
@@ -450,6 +481,10 @@ data class EditorContent(val lines: List<DocLine>) {
             val wordsEnd = line.text.trimEnd().length
             return line.chords.filter { it.offset >= wordsEnd }
         }
+
+        /** The columns of the letter of [text] that [chord] is above, or null if it's above a space or past the end */
+        private fun letterUnder(text: String, chord: PlacedChord): IntRange? =
+            if (text.getOrNull(chord.offset)?.isWhitespace() != false) null else chord.offset until characterEnd(text, chord.offset + 1)
 
         /** The first column after [chord]'s room in a row */
         private fun endOf(chord: PlacedChord): Int = chord.offset + chord.name.length + ROW_GAP

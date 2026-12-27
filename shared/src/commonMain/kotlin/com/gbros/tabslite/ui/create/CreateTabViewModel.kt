@@ -31,6 +31,7 @@ import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabFile
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tab.editor.ChordPlace
 import com.gbros.tabslite.data.tab.editor.ClipState
 import com.gbros.tabslite.data.tab.editor.DocLine
 import com.gbros.tabslite.data.tab.editor.FixLimit
@@ -696,9 +697,9 @@ class CreateTabViewModel(
     /** What the editor shows; [writeEditorContent] copies its edits to [markup] */
     private val editorState = MutableStateFlow(DocumentEditorState())
 
-    /** The change goes up a revision, so the screen's fields take it in. */
-    private fun updateEditor(change: (DocumentEditorState) -> DocumentEditorState) = editorState.update { current ->
-        val changed = change(current)
+    /** The change goes up a revision, so the screen's fields take it in. Only [selectedChord] is selected after it. */
+    private fun updateEditor(selectedChord: ChordPlace? = null, change: (DocumentEditorState) -> DocumentEditorState) = editorState.update { current ->
+        val changed = change(current).copy(selectedChord = selectedChord)
         if (changed == current) changed else changed.copy(revision = current.revision + 1)
     }
 
@@ -1028,7 +1029,7 @@ class CreateTabViewModel(
         if (textChanged) {
             before.content.backspaceChord(sectionIndex, text, before.selection, selection.max)?.let { (content, cursor) ->
                 // the field deleted a character instead, so it needs a new revision even if the content's text is the same
-                editorState.value = before.copy(content = content, selection = DocSelection(cursor), composition = null, revision = before.revision + 1)
+                editorState.value = before.copy(content = content, selection = DocSelection(cursor), selectedChord = null, composition = null, revision = before.revision + 1)
                 onEdited(snapshotBefore)
                 return
             }
@@ -1036,15 +1037,20 @@ class CreateTabViewModel(
             val (content, cursor) = before.content.spreadChordRow(EditorContent.positionIn(text, section.start, selection.min))
             if (content != before.content) {
                 // not written to the markup: moving the cursor isn't an edit
-                updateEditor { it.copy(content = content, selection = DocSelection(cursor), composition = null, fretPadOpen = false, staffAsText = false) }
+                updateEditor(content.chordAt(cursor)) {
+                    it.copy(content = content, selection = DocSelection(cursor), composition = null, fretPadOpen = false, staffAsText = false)
+                }
                 return
             }
         }
         // a word the keyboard is still composing was typed, even if it's the one that was copied
         val clip = clipboard.copied?.takeIf { composition == null }?.let { ClipState(it, before.selection, selection.max) }
-        val content = if (textChanged) before.content.editSection(sectionIndex, text, clip, selection.max) else before.content
+        val deletedChord = before.selectedChord?.takeIf { textChanged && before.content.deletesLetterUnder(it, section, text, selection.max) }
+        val source = deletedChord?.let { before.content.removeChord(it.line, it.chordIndex) } ?: before.content
+        val content = if (textChanged) source.editSection(sectionIndex, text, clip, selection.max) else source
         // the edited section's lines start where they did, so the field's selection maps onto them directly
         val start = EditorContent.positionIn(text, section.start, selection.min)
+        val newSelection = DocSelection(start, EditorContent.positionIn(text, section.start, selection.max))
         val cursorLeftSection = content.sectionIndexOf(start) != sectionIndex
         // typing a line of tablature moves it into a staff of its own; the cursor goes with it, to keep typing
         val movedIntoStaff = textChanged && cursorLeftSection
@@ -1053,7 +1059,15 @@ class CreateTabViewModel(
         val reshaped = content.sections.map(content::textOf) != expectedTexts || cursorLeftSection
         editorState.value = before.copy(
             content = content,
-            selection = DocSelection(start, EditorContent.positionIn(text, section.start, selection.max)),
+            selection = newSelection,
+            selectedChord = when {
+                // the chord bar would take the place of the chords to insert while writing
+                textChanged -> null
+                // the keyboard reports the same cursor again as it starts composing the word there
+                newSelection == before.selection -> before.selectedChord
+                newSelection.start == newSelection.end -> content.chordAt(start)
+                else -> null
+            },
             composition = if (movedIntoStaff) null else composition,
             focusRequest = if (movedIntoStaff) before.focusRequest + 1 else before.focusRequest,
             cursorFromHistory = before.cursorFromHistory && !movedIntoStaff,
@@ -1152,7 +1166,8 @@ class CreateTabViewModel(
     }
 
     override fun closeFretPad() {
-        updateEditor { it.copy(fretPadOpen = false) }
+        // the field calls this whenever it takes the focus, as when a chord in it is tapped
+        updateEditor(editorState.value.selectedChord) { it.copy(fretPadOpen = false) }
         lastDigit = null
     }
 
@@ -1265,9 +1280,20 @@ class CreateTabViewModel(
         lastDigit = null
     }
 
-    override fun renameChord(line: Int, chordIndex: Int, name: String) = editEditor { it.renameChord(line, chordIndex, name) }
+    // the fields don't show which chord is selected, so it needs no new revision
+    override fun selectChord(line: Int, chordIndex: Int) = editorState.update {
+        val chord = ChordPlace(line, chordIndex)
+        it.copy(selectedChord = chord.takeIf { _ -> it.content.cursorAt(chord) != null })
+    }
 
-    override fun moveChord(line: Int, chordIndex: Int, delta: Int) = editEditor { it.moveChord(line, chordIndex, delta) }
+    override fun deselectChord() = editorState.update { it.copy(selectedChord = null) }
+
+    /** [ChordPlace] of chord [chordIndex] of [line] if it's the selected one, otherwise null */
+    private fun selected(line: Int, chordIndex: Int) = editorState.value.selectedChord?.takeIf { it == ChordPlace(line, chordIndex) }
+
+    override fun renameChord(line: Int, chordIndex: Int, name: String) = editEditor(selected(line, chordIndex)) { it.renameChord(line, chordIndex, name) }
+
+    override fun moveChord(line: Int, chordIndex: Int, delta: Int) = editEditor(selected(line, chordIndex)) { it.moveChord(line, chordIndex, delta) }
 
     override fun moveChordTo(line: Int, chordIndex: Int, to: DocPosition) = editEditor { it.moveChordTo(line, chordIndex, to) }
 
@@ -1307,10 +1333,13 @@ class CreateTabViewModel(
         DocPosition(line, editor.lines.getOrNull(line)?.line?.text?.length ?: 0)
     }
 
-    /** Applies [edit] to the editor's content, and writes it to the markup */
-    private fun editEditor(edit: (EditorContent) -> EditorContent) {
+    /** Applies [edit] to the editor's content, and writes it to the markup. The cursor goes with [selectedChord], which stays selected. */
+    private fun editEditor(selectedChord: ChordPlace? = null, edit: (EditorContent) -> EditorContent) {
         val before = editorSnapshot()
-        updateEditor { it.copy(content = edit(it.content)) }
+        updateEditor(selectedChord) {
+            val content = edit(it.content)
+            it.copy(content = content, selection = selectedChord?.let(content::cursorAt)?.let { cursor -> DocSelection(cursor) } ?: it.selection)
+        }
         onEdited(before)
     }
 
