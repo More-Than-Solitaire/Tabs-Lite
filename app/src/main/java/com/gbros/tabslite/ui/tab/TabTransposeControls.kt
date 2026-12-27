@@ -38,7 +38,7 @@ private val HEIGHT = 40.dp
 /** Each of the down and up buttons, with room for the control's round end */
 private val BUTTON_WIDTH = 42.dp
 /** The room around the cross that resets it, which keeps it clear of the number and of the up button */
-private val RESET_WIDTH = 40.dp
+private val RESET_WIDTH = 48.dp
 
 /**
  * One control to transpose down (left) and up (right), saying "Transpose" between them or, once transposed, by how many half
