@@ -13,8 +13,6 @@ const SAME_TAB_MS = 500;
 const ZOOMED = 1.01;
 
 interface TabGestures {
-  /** Whether a mouse click counts as a tap; it doesn't where people select text with one */
-  mouse: boolean;
   /** A tap on the tab that isn't on a chord, a link or a control */
   onTap: () => void;
   /** Two fingers went down, `y` px from the top of the screen between them, on `target` */
@@ -47,7 +45,7 @@ export function useTabGestures(article: RefObject<HTMLElement | null>, layout: u
     let distance = 0;
     let speed = 0;
     let movedAt = 0;
-    /** Whether the tap under way began with something else in mind: the mouse, or clearing a selection */
+    /** Whether the tap under way began by clearing a selection */
     let ignoreTap = false;
 
     const contentOf = (touch: Touch) => (touch.target as Element).closest?.<HTMLElement>('.tab-content') ?? null;
@@ -122,8 +120,8 @@ export function useTabGestures(article: RefObject<HTMLElement | null>, layout: u
       latest.current.onSwipe(to);
     };
 
-    const onPointerDown = (event: PointerEvent) => {
-      ignoreTap = selecting() || (event.pointerType === 'mouse' && !latest.current.mouse);
+    const onPointerDown = () => {
+      ignoreTap = selecting();
     };
     const onClick = (event: MouseEvent) => {
       if (!ignoreTap && !(event.target as Element).closest(CONTROLS)) latest.current.onTap();

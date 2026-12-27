@@ -56,10 +56,9 @@ import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
 import { DEFAULT_FONT_SIZE, loadTabSettings, saveTabSettings, usePreferences, type Preferences, type SortBy, type TabSettings } from '../store/settings';
-import { autoscrollStep, MAX_FRAME_MS } from '../model/autoscroll';
+import { autoscrollPxPerSecond, autoscrollStep, MAX_FRAME_MS } from '../model/autoscroll';
 import { chordChoice, FIRESTORE_IDS, isStringInstrument } from '../model/chordInstruments';
 import { sendToTv, type CastState } from '../data/cast';
-import { tvAutoscrollSpeed } from '../model/cast';
 import { canOfferCast, CastButton, CastProblemMessage } from './components/Cast';
 import { useCastScrollSync, useTabCast, type CastProblem } from './components/useTabCast';
 import { ChordDialog } from './components/ChordDialog';
@@ -231,15 +230,10 @@ export function TabPage({
 
 const MIN_FONT = 10;
 const MAX_FONT = 28;
-const MIN_SPEED = 1;
-const MAX_SPEED = 10;
 /** How much bigger or smaller each A+ or A− makes the TV's text while casting, as the app's remote does */
 const TV_ZOOM_STEP = 1.1;
 /** The level the TV starts simplifying at when it's turned on there, as in the app */
 const SIMPLIFY_START_LEVEL = 1;
-
-/** Autoscroll speed slider value → pixels per second (gentle at the low end). */
-const pixelsPerSecond = (speed: number) => 4 * 1.4 ** speed;
 
 /** The link to the entry at `position` in the `order` a playlist is played in, or null past either of its ends. */
 function playlistEntryUrl(playlist: Playlist, playlistId: string, order: number[], position: number): string | null {
@@ -356,9 +350,9 @@ function TabView({
     else changeFontSize(delta);
   };
 
-  useAutoscroll(scrolling, pixelsPerSecond(settings.scrollSpeed), article, () => setScrolling(false));
-  // the TV has no bars to hide, and the phone is its remote
-  const bars = useFadingBars(phone !== null && scrolling);
+  useAutoscroll(scrolling, autoscrollPxPerSecond(settings.autoscrollSpeed), article);
+  // while casting they stay: this is the TV's remote
+  const bars = useFadingBars(scrolling);
   // Page turner and foot pedal support is a Pro feature, like in the app.
   usePageTurner(isPlus ? prefs.pageTurnerMode : 'off', fontSize, article, toggleScrolling);
   // Moving through the playlist from the keyboard goes with the page turner as a Pro feature; the links are for everyone.
@@ -446,9 +440,9 @@ function TabView({
     if (prefs.simplifyCustom && !customizes(prefs.chordCustomization, prefs.simplifyLevel)) updatePrefs({ simplifyCustom: false });
     setSimplifying(true);
   };
-  const changeScrollSpeed = (scrollSpeed: number) => {
-    updateSettings(() => ({ scrollSpeed }));
-    if (together) sendToTv({ type: 'Autoscroll', speed: tvAutoscrollSpeed(scrollSpeed, MIN_SPEED, MAX_SPEED) });
+  const changeScrollSpeed = (autoscrollSpeed: number) => {
+    updateSettings(() => ({ autoscrollSpeed }));
+    if (together) sendToTv({ type: 'Autoscroll', speed: autoscrollSpeed });
   };
   const castButton = isPlus && canOfferCast(cast) ? <CastButton cast={cast} /> : null;
   const castMessage = isPlus && <CastProblemMessage cast={cast} problem={castProblem} onRetry={retryCast} />;
@@ -468,7 +462,6 @@ function TabView({
   const pinch = usePinchedText(article, fontSize, (size) => updateSettings(() => ({ fontSize: size })), together ? onFontSizeChange : null);
   useTabGestures(article, phone, {
     ...pinch,
-    mouse: phone !== null,
     onTap: bars.reveal,
     songs: playlistPlace && { next: playlistPlace.next !== null, previous: playlistPlace.previous !== null },
     onSwipe: (to) => {
@@ -525,7 +518,7 @@ function TabView({
         castMessage={castMessage}
         scrolling={together ? tvAutoscroll : scrolling}
         onScrollingChange={setAutoscroll}
-        speedSlider={<SpeedSlider speed={settings.scrollSpeed} onChange={changeScrollSpeed} />}
+        speedSlider={<SpeedSlider speed={settings.autoscrollSpeed} onChange={changeScrollSpeed} />}
         textSizeControl={
           <TextSizeButtons fontSize={fontSize} free={together} onChange={onFontSizeChange}>
             {/* the TV's text size isn't in the page's units */}
@@ -563,7 +556,7 @@ function TabView({
 
   return (
     // `data-tablet` is for the stylesheet, so it follows the same rule as the text size and the rail's width
-    <article ref={article} data-tablet={isTablet(viewport.width, viewport.height) ? '' : undefined}>
+    <article ref={article} class={bars.hidden ? 'bars-hidden' : undefined} data-tablet={isTablet(viewport.width, viewport.height) ? '' : undefined}>
       <TabHeader
         tab={tab}
         rating={rating}
@@ -582,7 +575,8 @@ function TabView({
         {hasChords && railWidth === 0 && <ChordStrip {...chordStripAbove} />}
         <TabToolbar
           toolbarRef={toolbar}
-          covers={!pinnedAbove}
+          onUse={bars.reveal}
+          covers={!pinnedAbove && !bars.hidden}
           transpose={transpose}
           onTranspose={setTranspose}
           simplifyLabel={simplifyText}
@@ -595,7 +589,7 @@ function TabView({
           onFontSizeChange={onFontSizeChange}
           scrolling={together ? tvAutoscroll : scrolling}
           onScrollingChange={setAutoscroll}
-          scrollSpeed={settings.scrollSpeed}
+          scrollSpeed={settings.autoscrollSpeed}
           onScrollSpeedChange={changeScrollSpeed}
           castButton={castButton}
         />
@@ -948,13 +942,14 @@ function TextSizeButtons({
   );
 }
 
-/** How fast the tab autoscrolls, from `MIN_SPEED` to `MAX_SPEED`. */
+/** How fast the tab autoscrolls, from 0, where it stays still until the slider moves up, to 1. */
 function SpeedSlider({ speed, onChange }: { speed: number; onChange: (speed: number) => void }) {
   return (
     <input
       type="range"
-      min={MIN_SPEED}
-      max={MAX_SPEED}
+      min={0}
+      max={1}
+      step={0.01}
       value={speed}
       aria-label="Autoscroll speed"
       onInput={(e) => onChange(Number(e.currentTarget.value))}
@@ -965,6 +960,7 @@ function SpeedSlider({ speed, onChange }: { speed: number; onChange: (speed: num
 /** The sticky row of controls over the tab on tablets and computers: transpose, simplify, flats, text size, autoscroll, Cast and print. */
 function TabToolbar({
   toolbarRef,
+  onUse,
   covers,
   transpose,
   onTranspose,
@@ -983,6 +979,8 @@ function TabToolbar({
   castButton,
 }: {
   toolbarRef: RefObject<HTMLDivElement | null>;
+  /** Called whenever it's used, or the keyboard gets to it */
+  onUse: () => void;
   /** Whether it sticks over the tab by itself, which a page turner's page leaves out */
   covers: boolean;
   transpose: number;
@@ -1006,7 +1004,18 @@ function TabToolbar({
   castButton: ComponentChildren;
 }) {
   return (
-    <div ref={toolbarRef} class="toolbar" data-covers={covers ? '' : undefined} role="toolbar" aria-label="Tab controls">
+    <div
+      ref={toolbarRef}
+      class="toolbar"
+      data-bar
+      data-covers={covers ? '' : undefined}
+      role="toolbar"
+      aria-label="Tab controls"
+      onPointerDown={onUse}
+      onInput={onUse}
+      onKeyDown={onUse}
+      onFocusIn={onUse}
+    >
       <TransposeButtons transpose={transpose} onTranspose={onTranspose} />
       {simplifyLabel !== null && (
         <button type="button" class={simplified ? 'primary' : undefined} title="Simplify chords" aria-pressed={simplified} onClick={onSimplify}>
@@ -1520,12 +1529,10 @@ function useTabShortcuts(actions: TabShortcutActions) {
   }, []);
 }
 
-/** Scrolls the window at `speed` (CSS px per second) while `active`; the tab in `article` is drawn up to a pixel further along, to move smoothly. */
-function useAutoscroll(active: boolean, speed: number, article: RefObject<HTMLElement | null>, onEnd: () => void) {
+/** Scrolls the window at `speed` (CSS px per second) while `active`, waiting at the end of the page as the app does; the tab in `article` is drawn up to a pixel further along, to move smoothly. */
+function useAutoscroll(active: boolean, speed: number, article: RefObject<HTMLElement | null>) {
   const speedRef = useRef(speed);
   speedRef.current = speed;
-  const onEndRef = useRef(onEnd);
-  onEndRef.current = onEnd;
   useEffect(() => {
     const content = article.current?.querySelector<HTMLElement>('.tab-content');
     if (!active || !content) return;
@@ -1536,14 +1543,19 @@ function useAutoscroll(active: boolean, speed: number, article: RefObject<HTMLEl
     content.style.willChange = 'transform';
 
     const step = (now: number) => {
+      frame = requestAnimationFrame(step);
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1) {
+        // the offset would keep nudging a tab that can't scroll further
+        last = now;
+        carry = 0;
+        content.style.transform = '';
+        return;
+      }
       const move = autoscrollStep(carry, Math.min(MAX_FRAME_MS, now - last), speedRef.current, window.devicePixelRatio);
       last = now;
       carry = move.carry;
       if (move.scroll > 0) window.scrollBy(0, move.scroll);
       content.style.transform = `translateY(${-move.offset}px)`;
-      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1;
-      if (atBottom) onEndRef.current();
-      else frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
 

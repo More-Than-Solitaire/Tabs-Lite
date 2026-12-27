@@ -9,7 +9,6 @@ import {
   encodeTvMessage,
   encodeCommand,
   fitsInMessage,
-  tvAutoscrollSpeed,
   yForContentPosition,
 } from './cast';
 
@@ -74,12 +73,6 @@ describe('cast messages', () => {
   it('counts message size in bytes', () => {
     expect(fitsInMessage('a'.repeat(65_536))).toBe(true);
     expect(fitsInMessage('é'.repeat(40_000))).toBe(false);
-  });
-
-  it("maps the website's autoscroll speed onto the TV's slider", () => {
-    expect(tvAutoscrollSpeed(1, 1, 10)).toBe(0);
-    expect(tvAutoscrollSpeed(10, 1, 10)).toBe(1);
-    expect(tvAutoscrollSpeed(5.5, 1, 10)).toBeCloseTo(0.5);
   });
 });
 

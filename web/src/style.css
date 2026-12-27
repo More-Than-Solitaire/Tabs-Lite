@@ -1486,6 +1486,16 @@ span.more-versions {
   border-bottom: 1px solid var(--border);
 }
 
+/* Autoscrolling (`bars-hidden`, on phones too): out of the way but still in the layout, so the tab doesn't jump, and there for the keyboard */
+.toolbar {
+  transition: opacity 0.25s;
+}
+
+.bars-hidden .toolbar {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .toolbar .group {
   display: flex;
   align-items: center;
@@ -1518,6 +1528,19 @@ span.more-versions {
 
 .tab-controls.pinned .toolbar {
   position: static;
+}
+
+/* only the pinned chords stay, with the tab showing where the toolbar was */
+.bars-hidden .tab-controls.pinned {
+  background: none;
+  pointer-events: none;
+}
+
+.bars-hidden .tab-controls.pinned .chord-strip {
+  margin-inline: -1rem;
+  padding-inline: 1rem;
+  background: var(--bg);
+  pointer-events: auto;
 }
 
 /* The pinned wrapper sticks at the very top, so the diagrams get their spacing from padding. */
@@ -4162,6 +4185,7 @@ fieldset.card legend {
   position: sticky;
   top: calc(var(--tab-sticky-top, 0px) + var(--safe-top));
   margin-top: 0.5rem;
+  transition: top 0.25s;
 }
 
 .chord-strip.chord-rail {
@@ -5667,7 +5691,6 @@ fieldset.card legend {
 
   .phone-tab .chord-rail-wrapper {
     margin-top: 0;
-    transition: top 0.25s;
   }
 
   /* The sheets of the tab screen */
@@ -5751,7 +5774,8 @@ fieldset.card legend {
   .tab-bar,
   .speed,
   .play-button,
-  .phone-tab .chord-rail-wrapper {
+  .toolbar,
+  .chord-rail-wrapper {
     animation: none;
     transition: none;
   }

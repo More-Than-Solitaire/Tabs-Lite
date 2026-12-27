@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { answerOffer, type CastConnection } from '../data/castConnection';
 import { createPairing, deletePairing, listenForOffer, sendAnswer, type Pairing } from '../data/castPairing';
 import { fetchTab } from '../data/tabs';
-import { MAX_FRAME_MS } from '../model/autoscroll';
+import { autoscrollPxPerSecond, DEFAULT_AUTOSCROLL_SPEED, MAX_FRAME_MS } from '../model/autoscroll';
 import { contentPositionAt, EMPTY_TV_STATE, yForContentPosition, type CastCommand, type TvState } from '../model/cast';
 import { formatCastCode, msUntilRenew } from '../model/castCode';
 import { CastReceiver, type OpenTab } from '../model/castReceiver';
@@ -20,9 +20,7 @@ import { withDefaults, type Tab } from '../model/tab';
 import { parseTabContent } from '../model/tabContent';
 import { TAB_LINE_HEIGHT } from '../model/tabLayout';
 import {
-  autoscrollPxPerSecond,
   clampFontSize,
-  DEFAULT_AUTOSCROLL_SPEED,
   DEFAULT_TV_FONT_SIZE_SP,
   normalizeSteps,
   pxPerDp,
