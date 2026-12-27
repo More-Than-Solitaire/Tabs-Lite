@@ -5528,10 +5528,24 @@ fieldset.card legend {
 
   /* as wide as the word, so the buttons stay under the finger */
   .tab-key .transpose .value {
-    min-width: 5.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 6.25rem;
     font-size: 0.95rem;
     font-weight: 600;
     opacity: 1;
+  }
+
+  .tab-key .transpose .half-steps {
+    flex: 1;
+    padding-left: 0.5rem;
+  }
+
+  /* clear of both the number and the up button, so it's easy to hit */
+  .tab-key .transpose .reset {
+    width: 2.75rem;
+    font-size: 1.15rem;
   }
 
   .tab-tools .cast-button {
@@ -5725,7 +5739,7 @@ fieldset.card legend {
 /* The smallest phones: the tab's controls still fit their row */
 @media (max-width: 349.98px) {
   .tab-key .transpose .value {
-    min-width: 4.75rem;
+    min-width: 5.5rem;
   }
 
   /* six strings in a row */

@@ -912,7 +912,18 @@ function TransposeButtons({
         −
       </button>
       <button type="button" class="value" title="Reset transpose" disabled={transpose === 0} onClick={() => onTranspose(() => 0)}>
-        {compact ? (transpose === 0 ? 'Transpose' : `${halfSteps} ✕`) : `Transpose ${halfSteps}`}
+        {compact && transpose !== 0 ? (
+          <>
+            <span class="half-steps">{halfSteps}</span>
+            <span class="reset" aria-hidden="true">
+              ✕
+            </span>
+          </>
+        ) : compact ? (
+          'Transpose'
+        ) : (
+          `Transpose ${halfSteps}`
+        )}
       </button>
       <button type="button" aria-label="Transpose up" onClick={() => onTranspose((t) => t + 1)}>
         +
