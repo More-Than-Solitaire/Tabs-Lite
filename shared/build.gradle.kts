@@ -113,3 +113,15 @@ listOf("testFullDebugUnitTest", "testFossDebugUnitTest").forEach { name ->
         dependsOn("testAndroidHostTest")
     }
 }
+
+// Replays Smart Scroll's recordings through the current code, to compare changes before releasing them:
+// ./gradlew :shared:replayChordFollowing --args="<folder of .tlcf files> [--save results.json] [--compare results.json]"
+tasks.register<JavaExec>("replayChordFollowing") {
+    group = "verification"
+    description = "Replays chord following recordings (.tlcf) and scores how well they're followed"
+    // it lives with the JVM tests, so it isn't in the apps
+    dependsOn("compileAndroidHostTest")
+    classpath({ tasks.named<Test>("testAndroidHostTest").get().classpath })
+    mainClass = "com.gbros.tabslite.audio.ReplayChordFollowingKt"
+    workingDir = rootDir
+}
