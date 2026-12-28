@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   appendEntries,
+  changePlaylists,
   createPlaylist,
   displayOrder,
   emptyLibrary,
@@ -33,6 +34,30 @@ describe('favorites', () => {
     expect(lib.favorites.entries[0]).toEqual({ tabId: '7567-1', transpose: 2, dateAdded: 100 });
     lib = toggleFavorite(lib, '7567-1', 0, 200);
     expect(isFavorite(lib, '7567-1')).toBe(false);
+  });
+});
+
+describe('changing which playlists have songs', () => {
+  const songs = ['a', 'b'].map((tabId) => ({ tabId, transpose: 1 }));
+  const has = (lib: ReturnType<typeof emptyLibrary>) => Object.fromEntries(lib.playlists.map((p) => [p.title, p.entries.map((e) => e.tabId)]));
+  const [withSet, set] = createPlaylist(emptyLibrary(), 'Set', '', 1);
+  const [both, old] = createPlaylist(withSet, 'Old', '', 1);
+  const before = updatePlaylist(
+    updatePlaylist(both, set.id, (p) => appendEntry(p, 'a', 0, 5)),
+    old.id,
+    (p) => ['a', 'x', 'b', 'a'].reduce((q, id) => appendEntry(q, id, 0, 5), p),
+  );
+
+  it('adds the ones that are missing, removes every copy, and makes the new playlist', () => {
+    const { library, undo } = changePlaylists(before, songs, { add: [{ id: set.id, songs }], remove: [old.id], newTitle: ' New ' }, 10);
+    expect(has(library)).toEqual({ Set: ['a', 'b'], Old: ['x'], New: ['a', 'b'] });
+    expect(has(undo(library))).toEqual(has(before));
+  });
+
+  it('keeps what changed since when undoing', () => {
+    const { library, undo } = changePlaylists(before, songs, { add: [{ id: set.id, songs }], remove: [] }, 10);
+    const later = updatePlaylist(library, set.id, (p) => appendEntry(p, 'z', 0, 20));
+    expect(has(undo(later)).Set).toEqual(['a', 'z']);
   });
 });
 

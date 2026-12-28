@@ -4,7 +4,7 @@ import { useBackToClose } from '../../router';
 import { appendEntries, FAVORITES_ID, isFavorite, removeAdded, updatePlaylist } from '../../model/playlists';
 import { isApplePlatform, selectionShortcut, TYPING_SELECTOR, type SelectionShortcut } from '../../model/shortcuts';
 import { updateLibrary, useLibrary } from '../../store/library';
-import { AddToPlaylistDialog, type SongToAdd } from './AddToPlaylistDialog';
+import { PlaylistsDialog, type SongToAdd } from './PlaylistsDialog';
 import { Icon } from './Icon';
 import { useLocalOnlyGuard } from './LocalOnly';
 import { showSnackbar } from './Snackbar';
@@ -36,11 +36,11 @@ export interface SongSelection {
 /**
  * Picking songs from `songs` to add somewhere or remove together, as in the app: a long press picks one, and then a tap
  * picks more. Render `bar`, which says how many are picked and has what can be done with them. `onRemove` gets the picked
- * songs' keys, and `excludedId` is the playlist they're in, which isn't offered to add them to.
+ * songs' keys.
  */
 export function useSongSelection(
   songs: SelectableSong[],
-  { onRemove, excludedId }: { onRemove: (keys: string[]) => void; excludedId?: string },
+  { onRemove }: { onRemove: (keys: string[]) => void },
 ): { selection: SongSelection; bar: ComponentChildren } {
   const enabled = useAppLayout() !== null;
   const library = useLibrary();
@@ -140,7 +140,7 @@ export function useSongSelection(
               <Icon name="heart" />
             </button>
           )}
-          <button type="button" class="icon-button" aria-label="Add to playlist" onClick={() => localOnly.guard(() => setAdding(true))}>
+          <button type="button" class="icon-button" aria-label="Playlists" onClick={() => localOnly.guard(() => setAdding(true))}>
             <Icon name="playlistAdd" />
           </button>
           {picked.every((s) => s.removable) && (
@@ -150,7 +150,7 @@ export function useSongSelection(
           )}
         </div>
       )}
-      {selecting && adding && <AddToPlaylistDialog songs={picked} excludedId={excludedId} onPicked={clear} onClose={() => setAdding(false)} />}
+      {selecting && adding && <PlaylistsDialog songs={picked} onChanged={clear} onClose={() => setAdding(false)} />}
       {localOnly.dialog}
     </>
   );

@@ -6,13 +6,16 @@ import { useAccount } from '../account/account';
 import { reportError } from '../sentry';
 import { fetchTabs, type Tab } from '../data/tabs';
 import { matchesSong } from '../model/savedSearch';
+import { filterSongs, NO_FILTER, type SongFilter } from '../model/songFilter';
 import { isPrivate } from '../model/sharing';
 import { deletePlaylist, displayOrder, FAVORITES_ID, getPlaylist, insertEntries, insertEntry, moveEntry, removeEntries, removeEntry, updatePlaylist, type PlaylistEntry } from '../model/playlists';
 import { navigate, useEntryState } from '../router';
+import { countMetric } from '../sentry';
 import { updateLibrary, useLibrary } from '../store/library';
 import { usePreferences, type SortBy } from '../store/settings';
 import { occurrenceKeys } from '../model/reorder';
 import { ActionRow } from './components/ActionRow';
+import { FavoritesFilter, MoreInPlaylist } from './components/FavoritesFilter';
 import { FeedbackButton, openFeedback } from './components/Feedback';
 import { Icon } from './components/Icon';
 import { FILTER_FROM, ListFilter } from './components/ListFilter';
@@ -60,6 +63,8 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const appLike = useAppLayout() !== null;
   /** What's typed to find a song in the list */
   const [filter, setFilter] = useEntryState('filter', '');
+  /** What Favorites is filtered by while its filter is open, null while it's closed */
+  const [songFilter, setSongFilter] = useEntryState<SongFilter | null>('songFilter', null);
   /** Whether an app's list shows each row's Remove button, for whoever can't or doesn't know to swipe */
   const [editing, setEditing] = useState(false);
   const [{ favoritesSort: sortBy }, updatePreferences] = usePreferences();
@@ -80,10 +85,17 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
         return { entry, index, key: keys[index], tab: tabs?.get(entry.tabId) };
       })
     : [];
+  const filterable = !isFavorites && rows.length >= FILTER_FROM;
+  // what isn't known by name yet can't be found
+  const found = useMemo(
+    () => (songFilter && playlist ? filterSongs(rows, songFilter, library.playlists, (row) => row.tab) : null),
+    [songFilter, library, sortBy, tabs],
+  );
+  const filtering = found ? !!songFilter?.text.trim() || !!songFilter?.picked.length : filterable && filter.trim() !== '';
+  const shown = !filtering ? rows : (found?.items ?? rows.filter(({ tab }) => tab && matchesSong(filter, tab)));
   const { selection, bar } = useSongSelection(
-    rows.map(({ entry, key, tab }) => ({ key, tabId: entry.tabId, transpose: entry.transpose, isPrivate: !!tab && isPrivate(tab), removable: true })),
+    shown.map(({ entry, key, tab }) => ({ key, tabId: entry.tabId, transpose: entry.transpose, isPrivate: !!tab && isPrivate(tab), removable: true })),
     {
-      excludedId: playlistId,
       onRemove: (picked) => {
         const removed = rows.filter((row) => picked.includes(row.key)).map(({ index, entry }) => ({ index, entry }));
         updateLibrary((lib) => updatePlaylist(lib, playlistId, (p) => removeEntries(p, removed.map((r) => r.index))));
@@ -129,10 +141,6 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   }
 
   const edit = (change: Parameters<typeof updatePlaylist>[2]) => updateLibrary((lib) => updatePlaylist(lib, playlistId, change));
-  const filterable = rows.length >= FILTER_FROM;
-  const filtering = filterable && filter.trim() !== '';
-  // what isn't known by name yet can't be found
-  const shown = filtering ? rows.filter(({ tab }) => tab && matchesSong(filter, tab)) : rows;
   const entryUrl = (row: (typeof rows)[number]) => playlistTabUrl(row.entry.tabId, { playlistId, index: row.index });
 
   /** Takes a tab out at once, and offers to put it back where it was */
@@ -165,10 +173,21 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
               {editing ? 'Done' : 'Edit'}
             </button>
           )}
+          {isFavorites && rows.length > 1 && !songFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                countMetric('song_filter.opened', { page: 'favorites' });
+                setSongFilter(NO_FILTER);
+              }}
+            >
+              Filter
+            </button>
+          )}
           {isFavorites ? (
             rows.length > 1 && (
               <label class="inline">
-                Sort{' '}
+                <span class={phone ? 'visually-hidden' : undefined}>Sort </span>
                 <select
                   value={sortBy}
                   onChange={(e) => updatePreferences({ favoritesSort: e.currentTarget.value as SortBy })}
@@ -226,8 +245,14 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
         </div>
       )}
 
-      {filterable && <ListFilter label={isFavorites ? 'Find in favorites' : 'Find in this playlist'} value={filter} onChange={setFilter} />}
-      {filtering && shown.length === 0 && <p class="status">No songs here match “{filter.trim()}”.</p>}
+      {filterable && <ListFilter label="Find in this playlist" value={filter} onChange={setFilter} />}
+      {filterable && filtering && shown.length === 0 && <p class="status">No songs here match “{filter.trim()}”.</p>}
+      {songFilter && found && (
+        <>
+          <FavoritesFilter filter={songFilter} onChange={setSongFilter} onClose={() => setSongFilter(null)} result={found} total={rows.length} playlists={library.playlists} />
+          {filtering && shown.length === 0 && <p class="status">No favorites match</p>}
+        </>
+      )}
 
       <ol ref={listRef} class={`song-list entry-list${swipes ? ' swipes' : ''}${selection.enabled ? ' selectable' : ''}${reorder.drag ? ' reordering' : ''}`}>
         {shown.map((row) => (
@@ -248,6 +273,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
           />
         ))}
       </ol>
+      {songFilter && <MoreInPlaylist filter={songFilter} playlists={library.playlists} favorites={library.favorites} />}
       <p class="visually-hidden" aria-live="polite">
         {reorder.announcement}
       </p>
