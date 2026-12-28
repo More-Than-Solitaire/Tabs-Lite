@@ -53,6 +53,7 @@ import { Icon } from './views/components/Icon';
 import { LoadProblem } from './views/components/LoadProblem';
 import { PhoneHeader, PhoneNav } from './views/components/PhoneNav';
 import { SignInLink } from './views/components/SignInLink';
+import { ShortcutList } from './views/components/ShortcutList';
 import { Snackbar } from './views/components/Snackbar';
 import { SponsorDialog } from './views/components/SponsorDialog';
 import { usePageChange } from './views/components/usePageChange';
@@ -336,9 +337,9 @@ function Footer() {
 }
 
 /**
- * Ctrl/⌘ F focuses the page's search field (the browser's find in page still works on pages without one), and /
- * does too, going to the home page's search field (Pro accounts' home page has one) from a page without one. Never
- * while typing or in a dialog.
+ * Ctrl/⌘ F focuses the page's search field (the browser's find in page still works on pages without one), and
+ * Ctrl/⌘ K or / does too, going to the home page's search field (Pro accounts' home page has one) from a page
+ * without one. Never while typing or in a dialog, and not from the tab editor, which it would leave.
  */
 function startSearchShortcut() {
   const apple = isApplePlatform(navigator.platform);
@@ -353,7 +354,7 @@ function startSearchShortcut() {
       event.preventDefault();
       field.focus();
       field.select();
-    } else if (shortcut === 'slash' && getAccount().isPlus) {
+    } else if (shortcut === 'search' && getAccount().isPlus && !document.querySelector('main .create-editor')) {
       event.preventDefault();
       navigate('/'); // its search field takes focus as it opens
     }
@@ -384,6 +385,7 @@ function Root() {
       <Snackbar />
       <SponsorDialog />
       <ConfirmDialog />
+      <ShortcutList />
       <p class="visually-hidden" aria-live="polite">
         {announcement}
       </p>

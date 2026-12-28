@@ -4,6 +4,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.material3.LocalRippleThemeConfiguration
+import androidx.compose.material3.RippleDefaults
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.darkColorScheme
@@ -106,8 +110,8 @@ fun useDarkTheme(theme: ThemeSelection): Boolean = when (theme) {
 private const val TV_FOCUSED_ALPHA = 0.4f
 
 /**
- * The app's Material theme in [theme]'s light or dark colors; [strongFocus] makes the focused control stand out,
- * for a screen that's used with a remote from across a room.
+ * The app's Material theme in [theme]'s light or dark colors, with a ring around the control a keyboard is on;
+ * [strongFocus] fills it instead, for a screen that's used with a remote from across a room.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,7 +134,11 @@ fun AppTheme(
             )
             CompositionLocalProvider(LocalRippleConfiguration provides ripple, content = content)
         } else {
-            content()
+            // Material's own tint is too faint to follow with a keyboard. Touched, only a text field has the focus,
+            // and its cursor shows that.
+            val usingKeys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+            val focus = if (usingKeys) RippleDefaults.InsetFocusRingThemeConfiguration else RippleDefaults.OpacityFocusThemeConfiguration
+            CompositionLocalProvider(LocalRippleThemeConfiguration provides focus, content = content)
         }
     }
 }

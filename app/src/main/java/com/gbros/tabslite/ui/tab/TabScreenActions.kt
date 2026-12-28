@@ -59,6 +59,8 @@ class TabActions(
     val onZoom: (zoomFactor: Float) -> Unit = {},
     /** The user is done changing the text size, so it can be saved */
     val onZoomFinished: () -> Unit = {},
+    /** Puts the text back to its default size */
+    val onZoomReset: () -> Unit = {},
     /** The user picked the font of the tab */
     val onFontStyleChange: (FontStyle) -> Unit = {},
     /** The user picked how much of the tab to show */
@@ -131,6 +133,8 @@ class TabAutoscrollActions(
     val onVolumeKeyStep: (faster: Boolean) -> Unit = {},
     /** The volume key that changed the speed was let go */
     val onVolumeKeyReleased: () -> Unit = {},
+    /** A keyboard shortcut changed the speed a step */
+    val onKeyboardSpeedStep: (faster: Boolean) -> Unit = {},
     /** The user picked how the tab scrolls */
     val onModeChange: (AutoscrollMode) -> Unit = {},
     /** Starts autoscroll, which was running where the screen's [TabPlaceKeeper] starts */

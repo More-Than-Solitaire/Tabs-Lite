@@ -3217,6 +3217,16 @@ fieldset.card legend {
   font-size: 0.85rem;
 }
 
+/* The message in the fret pad's place while a keyboard is used */
+.fret-pad-hidden {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.fret-pad-hidden .hint,
 .fret-pad-head .hint {
   flex: 1;
 }
@@ -6154,4 +6164,23 @@ fieldset.card legend {
   .tab-content {
     font-size: 10pt !important;
   }
+}
+
+/* The list of keyboard shortcuts (ShortcutList) */
+.shortcut-group h3 {
+  margin: 1rem 0 0.25rem;
+}
+.shortcut-group dl {
+  margin: 0;
+}
+.shortcut-group dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.25rem 0;
+}
+.shortcut-group dd {
+  margin: 0;
+  white-space: nowrap;
+  font-weight: 600;
 }

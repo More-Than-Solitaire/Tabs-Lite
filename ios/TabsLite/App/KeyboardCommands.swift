@@ -19,9 +19,12 @@ struct TabCommands: Equatable {
     let id: ID
     var biggerText: () -> Void
     var smallerText: () -> Void
+    var resetText: () -> Void
     var transposeUp: (() -> Void)?
     var transposeDown: (() -> Void)?
     var toggleAutoscroll: () -> Void
+    var stepAutoscrollSpeed: (_ faster: Bool) -> Void
+    var toggleFavorite: () -> Void
     var nextSong: (() -> Void)?
     var previousSong: (() -> Void)?
 
@@ -51,8 +54,9 @@ extension FocusedValues {
 }
 
 /// The app's keyboard shortcuts, listed when ⌘ is held (and in the menu bar on iPadOS 26), with the same keys
-/// as on Android: ⌘F searches, and on a tab ⌘+ / ⌘− change the text size, ⌥↑ / ⌥↓ transpose, ⌘↩ starts or
-/// pauses autoscroll, and ⌘← / ⌘→ open the previous or next song in the playlist.
+/// as on Android: ⌘F searches, and on a tab ⌘+ / ⌘− / ⌘0 change the text size, ⌥↑ / ⌥↓ transpose, ⌘↩ starts or
+/// pauses autoscroll, ⌘↑ / ⌘↓ change its speed, ⌘D adds it to Favorites, and ⌘← / ⌘→ open the previous or next song in
+/// the playlist. ⌘, opens the settings, as in every app.
 struct AppCommands: Commands {
     @FocusedValue(\.windowRouter) private var router
     @FocusedValue(\.tabCommands) private var tab
@@ -63,12 +67,20 @@ struct AppCommands: Commands {
                 .keyboardShortcut("f", modifiers: .command)
                 .disabled(router == nil)
         }
+        CommandGroup(replacing: .appSettings) {
+            Button(L.s("generic_action_menu")) { router?.showingSettings = true }
+                .keyboardShortcut(",", modifiers: .command)
+                .disabled(router == nil)
+        }
         CommandMenu(L.s("shortcut_group_tab")) {
             Button(L.s("shortcut_text_bigger")) { tab?.biggerText() }
                 .keyboardShortcut("+", modifiers: .command)
                 .disabled(tab == nil)
             Button(L.s("shortcut_text_smaller")) { tab?.smallerText() }
                 .keyboardShortcut("-", modifiers: .command)
+                .disabled(tab == nil)
+            Button(L.s("shortcut_text_reset")) { tab?.resetText() }
+                .keyboardShortcut("0", modifiers: .command)
                 .disabled(tab == nil)
             Divider()
             Button(L.s("shortcut_transpose_up")) { tab?.transposeUp?() }
@@ -80,6 +92,16 @@ struct AppCommands: Commands {
             Divider()
             Button(L.s("shortcut_toggle_autoscroll")) { tab?.toggleAutoscroll() }
                 .keyboardShortcut(.return, modifiers: .command)
+                .disabled(tab == nil)
+            Button(L.s("shortcut_autoscroll_faster")) { tab?.stepAutoscrollSpeed(true) }
+                .keyboardShortcut(.upArrow, modifiers: .command)
+                .disabled(tab == nil)
+            Button(L.s("shortcut_autoscroll_slower")) { tab?.stepAutoscrollSpeed(false) }
+                .keyboardShortcut(.downArrow, modifiers: .command)
+                .disabled(tab == nil)
+            Divider()
+            Button(L.s("shortcut_favorite")) { tab?.toggleFavorite() }
+                .keyboardShortcut("d", modifiers: .command)
                 .disabled(tab == nil)
             Divider()
             Button(L.s("shortcut_previous_song")) { tab?.previousSong?() }

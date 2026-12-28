@@ -1320,6 +1320,18 @@
         }
       }
     },
+    "action_show_fret_pad": {
+      "comment": "Button beside the message that the pad of keys for writing guitar tablature is hidden: shows it again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show"
+          }
+        }
+      }
+    },
     "action_sign_in": {
       "comment": "Button that opens the account screen so the user can sign in",
       "extractionState": "manual",
@@ -6613,6 +6625,18 @@
         }
       }
     },
+    "message_fret_pad_hidden": {
+      "comment": "Shown in the tab editor in place of the on-screen pad of keys for writing guitar tablature, once the user types on a physical keyboard. A Show button is beside it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keyboard detected, fret pad hidden"
+          }
+        }
+      }
+    },
     "message_fret_pad_hint": {
       "comment": "Help text above the pad of keys for writing guitar tablature: tapping two digits quickly writes one two-digit fret number",
       "extractionState": "manual",
@@ -7851,6 +7875,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't delete your tab. Check your internet connection and try again."
+          }
+        }
+      }
+    },
+    "message_tab_draft_saved": {
+      "comment": "Message shown after the user saved what they're writing as a draft with a keyboard shortcut, and carries on writing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft saved"
           }
         }
       }
@@ -9607,14 +9643,98 @@
         }
       }
     },
+    "shortcut_autoscroll_faster": {
+      "comment": "Keyboard shortcut list entry: make autoscroll faster",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faster autoscroll"
+          }
+        }
+      }
+    },
+    "shortcut_autoscroll_slower": {
+      "comment": "Keyboard shortcut list entry: make autoscroll slower",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slower autoscroll"
+          }
+        }
+      }
+    },
+    "shortcut_back": {
+      "comment": "Keyboard shortcut list entry: close what's open, or go back a screen",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close or go back"
+          }
+        }
+      }
+    },
+    "shortcut_favorite": {
+      "comment": "Keyboard shortcut list entry: add the tab to Favorites, or remove it if it's there",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add or remove favorite"
+          }
+        }
+      }
+    },
+    "shortcut_group_editor": {
+      "comment": "Heading in the keyboard shortcuts list above the shortcuts that work while writing a tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tab editor"
+          }
+        }
+      }
+    },
+    "shortcut_group_selection": {
+      "comment": "Heading in the keyboard shortcuts list above the shortcuts that work while songs are selected in a list",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected songs"
+          }
+        }
+      }
+    },
     "shortcut_group_tab": {
-      "comment": "Heading in Android's keyboard shortcuts list (Meta+/) above the shortcuts that work while a tab is open",
+      "comment": "Heading in Android's keyboard shortcuts list (Ctrl+/) above the shortcuts that work while a tab is open",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Tab"
+          }
+        }
+      }
+    },
+    "shortcut_list": {
+      "comment": "Keyboard shortcut list entry, for the shortcut that opens the list itself, and the row in the app's menu that opens it while a keyboard is connected",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keyboard shortcuts"
           }
         }
       }
@@ -9643,6 +9763,30 @@
         }
       }
     },
+    "shortcut_remove_selected": {
+      "comment": "Keyboard shortcut list entry: remove the selected songs from the list, after asking",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "shortcut_select_all": {
+      "comment": "Keyboard shortcut list entry: select every song in the list",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select all"
+          }
+        }
+      }
+    },
     "shortcut_text_bigger": {
       "comment": "Keyboard shortcut list entry: make the tab's text bigger",
       "extractionState": "manual",
@@ -9651,6 +9795,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bigger text"
+          }
+        }
+      }
+    },
+    "shortcut_text_reset": {
+      "comment": "Keyboard shortcut list entry: put the tab's text back to its normal size",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal text size"
           }
         }
       }

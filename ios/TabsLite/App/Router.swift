@@ -219,8 +219,10 @@ final class Router {
     /// ⌘F asked for the search field, which the search field showing next takes (and clears)
     var searchRequested = false
 
-    /// ⌘F: open the search field of the screen showing, or the Search tab's when this one has none
+    /// ⌘F: open the search field of the screen showing, or the Search tab's when this one has none. Does nothing in the tab editor, where it
+    /// would interrupt writing.
     func requestSearch() {
+        if case .createTabContent = current.last { return }
         showingSettings = false
         switch current.last {
         case .search, .artistSongs, .songVersion: break

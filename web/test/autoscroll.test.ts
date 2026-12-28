@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { autoscrollStep } from '../src/model/autoscroll';
+import { autoscrollSpeedStep, autoscrollStep } from '../src/model/autoscroll';
 
 it('covers the right distance whatever the frame rate', () => {
   for (const frameMs of [1000 / 120, 1000 / 60, 40]) {
@@ -30,4 +30,11 @@ it('never moves back between frames', () => {
     expect(scrolled + step.offset).toBeGreaterThanOrEqual(last);
     last = scrolled + step.offset;
   }
+});
+
+it('steps the speed by tenths, as the app does', () => {
+  expect(autoscrollSpeedStep(0.53, true)).toBe(0.6);
+  expect(autoscrollSpeedStep(0.5, false)).toBe(0.4);
+  expect(autoscrollSpeedStep(0.97, true)).toBe(1);
+  expect(autoscrollSpeedStep(0, false)).toBe(0);
 });
