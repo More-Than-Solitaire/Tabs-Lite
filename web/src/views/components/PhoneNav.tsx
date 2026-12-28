@@ -10,6 +10,8 @@ import { openFeedback } from './Feedback';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { TITLE_SUFFIX } from './usePageChange';
+import { useDrafts } from '../../store/tabDrafts';
+import { DRAFTS_PATH } from '../routes';
 import { NewResponseDot, NewResponsesLink } from './ReviewResponses';
 
 /** How far a page has to be scrolled for its title to show in the bar, in px */
@@ -120,6 +122,7 @@ export function PhoneNav({ path, layout }: { path: string; layout: AppLayout }) 
 /** The signed-in account's initial, or a person, which opens a sheet with the account, the settings and the site's other pages. */
 function AvatarButton() {
   const { user, isPlus, isAdmin } = useAccount();
+  const drafts = useDrafts().length;
   const [open, setOpen] = useState(false);
   const name = user && (user.displayName || user.email);
   return (
@@ -154,6 +157,11 @@ function AvatarButton() {
             <ActionRow icon="edit" href="/create">
               Contribute a tab
             </ActionRow>
+            {drafts > 0 && (
+              <ActionRow icon="edit" href={DRAFTS_PATH} detail="Tabs you haven’t finished">
+                Drafts ({drafts})
+              </ActionRow>
+            )}
             <ActionRow
               icon="feedback"
               detail="Report a bug or suggest an idea"

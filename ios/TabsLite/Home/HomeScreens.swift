@@ -350,6 +350,12 @@ struct SettingsScreen: View {
                 Button { importKind = .tab; importing = true } label: {
                     ActionRowLabel(L.s("menu_action_import_tab"), detail: L.s("menu_description_import_tab"), systemImage: "square.and.arrow.down")
                 }
+                if state.draftCount > 0 {
+                    NavigationLink(value: Route.drafts) {
+                        Label(L.s("menu_action_drafts", state.draftCount), systemImage: DraftSummary.systemImage)
+                    }
+                    .accessibilityIdentifier("settings-drafts")
+                }
             }
 
             Section(L.s("menu_section_backup")) {

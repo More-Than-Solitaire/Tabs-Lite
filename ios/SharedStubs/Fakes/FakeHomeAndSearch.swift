@@ -52,6 +52,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
         state.storageFull = storage.startedFull
         state.proAvailable = store.proAvailable
         state.newResponses = store.newResponses
+        state.draftCount = store.drafts.count
         return state
     }
 

@@ -10,7 +10,9 @@ import { chordsInstrument, versionGroups } from '../../model/versions';
 import { useBackToClose } from '../../router';
 import { reportError } from '../../sentry';
 import { useLibrary } from '../../store/library';
-import { tabUrl } from '../routes';
+import { draftKindText, draftsOfSong, editedAgo } from '../../model/tabDraft';
+import { useDrafts } from '../../store/tabDrafts';
+import { draftUrl, tabUrl } from '../routes';
 import { capitalize, versionDetails } from '../text';
 import { Icon, type IconName } from './Icon';
 import { Modal } from './Modal';
@@ -78,6 +80,7 @@ export function VersionPicker({ tab, uid, phone }: { tab: Tab; uid: string | nul
 function VersionOptions({ tab, uid, onClose }: { tab: Tab; uid: string | null; onClose: () => void }) {
   const [versions, setVersions] = useState(() => knownSongVersions(tab.songId));
   const [failed, setFailed] = useState(false);
+  const drafts = draftsOfSong(useDrafts(), tab.songId, [tab.id, ...(versions ?? []).map((v) => v.id)]);
   /** Goes up to load the versions again after that failed */
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -98,6 +101,21 @@ function VersionOptions({ tab, uid, onClose }: { tab: Tab; uid: string | null; o
 
   return (
     <>
+      {drafts.length > 0 && (
+        <ul class="version-options version-drafts">
+          {drafts.map((draft) => (
+            <li key={draft.key}>
+              <a class="version-option" href={draftUrl(draft, tab.songId)}>
+                <span class="version-text">
+                  <span class="version-title">{draftKindText(draft.kind)}</span>
+                  <small>{draft.editedAt === null ? draft.firstLine : editedAgo(draft.editedAt)}</small>
+                </span>
+                <span class="pending-badge">Draft</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
       {versionGroups(versions ?? [], tab).map((group, i) => (
         <details key={group.kind} class="version-group" open={i === 0}>
           <summary>
