@@ -183,9 +183,6 @@ public struct AutoscrollUiState: Hashable, Sendable {
     public var canFollowChords = false
     public var followStatus: ChordFollowStatus? = nil
     public var buttonOpacity: Double = 1
-    public var hideSystemBars = false
-    /// Kotlin's: whether the navigation, tab and status bars are hidden now
-    public var systemBarsHidden = false
     /// Kotlin's: the delay in milliseconds between 1px autoscrolls for `sliderPosition` (the speed curve,
     /// `autoscrollDelayMs`), or nil at the bottom of the slider, which stops scrolling
     public var delayMs: Double? = 17.2
@@ -493,6 +490,8 @@ public struct TabUiState: Hashable, Sendable {
     public var ownFix: OwnFixStatus? = nil
     /// The review of the user's own tab, or of the fix `tab` is shown with, is taking longer than normal
     public var isReviewSlow = false
+    /// Whether to hide the status bar while the tab is open, and the toolbars while it autoscrolls; false without Pro
+    public var immersiveMode = false
     public var fontSizeSp: Double = 14
     public var fontStyle: FontStyle = .modern
     public var pageTurnerMode: PageTurnerMode = .off
@@ -841,7 +840,7 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     /// Whether someone is signed in, which Smart Scroll (chord following, a beta) needs
     public var signedIn = false
     public var autoscrollButtonOpacity: Double = 1
-    public var autoscrollHideSystemBars = false
+    public var immersiveMode = false
     public var pageTurnerMode: PageTurnerMode = .autoscroll
     public var isPlus = false
     /// Whether Pro features are shown at all; without Pro in this edition, the Pro settings are hidden

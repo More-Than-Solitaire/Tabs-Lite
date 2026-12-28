@@ -567,6 +567,7 @@ private fun TabViewModel.tabActions(onSharePrivateTab: () -> Unit, onJoin: (() -
     onZoom = ::onZoom,
     onZoomFinished = ::onZoomFinished,
     onFontStyleChange = ::onFontStyleChange,
+    onImmersiveModeChange = ::onImmersiveModeChange,
     onRate = ::onRate,
     onSaveNote = ::onSaveNote,
     onRetryNote = ::onRetryNote,
@@ -773,7 +774,7 @@ fun TabScreen(
         val pinnedChordsStuckFraction by rememberPinnedChordsStuckFraction(scrollState, layout.stickyHeaderItemIndex)
 
         KeepScreenOn()
-        HideSystemBars(hidden = state.autoscroll.systemBarsHidden)
+        HideSystemBars(hidden = state.immersiveMode)
 
         val lineHeightPx = with(LocalDensity.current) { state.fontSizeSp.sp.toPx() } * LINE_HEIGHT_FACTOR
         // distances to scroll while following chords, which then carries on from there rather than scrolling back

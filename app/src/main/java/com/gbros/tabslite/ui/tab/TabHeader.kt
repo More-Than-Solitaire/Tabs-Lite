@@ -235,6 +235,11 @@ private fun HeaderTopBar(
         onUseFlatsToggled = { chordActions.onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
         monospace = state.fontStyle == FontStyle.Mono,
         onMonospaceToggled = { actions.onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
+        immersiveMode = state.immersiveMode,
+        showImmersiveMode = state.chords.proAvailable,
+        isPlus = state.chords.isPlus,
+        // without Pro it opens the account screen, as it does in the settings
+        onImmersiveModeToggled = { if (state.chords.isPlus) actions.onImmersiveModeChange(it) else navigation.toAccount() },
         onReportProblemClick = onReportProblem,
         showImport = state.showImport,
         showNote = state.showNote,

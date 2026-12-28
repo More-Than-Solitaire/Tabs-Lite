@@ -86,9 +86,13 @@
     "value": "Dark",
     "comment": "Option of the Appearance setting that is always dark mode"
   },
-  "ios_autoscroll_hide_bars_description": {
-    "value": "Hide the status bar and toolbars while autoscroll is running. Tap the tab to show them for a moment.",
-    "comment": "Explanation under the setting that goes full screen while autoscroll is running"
+  "ios_immersive_mode_description": {
+    "value": "Hide the status bar while a tab is open, and the toolbars too while autoscroll is running. Tap the tab to show them for a moment.",
+    "comment": "Explanation under the Immersive mode setting"
+  },
+  "ios_immersive_mode_pro_needed": {
+    "value": "Immersive mode needs Tabs Lite Pro.",
+    "comment": "Shown when someone without Pro picks Immersive mode in a tab's menu"
   },
   "ios_account_and_pro_title": {
     "value": "Account & Pro",

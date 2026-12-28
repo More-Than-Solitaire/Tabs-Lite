@@ -12,7 +12,7 @@ public struct FakeSettings: Hashable {
     public var fontStyle: FontStyle = .modern
     public var autoscrollMode: AutoscrollMode = .timed
     public var autoscrollButtonOpacity: Double = 1
-    public var autoscrollHideSystemBars = false
+    public var immersiveMode = false
     public var pageTurnerMode: PageTurnerMode = .autoscroll
     public var chordNotation: ChordNotation = .english
     public var instrument: Instrument = .guitar

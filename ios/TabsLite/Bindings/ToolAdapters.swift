@@ -61,7 +61,7 @@ final class AdvancedSettingsAdapter: ViewModelAdapter<Shared.AdvancedSettingsVie
     func setAppTheme(theme: SharedStubs.ThemeSelection) { kotlin.setAppTheme(theme: theme.sameCase(in: Shared.ThemeSelection.self)) }
     func setAutoscrollMode(mode: SharedStubs.AutoscrollMode) { kotlin.setAutoscrollMode(mode: mode.sameCase(in: Shared.AutoscrollMode.self)) }
     func setAutoscrollButtonOpacity(opacity: Double) { kotlin.setAutoscrollButtonOpacity(opacity: Float(opacity)) }
-    func setAutoscrollHideSystemBars(hide: Bool) { kotlin.setAutoscrollHideSystemBars(hide: hide) }
+    func setImmersiveMode(immersive: Bool) { kotlin.setImmersiveMode(immersive: immersive) }
     func setPageTurnerMode(mode: SharedStubs.PageTurnerMode) { kotlin.setPageTurnerMode(mode: mode.sameCase(in: Shared.PageTurnerMode.self)) }
     func setAdminMode(on: Bool) { kotlin.setAdminMode(on: on) }
     func setChordNotation(notation: SharedStubs.ChordNotation) { kotlin.setChordNotation(notation: notation.sameCase(in: Shared.ChordNotation.self)) }
@@ -150,7 +150,7 @@ extension SharedStubs.AdvancedSettingsUiState {
         appTheme = state.appTheme.sameCase(in: SharedStubs.ThemeSelection.self)
         autoscrollMode = state.autoscrollMode.sameCase(in: SharedStubs.AutoscrollMode.self)
         autoscrollButtonOpacity = Double(state.autoscrollButtonOpacity)
-        autoscrollHideSystemBars = state.autoscrollHideSystemBars
+        immersiveMode = state.immersiveMode
         pageTurnerMode = state.pageTurnerMode.sameCase(in: SharedStubs.PageTurnerMode.self)
         isPlus = state.isPlus
         proAvailable = state.proAvailable

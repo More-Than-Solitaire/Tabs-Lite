@@ -60,6 +60,8 @@ class TabActions(
     val onZoomFinished: () -> Unit = {},
     /** The user picked the font of the tab */
     val onFontStyleChange: (FontStyle) -> Unit = {},
+    /** Hides the phone's status and navigation bars while tabs are open, or shows them */
+    val onImmersiveModeChange: (immersive: Boolean) -> Unit = {},
     /** Rates the tab from 1 to 5 */
     val onRate: (stars: Int) -> Unit = {},
     /** Saves the user's note on the tab */
