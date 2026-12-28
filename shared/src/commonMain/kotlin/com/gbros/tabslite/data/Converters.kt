@@ -10,9 +10,10 @@ class Converters {
     @TypeConverter
     fun arrayListToJson(value: ArrayList<String>?): String = GsonCompatibleJson.encodeStrings(value)
 
-    /** The strings in a JSON array; empty for `null` */
+    /** The strings in a JSON array; empty for `null` and for no text, the default old migrations gave `tabs.recommended` */
     @TypeConverter
-    fun jsonToArrayList(value: String): ArrayList<String> = ArrayList(GsonCompatibleJson.decodeStrings(value))
+    fun jsonToArrayList(value: String): ArrayList<String> =
+        if (value.isEmpty()) ArrayList() else ArrayList(GsonCompatibleJson.decodeStrings(value))
     
     /** [markers] as a JSON array */
     @TypeConverter

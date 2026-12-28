@@ -42,7 +42,7 @@ import {
 import { addedStaff, changeStaffStrings, closeFretPad, deletedStaff, deleteStaff, documentEditorState, instrumentAfter, insertTablature, redo, replaceContent, restoreStaff, startEditing, undo, type DocumentEditorState } from '../model/documentEditor';
 import { importedSongMatch, NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
 import { isFavorite, toggleFavorite } from '../model/playlists';
-import { changedSinceDraft, draftKey, sameDraft, tabToSend, type TabDraft, type UnansweredTab } from '../model/tabDraft';
+import { changedSinceDraft, draftKey, isDraftFor, sameDraft, tabToSend, type TabDraft, type UnansweredTab } from '../model/tabDraft';
 import {
   MAX_TAB_FILE_BYTES,
   readTabFile,
@@ -55,7 +55,7 @@ import {
 import { fullTypeOf } from '../model/versions';
 import { goBack, guardNavigation, navigate, useAskBeforeBackLeavesSite, useBackToClose } from '../router';
 import { updateLibrary } from '../store/library';
-import { deleteSavedDraft, keepWorkingDraft, savedDraft, saveDraft, workingDraft } from '../store/tabDrafts';
+import { deleteSavedDraft, keepWorkingDraft, saveAnotherDraft, savedDraft, saveDraft, updateDraftUnanswered, useDrafts, workingDraft } from '../store/tabDrafts';
 import { askToConfirm } from './components/ConfirmDialog';
 import { DocumentEditor } from './components/DocumentEditor';
 import { FeedbackButton } from './components/Feedback';
@@ -70,7 +70,7 @@ import { showSnackbar } from './components/Snackbar';
 import { TabGuideCard } from './components/TabGuideCard';
 import { TabPreview } from './components/TabPreview';
 import { useTitle } from './components/useTitle';
-import { createTabUrl, songUrl, tabUrl } from './routes';
+import { createTabUrl, DRAFTS_PATH, songUrl, tabUrl } from './routes';
 import { SongPicker } from './SongPicker';
 import { capitalize } from './text';
 
@@ -142,7 +142,8 @@ const capoText = (capo: number) => (capo === 0 ? 'none' : String(capo));
  * starting from `fromTabId`; suggest a fix to `fixTabId`; or edit your own private or pending tab
  * `editTabId` (the app's Create Tab Content screen). The tab's details are chips above the editor,
  * and a review lists anything still missing before submitting. Leaving with changes offers to save
- * them as a draft on this browser, which opens the next time the page opens for the same thing.
+ * them as a draft on this browser, listed with the others on the drafts page. A new tab or version starts
+ * empty unless it's opened with one (`draftToOpen`); a fix or an edit goes on from the tab's draft, if it has one.
  */
 export function CreateTabPage({
   songId,
@@ -152,6 +153,7 @@ export function CreateTabPage({
   fixTabId,
   editTabId,
   startInReview = false,
+  draftToOpen,
 }: {
   songId?: string;
   songQuery?: string;
@@ -161,6 +163,8 @@ export function CreateTabPage({
   editTabId?: string;
   /** Start on the review, going on from the one of a fix that became this new version */
   startInReview?: boolean;
+  /** The key of the saved draft to go on with */
+  draftToOpen?: string;
 }) {
   const mode: Mode = fixTabId ? 'fix' : editTabId ? 'edit' : fromTabId ? 'version' : 'new';
   /** The tab a fix or an edit is of */
@@ -172,19 +176,25 @@ export function CreateTabPage({
   const uid = account.user?.uid;
   const key = draftKey({ songId, fromTabId, fixTabId, editTabId });
 
+  /** The saved draft the page opens with: the one asked for, or the tab's own for a fix or an edit, which has only one */
+  const opened = creating ? (draftToOpen && isDraftFor(draftToOpen, key) ? draftToOpen : null) : key;
+  /** Where what's being written is kept, apart for each draft, so opening one doesn't show what was written in another */
+  const workingKey = creating && opened ? `draft:${opened}` : key;
+
   /** What this browser has kept for the page: what was being written before a reload, or else the draft the user saved */
   const [restored] = useState(() => {
-    const working = workingDraft(key);
+    const working = workingDraft(workingKey);
     if (working) return working;
-    const saved = savedDraft(key);
-    return saved ? { draft: saved, isSavedDraft: true } : null;
+    const saved = opened && savedDraft(opened);
+    return saved ? { draft: saved, savedAs: opened } : null;
   });
   const start = restored?.draft;
-  /** This came from a fix, and the user had saved another draft of a version, which finishing this one must leave alone */
-  const [besideSavedDraft] = useState(() => startInReview && !!restored && !restored.isSavedDraft && !!savedDraft(key));
+  /** The key of the saved draft the page is carrying on from, or null if there's none */
+  const [savedAs, setSavedAs] = useState(restored?.savedAs ?? null);
   const forgetSavedDraft = () => {
-    if (!besideSavedDraft) deleteSavedDraft(key);
+    if (savedAs) deleteSavedDraft(savedAs);
   };
+  const drafts = useDrafts();
 
   const [songState, setSongState] = useState<SongState>(songId ? { kind: 'loading' } : { kind: 'none' });
   /** A new tab's song, picked in the editor */
@@ -237,12 +247,10 @@ export function CreateTabPage({
   const [ownTab, setOwnTab] = useState<Tab | null>(null);
   /** Whether submitting publishes at once, without waiting for review: an admin's does, unless the tab is private */
   const publishes = account.isAdmin && (mode === 'edit' ? !!ownTab && ownTab.status !== PRIVATE : mode === 'fix' || !keepPrivate);
-  /** The page is carrying on from the draft the user saved */
-  const [isSavedDraft, setIsSavedDraft] = useState(restored?.isSavedDraft ?? false);
   /** The fields as the page filled them in, before the user changed anything (the app's baseline) */
   const [baseline, setBaseline] = useState<TabDraft | null>(null);
   /** The fields as they are in the draft the user saved, which leaving doesn't lose */
-  const [saved, setSaved] = useState<TabDraft | null>(restored?.isSavedDraft ? restored.draft : null);
+  const [saved, setSaved] = useState<TabDraft | null>(restored?.savedAs ? restored.draft : null);
   /** The content and capo the page was filled in with (from the tab, or the last file imported), to tell whether the user changed them */
   const startedWith = useRef({ content: start?.fields.content ?? '', capo: start?.fields.capo ?? 0 });
   const fileInput = useRef<HTMLInputElement>(null);
@@ -507,8 +515,8 @@ export function CreateTabPage({
   // Keep what's written in this browser tab as it changes, so a reload carries on from it.
   useEffect(() => {
     if (mayLeave.current) return;
-    keepWorkingDraft(key, changed && submission.kind !== 'done' ? { draft: snapshot, isSavedDraft } : null);
-  }, [key, markup, details, tabKind, summary, picked, keepPrivate, writtenFrom, unanswered, changed, isSavedDraft, submission.kind]);
+    keepWorkingDraft(workingKey, changed && submission.kind !== 'done' ? { draft: snapshot, savedAs } : null);
+  }, [workingKey, markup, details, tabKind, summary, picked, keepPrivate, writtenFrom, unanswered, changed, savedAs, submission.kind]);
 
   // Ask before leaving the page (a link, Back) with changes, offering to save them as a draft; the
   // browser asks before reloading or closing it.
@@ -535,7 +543,7 @@ export function CreateTabPage({
   /** Leave the page without asking, forgetting what was being written in it */
   const leaveWith = (leave: () => void) => {
     mayLeave.current = true;
-    keepWorkingDraft(key, null);
+    keepWorkingDraft(workingKey, null);
     leave();
   };
 
@@ -544,9 +552,17 @@ export function CreateTabPage({
     else navigate('/', true);
   };
 
+  /** Saves what's written, in the draft the page carries on from or else beside the others, and returns its key. Throws if the browser won't. */
+  const saveSnapshot = (): string => {
+    const draftSong = !canChangeSong && songId && song ? { songId, songName: song.songName, artistName: song.artistName } : undefined;
+    if (creating && !savedAs) return saveAnotherDraft(key, snapshot, draftSong);
+    saveDraft(savedAs ?? key, snapshot, draftSong);
+    return savedAs ?? key;
+  };
+
   const saveDraftAndLeave = (leave: () => void) => {
     try {
-      saveDraft(key, snapshot);
+      saveSnapshot();
     } catch (e) {
       reportError(e, 'create_tab.save_draft');
       setDraftError(`Couldn’t save the draft. ${(e as Error)?.message ?? String(e)}`);
@@ -560,9 +576,8 @@ export function CreateTabPage({
   const keepDraftForSignIn = () => {
     if (!changed) return;
     try {
-      saveDraft(key, snapshot);
+      setSavedAs(saveSnapshot());
       setSaved(snapshot);
-      setIsSavedDraft(true);
       unsavedRef.current = false; // in the installed app the page is left right away
     } catch (e) {
       // the page still has it, and warns before it's closed
@@ -573,9 +588,9 @@ export function CreateTabPage({
   /** Replaces the draft with the tab as it is now, which has changed since the draft was written */
   const loadLatestVersion = () => {
     if (!original) return;
-    deleteSavedDraft(key);
+    forgetSavedDraft();
     setSaved(null);
-    setIsSavedDraft(false);
+    setSavedAs(null);
     fillIn(original);
     setWrittenFrom(original);
     setTabChanged(false);
@@ -598,7 +613,7 @@ export function CreateTabPage({
   /** Throws away the draft the user saved, and leaves, once they confirm it */
   const discardDraft = async () => {
     if (!(await confirmDiscard())) return;
-    setIsSavedDraft(false);
+    setSavedAs(null);
     setSaved(null);
     discardAndLeave(leavePage);
   };
@@ -626,19 +641,17 @@ export function CreateTabPage({
     const versionDescription = details.versionDescription === original?.versionDescription ? '' : details.versionDescription;
     const draft: TabDraft = { ...snapshot, fields: { ...snapshot.fields, versionDescription, tuning }, kind, summary: '', keepPrivate: false, original: undefined };
     const versionKey = draftKey({ songId, fromTabId: fixTabId });
-    let isSaved = false;
-    if (!savedDraft(versionKey)) {
-      try {
-        saveDraft(versionKey, draft);
-        isSaved = true;
-      } catch {
-        // storage is full or disabled: it's still kept until this browser tab closes
-      }
+    let versionDraft = '';
+    try {
+      versionDraft = saveAnotherDraft(versionKey, draft, song ? { songId, songName: song.songName, artistName: song.artistName } : undefined);
+    } catch {
+      // storage is full or disabled: it's still kept until this browser tab closes
+      keepWorkingDraft(versionKey, { draft, savedAs: null });
     }
-    keepWorkingDraft(versionKey, { draft, isSavedDraft: isSaved });
     // the version takes the declined fix's place, which would otherwise stay on the tab to send again
-    if (isSaved && declinedReason !== null) discardFixResponse(fixTabId);
-    discardAndLeave(() => navigate(`${createTabUrl(songId, fixTabId)}${openReview ? '&review=1' : ''}`, true));
+    if (versionDraft && declinedReason !== null) discardFixResponse(fixTabId);
+    const draftParam = versionDraft && `&draft=${encodeURIComponent(versionDraft)}`;
+    discardAndLeave(() => navigate(`${createTabUrl(songId, fixTabId)}${draftParam}${openReview ? '&review=1' : ''}`, true));
   };
 
   const song = canChangeSong ? pickedSongNames(picked) : songState.kind === 'loaded' ? songState.song : null;
@@ -713,7 +726,7 @@ export function CreateTabPage({
     const updated = { ...saved, unanswered: next };
     setSaved(updated);
     try {
-      saveDraft(key, updated);
+      if (savedAs) updateDraftUnanswered(savedAs, next);
     } catch {
       // storage is full or disabled: it's still kept while the page is open
     }
@@ -727,7 +740,7 @@ export function CreateTabPage({
     try {
       if (mode === 'edit' && ownTab) {
         const updated = await updateOwnTab(ownTab, fields);
-        deleteSavedDraft(key);
+        forgetSavedDraft();
         const published = updated.status === APPROVED;
         if (published) showSnackbar('Tab published');
         else if (publishes) showSnackbar(NOT_PUBLISHED);
@@ -742,7 +755,7 @@ export function CreateTabPage({
           return;
         }
         const published = await submitTabFix(baseTabId, { ...fields, summary });
-        deleteSavedDraft(key);
+        forgetSavedDraft();
         mayLeave.current = true;
         setSubmission({ kind: 'done', tabId: baseTabId, published });
         return;
@@ -783,7 +796,7 @@ export function CreateTabPage({
   useEffect(() => {
     if (submission.kind === 'done') {
       setShowReview(false);
-      keepWorkingDraft(key, null);
+      keepWorkingDraft(workingKey, null);
     }
   }, [submission.kind]);
 
@@ -858,7 +871,7 @@ export function CreateTabPage({
         </div>
       )}
       {/* a tab that changed says it's a draft too */}
-      {isSavedDraft && !tabChanged && (
+      {savedAs && !tabChanged && (
         <div class="notice notice-action">
           <span>You’re carrying on from your saved draft.</span>
           <button type="button" class="link-button" onClick={() => void discardDraft()}>
@@ -868,9 +881,15 @@ export function CreateTabPage({
       )}
       {draftError && <p class="status error">{draftError}</p>}
 
+      {mode === 'new' && !savedAs && !changed && !showPreview && drafts.length > 0 && (
+        <p class="notice">
+          <a href={DRAFTS_PATH}>You have {drafts.length === 1 ? '1 draft' : `${drafts.length} drafts`}</a>
+        </p>
+      )}
+
       {/* one card at a time */}
-      {creating && !isSavedDraft && <TabGuideCard />}
-      {fixedTab && !hasPendingFix && !replacesEarlierFix && declinedReason === null && !isSavedDraft && !tabChanged && (
+      {creating && !savedAs && <TabGuideCard />}
+      {fixedTab && !hasPendingFix && !replacesEarlierFix && declinedReason === null && !savedAs && !tabChanged && (
         <aside class="notice fix-reminder" aria-label="What a fix can change">
           <strong>This changes the tab for everyone</strong>
           <p>{FIX_REMINDER_TEXT[fixLimitOf(fixedTab, uid, account.isAdmin)]}</p>
@@ -1036,7 +1055,7 @@ export function CreateTabPage({
 
       {leaving && (
         <Modal title="Save as a draft?" onClose={() => setLeaving(null)}>
-          <p>A draft stays {inThisPlace()}, and opens the next time you come back to write this tab.</p>
+          <p>A draft stays {inThisPlace()}. To go on with it, start a new tab and open your drafts.</p>
           <div class="actions">
             <button type="button" class="danger" onClick={() => discardAndLeave(leaving.leave)}>
               Discard

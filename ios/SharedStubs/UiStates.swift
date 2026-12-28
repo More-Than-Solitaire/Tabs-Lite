@@ -59,6 +59,8 @@ public struct HomeUiState: Hashable, Sendable {
     public var newResponses: [ReviewResponse] = []
     /// The tabs `newResponses` is about, which the lists mark
     public var newResponseTabIds: Set<String> { Set(newResponses.map(\.tabId)) }
+    /// How many drafts there are, which the settings link to unless it's 0
+    public var draftCount = 0
     /// Whether someone is signed in, which importing a folder needs
     public var isSignedIn = false
     /// Where importing a folder of tab files stands
@@ -94,6 +96,23 @@ public struct FolderImportState: Hashable, Sendable {
     /// How many tab files weren't read because the import ended early
     public var notReadCount: Int { fileCount - doneCount }
     public init() {}
+}
+
+// MARK: - Drafts
+
+/// `ui.drafts.DraftsUiState`
+public struct DraftsUiState: Hashable, Sendable {
+    /// Last edited first
+    public var drafts: [DraftSummary] = []
+    /// `drafts` hasn't been read yet, so the screen shows nothing rather than an empty list
+    public var isLoading = false
+    /// That a draft was deleted, which can be undone
+    public var userMessage: UserMessage? = nil
+    public init(drafts: [DraftSummary] = [], isLoading: Bool = false, userMessage: UserMessage? = nil) {
+        self.drafts = drafts
+        self.isLoading = isLoading
+        self.userMessage = userMessage
+    }
 }
 
 // MARK: - Moderators' answers
@@ -482,6 +501,8 @@ public struct TabUiState: Hashable, Sendable {
     public var isCopyFromPhone = false
     /// The song's versions, in the version menu's sections: this tab's kind first
     public var versionGroups: [VersionGroup] = []
+    /// The user's drafts of versions of this song and changes to its tabs, last edited first, for the version menu
+    public var drafts: [DraftSummary] = []
     public var playlist: TabPlaylistUiState? = nil
     public var myRating: Int? = nil
     public var canRate = false
@@ -765,8 +786,10 @@ public struct CreateTabUiState: Hashable, Sendable {
     public var declinedReason: String? = nil
     /// Submitting replaces an earlier fix of the user's to this tab, which isn't filled in here
     public var replacesEarlierFix = false
-    /// What's written is in a saved draft, which opens again the next time
+    /// What's written is in a saved draft, which the list of drafts opens
     public var isSavedDraft = false
+    /// How many drafts to offer instead of a new tab: 0 once something is written, and for anything but a new tab
+    public var draftsToOffer = 0
     /// Submitting sends the user's own declined tab for review again, rather than just saving the change
     public var isResubmission: Bool { mode == .editOwn && declinedReason != nil }
     public var hasUnsavedChanges = false

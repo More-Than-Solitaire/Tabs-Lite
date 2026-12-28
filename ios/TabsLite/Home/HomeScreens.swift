@@ -364,6 +364,12 @@ struct SettingsScreen: View {
                 Button(action: importFolder) {
                     ActionRowLabel(L.s("menu_action_import_folder"), detail: L.s("menu_description_import_folder"), systemImage: "folder.badge.plus")
                 }
+                if state.draftCount > 0 {
+                    NavigationLink(value: Route.drafts) {
+                        Label(L.s("menu_action_drafts", state.draftCount), systemImage: DraftSummary.systemImage)
+                    }
+                    .accessibilityIdentifier("settings-drafts")
+                }
             }
 
             Section(L.s("menu_section_backup")) {

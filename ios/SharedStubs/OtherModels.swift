@@ -370,6 +370,41 @@ public enum ReviewOutcome: String, CaseIterable, Hashable, Sendable {
     public var isApproved: Bool { self == .tabApproved || self == .fixApproved }
 }
 
+/// `data.tab.DraftKind`: what an unfinished tab will be once it's finished
+public enum DraftKind: String, CaseIterable, Hashable, Sendable {
+    case newTab, newVersion, fix, ownTab
+}
+
+/// `data.tab.DraftSummary`: what a list of drafts shows about one
+public struct DraftSummary: Hashable, Sendable, Identifiable {
+    /// What the draft is saved under, which opens it
+    public var editor: String
+    public var kind: DraftKind
+    /// The song (for a new tab) or the tab (otherwise) the editor was open for; nil for a new tab started without a song
+    public var startedFrom: String?
+    /// nil if no song is picked, or it's a new one that hasn't been added yet
+    public var songId: String?
+    /// Empty if no song is picked, or its name hadn't loaded
+    public var songName: String
+    public var artistName: String
+    /// The first line of what's written, as plain text; may be empty
+    public var firstLine: String
+    /// When it was last saved; nil if that was before the app kept it
+    public var editedAt: Date?
+    public var id: String { editor }
+
+    public init(editor: String, kind: DraftKind, startedFrom: String? = nil, songId: String? = nil, songName: String = "", artistName: String = "", firstLine: String = "", editedAt: Date? = nil) {
+        self.editor = editor
+        self.kind = kind
+        self.startedFrom = startedFrom
+        self.songId = songId
+        self.songName = songName
+        self.artistName = artistName
+        self.firstLine = firstLine
+        self.editedAt = editedAt
+    }
+}
+
 /// `data.tab.ReviewResponse`: the moderators' latest answer about one of the user's tabs or fixes
 public struct ReviewResponse: Hashable, Sendable, Identifiable {
     public var tabId: String

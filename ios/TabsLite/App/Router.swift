@@ -22,12 +22,13 @@ enum Route: Hashable {
     /// `SongVersionRoute(songId, type)`
     case songVersion(songId: String, type: TabType?)
     /// `CreateTabContentRoute(importUri, songQuery)` (`navigateToCreateTab`): a new tab whose song is picked in the
-    /// editor, starting with a search for `songQuery`
-    case createTab(importUri: URL?, songQuery: String? = nil)
+    /// editor, starting with a search for `songQuery`, or the `draft` of one
+    case createTab(importUri: URL?, songQuery: String? = nil, draft: String? = nil)
     /// `CreateTabContentRoute(songId, tabId, editTabId, importUri, editOwn)`: `editOwn` changes the user's own private
     /// or pending tab `editTabId` in place (`navigateToEditOwnTab`) rather than suggesting a fix to it. `review` opens
     /// on the review sheet, going on from the one of a fix that became this new version (`navigateToVersionOfFix`).
-    case createTabContent(songId: String, tabId: String?, editTabId: String?, importUri: URL?, editOwn: Bool = false, review: Bool = false, draft: String? = nil)
+    /// `draft` is the editor of the draft to go on with, whose `songId` is nil if the draft doesn't say.
+    case createTabContent(songId: String?, tabId: String?, editTabId: String?, importUri: URL?, editOwn: Bool = false, review: Bool = false, draft: String? = nil)
     /// `AccountRoute`
     case account
     /// `AccountRoute(closeOnSignIn = true)`: the account screen, opened to sign in for something on the screen under
@@ -37,6 +38,8 @@ enum Route: Hashable {
     case advancedSettings
     /// `ReviewResponsesRoute`
     case reviewResponses
+    /// `DraftsRoute`
+    case drafts
     /// `TuningPickerRoute(instrument)`
     case tuningPicker(instrument: TunerInstrument?)
 }
@@ -116,7 +119,7 @@ final class Router {
         switch route {
         case .tab, .playlistEntry: return true
         case .playlist, .sharedPlaylist, .search, .artistSongs, .songVersion, .createTab, .createTabContent, .account, .signIn,
-             .advancedSettings, .reviewResponses, .tuningPicker:
+             .advancedSettings, .reviewResponses, .drafts, .tuningPicker:
             return false
         }
     }
@@ -150,7 +153,7 @@ final class Router {
     func push(_ route: Route) {
         if showingSettings {
             switch route {
-            case .account, .signIn, .advancedSettings, .reviewResponses:
+            case .account, .signIn, .advancedSettings, .reviewResponses, .drafts:
                 settingsPath.append(route)
                 return
             default:
@@ -194,6 +197,17 @@ final class Router {
         push(route)
     }
 
+    /// `navigateToDraft`: go on with a draft where the user left off
+    func openDraft(_ draft: DraftSummary) {
+        switch draft.kind {
+        case .newTab where draft.startedFrom == nil: push(.createTab(importUri: nil, draft: draft.editor))
+        case .newTab: push(.createTabContent(songId: draft.startedFrom, tabId: nil, editTabId: nil, importUri: nil, draft: draft.editor))
+        case .newVersion: push(.createTabContent(songId: draft.songId, tabId: draft.startedFrom, editTabId: nil, importUri: nil, draft: draft.editor))
+        case .fix, .ownTab:
+            push(.createTabContent(songId: draft.songId, tabId: nil, editTabId: draft.startedFrom, importUri: nil, editOwn: draft.kind == .ownTab, draft: draft.editor))
+        }
+    }
+
     func showTab(_ tab: AppTab) { selectedTab = tab }
 
     /// The cast bar asked for the remote, which the tab screen showing next pulls up (and clears)
@@ -211,7 +225,7 @@ final class Router {
         switch current.last {
         case .search, .artistSongs, .songVersion: break
         case nil, .tab, .playlistEntry, .playlist, .sharedPlaylist, .createTab, .createTabContent, .account, .signIn,
-             .advancedSettings, .reviewResponses, .tuningPicker:
+             .advancedSettings, .reviewResponses, .drafts, .tuningPicker:
             selectedTab = .search
             popToRoot()
         }
@@ -224,7 +238,7 @@ final class Router {
         guard let route = Router.route(for: url) else { return }
         switch route {
         case .account, .signIn: openAccount()
-        case .advancedSettings, .reviewResponses:
+        case .advancedSettings, .reviewResponses, .drafts:
             settingsPath = [route]
             showingSettings = true
         case .search:
@@ -284,6 +298,7 @@ final class Router {
         case ("account", _): return .account
         case ("settings", "advanced"): return .advancedSettings
         case ("settings", "responses"): return .reviewResponses
+        case ("settings", "drafts"): return .drafts
         case ("tunings", _): return .tuningPicker(instrument: arg.flatMap(TunerInstrument.init(rawValue:)))
         default: return nil
         }

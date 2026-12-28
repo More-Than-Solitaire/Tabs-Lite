@@ -234,8 +234,8 @@ struct RouteDestination: View {
 
         case .songVersion(let songId, let type):
             WithViewModel(make: { factory.songVersions(songId: songId, type: type) }) { SongVersionScreen(viewModel: $0) }
-        case .createTab(let importUri, let songQuery):
-            WithViewModel(make: { factory.createTab(songId: nil, tabId: nil, editTabId: nil, editOwn: false, importFile: importUri, songQuery: songQuery, draft: nil) }) { CreateTabContentScreen(viewModel: $0) }
+        case .createTab(let importUri, let songQuery, let draft):
+            WithViewModel(make: { factory.createTab(songId: nil, tabId: nil, editTabId: nil, editOwn: false, importFile: importUri, songQuery: songQuery, draft: draft) }) { CreateTabContentScreen(viewModel: $0) }
         case .createTabContent(let songId, let tabId, let editTabId, let importUri, let editOwn, let review, let draft):
             WithViewModel(make: { factory.createTab(songId: songId, tabId: tabId, editTabId: editTabId, editOwn: editOwn, importFile: importUri, songQuery: nil, draft: draft) }) { CreateTabContentScreen(viewModel: $0, openReview: review) }
         case .account:
@@ -246,6 +246,8 @@ struct RouteDestination: View {
             WithViewModel(make: { factory.advancedSettings() }) { AdvancedSettingsScreen(viewModel: $0) }
         case .reviewResponses:
             WithViewModel(make: { factory.reviewResponses() }) { ReviewResponsesScreen(viewModel: $0) }
+        case .drafts:
+            WithViewModel(make: { factory.drafts() }) { DraftsScreen(viewModel: $0) }
         case .tuningPicker(let instrument):
             WithViewModel(make: { factory.tuningPicker(instrument: instrument) }) { TuningPickerScreen(viewModel: $0) }
         }

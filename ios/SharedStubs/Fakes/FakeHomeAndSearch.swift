@@ -55,6 +55,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
         state.newResponses = store.newResponses
         state.isSignedIn = store.isSignedIn
         state.folderImport = folderImport
+        state.draftCount = store.drafts.count
         return state
     }
 

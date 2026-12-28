@@ -49,4 +49,9 @@ class ConvertersRecommendedTest {
         assertEquals("null", converters.arrayListToJson(null))
         assertEquals(arrayListOf<String>(), converters.jsonToArrayList("null"))
     }
+
+    @Test
+    fun theColumnsEmptyDefaultReadsAsAnEmptyList() {
+        assertEquals(arrayListOf<String>(), converters.jsonToArrayList(""))
+    }
 }
