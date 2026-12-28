@@ -9,6 +9,7 @@ import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordNotation
+import com.gbros.tabslite.data.history.PlayHistoryRepository
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +50,10 @@ data class AdvancedSettingsUiState(
     val showAdminMode: Boolean = false,
     /** Whether an admin's account does what only admins can, rather than working like anyone's */
     val adminMode: Boolean = false,
+    /** Whether the tabs opened and played are remembered on this device */
+    val keepPlayHistory: Boolean = Settings().keepPlayHistory,
+    /** Whether there is a play history to clear */
+    val hasPlayHistory: Boolean = false,
 ) {
     /** Whether the Pro settings (autoscroll button opacity, hiding the system bars and page turner) are shown, locked or not */
     val showProSettings: Boolean get() = proAvailable
@@ -62,9 +67,11 @@ class AdvancedSettingsViewModel(
     private val settings: SettingsRepository,
     /** The signed in account, for its Pro status, and whether this edition has Pro */
     private val account: AccountRepository,
+    /** The history that can be cleared here */
+    private val playHistory: PlayHistoryRepository,
 ) : ViewModel() {
     /** What the advanced settings screen shows */
-    val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus, account.signedInUid, account.hasAdminRole) { settings, isPlus, uid, hasAdminRole ->
+    val state: StateFlow<AdvancedSettingsUiState> = combine(settings.settings, account.isPlus, account.signedInUid, account.hasAdminRole, playHistory.hasHistory) { settings, isPlus, uid, hasAdminRole, hasPlayHistory ->
         AdvancedSettingsUiState(
             appTheme = settings.appTheme,
             autoscrollMode = if (uid != null) settings.autoscrollMode else AutoscrollMode.Timed,
@@ -79,6 +86,8 @@ class AdvancedSettingsViewModel(
             chordNotation = settings.chordNotation,
             showAdminMode = hasAdminRole,
             adminMode = hasAdminRole && settings.adminMode,
+            keepPlayHistory = settings.keepPlayHistory,
+            hasPlayHistory = hasPlayHistory,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdvancedSettingsUiState(proAvailable = account.proAvailable, accountsAvailable = account.accountsAvailable))
 
@@ -125,6 +134,16 @@ class AdvancedSettingsViewModel(
     fun setAdminMode(on: Boolean) {
         if (!account.hasAdminRole.value) return
         viewModelScope.launch { settings.setAdminMode(on) }
+    }
+
+    /** Starts or stops remembering which tabs are opened and played; what's remembered already stays */
+    fun setKeepPlayHistory(on: Boolean) {
+        viewModelScope.launch { settings.setKeepPlayHistory(on) }
+    }
+
+    /** Forgets every tab that was opened and played */
+    fun clearPlayHistory() {
+        viewModelScope.launch { playHistory.clear() }
     }
 
     /** Saves how chord and note names are written */

@@ -1,9 +1,11 @@
-import { parseSavedSearches, type SavedSearch } from '../model/searchDefinition';
-import { storedValue } from './stored';
+import { parseSavedSearches, recentlyPlayed, type SavedSearch } from '../model/searchDefinition';
+import { stored } from './stored';
 
 /** The searches the user saved, in this browser */
-const searches = storedValue<SavedSearch[]>('tabslite:saved-searches', parseSavedSearches);
-
-export const getSavedSearches = searches.get;
-export const updateSavedSearches = searches.update;
-export const useSavedSearches = searches.use;
+export const {
+  get: getSavedSearches,
+  update: updateSavedSearches,
+  reload: reloadSavedSearches,
+  subscribe: subscribeSavedSearches,
+  use: useSavedSearches,
+} = stored<SavedSearch[]>('tabslite:saved-searches', parseSavedSearches, () => [recentlyPlayed()]);

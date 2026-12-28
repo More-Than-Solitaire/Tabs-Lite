@@ -6,6 +6,8 @@ import { describeSearch, importSearches, searchName, type SavedSearch } from '..
 import { navigate, useEntryState } from '../router';
 import { getLibrary, updateLibrary, useLibrary } from '../store/library';
 import { getSavedSearches, updateSavedSearches, useSavedSearches } from '../store/savedSearches';
+import { getTags, updateTags, useTags } from '../store/tags';
+import { importTags } from '../model/tags';
 import { usePreferences, type PlaylistsSortBy } from '../store/settings';
 import { exportLibrary } from './components/exportLibrary';
 import { FILTER_FROM, ListFilter } from './components/ListFilter';
@@ -17,6 +19,9 @@ import { useTitle } from './components/useTitle';
 import { Icon } from './components/Icon';
 import { playlistUrl, savedSearchUrl } from './routes';
 import { songCount } from './text';
+
+/** `count` things, such as "1 tag" */
+const counted = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 export function PlaylistsPage() {
   const library = useLibrary();
@@ -30,9 +35,10 @@ export function PlaylistsPage() {
   /** What's typed to find a playlist */
   const [filter, setFilter] = useEntryState('filter', '');
   const searches = useSavedSearches();
+  const tags = useTags();
   const items: ListItem[] = [
     ...library.playlists,
-    ...searches.map((search) => ({ ...search, title: searchName(search), description: describeSearch(search), search })),
+    ...searches.map((search) => ({ ...search, title: searchName(search), description: describeSearch(search, tags), search })),
   ];
   const filterable = items.length >= FILTER_FROM;
   const shown = sortPlaylists(filterable ? filterPlaylists(items, filter) : items, playlistsSort);
@@ -44,11 +50,15 @@ export function PlaylistsPage() {
       const parsed = parsePlaylistFile(await file.text());
       const before = getLibrary();
       const after = updateLibrary((lib) => importPlaylistFile(lib, parsed));
+      updateTags((tags) => importTags(tags, parsed.tags));
+      const tags = parsed.tags.length;
       const playlists = after.playlists.length - before.playlists.length;
       const favorites = after.favorites.entries.length - before.favorites.entries.length;
       const searchCount = getSavedSearches().length;
-      const newSearches = updateSavedSearches((saved) => importSearches(saved, parsed.savedSearches)).length - searchCount;
-      setMessage({ text: `Imported ${playlists === 1 ? '1 playlist' : `${playlists} playlists`} and ${favorites === 1 ? '1 new favorite' : `${favorites} new favorites`}${newSearches ? `, and ${newSearches === 1 ? '1 saved search' : `${newSearches} saved searches`}` : ''}.` });
+      // after the tags, which it finds by name
+      const newSearches = updateSavedSearches((saved) => importSearches(saved, parsed.savedSearches, getTags())).length - searchCount;
+      const parts = [counted(playlists, 'playlist'), counted(favorites, 'new favorite'), ...(tags ? [counted(tags, 'tag')] : []), ...(newSearches ? [counted(newSearches, 'saved search', 'saved searches')] : [])];
+      setMessage({ text: `Imported ${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}.` });
     } catch (e) {
       setMessage({ text: e instanceof Error ? e.message : String(e), error: true });
     }
@@ -77,7 +87,7 @@ export function PlaylistsPage() {
     </>
   );
   const importHint = (
-    <p class="hint">Export and import use the same file as the Android app's Import/Export, so you can move playlists between your phone and the web.</p>
+    <p class="hint">Export and import use the same file as the Android app's Import/Export, so you can move favorites, playlists, tags and saved searches between your phone and the web.</p>
   );
 
   return (

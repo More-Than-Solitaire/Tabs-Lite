@@ -3,6 +3,7 @@
  * (`PlaylistFileExportType` / `SelfContainedPlaylist` in the Android app). Pure functions only, so
  * they're unit tested directly.
  */
+import { parseFileTags, type FileTag } from './tags';
 import type { PlaylistsSortBy, SortBy } from '../store/settings';
 import { isObject } from './parse';
 import { sha256Hex } from './sha256';
@@ -252,12 +253,13 @@ const FILE_FORMAT_VERSION = 1;
 
 export interface PlaylistFile {
   playlists: FilePlaylist[];
+  tags: FileTag[];
   /** The saved searches as they are in the file, which `importSearches` reads */
   savedSearches?: unknown;
 }
 
 /** Exports in the app's format, so the file imports on Android and back. */
-export function toPlaylistFile(library: PlaylistLibrary): PlaylistFile {
+export function toPlaylistFile(library: PlaylistLibrary, tags: FileTag[]): PlaylistFile {
   const toFile = (p: Playlist, playlistId: number, userCreated: boolean): FilePlaylist => ({
     playlistId,
     title: p.title,
@@ -270,6 +272,7 @@ export function toPlaylistFile(library: PlaylistLibrary): PlaylistFile {
       toFile(library.favorites, FILE_FAVORITES_PLAYLIST_ID, false),
       ...library.playlists.map((p, i) => toFile(p, i + 1, true)),
     ],
+    tags,
   };
 }
 
@@ -305,7 +308,7 @@ export function parsePlaylistFile(text: string): PlaylistFile {
       entries: compatibilityMode ? entries.map((e) => ({ ...e, tabId: UG_ID_PREFIX + e.tabId })) : entries,
     };
   });
-  return { playlists, savedSearches: root.savedSearches };
+  return { playlists, tags: parseFileTags(root.tags), savedSearches: root.savedSearches };
 }
 
 /**

@@ -27,7 +27,7 @@ export function useLocalOnlyGuard() {
   const dialog = pending && (
     <Modal title={`Saved only ${inThisPlace()}`} onClose={() => setPending(null)}>
       <p>
-        Favorites and playlists you make here are kept only {inThisPlace()}, so they're lost if you {runsAsApp() ? 'delete the app' : 'clear its data'} and don't
+        Favorites, playlists, tags and saved searches you make here are kept only {inThisPlace()}, so they're lost if you {runsAsApp() ? 'delete the app' : 'clear its data'} and don't
         show up on your other devices.
         {mayForgetLibrary() && ' The browser may also delete them if you don’t visit this site for a week.'}
       </p>

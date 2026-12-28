@@ -6,7 +6,7 @@ export function PlusBenefits() {
     <ul class="benefits">
       {/* elsewhere, search is in the app */}
       {isIos() && <li>Search over a million tabs, and browse songs and artists</li>}
-      <li>Sync favorites and playlists</li>
+      <li>Sync favorites, playlists, tags and saved searches</li>
       <li>Share playlists and private tabs</li>
       <li>Bluetooth page turner and foot pedal support</li>
       <li>More instruments and alternate tunings</li>

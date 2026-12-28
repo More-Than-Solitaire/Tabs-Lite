@@ -22,6 +22,7 @@ import { findSavedTabs } from '../../store/offline';
 import { forgetPlayed, usePlayHistory } from '../../store/playHistory';
 import { getSavedSearches, updateSavedSearches } from '../../store/savedSearches';
 import { usePreferences } from '../../store/settings';
+import { getTags, useTagNames, useTags } from '../../store/tags';
 import { savedSearchUrl, tabUrl } from '../routes';
 import { inThisPlace } from '../text';
 import { ActionRow } from './ActionRow';
@@ -29,6 +30,7 @@ import { askToConfirm } from './ConfirmDialog';
 import { Icon } from './Icon';
 import { LoadMore } from './LoadMore';
 import { Modal } from './Modal';
+import { TagNames } from './TagNames';
 import { confirmClearHistory, setKeepPlayHistory } from './playHistoryDialogs';
 import { showSnackbar } from './Snackbar';
 
@@ -75,11 +77,11 @@ export function SaveSearchDialog({ definition, onClose }: { definition: SearchDe
       return;
     }
     updateSavedSearches(() => saved[0]);
-    countMetric('saved_search.created', { text: definition.query.trim() !== '', tags: false, recent: definition.recent ?? 'none' });
+    countMetric('saved_search.created', { text: definition.query.trim() !== '', tags: definition.tags.length > 0, recent: definition.recent ?? 'none' });
     navigate(savedSearchUrl(saved[1].id), true);
     showSnackbar('Search saved to Playlists');
   };
-  return <NameDialog title="Save search" initial={describeSearch({ ...definition, kinds: [] })} action="Save" onSave={save} onClose={onClose} />;
+  return <NameDialog title="Save search" initial={describeSearch({ ...definition, kinds: [] }, getTags())} action="Save" onSave={save} onClose={onClose} />;
 }
 
 /** The name of a saved search and its menu. The first one ever opened here says what saved searches are. `recent` is what the page shows. */
@@ -174,7 +176,7 @@ function AboutSavedSearches({ onClose }: { onClose: () => void }) {
           played {inThisPlace()}.
         </p>
         <p>To make your own, search for songs, pick filters such as Played, and choose Save search.</p>
-        <p>Searches of your recent songs work offline. Others need an internet connection.</p>
+        <p>Searches of your recent or tagged songs work offline. Others need an internet connection.</p>
       </div>
       <div class="actions">
         <button type="button" class="primary" onClick={onClose}>
@@ -192,6 +194,8 @@ export function HistoryResults({ definition }: { definition: SearchDefinition })
   const [saved, setSaved] = useState<Map<string, Tab> | null>(null);
   const [count, setCount] = useEntryState('historyCount', PAGE_SIZE);
   const { query, recent } = definition;
+  const tags = useTags();
+  const names = useTagNames();
   // most lists need nothing from them, and there can be hundreds
   const needsSaved = query.trim() !== '' || history.some((p) => !p.song);
   useEffect(() => {
@@ -203,7 +207,7 @@ export function HistoryResults({ definition }: { definition: SearchDefinition })
       cancelled = true;
     };
   }, [needsSaved, history]);
-  const found = useMemo(() => searchHistory(history, definition, saved ?? new Map()), [history, saved]);
+  const found = useMemo(() => searchHistory(history, definition, saved ?? new Map(), tags), [history, saved, tags, definition]);
   useEffect(() => countMetric('search.performed', { kind: 'recent' }), []);
   if (needsSaved && !saved) return null;
   const played = recent === 'played';
@@ -223,7 +227,7 @@ export function HistoryResults({ definition }: { definition: SearchDefinition })
       )}
       <ul class="song-list entry-list">
         {found.slice(0, count).map((song) => (
-          <HistoryRow key={song.tabId} found={song} played={played} />
+          <HistoryRow key={song.tabId} found={song} played={played} tags={names.get(song.tabId)} />
         ))}
       </ul>
       {found.length > count && <LoadMore key={count} label="More songs" loading={false} failed={false} onMore={() => setCount(count + PAGE_SIZE)} />}
@@ -238,7 +242,7 @@ function shortDate(at: number): string {
 }
 
 /** One song of the play history, which opens the version that was opened or played last */
-function HistoryRow({ found: { tabId, song, at }, played }: { found: FoundSong; played: boolean }) {
+function HistoryRow({ found: { tabId, song, at }, played, tags }: { found: FoundSong; played: boolean; tags: readonly string[] | undefined }) {
   const remove = () => showSnackbar(`Removed “${song.songName}” from history`, { label: 'Undo', run: forgetPlayed(tabId, song.songId) });
   return (
     <li>
@@ -248,6 +252,7 @@ function HistoryRow({ found: { tabId, song, at }, played }: { found: FoundSong; 
         <span class="song-meta">
           {fullTypeOf(song)} · {played ? 'Played' : 'Opened'} {shortDate(at)}
         </span>
+        <TagNames names={tags} />
       </a>
       <span class="row-actions">
         <button type="button" class="icon-button" aria-label={`Remove ${song.songName} from history`} title="Remove from history" onClick={remove}>

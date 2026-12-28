@@ -9,6 +9,7 @@ import { kindOf } from './savedSearch';
 import { findByText } from './searchText';
 import { DEFAULT_KINDS, SEARCH_KINDS, type SearchKind } from './songSearch';
 import type { Tab } from './tab';
+import { byName, findTag, type SongTag } from './tags';
 
 /** Everything a search looks for */
 export interface SearchDefinition {
@@ -17,28 +18,47 @@ export interface SearchDefinition {
   kinds: readonly SearchKind[];
   /** Only find tabs that were opened or played in this browser; null for any */
   recent: Recent | null;
+  /** The IDs of the user's tags; only finds songs with all of them. Empty for any song. */
+  tags: readonly string[];
 }
 
-/** Whether only this browser's songs are searched, so nothing is sent and it works offline */
-export const isLocal = ({ recent }: Pick<SearchDefinition, 'recent'>): boolean => recent !== null;
+/** Whether only the user's own songs are searched, so nobody else's search is asked and it needs no Pro */
+export const isLocal = ({ recent, tags }: Pick<SearchDefinition, 'recent' | 'tags'>): boolean => recent !== null || tags.length > 0;
 
 /** Whether there's nothing to look for */
 export const isEmptySearch = (definition: SearchDefinition): boolean => !definition.query.trim() && !isLocal(definition);
 
 /** The kinds a search has until others are picked: all of them among the user's own songs, and chords otherwise */
-export const usualKinds = (recent: Recent | null): readonly SearchKind[] => (recent ? SEARCH_KINDS : DEFAULT_KINDS);
+export const usualKinds = (where: Pick<SearchDefinition, 'recent' | 'tags'>): readonly SearchKind[] => (isLocal(where) ? SEARCH_KINDS : DEFAULT_KINDS);
 
-/** `definition` for `recent` songs. Its kinds start over when that changes where it searches. */
-export const withRecent = (definition: SearchDefinition, recent: Recent | null): SearchDefinition => ({
-  ...definition,
-  recent,
-  kinds: (recent === null) === (definition.recent === null) ? definition.kinds : usualKinds(recent),
-});
+/** `definition` with other recent songs or tags. Its kinds start over when that changes where it searches. */
+export function withFilters(definition: SearchDefinition, filters: Partial<Pick<SearchDefinition, 'recent' | 'tags'>>): SearchDefinition {
+  const changed = { ...definition, ...filters };
+  return { ...changed, kinds: isLocal(changed) === isLocal(definition) ? definition.kinds : usualKinds(changed) };
+}
 
+/** `definition` without tags that were deleted, or haven't synced to this browser yet */
+export function withKnownTags(definition: SearchDefinition, tags: readonly SongTag[]): SearchDefinition {
+  const known = definition.tags.filter((id) => tags.some((t) => t.id === id));
+  return known.length === definition.tags.length ? definition : withFilters(definition, { tags: known });
+}
+
+/** The names of the tags `ids`, in the order they're listed */
+export const tagNames = (tags: readonly SongTag[], ids: readonly string[]): string[] => byName(tags.filter((t) => ids.includes(t.id))).map((t) => t.name);
+
+/** The IDs of the tabs that have all the tags `ids`, or null if it's for none */
+export function tabsWithTags(tags: readonly SongTag[], ids: readonly string[]): Set<string> | null {
+  if (!ids.length) return null;
+  const [first, ...others] = ids.map((id) => new Set(tags.find((t) => t.id === id)?.entries.map((e) => e.tabId)));
+  return new Set([...first].filter((tabId) => others.every((o) => o.has(tabId))));
+}
+
+const idKey = (ids: readonly string[]) => [...ids].sort().join();
 const kindKey = (kinds: readonly SearchKind[]) => SEARCH_KINDS.filter((k) => kinds.includes(k)).join();
 
 /** Whether two searches look for the same */
-export const sameSearch = (a: SearchDefinition, b: SearchDefinition): boolean => a.query.trim() === b.query.trim() && a.recent === b.recent && kindKey(a.kinds) === kindKey(b.kinds);
+export const sameSearch = (a: SearchDefinition, b: SearchDefinition): boolean =>
+  a.query.trim() === b.query.trim() && a.recent === b.recent && kindKey(a.kinds) === kindKey(b.kinds) && idKey(a.tags) === idKey(b.tags);
 
 /** A search the user kept */
 export interface SavedSearch {
@@ -79,22 +99,23 @@ export function cleanName(name: string): string {
 }
 
 /** What a saved search looks for */
-export function definitionOf({ query, kinds, recent }: SavedSearch): SearchDefinition {
+export function definitionOf({ query, kinds, recent, tags }: SavedSearch): SearchDefinition {
   const known = SEARCH_KINDS.filter((k) => kinds.includes(k));
-  return { query, recent, kinds: known.length ? known : usualKinds(recent) };
+  return { query, recent, tags, kinds: known.length ? known : usualKinds({ recent, tags }) };
 }
 
 /** What's stored of `definition` */
-function stored({ query, kinds, recent }: SearchDefinition): Pick<SavedSearch, 'query' | 'kinds' | 'recent'> {
-  const everyKind = recent !== null && kinds.length === SEARCH_KINDS.length;
-  return { query: query.trim().slice(0, MAX_SAVED_QUERY_LENGTH), kinds: everyKind ? [] : SEARCH_KINDS.filter((k) => kinds.includes(k)), recent };
+function stored(definition: SearchDefinition): Pick<SavedSearch, 'query' | 'kinds' | 'tags' | 'recent'> {
+  const { query, kinds, tags, recent } = definition;
+  const everyKind = isLocal(definition) && kinds.length === SEARCH_KINDS.length;
+  return { query: query.trim().slice(0, MAX_SAVED_QUERY_LENGTH), kinds: everyKind ? [] : SEARCH_KINDS.filter((k) => kinds.includes(k)), tags: [...tags], recent };
 }
 
 /** `searches` with `definition` saved as `name`, and the new search; null if there's no name or room for it */
 export function saveSearch(searches: readonly SavedSearch[], name: string, definition: SearchDefinition, now = Date.now(), id = newPlaylistId()): [SavedSearch[], SavedSearch] | null {
   const clean = cleanName(name);
   if (!clean || searches.length >= MAX_SAVED_SEARCHES) return null;
-  const search: SavedSearch = { id, name: clean, tags: [], ...stored(definition), dateCreated: now, dateModified: now };
+  const search: SavedSearch = { id, name: clean, ...stored(definition), dateCreated: now, dateModified: now };
   return [[...searches, search], search];
 }
 
@@ -111,13 +132,19 @@ export function renameSearch(searches: readonly SavedSearch[], id: string, name:
 /** `searches` with a deleted one back. Its ID is new, as the account may already have the old one as deleted, which would delete it again. */
 export const restoreSearch = (searches: readonly SavedSearch[], search: SavedSearch, now = Date.now(), id = newPlaylistId()): SavedSearch[] => [...searches, { ...search, id, dateModified: now }];
 
+/** `searches` with those for a tag that became another one, by `ids`, looking for that one instead */
+export function replaceTags(searches: SavedSearch[], ids: Record<string, string>): SavedSearch[] {
+  if (!searches.some((s) => s.tags.some((id) => ids[id] !== undefined))) return searches;
+  return searches.map((s) => (s.tags.some((id) => ids[id] !== undefined) ? { ...s, tags: [...new Set(s.tags.map((id) => ids[id] ?? id))] } : s));
+}
+
 /** What a saved search is called */
 export const searchName = ({ name }: Pick<SavedSearch, 'name'>): string => name ?? 'Recently played';
 
-/** What a search looks for in a few words, like "oasis · Chords"; empty for nothing */
-export function describeSearch({ query, recent, kinds }: { query: string; recent: Recent | null; kinds: readonly string[] }): string {
+/** What a search looks for in a few words, like "oasis · Chords"; empty for nothing. `allTags` are the user's, for their names. */
+export function describeSearch({ query, recent, kinds, tags }: { query: string; recent: Recent | null; kinds: readonly string[]; tags: readonly string[] }, allTags: readonly SongTag[]): string {
   const songs = recent === 'opened' ? 'Opened songs' : recent === 'played' ? 'Played songs' : '';
-  return [query.trim(), songs, ...SEARCH_KINDS.filter((k) => kinds.includes(k))].filter(Boolean).join(' · ');
+  return [query.trim(), songs, ...tagNames(allTags, tags), ...SEARCH_KINDS.filter((k) => kinds.includes(k))].filter(Boolean).join(' · ');
 }
 
 const recentOf = (value: unknown): Recent | null => RECENTS.find((r) => r === value) ?? null;
@@ -155,18 +182,18 @@ export interface FileSavedSearch {
 }
 
 /** What makes two saved searches the same to the user */
-const contentsOf = (s: Pick<SavedSearch, 'name' | 'query' | 'kinds' | 'recent'>) => JSON.stringify([s.name, s.query, [...s.kinds].sort(), s.recent]);
+const contentsOf = (s: Pick<SavedSearch, 'name' | 'query' | 'kinds' | 'tags' | 'recent'>) => JSON.stringify([s.name, s.query, [...s.kinds].sort(), idKey(s.tags), s.recent]);
 
 /** The saved searches for a backup file, except a "Recently played" that's as it was at first, which everyone has */
-export function toFileSearches(searches: readonly SavedSearch[]): FileSavedSearch[] {
+export function toFileSearches(searches: readonly SavedSearch[], allTags: readonly SongTag[]): FileSavedSearch[] {
   const untouched = contentsOf(recentlyPlayed());
   return searches
     .filter((s) => contentsOf(s) !== untouched)
-    .map(({ name, query, kinds, recent }) => ({ ...(name !== null && { name }), query, kinds, tags: [], ...(recent && { recent }) }));
+    .map(({ name, query, kinds, tags, recent }) => ({ ...(name !== null && { name }), query, kinds, tags: tagNames(allTags, tags), ...(recent && { recent }) }));
 }
 
-/** `searches` with a backup file's that the user doesn't have yet, except those with nothing to look for */
-export function importSearches(searches: readonly SavedSearch[], file: unknown, now = Date.now(), makeId = newPlaylistId): SavedSearch[] {
+/** `searches` with a backup file's that the user doesn't have yet, except those with nothing to look for. The file's tags must be in `allTags` already. */
+export function importSearches(searches: readonly SavedSearch[], file: unknown, allTags: readonly SongTag[], now = Date.now(), makeId = newPlaylistId): SavedSearch[] {
   const result = [...searches];
   const known = new Set(result.map(contentsOf));
   for (const s of (Array.isArray(file) ? file : []).filter(isObject)) {
@@ -176,13 +203,13 @@ export function importSearches(searches: readonly SavedSearch[], file: unknown, 
       name: (typeof s.name === 'string' && cleanName(s.name)) || null,
       query: typeof s.query === 'string' ? s.query.trim().slice(0, MAX_SAVED_QUERY_LENGTH) : '',
       kinds: SEARCH_KINDS.filter((k) => textsOf(s.kinds).includes(k)),
-      tags: [],
+      tags: textsOf(s.tags).flatMap((name) => findTag(allTags, name)?.id ?? []),
       recent: recentOf(s.recent),
       dateCreated: now,
       dateModified: now,
     };
     // without a name it would show as "Recently played", which only a search of the history is
-    if ((!search.query && !search.recent) || (search.name === null && !search.recent) || known.has(contentsOf(search))) continue;
+    if ((!search.query && !isLocal(search)) || (search.name === null && !search.recent) || known.has(contentsOf(search))) continue;
     known.add(contentsOf(search));
     result.push(search);
   }
@@ -199,10 +226,12 @@ export interface FoundSong {
 
 /**
  * The songs of `history` that a search with `recent` finds, the last first and each once. `saved` has the tabs saved in this browser by ID,
- * which lyrics and private tabs are found in; private ones that aren't saved are left out.
+ * which lyrics and private tabs are found in; private ones that aren't saved are left out. `allTags` are the user's.
  */
-export function searchHistory(history: readonly PlayedTab[], { query, kinds, recent }: SearchDefinition, saved: ReadonlyMap<string, Tab>): FoundSong[] {
+export function searchHistory(history: readonly PlayedTab[], { query, kinds, recent, tags }: SearchDefinition, saved: ReadonlyMap<string, Tab>, allTags: readonly SongTag[]): FoundSong[] {
+  const tagged = tabsWithTags(allTags, tags);
   const played = history
+    .filter((p) => !tagged || tagged.has(p.tabId))
     .flatMap((p) => {
       const tab = saved.get(p.tabId);
       const song = p.song ?? tab;

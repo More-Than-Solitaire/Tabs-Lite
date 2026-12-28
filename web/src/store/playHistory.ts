@@ -2,10 +2,10 @@ import { forgetSong, parsePlayHistory, recordOpened, recordPlayed, type PlayedTa
 import { isPrivate } from '../model/sharing';
 import type { Tab } from '../model/tab';
 import { loadPreferences } from './settings';
-import { storedValue } from './stored';
+import { stored } from './stored';
 
 /** The tabs opened and played in this browser, the last opened first. It never leaves the browser. */
-const history = storedValue<PlayedTab[]>('tabslite:play-history', parsePlayHistory);
+const history = stored<PlayedTab[]>('tabslite:play-history', parsePlayHistory, () => []);
 
 export const usePlayHistory = history.use;
 

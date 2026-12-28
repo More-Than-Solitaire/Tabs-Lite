@@ -11,6 +11,7 @@ import { countMetric, recordMetric } from './sentry';
 import { RECENTLY_PLAYED_ID } from './model/searchDefinition';
 import { getLibrary } from './store/library';
 import { getSavedSearches } from './store/savedSearches';
+import { getTags } from './store/tags';
 import { getSavedTabs } from './store/offline';
 import { loadPreferences } from './store/settings';
 
@@ -71,7 +72,7 @@ function reportUsage(): void {
   for (const period of periods) countMetric('app.active', { ...attributes, period });
 
   if (periods.includes('month')) {
-    const stats = libraryStats(getLibrary());
+    const stats = libraryStats(getLibrary(), getTags());
     recordMetric('library.saved_searches', getSavedSearches().filter((s) => s.id !== RECENTLY_PLAYED_ID).length, undefined);
     for (const [name, value] of Object.entries(stats.totals)) recordMetric(`library.${name}`, value, undefined);
     for (const playlist of stats.playlists) {

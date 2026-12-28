@@ -1,10 +1,13 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPlaylist, emptyLibrary, appendEntry, updatePlaylist } from '../src/model/playlists';
+import { RECENTLY_PLAYED_ID } from '../src/model/searchDefinition';
 
 type Docs = Map<string, Record<string, unknown>> | null;
 const live = vi.hoisted(() => ({
   onDocs: (_: unknown) => {},
   onError: (_: unknown) => {},
+  onTagDocs: (_: unknown) => {},
+  onSearchDocs: (_: unknown) => {},
   /** Called with each write the server gets */
   write: vi.fn(),
   /** The documents on the server */
@@ -14,25 +17,28 @@ const live = vi.hoisted(() => ({
   /** Called with the ID of each playlist read by itself */
   reads: vi.fn(),
 }));
-const account = vi.hoisted(() => ({ state: { user: { uid: 'me' } as { uid: string } | null, isPlus: true }, changed: (_: unknown) => {} }));
+const account = vi.hoisted(() => ({ state: { user: { uid: 'me' } as { uid: string } | null, isPlus: true }, listeners: [] as ((s: unknown) => void)[], changed: (s: unknown) => account.listeners.forEach((l) => l(s)) }));
+
+/** The ID of a playlist's document; a tag's or saved search's whole path */
+const idOf = vi.hoisted(() => (path: string) => path.replace(/^playlists\//, ''));
 
 vi.mock('../src/firebase', () => ({ app: {}, db: {} }));
 vi.mock('firebase/firestore/lite', () => ({
   doc: (_: unknown, collection: string, id: string) => `${collection}/${id}`,
   serverTimestamp: () => 'now',
   getDoc: async (path: string) => {
-    const data = live.server.get(path.slice('playlists/'.length));
-    live.reads(path.slice('playlists/'.length));
+    const data = live.server.get(idOf(path));
+    live.reads(idOf(path));
     return { exists: () => data !== undefined, data: () => data };
   },
   runTransaction: async (_: unknown, run: (t: unknown) => unknown) => {
     const writes: [string, Record<string, unknown>][] = [];
     const result = await run({
       get: async (path: string) => {
-        const data = path.startsWith('users/') ? { favoritesPlaylistId: 'f'.repeat(32) } : live.server.get(path.slice('playlists/'.length));
+        const data = path.startsWith('users/') ? { favoritesPlaylistId: 'f'.repeat(32) } : live.server.get(idOf(path));
         return { data: () => data, get: (field: string) => data?.[field] };
       },
-      set: (path: string, data: Record<string, unknown>) => writes.push([path.slice('playlists/'.length), data]),
+      set: (path: string, data: Record<string, unknown>) => writes.push([idOf(path), data]),
     });
     for (const [id, data] of writes) {
       await live.write(id, data);
@@ -42,20 +48,41 @@ vi.mock('firebase/firestore/lite', () => ({
   },
 }));
 vi.mock('../src/account/sharing', () => ({ loadNames: async () => new Map(), updateShares: async () => {} }));
-vi.mock('../src/account/account', () => ({ getAccount: () => account.state, subscribeAccount: (l: (s: unknown) => void) => (account.changed = l) }));
-vi.mock('../src/data/livePlaylists', () => ({
+vi.mock('../src/account/account', () => ({ getAccount: () => account.state, subscribeAccount: (l: (s: unknown) => void) => account.listeners.push(l) }));
+vi.mock('../src/data/liveDocuments', () => ({
   listenToPlaylists: (uid: string, onDocs: (d: unknown) => void, onError: (e: unknown) => void) => {
     live.listen(uid);
     Object.assign(live, { onDocs, onError });
     return live.stop;
   },
+  listenToTags: (_: string, onDocs: (d: unknown) => void) => {
+    live.onTagDocs = onDocs;
+    onDocs(new Map());
+    return () => {};
+  },
+  listenToSavedSearches: (uid: string, onDocs: (d: unknown) => void) => {
+    live.onSearchDocs = onDocs;
+    onDocs(searchDocs(uid));
+    return () => {};
+  },
 }));
+
+/** The account's live saved searches, by ID; every account has "Recently played" already */
+const searchDocs = vi.hoisted(() => (uid: string) => {
+  const path = `savedSearches/${uid}/items/`;
+  const recent = `${path}00000000000000000000000000000001`;
+  if (!live.server.has(recent)) live.server.set(recent, { name: '', dateCreated: 0, deleted: false, query: '', kinds: [], tags: [], recent: 'played' });
+  return new Map([...live.server].filter(([id, data]) => id.startsWith(path) && data.deleted === false).map(([id, data]) => [id.slice(path.length), data]));
+});
 
 const [local, playlist] = createPlaylist(emptyLibrary(), 'Set list');
 const remoteDoc = (title: string) => ({ ownerUid: 'me', title, description: '', dateCreated: 1, deleted: false, entries: [{ tabId: 'a', transpose: 0, dateAdded: 1 }] });
 const docs = (entries: [string, Record<string, unknown>][]): Docs => new Map(entries);
 /** The listener showing what the server has: its live playlists, as the real query (`deleted == false`) */
-const echo = () => live.onDocs(new Map([...live.server].filter(([, data]) => data.deleted === false)));
+const echo = () => live.onDocs(new Map([...live.server].filter(([id, data]) => !id.includes('/') && data.deleted === false)));
+const TAGS = 'tags/me/items/';
+/** As `echo`, for the tags */
+const echoTags = () => live.onTagDocs(new Map([...live.server].filter(([id, data]) => id.startsWith(TAGS) && data.deleted === false).map(([id, data]) => [id.slice(TAGS.length), data])));
 let storage: Map<string, string>;
 let page: EventTarget;
 
@@ -65,7 +92,9 @@ async function start() {
   const sync = await import('../src/account/sync');
   sync.startSync();
   await vi.waitFor(() => expect(live.listen).toHaveBeenCalled());
-  return { ...library, ...sync, synced: () => vi.waitFor(() => expect(sync.getSyncStatus().kind).toBe('synced')) };
+  const tags = await import('../src/store/tags');
+  const searches = await import('../src/store/savedSearches');
+  return { ...library, ...tags, ...searches, ...sync, synced: () => vi.waitFor(() => expect(sync.getSyncStatus().kind).toBe('synced')) };
 }
 
 beforeEach(() => {
@@ -80,6 +109,7 @@ beforeEach(() => {
   live.listen.mockReset();
   live.reads.mockReset();
   live.server.clear();
+  account.listeners = [];
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
@@ -172,4 +202,94 @@ it('listens again after failing', async () => {
   await vi.waitFor(() => expect(live.listen).toHaveBeenCalledTimes(2));
   live.onDocs(docs([]));
   await synced();
+});
+
+it('syncs tags beside the playlists', async () => {
+  const { getTags, updateTags, requestSync, synced } = await start();
+  live.onDocs(docs([]));
+  await synced();
+  updateTags(() => [{ id: 'b', name: 'Campfire', dateCreated: 1, entries: [{ tabId: 'x', dateAdded: 1 }] }]);
+  await requestSync();
+  expect(live.server.get(`${TAGS}b`)).toMatchObject({ name: 'Campfire', deleted: false, updatedAt: 'now', entries: [{ tabId: 'x', dateAdded: 1 }] });
+
+  // made on the phone before it knew of this one: they become one, and the other is deleted from the account
+  live.server.set(`${TAGS}a`, { name: 'campfire', dateCreated: 1, deleted: false, entries: [{ tabId: 'y', dateAdded: 1 }] });
+  echoTags();
+  await vi.waitFor(() => expect(live.server.get(`${TAGS}b`)?.deleted).toBe(true));
+  await vi.waitFor(() => expect(live.server.get(`${TAGS}a`)?.entries).toHaveLength(2));
+  expect(getTags()).toMatchObject([{ id: 'a', entries: [{ tabId: 'y' }, { tabId: 'x' }] }]);
+  expect(live.server.get(playlist.id)).toMatchObject({ title: 'Set list' });
+});
+
+describe('saved searches', () => {
+  const SEARCHES = 'savedSearches/me/items/';
+  const RECENT = `${SEARCHES}${RECENTLY_PLAYED_ID}`;
+  const search = (id: string, tags: string[] = []) => ({ id, name: 'Campfire songs', query: 'oasis', kinds: ['Chords'], tags, recent: null, dateCreated: 1, dateModified: 1 });
+  const echoSearches = () => live.onSearchDocs(searchDocs('me'));
+
+  it('are uploaded, and changed here as on another device', async () => {
+    const { getSavedSearches, updateSavedSearches, requestSync, synced } = await start();
+    live.onDocs(docs([]));
+    await synced();
+    updateSavedSearches((all) => [...all, search('s')]);
+    await requestSync();
+    expect(live.server.get(`${SEARCHES}s`)).toEqual({ name: 'Campfire songs', dateCreated: 1, deleted: false, query: 'oasis', kinds: ['Chords'], tags: [], recent: '', updatedAt: 'now' });
+
+    live.server.set(`${SEARCHES}s`, { ...live.server.get(`${SEARCHES}s`), name: 'Beach' });
+    echoSearches();
+    await vi.waitFor(() => expect(getSavedSearches()).toMatchObject([{ id: RECENTLY_PLAYED_ID, name: null }, { id: 's', name: 'Beach', query: 'oasis' }]));
+
+    // deleted on the phone
+    live.server.set(`${SEARCHES}s`, { name: '', deleted: true, query: '', kinds: [], tags: [], recent: '' });
+    echoSearches();
+    await vi.waitFor(() => expect(getSavedSearches().map((s) => s.id)).toEqual([RECENTLY_PLAYED_ID]));
+  });
+
+  it('keep what happened to Recently played on another device before signing in here', async () => {
+    live.server.set(RECENT, { name: 'Lately', dateCreated: 0, deleted: false, query: '', kinds: [], tags: [], recent: 'played' });
+    const renamed = await start();
+    live.onDocs(docs([]));
+    await vi.waitFor(() => expect(renamed.getSavedSearches()).toMatchObject([{ id: RECENTLY_PLAYED_ID, name: 'Lately' }]));
+  });
+
+  it('have a deleted Recently played stay deleted, whichever device it was deleted on', async () => {
+    live.server.set(RECENT, { name: '', deleted: true, query: '', kinds: [], tags: [], recent: '' });
+    const { getSavedSearches } = await start();
+    await vi.waitFor(() => expect(getSavedSearches()).toEqual([]));
+
+    account.changed({ user: null, isPlus: false });
+    live.server.clear();
+    storage.delete('tabslite:searchSyncState');
+    storage.set('tabslite:saved-searches', '[]');
+    account.listeners = [];
+    await start();
+    await vi.waitFor(() => expect(live.server.get(RECENT)?.deleted).toBe(true));
+  });
+
+  it('follow a tag that was made one with another', async () => {
+    const { getSavedSearches, updateSavedSearches, updateTags, requestSync, synced } = await start();
+    live.onDocs(docs([]));
+    await synced();
+    updateTags(() => [{ id: 'b', name: 'Campfire', dateCreated: 1, entries: [] }]);
+    updateSavedSearches((all) => [...all, search('s', ['b'])]);
+    await requestSync();
+    live.server.set(`${TAGS}a`, { name: 'campfire', dateCreated: 1, deleted: false, entries: [] });
+    echoTags();
+    await vi.waitFor(() => expect(getSavedSearches()[1].tags).toEqual(['a']));
+    await vi.waitFor(() => expect(live.server.get(`${SEARCHES}s`)?.tags).toEqual(['a']), 3000);
+  });
+
+  it('get other IDs in another account, except Recently played', async () => {
+    const { getSavedSearches, updateSavedSearches, requestSync, synced } = await start();
+    live.onDocs(docs([]));
+    await synced();
+    updateSavedSearches((all) => [...all, search('s')]);
+    await requestSync();
+    account.changed({ user: { uid: 'you' }, isPlus: true });
+    await vi.waitFor(() => expect([...live.server.keys()].filter((k) => k.startsWith('savedSearches/you/'))).toHaveLength(2));
+    const [recent, other] = getSavedSearches();
+    expect(recent.id).toBe(RECENTLY_PLAYED_ID);
+    expect(other.id).not.toBe('s');
+    expect(live.server.get(`savedSearches/you/items/${other.id}`)).toMatchObject({ name: 'Campfire songs' });
+  });
 });

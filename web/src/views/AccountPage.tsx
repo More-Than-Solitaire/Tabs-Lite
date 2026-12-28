@@ -231,7 +231,7 @@ function SignedIn({ account }: { account: AccountState }) {
           Delete account
         </button>
       </div>
-      <p class="hint">Signing out keeps the favorites and playlists {inThisPlace()}.</p>
+      <p class="hint">Signing out keeps the favorites, playlists, tags and saved searches {inThisPlace()}.</p>
       {settingPassword && <PasswordDialog onClose={() => setSettingPassword(false)} />}
       {confirmingDelete && <DeleteAccountDialog onClose={() => setConfirmingDelete(false)} />}
     </>
@@ -256,11 +256,11 @@ function SyncStatusLine() {
 function syncStatusText(status: SyncStatus): string {
   switch (status.kind) {
     case 'off':
-      return 'Playlist sync starts in a moment.';
+      return 'Sync starts in a moment.';
     case 'syncing':
-      return 'Syncing playlists…';
+      return 'Syncing…';
     case 'synced':
-      return `Playlists synced at ${new Date(status.at).toLocaleTimeString()}.`;
+      return `Synced at ${new Date(status.at).toLocaleTimeString()}.`;
     case 'error':
       return status.message;
   }
@@ -336,7 +336,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Delete account?" onClose={onClose}>
       <p>
-        This permanently deletes your account and the playlists synced to it. Favorites and playlists {inThisPlace()} are kept. A
+        This permanently deletes your account and the playlists, tags and saved searches synced to it. Favorites, playlists, tags and saved searches {inThisPlace()} are kept. A
         Google Play or Roku subscription isn't cancelled automatically; cancel it where you bought it.
       </p>
       {error && <p class="status error">{error}</p>}

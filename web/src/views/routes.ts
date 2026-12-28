@@ -1,7 +1,7 @@
 /** The site's own URLs that carry parameters: each is built and read here, so the two can't drift apart. */
 import { normalizeTranspose } from '../model/chord';
 import { RECENTS } from '../model/playHistory';
-import { usualKinds, type SearchDefinition } from '../model/searchDefinition';
+import { usualKinds, withFilters, type SearchDefinition } from '../model/searchDefinition';
 import { DEFAULT_KINDS, parseKinds, SEARCH_KINDS } from '../model/songSearch';
 import { withoutNumber, type DraftSummary } from '../model/tabDraft';
 import { navigate } from '../router';
@@ -11,28 +11,35 @@ export const songUrl = (songId: string) => `/song/${encodeURIComponent(songId)}`
 export const playlistUrl = (playlistId: string) => `/playlist/${encodeURIComponent(playlistId)}`;
 
 /** The parameters that say what a search page looks for; the kinds of tab are left out when they're the usual ones */
-function searchParams({ query, kinds, recent }: SearchDefinition): string {
+function searchParams(definition: SearchDefinition): string {
+  const { query, kinds, recent, tags } = definition;
   const params = new URLSearchParams({ q: query.trim() });
   if (recent) params.set('recent', recent);
+  if (tags.length) params.set('tags', tags.join(','));
   const chosen = SEARCH_KINDS.filter((k) => kinds.includes(k));
-  if (chosen.length && chosen.join() !== usualKinds(recent).join()) params.set('kinds', chosen.join(','));
+  if (chosen.length && chosen.join() !== usualKinds(definition).join()) params.set('kinds', chosen.join(','));
   return params.toString();
 }
 
-/** `/search?q=<query>`, with `&recent=<opened or played>` for songs in the play history and `&kinds=<kinds>` unless they're the usual ones */
+/** `/search?q=<query>`, with `&recent=<opened or played>` for songs in the play history, `&tags=<IDs>` for the user's songs with all those tags, and `&kinds=<kinds>` unless they're the usual ones */
 export const searchUrl = (definition: SearchDefinition): string => `/search?${searchParams(definition)}`;
 
 /** `/saved-search/<id>`, or with what it was changed to look for, which isn't saved yet */
 export const savedSearchUrl = (id: string, changed?: SearchDefinition): string => `/saved-search/${encodeURIComponent(id)}${changed ? `?${searchParams(changed)}` : ''}`;
 
-export const NO_SEARCH: SearchDefinition = { query: '', kinds: DEFAULT_KINDS, recent: null };
+/** A search for nothing */
+export const NO_SEARCH: SearchDefinition = { query: '', kinds: DEFAULT_KINDS, recent: null, tags: [] };
+
+/** All the songs with the user's tag `tagId` */
+export const tagUrl = (tagId: string): string => searchUrl(withFilters(NO_SEARCH, { tags: [tagId] }));
 
 /** What a search page's URL looks for, or null if it doesn't say */
 export function searchDefinition({ searchParams: params }: URL): SearchDefinition | null {
   const recent = RECENTS.find((r) => r === params.get('recent')) ?? null;
-  if (!recent && !params.has('q')) return null;
+  const tags = (params.get('tags') ?? '').split(',').filter(Boolean);
+  if (!recent && !tags.length && !params.has('q')) return null;
   const kinds = params.get('kinds');
-  return { query: params.get('q') ?? '', recent, kinds: kinds ? parseKinds(kinds) : usualKinds(recent) };
+  return { query: params.get('q') ?? '', recent, tags, kinds: kinds ? parseKinds(kinds) : usualKinds({ recent, tags }) };
 }
 
 /** Where a tab was opened from, when it's part of a playlist. */

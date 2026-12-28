@@ -4892,6 +4892,72 @@ fieldset.card legend {
   color: var(--muted);
 }
 
+.check-list .check-row.create-tag {
+  border: none;
+  background: none;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+/* The user's tags on a song: a line of its own in a row, and a button on the tab's page */
+.song-tags {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.song-tags .icon {
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.tab-tags {
+  display: block;
+  min-height: 2rem;
+  padding: 0.25rem 0;
+  border: none;
+  background: none;
+  text-align: start;
+}
+
+.tab-summary .tab-tags {
+  flex-basis: 100%;
+}
+
+.modal-title > .link-button {
+  margin-inline-start: 0.75rem;
+}
+
+.tag-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-list li {
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
+}
+
+.tag-list a {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.tag-list small {
+  display: block;
+  color: var(--muted);
+}
+
 /* stays in sight under a long list */
 .checklist-actions {
   position: sticky;
@@ -5610,6 +5676,10 @@ fieldset.card legend {
   .browse-songs li {
     align-items: center;
     row-gap: 0;
+  }
+
+  .entry-list .song-tags {
+    flex-basis: 100%;
   }
 
   .entry-list .song-artist + .song-meta::before {

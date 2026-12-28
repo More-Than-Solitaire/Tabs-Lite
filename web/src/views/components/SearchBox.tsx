@@ -4,13 +4,15 @@ import { highlightMatch, stillMatching } from '../../model/search';
 import { suggestSaved, type SavedSuggestion } from '../../model/savedSearch';
 import { parseSearchText, withoutSyntax } from '../../model/searchText';
 import { RECENTS, type Recent } from '../../model/playHistory';
-import { usualKinds, withRecent, type SearchDefinition } from '../../model/searchDefinition';
+import { isLocal, tabsWithTags, usualKinds, withFilters, withKnownTags, type SearchDefinition } from '../../model/searchDefinition';
 import { DEFAULT_KINDS, SEARCH_KINDS, toggleKind, type SearchKind } from '../../model/songSearch';
+import { byName } from '../../model/tags';
 import type { Tab } from '../../model/tab';
 import { PHONE_QUERIES } from '../../model/tabLayout';
 import { navigate, useBackToClose } from '../../router';
 import { countMetric } from '../../sentry';
 import { getLibrary } from '../../store/library';
+import { useTags } from '../../store/tags';
 import { findSavedTabs } from '../../store/offline';
 import { clearRecentSearches, forgetSearch, getRecentSearches, rememberSearch } from '../../store/recentSearches';
 import { usePlayHistory } from '../../store/playHistory';
@@ -18,6 +20,7 @@ import { RECENT_LABELS } from '../text';
 import { playlistTabUrl, searchUrl, tabUrl } from '../routes';
 import { FilterRow, useTextButtons, type FilterRowGroup } from './FilterRow';
 import { Icon as NamedIcon } from './Icon';
+import { ManageTagsDialog } from './TagsDialog';
 import { useKeyboardInset } from './useKeyboardInset';
 
 const SEARCH_ICON =
@@ -49,7 +52,8 @@ const textOf = (item: Item) => ('saved' in item ? item.saved.tab.songName : item
 /**
  * Search field with a suggestions dropdown: recent searches while it's empty; while typing, songs saved on this device,
  * which open straight away, and song and artist names from Tabs Lite's search. Picking a name or submitting opens the
- * search page, filtered by `kinds` (chords if none) unless others are picked in the row of buttons that opens with the field.
+ * search page, filtered by `kinds` (chords if none) unless others are picked in the row of buttons that opens with the field. With tags picked,
+ * `tagIds` at first, it only finds the user's own songs with all of them, and needs nothing typed.
  */
 export function SearchBox({
   initial = '',
@@ -57,6 +61,7 @@ export function SearchBox({
   large = false,
   kinds = [],
   recent: initialRecent = null,
+  tagIds = [],
   onSearch,
 }: {
   initial?: string;
@@ -65,6 +70,8 @@ export function SearchBox({
   kinds?: readonly SearchKind[];
   /** Which songs of the play history it finds; null for any song */
   recent?: Recent | null;
+  /** The IDs of the tags it finds songs by */
+  tagIds?: readonly string[];
   /** Shows a search in place of opening the search page */
   onSearch?: (definition: SearchDefinition) => void;
 }) {
@@ -83,6 +90,12 @@ export function SearchBox({
   const [chosen, setChosen] = useState<readonly SearchKind[]>(kinds.length ? kinds : DEFAULT_KINDS);
   const [recentSongs, setRecentSongs] = useState(initialRecent);
   const history = usePlayHistory();
+  const tags = byName(useTags());
+  /** The IDs of the tags to find songs by */
+  const [chosenTags, setChosenTags] = useState<readonly string[]>(tagIds);
+  const [managingTags, setManagingTags] = useState(false);
+  /** Whether it only finds the user's own songs, so names from everyone's aren't suggested */
+  const local = isLocal({ recent: recentSongs, tags: chosenTags });
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
   useKeyboardInset(form);
@@ -99,10 +112,11 @@ export function SearchBox({
   }, [initial]);
   useEffect(() => setChosen(kinds.length ? kinds : DEFAULT_KINDS), [kinds.join()]);
   useEffect(() => setRecentSongs(initialRecent), [initialRecent]);
+  useEffect(() => setChosenTags(tagIds), [tagIds.join()]);
 
   useEffect(() => {
     // each lookup is a request to our search backend, so none for a closed list (a results page's own query)
-    if (!open || recentSongs) return;
+    if (!open || local) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
       const result = await fetchSuggestions(plain);
@@ -112,7 +126,7 @@ export function SearchBox({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [plain, open, recentSongs]);
+  }, [plain, open, local]);
 
   useEffect(() => {
     if (!open) return;
@@ -126,10 +140,11 @@ export function SearchBox({
   const showingRecent = !plain.trim();
   const saved = useMemo(() => {
     const times = recentSongs && new Set(history.filter((p) => recentSongs === 'opened' || p.playedAt !== null).map((p) => p.tabId));
-    return suggestSaved(times ? savedTabs.filter((tab) => times.has(tab.id)) : savedTabs, plain, getLibrary());
-  }, [savedTabs, plain, recentSongs, history]);
+    const tagged = tabsWithTags(tags, chosenTags);
+    return suggestSaved(savedTabs.filter((tab) => (!times || times.has(tab.id)) && (!tagged || tagged.has(tab.id))), plain, getLibrary());
+  }, [savedTabs, plain, recentSongs, history, chosenTags]);
   // the last names would otherwise stay until the new ones arrive, whether or not they still match
-  const names = recentSongs ? [] : showingRecent ? recent : suggestions.query === plain ? suggestions.names : stillMatching(suggestions.names, plain);
+  const names = local ? [] : showingRecent ? recent : suggestions.query === plain ? suggestions.names : stillMatching(suggestions.names, plain);
   const items: Item[] = [...saved.map((s) => ({ saved: s })), ...names.map((search) => ({ search }))];
   const expanded = open && items.length > 0;
 
@@ -147,6 +162,9 @@ export function SearchBox({
   const cancel = () => {
     setText(initial);
     setTyped(initial);
+    setChosen(kinds.length ? kinds : DEFAULT_KINDS);
+    setRecentSongs(initialRecent);
+    setChosenTags(tagIds);
     close();
     input.current?.blur();
   };
@@ -161,14 +179,14 @@ export function SearchBox({
 
   const submit = (query: string) => {
     // nothing to search for: blank, or only syntax such as "artist:"
-    if (!parseSearchText(query).length && !recentSongs) return;
+    const definition = withKnownTags({ query, kinds: chosen, recent: recentSongs, tags: chosenTags }, tags);
+    if (!parseSearchText(query).length && !isLocal(definition)) return;
     countMetric('search.submitted', { via: query === typed ? 'typed' : 'suggestion' });
     setText(query);
     setTyped(query);
     if (query.trim()) rememberSearch(query);
     close();
     input.current?.blur();
-    const definition = { query, kinds: chosen, recent: recentSongs };
     if (onSearch) return onSearch(definition);
     const url = searchUrl(definition);
     // searching for the same thing again mustn't add a page for Back to go through
@@ -194,15 +212,37 @@ export function SearchBox({
     },
   }));
 
-  const pickRecent = (value: Recent) => {
-    const next = value === recentSongs ? null : value;
-    if (next) countMetric('song_filter.picked', { page: 'search', group: 'recent' });
-    setChosen(withRecent({ query: typed, kinds: chosen, recent: recentSongs }, next).kinds);
-    setRecentSongs(next);
+  /** Changes which of the user's own songs it finds, and the kinds with it */
+  const filter = (filters: Partial<Pick<SearchDefinition, 'recent' | 'tags'>>) => {
+    const next = withFilters({ query: typed, kinds: chosen, recent: recentSongs, tags: chosenTags }, filters);
+    setChosen(next.kinds);
+    setRecentSongs(next.recent);
+    setChosenTags(next.tags);
   };
-  const recentValues = RECENTS.map((value) => ({ key: value, label: RECENT_LABELS[value], picked: recentSongs === value, onClick: () => pickRecent(value) }));
-  const groups: FilterRowGroup[] = [{ label: 'Kind', values: kindValues, active: chosen.join() !== usualKinds(recentSongs).join() }];
-  if (history.length || recentSongs) groups.push({ label: 'Recent', values: recentValues, active: recentSongs !== null });
+  const recentValues = RECENTS.map((value) => ({
+    key: value,
+    label: RECENT_LABELS[value],
+    picked: recentSongs === value,
+    onClick: () => {
+      if (value !== recentSongs) countMetric('song_filter.picked', { page: 'search', group: 'recent' });
+      filter({ recent: value === recentSongs ? null : value });
+    },
+  }));
+  const tagValues = tags.map((tag) => ({
+    key: tag.id,
+    label: tag.name,
+    picked: chosenTags.includes(tag.id),
+    onClick: () => {
+      if (!chosenTags.includes(tag.id)) countMetric('song_filter.picked', { page: 'search', group: 'tags' });
+      filter({ tags: chosenTags.includes(tag.id) ? chosenTags.filter((id) => id !== tag.id) : [...chosenTags, tag.id] });
+    },
+  }));
+  const groups: FilterRowGroup[] = [
+    ...(tags.length ? [{ label: 'Tags', values: tagValues, action: { label: 'Manage tags', onClick: () => setManagingTags(true) } }] : []),
+    // some kind is always picked, so it's only marked when it isn't the usual one
+    { label: 'Kind', values: kindValues, active: chosen.join() !== usualKinds({ recent: recentSongs, tags: chosenTags }).join() },
+    ...(history.length || recentSongs ? [{ label: 'Recent', values: recentValues }] : []),
+  ];
 
   const highlight = (index: number) => {
     setActive(index);
@@ -287,9 +327,8 @@ export function SearchBox({
         />
         {open && (
           <div class="search-suggestions">
-            {/* some kind is always picked, so it's only marked when it isn't the usual one */}
             <FilterRow groups={groups} onTextButton={onTextButton} />
-            {showingRecent && !recentSongs && recent.length > 0 && (
+            {showingRecent && !local && recent.length > 0 && (
               <div class="search-suggestions-header">
                 <span>Recent</span>
                 <button
@@ -374,6 +413,7 @@ export function SearchBox({
       <button type="submit" class={large ? 'primary' : undefined}>
         Search
       </button>
+      {managingTags && <ManageTagsDialog onClose={() => setManagingTags(false)} />}
     </form>
   );
 }
