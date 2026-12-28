@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.data.tab.TabSettings
 import kotlin.math.roundToInt
 
 /** Layout choices for the tab screen that depend on the window or screen size */
@@ -9,12 +10,6 @@ object TabPageLayout {
 
     /** 14 to about 18, readable on a music stand */
     const val LARGE_SCREEN_TEXT_SCALE = 1.3f
-
-    /** The smallest a tab's text gets, in sp */
-    const val MIN_TEXT_SIZE_SP = 6f
-
-    /** The biggest a tab's text gets, in sp */
-    const val MAX_TEXT_SIZE_SP = 42f
 
     /** How much smaller each size [largestTextSize] tries first is than the one before */
     private const val FIT_STEP = 1.12f
@@ -27,10 +22,10 @@ object TabPageLayout {
      * first, as [fits] can stop measuring once it's past the end of the page, which big text soon is.
      */
     fun largestTextSize(fits: (sizeSp: Float) -> Boolean): Float? {
-        var tooBig = MAX_TEXT_SIZE_SP
+        var tooBig = TabSettings.FONT_SIZES_SP.endInclusive
         if (fits(tooBig)) return tooBig
-        while (tooBig > MIN_TEXT_SIZE_SP) {
-            var size = (tooBig / FIT_STEP).coerceAtLeast(MIN_TEXT_SIZE_SP)
+        while (tooBig > TabSettings.FONT_SIZES_SP.start) {
+            var size = (tooBig / FIT_STEP).coerceAtLeast(TabSettings.FONT_SIZES_SP.start)
             if (fits(size)) {
                 repeat(FIT_HALVINGS) {
                     val between = (size + tooBig) / 2

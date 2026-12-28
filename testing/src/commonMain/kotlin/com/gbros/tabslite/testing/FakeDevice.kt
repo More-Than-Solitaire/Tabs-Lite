@@ -5,6 +5,8 @@ import com.gbros.tabslite.audio.AudioOutput
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.ui.tab.TabPdfWriter
 import com.gbros.tabslite.utilities.DocumentFiles
+import com.gbros.tabslite.utilities.DocumentFolders
+import com.gbros.tabslite.utilities.FolderItem
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -15,10 +17,49 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * The files on the device that the user can pick to import from or export to, by name
+ * The files on the device that the user can pick to import from or export to, by name, and the folders they're in, whose
+ * files are named by their path (`Gig/Creep.cho`)
  */
-class FakeDocuments : DocumentFiles {
+class FakeDocuments : DocumentFiles, DocumentFolders {
     private val files = mutableMapOf<String, ByteArray>()
+
+    /** The folders, by path */
+    private val folders = mutableSetOf<String>()
+
+    /** Folders that can't be listed, or have anything created in them */
+    val lockedFolders = mutableSetOf<String>()
+
+    /** Called with each file's name before it's read, for something to happen in the middle of an import */
+    var onRead: (String) -> Unit = {}
+
+    /** Makes the folder at [path], if there's none, and returns what the folder picker gives for it */
+    fun addFolder(path: String): String {
+        folders += path
+        return path
+    }
+
+    /** The paths of the files in the folder at [path] and its subfolders, sorted */
+    fun filesIn(path: String): List<String> = files.keys.filter { it.startsWith("$path/") }.sorted()
+
+    override fun name(folder: String): String? = folder.substringAfterLast('/')
+
+    override fun list(folder: String): List<FolderItem> {
+        if (folder in lockedFolders || folder !in folders) throw IOException("Fake device: can't list $folder")
+        fun Collection<String>.inFolder() = filter { it.startsWith("$folder/") && '/' !in it.removePrefix("$folder/") }
+        return folders.inFolder().map { FolderItem(it, name(it)!!, isFolder = true) } +
+            files.keys.inFolder().map { FolderItem(it, name(it)!!, isFolder = false, size = files.getValue(it).size.toLong()) }
+    }
+
+    override fun createFolder(parent: String, name: String): String {
+        if (parent in lockedFolders) throw IOException("Fake device: can't write to $parent")
+        val path = "$parent/$name"
+        return addFolder(if (path in folders) "$path (1)" else path)
+    }
+
+    override fun createFile(folder: String, name: String, mimeType: String): String {
+        check(name.none { it in "/:*?\"<>|" }) { "Fake device: $name isn't a file name" }
+        return create("$folder/$name")
+    }
 
     /**
      * Documents that can't be written (a full or removed drive)
@@ -45,7 +86,10 @@ class FakeDocuments : DocumentFiles {
 
     fun text(name: String): String? = files[name]?.decodeToString()
 
-    override fun readText(document: String): String? = files[document]?.decodeToString()
+    override fun readText(document: String): String? {
+        onRead(document)
+        return files[document]?.decodeToString()
+    }
 
     override fun write(document: String, bytes: ByteArray) {
         if (document in unwritable) throw IOException("Fake device: can't write $document")

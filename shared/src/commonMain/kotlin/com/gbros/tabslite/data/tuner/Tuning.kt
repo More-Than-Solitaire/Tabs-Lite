@@ -50,6 +50,15 @@ data class Tuning(
 
     /** This tuning as a custom tuning is saved */
     fun toStored(): StoredCustomTuning = StoredCustomTuning(id = id, instrument = instrument.name, name = customName ?: "", strings = strings)
+
+    companion object {
+        /** The MIDI notes a string of a custom tuning can have, from A0 to E6 */
+        val CUSTOM_STRING_NOTES: IntRange = 21..88
+        /** The most strings a custom tuning can have, as a 12-string guitar's */
+        const val MAX_CUSTOM_STRINGS: Int = 12
+        /** The longest name a custom tuning can have */
+        const val MAX_CUSTOM_NAME_LENGTH: Int = 40
+    }
 }
 
 /** How a user-made tuning is saved, in a JSON list in the [com.gbros.tabslite.data.Preference] table */

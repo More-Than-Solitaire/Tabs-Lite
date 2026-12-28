@@ -14,6 +14,7 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
     private var peopleLoaded = false
     private var removingUid: String?
     private var loaded: Bool
+    private var exported = PlaylistExportState()
 
     /// - Parameter loadDelay: how long the state stays empty before the playlist arrives, as the real ViewModel's
     ///   does: its state starts as an empty `PlaylistUiState` and the playlist comes from the database a moment
@@ -55,8 +56,21 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
         state.selection.canAddToFavorites = state.songs.contains { selectedEntryIds.contains($0.entry.entryId) && !store.isFavorite($0.tab.tabId) }
         state.selection.canRemove = !selectedEntryIds.isEmpty && selectedEntryIds.isSubset(of: state.songs.map(\.entry.entryId))
         state.userMessage = userMessage
+        state.songExport = exported
         return state
     }
+
+    /// Exports nothing, but says it did
+    public func export(format: PlaylistExportFormat, destination: URL) {
+        let count = store.playlistTabs(playlistId).count
+        exported.stage = .finished
+        exported.playlistTitle = store.playlist(playlistId)?.title ?? ""
+        exported.songCount = count
+        exported.doneCount = count
+        exported.exportedCount = count
+    }
+    public func cancelExport() {}
+    public func onExportClosed() { exported = PlaylistExportState() }
 
     public func share(onShared: @escaping (_ link: String) -> Void) {
         // sharing needs Pro (`PlaylistSharing.share` refuses without it); the screen opens the Pro screen instead

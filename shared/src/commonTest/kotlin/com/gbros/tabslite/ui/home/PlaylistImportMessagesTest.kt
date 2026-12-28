@@ -42,6 +42,15 @@ class PlaylistImportMessagesTest {
     }
 
     @Test
+    fun aNewerBackupAndSettingsThatNeedProSaySo() {
+        assertEquals(Triple(Message.BackupNewerVersion, emptyList<Any>(), true), nothingImportedMessage(PlaylistBackup.ReadResult.NewerVersion).shown())
+        assertEquals(
+            Triple(Message.BackupSettingsNeedPro, emptyList<Any>(), false),
+            ImportResult(failedPlaylists = 0, waitingForInternet = false, settingsNeedPro = true).toUserMessage().shown()
+        )
+    }
+
+    @Test
     fun waitingForInternet() {
         assertEquals(
             Triple(Message.PlaylistImportDelayedInternetAccess, emptyList<Any>(), false),

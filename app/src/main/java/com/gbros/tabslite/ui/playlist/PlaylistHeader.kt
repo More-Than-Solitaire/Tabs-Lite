@@ -35,7 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import com.gbros.tabslite.R
@@ -61,6 +63,8 @@ fun PlaylistHeader(
     onNavigateBack: () -> Unit,
     onDeletePlaylist: () -> Unit,
     onSendFeedback: () -> Unit = {},
+    /** Opens the dialog for exporting the playlist's songs, or null to hide it */
+    onExport: (() -> Unit)? = null,
     onSharePlaylist: (() -> Unit)? = null,
     isShared: Boolean = false,
     isSharedWithPeople: Boolean = false,
@@ -103,6 +107,13 @@ fun PlaylistHeader(
                     Icon(Icons.Default.MoreVert, stringResource(R.string.playlist_menu_more))
                 }
                 DropdownMenu(expanded = menuShowing, onDismissRequest = { menuShowing = false }) {
+                    if (onExport != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_export_playlist)) },
+                            leadingIcon = { Icon(ImageVector.vectorResource(R.drawable.ic_upload), contentDescription = null) },
+                            onClick = { menuShowing = false; onExport() },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.generic_action_delete)) },
                         leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },

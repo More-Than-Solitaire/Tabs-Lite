@@ -1,4 +1,8 @@
 {
+  "ios_backup_without_settings": {
+    "value": "Favorites and playlists only",
+    "comment": "Button that leaves the settings out, in the alerts asking whether to export them in a backup or restore them from one. The other button is Include settings or Restore settings"
+  },
   "ios_settings_version": {
     "value": "Version %@",
     "comment": "Footer of the settings screen. %@ is the app version, e.g. 4.3.0"

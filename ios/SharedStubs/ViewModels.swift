@@ -37,9 +37,22 @@ public protocol HomeViewModeling: AnyObject, Observable {
     func addSelectedSongsToFavorites()
     /// Remove the picked songs from the list they're in; ask first
     func removeSelectedSongs()
-    /// Write the backup to a file the user picked
-    func exportPlaylists(destinationFile: URL)
+    /// Write the backup, with the settings if `includeSettings`, to a file the user picked
+    func exportPlaylists(destinationFile: URL, includeSettings: Bool)
+    /// Import a backup, or first ask whether to restore its settings if it has any (`HomeUiState.askToRestoreSettings`)
     func importPlaylists(sourceFile: URL)
+    /// Look for tab files in a folder the user picked; `HomeUiState.folderImport` then asks them to confirm
+    func scanFolder(folder: URL)
+    /// Import the files `scanFolder` found, as private tabs in a new playlist
+    func importFolder()
+    /// End the import of a folder after the file it's on, keeping what's imported
+    func cancelFolderImport()
+    /// The user closed what `HomeUiState.folderImport` said, before or after an import
+    func onFolderImportClosed()
+    /// Import the backup waiting for the answer to `askToRestoreSettings`
+    func confirmImport(restoreSettings: Bool)
+    /// Import nothing from it
+    func cancelImport()
     /// iOS can't attach a screenshot, so there's no screenshot argument
     func sendFeedback(message: String, email: String?)
     func onUserMessageShown()
@@ -207,6 +220,12 @@ public protocol PlaylistViewModeling: AnyObject, Observable {
     func share(onShared: @escaping (_ link: String) -> Void)
     func stopSharing()
     func dismissShareError()
+    /// Export the playlist to a file the user picked for the song list, or for the others a folder, where a new one is made
+    func export(format: PlaylistExportFormat, destination: URL)
+    /// End the export after the song it's on, keeping the files written
+    func cancelExport()
+    /// The user closed the export's result
+    func onExportClosed()
     /// Move the song in entry `entryId` to just after the one in `targetEntryId` if `after`, otherwise just before it.
     /// By entry IDs, so it's right even before the state shows an earlier move or a sync.
     func moveEntry(entryId: Int, targetEntryId: Int, after: Bool)

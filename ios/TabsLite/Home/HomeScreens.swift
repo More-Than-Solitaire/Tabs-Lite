@@ -288,13 +288,30 @@ struct SettingsScreen: View {
     @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
     @State private var exporting = false
+    /// Asking whether to include the settings in the backup, before choosing where to save it
+    @State private var askingToIncludeSettings = false
+    @State private var includeSettings = true
     @State private var importing = false
     /// What the file importer is picking a file for (one importer: SwiftUI shows only one per view). Kept apart
     /// from `importing`, which the importer clears when it closes, possibly before it reports the file.
     @State private var importKind = ImportKind.tab
     @State private var sendingFeedback = false
 
-    private enum ImportKind { case playlists, tab }
+    @State private var askingToSignIn = false
+    /// Whether the user hid the progress of a folder's import, which carries on
+    @State private var importHidden = false
+
+    private enum ImportKind {
+        case playlists, tab, folder
+
+        var contentTypes: [UTType] {
+            switch self {
+            case .playlists: [.json]
+            case .tab: [.plainText, .text, .data]
+            case .folder: [.folder]
+            }
+        }
+    }
 
     private var state: HomeUiState { viewModel.state }
 
@@ -347,6 +364,9 @@ struct SettingsScreen: View {
                 Button { importKind = .tab; importing = true } label: {
                     ActionRowLabel(L.s("menu_action_import_tab"), detail: L.s("menu_description_import_tab"), systemImage: "square.and.arrow.down")
                 }
+                Button(action: importFolder) {
+                    ActionRowLabel(L.s("menu_action_import_folder"), detail: L.s("menu_description_import_folder"), systemImage: "folder.badge.plus")
+                }
                 if state.draftCount > 0 {
                     NavigationLink(value: Route.drafts) {
                         Label(L.s("menu_action_drafts", state.draftCount), systemImage: DraftSummary.systemImage)
@@ -356,8 +376,8 @@ struct SettingsScreen: View {
             }
 
             Section(L.s("menu_section_backup")) {
-                Button { exporting = true } label: {
-                    ActionRowLabel(L.s("app_action_export_playlists"), systemImage: "square.and.arrow.up")
+                Button { askingToIncludeSettings = true } label: {
+                    ActionRowLabel(L.s("app_action_export_playlists"), detail: L.s("menu_description_export_playlists"), systemImage: "square.and.arrow.up")
                 }
                 Button { importKind = .playlists; importing = true } label: {
                     ActionRowLabel(L.s("app_action_import_playlists"), detail: L.s("menu_description_import_playlists"), systemImage: "square.and.arrow.down.on.square")
@@ -387,22 +407,60 @@ struct SettingsScreen: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { Button(L.s("generic_action_done")) { dismiss() } }
         }
+        .alert(L.s("app_action_export_playlists"), isPresented: $askingToIncludeSettings) {
+            Button(L.s("backup_include_settings")) { includeSettings = true; exporting = true }
+            Button(L.s("ios_backup_without_settings")) { includeSettings = false; exporting = true }
+            Button(L.s("generic_action_cancel"), role: .cancel) {}
+        } message: {
+            Text(L.s("message_export_backup"))
+        }
+        // the buttons answer it; the binding only closes it
+        .alert(L.s("app_action_import_playlists"), isPresented: Binding(get: { state.askToRestoreSettings }, set: { _ in })) {
+            Button(L.s("backup_restore_settings")) { viewModel.confirmImport(restoreSettings: true) }
+            Button(L.s("ios_backup_without_settings")) { viewModel.confirmImport(restoreSettings: false) }
+            Button(L.s("generic_action_cancel"), role: .cancel) { viewModel.cancelImport() }
+        } message: {
+            Text(L.s("message_import_backup"))
+        }
         .fileExporter(isPresented: $exporting, document: JSONPlaceholderDocument(), contentType: .json, defaultFilename: "tabslite_backup.json") { result in
-            if case .success(let url) = result { viewModel.exportPlaylists(destinationFile: url) }
+            if case .success(let url) = result { viewModel.exportPlaylists(destinationFile: url, includeSettings: includeSettings) }
         }
         .fileImporter(
             isPresented: $importing,
-            allowedContentTypes: importKind == .playlists ? [.json] : [.plainText, .text, .data]
+            allowedContentTypes: importKind.contentTypes
         ) { result in
             guard case .success(let url) = result else { return }
-            if importKind == .playlists { viewModel.importPlaylists(sourceFile: url) } else { router.push(.createTab(importUri: url)) }
+            switch importKind {
+            case .playlists: viewModel.importPlaylists(sourceFile: url)
+            case .tab: router.push(.createTab(importUri: url))
+            case .folder: viewModel.scanFolder(folder: url)
+            }
         }
+        .alert(L.s("title_import_folder"), isPresented: $askingToSignIn) {
+            Button(L.s("action_sign_in")) { router.push(.signIn) }
+            Button(L.s("generic_action_cancel"), role: .cancel) {}
+        } message: {
+            Text(L.s("message_import_folder_sign_in"))
+        }
+        .folderImportSheet(state.folderImport, hidden: $importHidden, viewModel: viewModel) { router.push(.playlist(playlistId: $0)) }
         .sheet(isPresented: $sendingFeedback) {
             FeedbackSheet(title: L.s("feedback_title")) { message, email in
                 viewModel.sendFeedback(message: message, email: email)
             }
         }
         .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown)
+    }
+
+    /// Picks a folder to import, or asks to sign in first, or shows how far the import that's running is
+    private func importFolder() {
+        if !state.isSignedIn {
+            askingToSignIn = true
+        } else if state.folderImport.stage == .running {
+            importHidden = false
+        } else {
+            importKind = .folder
+            importing = true
+        }
     }
 }
 

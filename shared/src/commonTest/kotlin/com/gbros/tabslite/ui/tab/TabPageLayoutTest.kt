@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.data.tab.TabSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -101,8 +102,8 @@ class TabPageLayoutTest {
     fun theLargestTextThatFitsIsFound() {
         val size = TabPageLayout.largestTextSize { it <= 17.3f }!!
         assertTrue(size <= 17.3f && size > 17.1f, "was $size")
-        assertEquals(TabPageLayout.MAX_TEXT_SIZE_SP, TabPageLayout.largestTextSize { true })
+        assertEquals(TabSettings.FONT_SIZES_SP.endInclusive, TabPageLayout.largestTextSize { true })
         assertEquals(null, TabPageLayout.largestTextSize { false })
-        assertTrue(TabPageLayout.largestTextSize { it <= TabPageLayout.MIN_TEXT_SIZE_SP }!! >= TabPageLayout.MIN_TEXT_SIZE_SP)
+        assertTrue(TabPageLayout.largestTextSize { it <= TabSettings.FONT_SIZES_SP.start }!! >= TabSettings.FONT_SIZES_SP.start)
     }
 }

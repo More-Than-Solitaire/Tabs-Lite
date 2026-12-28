@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DriveFolderUpload
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Feedback
@@ -84,9 +85,11 @@ fun MainMenuDialog(
     onCreateTabClicked: () -> Unit,
     /** Picks a tab file to import, or null to hide Import, in an edition without accounts (it needs sign-in to submit) */
     onImportTabClicked: (() -> Unit)?,
-    /** The user tapped Export playlists */
+    /** Picks a folder of tab files to import into a new playlist, or null to hide it, as for [onImportTabClicked] */
+    onImportFolderClicked: (() -> Unit)? = null,
+    /** The user tapped Export backup */
     onExportPlaylistsClicked: () -> Unit,
-    /** The user tapped Import playlists */
+    /** The user tapped Import backup */
     onImportPlaylistsClicked: () -> Unit,
     /** Opens the tuner, or null to hide it on a device without a microphone */
     onNavigateToTuner: (() -> Unit)?,
@@ -129,6 +132,14 @@ fun MainMenuDialog(
                         if (!isTv) add { shape ->
                             MenuSection(shape = shape) {
                                 CreateImportButtons(onCreateTabClicked = onCreateTabClicked, onImportTabClicked = onImportTabClicked)
+                                if (onImportFolderClicked != null) {
+                                    MenuRow(
+                                        icon = Icons.Default.DriveFolderUpload,
+                                        title = stringResource(id = R.string.menu_action_import_folder),
+                                        description = stringResource(id = R.string.menu_description_import_folder),
+                                        onClick = onImportFolderClicked
+                                    )
+                                }
                                 if (draftCount > 0) {
                                     MenuRow(
                                         icon = Icons.Default.EditNote,
@@ -184,6 +195,7 @@ fun MainMenuDialog(
                             MenuRow(
                                 icon = ImageVector.vectorResource(id = R.drawable.ic_upload),
                                 title = stringResource(id = R.string.app_action_export_playlists),
+                                description = stringResource(id = R.string.menu_description_export_playlists),
                                 onClick = onExportPlaylistsClicked
                             )
                         }
@@ -464,6 +476,7 @@ private fun MainMenuDialogPreview() {
             onNavigateToAccount = {},
             onCreateTabClicked = {},
             onImportTabClicked = {},
+            onImportFolderClicked = {},
             onExportPlaylistsClicked = {},
             onImportPlaylistsClicked = {},
             onNavigateToTuner = {},

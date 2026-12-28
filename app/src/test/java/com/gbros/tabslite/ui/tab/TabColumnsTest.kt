@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.FontStyle
 import androidx.compose.ui.Modifier
@@ -266,7 +267,7 @@ class TabColumnsTest {
         compose.waitUntil(timeoutMillis = 10_000) { fitted != 0f }
         compose.waitForIdle()
 
-        assertTrue("$fitted", fitted!! in TabPageLayout.MIN_TEXT_SIZE_SP..15.9f)
+        assertTrue("$fitted", fitted!! in TabSettings.FONT_SIZES_SP.start..15.9f)
         assertTrue(line(1).getUnclippedBoundsInRoot().top >= 0.dp)
         assertTrue(inSecondColumn(24))
         assertTrue(line(24).getUnclippedBoundsInRoot().bottom <= 411.dp)

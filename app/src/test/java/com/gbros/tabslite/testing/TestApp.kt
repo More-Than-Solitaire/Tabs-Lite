@@ -196,7 +196,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     private lateinit var container: TestContainer
 
     /** The tab repository the screens share */
-    private val tabs: TabRepository get() = container.tabs
+    val tabs: TabRepository get() = container.tabs
 
     /** The account repository, on the fake account services in the full edition and the `No*` ones in foss */
     val account: AccountRepository get() = container.account
@@ -211,7 +211,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     private val playlists: PlaylistRepository get() = container.playlists
 
     /** The user's settings */
-    private val settings: SettingsRepository get() = container.settings
+    val settings: SettingsRepository get() = container.settings
 
     /**
      * The app's clock, moved on by [passHours]
@@ -440,7 +440,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * storage full banner.
      */
     fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = settings, reviews = reviews, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents))
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = settings, reviews = reviews, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents, folderImporter = container.folderImporter))
         return TestHomeScreen(viewModel, documents).also(::open)
     }
 
@@ -474,8 +474,8 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open a playlist, as from the Playlists tab
      */
     fun newPlaylistScreen(playlistId: Int): TestPlaylistScreen {
-        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account, feedback = feedback, reviews = reviews, ioDispatcher = dispatcher))
-        return TestPlaylistScreen(viewModel).also(::open)
+        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account, feedback = feedback, reviews = reviews, exporter = container.playlistExporter, ioDispatcher = dispatcher))
+        return TestPlaylistScreen(viewModel, documents).also(::open)
     }
 
     /**
@@ -808,6 +808,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         purchases = { if (edition.proAvailable) playStore else NoProPurchases },
         remotePlaylists = remotePlaylists,
         documents = documents,
+        folders = documents,
         tabPdfWriter = pdfWriter,
         feedback = feedback,
         newAudioInput = { microphone },
