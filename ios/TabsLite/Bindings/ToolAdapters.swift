@@ -64,6 +64,8 @@ final class AdvancedSettingsAdapter: ViewModelAdapter<Shared.AdvancedSettingsVie
     func setImmersiveMode(immersive: Bool) { kotlin.setImmersiveMode(immersive: immersive) }
     func setPageTurnerMode(mode: SharedStubs.PageTurnerMode) { kotlin.setPageTurnerMode(mode: mode.sameCase(in: Shared.PageTurnerMode.self)) }
     func setAdminMode(on: Bool) { kotlin.setAdminMode(on: on) }
+    func setKeepPlayHistory(on: Bool) { kotlin.setKeepPlayHistory(on: on) }
+    func clearPlayHistory() { kotlin.clearPlayHistory() }
     func setChordNotation(notation: SharedStubs.ChordNotation) { kotlin.setChordNotation(notation: notation.sameCase(in: Shared.ChordNotation.self)) }
 }
 
@@ -159,5 +161,7 @@ extension SharedStubs.AdvancedSettingsUiState {
         signedIn = state.signedIn
         showAdminMode = state.showAdminMode
         adminMode = state.adminMode
+        keepPlayHistory = state.keepPlayHistory
+        hasPlayHistory = state.hasPlayHistory
     }
 }

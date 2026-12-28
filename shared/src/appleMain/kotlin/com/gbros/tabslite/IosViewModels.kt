@@ -79,6 +79,7 @@ class IosViewModels(
         account = app.account,
         settings = app.settings,
         reviews = app.reviews,
+        playHistory = app.playHistory,
         audioInput = app.newAudioInput(),
         ioDispatcher = Dispatchers.IO,
         feedback = app.feedback,
@@ -125,7 +126,7 @@ class IosViewModels(
     fun tuningPicker(instrument: TunerInstrument?): TuningPickerViewModel = TuningPickerViewModel(app.settings, app.account, instrument)
 
     /** The advanced settings screen's ViewModel */
-    fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account)
+    fun advancedSettings(): AdvancedSettingsViewModel = AdvancedSettingsViewModel(app.settings, app.account, app.playHistory)
 
     /** The ViewModel of the list of moderators' answers */
     fun reviewResponses(): ReviewResponsesViewModel = ReviewResponsesViewModel(app.reviews)
