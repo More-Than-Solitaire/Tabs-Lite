@@ -176,6 +176,7 @@ extension SharedStubs.CreateTabUiState {
         declinedReason = state.declinedReason
         replacesEarlierFix = state.replacesEarlierFix
         isSavedDraft = state.isSavedDraft
+        draftsToOffer = Int(state.draftsToOffer)
         hasUnsavedChanges = state.hasUnsavedChanges
         keepPrivate = state.keepPrivate
         canChangePrivacy = state.canChangePrivacy

@@ -552,6 +552,27 @@ final class RouterTests: XCTestCase {
         XCTAssertEqual(router.paths[.favorites], [.createTab(importUri: nil)])
     }
 
+    func testADraftOpensTheEditorItWasWrittenIn() {
+        let router = Router()
+        router.showingSettings = true
+        router.push(.drafts)
+        XCTAssertEqual(router.settingsPath, [.drafts])
+        // on the tab behind the settings
+        router.openDraft(DraftSummary(editor: "new#2", kind: .newTab))
+        XCTAssertFalse(router.showingSettings)
+        router.openDraft(DraftSummary(editor: "new:song", kind: .newTab, startedFrom: "song", songId: "song"))
+        router.openDraft(DraftSummary(editor: "version:a#3", kind: .newVersion, startedFrom: "a", songId: "song"))
+        router.openDraft(DraftSummary(editor: "fix:a", kind: .fix, startedFrom: "a"))
+        router.openDraft(DraftSummary(editor: "own:b", kind: .ownTab, startedFrom: "b", songId: "song"))
+        XCTAssertEqual(router.paths[.favorites], [
+            .createTab(importUri: nil, draft: "new#2"),
+            .createTabContent(songId: "song", tabId: nil, editTabId: nil, importUri: nil, draft: "new:song"),
+            .createTabContent(songId: "song", tabId: "a", editTabId: nil, importUri: nil, draft: "version:a#3"),
+            .createTabContent(songId: nil, tabId: nil, editTabId: "a", importUri: nil, draft: "fix:a"),
+            .createTabContent(songId: "song", tabId: nil, editTabId: "b", importUri: nil, editOwn: true, draft: "own:b"),
+        ])
+    }
+
     func testSearchingOpensTheSearchTab() {
         let router = Router()
         router.push(.tab(tabId: "a"))

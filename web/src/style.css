@@ -4096,6 +4096,38 @@ fieldset.card legend {
   flex-direction: column;
 }
 
+.draft-list a {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.draft-list li {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+/* above the link, which fills the whole row on touch screens */
+.draft-list li > .icon-button {
+  position: relative;
+  z-index: 1;
+}
+
+.draft-line {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The user's unfinished tabs, above the versions they can switch to */
+.version-drafts {
+  margin-bottom: 0.25rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.draft-details,
 .response-outcome,
 .response-reason {
   color: var(--muted);

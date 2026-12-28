@@ -23,7 +23,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     private static let twoDigitWindow: TimeInterval = 1
     private let clock: () -> TimeInterval
 
-    public init(store: FakeStore = .shared, songId: String?, tabId: String? = nil, editTabId: String? = nil, editOwn: Bool = false, songQuery: String? = nil, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+    public init(store: FakeStore = .shared, songId: String?, tabId: String? = nil, editTabId: String? = nil, editOwn: Bool = false, songQuery: String? = nil, draft: String? = nil, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.store = store
         self.songId = songId
         self.editTabId = editTabId
@@ -57,6 +57,11 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
             if editTabId != nil { form.versionDescription = prefill.versionDescription }
         }
         original = form.content
+        // the fakes keep only a draft's first line
+        if let draft = store.drafts.first(where: { $0.editor == draft }) {
+            form.isSavedDraft = true
+            if form.mode == .newTab { form.content = draft.firstLine }
+        }
         form.detailsRevision = 1
         startEditing(form.content)
     }
@@ -81,6 +86,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
         if form.summary.count > 500 { problems.append(.summaryTooLong) }
         if (form.mode == .suggestFix || form.mode == .editOwn) && form.content == original { problems.append(.nothingChanged) }
         state.problems = problems
+        state.draftsToOffer = form.mode == .newTab && !form.isSavedDraft && form.content.isEmpty ? store.drafts.count : 0
         // `FixSize` is Kotlin's; losing half of the tab is enough to show the offer
         state.isBigFix = form.mode == .suggestFix && form.content.count * 2 < original.count
         return state
@@ -92,7 +98,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
     // MARK: CreateTabActions
 
     public func dismissTabGuideCard() { form.showTabGuideCard = false }
-    /// The fakes keep no drafts, so the new version opens with the tab as it is
+    /// The fakes don't save drafts, so the new version opens with the tab as it is
     public func makeNewVersion(openReview: Bool) {
         guard form.mode == .suggestFix, let songId, let editTabId else { return }
         form.newVersionOf = NewVersionOf(songId: songId, tabId: editTabId, openReview: openReview)

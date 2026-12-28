@@ -156,6 +156,23 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
     }
 
+    /// From the settings: a draft can be deleted and put back, and opens where it was left
+    func testDraftsAreListedDeletedAndOpened() {
+        launch("-drafts", "-tab", "settings")
+        let link = app.buttons["settings-drafts"].firstMatch
+        for _ in 0..<4 where !(link.waitForExistence(timeout: 5) && link.isHittable) { app.swipeUp() }
+        link.tap()
+        let draft = text(containing: "Woke up this morning")
+        XCTAssertTrue(draft.waitForExistence(timeout: Self.wait), "the drafts didn't open")
+        keepScreenshot("drafts")
+        app.buttons["Delete draft: No song picked yet"].firstMatch.tap()
+        waitUntilGone(draft)
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(draft.waitForExistence(timeout: Self.wait), "the draft wasn't put back")
+        draft.tap()
+        XCTAssertTrue(text(containing: "carrying on from your saved draft").waitForExistence(timeout: Self.wait), "the draft didn't open")
+    }
+
     /// The song's other kinds of tab are in closed sections under the versions of the tab's own kind
     func testVersionsOfOtherKindsCanBeOpened() {
         launch("-route", "tabslite://tab/sample-amazing-grace", "-openSheet", "versions")

@@ -24,6 +24,9 @@ struct LaunchArguments {
     /// `-responses`: moderators have answered about some of the fakes' tabs, one of them the user's own
     var responses: Bool { has("-responses") }
 
+    /// `-drafts`: the fakes' user has unfinished tabs
+    var drafts: Bool { has("-drafts") }
+
     /// `-casting`: the fakes are connected to a TV, so a tab opens with the remote's bar under it (with `-pro`)
     var casting: Bool { has("-casting") }
 
