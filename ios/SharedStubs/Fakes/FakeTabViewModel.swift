@@ -15,6 +15,10 @@ public final class FakeTabViewModel: TabViewModeling {
     private var chordDetails: ChordDetailsUiState?
     private var userMessage: UserMessage?
     private var fontSize: Double
+    /// The size at which the whole song fits on the page, once the screen has worked it out
+    private var fittedFontSize: Double?
+    /// Whether the song doesn't fit on the page at any size
+    private var tooLongToFit = false
     private var currentChordIndex: Int?
     private var castProgress = 0.35
     private var castAutoscrolling = false
@@ -132,7 +136,11 @@ public final class FakeTabViewModel: TabViewModeling {
         if let response = store.reviewResponses.first(where: { $0.tabId == tab.tabId }) {
             state.reviewCard = ReviewCardUiState(outcome: response.outcome, reason: response.reason)
         }
-        state.fontSizeSp = fontSize
+        state.fontSizeSp = shownFontSize
+        state.fitSongOnPage = settings.fitSongOnPage
+        state.songTooLongToFit = settings.fitSongOnPage && tooLongToFit
+        state.songColumns = settings.songColumns
+        state.compactSpacing = settings.compactSpacing
         state.fontStyle = settings.fontStyle
         state.immersiveMode = store.hasPro && settings.immersiveMode
         state.pageTurnerMode = store.hasPro ? settings.pageTurnerMode : .off
@@ -449,7 +457,34 @@ public final class FakeTabViewModel: TabViewModeling {
 
     /// Multiplies the current size by [zoomFactor], as `TabViewModel.onZoom` does, so the screen sends each event's change
     public func onZoom(zoomFactor: Double) {
-        fontSize = min(max(fontSize * zoomFactor, 8), 40)
+        zoom(to: shownFontSize * zoomFactor)
+    }
+
+    /// The size the tab is shown at: the one it fits on the page at, or the one zoomed to
+    private var shownFontSize: Double { store.settings.fitSongOnPage ? fittedFontSize ?? fontSize : fontSize }
+
+    /// Shows the text `size` big, and stops fitting songs on the page
+    private func zoom(to size: Double) {
+        fontSize = min(max(size, 8), 40)
+        onFitSongOnPageChange(fit: false)
+    }
+
+    public func onSongColumnsChange(columns: SongColumns) { store.settings.songColumns = columns }
+
+    public func onCompactSpacingChange(compact: Bool) { store.settings.compactSpacing = compact }
+
+    public func onFitSongOnPageChange(fit: Bool) {
+        store.settings.fitSongOnPage = fit
+        if !fit {
+            fittedFontSize = nil
+            tooLongToFit = false
+        }
+    }
+
+    public func onFitTextSize(fontSizeSp: Double?) {
+        guard store.settings.fitSongOnPage else { return }
+        fittedFontSize = fontSizeSp
+        tooLongToFit = fontSizeSp == nil
     }
 
     public func onZoomFinished() {
@@ -457,7 +492,7 @@ public final class FakeTabViewModel: TabViewModeling {
     }
 
     public func onZoomReset() {
-        fontSize = FakeTabViewModel.defaultFontSize
+        zoom(to: FakeTabViewModel.defaultFontSize)
         onZoomFinished()
     }
 

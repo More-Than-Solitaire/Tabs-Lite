@@ -121,6 +121,9 @@ shoot 18e-cast-remote-bar -fakes -pro -casting -route tabslite://tab/sample-home
 shoot 18c-cast-remote-other-tab -fakes -pro -casting -tvTab sample-greensleeves -route tabslite://tab/sample-amazing-grace
 shoot 18d-cast-bar -fakes -pro -casting -tvTab sample-greensleeves -tab favorites
 shoot 18f-cast-picker -fakes -pro -route tabslite://tab/sample-amazing-grace -openSheet cast
+shoot 18n-text-and-layout -fakes -route tabslite://tab/sample-amazing-grace -openSheet textAndLayout
+shoot 18o-fit-song -fakes -fitSong -route tabslite://tab/sample-amazing-grace
+shoot 18p-compact -fakes -compact -route tabslite://tab/sample-amazing-grace
 shoot 19-tuner-settings -fakes -tab tuner -openSheet tunerSettings
 # a new tab: the editor opens at once, and its song is picked in a sheet
 shoot 24-new-tab -fakes -route "tabslite://create?q=amazing"

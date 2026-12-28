@@ -8,7 +8,7 @@ struct LaunchArguments {
     static let current = LaunchArguments(ProcessInfo.processInfo.arguments)
 
     enum Sheet: String {
-        case simplify, tunerSettings, sharePlaylist, shareTab, songPicker, tabGuide, remote, cast, editTab, versions, tags
+        case simplify, tunerSettings, sharePlaylist, shareTab, songPicker, tabGuide, remote, cast, editTab, versions, tags, textAndLayout
     }
 
     private let arguments: [String]
@@ -66,6 +66,22 @@ struct LaunchArguments {
 
     /// `-simplifyLevel <0-4>`: simplify chords this far when a tab opens
     var simplifyLevel: Int? { value(after: "-simplifyLevel").flatMap { Int($0) } }
+
+    /// `-columns 2|3|auto`: the fakes show songs in this many columns, where there's room
+    var columns: SongColumns? {
+        switch value(after: "-columns") {
+        case "2": .two
+        case "3": .three
+        case "auto": .auto
+        default: nil
+        }
+    }
+
+    /// `-fitSong`: the fakes fit songs on the page
+    var fitsSong: Bool { has("-fitSong") }
+
+    /// `-compact`: the fakes show songs with less space
+    var compact: Bool { has("-compact") }
 
     /// `-fretPad`: put the cursor in the first staff of tablature when the tab editor opens, which opens the fret pad
     var openFretPad: Bool { has("-fretPad") }

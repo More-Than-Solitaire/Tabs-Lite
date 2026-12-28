@@ -93,6 +93,38 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(tags.waitForExistence(timeout: Self.wait))
     }
 
+    /// On an iPad in landscape with the list hidden there's room for two columns, and fitting the song shows all of it
+    func testASongInColumnsFitsOnThePage() throws {
+        try XCTSkipUnless(isPad)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch("-columns", "2", "-route", "tabslite://entry/1")
+        XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
+        app.buttons["Hide the list"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Show the list"].firstMatch.waitForExistence(timeout: Self.wait))
+        keepScreenshot("ipad-two-columns")
+        launch("-columns", "2", "-fitSong", "-route", "tabslite://entry/1")
+        XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
+        app.buttons["Hide the list"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Show the list"].firstMatch.waitForExistence(timeout: Self.wait))
+        keepScreenshot("ipad-two-columns-fitted")
+    }
+
+    /// Turning on Fit song on page sizes the song, and says so when it's too long
+    func testFittingTheSongFromTheSheet() throws {
+        try XCTSkipIf(isPad)
+        launch("-openSheet", "textAndLayout", "-route", "tabslite://tab/sample-amazing-grace")
+        let fit = app.switches["Fit song on page"].firstMatch
+        XCTAssertTrue(fit.waitForExistence(timeout: Self.wait))
+        // the middle of the row does nothing, only the switch itself
+        fit.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        expectation(for: NSPredicate(format: "value == %@", "1"), evaluatedWith: fit)
+        waitForExpectations(timeout: Self.wait)
+        keepScreenshot("text-and-layout")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "Verse").waitForExistence(timeout: Self.wait))
+        keepScreenshot("fitted-song")
+    }
+
     func testSettingsOpenFromTheGearAndClose() {
         launch()
         let settings = app.buttons["Settings"].firstMatch

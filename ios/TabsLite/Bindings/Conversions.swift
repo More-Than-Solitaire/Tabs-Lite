@@ -659,6 +659,10 @@ extension SharedStubs.TabUiState {
         }
         fontSizeSp = Double(state.fontSizeSp)
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
+        fitSongOnPage = state.fitSongOnPage
+        songTooLongToFit = state.songTooLongToFit
+        songColumns = state.songColumns.sameCase(in: SharedStubs.SongColumns.self)
+        compactSpacing = state.compactSpacing
         immersiveMode = state.immersiveMode
         pageTurnerMode = state.pageTurnerMode.sameCase(in: SharedStubs.PageTurnerMode.self)
         pageTurnerNeedsPro = state.pageTurnerNeedsPro

@@ -19,6 +19,9 @@ struct TabsLiteApp: App {
             FakeStore.shared.tvTabId = LaunchArguments.current.tvTab
         }
         if LaunchArguments.current.pinChords { FakeStore.shared.settings.pinChords = true }
+        if let columns = LaunchArguments.current.columns { FakeStore.shared.settings.songColumns = columns }
+        if LaunchArguments.current.fitsSong { FakeStore.shared.settings.fitSongOnPage = true }
+        if LaunchArguments.current.compact { FakeStore.shared.settings.compactSpacing = true }
         if LaunchArguments.current.hiddenAutoscroll {
             FakeStore.shared.settings.immersiveMode = true
             FakeStore.shared.settings.autoscrollButtonOpacity = 0

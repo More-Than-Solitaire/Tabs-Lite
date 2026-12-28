@@ -29,6 +29,7 @@ struct TVTabSettings: View {
                         get: { state.fontStyle == .mono },
                         set: { viewModel.onFontStyleChange(style: $0 ? .mono : .modern) }
                     ))
+                    Toggle(L.s("tab_compact_spacing"), isOn: Binding(get: { state.compactSpacing }, set: { viewModel.onCompactSpacingChange(compact: $0) }))
                     if state.showRating { rating }
                     if let tab = state.tab, !tab.artistId.isEmpty {
                         Button {
