@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -34,23 +33,25 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/** A sheet with how the tab's text is shown: in how many [columns], of the [mostColumns] there's room for, with [compactSpacing] or not, and in which font, and a button to fit it on the page */
+/** A sheet with how the tab's text is shown: in how many [columns], of the [mostColumns] there's room for, fitted on the page if [fitSong], with [compactSpacing] or not, and in which font */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TextAndLayoutSheet(
     columns: SongColumns,
     mostColumns: Int,
+    fitSong: Boolean,
+    /** Whether [fitSong] doesn't work for this song */
+    tooLongToFit: Boolean,
     compactSpacing: Boolean,
     monospace: Boolean,
     onColumnsChange: (SongColumns) -> Unit,
-    /** Sizes the text so the whole song fits on the page */
-    onFitText: () -> Unit,
+    onFitSongChange: (Boolean) -> Unit,
     onCompactSpacingChange: (Boolean) -> Unit,
     onMonospaceChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        TextAndLayoutContent(columns, mostColumns, compactSpacing, monospace, onColumnsChange, onFitText, onCompactSpacingChange, onMonospaceChange)
+        TextAndLayoutContent(columns, mostColumns, fitSong, tooLongToFit, compactSpacing, monospace, onColumnsChange, onFitSongChange, onCompactSpacingChange, onMonospaceChange)
     }
 }
 
@@ -60,10 +61,12 @@ internal fun TextAndLayoutSheet(
 internal fun TextAndLayoutContent(
     columns: SongColumns,
     mostColumns: Int,
+    fitSong: Boolean,
+    tooLongToFit: Boolean,
     compactSpacing: Boolean,
     monospace: Boolean,
     onColumnsChange: (SongColumns) -> Unit,
-    onFitText: () -> Unit,
+    onFitSongChange: (Boolean) -> Unit,
     onCompactSpacingChange: (Boolean) -> Unit,
     onMonospaceChange: (Boolean) -> Unit,
 ) {
@@ -95,9 +98,12 @@ internal fun TextAndLayoutContent(
             ColumnsPicker(columns, mostColumns, onColumnsChange)
         }
 
-        OutlinedButton(onClick = onFitText, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.tab_fit_text))
-        }
+        SwitchRow(
+            label = stringResource(R.string.tab_fit_text),
+            description = stringResource(if (tooLongToFit) R.string.tab_too_long_to_fit else R.string.tab_fit_text_description),
+            checked = fitSong,
+            onCheckedChange = onFitSongChange,
+        )
 
         FlowRow(
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -108,16 +114,27 @@ internal fun TextAndLayoutContent(
             SpacingPicker(compactSpacing, onCompactSpacingChange)
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(value = monospace, role = Role.Switch, onValueChange = onMonospaceChange)
-                .heightIn(min = 48.dp),
-        ) {
-            Text(stringResource(R.string.tab_use_monospace), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Switch(checked = monospace, onCheckedChange = null)
+        SwitchRow(stringResource(R.string.tab_use_monospace), description = null, checked = monospace, onCheckedChange = onMonospaceChange)
+    }
+}
+
+/** A switch with its [label], and a [description] below that if it isn't null */
+@Composable
+private fun SwitchRow(label: String, description: String?, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .heightIn(min = 48.dp),
+    ) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(label, style = MaterialTheme.typography.titleMedium)
+            if (description != null) {
+                Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -167,7 +184,7 @@ private fun SpacingPicker(compact: Boolean, onCompactChange: (Boolean) -> Unit) 
 private fun TextAndLayoutPreview() {
     AppTheme {
         Surface {
-            TextAndLayoutContent(SongColumns.Two, mostColumns = 2, compactSpacing = true, monospace = false, onColumnsChange = {}, onFitText = {}, onCompactSpacingChange = {}, onMonospaceChange = {})
+            TextAndLayoutContent(SongColumns.Two, mostColumns = 2, fitSong = true, tooLongToFit = false, compactSpacing = true, monospace = false, onColumnsChange = {}, onFitSongChange = {}, onCompactSpacingChange = {}, onMonospaceChange = {})
         }
     }
 }

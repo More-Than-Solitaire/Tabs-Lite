@@ -49,7 +49,7 @@ The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylis
 | `instrument` | `guitar`, `guitar7` (Pro), `bass`, `ukulele`, `banjo`, `tenorBanjo` (Pro), `piano` |
 | `chordTunings` | map from an instrument to its strings' notes (`"D A D G B E"`); all but the standard ones need Pro |
 | `chordNotation` | `english`, `german`, `solfege` |
-| `compactSpacing`, `useFlats`, `pinChords`, `pinChordsInLandscape` | true or false |
+| `compactSpacing`, `fitSongOnPage`, `useFlats`, `pinChords`, `pinChordsInLandscape` | true or false |
 | `chordSimplify` | object: `level` (`majors`, `majorsAndMinors`, `sevenths`, `seventhsAndBassNotes`, `asWritten`), `customize`, and the user's changes (Pro): `keep` and `simplify` (lists of kinds of chord, as `m7`), `keepBassNotes`, `keepRepeats`, `keepExtensions` |
 | `pinnedChordRows`, `pinnedChordColumns` | from 1; missing until chosen |
 | `autoscrollSpeed` | the slider's position, 0 to 1 |

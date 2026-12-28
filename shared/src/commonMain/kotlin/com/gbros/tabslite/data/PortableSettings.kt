@@ -35,6 +35,7 @@ internal object PortableSettings {
         choice("fontStyle", { it.fontStyle }, ::fontStyleName) { setFontStyle(it) },
         choice("songColumns", { it.songColumns }, ::songColumnsName) { setSongColumns(it) },
         toggle("compactSpacing", { it.compactSpacing }) { setCompactSpacing(it) },
+        toggle("fitSongOnPage", { it.fitSongOnPage }) { setFitSongOnPage(it) },
         choice("tabViewMode", { it.tabViewMode }, ::tabViewModeName) { setTabViewMode(it) },
         choice("favoritesSort", { it.favoritesSort }, ::sortName) { setFavoritesSort(it) },
         choice("popularSort", { it.popularSort }, ::sortName, options = SortBy.FOR_POPULAR) { setPopularSort(it) },

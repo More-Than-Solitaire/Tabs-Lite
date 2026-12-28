@@ -60,6 +60,8 @@ data class Settings(
     val songColumns: SongColumns = SongColumns.One,
     /** Whether songs have less space between their lines and sections, to fit more on the screen. Android only. */
     val compactSpacing: Boolean = false,
+    /** Whether each song's text is sized so the whole song fits on the page, rather than as zoomed. Android phones and tablets only. */
+    val fitSongOnPage: Boolean = false,
     /** How much of a tab is shown; a tab with nothing to show that way is shown whole */
     val tabViewMode: TabViewMode = TabViewMode.Default,
     /** What a page turner, foot pedal or keyboard press does on the tab screen */
@@ -161,6 +163,7 @@ data class Settings(
                 fontStyle = values[Preference.FONT_STYLE].toEnumOr(defaults.fontStyle),
                 songColumns = values[Preference.SONG_COLUMNS].toEnumOr(defaults.songColumns),
                 compactSpacing = values[Preference.COMPACT_SPACING]?.toBooleanStrictOrNull() ?: defaults.compactSpacing,
+                fitSongOnPage = values[Preference.FIT_SONG_ON_PAGE]?.toBooleanStrictOrNull() ?: defaults.fitSongOnPage,
                 tabViewMode = values[Preference.TAB_VIEW_MODE].toEnumOr(defaults.tabViewMode),
                 pageTurnerMode = values[Preference.PAGE_TURNER_MODE].toEnumOr(defaults.pageTurnerMode),
                 autoscrollMode = values[Preference.AUTOSCROLL_MODE].toEnumOr(defaults.autoscrollMode),
@@ -313,6 +316,8 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setSongColumns(columns: SongColumns) = save(Preference.SONG_COLUMNS, columns.name)
     /** Saves [Settings.compactSpacing] */
     suspend fun setCompactSpacing(compact: Boolean) = save(Preference.COMPACT_SPACING, compact.toString())
+    /** Saves [Settings.fitSongOnPage] */
+    suspend fun setFitSongOnPage(fit: Boolean) = save(Preference.FIT_SONG_ON_PAGE, fit.toString())
     /** Saves [Settings.tabViewMode] */
     suspend fun setTabViewMode(mode: TabViewMode) = save(Preference.TAB_VIEW_MODE, mode.name)
     /** Saves [Settings.pageTurnerMode] */
