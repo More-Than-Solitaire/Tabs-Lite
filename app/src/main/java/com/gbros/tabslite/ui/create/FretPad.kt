@@ -257,7 +257,7 @@ private fun RowScope.PadKey(onClick: () -> Unit, label: String? = null, icon: Im
 
 /**
  * In the fret pad's place once a keyboard is used: says that it's hidden, with buttons to show it ([onShow]) or close
- * this ([onClose]). [undoRedo] stays where the pad has it.
+ * this ([onClose]). [undoRedo] is where the pad has it. The navigation bar is under the review button, below this.
  */
 @Composable
 fun FretPadHiddenBar(onShow: () -> Unit, onClose: () -> Unit, undoRedo: @Composable () -> Unit) {
@@ -265,7 +265,6 @@ fun FretPadHiddenBar(onShow: () -> Unit, onClose: () -> Unit, undoRedo: @Composa
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         undoRedo()
