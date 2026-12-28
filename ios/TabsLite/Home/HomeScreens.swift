@@ -12,7 +12,7 @@ struct SongListScreen: View {
     let viewModel: any HomeViewModeling
     @Environment(Router.self) private var router
     @State private var editMode: EditMode = .inactive
-    @State private var addingToPlaylist = false
+    @State private var choosingPlaylists = false
     @State private var confirmingRemove = false
     @State private var importingTab = false
 
@@ -83,7 +83,7 @@ struct SongListScreen: View {
                             viewModel.addSelectedSongsToFavorites()
                             editMode = .inactive
                         },
-                        onAddToPlaylist: { addingToPlaylist = true },
+                        onPlaylists: { choosingPlaylists = true },
                         onRemove: { confirmingRemove = true }
                     )
                 }
@@ -110,17 +110,17 @@ struct SongListScreen: View {
         } message: {
             Text(L.plural("song_selection_remove_confirm_message", selectedHere.count))
         }
-        .sheet(isPresented: $addingToPlaylist, onDismiss: {
+        .sheet(isPresented: $choosingPlaylists, onDismiss: {
             // a song picked from its menu, whose sheet was closed without adding it
             if !editMode.isEditing { viewModel.clearSongSelection() }
         }) {
-            AddToPlaylistSheet(
-                playlists: state.selection.playlists,
-                selected: state.selection.targetPlaylist,
-                onSelect: { viewModel.chooseSelectionTargetPlaylist(playlist: $0) },
-                onCreate: { viewModel.createSelectionTargetPlaylist(title: $0, description: $1) },
-                onAdd: {
-                    viewModel.addSelectedSongsToPlaylist()
+            PlaylistChecklistSheet(
+                checklist: state.selection.checklist,
+                onCreate: { viewModel.createPlaylistForSelectedSongs(title: $0, description: $1) },
+                onDone: { add, remove in
+                    // Done without a change keeps the songs picked
+                    if add.isEmpty && remove.isEmpty { return }
+                    viewModel.changeSelectedSongsPlaylists(add: add, remove: remove)
                     editMode = .inactive
                 }
             )
@@ -136,7 +136,7 @@ struct SongListScreen: View {
         if !editMode.isEditing {
             Button(L.s("title_add_to_playlist_dialog"), systemImage: "text.badge.plus") {
                 viewModel.toggleSongSelected(entryId: song.entry.entryId)
-                addingToPlaylist = true
+                choosingPlaylists = true
             }
         }
         if list == .favorites {

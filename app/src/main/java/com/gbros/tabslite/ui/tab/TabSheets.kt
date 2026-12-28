@@ -15,7 +15,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.editor.FixLimit
-import com.gbros.tabslite.ui.common.AddToPlaylistDialog
+import com.gbros.tabslite.ui.common.PlaylistChecklistDialog
 import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.utilities.openWebPage
 
@@ -29,7 +29,7 @@ internal class TabSheets(
     importUri: MutableState<String?>,
     feedback: MutableState<Boolean>,
     tvSettings: MutableState<Boolean>,
-    tvAddToPlaylist: MutableState<Boolean>,
+    tvPlaylists: MutableState<Boolean>,
     textAndLayout: MutableState<Boolean>,
 ) {
     /** The simplify chords sheet; open it with [openSimplify] */
@@ -58,7 +58,7 @@ internal class TabSheets(
     var tvSettings by tvSettings
 
     /** The playlists to add the tab to, on a TV */
-    var tvAddToPlaylist by tvAddToPlaylist
+    var tvPlaylists by tvPlaylists
 
     /** Opens the simplify chords sheet, telling [actions] */
     fun openSimplify(actions: SimplifyChordsActions) {
@@ -83,9 +83,9 @@ internal fun rememberTabSheets(): TabSheets {
     val importUri = rememberSaveable { mutableStateOf<String?>(null) }
     val feedback = rememberSaveable { mutableStateOf(false) }
     val tvSettings = rememberSaveable { mutableStateOf(false) }
-    val tvAddToPlaylist = rememberSaveable { mutableStateOf(false) }
+    val tvPlaylists = rememberSaveable { mutableStateOf(false) }
     val textAndLayout = rememberSaveable { mutableStateOf(false) }
-    return remember { TabSheets(simplify, viewMode, note, editChoice, importUri, feedback, tvSettings, tvAddToPlaylist, textAndLayout) }
+    return remember { TabSheets(simplify, viewMode, note, editChoice, importUri, feedback, tvSettings, tvPlaylists, textAndLayout) }
 }
 
 /** Makes the text a step [bigger] or smaller, and saves it */
@@ -234,7 +234,7 @@ internal fun TvTabSheetsHost(
                 onPreviousSong = { closeThen(navigation.toPreviousSong) },
                 onNextSong = { closeThen(navigation.toNextSong) },
                 onVersion = { closeThen { navigation.toVersion(it) } },
-                onAddToPlaylist = { closeThen { sheets.tvAddToPlaylist = true } },
+                onPlaylists = { closeThen { sheets.tvPlaylists = true } },
                 onReload = { closeThen(actions.onReload) },
                 onReportProblem = { closeThen(onReportProblem) },
                 onRate = actions.onRate,
@@ -250,16 +250,12 @@ internal fun TvTabSheetsHost(
             showRating = showRating,
         )
     }
-    if (sheets.tvAddToPlaylist) {
-        AddToPlaylistDialog(
-            playlists = state.addToPlaylist.playlists,
-            onPlaylistPicked = {
-                sheets.tvAddToPlaylist = false
-                actions.onPlaylistPicked(it)
-                actions.onAddToPlaylist()
-            },
+    if (sheets.tvPlaylists) {
+        PlaylistChecklistDialog(
+            checklist = state.playlistChecklist,
+            onChange = actions.onPlaylistsChanged,
             onCreatePlaylist = actions.onCreatePlaylist,
-            onDismiss = { sheets.tvAddToPlaylist = false },
+            onDismiss = { sheets.tvPlaylists = false },
         )
     }
 }

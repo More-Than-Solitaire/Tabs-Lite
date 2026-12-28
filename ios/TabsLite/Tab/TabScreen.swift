@@ -26,7 +26,7 @@ struct TabScreen: View {
     @State private var showingSimplify = false
     /// What was just picked that needs Pro (the key of a string), or nil
     @State private var proNeeded: String?
-    @State private var showingAddToPlaylist = false
+    @State private var showingPlaylists = false
     @State private var showingNote = false
     /// The choice between a new version and a fix
     @State private var showingEditChoice = false
@@ -167,13 +167,11 @@ struct TabScreen: View {
             }
         }
         .proNeededAlert($proNeeded) { router.push(.account) }
-        .sheet(isPresented: $showingAddToPlaylist) {
-            AddToPlaylistSheet(
-                playlists: state.addToPlaylist.playlists,
-                selected: state.addToPlaylist.selected,
-                onSelect: { viewModel.onAddPlaylistDialogPlaylistSelected(selection: $0) },
+        .sheet(isPresented: $showingPlaylists) {
+            PlaylistChecklistSheet(
+                checklist: state.playlistChecklist,
                 onCreate: { viewModel.onCreatePlaylist(title: $0, description: $1) },
-                onAdd: { viewModel.onAddToPlaylist() }
+                onDone: { viewModel.onPlaylistsChanged(add: $0, remove: $1) }
             )
         }
         .sheet(isPresented: $showingNote) {
@@ -480,7 +478,7 @@ struct TabScreen: View {
             .accessibilityLabel(L.s("tab_favorite_button_accessibility_text"))
             .accessibilityAddTraits(state.isFavorite ? .isSelected : [])
 
-            Button { showingAddToPlaylist = true } label: {
+            Button { showingPlaylists = true } label: {
                 Image(systemName: "text.badge.plus")
             }
             .accessibilityLabel(L.s("title_add_to_playlist_dialog"))
@@ -494,7 +492,7 @@ struct TabScreen: View {
                         systemImage: state.isFavorite ? "heart.fill" : "heart"
                     )
                 }
-                Button { showingAddToPlaylist = true } label: {
+                Button { showingPlaylists = true } label: {
                     Label(L.s("title_add_to_playlist_dialog"), systemImage: "text.badge.plus")
                 }
             }

@@ -14,7 +14,7 @@ struct PlaylistScreen: View {
     @State private var exportHidden = false
     /// What was just tapped that needs Pro (the key of a string), or nil
     @State private var proNeeded: String?
-    @State private var addingToPlaylist = false
+    @State private var choosingPlaylists = false
     @State private var confirmingRemove = false
     /// What the title and description fields show: the playlist's, until the user edits them. The state starts
     /// empty and the playlist arrives a moment later, so the fields follow it until edited, and only edited
@@ -135,7 +135,7 @@ struct PlaylistScreen: View {
                             viewModel.addSelectedSongsToFavorites()
                             editMode = .inactive
                         },
-                        onAddToPlaylist: { addingToPlaylist = true },
+                        onPlaylists: { choosingPlaylists = true },
                         onRemove: { confirmingRemove = true }
                     )
                 }
@@ -192,14 +192,14 @@ struct PlaylistScreen: View {
         } message: {
             Text(L.plural("song_selection_remove_confirm_message", state.selection.selectedEntryIds.count))
         }
-        .sheet(isPresented: $addingToPlaylist) {
-            AddToPlaylistSheet(
-                playlists: state.selection.playlists,
-                selected: state.selection.targetPlaylist,
-                onSelect: { viewModel.chooseSelectionTargetPlaylist(playlist: $0) },
-                onCreate: { viewModel.createSelectionTargetPlaylist(title: $0, description: $1) },
-                onAdd: {
-                    viewModel.addSelectedSongsToPlaylist()
+        .sheet(isPresented: $choosingPlaylists) {
+            PlaylistChecklistSheet(
+                checklist: state.selection.checklist,
+                onCreate: { viewModel.createPlaylistForSelectedSongs(title: $0, description: $1) },
+                onDone: { add, remove in
+                    // Done without a change keeps the songs picked
+                    if add.isEmpty && remove.isEmpty { return }
+                    viewModel.changeSelectedSongsPlaylists(add: add, remove: remove)
                     editMode = .inactive
                 }
             )

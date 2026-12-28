@@ -48,10 +48,8 @@ class TabActions(
     val onVersionsOpened: () -> Unit = {},
     /** Adds the tab to Favorites, or removes it */
     val onFavorite: () -> Unit = {},
-    /** The user picked the playlist [onAddToPlaylist] adds the tab to */
-    val onPlaylistPicked: (Playlist) -> Unit = {},
-    /** Adds the tab to the playlist picked */
-    val onAddToPlaylist: () -> Unit = {},
+    /** Adds the tab to some playlists and removes it from others */
+    val onPlaylistsChanged: (add: List<Playlist>, remove: List<Playlist>) -> Unit = { _, _ -> },
     /** Creates a playlist */
     val onCreatePlaylist: (title: String, description: String) -> Unit = { _, _ -> },
     /** Writes the tab to the file the user picked (a URI) */

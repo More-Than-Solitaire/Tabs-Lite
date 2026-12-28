@@ -195,7 +195,7 @@ private fun HeaderTopBar(
     val tab = state.tab
     TabTopAppBar(
         title = title,
-        allPlaylists = state.addToPlaylist.playlists,
+        playlistChecklist = state.playlistChecklist,
         shareUrl = TabLink.link(tab?.tabId.orEmpty()),
         onShareClick = if (state.sharesPrivateTab) actions.onSharePrivateTab else null,
         canShare = tab != null,
@@ -208,9 +208,8 @@ private fun HeaderTopBar(
         navigationIcon = navigationIcon,
         onReloadClick = actions.onReload,
         onFavoriteButtonClick = actions.onFavorite,
-        onAddToPlaylist = actions.onAddToPlaylist,
         onCreatePlaylist = actions.onCreatePlaylist,
-        onPlaylistSelectionChange = actions.onPlaylistPicked,
+        onPlaylistsChanged = actions.onPlaylistsChanged,
         onExport = actions.onExport,
         onChordsPinnedToggled = { chordActions.onPinnedToggled(it, landscape) },
         onEditTabClick = {

@@ -1,6 +1,6 @@
 package com.gbros.tabslite.ui.playlist
 
-import com.gbros.tabslite.ui.common.SongSelectionAddDialog
+import com.gbros.tabslite.ui.common.SongSelectionPlaylistsDialog
 import com.gbros.tabslite.ui.common.ProNeededDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -115,9 +115,8 @@ fun NavGraphBuilder.playlistScreen(
                 onToggleSong = viewModel::toggleSongSelected,
                 onSelectSongs = viewModel::selectSongs,
                 onClear = viewModel::clearSongSelection,
-                onChooseTarget = viewModel::chooseSelectionTargetPlaylist,
-                onCreateTarget = viewModel::createSelectionTargetPlaylist,
-                onAddToPlaylist = viewModel::addSelectedSongsToPlaylist,
+                onCreatePlaylist = viewModel::createPlaylistForSelectedSongs,
+                onChangePlaylists = viewModel::changeSelectedSongsPlaylists,
                 onAddToFavorites = viewModel::addSelectedSongsToFavorites,
                 onRemove = viewModel::removeSelectedSongs,
             )
@@ -197,8 +196,8 @@ fun PlaylistScreen(
     var showShareDialog by rememberSaveable { mutableStateOf(false) }
     var showProNeeded by rememberSaveable { mutableStateOf(false) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
+    var showPlaylistsDialog by rememberSaveable { mutableStateOf(false) }
     var showExportDialog by rememberSaveable { mutableStateOf(false) }
-    var showAddSongsDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveSongsDialog by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val focusManager = LocalFocusManager.current
@@ -246,7 +245,7 @@ fun PlaylistScreen(
                     selection = state.selection,
                     songs = state.songs,
                     actions = selectionActions,
-                    onAddToPlaylistClick = { showAddSongsDialog = true },
+                    onPlaylistsClick = { showPlaylistsDialog = true },
                     onRemoveClick = { showRemoveSongsDialog = true },
                     removeLabel = stringResource(R.string.playlist_song_remove),
                 )
@@ -280,8 +279,8 @@ fun PlaylistScreen(
         actions = actions,
     )
 
-    if (showAddSongsDialog) {
-        SongSelectionAddDialog(state.selection, selectionActions, onDismiss = { showAddSongsDialog = false })
+    if (showPlaylistsDialog) {
+        SongSelectionPlaylistsDialog(state.selection, selectionActions, onDismiss = { showPlaylistsDialog = false })
     }
 
     if (showRemoveSongsDialog) {

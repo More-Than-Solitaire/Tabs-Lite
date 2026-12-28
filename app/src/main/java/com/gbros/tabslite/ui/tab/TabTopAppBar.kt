@@ -64,11 +64,12 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabViewMode
-import com.gbros.tabslite.ui.common.AddToPlaylistDialog
 import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.utilities.launchFilePicker
+import com.gbros.tabslite.ui.common.PlaylistChecklistDialog
+import com.gbros.tabslite.ui.common.PlaylistChecklistUiState
 
 /** Shares [shareUrl] with another app, or calls [onShareClick] instead if it isn't null (as for a private tab) */
 @Composable
@@ -105,7 +106,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                  canShare: Boolean = true,
                  /** Whether the tab has content to export yet */
                  canExport: Boolean = true,
-                 allPlaylists: List<Playlist>,
+                 playlistChecklist: PlaylistChecklistUiState,
                  chordsPinned: Boolean,
                  onNavigateBack: () -> Unit,
                  /** The Cast button, when the tab can be shown on a TV */
@@ -113,9 +114,8 @@ fun TabTopAppBar(isFavorite: Boolean,
                  /** Whether the tab can go in Favorites: not one a phone sent to this TV, which isn't stored */
                  canFavorite: Boolean = true,
                  onReloadClick: () -> Unit,
-                 onAddToPlaylist: () -> Unit,
                  onCreatePlaylist: (title: String, description: String) -> Unit,
-                 onPlaylistSelectionChange: (Playlist) -> Unit,
+                 onPlaylistsChanged: (add: List<Playlist>, remove: List<Playlist>) -> Unit,
                  onFavoriteButtonClick: () -> Unit,
                  onChordsPinnedToggled: (pinChords: Boolean) -> Unit = {},
                  onExport: (format: TabFileFormat, exportFile: String) -> Unit,
@@ -158,7 +158,7 @@ fun TabTopAppBar(isFavorite: Boolean,
     var showMenu by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
-    var showAddToPlaylistDialog by rememberSaveable { mutableStateOf(false) }
+    var showPlaylistsDialog by rememberSaveable { mutableStateOf(false) }
 
     var showImportExportDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -253,7 +253,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                         },
                         onClick = {
                             showMenu = false
-                            showAddToPlaylistDialog = true
+                            showPlaylistsDialog = true
                         }
                     )
                     if (showNote) {
@@ -393,16 +393,12 @@ fun TabTopAppBar(isFavorite: Boolean,
         }
     )
 
-    if (showAddToPlaylistDialog) {
-        AddToPlaylistDialog(
-            playlists = allPlaylists,
-            onPlaylistPicked = {
-                showAddToPlaylistDialog = false
-                onPlaylistSelectionChange(it)
-                onAddToPlaylist()
-            },
+    if (showPlaylistsDialog) {
+        PlaylistChecklistDialog(
+            checklist = playlistChecklist,
+            onChange = onPlaylistsChanged,
             onCreatePlaylist = onCreatePlaylist,
-            onDismiss = { showAddToPlaylistDialog = false }
+            onDismiss = { showPlaylistsDialog = false }
         )
     }
 
@@ -434,17 +430,16 @@ fun TabTopAppBar(isFavorite: Boolean,
 @Composable @Preview
 private fun TabTopAppBarPreview() {
     val playlistForTest = Playlist(1, true, "My amazing playlist 1.0.1", 12345, 12345, "The playlist that I'm going to use to test this playlist entry item thing with lots of text.")
-    val list = listOf(playlistForTest, playlistForTest, playlistForTest ,playlistForTest, playlistForTest)
+    val list = List(5) { playlistForTest.copy(playlistId = it + 1) }
     AppTheme {
         TabTopAppBar(
             isFavorite = true,
             shareUrl = "https://tabslite.com/tab/1234",
-            allPlaylists = list,
+            playlistChecklist = PlaylistChecklistUiState(list),
             chordsPinned = false,
-            onAddToPlaylist = {},
             onCreatePlaylist = {_, _->},
             onFavoriteButtonClick = {},
-            onPlaylistSelectionChange = {},
+            onPlaylistsChanged = { _, _ -> },
             onNavigateBack = {},
             onReloadClick = {},
             onChordsPinnedToggled = {},

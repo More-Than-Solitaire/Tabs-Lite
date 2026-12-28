@@ -186,11 +186,10 @@ class TestHomeScreen internal constructor(
     }
 
     /**
-     * Add the picked songs to [playlist] with the add to playlist button
+     * Add the picked songs to [playlist] with the Playlists dialog
      */
     fun addPickedSongsTo(playlist: Playlist) {
-        viewModel.chooseSelectionTargetPlaylist(playlist)
-        viewModel.addSelectedSongsToPlaylist()
+        viewModel.changeSelectedSongsPlaylists(add = listOf(playlist), remove = emptyList())
     }
 
     /**
@@ -373,11 +372,10 @@ class TestPlaylistScreen internal constructor(
     fun clearPickedSongs() = viewModel.clearSongSelection()
 
     /**
-     * Add the picked songs to [playlist] with the add to playlist button
+     * Add the picked songs to [playlist] with the Playlists dialog
      */
     fun addPickedSongsTo(playlist: Playlist) {
-        viewModel.chooseSelectionTargetPlaylist(playlist)
-        viewModel.addSelectedSongsToPlaylist()
+        viewModel.changeSelectedSongsPlaylists(add = listOf(playlist), remove = emptyList())
     }
 
     /**
@@ -391,14 +389,15 @@ class TestPlaylistScreen internal constructor(
     fun removePickedSongs() = viewModel.removeSelectedSongs()
 
     /**
-     * In the add to playlist dialog, create a playlist named [title] to add the picked songs to
+     * In the Playlists dialog, create a playlist named [title] for the picked songs
      */
-    fun createPlaylistForPickedSongs(title: String) = viewModel.createSelectionTargetPlaylist(title, "")
+    fun createPlaylistForPickedSongs(title: String) = viewModel.createPlaylistForSelectedSongs(title, "")
 
-    /**
-     * Confirm the add to playlist dialog with the playlist it has chosen
-     */
-    fun confirmAddPickedSongs() = viewModel.addSelectedSongsToPlaylist()
+    /** Change which playlists the picked songs are in with the Playlists dialog, by the titles to tick and untick */
+    fun changePickedSongsPlaylists(tick: List<String> = emptyList(), untick: List<String> = emptyList()) {
+        val offered = state.value.selection.checklist.playlists
+        viewModel.changeSelectedSongsPlaylists(offered.filter { it.title in tick }, offered.filter { it.title in untick })
+    }
 }
 
 /**
@@ -1037,11 +1036,16 @@ class TestTabScreen internal constructor(
     }
 
     /**
-     * Add this tab to [playlist] with the Add to playlist dialog
+     * Add this tab to [playlist] with the Playlists dialog
      */
     fun addToPlaylist(playlist: Playlist) {
-        viewModel.onAddPlaylistDialogPlaylistSelected(playlist)
-        viewModel.onAddToPlaylist()
+        viewModel.onPlaylistsChanged(add = listOf(playlist), remove = emptyList())
+    }
+
+    /** Change which playlists this tab is in with the Playlists dialog, by the titles to tick and untick */
+    fun changePlaylists(tick: List<String> = emptyList(), untick: List<String> = emptyList()) {
+        val offered = state.value.playlistChecklist.playlists
+        viewModel.onPlaylistsChanged(offered.filter { it.title in tick }, offered.filter { it.title in untick })
     }
 
     /** Switch to the playlist entry [TabUiState.openPlaylistEntry], as the screen does once a tab was added to a playlist */

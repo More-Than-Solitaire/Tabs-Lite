@@ -160,9 +160,10 @@ final class HomeAdapter: ViewModelAdapter<Shared.HomeViewModel, Shared.HomeUiSta
     func refreshPopular() async { try? await kotlin.refreshPopular() }
     func toggleSongSelected(entryId: Int) { kotlin.toggleSongSelected(entryId: Int32(entryId)) }
     func clearSongSelection() { kotlin.clearSongSelection() }
-    func chooseSelectionTargetPlaylist(playlist: SharedStubs.Playlist) { kotlin.chooseSelectionTargetPlaylist(playlist: playlist.kotlin) }
-    func createSelectionTargetPlaylist(title: String, description: String) { kotlin.createSelectionTargetPlaylist(title: title, description: description) }
-    func addSelectedSongsToPlaylist() { kotlin.addSelectedSongsToPlaylist() }
+    func createPlaylistForSelectedSongs(title: String, description: String) { kotlin.createPlaylistForSelectedSongs(title: title, description: description) }
+    func changeSelectedSongsPlaylists(add: [SharedStubs.Playlist], remove: [SharedStubs.Playlist]) {
+        kotlin.changeSelectedSongsPlaylists(add: add.map(\.kotlin), remove: remove.map(\.kotlin))
+    }
     func addSelectedSongsToFavorites() { kotlin.addSelectedSongsToFavorites() }
     func removeSelectedSongs() { kotlin.removeSelectedSongs() }
     func exportPlaylists(destinationFile: URL, includeSettings: Bool) {
@@ -265,8 +266,9 @@ final class TabAdapter: ViewModelAdapter<Shared.TabViewModel, Shared.TabUiState,
     func onReviewCardShown() { kotlin.onReviewCardShown() }
     func onDismissReviewCard() { kotlin.onDismissReviewCard() }
     func onDiscardDeclinedFix() { kotlin.onDiscardDeclinedFix() }
-    func onAddPlaylistDialogPlaylistSelected(selection: SharedStubs.Playlist) { kotlin.onAddPlaylistDialogPlaylistSelected(selection: selection.kotlin) }
-    func onAddToPlaylist() { kotlin.onAddToPlaylist() }
+    func onPlaylistsChanged(add: [SharedStubs.Playlist], remove: [SharedStubs.Playlist]) {
+        kotlin.onPlaylistsChanged(add: add.map(\.kotlin), remove: remove.map(\.kotlin))
+    }
     func onCreatePlaylist(title: String, description: String) { kotlin.onCreatePlaylist(title: title, description: description) }
     func onZoom(zoomFactor: Double) { kotlin.onZoom(zoomFactor: Float(zoomFactor)) }
     func onZoomFinished() { kotlin.onZoomFinished() }
@@ -322,9 +324,10 @@ final class PlaylistAdapter: ViewModelAdapter<Shared.PlaylistViewModel, Shared.P
     func titleChanged(newTitle: String) { kotlin.titleChanged(newTitle: newTitle) }
     func toggleSongSelected(entryId: Int) { kotlin.toggleSongSelected(entryId: Int32(entryId)) }
     func clearSongSelection() { kotlin.clearSongSelection() }
-    func chooseSelectionTargetPlaylist(playlist: SharedStubs.Playlist) { kotlin.chooseSelectionTargetPlaylist(playlist: playlist.kotlin) }
-    func createSelectionTargetPlaylist(title: String, description: String) { kotlin.createSelectionTargetPlaylist(title: title, description: description) }
-    func addSelectedSongsToPlaylist() { kotlin.addSelectedSongsToPlaylist() }
+    func createPlaylistForSelectedSongs(title: String, description: String) { kotlin.createPlaylistForSelectedSongs(title: title, description: description) }
+    func changeSelectedSongsPlaylists(add: [SharedStubs.Playlist], remove: [SharedStubs.Playlist]) {
+        kotlin.changeSelectedSongsPlaylists(add: add.map(\.kotlin), remove: remove.map(\.kotlin))
+    }
     func addSelectedSongsToFavorites() { kotlin.addSelectedSongsToFavorites() }
     func removeSelectedSongs() { kotlin.removeSelectedSongs() }
     func onUserMessageShown() { kotlin.onUserMessageShown() }

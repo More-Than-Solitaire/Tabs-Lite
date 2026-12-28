@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.Badge
-import com.gbros.tabslite.ui.common.SongSelectionAddDialog
+import com.gbros.tabslite.ui.common.SongSelectionPlaylistsDialog
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -186,9 +186,8 @@ fun NavGraphBuilder.homeScreen(
                 onToggleSong = viewModel::toggleSongSelected,
                 onSelectSongs = viewModel::selectSongs,
                 onClear = viewModel::clearSongSelection,
-                onChooseTarget = viewModel::chooseSelectionTargetPlaylist,
-                onCreateTarget = viewModel::createSelectionTargetPlaylist,
-                onAddToPlaylist = viewModel::addSelectedSongsToPlaylist,
+                onCreatePlaylist = viewModel::createPlaylistForSelectedSongs,
+                onChangePlaylists = viewModel::changeSelectedSongsPlaylists,
                 onAddToFavorites = viewModel::addSelectedSongsToFavorites,
                 onRemove = viewModel::removeSelectedSongs,
             )
@@ -288,7 +287,7 @@ fun HomeScreen(
     // kept when the layout changes with the window
     var currentPage by rememberSaveable { mutableStateOf(HomePage.Favorites) }
     var showMenu by rememberSaveable { mutableStateOf(false) }
-    var showAddSongsDialog by rememberSaveable { mutableStateOf(false) }
+    var showPlaylistsDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveSongsDialog by rememberSaveable { mutableStateOf(false) }
     val windowSize = currentWindowSize()
     // the tuner listens to the instrument, so it's hidden without a microphone
@@ -305,8 +304,8 @@ fun HomeScreen(
         onNavigateToTuner = onNavigateToTuner,
     )
 
-    if (showAddSongsDialog) {
-        SongSelectionAddDialog(state.selection, selectionActions, onDismiss = { showAddSongsDialog = false })
+    if (showPlaylistsDialog) {
+        SongSelectionPlaylistsDialog(state.selection, selectionActions, onDismiss = { showPlaylistsDialog = false })
     }
 
     if (showRemoveSongsDialog) {
@@ -326,7 +325,7 @@ fun HomeScreen(
             navigation = navigation,
             onStorageFullTryAgain = actions.onStorageFullTryAgain,
             onOpenMenu = { showMenu = true },
-            onAddSongsClick = { showAddSongsDialog = true },
+            onPlaylistsClick = { showPlaylistsDialog = true },
             onRemoveSongsClick = { showRemoveSongsDialog = true },
             shownSongs = when (currentPage) {
                 HomePage.Favorites -> state.favorites.songs
@@ -402,7 +401,7 @@ private fun ColumnScope.HomeSearchBar(
     navigation: HomeNavigation,
     onStorageFullTryAgain: () -> Unit,
     onOpenMenu: () -> Unit,
-    onAddSongsClick: () -> Unit,
+    onPlaylistsClick: () -> Unit,
     onRemoveSongsClick: () -> Unit,
     /** The songs of the page that's showing, which can be selected together */
     shownSongs: List<PlaylistTab>,
@@ -437,7 +436,7 @@ private fun ColumnScope.HomeSearchBar(
                 selection = state.selection,
                 songs = shownSongs,
                 actions = selectionActions,
-                onAddToPlaylistClick = onAddSongsClick,
+                onPlaylistsClick = onPlaylistsClick,
                 onRemoveClick = onRemoveSongsClick,
                 removeLabel = stringResource(R.string.action_remove_from_favorites),
                 windowInsets = WindowInsets(0),

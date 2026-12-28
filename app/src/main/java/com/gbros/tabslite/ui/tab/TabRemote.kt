@@ -103,7 +103,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabLink
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.platform.EditionServices
-import com.gbros.tabslite.ui.common.AddToPlaylistDialog
+import com.gbros.tabslite.ui.common.PlaylistChecklistDialog
 import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.PhoneAndTabletPreviews
 import com.gbros.tabslite.ui.common.stringRes
@@ -356,25 +356,23 @@ private fun CapoAndTuning(state: TabUiState, remote: TabRemoteUiState) {
 class TabRemoteMenuActions(
     /** Add the tab to Favorites, or remove it */
     val onFavorite: () -> Unit = {},
-    /** A playlist was picked in the add to playlist dialog */
-    val onPlaylistSelected: (Playlist) -> Unit = {},
-    /** Add the tab to the picked playlist */
-    val onAddToPlaylist: () -> Unit = {},
-    /** Create a playlist from the add to playlist dialog */
+    /** Add the tab to some playlists and remove it from others */
+    val onPlaylistsChanged: (add: List<Playlist>, remove: List<Playlist>) -> Unit = { _, _ -> },
+    /** Create a playlist from the tab's checklist */
     val onCreatePlaylist: (title: String, description: String) -> Unit = { _, _ -> },
     /** Send feedback, with [email] if the user gave one and a [screenshot] of the remote if they kept it */
     val onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
 )
 
 /**
- * A menu of Favorites and Add to playlist (left out while the TV shows another tab than the phone's), Share (the TV's
+ * A menu of Favorites and Playlists (left out while the TV shows another tab than the phone's), Share (the TV's
  * [tabId]) and Send feedback about casting.
  */
 @Composable
 private fun RemoteMenu(state: TabUiState, menu: TabRemoteMenuActions, title: String, tabId: String?, onSharePrivateTab: () -> Unit) {
     val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
-    var showAddToPlaylist by rememberSaveable { mutableStateOf(false) }
+    var showPlaylists by rememberSaveable { mutableStateOf(false) }
     var showFeedback by rememberSaveable { mutableStateOf(false) }
     val ownTab = tabId != null && tabId == state.tab?.tabId
     IconButton(onClick = { expanded = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.generic_action_more)) }
@@ -393,7 +391,7 @@ private fun RemoteMenu(state: TabUiState, menu: TabRemoteMenuActions, title: Str
                 leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
                 onClick = {
                     expanded = false
-                    showAddToPlaylist = true
+                    showPlaylists = true
                 },
             )
         }
@@ -429,16 +427,12 @@ private fun RemoteMenu(state: TabUiState, menu: TabRemoteMenuActions, title: Str
             onDismiss = { showFeedback = false },
         )
     }
-    if (showAddToPlaylist) {
-        AddToPlaylistDialog(
-            playlists = state.addToPlaylist.playlists,
-            onPlaylistPicked = {
-                showAddToPlaylist = false
-                menu.onPlaylistSelected(it)
-                menu.onAddToPlaylist()
-            },
+    if (showPlaylists) {
+        PlaylistChecklistDialog(
+            checklist = state.playlistChecklist,
+            onChange = menu.onPlaylistsChanged,
             onCreatePlaylist = menu.onCreatePlaylist,
-            onDismiss = { showAddToPlaylist = false },
+            onDismiss = { showPlaylists = false },
         )
     }
 }
