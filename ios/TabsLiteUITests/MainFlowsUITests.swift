@@ -153,7 +153,7 @@ final class MainFlowsUITests: XCTestCase {
     /// On a playlist that isn't shared yet: one that is opens its share sheet, with Pro or not
     func testSharingAPlaylistSaysItNeedsPro() {
         launch("-tab", "playlists", "-route", "tabslite://myplaylist/3")
-        let more = app.navigationBars.buttons["More options"].firstMatch
+        let more = app.navigationBars.buttons["More"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: Self.wait))
         more.tap()
         let share = app.buttons["Share playlist"].firstMatch
@@ -346,7 +346,7 @@ final class MainFlowsUITests: XCTestCase {
     /// While casting, the toolbar leaves room for the title, so favoriting and adding to a playlist are in the menu
     func testCastRemoteHasFavoriteAndPlaylistsInItsMenu() {
         launch("-pro", "-casting", "-route", "tabslite://tab/sample-amazing-grace")
-        let menu = app.buttons["More options"].firstMatch
+        let menu = app.buttons["More"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: Self.wait))
         XCTAssertFalse(app.navigationBars.buttons["Playlists"].exists)
         menu.tap()
