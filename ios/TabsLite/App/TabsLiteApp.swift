@@ -19,7 +19,7 @@ struct TabsLiteApp: App {
         }
         if LaunchArguments.current.pinChords { FakeStore.shared.settings.pinChords = true }
         if LaunchArguments.current.hiddenAutoscroll {
-            FakeStore.shared.settings.autoscrollHideSystemBars = true
+            FakeStore.shared.settings.immersiveMode = true
             FakeStore.shared.settings.autoscrollButtonOpacity = 0
         }
         FakeStore.shared.chordCalibration = LaunchArguments.current.chordCalibration

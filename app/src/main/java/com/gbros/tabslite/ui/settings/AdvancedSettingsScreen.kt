@@ -101,7 +101,7 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             onAppThemeChange = viewModel::setAppTheme,
             onAutoscrollModeChange = viewModel::setAutoscrollMode,
             onAutoscrollButtonOpacityChange = viewModel::setAutoscrollButtonOpacity,
-            onAutoscrollHideSystemBarsChange = viewModel::setAutoscrollHideSystemBars,
+            onImmersiveModeChange = viewModel::setImmersiveMode,
             onVolumeKeysSetSpeedChange = viewModel::setVolumeKeysSetSpeed,
             onPageTurnerModeChange = viewModel::setPageTurnerMode,
             onNavigateToAccount = onNavigateToAccount,
@@ -123,7 +123,7 @@ fun AdvancedSettingsScreen(
     onAppThemeChange: (ThemeSelection) -> Unit,
     onAutoscrollModeChange: (AutoscrollMode) -> Unit,
     onAutoscrollButtonOpacityChange: (Float) -> Unit,
-    onAutoscrollHideSystemBarsChange: (Boolean) -> Unit,
+    onImmersiveModeChange: (Boolean) -> Unit,
     onVolumeKeysSetSpeedChange: (Boolean) -> Unit,
     onPageTurnerModeChange: (PageTurnerMode) -> Unit,
     onNavigateToAccount: () -> Unit,
@@ -175,11 +175,11 @@ fun AdvancedSettingsScreen(
                     modifier = Modifier.padding(top = 24.dp)
                 )
                 ProSwitchSetting(
-                    title = stringResource(id = R.string.autoscroll_hide_system_bars_title),
-                    description = stringResource(id = R.string.autoscroll_hide_system_bars_description),
-                    checked = state.autoscrollHideSystemBars,
+                    title = stringResource(id = R.string.immersive_mode_title),
+                    description = stringResource(id = R.string.immersive_mode_description),
+                    checked = state.immersiveMode,
                     isPro = state.isPlus,
-                    onCheckedChange = onAutoscrollHideSystemBarsChange,
+                    onCheckedChange = onImmersiveModeChange,
                     onNavigateToAccount = onNavigateToAccount,
                     modifier = Modifier.padding(top = 24.dp)
                 )
@@ -588,7 +588,7 @@ private fun AdvancedSettingsScreenPreview() {
             onAppThemeChange = {},
             onAutoscrollModeChange = {},
             onAutoscrollButtonOpacityChange = {},
-            onAutoscrollHideSystemBarsChange = {},
+            onImmersiveModeChange = {},
             onVolumeKeysSetSpeedChange = {},
             onPageTurnerModeChange = {},
             onNavigateToAccount = {},
@@ -604,13 +604,13 @@ private fun AdvancedSettingsScreenPreview() {
 private fun AdvancedSettingsScreenWithProPreview() {
     AppTheme {
         AdvancedSettingsScreen(
-            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, autoscrollHideSystemBars = true, isPlus = true, signedIn = true, chordNotation = ChordNotation.German, showAdminMode = true),
+            state = AdvancedSettingsUiState(autoscrollButtonOpacity = 0.5f, immersiveMode = true, isPlus = true, signedIn = true, chordNotation = ChordNotation.German, showAdminMode = true),
             hasMicrophone = true,
             onNavigateBack = {},
             onAppThemeChange = {},
             onAutoscrollModeChange = {},
             onAutoscrollButtonOpacityChange = {},
-            onAutoscrollHideSystemBarsChange = {},
+            onImmersiveModeChange = {},
             onVolumeKeysSetSpeedChange = {},
             onPageTurnerModeChange = {},
             onNavigateToAccount = {},

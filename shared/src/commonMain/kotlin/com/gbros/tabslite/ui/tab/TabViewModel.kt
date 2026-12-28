@@ -202,17 +202,12 @@ data class AutoscrollUiState(
     /** From 0 to 1. A Tabs Lite Pro setting, so the default without Pro. */
     val buttonOpacity: Float = Settings().autoscrollButtonOpacity,
 
-    /** A Tabs Lite Pro setting, so always false without Pro */
-    val hideSystemBars: Boolean = Settings().autoscrollHideSystemBars,
-
     /** Whether the user has the volume keys change the speed; [TabUiState.volumeKeysActive] says whether they do now */
     val volumeKeysSetSpeed: Boolean = Settings().volumeKeysSetSpeed,
 
     /** [TabViewMode.heightRatio] of the tab as shown */
     val heightRatio: Float = 1f,
 ) {
-    /** Whether the status and navigation bars should be hidden now */
-    val systemBarsHidden: Boolean get() = hideSystemBars && !paused
     /** The delay between scrolls of 1 reference pixel ([AUTOSCROLL_REFERENCE_PX_PER_DP] per dp) for [sliderPosition], in ms, or null at the bottom of the slider, which stops scrolling without pausing */
     val delayMs: Float? get() = autoscrollDelayMs(sliderPosition)
     /** [delayMs] for the tab as shown: longer the shorter that is, so the song takes about as long in every view mode */
@@ -476,6 +471,9 @@ data class TabUiState(
     val fontSizeSp: Float = 14f,
     /** The font the tab is shown in */
     val fontStyle: FontStyle = Settings().fontStyle,
+
+    /** Whether to hide the phone's status and navigation bars while the tab is open; always false without Pro */
+    val immersiveMode: Boolean = Settings().immersiveMode,
 
     /** Page turner support is a Tabs Lite Pro feature, so this is [PageTurnerMode.Off] without Pro. */
     val pageTurnerMode: PageTurnerMode = PageTurnerMode.Off,
@@ -1152,8 +1150,8 @@ class TabViewModel(
         val fontStyle: FontStyle,
         /** The autoscroll button's opacity, from 0 to 1 (the default without Pro) */
         val autoscrollButtonOpacity: Float,
-        /** Whether to hide the system bars while autoscroll runs (false without Pro) */
-        val autoscrollHideSystemBars: Boolean,
+        /** Whether to hide the system bars while a tab is open (false without Pro) */
+        val immersiveMode: Boolean,
         /** Whether the volume keys change the autoscroll speed while it runs */
         val volumeKeysSetSpeed: Boolean,
         /** What a page turner press does ([PageTurnerMode.Off] without Pro) */
@@ -1183,7 +1181,7 @@ class TabViewModel(
         UserPart(
             fontStyle = settings.fontStyle,
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
-            autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
+            immersiveMode = settings.immersiveMode(isPlus),
             volumeKeysSetSpeed = settings.volumeKeysSetSpeed,
             pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             pageTurnerNeedsPro = !isPlus && account.proAvailable && settings.pageTurnerMode != PageTurnerMode.Off,
@@ -1283,6 +1281,7 @@ class TabViewModel(
             isTabDeleted = screen.deleted,
             fontSizeSp = screen.fontSizeSp,
             fontStyle = user.fontStyle,
+            immersiveMode = user.immersiveMode,
             pageTurnerMode = user.pageTurnerMode,
             pageTurnerNeedsPro = user.pageTurnerNeedsPro,
             autoscroll = screen.autoscroll.copy(
@@ -1291,7 +1290,6 @@ class TabViewModel(
                 canFollowChords = follow.canFollow,
                 followStatus = followState?.status,
                 buttonOpacity = user.autoscrollButtonOpacity,
-                hideSystemBars = user.autoscrollHideSystemBars,
                 volumeKeysSetSpeed = user.volumeKeysSetSpeed,
             ),
             chords = chordsPart.chords,
@@ -2583,6 +2581,13 @@ class TabViewModel(
         screen.update { it.copy(tappedChord = it.tappedChord?.respelled(useFlats)) }
         viewModelScope.launch { settings.setUseFlats(useFlats) }
         sendToTv(CastCommand.UseFlats(useFlats))
+    }
+
+    /** Hides the phone's status and navigation bars on this tab and other tabs, or shows them. Ignored without Pro. */
+    fun onImmersiveModeChange(immersive: Boolean) {
+        if (!account.isPlus.value) return
+        viewModelScope.launch { settings.setImmersiveMode(immersive) }
+        account.onProFeatureUsed()
     }
 
     /** Shows chord and note names in [notation], in this tab and in other tabs */
