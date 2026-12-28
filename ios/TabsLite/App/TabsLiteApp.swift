@@ -12,6 +12,7 @@ struct TabsLiteApp: App {
         // the fakes start with a free account; screenshots of the Pro states launch with `-pro`
         if LaunchArguments.current.pro { FakeStore.shared.isPlus = true }
         if LaunchArguments.current.responses { FakeStore.shared.answerSubmissions() }
+        if LaunchArguments.current.drafts { FakeStore.shared.addDrafts() }
         if LaunchArguments.current.signedOut { FakeStore.shared.signedInEmail = nil }
         if LaunchArguments.current.casting {
             FakeStore.shared.castingTo = "Living Room TV"

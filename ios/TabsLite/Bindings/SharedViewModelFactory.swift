@@ -113,6 +113,7 @@ final class SharedViewModelFactory: ViewModelFactory {
     }
     func advancedSettings() -> any AdvancedSettingsViewModeling { AdvancedSettingsAdapter(kotlin.advancedSettings()) }
     func reviewResponses() -> any ReviewResponsesViewModeling { ReviewResponsesAdapter(kotlin.reviewResponses()) }
+    func drafts() -> any DraftsViewModeling { DraftsAdapter(kotlin.drafts()) }
     func account() -> any AccountViewModeling { AccountAdapter(kotlin.account()) }
     func join(target: SharedStubs.SharingRules.Target, id: String, secret: String) -> any JoinViewModeling {
         switch target {

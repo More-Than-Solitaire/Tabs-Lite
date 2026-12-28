@@ -9,6 +9,7 @@ import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
+import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.utilities.Screenshot
@@ -63,6 +64,8 @@ class TabActions(
     val onFontStyleChange: (FontStyle) -> Unit = {},
     /** The user picked how many columns songs are shown in */
     val onSongColumnsChange: (SongColumns) -> Unit = {},
+    /** The user picked how much of the tab to show */
+    val onViewModeChange: (TabViewMode) -> Unit = {},
     /** Hides the phone's status and navigation bars while tabs are open, or shows them */
     val onImmersiveModeChange: (immersive: Boolean) -> Unit = {},
     /** Rates the tab from 1 to 5 */

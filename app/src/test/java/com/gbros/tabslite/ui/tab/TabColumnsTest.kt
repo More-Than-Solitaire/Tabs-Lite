@@ -22,6 +22,7 @@ import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.data.chord.ChordSequence
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabContent
+import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.ui.theme.AppTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -167,7 +168,16 @@ class TabColumnsTest {
     }
 
     @Test
-    fun theChordBeingPlayedMovesToTheFirstColumn() {
+    fun theChordBeingPlayedMovesToTheFirstColumn() = assertFollowed()
+
+    @Test
+    fun theLyricsOfTheChordBeingPlayedMoveToTheFirstColumnWhenChordsAreHidden() {
+        state = state.copy(viewMode = TabViewMode.LyricsOnly, content = TabViewMode.LyricsOnly.blocks(content, state.chords.chordNotation))
+        assertFollowed()
+    }
+
+    /** Plays a chord that starts out in the second column or below it, and checks it's scrolled to where it's read in the first */
+    private fun assertFollowed() {
         val sequence = ChordSequence.from(content)
         val line = 20
         state = state.copy(
@@ -176,6 +186,11 @@ class TabColumnsTest {
             currentChord = sequence.events[1],
         )
         open()
+        // first a chord that's in the second column already, whose place on the screen isn't its place in the list
+        val inSecond = firstInSecondColumn() + 1
+        state = state.copy(currentChord = sequence.events[inSecond - 1])
+        compose.waitForIdle()
+        assertFalse(inSecondColumn(inSecond))
         state = state.copy(currentChord = sequence.events[line - 1])
         compose.waitForIdle()
 

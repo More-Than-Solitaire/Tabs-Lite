@@ -394,6 +394,15 @@ public protocol ReviewResponsesViewModeling: AnyObject, Observable {
     var state: ReviewResponsesUiState { get }
 }
 
+/// `ui.drafts.DraftsViewModel`: the list of the user's unfinished tabs
+public protocol DraftsViewModeling: AnyObject, Observable {
+    var state: DraftsUiState { get }
+    /// Deletes the draft saved under `editor`, and offers to undo it
+    func delete(editor: String)
+    func onUserMessageShown()
+    func onUserMessageAction(action: UserMessage.Action)
+}
+
 /// `ui.account.AccountViewModel`, with Sign in with Apple and StoreKit in place of Play Billing
 public protocol AccountViewModeling: AnyObject, Observable {
     var state: AccountUiState { get }
@@ -431,12 +440,13 @@ public protocol ViewModelFactory: AnyObject {
     func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling
     /// `songId` nil: a new tab whose song is picked in the editor, starting with a search for `songQuery`.
     /// `editOwn`: change the tab `editTabId` in place (the user's own private or pending tab) rather than suggest a
-    /// fix to it
+    /// fix to it. `draft` is the editor of the draft to carry on from.
     func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling
     func tuner() -> any TunerViewModeling
     func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling
     func advancedSettings() -> any AdvancedSettingsViewModeling
     func reviewResponses() -> any ReviewResponsesViewModeling
+    func drafts() -> any DraftsViewModeling
     func account() -> any AccountViewModeling
     /// Joining `target` `id` with the invite `secret` from its link
     func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling

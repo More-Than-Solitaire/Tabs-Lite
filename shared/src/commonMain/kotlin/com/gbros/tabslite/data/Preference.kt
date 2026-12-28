@@ -49,6 +49,9 @@ data class Preference(
 
         /** Stores [Settings.songColumns] */
         const val SONG_COLUMNS: String = "SONG_COLUMNS"
+
+        /** Stores [Settings.tabViewMode] */
+        const val TAB_VIEW_MODE: String = "TAB_VIEW_MODE"
         /** Stores [Settings.pageTurnerMode] */
         const val PAGE_TURNER_MODE: String = "PAGE_TURNER_MODE"
         /** Stores [Settings.autoscrollMode] */

@@ -9,6 +9,7 @@ import com.gbros.tabslite.data.chord.ChordProfile
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.StoredCustomTuning
 import com.gbros.tabslite.data.tuner.TunerMode
@@ -57,6 +58,8 @@ data class Settings(
     val fontStyle: FontStyle = FontStyle.Modern,
     /** How many columns songs are shown in, where there's room for more than one. Android phones and tablets in landscape only. */
     val songColumns: SongColumns = SongColumns.One,
+    /** How much of a tab is shown; a tab with nothing to show that way is shown whole */
+    val tabViewMode: TabViewMode = TabViewMode.Default,
     /** What a page turner, foot pedal or keyboard press does on the tab screen */
     val pageTurnerMode: PageTurnerMode = PageTurnerMode.Autoscroll,
     /** How autoscroll moves through a tab */
@@ -149,6 +152,7 @@ data class Settings(
                 pinnedChordRows = values[Preference.PINNED_CHORD_ROWS]?.toIntOrNull()?.takeIf { it >= 1 },
                 fontStyle = values[Preference.FONT_STYLE].toEnumOr(defaults.fontStyle),
                 songColumns = values[Preference.SONG_COLUMNS].toEnumOr(defaults.songColumns),
+                tabViewMode = values[Preference.TAB_VIEW_MODE].toEnumOr(defaults.tabViewMode),
                 pageTurnerMode = values[Preference.PAGE_TURNER_MODE].toEnumOr(defaults.pageTurnerMode),
                 autoscrollMode = values[Preference.AUTOSCROLL_MODE].toEnumOr(defaults.autoscrollMode),
                 autoscrollButtonOpacity = values[Preference.AUTOSCROLL_BUTTON_OPACITY]?.toFloatOrNull()?.takeIf { !it.isNaN() }?.coerceIn(0f, 1f)
@@ -295,6 +299,8 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     suspend fun setFontStyle(style: FontStyle) = save(Preference.FONT_STYLE, style.name)
     /** Saves [Settings.songColumns] */
     suspend fun setSongColumns(columns: SongColumns) = save(Preference.SONG_COLUMNS, columns.name)
+    /** Saves [Settings.tabViewMode] */
+    suspend fun setTabViewMode(mode: TabViewMode) = save(Preference.TAB_VIEW_MODE, mode.name)
     /** Saves [Settings.pageTurnerMode] */
     suspend fun setPageTurnerMode(mode: PageTurnerMode) = save(Preference.PAGE_TURNER_MODE, mode.name)
     /** Saves [Settings.autoscrollMode] */

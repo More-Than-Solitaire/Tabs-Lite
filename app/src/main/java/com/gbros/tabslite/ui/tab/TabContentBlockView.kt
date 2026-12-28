@@ -106,6 +106,8 @@ private fun BlockView(
     markSimplified: Boolean,
     onChordClick: (chord: ChordSpan) -> Unit
 ) {
+    // it only keeps the block's place in the list, for a view mode it has nothing to show in
+    if (block.content.text.isEmpty()) return
     if (block.monospace) {
         MonospaceBlockView(
             modifier = modifier,
@@ -127,7 +129,11 @@ private fun BlockView(
     val selectedChordFontFamily = remember(fontStyle) { if (fontStyle == FontStyle.Mono) Font(R.font.roboto_mono_bold).toFontFamily() else null }
 
     Column(modifier = modifier) {
-        val spacerSize = if (block.tab && !block.spaceBefore) 4.dp else 24.dp
+        val spacerSize = when {
+            block.spaceBefore || !(block.tab || block.compact) -> 24.dp
+            block.tab -> 4.dp
+            else -> 0.dp
+        }
         Spacer(modifier = Modifier.height(spacerSize))
 
         ChordAnnotatedText(

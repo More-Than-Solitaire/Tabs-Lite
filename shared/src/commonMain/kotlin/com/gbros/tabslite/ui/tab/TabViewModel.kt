@@ -67,6 +67,7 @@ import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.data.tab.TabContentBlock
+import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.data.tab.TabFile
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.utilities.ErrorReports
@@ -205,9 +206,14 @@ data class AutoscrollUiState(
 
     /** Whether the user has the volume keys change the speed; [TabUiState.volumeKeysActive] says whether they do now */
     val volumeKeysSetSpeed: Boolean = Settings().volumeKeysSetSpeed,
+
+    /** [TabViewMode.heightRatio] of the tab as shown */
+    val heightRatio: Float = 1f,
 ) {
     /** The delay between scrolls of 1 reference pixel ([AUTOSCROLL_REFERENCE_PX_PER_DP] per dp) for [sliderPosition], in ms, or null at the bottom of the slider, which stops scrolling without pausing */
     val delayMs: Float? get() = autoscrollDelayMs(sliderPosition)
+    /** [delayMs] for the tab as shown: longer the shorter that is, so the song takes about as long in every view mode */
+    val shownDelayMs: Float? get() = delayMs?.let { it / heightRatio }
 }
 
 /** Where on the tab screen the user switched between sharps and flats */
@@ -406,8 +412,12 @@ data class TabUiState(
 
     /** Once it's stored (its content may still be downloading) */
     val tab: Tab? = null,
-    /** The tab's content, transposed, split into blocks to show */
+    /** The tab's content, transposed, split into blocks to show, as [viewMode] shows it (a block with nothing to show in it is empty) */
     val content: List<TabContentBlock> = emptyList(),
+    /** How much of the tab is shown: [TabViewMode.Default] if the one the user chose has nothing of this tab to show */
+    val viewMode: TabViewMode = TabViewMode.Default,
+    /** The view modes with something of this tab to show */
+    val availableViewModes: Set<TabViewMode> = setOf(TabViewMode.Default),
     /** Whether the tab has chords to transpose or pin; true until its content is known */
     val hasChords: Boolean = true,
 
@@ -528,6 +538,8 @@ data class TabUiState(
     val canExport: Boolean get() = tab != null && content.isNotEmpty()
     /** Whether the rating row is shown: not for private tabs, and not without accounts */
     val showRating: Boolean get() = accountsAvailable && tab.isRated
+    /** Whether chords are on the screen, to transpose, simplify and pin: the tab has some and [viewMode] shows them */
+    val showsChords: Boolean get() = hasChords && viewMode != TabViewMode.LyricsOnly
     /** Whether the menu offers a note; there are none without accounts */
     val showNote: Boolean get() = accountsAvailable
 
@@ -869,6 +881,30 @@ class TabViewModel(
         TransposedContent(text, TabContent(text, notation, simplified?.originals.orEmpty()), notation, transpose, simplify != null)
     }.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** The tab's content as the user's view mode shows it */
+    private data class ShownContent(
+        /** The whole content */
+        val whole: TransposedContent,
+        /** [TabUiState.viewMode] */
+        val viewMode: TabViewMode,
+        /** [TabUiState.availableViewModes] */
+        val availableViewModes: Set<TabViewMode>,
+        /** The content's blocks in [viewMode] */
+        val blocks: List<TabContentBlock>,
+        /** [TabViewMode.heightRatio] of [blocks] */
+        val heightRatio: Float,
+    )
+
+    /** The tab's content in the user's view mode, or null until it's worked out */
+    private val shownContent: StateFlow<ShownContent?> = combine(transposed, settings.observe { it.tabViewMode }) { whole, chosen ->
+        if (whole == null) return@combine null
+        val blocks = whole.content.contentBlocks
+        val available = TabViewMode.availableFor(blocks)
+        val viewMode = chosen.takeIf { it in available } ?: TabViewMode.Default
+        val shown = viewMode.blocks(blocks, whole.notation)
+        ShownContent(whole, viewMode, available, shown, TabViewMode.heightRatio(shown, blocks))
+    }.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     /** The instrument chords are shown for, with the tuning chosen for it (null for piano) */
     private data class InstrumentChoice(val instrument: Instrument, val tuning: ChordTuning?)
 
@@ -1097,12 +1133,15 @@ class TabViewModel(
     private data class TabPart(val state: TabUiState, val savedTranspose: Int?)
 
     /** What the screen shows about the tab shown */
-    private val tabPart: Flow<TabPart> = combine(source, transposed, isFavorite, combine(songVersions, songDrafts, ::Pair), playlist) { source, transposed, isFavorite, (versions, drafts), playlist ->
-        val content = transposed?.content
+    private val tabPart: Flow<TabPart> = combine(source, shownContent, isFavorite, combine(songVersions, songDrafts, ::Pair), playlist) { source, shown, isFavorite, (versions, drafts), playlist ->
+        val content = shown?.whole?.content
         TabPart(
             TabUiState(
                 tab = source?.tab,
-                content = content?.contentBlocks.orEmpty(),
+                content = shown?.blocks.orEmpty(),
+                viewMode = shown?.viewMode ?: TabViewMode.Default,
+                availableViewModes = shown?.availableViewModes ?: setOf(TabViewMode.Default),
+                autoscroll = AutoscrollUiState(heightRatio = shown?.heightRatio ?: 1f),
                 // until the content is stored, assume there are chords so the transpose controls don't flicker
                 hasChords = content == null || content.contentBlocks.isEmpty() || content.chords.isNotEmpty(),
                 chordNames = content?.chords?.toList().orEmpty(),
@@ -1177,10 +1216,14 @@ class TabViewModel(
         .flowOn(ioDispatcher) // parses every chord in the tab
         .stateIn(viewModelScope, SharingStarted.Eagerly, ChordSequence.EMPTY)
 
-    /** Whether chord following can be offered: signed in, the screen can listen and the tab has [MIN_CHORDS_TO_FOLLOW] chords or more */
+    /** Whether chord following can be offered: signed in, the screen can listen, the tab has [MIN_CHORDS_TO_FOLLOW] chords or more and isn't shown as a chord map, which shows repeated chords once */
     // a beta for signed-in users, since only they can send the session reports (chordFollowSessions) it's being improved from
-    private val canFollowChords: Flow<Boolean> = combine(chordSequence, account.signedInUid) { sequence, uid ->
-        audioInput != null && uid != null && sequence.events.size >= MIN_CHORDS_TO_FOLLOW
+    private val canFollowChords: Flow<Boolean> = combine(
+        chordSequence,
+        account.signedInUid,
+        shownContent.map { it?.viewMode == TabViewMode.ChordMap }.distinctUntilChanged(),
+    ) { sequence, uid, isChordMap ->
+        !isChordMap && audioInput != null && uid != null && sequence.events.size >= MIN_CHORDS_TO_FOLLOW
     }.distinctUntilChanged()
 
     /** The autoscroll mode in effect: chord following only when it's chosen, possible and the microphone hasn't failed */
@@ -1258,6 +1301,7 @@ class TabViewModel(
             pageTurnerMode = user.pageTurnerMode,
             pageTurnerNeedsPro = user.pageTurnerNeedsPro,
             autoscroll = screen.autoscroll.copy(
+                heightRatio = tabPart.state.autoscroll.heightRatio,
                 mode = follow.mode,
                 canFollowChords = follow.canFollow,
                 followStatus = followState?.status,
@@ -2575,6 +2619,11 @@ class TabViewModel(
     /** Shows tabs in [columns], in this tab and in other tabs */
     fun onSongColumnsChange(columns: SongColumns) {
         viewModelScope.launch { settings.setSongColumns(columns) }
+    }
+
+    /** Shows this and other tabs in [mode] */
+    fun onViewModeChange(mode: TabViewMode) {
+        viewModelScope.launch { settings.setTabViewMode(mode) }
     }
 
     /** Pins or unpins the chords in [landscape] or portrait, in this tab and in other tabs */

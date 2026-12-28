@@ -11123,6 +11123,138 @@
         }
       }
     },
+    "tab_view_mode_all_tabs": {
+      "comment": "Under the title of the view mode sheet: the choice is for every tab, not only this one",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used for every tab"
+          }
+        }
+      }
+    },
+    "tab_view_mode_chord_map": {
+      "comment": "View mode that lists each section of the song (verse, chorus) with the chords it's played with",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chord map"
+          }
+        }
+      }
+    },
+    "tab_view_mode_chord_map_description": {
+      "comment": "Describes the Chord map view mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Just each section's chords, for when you know the words"
+          }
+        }
+      }
+    },
+    "tab_view_mode_chord_map_unavailable": {
+      "comment": "Under the Chord map view mode, which can't be picked for a tab without chords",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This tab has no chords"
+          }
+        }
+      }
+    },
+    "tab_view_mode_default": {
+      "comment": "View mode that shows the whole tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default"
+          }
+        }
+      }
+    },
+    "tab_view_mode_default_description": {
+      "comment": "Describes the Default view mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lyrics, chords and tablature"
+          }
+        }
+      }
+    },
+    "tab_view_mode_item": {
+      "comment": "Item in the tab screen's menu that opens a picker of how much of the tab is shown. The placeholder is the choice now: Default, Lyrics only or Chord map",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View mode: %1$@"
+          }
+        }
+      }
+    },
+    "tab_view_mode_lyrics_only": {
+      "comment": "View mode that hides the tab's chords and tablature",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lyrics only"
+          }
+        }
+      }
+    },
+    "tab_view_mode_lyrics_only_description": {
+      "comment": "Describes the Lyrics only view mode",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without chords and tablature, for singing"
+          }
+        }
+      }
+    },
+    "tab_view_mode_lyrics_only_unavailable": {
+      "comment": "Under the Lyrics only view mode, which can't be picked for a tab that is only chords or tablature",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This tab has no lyrics"
+          }
+        }
+      }
+    },
+    "tab_view_mode_title": {
+      "comment": "Title of the sheet where the user picks how much of the tab is shown",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View mode"
+          }
+        }
+      }
+    },
     "tab_votes": {
       "comment": "How many people rated a tab, used in tab_rating_description",
       "extractionState": "manual",

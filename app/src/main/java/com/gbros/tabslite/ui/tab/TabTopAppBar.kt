@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
+import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.ui.common.AddToPlaylistDialog
 import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.ui.common.ProBadge
@@ -137,6 +139,10 @@ fun TabTopAppBar(isFavorite: Boolean,
                  onUseFlatsToggled: (useFlats: Boolean) -> Unit = {},
                  /** Opens the sheet with the columns, text size and font */
                  onTextAndLayoutClick: () -> Unit = {},
+                 /** How much of the tab is shown, which the menu says */
+                 viewMode: TabViewMode = TabViewMode.Default,
+                 /** Opens the view mode picker */
+                 onViewModeClick: () -> Unit = {},
                  /** Whether the phone's status and navigation bars are hidden, which [onImmersiveModeToggled] switches */
                  immersiveMode: Boolean = false,
                  /** Whether the menu has immersive mode at all (an edition without Pro has none) */
@@ -274,6 +280,21 @@ fun TabTopAppBar(isFavorite: Boolean,
                             }
                         )
                     }
+                    DropdownMenuItem(
+                        text = {
+                            Row {
+                                Icon(imageVector = Icons.Default.Visibility, contentDescription = null)
+                                Text(
+                                    text = stringResource(R.string.tab_view_mode_item, stringResource(viewMode.nameResId())),
+                                    modifier = Modifier.padding(top = 2.dp, start = 4.dp),
+                                )
+                            }
+                        },
+                        onClick = {
+                            showMenu = false
+                            onViewModeClick()
+                        }
+                    )
                     if (hasChords) {
                         UseFlatsMenuItem(
                             useFlats = useFlats,

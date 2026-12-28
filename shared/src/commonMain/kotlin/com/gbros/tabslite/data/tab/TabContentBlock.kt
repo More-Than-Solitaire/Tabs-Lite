@@ -15,5 +15,8 @@ data class TabContentBlock(
     val monospace: Boolean = false,
 
     /** Whether a blank line came before this block, so it's shown with a gap above it */
-    val spaceBefore: Boolean = false
+    val spaceBefore: Boolean = false,
+
+    /** Whether it's only text, close under the block before it (unless [spaceBefore]) and with no room above its lines for chords */
+    val compact: Boolean = false,
 )

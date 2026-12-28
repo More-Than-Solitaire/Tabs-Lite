@@ -86,6 +86,21 @@ struct CreateTabContentScreen: View {
                     .padding(.horizontal)
                     .padding(.vertical, 6)
             }
+            // only while nothing is written, for someone who came to go on with one
+            if state.draftsToOffer > 0 && detailsExpanded && !showingPreview {
+                Button { router.push(.drafts) } label: {
+                    HStack {
+                        Label(L.plural("message_you_have_drafts", state.draftsToOffer), systemImage: DraftSummary.systemImage)
+                        Spacer()
+                        Image(systemName: "chevron.forward").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .font(.subheadline)
+                .padding(.horizontal)
+                .padding(.vertical, 6)
+                .accessibilityIdentifier("create-drafts")
+            }
             if state.showTabGuideCard && detailsExpanded && !showingPreview && !hasNotice {
                 TabGuideCard(onOpenGuide: { showingGuide = true }, onDismiss: { withAnimation { viewModel.dismissTabGuideCard() } })
                     .padding(.horizontal)

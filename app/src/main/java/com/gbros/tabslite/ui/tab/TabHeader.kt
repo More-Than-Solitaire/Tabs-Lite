@@ -138,7 +138,7 @@ internal fun TabHeader(
         onVersionsOpened = actions.onVersionsOpened,
         showVersions = !isTv,
     ) {
-        if (state.hasChords) {
+        if (state.showsChords) {
             TabTransposeControls(
                 currentTransposition = state.transpose,
                 onTransposeResetClick = chordActions.onTransposeReset,
@@ -229,7 +229,9 @@ private fun HeaderTopBar(
                 state.noteState == NoteState.Loaded -> sheets.note = true
             }
         },
-        hasChords = state.hasChords,
+        hasChords = state.showsChords,
+        viewMode = state.viewMode,
+        onViewModeClick = { sheets.viewMode = true },
         useFlats = state.chords.useFlats,
         onUseFlatsToggled = { chordActions.onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
         onTextAndLayoutClick = { sheets.textAndLayout = true },

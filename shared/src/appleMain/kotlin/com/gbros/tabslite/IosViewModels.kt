@@ -10,6 +10,7 @@ import com.gbros.tabslite.ui.common.JoinViewModel
 import com.gbros.tabslite.ui.common.SponsorNoticeViewModel
 import com.gbros.tabslite.ui.common.TabSharingViewModel
 import com.gbros.tabslite.ui.create.CreateTabViewModel
+import com.gbros.tabslite.ui.drafts.DraftsViewModel
 import com.gbros.tabslite.ui.home.HomeViewModel
 import com.gbros.tabslite.ui.home.StorageStatus
 import com.gbros.tabslite.ui.playlist.PlaylistViewModel
@@ -127,6 +128,9 @@ class IosViewModels(
 
     /** The ViewModel of the list of moderators' answers */
     fun reviewResponses(): ReviewResponsesViewModel = ReviewResponsesViewModel(app.reviews)
+
+    /** The ViewModel of the list of the user's unfinished tabs */
+    fun drafts(): DraftsViewModel = DraftsViewModel(app.tabs)
 
     /** The account screen's ViewModel */
     fun account(): AccountViewModel = AccountViewModel(app.account, app.sponsorships)

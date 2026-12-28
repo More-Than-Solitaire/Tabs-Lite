@@ -17,6 +17,7 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.data.tab.editor.CopiedText
 import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
@@ -858,6 +859,9 @@ class TestTabScreen internal constructor(
      * Tap Simplify, which opens the simplify chords sheet
      */
     fun openSimplify() = viewModel.onSimplifyOpened()
+
+    /** Pick [mode] in the view mode sheet */
+    fun pickViewMode(mode: TabViewMode) = viewModel.onViewModeChange(mode)
 
     /**
      * Move the simplify chords slider to [level], from 0 (majors only) to 4 (every chord as written)

@@ -23,6 +23,7 @@ import com.gbros.tabslite.utilities.openWebPage
 @Stable
 internal class TabSheets(
     simplify: MutableState<Boolean>,
+    viewMode: MutableState<Boolean>,
     note: MutableState<Boolean>,
     editChoice: MutableState<Boolean>,
     importUri: MutableState<String?>,
@@ -33,6 +34,9 @@ internal class TabSheets(
 ) {
     /** The simplify chords sheet; open it with [openSimplify] */
     var simplify by simplify
+
+    /** The picker of how much of the tab is shown */
+    var viewMode by viewMode
 
     /** The user's note on the tab */
     var note by note
@@ -73,6 +77,7 @@ internal class TabSheets(
 @Composable
 internal fun rememberTabSheets(): TabSheets {
     val simplify = rememberSaveable { mutableStateOf(false) }
+    val viewMode = rememberSaveable { mutableStateOf(false) }
     val note = rememberSaveable { mutableStateOf(false) }
     val editChoice = rememberSaveable { mutableStateOf(false) }
     val importUri = rememberSaveable { mutableStateOf<String?>(null) }
@@ -80,7 +85,7 @@ internal fun rememberTabSheets(): TabSheets {
     val tvSettings = rememberSaveable { mutableStateOf(false) }
     val tvAddToPlaylist = rememberSaveable { mutableStateOf(false) }
     val textAndLayout = rememberSaveable { mutableStateOf(false) }
-    return remember { TabSheets(simplify, note, editChoice, importUri, feedback, tvSettings, tvAddToPlaylist, textAndLayout) }
+    return remember { TabSheets(simplify, viewMode, note, editChoice, importUri, feedback, tvSettings, tvAddToPlaylist, textAndLayout) }
 }
 
 /** Makes the text a step [bigger] or smaller, and saves it */
@@ -111,6 +116,18 @@ internal fun TabSheetsHost(
             onZoom = { bigger -> actions.zoomStep(bigger) },
             onMonospaceChange = { actions.onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
             onDismiss = { sheets.textAndLayout = false },
+        )
+    }
+
+    if (sheets.viewMode) {
+        ViewModeSheet(
+            selected = state.viewMode,
+            available = state.availableViewModes,
+            onSelect = {
+                sheets.viewMode = false
+                actions.onViewModeChange(it)
+            },
+            onDismiss = { sheets.viewMode = false },
         )
     }
 
