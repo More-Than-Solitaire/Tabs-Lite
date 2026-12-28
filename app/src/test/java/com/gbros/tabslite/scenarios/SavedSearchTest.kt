@@ -230,7 +230,7 @@ class SavedSearchTest {
         newSearch("", setOf(tags.idOf("Simple"))).also { settle() }.save("Simple ones")
         settle()
 
-        tags.rename("Simple", "Easy")
+        tags.update("Simple", "Easy")
         settle()
         val saved = openSaved("Simple ones")
         assertFalse(saved.state.shown().saved!!.hasMissingTag)
