@@ -266,6 +266,8 @@ class TabColumnsTest {
         openSheet()
         compose.onNodeWithText("Fit song on page").performClick()
         compose.waitUntil(timeoutMillis = 10_000) { fitted != 0f }
+        // it scrolls to the song only once the text has its new size
+        compose.waitUntil(timeoutMillis = 10_000) { scrollState.firstVisibleItemIndex > 0 || scrollState.firstVisibleItemScrollOffset > 0 }
         compose.waitForIdle()
 
         assertTrue("$fitted", fitted!! in TabSettings.FONT_SIZES_SP.start..15.9f)
