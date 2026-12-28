@@ -824,6 +824,9 @@ class TestTabScreen internal constructor(
     /** Pick how many columns songs are shown in */
     fun chooseColumns(columns: SongColumns) = viewModel.onSongColumnsChange(columns)
 
+    /** Pick compact spacing, or the usual spacing */
+    fun chooseCompactSpacing(compact: Boolean) = viewModel.onCompactSpacingChange(compact)
+
     /** Make the pinned chords [columns] chords wide in landscape */
     fun makePinnedChordsWide(columns: Int) = viewModel.onPinnedChordColumnsChange(columns)
 

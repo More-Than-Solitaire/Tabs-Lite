@@ -74,6 +74,8 @@ navigate only through `Router`.
   `StorageStatus.Available`), so `StorageFullBanner` only shows on the fakes.
 - **Songs in columns** (`TabUiState.songColumns`, `onSongColumnsChange`), fitting the text to the page (`onFitTextSize`) and the "Text and layout" sheet they're picked in
   aren't on iOS yet; the font is picked in its settings.
+- **Compact spacing** (`TabUiState.compactSpacing`, `onCompactSpacingChange`), picked in the same sheet: `TabContentView`'s lines and gaps are
+  about as close together as Android's compact ones already.
 
 ## Tabs Lite Pro
 

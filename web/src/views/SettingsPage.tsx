@@ -51,6 +51,18 @@ export function SettingsPage() {
         />
       </fieldset>
       <fieldset>
+        <legend>Tab spacing</legend>
+        <Choice
+          name="spacing"
+          value={prefs.compactSpacing ? 'compact' : 'normal'}
+          options={[
+            ['normal', 'Normal'],
+            ['compact', 'Compact (fits more of a song on the screen)'],
+          ]}
+          onChange={(spacing) => set({ compactSpacing: spacing === 'compact' })}
+        />
+      </fieldset>
+      <fieldset>
         <legend>
           Page turner and keyboard <ProBadge isPro={isPlus} />
         </legend>

@@ -29,11 +29,11 @@ enum class TabViewMode {
             if (blocks.any { it.content.chords.isNotEmpty() }) add(ChordMap)
         }
 
-        /** About how tall [shown] is next to [blocks], more than 0 and at most 1, so autoscroll can take as long for either */
-        fun heightRatio(shown: List<TabContentBlock>, blocks: List<TabContentBlock>): Float {
-            val full = blocks.sumOf { it.estimatedHeight() }
-            if (shown === blocks || full <= 0.0) return 1f
-            return (shown.sumOf { it.estimatedHeight() } / full).toFloat().coerceIn(MIN_HEIGHT_RATIO, 1f)
+        /** About how tall [shown] is, with [compactSpacing] or without, next to [blocks] without, more than 0 and at most 1, so autoscroll can take as long for either */
+        fun heightRatio(shown: List<TabContentBlock>, blocks: List<TabContentBlock>, compactSpacing: Boolean = false): Float {
+            val full = blocks.sumOf { it.estimatedHeight(compactSpacing = false) }
+            if ((shown === blocks && !compactSpacing) || full <= 0.0) return 1f
+            return (shown.sumOf { it.estimatedHeight(compactSpacing) } / full).toFloat().coerceIn(MIN_HEIGHT_RATIO, 1f)
         }
     }
 }
@@ -264,14 +264,17 @@ private fun foldRepeats(lines: List<List<ChordSpan>>): List<RepeatedLines> {
 }
 
 /** About how tall the block is shown, in em, as TabContentBlockView lays it out */
-private fun TabContentBlock.estimatedHeight(): Double {
+private fun TabContentBlock.estimatedHeight(compactSpacing: Boolean): Double {
     if (content.text.isEmpty()) return 0.0
     val hasSpace = spaceBefore || (!tab && !compact)
     val lineHeight = when {
         !tab -> 1.5
         monospace && content.chords.isEmpty() -> 1.2
-        else -> 2.8
+        else -> if (compactSpacing) 2.5 else 2.8
     }
-    val lines = content.text.split('\n').sumOf { if (monospace) 1 else maxOf(1, (it.length + CHARACTERS_PER_LINE - 1) / CHARACTERS_PER_LINE) }
-    return (if (hasSpace) 1.5 else 0.25) + lines * lineHeight
+    val spacing = if (compactSpacing) 0.5 else 1.0
+    val lines = content.text.split('\n').sumOf {
+        if (!tab && it.isBlank()) spacing else if (monospace) 1.0 else maxOf(1, (it.length + CHARACTERS_PER_LINE - 1) / CHARACTERS_PER_LINE).toDouble()
+    }
+    return (if (hasSpace) 1.5 * spacing else 0.25) + lines * lineHeight
 }

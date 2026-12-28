@@ -34,21 +34,23 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/** A sheet with how the tab's text is shown: in how many [columns], of the [mostColumns] there's room for, and in which font, and a button to fit it on the page */
+/** A sheet with how the tab's text is shown: in how many [columns], of the [mostColumns] there's room for, with [compactSpacing] or not, and in which font, and a button to fit it on the page */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TextAndLayoutSheet(
     columns: SongColumns,
     mostColumns: Int,
+    compactSpacing: Boolean,
     monospace: Boolean,
     onColumnsChange: (SongColumns) -> Unit,
     /** Sizes the text so the whole song fits on the page */
     onFitText: () -> Unit,
+    onCompactSpacingChange: (Boolean) -> Unit,
     onMonospaceChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        TextAndLayoutContent(columns, mostColumns, monospace, onColumnsChange, onFitText, onMonospaceChange)
+        TextAndLayoutContent(columns, mostColumns, compactSpacing, monospace, onColumnsChange, onFitText, onCompactSpacingChange, onMonospaceChange)
     }
 }
 
@@ -58,9 +60,11 @@ internal fun TextAndLayoutSheet(
 internal fun TextAndLayoutContent(
     columns: SongColumns,
     mostColumns: Int,
+    compactSpacing: Boolean,
     monospace: Boolean,
     onColumnsChange: (SongColumns) -> Unit,
     onFitText: () -> Unit,
+    onCompactSpacingChange: (Boolean) -> Unit,
     onMonospaceChange: (Boolean) -> Unit,
 ) {
     Column(
@@ -93,6 +97,15 @@ internal fun TextAndLayoutContent(
 
         OutlinedButton(onClick = onFitText, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.tab_fit_text))
+        }
+
+        FlowRow(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.tab_spacing), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 16.dp))
+            SpacingPicker(compactSpacing, onCompactSpacingChange)
         }
 
         Row(
@@ -131,12 +144,30 @@ private fun ColumnsPicker(columns: SongColumns, mostColumns: Int, onColumnsChang
     }
 }
 
+/** Buttons to pick the usual space between a song's lines and sections, or less of it if [compact] */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SpacingPicker(compact: Boolean, onCompactChange: (Boolean) -> Unit) {
+    SingleChoiceSegmentedButtonRow {
+        listOf(false to R.string.tab_spacing_normal, true to R.string.tab_spacing_compact).forEachIndexed { index, (option, label) ->
+            SegmentedButton(
+                selected = option == compact,
+                onClick = { onCompactChange(option) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                icon = {},
+            ) {
+                Text(stringResource(label), maxLines = 1)
+            }
+        }
+    }
+}
+
 /** Preview of the sheet with two columns picked. */
 @Composable @Preview
 private fun TextAndLayoutPreview() {
     AppTheme {
         Surface {
-            TextAndLayoutContent(SongColumns.Two, mostColumns = 2, monospace = false, onColumnsChange = {}, onFitText = {}, onMonospaceChange = {})
+            TextAndLayoutContent(SongColumns.Two, mostColumns = 2, compactSpacing = true, monospace = false, onColumnsChange = {}, onFitText = {}, onCompactSpacingChange = {}, onMonospaceChange = {})
         }
     }
 }

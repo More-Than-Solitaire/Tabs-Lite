@@ -115,6 +115,7 @@ internal fun TabSheetsHost(
         TextAndLayoutSheet(
             columns = state.songColumns,
             mostColumns = mostColumns,
+            compactSpacing = state.compactSpacing,
             monospace = state.fontStyle == FontStyle.Mono,
             onColumnsChange = actions.onSongColumnsChange,
             // closed, to see the song
@@ -122,6 +123,7 @@ internal fun TabSheetsHost(
                 sheets.textAndLayout = false
                 onFitText()
             },
+            onCompactSpacingChange = actions.onCompactSpacingChange,
             onMonospaceChange = { actions.onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
             onDismiss = { sheets.textAndLayout = false },
         )
@@ -231,6 +233,7 @@ internal fun TvTabSheetsHost(
                 },
                 onSimplify = { closeThen { sheets.openSimplify(chordActions.simplify) } },
                 onUseFlats = { chordActions.onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
+                onCompactSpacing = actions.onCompactSpacingChange,
                 onMonospace = { actions.onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
                 onPreviousSong = { closeThen(navigation.toPreviousSong) },
                 onNextSong = { closeThen(navigation.toNextSong) },

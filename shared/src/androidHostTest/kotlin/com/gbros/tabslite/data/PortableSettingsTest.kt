@@ -12,6 +12,7 @@ class PortableSettingsTest {
         "appTheme" to "theme",
         "fontStyle" to "fontStyle",
         "songColumns" to "songColumns",
+        "compactSpacing" to "compactSpacing",
         "tabViewMode" to "tabViewMode",
         "favoritesSort" to "favoritesSort",
         "popularSort" to "popularSort",

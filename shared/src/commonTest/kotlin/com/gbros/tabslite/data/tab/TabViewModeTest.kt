@@ -98,4 +98,15 @@ class TabViewModeTest {
         val lyrics = TabViewMode.heightRatio(TabViewMode.LyricsOnly.blocks(blocks, ChordNotation.English), blocks)
         assertTrue(lyrics in 0.4f..0.9f, "was $lyrics")
     }
+
+    @Test
+    fun compactSpacingHasASmallerHeightRatioInEveryMode() {
+        val blocks = TabContent("[Intro]\n{ch:G} {ch:D}\n\n[Verse]\n[tab]{ch:G}Paper lanterns[/tab]\n\n[tab]{ch:G}on the water[/tab]").contentBlocks
+        for (mode in TabViewMode.entries) {
+            val shown = mode.blocks(blocks, ChordNotation.English)
+            val compact = TabViewMode.heightRatio(shown, blocks, compactSpacing = true)
+            assertTrue(compact < TabViewMode.heightRatio(shown, blocks), "$mode was $compact")
+        }
+        assertTrue(TabViewMode.heightRatio(blocks, blocks, compactSpacing = true) in 0.75f..0.9f)
+    }
 }
