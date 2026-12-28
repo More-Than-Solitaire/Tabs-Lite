@@ -1,5 +1,5 @@
 /**
- * Keeps Favorites and playlists readable offline, like the app's background download in
+ * Keeps favorites, playlists and tagged songs readable offline, like the app's background download in
  * `HomeActivity`: whenever the library changes or the connection comes back, tabs that aren't saved
  * yet are downloaded, along with diagrams for their chords on the chosen instrument. Tabs outside the
  * library are trimmed to the most recently used.
@@ -12,6 +12,7 @@ import { libraryTabIds, missingTabIds, tabsToEvict } from '../model/offline';
 import type { PlaylistLibrary } from '../model/playlists';
 import { parseTabContent } from '../model/tabContent';
 import { getLibrary, subscribeLibrary } from '../store/library';
+import { getTags, subscribeTags } from '../store/tags';
 import { deleteSavedTabs, savedChordKeys, savedTabInfo } from '../store/offline';
 import { loadPreferences, loadTabSettings, subscribePreferences } from '../store/settings';
 import { chordKey, fetchChordShapes } from './chords';
@@ -34,6 +35,7 @@ export function startOfflineSync() {
     timer = setTimeout(() => void run(), DELAY_MS);
   };
   subscribeLibrary(schedule);
+  subscribeTags(schedule);
   subscribePreferences(schedule); // a different instrument needs other chord diagrams
   subscribeAccount(schedule); // so do Tabs Lite Pro tunings, once the account has loaded
   window.addEventListener('online', schedule);
@@ -60,7 +62,8 @@ async function run() {
 
 async function syncOnce() {
   const library = getLibrary();
-  const libraryIds = libraryTabIds(library).map(normalizeTabId);
+  const tagged = getTags().flatMap((t) => t.entries.map((e) => e.tabId));
+  const libraryIds = [...new Set([...libraryTabIds(library), ...tagged].map(normalizeTabId))];
   const saved = await savedTabInfo();
   await deleteSavedTabs(tabsToEvict(saved, libraryIds));
   const uid = (await whenAccountReady()).user?.uid ?? null;
@@ -76,7 +79,7 @@ async function syncOnce() {
   // offline, the ones left out may only be missing from this device
   if (navigator.onLine) ids.filter((id) => !tabs.has(id)).forEach((id) => gone.add(id));
   // try again next time if the connection dropped part way
-  if (!(await saveChords(neededChords(tabs, library)))) lastChordCheck = '';
+  if (!(await saveChords(neededChords(tabs, library, tagged)))) lastChordCheck = '';
 }
 
 /**
@@ -95,7 +98,7 @@ function chordCheckIsDue(ids: string[]): boolean {
 }
 
 /** Chord names as the tab page shows them: transposed per playlist entry and per tab setting, and simplified. */
-function neededChords(tabs: Map<string, { content: string }>, library: PlaylistLibrary): Set<string> {
+function neededChords(tabs: Map<string, { content: string }>, library: PlaylistLibrary, tagged: string[]): Set<string> {
   const { useFlats, simplifyLevel, simplifyCustom, chordCustomization } = loadPreferences();
   const simplify = effectiveProfile(simplifyLevel, simplifyCustom && getAccount().isPlus ? chordCustomization : null);
   const chords = new Set<string>();
@@ -111,6 +114,7 @@ function neededChords(tabs: Map<string, { content: string }>, library: PlaylistL
       add(entry.tabId, loadTabSettings(normalizeTabId(entry.tabId)).transpose);
     }
   }
+  for (const tabId of tagged) add(tabId, loadTabSettings(normalizeTabId(tabId)).transpose);
   return chords;
 }
 
