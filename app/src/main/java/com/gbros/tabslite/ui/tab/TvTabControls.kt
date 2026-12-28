@@ -192,6 +192,8 @@ internal class TvTabSettingsActions(
     val onSimplify: () -> Unit = {},
     /** Writes chords with flats, or sharps */
     val onUseFlats: (Boolean) -> Unit = {},
+    /** Shows the tab with less space between its lines and sections, or not */
+    val onCompactSpacing: (Boolean) -> Unit = {},
     /** Shows the tab in a monospace font, or not */
     val onMonospace: (Boolean) -> Unit = {},
     /** Opens the previous song in the playlist */
@@ -286,6 +288,15 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
             )
             UseFlatsMenuItem(useFlats = state.chords.useFlats, onClick = { actions.onUseFlats(!state.chords.useFlats) })
         }
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.tab_compact_spacing)) },
+            trailingIcon = { Switch(checked = state.compactSpacing, onCheckedChange = null) },
+            onClick = { actions.onCompactSpacing(!state.compactSpacing) },
+            modifier = Modifier.semantics {
+                role = Role.Switch
+                toggleableState = ToggleableState(state.compactSpacing)
+            },
+        )
         val monospace = state.fontStyle == FontStyle.Mono
         DropdownMenuItem(
             text = { Text(stringResource(R.string.tab_use_monospace)) },

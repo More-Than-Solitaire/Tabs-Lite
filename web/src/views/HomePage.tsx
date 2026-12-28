@@ -15,6 +15,7 @@ import { OpenLink } from './components/OpenLink';
 import { SearchBox } from './components/SearchBox';
 import { usePhone } from './components/usePhone';
 import type { SearchSong } from '../model/songSearch';
+import { useTagNames } from '../store/tags';
 import { SavedTabRow } from './components/SongList';
 import { resultKey, SongResults } from './components/SongResults';
 import { showSnackbar } from './components/Snackbar';
@@ -282,6 +283,7 @@ function useRecentFavorites() {
 /** Signed in: recent favorites and playlists instead of the feature tour. */
 function YourLibrary({ favorites: { recent, tabs, loading }, selection }: { favorites: ReturnType<typeof useRecentFavorites>; selection: SongSelection }) {
   const library = useLibrary();
+  const tagNames = useTagNames();
   return (
     <>
       {recent.length > 0 && (
@@ -292,7 +294,7 @@ function YourLibrary({ favorites: { recent, tabs, loading }, selection }: { favo
           </div>
           <ul class={`song-list entry-list${selection.enabled ? ' selectable' : ''}`}>
             {recent.map(({ tabId }) => (
-              <SavedTabRow key={tabId} tabId={tabId} tab={tabs?.get(tabId)} loading={loading} songKey={favoriteKey(tabId)} selection={selection} />
+              <SavedTabRow key={tabId} tabId={tabId} tab={tabs?.get(tabId)} loading={loading} songKey={favoriteKey(tabId)} selection={selection} tags={tagNames.get(tabId)} />
             ))}
           </ul>
         </section>
