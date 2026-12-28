@@ -49,16 +49,16 @@ class LeaveSearchTest {
         compose.runOnIdle {
             navController.navigateToQuickSearch()
             SearchShortcut.consume()
-            navController.navigateToSearch("creep")
+            navController.navigateToSearch("creep", emptySet())
         }
-        compose.runOnIdle { navController.navigateToSearch("karma police") }
+        compose.runOnIdle { navController.navigateToSearch("karma police", emptySet()) }
         compose.runOnIdle { navController.leaveSearch() }
         compose.runOnIdle { assertEquals(playlist, navController.currentBackStackEntry!!.id) }
     }
 
     @Test
     fun `leaving any other search goes home`() {
-        compose.runOnIdle { navController.navigateToSearch("creep") }
+        compose.runOnIdle { navController.navigateToSearch("creep", emptySet()) }
         compose.runOnIdle { navController.leaveSearch() }
         compose.runOnIdle { assertTrue(navController.currentDestination!!.hasRoute<HomeRoute>()) }
     }

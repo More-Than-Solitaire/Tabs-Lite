@@ -200,7 +200,7 @@ class TabRepository(
     /** They're downloaded again when next opened. Returns how many tabs' content was forgotten. */
     suspend fun clearUnusedContent(): Int {
         val open = openTabCounts.load().keys.toList()
-        return dataAccess.clearContentOfTabsNotInPlaylists(open)
+        return dataAccess.clearContentOfUnsavedTabs(open)
     }
 
     /**

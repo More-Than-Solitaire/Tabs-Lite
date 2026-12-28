@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -115,6 +116,8 @@ fun TabTopAppBar(isFavorite: Boolean,
                  onReloadClick: () -> Unit,
                  onCreatePlaylist: (title: String, description: String) -> Unit,
                  onPlaylistsChanged: (add: List<Playlist>, remove: List<Playlist>) -> Unit,
+                 /** Opens the user's tags, to change which of them the tab has */
+                 onTagsClick: () -> Unit = {},
                  onFavoriteButtonClick: () -> Unit,
                  onChordsPinnedToggled: (pinChords: Boolean) -> Unit = {},
                  onExport: (format: TabFileFormat, exportFile: String) -> Unit,
@@ -254,6 +257,18 @@ fun TabTopAppBar(isFavorite: Boolean,
                         onClick = {
                             showMenu = false
                             showPlaylistsDialog = true
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Row {
+                                Icon(imageVector = Icons.AutoMirrored.Filled.Label, contentDescription = null)
+                                Text(text = stringResource(R.string.title_tags), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                            }
+                        },
+                        onClick = {
+                            showMenu = false
+                            onTagsClick()
                         }
                     )
                     if (showNote) {

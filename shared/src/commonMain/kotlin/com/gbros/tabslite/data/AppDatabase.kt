@@ -24,6 +24,8 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tag.SongTag
+import com.gbros.tabslite.data.tag.TaggedTab
 import com.gbros.tabslite.utilities.AppLog
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -36,7 +38,7 @@ import kotlin.time.Clock
 const val DATABASE_NAME = "local-tabs-db"
 
 /** The app's Room database; each platform opens it with [MIGRATIONS] */
-@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, ReviewResponse::class, SuggestedFix::class], version = 31)
+@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, ReviewResponse::class, SuggestedFix::class, SongTag::class, TaggedTab::class], version = 32)
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -574,6 +576,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds the user's tags for songs */
+        private val MIGRATION_31_32 = object : Migration(31, 32) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL(
+                    "CREATE TABLE IF NOT EXISTS tag (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, sync_id TEXT NOT NULL, " +
+                        "date_created INTEGER NOT NULL)"
+                )
+                connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_tag_sync_id ON tag (sync_id)")
+                connection.execSQL("CREATE TABLE IF NOT EXISTS tab_tag (tag_id INTEGER NOT NULL, tab_id TEXT NOT NULL, date_added INTEGER NOT NULL, PRIMARY KEY(tag_id, tab_id))")
+                connection.execSQL("CREATE INDEX IF NOT EXISTS index_tab_tag_tab_id ON tab_tag (tab_id)")
+            }
+        }
+
         /** The text in this JSON object's field [name]; null if it has none, or there's no object */
         private fun JsonObject?.string(name: String): String? = (this?.get(name) as? JsonPrimitive)?.contentOrNull
 
@@ -588,7 +603,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19,
             MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23,
             MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29,
-            MIGRATION_29_30, MIGRATION_30_31,
+            MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32,
         )
     }
 }

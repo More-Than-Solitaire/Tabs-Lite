@@ -1,5 +1,9 @@
 package com.gbros.tabslite.testing
 
+import com.gbros.tabslite.ui.tags.ManageTagsViewModel
+import com.gbros.tabslite.ui.tags.ManageTagsUiState
+import com.gbros.tabslite.ui.search.SearchTagsUiState
+import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.ui.drafts.DraftsUiState
 import com.gbros.tabslite.ui.drafts.DraftsViewModel
@@ -134,7 +138,7 @@ class TestHomeScreen internal constructor(
     /** The search bar at the top of the screen */
     val searchBar = TestSearchBar(viewModel.tabSearchBarViewModel)
 
-    override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions)
+    override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions, searchBar.tags)
 
     /**
      * Tap Don't show again on the popup saying which files Import tab reads
@@ -206,6 +210,9 @@ class TestHomeScreen internal constructor(
     fun addPickedSongsTo(playlist: Playlist) {
         viewModel.changeSelectedSongsPlaylists(add = listOf(playlist), remove = emptyList())
     }
+
+    /** Make [change] to the picked songs' tags and tap Done */
+    fun changePickedSongsTags(change: TagRepository.Change) = viewModel.changeSelectedSongsTags(change)
 
     /**
      * Add the picked songs to Favorites with the heart button
@@ -433,6 +440,32 @@ class TestSearchBar internal constructor(private val searchBar: TabSearchBarView
      * Type [text] into the search bar, replacing what's there
      */
     fun type(text: String) = searchBar.onQueryChange(text)
+
+    /** The user's tags in the row above the keyboard */
+    val tags: StateFlow<SearchTagsUiState> = searchBar.searchTags
+
+    /** Tap the tag called [name] in the row above the keyboard */
+    fun tapTag(name: String) = searchBar.onTagToggled(tags.value.tags.first { it.tag.name == name }.tag.tagId)
+}
+
+/** The list to rename and delete tags in */
+class TestManageTags internal constructor(
+    /** The list's ViewModel */
+    private val viewModel: ManageTagsViewModel,
+) : OpenScreen() {
+    /** What the list shows */
+    val state: StateFlow<ManageTagsUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    /** The ID of the tag called [name] */
+    fun idOf(name: String): Int = state.value.tags.first { it.tag.name == name }.tag.tagId
+
+    /** Rename the tag called [name] to [newName], or merge them if there's already one */
+    fun rename(name: String, newName: String) = viewModel.rename(idOf(name), newName)
+
+    /** Delete the tag called [name], confirming it */
+    fun delete(name: String) = viewModel.delete(idOf(name))
 }
 
 /**
@@ -771,6 +804,9 @@ class TestTabScreen internal constructor(
     val state: StateFlow<TabUiState> = viewModel.state
 
     override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    /** Make [change] to this tab's tags and tap Done */
+    fun changeTags(change: TagRepository.Change) = viewModel.onTagsChanged(change)
 
     /**
      * Tap the heart, adding this tab to Favorites (or removing it if it's already there)

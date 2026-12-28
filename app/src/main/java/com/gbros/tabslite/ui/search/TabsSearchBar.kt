@@ -1,5 +1,7 @@
 package com.gbros.tabslite.ui.search
 
+import com.gbros.tabslite.ui.common.ManageTagsDialog
+import com.gbros.tabslite.ui.common.FilterRowAction
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -97,6 +99,10 @@ class TabsSearchBarState(
     val kinds: Set<TabType> = TabType.DEFAULT_SEARCH_TYPES,
     /** Adds a kind of tab to the ones searches look for, or leaves it out */
     val onKindToggled: (kind: TabType) -> Unit = {},
+    /** The user's tags, to search only the songs with the picked ones */
+    val tags: SearchTagsUiState = SearchTagsUiState(),
+    /** Picks a tag, or unpicks it */
+    val onTagToggled: (tagId: Int) -> Unit = {},
     /** Another screen is about to open from the bar, whose state is saved: closes it, so it isn't still open on coming back */
     val onLeave: () -> Unit = { onExpandedChange(false) },
 )
@@ -111,6 +117,7 @@ fun rememberTabsSearchBarState(viewModel: TabSearchBarViewModel, queryRevision: 
     var expanded by rememberSaveable { mutableStateOf(false) }
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val kinds by viewModel.kinds.collectAsStateWithLifecycle()
+    val tags by viewModel.searchTags.collectAsStateWithLifecycle()
     return TabsSearchBarState(
         query = query,
         suggestions = suggestions,
@@ -122,6 +129,8 @@ fun rememberTabsSearchBarState(viewModel: TabSearchBarViewModel, queryRevision: 
         },
         kinds = kinds,
         onKindToggled = viewModel::onKindToggled,
+        tags = tags,
+        onTagToggled = viewModel::onTagToggled,
     )
 }
 
@@ -145,7 +154,7 @@ fun TabsSearchBar(
         tint = MaterialTheme.colorScheme.onSurfaceVariant
     )},
     state: TabsSearchBarState,
-    onSearch: (query: String) -> Unit,
+    onSearch: (query: String, tagIds: Set<Int>) -> Unit,
     onNavigateToTab: (tabId: String) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
 ) {
@@ -225,9 +234,10 @@ fun TabsSearchBar(
                         .focusRequester(inputFocusRequester),
                     state = field,
                     onSearch = { q ->
-                        if (q.isNotBlank()) {
+                        val tagIds = currentState.tags.picked
+                        if (q.isNotBlank() || (expanded && tagIds.isNotEmpty())) {
                             UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.TYPED)
-                            leave { onSearch(q) }
+                            leave { onSearch(q, tagIds) }
                         } else if (!expanded) {
                             state.onExpandedChange(true)
                         }
@@ -265,7 +275,7 @@ fun TabsSearchBar(
         },
         content = {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
-                if (query.isNotBlank()) {
+                if (query.isNotBlank() || state.tags.picked.isNotEmpty()) {
                     items(items = suggestions.tabs) { suggestedTab ->
                         SuggestedTab(
                             modifier = Modifier
@@ -291,7 +301,7 @@ fun TabsSearchBar(
                         ) {
                             if (searchSuggestion.isNotBlank()) {
                                 UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.SUGGESTION)
-                                leave { onSearch(searchSuggestion) }
+                                leave { onSearch(searchSuggestion, emptySet()) }
                             }
                         }
                     }
@@ -330,16 +340,30 @@ private fun rememberFieldState(state: TabsSearchBarState): TextFieldState {
     return field
 }
 
-/** The row above the keyboard while searching: the kinds of tab to look for, and buttons that type search syntax into [field] */
+/** The row above the keyboard while searching: the user's tags, the kinds of tab to look for, and buttons that type search syntax into [field] */
 @Composable
 private fun SearchFilterRow(state: TabsSearchBarState, field: TextFieldState) {
+    var managingTags by rememberSaveable { mutableStateOf(false) }
+    if (managingTags) ManageTagsDialog(onDismiss = { managingTags = false })
+    val tags = FilterRowGroup(
+        label = stringResource(R.string.title_tags),
+        values = state.tags.tags.map { item ->
+            FilterRowValue(
+                label = stringResource(R.string.filter_value_with_count, item.tag.name, item.songCount),
+                picked = item.picked,
+                onClick = { state.onTagToggled(item.tag.tagId) },
+            )
+        },
+        action = FilterRowAction(stringResource(R.string.action_manage_tags), onClick = { managingTags = true }),
+    )
     val kinds = FilterRowGroup(
         label = stringResource(R.string.filter_kind),
         values = TabType.entries.map { kind -> FilterRowValue(kind.label(), picked = kind in state.kinds, onClick = { state.onKindToggled(kind) }) },
         isActive = state.kinds != TabType.DEFAULT_SEARCH_TYPES,
     )
     FilterRow(
-        groups = listOf(kinds),
+        // a tag was put on one version, so every kind of tab with it is found
+        groups = listOfNotNull(tags.takeIf { it.values.isNotEmpty() }, kinds.takeIf { state.tags.picked.isEmpty() }),
         onTextButton = { button ->
             UsageMetrics.searchTextButtonUsed("search", button.metricName)
             val typed = button.type(field.text.toString(), field.selection.start, field.selection.end)
@@ -380,7 +404,7 @@ fun TabsSearchBarPreview() {
                     searches = listOf("suggestion1", "suggestion 2"),
                 ),
             ),
-            onSearch = {},
+            onSearch = { _, _ -> },
             onNavigateToTab = {},
             onNavigateToPlaylistEntry = {},
         )

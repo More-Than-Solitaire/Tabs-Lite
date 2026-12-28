@@ -49,7 +49,7 @@ class SearchBarKeyboardTest {
                 AppTheme {
                     TabsSearchBar(
                         state = TabsSearchBarState(query = query, onQueryChange = { query = it }, expanded = expanded, onExpandedChange = { expanded = it }),
-                        onSearch = {}, onNavigateToTab = {}, onNavigateToPlaylistEntry = {},
+                        onSearch = { _, _ -> }, onNavigateToTab = {}, onNavigateToPlaylistEntry = {},
                     )
                 }
             }

@@ -77,7 +77,7 @@ class TabNavigationTest {
         go { navigateToPlaylist(1) }
         go { navigateToPlaylistEntry(10, TabSource.PLAYLIST) }
         go { navigateToArtistSongs("a1", "Oasis") }
-        go { navigateToSearch("wonderwall") }
+        go { navigateToSearch("wonderwall", emptySet()) }
         go { navigateToPlaylistEntry(11, TabSource.SEARCH) }
 
         assertEquals(listOf("entry", "search", "artist", "entry", "playlist", "home"), backStack())

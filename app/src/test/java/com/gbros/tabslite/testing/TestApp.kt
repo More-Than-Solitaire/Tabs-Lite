@@ -1,5 +1,6 @@
 package com.gbros.tabslite.testing
 
+import com.gbros.tabslite.ui.tags.ManageTagsViewModel
 import com.gbros.tabslite.data.tab.DraftKind
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.ui.drafts.DraftsViewModel
@@ -446,14 +447,14 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * storage full banner.
      */
     fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, account = account, settings = settings, reviews = reviews, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents, folderImporter = container.folderImporter))
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, tags = container.tags, account = account, settings = settings, reviews = reviews, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents, folderImporter = container.folderImporter))
         return TestHomeScreen(viewModel, documents).also(::open)
     }
 
     /**
      * Search for [query], as from the search bar
      */
-    fun newSearch(query: String): TestSearchScreen = newSearchScreen(query = query, artistId = null)
+    fun newSearch(query: String, tagIds: Set<Int> = emptySet()): TestSearchScreen = newSearchScreen(query = query, artistId = null, tagIds = tagIds)
 
     /**
      * Every song by the artist with [artistId], as from an artist's name on a tab
@@ -462,15 +463,17 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         newSearchScreen(query = "", artistId = artistId, artistName = artistName)
 
     /** Opens the search screen for [query], or for the songs of the artist with [artistId] if it's not null */
-    private fun newSearchScreen(query: String, artistId: String?, artistName: String = ""): TestSearchScreen {
+    private fun newSearchScreen(query: String, artistId: String?, artistName: String = "", tagIds: Set<Int> = emptySet()): TestSearchScreen {
         val viewModel = keep(
             SearchViewModel(
                 query = query,
                 artistId = artistId,
                 tabs = tabs,
+                songTags = container.tags,
                 settings = settings,
                 account = account,
                 artistName = artistName,
+                tagIds = tagIds,
             )
         )
         return TestSearchScreen(viewModel).also(::open)
@@ -480,7 +483,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open a playlist, as from the Playlists tab
      */
     fun newPlaylistScreen(playlistId: Int): TestPlaylistScreen {
-        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, account = account, feedback = feedback, reviews = reviews, exporter = container.playlistExporter, ioDispatcher = dispatcher))
+        val viewModel = keep(PlaylistViewModel(playlistId = playlistId, playlists = playlists, tags = container.tags, account = account, feedback = feedback, reviews = reviews, exporter = container.playlistExporter, ioDispatcher = dispatcher))
         return TestPlaylistScreen(viewModel, documents).also(::open)
     }
 
@@ -512,6 +515,9 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         return newJoin(link)
     }
 
+    /** Open Manage tags */
+    fun newManageTags(): TestManageTags = TestManageTags(keep(ManageTagsViewModel(container.tags))).also(::open)
+
     /** Open the share dialog of the private tab with [tabId], as from the tab screen */
     fun newTabShareDialog(tabId: String): TestTabShareDialog {
         val viewModel = keep(TabSharingViewModel(tabId, tabs, playlists, account))
@@ -523,7 +529,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * [type] first if it has any
      */
     fun newSongVersions(songId: String, type: TabType? = null): TestSongVersionScreen {
-        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, account = account, reviews = reviews, settings = settings, initialType = type))
+        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, account = account, reviews = reviews, tags = container.tags, settings = settings, initialType = type))
         return TestSongVersionScreen(viewModel).also(::open)
     }
 
@@ -656,6 +662,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 defaultFontSize = DEFAULT_FONT_SIZE_SP,
                 tabs = tabs,
                 playlists = playlists,
+                songTags = container.tags,
                 account = account,
                 settings = settings,
                 reviews = reviews,

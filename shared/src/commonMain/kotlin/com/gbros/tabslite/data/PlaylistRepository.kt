@@ -4,6 +4,8 @@ package com.gbros.tabslite.data
 import com.gbros.tabslite.utilities.NotFoundException
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tag.TagBackup
+import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
@@ -54,6 +56,8 @@ class PlaylistRepository(
     remotePlaylists: RemotePlaylistStore,
     /** Writes and restores the settings in backups */
     private val settingsBackup: SettingsBackup,
+    /** The user's tags, which backups have too */
+    private val tags: TagRepository,
     /** Where background work, [edit]s and imports run */
     private val scope: CoroutineScope,
     clock: Clock = Clock.System,
@@ -323,14 +327,14 @@ class PlaylistRepository(
         }
     }
 
-    /** Favorites and the user's playlists (not Popular), and the settings if [includeSettings], as the contents of a backup file */
+    /** Favorites, the user's playlists (not Popular) and tags, and the settings if [includeSettings], as the contents of a backup file */
     suspend fun exportBackup(includeSettings: Boolean): String {
         val favorites = Playlist(playlistId = Playlist.FAVORITES_PLAYLIST_ID, userCreated = false, title = DefaultData.FAVORITES_TITLE, dateCreated = 0, dateModified = 0, description = "")
         val playlists = (listOf(favorites) + dataAccess.getPlaylists()).map { playlist ->
             val entries = dataAccess.getOrderedEntriesInPlaylist(playlist.playlistId).map { SelfContainedPlaylist.Entry(it.tabId, it.transpose) }
             SelfContainedPlaylist(playlist, entries)
         }
-        return Json.encodeToString(PlaylistFileExportType(playlists = playlists, settings = if (includeSettings) settingsBackup.export() else null))
+        return Json.encodeToString(PlaylistFileExportType(playlists = playlists, settings = if (includeSettings) settingsBackup.export() else null, tags = tags.export()))
     }
 
     /**
@@ -360,9 +364,9 @@ class PlaylistRepository(
 
     /**
      * In the app's scope, so it carries on when the screen that started it closes or the screen
-     * turns off. Does nothing if an import is already running. Restores [settings] too, unless it's null.
+     * turns off. Does nothing if an import is already running. Restores [settings] too, unless it's null, and adds [tags] to the user's.
      */
-    fun startImport(playlists: List<SelfContainedPlaylist>, settings: JsonObject? = null) {
+    fun startImport(playlists: List<SelfContainedPlaylist>, settings: JsonObject? = null, tags: List<TagBackup> = emptyList()) {
         var started = false
         _importStatus.update { status ->
             started = status !is ImportStatus.Running
@@ -374,7 +378,7 @@ class PlaylistRepository(
             _importStatus.value = try {
                 // first: the playlists may wait a long time for the network, and the user may change settings meanwhile
                 val settingsNeedPro = settings != null && settingsBackup.restore(settings)
-                val result = importBackup(playlists) { progress -> _importStatus.value = ImportStatus.Running(progress) }
+                val result = importBackup(playlists, tags) { progress -> _importStatus.value = ImportStatus.Running(progress) }
                     .copy(settingsNeedPro = settingsNeedPro)
                 // pause at 100% for a moment before the progress goes away
                 _importStatus.value = ImportStatus.Running(1f)
@@ -400,14 +404,14 @@ class PlaylistRepository(
      * While the system blocks the app's network access (e.g. the screen is off), this waits for it
      * to come back rather than giving up. [onProgressChange] gets 0 to 1.
      */
-    suspend fun importBackup(playlists: List<SelfContainedPlaylist>, onProgressChange: (progress: Float) -> Unit): ImportResult {
+    suspend fun importBackup(playlists: List<SelfContainedPlaylist>, tags: List<TagBackup> = emptyList(), onProgressChange: (progress: Float) -> Unit): ImportResult {
         downloader.start() // in case the background work hasn't started
 
         // at least 1 so a backup of only empty playlists doesn't divide by zero
         val totalEntries = playlists.sumOf { it.entries.size }.coerceAtLeast(1).toFloat()
         var entriesDone = 0
         var failedPlaylists = 0
-        val importedTabIds = mutableSetOf<String>()
+        val importedTabIds = this.tags.import(tags).toMutableSet()
 
         for (playlist in playlists) {
             try {

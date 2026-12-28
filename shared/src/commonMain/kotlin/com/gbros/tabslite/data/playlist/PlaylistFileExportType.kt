@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.playlist
 
+import com.gbros.tabslite.data.tag.TagBackup
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -15,6 +16,8 @@ data class PlaylistFileExportType(
     val playlists: List<SelfContainedPlaylist>,
     /** The settings, as [com.gbros.tabslite.data.SettingsBackup] writes them, or null if the user left them out */
     val settings: JsonObject? = null,
+    /** The user's tags with their songs; versions before tags ignore it */
+    val tags: List<TagBackup> = emptyList(),
 ) {
     companion object {
         /** The version this app writes, and the newest it reads. A file without one is from before it was written, and is version 1. */

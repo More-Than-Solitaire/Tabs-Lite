@@ -35,6 +35,7 @@ import com.gbros.tabslite.data.SettingsBackup
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.UsageReporter
 import com.gbros.tabslite.data.waitUntil
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
@@ -149,8 +150,11 @@ open class AppContainer(
     /** Pro someone sponsors for everyone: who does, the notice that says so, and sponsoring it */
     val sponsorships: SponsorshipRepository by lazy { SponsorshipRepository(dataAccess, appScope, account, sponsorshipSource, accountFunctions, clock) }
 
+    /** The user's own tags for songs */
+    val tags: TagRepository by lazy { TagRepository(dataAccess, appScope, clock) }
+
     /** Playlists and Favorites, with backups, sharing and sync */
-    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, SettingsBackup(settings, tabs, account), appScope, clock) }
+    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, SettingsBackup(settings, tabs, account), tags, appScope, clock) }
 
     /** Imports folders of tab files */
     val folderImporter: FolderImporter by lazy { FolderImporter(documents, folders, tabs, playlists, account, appScope) }

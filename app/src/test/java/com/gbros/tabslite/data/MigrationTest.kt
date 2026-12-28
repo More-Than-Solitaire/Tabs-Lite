@@ -357,4 +357,15 @@ class MigrationTest {
         assertEquals(fix, dataAccess.getSuggestedFix("favorite", "alice"))
         assertNull(dataAccess.getSuggestedFix("favorite", "bob"))
     }
+
+    @Test
+    fun songsCanBeTaggedAfterUpgrading() = runBlocking {
+        savedWithOldTabs(emptyList())
+
+        val dataAccess = open().dataAccess()
+        dataAccess.changeTags(listOf("favorite", "submitted"), emptySet(), emptySet(), listOf("Campfire"), now = 5)
+
+        assertEquals(listOf("Campfire"), dataAccess.getTags().map { it.name })
+        assertEquals(setOf("favorite", "submitted"), dataAccess.getTaggedTabs().map { it.tabId }.toSet())
+    }
 }

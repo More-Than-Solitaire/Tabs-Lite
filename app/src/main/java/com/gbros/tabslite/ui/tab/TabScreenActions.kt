@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
@@ -49,6 +50,8 @@ class TabActions(
     val onFavorite: () -> Unit = {},
     /** Adds the tab to some playlists and removes it from others */
     val onPlaylistsChanged: (add: List<Playlist>, remove: List<Playlist>) -> Unit = { _, _ -> },
+    /** Adds tags to the tab and removes others from it */
+    val onTagsChanged: (TagRepository.Change) -> Unit = {},
     /** Creates a playlist */
     val onCreatePlaylist: (title: String, description: String) -> Unit = { _, _ -> },
     /** Writes the tab to the file the user picked (a URI) */

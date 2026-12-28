@@ -35,22 +35,28 @@ fun NavController.navigateToQuickSearch() {
 
 /** Registers the destination of the search bar opened over another screen; closing it calls [onNavigateBack] */
 fun NavGraphBuilder.quickSearchScreen(
-    onNavigateToSearch: (query: String) -> Unit,
+    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
     onNavigateToTabByTabId: (tabId: String) -> Unit,
     onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
     onNavigateBack: () -> Unit,
 ) {
     composable<QuickSearchRoute> {
         val app = LocalContext.current.appContainer
-        val searchBar = viewModel { QuickSearchViewModel(app.tabs, app.settings) }.tabSearchBarViewModel
+        val searchBar = viewModel { QuickSearchViewModel(app.tabs, app.tags, app.settings) }.tabSearchBarViewModel
         var query by remember { mutableStateOf(searchBar.query) }
         val suggestions by searchBar.suggestions.collectAsStateWithLifecycle()
+        val kinds by searchBar.kinds.collectAsStateWithLifecycle()
+        val tags by searchBar.searchTags.collectAsStateWithLifecycle()
         QuickSearchScreen(
             searchBar = TabsSearchBarState(
                 query = query,
                 suggestions = suggestions,
                 onQueryChange = { query = it; searchBar.onQueryChange(it) },
                 expanded = true,
+                kinds = kinds,
+                onKindToggled = searchBar::onKindToggled,
+                tags = tags,
+                onTagToggled = searchBar::onTagToggled,
                 onExpandedChange = { if (!it) onNavigateBack() },
                 // it stays open under the results, to go back to the screen under it from them
                 onLeave = {},
@@ -66,7 +72,7 @@ fun NavGraphBuilder.quickSearchScreen(
 @Composable
 fun QuickSearchScreen(
     searchBar: TabsSearchBarState,
-    onNavigateToSearch: (query: String) -> Unit,
+    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
     onNavigateToTab: (tabId: String) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
 ) {
@@ -87,6 +93,6 @@ fun QuickSearchScreen(
 @PhoneAndTabletPreviews
 private fun QuickSearchScreenPreview() {
     AppTheme {
-        QuickSearchScreen(TabsSearchBarState(query = "", expanded = true), onNavigateToSearch = {}, onNavigateToTab = {}, onNavigateToPlaylistEntry = {})
+        QuickSearchScreen(TabsSearchBarState(query = "", expanded = true), onNavigateToSearch = { _, _ -> }, onNavigateToTab = {}, onNavigateToPlaylistEntry = {})
     }
 }

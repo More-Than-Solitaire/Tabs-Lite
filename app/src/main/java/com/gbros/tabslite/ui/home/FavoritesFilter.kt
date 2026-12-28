@@ -1,5 +1,9 @@
 package com.gbros.tabslite.ui.home
 
+import com.gbros.tabslite.ui.common.RemovableFilterChip
+import com.gbros.tabslite.ui.common.ManageTagsDialog
+import com.gbros.tabslite.ui.common.FilterRowAction
+import com.gbros.tabslite.data.filter.FilterGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -210,14 +214,7 @@ fun FavoritesFilterSummary(filter: SongFilterUiState, onToggle: (FilterValue) ->
             modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
         ) {
             for (value in filter.picked) {
-                val label = value.label(filter.playlistTitles)
-                val description = stringResource(R.string.action_remove_filter, label)
-                InputChip(
-                    selected = true,
-                    onClick = { onToggle(value) },
-                    label = { Text(label) },
-                    trailingIcon = { Icon(Icons.Default.Clear, contentDescription = description, modifier = Modifier.size(InputChipDefaults.IconSize)) },
-                )
+                RemovableFilterChip(value.label(filter.playlistTitles, filter.tagNames), onRemove = { onToggle(value) })
             }
             Text(
                 text = pluralStringResource(R.plurals.favorites_filter_count, filter.totalCount, filter.shownCount, filter.totalCount),
@@ -245,16 +242,20 @@ fun MoreInPlaylist(more: SongFilterUiState.MoreInPlaylist, onOpenPlaylist: (play
 /** The row to filter Favorites with, to put above the keyboard; a TV has no field for the text buttons to type in */
 @Composable
 fun FavoritesFilterRow(filter: SongFilterUiState, find: FindFieldState, onToggle: (FilterValue) -> Unit, modifier: Modifier = Modifier) {
+    var managingTags by rememberSaveable { mutableStateOf(false) }
+    if (managingTags) ManageTagsDialog(onDismiss = { managingTags = false })
+    val manageTags = FilterRowAction(stringResource(R.string.action_manage_tags), onClick = { managingTags = true })
     val groups = filter.options.map { (group, options) ->
         FilterRowGroup(
             label = group.label(),
             values = options.map { option ->
                 FilterRowValue(
-                    label = stringResource(R.string.filter_value_with_count, option.value.label(filter.playlistTitles), option.count),
+                    label = stringResource(R.string.filter_value_with_count, option.value.label(filter.playlistTitles, filter.tagNames), option.count),
                     picked = option.picked,
                     onClick = { onToggle(option.value) },
                 )
             },
+            action = manageTags.takeIf { group == FilterGroup.Tags },
         )
     }
     val type = { button: SearchTextButton ->

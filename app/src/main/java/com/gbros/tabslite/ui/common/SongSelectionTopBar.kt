@@ -1,5 +1,7 @@
 package com.gbros.tabslite.ui.common
 
+import androidx.compose.material.icons.automirrored.filled.Label
+import com.gbros.tabslite.data.tag.TagRepository
 import android.view.KeyEvent.KEYCODE_A
 import android.view.KeyEvent.KEYCODE_ESCAPE
 import android.view.KeyEvent.KEYCODE_FORWARD_DEL
@@ -55,6 +57,8 @@ class SongSelectionActions(
     val onCreatePlaylist: (title: String, description: String) -> Unit = { _, _ -> },
     /** Add the picked songs to some playlists and remove them from others */
     val onChangePlaylists: (add: List<Playlist>, remove: List<Playlist>) -> Unit = { _, _ -> },
+    /** Add tags to the picked songs and remove others from them */
+    val onChangeTags: (TagRepository.Change) -> Unit = {},
     /** Add the picked songs to Favorites */
     val onAddToFavorites: () -> Unit = {},
     /** Remove the picked songs from the list they're in */
@@ -73,6 +77,7 @@ fun SongSelectionTopBar(
     songs: List<PlaylistTab>,
     actions: SongSelectionActions,
     onPlaylistsClick: () -> Unit,
+    onTagsClick: () -> Unit,
     onRemoveClick: () -> Unit,
     removeLabel: String,
     modifier: Modifier = Modifier,
@@ -99,6 +104,9 @@ fun SongSelectionTopBar(
             }
             IconButton(onClick = onPlaylistsClick) {
                 Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), stringResource(R.string.title_add_to_playlist_dialog))
+            }
+            IconButton(onClick = onTagsClick) {
+                Icon(Icons.AutoMirrored.Filled.Label, stringResource(R.string.title_tags))
             }
             if (selection.canRemove) {
                 IconButton(onClick = onRemoveClick) {
@@ -148,6 +156,12 @@ fun SongSelectionPlaylistsDialog(selection: SongSelectionUiState, actions: SongS
     )
 }
 
+/** The checklist of which tags the picked songs have; place it as [SongSelectionPlaylistsDialog] */
+@Composable
+fun SongSelectionTagsDialog(selection: SongSelectionUiState, actions: SongSelectionActions, onDismiss: () -> Unit) {
+    TagsDialog(checklist = selection.tagChecklist, onChange = actions.onChangeTags, onDismiss = onDismiss)
+}
+
 /** The dialog that asks before removing the picked songs from their list; place it as [SongSelectionPlaylistsDialog] */
 @Composable
 fun SongSelectionRemoveDialog(title: String, selection: SongSelectionUiState, actions: SongSelectionActions, onDismiss: () -> Unit) {
@@ -178,6 +192,7 @@ private fun SongSelectionTopBarPreview() {
             songs = emptyList(),
             actions = SongSelectionActions(),
             onPlaylistsClick = {},
+            onTagsClick = {},
             onRemoveClick = {},
             removeLabel = stringResource(R.string.playlist_song_remove),
         )
