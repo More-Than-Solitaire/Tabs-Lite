@@ -523,7 +523,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * [type] first if it has any
      */
     fun newSongVersions(songId: String, type: TabType? = null): TestSongVersionScreen {
-        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, account = account, reviews = reviews, initialType = type))
+        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, account = account, reviews = reviews, settings = settings, initialType = type))
         return TestSongVersionScreen(viewModel).also(::open)
     }
 

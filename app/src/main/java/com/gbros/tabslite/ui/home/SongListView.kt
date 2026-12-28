@@ -12,7 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -50,13 +51,15 @@ fun SongListView(
     onToggleSelected: ((entryId: Int) -> Unit)? = null,
     /** The tabs moderators answered about that the user hasn't seen the answer to, marked with an icon */
     newResponseTabIds: Set<String> = emptySet(),
+    /** Scrolls with the songs, above them, and stays while there are none; null for nothing */
+    header: (@Composable () -> Unit)? = null,
     /** Whether the songs haven't been read yet, so nothing is shown rather than [emptyListText] */
     isLoading: Boolean = false,
 ){
     Column {
         if (isLoading) {
             // shows nothing until the songs are read, which is quick, so a spinner would only flash
-        } else if (songs.isEmpty()) {
+        } else if (songs.isEmpty() && header == null) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -78,6 +81,8 @@ fun SongListView(
                             top = WindowInsets.safeDrawing.getTop(LocalDensity.current),
                         )))
                     }
+                    if (header != null) item(key = "header") { header() }
+                    if (songs.isEmpty()) item(key = "empty") { InfoCard(text = emptyListText) }
                     items(songs, key = { it.entry.entryId }) { song ->
                         val open = { onNavigateToTab(song.tab.tabId) }
                         SongListItem(
@@ -96,7 +101,7 @@ fun SongListView(
                     }
                     item {
                         Spacer(modifier = Modifier.height(height = 24.dp))
-                        Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.safeContent))
+                        Spacer(modifier = Modifier.windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Bottom)))
                     }
                 }
             }

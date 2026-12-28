@@ -1,0 +1,94 @@
+package com.gbros.tabslite.ui.home
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import com.gbros.tabslite.data.filter.FilterGroup
+import com.gbros.tabslite.data.filter.FilterOption
+import com.gbros.tabslite.data.filter.FilterValue
+import com.gbros.tabslite.data.playlist.PlaylistEntry
+import com.gbros.tabslite.data.playlist.PlaylistTab
+import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.ui.common.SongFilterUiState
+import com.gbros.tabslite.ui.common.SongSelectionActions
+import com.gbros.tabslite.ui.search.TabsSearchBarState
+import com.gbros.tabslite.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The field and row that filter Favorites, on a phone */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w384dp-h832dp-port-xhdpi")
+class FavoritesFilterUiTest {
+    /** Shows Home */
+    @get:Rule
+    val compose = createComposeRule()
+
+    /** What Favorites is filtered by */
+    private var filter by mutableStateOf<SongFilterUiState?>(null)
+
+    /** What Home asked its ViewModel to find, last first */
+    private val typed = mutableListOf<String>()
+
+    /** What the user picked */
+    private val toggled = mutableListOf<FilterValue>()
+
+    /** Shows Home with one favorite, and opens the filter */
+    private fun openFilter() {
+        val song = PlaylistTab(Tab(tabId = "1", songName = "Wonderwall", artistName = "Oasis"), PlaylistEntry(1, -1, "1", null, null, 0, 0))
+        val chords = FilterOption(FilterValue.OfKind(TabType.Chords), 1, picked = false)
+        compose.setContent {
+            AppTheme {
+                HomeScreen(
+                    HomeUiState(favorites = SongListUiState(listOf(song), filter = filter)), TabsSearchBarState(query = ""),
+                    HomeActions(favoritesFilter = SongFilterActions(
+                        onOpen = { filter = SongFilterUiState(options = mapOf(FilterGroup.Kind to listOf(chords)), shownCount = 1, totalCount = 1) },
+                        onClose = { filter = null },
+                        onTextChange = { typed.add(0, it) },
+                        onToggle = { toggled += it },
+                    )),
+                    SongSelectionActions(), HomeNavigation(),
+                )
+            }
+        }
+        compose.onNodeWithText("Filter").performClick()
+    }
+
+    @Test
+    fun theFieldTakesFocusAndTheButtonsTypeInIt() {
+        openFilter()
+        val field = compose.onNodeWithContentDescription("Find in Favorites")
+        field.assertIsFocused()
+
+        compose.onNodeWithText("Artist").performScrollTo().performClick()
+        field.performTextInput("oasis")
+        assertEquals("artist:oasis", typed.first())
+        compose.onNodeWithText("Exact phrase").performScrollTo().performClick()
+        field.performTextInput("let it be")
+        assertEquals("artist:oasis \"let it be\"", typed.first())
+    }
+
+    @Test
+    fun aGroupOpensItsValuesAndBackReturns() {
+        openFilter()
+        compose.onNodeWithText("Kind").performClick()
+        compose.onNodeWithText("Chords (1)").assertIsDisplayed().performClick()
+        assertEquals(listOf<FilterValue>(FilterValue.OfKind(TabType.Chords)), toggled)
+        compose.onNodeWithText("Artist").assertDoesNotExist()
+    }
+}

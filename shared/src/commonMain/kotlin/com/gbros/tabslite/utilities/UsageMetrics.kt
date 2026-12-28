@@ -102,6 +102,21 @@ object UsageMetrics {
         count("home.page.viewed", null, mapOf("page" to page))
     }
 
+    /** The user opened the filter of the list on page [page] ("favorites") */
+    fun songFilterOpened(page: String) {
+        count("song_filter.opened", null, mapOf("page" to page))
+    }
+
+    /** The user picked a value of [group] to filter the list on [page] by; which value is never sent */
+    fun songFilterPicked(page: String, group: String) {
+        count("song_filter.picked", null, mapOf("page" to page, "group" to group))
+    }
+
+    /** The user tapped a button that types search syntax, in the search bar ("search") or the filter of a list ("favorites") */
+    fun searchTextButtonUsed(place: String, button: String) {
+        count("search.text_button.used", null, mapOf("place" to place, "button" to button))
+    }
+
     /**
      * Recorded once per tab screen, when its first load finishes, so `count(tab.opened)` is the
      * number of tabs opened.

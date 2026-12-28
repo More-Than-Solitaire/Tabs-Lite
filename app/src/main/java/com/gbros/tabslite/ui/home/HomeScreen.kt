@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -7,6 +8,7 @@ import androidx.compose.material3.Badge
 import com.gbros.tabslite.ui.common.SongSelectionPlaylistsDialog
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -75,6 +77,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
+import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.isStorageFull
 import com.gbros.tabslite.platform.EditionServices
@@ -159,6 +162,13 @@ fun NavGraphBuilder.homeScreen(
         val actions = remember(viewModel) {
             HomeActions(
                 onSortFavorites = viewModel::sortFavorites,
+                favoritesFilter = SongFilterActions(
+                    onOpen = viewModel::openFavoritesFilter,
+                    onClose = viewModel::closeFavoritesFilter,
+                    onTextChange = viewModel::setFavoritesFilterText,
+                    onToggle = viewModel::toggleFavoritesFilter,
+                    onClear = viewModel::clearFavoritesFilter,
+                ),
                 onSortPopular = viewModel::sortPopular,
                 onSortPlaylists = viewModel::sortPlaylists,
                 onSearchPlaylists = viewModel::searchPlaylists,
@@ -219,6 +229,8 @@ fun NavGraphBuilder.homeScreen(
 class HomeActions(
     /** The user picked how to sort Favorites */
     val onSortFavorites: (SortBy) -> Unit = {},
+    /** Filtering Favorites */
+    val favoritesFilter: SongFilterActions = SongFilterActions(),
     /** The user picked how to sort Popular */
     val onSortPopular: (SortBy) -> Unit = {},
     /** The user picked how to sort the playlists */
@@ -315,6 +327,11 @@ fun HomeScreen(
         )
     }
 
+    val find = rememberFindFieldState(actions.favoritesFilter)
+    val favoritesFilter = state.favorites.filter.takeIf { currentPage == HomePage.Favorites }
+    // the search bar and the picked songs close first
+    BackHandler(enabled = favoritesFilter != null && !searchBar.expanded && !state.selection.isSelecting, onBack = actions.favoritesFilter.onClose)
+
     val searchBarContent: @Composable ColumnScope.() -> Unit = {
         HomeSearchBar(
             state = state,
@@ -327,33 +344,45 @@ fun HomeScreen(
             onRemoveSongsClick = { showRemoveSongsDialog = true },
         )
     }
-    val sortByDropdown: @Composable (HomePage) -> Unit = { page -> HomeSortByDropdown(page, state, actions) }
-    val pageContent: @Composable (HomePage) -> Unit = { page -> HomePageContent(page, state, actions, selectionActions, navigation) }
+    val sortByDropdown: @Composable (HomePage) -> Unit = { page -> HomeSortByDropdown(page, state, find, actions) }
+    val pageContent: @Composable (HomePage) -> Unit = { page -> HomePageContent(page, state, find, actions, selectionActions, navigation) }
 
-    if (windowSize.isLarge) {
-        HomeTabletLayout(
-            currentPage = currentPage,
-            onPageSelected = { currentPage = it },
-            onPageViewed = actions.onPageViewed,
-            onNavigateToTuner = onNavigateToTuner,
-            onOpenMenu = { showMenu = true },
-            hasNewResponse = state.newResponses.isNotEmpty(),
-            searchBar = searchBarContent,
-            sortByDropdown = sortByDropdown,
-            pageContent = pageContent,
-        )
-    } else {
-        HomePhoneLayout(
-            windowSize = windowSize,
-            initialPage = currentPage,
-            onPageSettled = { page ->
-                currentPage = page
-                actions.onPageViewed(page)
-            },
-            searchBar = searchBarContent,
-            sortByDropdown = sortByDropdown,
-            pageContent = pageContent,
-        )
+    // on a TV the row is under the sort, where the remote gets to it
+    val filterRow = favoritesFilter.takeUnless { LocalIsTv.current }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                // the row ends above the keyboard, so the list above it doesn't leave room for it too
+                .then(if (filterRow == null) Modifier else Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
+        ) {
+            if (windowSize.isLarge) {
+                HomeTabletLayout(
+                    currentPage = currentPage,
+                    onPageSelected = { currentPage = it },
+                    onPageViewed = actions.onPageViewed,
+                    onNavigateToTuner = onNavigateToTuner,
+                    onOpenMenu = { showMenu = true },
+                    hasNewResponse = state.newResponses.isNotEmpty(),
+                    searchBar = searchBarContent,
+                    sortByDropdown = sortByDropdown,
+                    pageContent = pageContent,
+                )
+            } else {
+                HomePhoneLayout(
+                    windowSize = windowSize,
+                    initialPage = currentPage,
+                    onPageSettled = { page ->
+                        currentPage = page
+                        actions.onPageViewed(page)
+                    },
+                    searchBar = searchBarContent,
+                    sortByDropdown = sortByDropdown,
+                    pageContent = pageContent,
+                )
+            }
+        }
+        if (filterRow != null) FavoritesFilterRow(filterRow, find, onToggle = actions.favoritesFilter.onToggle)
     }
 
     // drawn last so it's on top of the content
@@ -446,9 +475,12 @@ private fun ColumnScope.HomeSearchBar(
 
 /** The Sort By dropdown for [page] */
 @Composable
-private fun HomeSortByDropdown(page: HomePage, state: HomeUiState, actions: HomeActions) {
+private fun HomeSortByDropdown(page: HomePage, state: HomeUiState, find: FindFieldState, actions: HomeActions) {
     when (page) {
-        HomePage.Favorites -> SortByDropdown(state.favorites.sortBy, SortBy.entries, { it.label() }, actions.onSortFavorites)
+        HomePage.Favorites -> Column {
+            FavoritesHeader(state.favorites, find, actions.onSortFavorites, actions.favoritesFilter)
+            state.favorites.filter?.takeIf { LocalIsTv.current }?.let { FavoritesFilterRow(it, find, onToggle = actions.favoritesFilter.onToggle) }
+        }
         HomePage.Popular -> SortByDropdown(state.popular.sortBy, SortBy.entries, { it.label() }, actions.onSortPopular)
         HomePage.Playlists -> SortByDropdown(state.playlistsSortBy, PlaylistsSortBy.entries, { it.label() }, actions.onSortPlaylists)
     }
@@ -459,6 +491,7 @@ private fun HomeSortByDropdown(page: HomePage, state: HomeUiState, actions: Home
 private fun HomePageContent(
     page: HomePage,
     state: HomeUiState,
+    find: FindFieldState,
     actions: HomeActions,
     selectionActions: SongSelectionActions,
     navigation: HomeNavigation,
@@ -468,7 +501,17 @@ private fun HomePageContent(
         HomePage.Favorites -> SongListView(
             songs = state.favorites.songs,
             isLoading = state.favorites.isLoading,
-            emptyListText = stringResource(R.string.empty_favorites),
+            emptyListText = stringResource(if (state.favorites.isEmpty) R.string.empty_favorites else R.string.favorites_filter_no_results),
+            header = state.favorites.filter?.takeIf { it.isFiltering }?.let { filter ->
+                {
+                    FavoritesFilterSummary(
+                        filter = filter,
+                        onToggle = actions.favoritesFilter.onToggle,
+                        onClear = find.onClear,
+                        onOpenPlaylist = navigation.toPlaylist,
+                    )
+                }
+            },
             onNavigateToTab = { navigation.toTab(it, TabSource.FAVORITES) },
             selectedEntryIds = state.selection.selectedEntryIds,
             onToggleSelected = selectionActions.onToggleSong,

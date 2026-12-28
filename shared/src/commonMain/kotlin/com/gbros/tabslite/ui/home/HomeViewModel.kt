@@ -24,6 +24,9 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistBackup
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
+import com.gbros.tabslite.data.filter.FilterValue
+import com.gbros.tabslite.data.filter.SongFilter
+import com.gbros.tabslite.data.filter.filterSongs
 import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.DocumentFiles
@@ -34,6 +37,7 @@ import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SongSelection
 import com.gbros.tabslite.ui.common.SongSelectionUiState
+import com.gbros.tabslite.ui.common.SongFilterUiState
 import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.common.launchFeedback
@@ -43,7 +47,13 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -59,12 +69,16 @@ data class SongListUiState(
     val songs: List<PlaylistTab> = emptyList(),
     /** The order the songs are in */
     val sortBy: SortBy = SortBy.DateAdded,
+    /** What the user narrows [songs] down with, or null while they aren't */
+    val filter: SongFilterUiState? = null,
+    /** Every song in the list, whether or not it matches [filter] */
+    val allSongs: List<PlaylistTab> = songs,
 
     /** The list hasn't been read yet, so the screen shows nothing rather than an empty list */
     val isLoading: Boolean = false,
 ) {
     /** Whether the list has been read and has no songs */
-    val isEmpty: Boolean get() = !isLoading && songs.isEmpty()
+    val isEmpty: Boolean get() = !isLoading && allSongs.isEmpty()
 }
 
 /** What the home screen shows */
@@ -215,23 +229,60 @@ class HomeViewModel(
         selection.unpickRemovedFrom(playlists.observePlaylistTabs(Playlist.FAVORITES_PLAYLIST_ID))
     }
 
+    /** What Favorites is filtered by, or null while the filter is closed */
+    private val favoritesFilter = MutableStateFlow<SongFilter?>(null)
+
+    /** Favorites, sorted, and filtered while the filter is open */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val favorites: Flow<SongListUiState> = favoritesFilter.map { it != null }.distinctUntilChanged().flatMapLatest { filtering ->
+        val songs = playlists.observePlaylistTabs(Playlist.FAVORITES_PLAYLIST_ID)
+        val sortBy = settings.settings.map { it.favoritesSort }.distinctUntilChanged()
+        if (!filtering) {
+            combine(songs, sortBy) { all, sort -> SongListUiState(sortSongs(all, sort), sort) }
+        } else {
+            combine(songs, sortBy, favoritesFilter.filterNotNull(), playlists.observePlaylists(), playlists.observeTabsInUserPlaylists(), ::filterFavorites)
+                .flowOn(ioDispatcher) // finding lyrics reads every tab
+        }
+    }
+
+    /** Favorites with the songs that match [filter], in [sortBy]'s order */
+    private fun filterFavorites(
+        songs: List<PlaylistTab>, sortBy: SortBy, filter: SongFilter, playlists: List<Playlist>, tabsInPlaylists: Map<Int, Set<String>>,
+    ): SongListUiState {
+        val titles = playlists.associate { it.playlistId to it.title }
+        // a playlist that's gone, or can't be shown, can't be unpicked either
+        val shownFilter = filter.copy(picked = filter.picked.filterTo(LinkedHashSet()) { it !is FilterValue.InPlaylist || it.playlistId in titles })
+        val all = sortSongs(songs, sortBy)
+        val filtered = all.filterSongs(shownFilter, tabsInPlaylists.filterKeys { it in titles }) { it.tab }
+        val more = (shownFilter.picked.singleOrNull() as? FilterValue.InPlaylist)?.takeIf { filter.text.isBlank() }?.let { value ->
+            val count = (tabsInPlaylists[value.playlistId].orEmpty() - songs.mapTo(HashSet()) { it.tab.tabId }).size
+            SongFilterUiState.MoreInPlaylist(value.playlistId, titles.getValue(value.playlistId), count).takeIf { count > 0 }
+        }
+        return SongListUiState(
+            songs = filtered.songs,
+            sortBy = sortBy,
+            filter = SongFilterUiState(filter.text, filtered.options, titles, filtered.songs.size, all.size, more),
+            allSongs = all,
+        )
+    }
+
     /** The song lists, playlists, settings and selection, before the account, sharing and progress are added */
     private val songLists = combine(
-        playlists.observePlaylistTabs(Playlist.FAVORITES_PLAYLIST_ID),
+        favorites,
         playlists.observePlaylistTabs(Playlist.TOP_TABS_PLAYLIST_ID),
         playlists.observePlaylists(),
         settings.settings,
         selection.picks,
     ) { favorites, popular, playlistList, settings, picks ->
         HomeUiState(
-            favorites = SongListUiState(sortSongs(favorites, settings.favoritesSort), settings.favoritesSort),
+            favorites = favorites,
             popular = SongListUiState(sortSongs(popular, settings.popularSort), settings.popularSort),
             playlists = sortPlaylists(playlistList, settings.playlistSort),
             playlistsSortBy = settings.playlistSort,
             appTheme = settings.appTheme,
             fontStyle = settings.fontStyle,
             showImportTabFormats = !settings.importTabFormatsDismissed,
-            selection = picks.uiState(favorites + popular, removable = favorites, favorites.mapTo(HashSet()) { it.tab.tabId }),
+            selection = picks.uiState(favorites.allSongs + popular, removable = favorites.allSongs, favorites.allSongs.mapTo(HashSet()) { it.tab.tabId }),
         )
     }
 
@@ -291,7 +342,7 @@ class HomeViewModel(
     )
 
     /** The home screen's search bar */
-    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, scope = viewModelScope)
+    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, settings = settings, scope = viewModelScope)
 
     /** Restarts on the saved database if storage has been freed, or else says it's still full */
     fun onStorageFullTryAgain() {
@@ -316,6 +367,31 @@ class HomeViewModel(
     fun sortFavorites(sortBy: SortBy) {
         viewModelScope.launch { settings.setFavoritesSort(sortBy) }
     }
+
+    /** Opens the filter of Favorites, with nothing picked or typed */
+    fun openFavoritesFilter() {
+        if (favoritesFilter.value != null) return
+        favoritesFilter.value = SongFilter()
+        UsageMetrics.songFilterOpened("favorites")
+    }
+
+    /** Closes the filter of Favorites, which shows every song again */
+    fun closeFavoritesFilter() {
+        favoritesFilter.value = null
+    }
+
+    /** Shows only the favorites that match [text] and the picked values */
+    fun setFavoritesFilterText(text: String) = favoritesFilter.update { it?.copy(text = text) }
+
+    /** Picks [value] to filter Favorites by, or unpicks it */
+    fun toggleFavoritesFilter(value: FilterValue) {
+        val filter = favoritesFilter.value ?: return
+        if (value !in filter.picked) UsageMetrics.songFilterPicked("favorites", value.group.metricName)
+        favoritesFilter.value = filter.toggled(value)
+    }
+
+    /** Unpicks every value and empties the text, leaving the filter open */
+    fun clearFavoritesFilter() = favoritesFilter.update { it?.let { SongFilter() } }
 
     /** Saves the order of Popular */
     fun sortPopular(sortBy: SortBy) {
@@ -391,7 +467,7 @@ class HomeViewModel(
     /** Adds the picked songs to the playlists [add] and removes them from [remove]; Favorites first, if songs are picked from both lists */
     fun changeSelectedSongsPlaylists(add: List<Playlist>, remove: List<Playlist>) {
         val state = state.value
-        selection.changePlaylists(add, remove, state.favorites.songs + state.popular.songs) { message ->
+        selection.changePlaylists(add, remove, state.favorites.allSongs + state.popular.songs) { message ->
             progress.update { it.copy(userMessage = message) }
         }
     }
@@ -402,7 +478,7 @@ class HomeViewModel(
     }
 
     /** Removes the songs picked from Favorites from it */
-    fun removeSelectedSongs() = selection.removeFrom(state.value.favorites.songs)
+    fun removeSelectedSongs() = selection.removeFrom(state.value.favorites.allSongs)
 
     /** Writes Favorites and the user's playlists (not Popular), and the settings if [includeSettings], to the backup file [destinationFile] */
     fun exportPlaylists(destinationFile: String, includeSettings: Boolean) {

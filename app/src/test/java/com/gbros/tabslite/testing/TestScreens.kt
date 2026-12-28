@@ -14,6 +14,7 @@ import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.filter.FilterValue
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabType
@@ -154,6 +155,21 @@ class TestHomeScreen internal constructor(
      * Change how the Favorites list is sorted
      */
     fun sortFavorites(sortBy: SortBy) = viewModel.sortFavorites(sortBy)
+
+    /** Tap Filter above Favorites */
+    fun openFavoritesFilter() = viewModel.openFavoritesFilter()
+
+    /** Tap Back in the field that finds favorites */
+    fun closeFavoritesFilter() = viewModel.closeFavoritesFilter()
+
+    /** Type [text] in the field that finds favorites */
+    fun setFavoritesFilterText(text: String) = viewModel.setFavoritesFilterText(text)
+
+    /** Tap [value] in the filter row, or its chip */
+    fun toggleFavoritesFilter(value: FilterValue) = viewModel.toggleFavoritesFilter(value)
+
+    /** Tap Clear above the filtered favorites */
+    fun clearFavoritesFilter() = viewModel.clearFavoritesFilter()
 
     /**
      * Type [query] in the Playlists tab's search field

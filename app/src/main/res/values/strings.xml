@@ -1132,4 +1132,27 @@
     <string name="shortcut_next_song" translation_description="Keyboard shortcut list entry: open the next song in the playlist the tab was opened from">Next song in playlist</string>
     <string name="shortcut_previous_song" translation_description="Keyboard shortcut list entry: open the previous song in the playlist the tab was opened from">Previous song in playlist</string>
 
+    <!-- Finding and filtering songs in Favorites, and the row of buttons above the keyboard -->
+    <string name="action_filter" translation_description="Button beside the Sort by button above Favorites, which opens a field to find songs in Favorites and ways to filter it">Filter</string>
+    <string name="favorites_find_hint" translation_description="Hint in the field that finds songs in the user's Favorites">Find in Favorites</string>
+    <string name="favorites_filter_no_results" translation_description="Shown in place of the list when no song in Favorites matches what the user typed and picked">No favorites match</string>
+    <plurals name="favorites_filter_count" translation_description="Above the filtered Favorites: how many songs match. %1$d is how many match and %2$d how many favorites there are, which the plural is for">
+        <item quantity="one">%1$d of %2$d favorite</item>
+        <item quantity="other">%1$d of %2$d favorites</item>
+    </plurals>
+    <plurals name="favorites_filter_more_in_playlist" translation_description="Shown when Favorites is filtered by a playlist that has songs that aren't favorites, before a button that opens the playlist. %1$d is how many, %2$s the playlist's title">
+        <item quantity="one">%1$d more song in %2$s isn\'t a favorite</item>
+        <item quantity="other">%1$d more songs in %2$s aren\'t favorites</item>
+    </plurals>
+    <string name="action_open_playlist" translation_description="Button after favorites_filter_more_in_playlist, which opens the playlist it names">Open</string>
+    <string name="action_remove_filter" translation_description="Accessibility description of the X on something Favorites is filtered by, which stops filtering by it. %1$s is its name, like Novice or a playlist's title">Remove filter: %1$s</string>
+    <string name="filter_value_with_count" translation_description="Something to filter songs by, with how many songs that would leave. %1$s is its name, like Novice or a playlist's title">%1$s (%2$d)</string>
+    <string name="filter_kind" translation_description="Button that filters songs by the kind of tab: Chords, Tabs, Ukulele, Bass or Drums">Kind</string>
+    <string name="filter_no_capo" translation_description="Filters songs to the ones played without a capo, beside ones like Capo 2">No capo</string>
+    <string name="search_text_song" translation_description="Button above the keyboard while searching: the next words must be in the song's title">Song</string>
+    <string name="search_text_artist" translation_description="Button above the keyboard while searching: the next words must be in the artist's name">Artist</string>
+    <string name="search_text_lyrics" translation_description="Button above the keyboard while searching: the next words must be in the song's lyrics">Lyrics</string>
+    <string name="search_text_phrase" translation_description="Button above the keyboard while searching: types quotation marks, for words that must be next to each other">Exact phrase</string>
+    <string name="search_text_leave_out" translation_description="Button above the keyboard while searching: songs with the next word are left out of the results">Leave out</string>
+
 </resources>
