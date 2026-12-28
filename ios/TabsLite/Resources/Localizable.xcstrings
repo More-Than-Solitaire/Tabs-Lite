@@ -8815,6 +8815,78 @@
         }
       }
     },
+    "play_history_clear": {
+      "comment": "Button under the Keep play history setting that deletes the list of songs opened and played",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear play history"
+          }
+        }
+      }
+    },
+    "play_history_clear_confirm_message": {
+      "comment": "Text of the question asked before deleting the list of songs opened and played",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The list of songs you've opened and played will be deleted. Your playlists and favorites aren't affected."
+          }
+        }
+      }
+    },
+    "play_history_clear_confirm_title": {
+      "comment": "Title of the question asked before deleting the list of songs opened and played, also when the user turns the play history off",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear play history?"
+          }
+        }
+      }
+    },
+    "play_history_description": {
+      "comment": "Explanation under the Keep play history setting",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remember which songs you open and play, so you can find them again. Your history stays on this device."
+          }
+        }
+      }
+    },
+    "play_history_keep": {
+      "comment": "Button that closes the Clear play history question without deleting anything",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep history"
+          }
+        }
+      }
+    },
+    "play_history_title": {
+      "comment": "Title of the setting that makes the app remember which guitar tabs were opened and played",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep play history"
+          }
+        }
+      }
+    },
     "playlist_action_send_link": {
       "comment": "Button that opens the system share sheet to send a shared playlist's link",
       "extractionState": "manual",

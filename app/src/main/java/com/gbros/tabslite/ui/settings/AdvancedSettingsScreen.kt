@@ -33,10 +33,12 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -90,7 +92,7 @@ fun NavController.navigateToAdvancedSettings() {
 fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigateToAccount: () -> Unit, onNavigateToSignIn: () -> Unit) {
     composable<AdvancedSettingsRoute> {
         val appContainer = LocalContext.current.appContainer
-        val viewModel = viewModel { AdvancedSettingsViewModel(appContainer.settings, appContainer.account) }
+        val viewModel = viewModel { AdvancedSettingsViewModel(appContainer.settings, appContainer.account, appContainer.playHistory) }
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         val context = LocalContext.current
@@ -108,6 +110,8 @@ fun NavGraphBuilder.advancedSettingsScreen(onNavigateBack: () -> Unit, onNavigat
             onNavigateToSignIn = onNavigateToSignIn,
             onChordNotationChange = viewModel::setChordNotation,
             onAdminModeChange = viewModel::setAdminMode,
+            onKeepPlayHistoryChange = viewModel::setKeepPlayHistory,
+            onClearPlayHistory = viewModel::clearPlayHistory,
         )
     }
 }
@@ -130,6 +134,8 @@ fun AdvancedSettingsScreen(
     onNavigateToSignIn: () -> Unit,
     onChordNotationChange: (ChordNotation) -> Unit,
     onAdminModeChange: (Boolean) -> Unit,
+    onKeepPlayHistoryChange: (Boolean) -> Unit,
+    onClearPlayHistory: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -194,6 +200,13 @@ fun AdvancedSettingsScreen(
             ChordNotationSetting(
                 notation = state.chordNotation,
                 onNotationChange = onChordNotationChange,
+                modifier = Modifier.padding(top = 24.dp)
+            )
+            PlayHistorySetting(
+                keepHistory = state.keepPlayHistory,
+                hasHistory = state.hasPlayHistory,
+                onKeepHistoryChange = onKeepPlayHistoryChange,
+                onClear = onClearPlayHistory,
                 modifier = Modifier.padding(top = 24.dp)
             )
             if (state.showAdminMode) {
@@ -356,6 +369,50 @@ private fun SwitchSetting(
         }
         // the whole row toggles it, so the switch itself takes no clicks
         Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/** Whether the tabs opened and played are remembered, and a button that forgets them. Turning it off asks whether to forget them too. */
+@Composable
+private fun PlayHistorySetting(
+    keepHistory: Boolean,
+    hasHistory: Boolean,
+    onKeepHistoryChange: (Boolean) -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var askToClear by rememberSaveable { mutableStateOf(false) }
+    Column(modifier = modifier) {
+        SwitchSetting(
+            title = stringResource(id = R.string.play_history_title),
+            description = stringResource(id = R.string.play_history_description),
+            checked = keepHistory,
+            onCheckedChange = { on ->
+                onKeepHistoryChange(on)
+                if (!on && hasHistory) askToClear = true
+            },
+        )
+        TextButton(onClick = { askToClear = true }, enabled = hasHistory, modifier = Modifier.padding(top = 4.dp)) {
+            Text(text = stringResource(id = R.string.play_history_clear))
+        }
+    }
+    if (askToClear) {
+        AlertDialog(
+            title = { Text(text = stringResource(id = R.string.play_history_clear_confirm_title)) },
+            text = { Text(text = stringResource(id = R.string.play_history_clear_confirm_message)) },
+            onDismissRequest = { askToClear = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    askToClear = false
+                    onClear()
+                }) {
+                    Text(text = stringResource(id = R.string.generic_action_clear), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { askToClear = false }) { Text(text = stringResource(id = R.string.play_history_keep)) }
+            },
+        )
     }
 }
 
@@ -595,6 +652,8 @@ private fun AdvancedSettingsScreenPreview() {
             onNavigateToSignIn = {},
             onChordNotationChange = {},
             onAdminModeChange = {},
+            onKeepPlayHistoryChange = {},
+            onClearPlayHistory = {},
         )
     }
 }
@@ -617,6 +676,8 @@ private fun AdvancedSettingsScreenWithProPreview() {
             onNavigateToSignIn = {},
             onChordNotationChange = {},
             onAdminModeChange = {},
+            onKeepPlayHistoryChange = {},
+            onClearPlayHistory = {},
         )
     }
 }

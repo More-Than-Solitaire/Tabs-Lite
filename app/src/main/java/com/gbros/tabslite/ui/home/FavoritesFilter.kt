@@ -253,6 +253,7 @@ fun FavoritesFilterRow(filter: SongFilterUiState, find: FindFieldState, onToggle
                     label = stringResource(R.string.filter_value_with_count, option.value.label(filter.playlistTitles), option.count),
                     picked = option.picked,
                     onClick = { onToggle(option.value) },
+                    key = option.value,
                 )
             },
         )
