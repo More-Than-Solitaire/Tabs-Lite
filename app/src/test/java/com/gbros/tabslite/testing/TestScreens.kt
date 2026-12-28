@@ -912,8 +912,11 @@ class TestTabScreen internal constructor(
      */
     fun chooseInstrument(instrument: Instrument) = viewModel.onInstrumentSelected(instrument)
 
-    /** Fit the text on the page, which the screen found [fontSizeSp] is the size for (null for none) */
-    fun fitText(fontSizeSp: Float?) = viewModel.onFitTextSize(fontSizeSp)
+    /** Turn fitting songs on the page on or off */
+    fun fitSongs(fit: Boolean) = viewModel.onFitSongOnPageChange(fit)
+
+    /** The screen worked out that the song fits on the page at [fontSizeSp] (null for none) */
+    fun songFitsAt(fontSizeSp: Float?) = viewModel.onFitTextSize(fontSizeSp)
 
     /** Pick how many columns songs are shown in */
     fun chooseColumns(columns: SongColumns) = viewModel.onSongColumnsChange(columns)

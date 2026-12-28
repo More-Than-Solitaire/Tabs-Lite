@@ -8539,18 +8539,6 @@
         }
       }
     },
-    "message_tab_text_fitted": {
-      "comment": "Message after the text size was changed so the whole song fits on the screen, with an Undo button",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Text sized to fit the song"
-          }
-        }
-      }
-    },
     "message_tab_to_change_not_loaded": {
       "comment": "Shown in the tab editor in place of the text when the tab the user wants to change couldn't be loaded. Beside it is a Try again button.",
       "extractionState": "manual",
@@ -8559,18 +8547,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "This tab couldn't be loaded, so it can't be changed yet."
-          }
-        }
-      }
-    },
-    "message_tab_too_long_to_fit": {
-      "comment": "Message when the whole song doesn't fit on the screen even with the smallest text",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This song is too long to fit on the page"
           }
         }
       }
@@ -11921,13 +11897,25 @@
       }
     },
     "tab_fit_text": {
-      "comment": "Button in the Text and layout sheet that changes the tab's text size so the whole song fits on the screen without scrolling",
+      "comment": "Switch in the Text and layout sheet. When checked, the text of each song is sized so the whole song fits on the screen without scrolling",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Fit song on page"
+          }
+        }
+      }
+    },
+    "tab_fit_text_description": {
+      "comment": "Shown below the switch Fit song on page. Zooming means pinching the song to change its text size",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sizes each song to show all of it. Zooming turns this off."
           }
         }
       }
@@ -12694,6 +12682,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ by %2$@"
+          }
+        }
+      }
+    },
+    "tab_too_long_to_fit": {
+      "comment": "Shown below the switch Fit song on page while it's checked, when the whole song doesn't fit on the screen even with the smallest text",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This song is too long to fit on the page"
           }
         }
       }

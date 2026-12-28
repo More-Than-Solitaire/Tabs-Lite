@@ -360,8 +360,6 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageTabReloadedResetZoomTranspose = "message_tab_reloaded_reset_zoom_transpose"
     case messageTabReloadedResetSpeedTranspose = "message_tab_reloaded_reset_speed_transpose"
     case messageTabReloadedResetAll = "message_tab_reloaded_reset_all"
-    case messageTabTextFitted = "message_tab_text_fitted"
-    case messageTabTooLongToFit = "message_tab_too_long_to_fit"
     case messageTabDraftSaved = "message_tab_draft_saved"
     case messageTabSaveFailed = "message_tab_save_failed"
     case messageTabStatusChangeFailed = "message_tab_status_change_failed"

@@ -37,6 +37,7 @@ class SettingsTest {
         assertEquals(FontStyle.Modern, settings.fontStyle)
         assertEquals(SongColumns.One, settings.songColumns)
         assertEquals(false, settings.compactSpacing)
+        assertEquals(false, settings.fitSongOnPage)
         assertEquals(PageTurnerMode.Autoscroll, settings.pageTurnerMode)
         assertEquals(AutoscrollMode.Timed, settings.autoscrollMode)
         assertEquals(0.5f, settings.autoscrollButtonOpacity)
@@ -68,6 +69,7 @@ class SettingsTest {
             Preference.PINNED_CHORD_ROWS to "2",
             Preference.SONG_COLUMNS to "Auto",
             Preference.COMPACT_SPACING to "true",
+            Preference.FIT_SONG_ON_PAGE to "true",
             Preference.PAGE_TURNER_MODE to "PageDown",
             Preference.AUTOSCROLL_MODE to "FollowChords",
             Preference.AUTOSCROLL_BUTTON_OPACITY to "0.0",
@@ -95,6 +97,7 @@ class SettingsTest {
         assertEquals(2, settings.pinnedChordRows)
         assertEquals(SongColumns.Auto, settings.songColumns)
         assertEquals(true, settings.compactSpacing)
+        assertEquals(true, settings.fitSongOnPage)
         assertEquals(PageTurnerMode.PageDown, settings.pageTurnerMode)
         assertEquals(AutoscrollMode.FollowChords, settings.autoscrollMode)
         assertEquals(0f, settings.autoscrollButtonOpacity)
