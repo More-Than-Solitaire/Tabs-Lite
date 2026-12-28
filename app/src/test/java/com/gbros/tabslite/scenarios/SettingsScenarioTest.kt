@@ -12,6 +12,7 @@ import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.common.UserMessage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -260,6 +261,22 @@ class SettingsScenarioTest {
 
         val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
         assertEquals(SongColumns.Auto, otherTab.state.shown().songColumns)
+    }
+
+    @Test
+    fun compactSpacingAppliesToEveryTabAndSlowsAutoscrollForTheShorterSong() = app.scenario {
+        val content = "[tab]{ch:G}Paper boats[/tab]\n\n[tab]{ch:D}on the gutter line[/tab]"
+        val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = content).tabId)
+        settle()
+        assertEquals(false, tab.state.shown().compactSpacing)
+        assertEquals(1f, tab.state.shown().autoscroll.heightRatio)
+        tab.chooseCompactSpacing(true)
+        settle()
+
+        val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead", content = content).tabId)
+        settle()
+        assertEquals(true, otherTab.state.shown().compactSpacing)
+        assertTrue(otherTab.state.shown().autoscroll.heightRatio < 1f)
     }
 
     @Test

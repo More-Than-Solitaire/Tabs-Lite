@@ -89,6 +89,7 @@ class UsageReporter(
             "setting.theme" to settings.appTheme.name,
             "setting.font_style" to settings.fontStyle.name,
             "setting.song_columns" to settings.songColumns.name,
+            "setting.compact_spacing" to settings.compactSpacing,
             "setting.tab_view_mode" to settings.tabViewMode.name,
             "setting.instrument" to settings.instrument.name,
             "setting.chord_notation" to settings.chordNotation.name,

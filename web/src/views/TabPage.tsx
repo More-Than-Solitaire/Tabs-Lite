@@ -53,7 +53,9 @@ import { useAccount, whenAccountReady } from '../account/account';
 import { artistUrl } from '../data/songs';
 import { recordSongView } from '../data/search';
 import { updateLibrary, useLibrary } from '../store/library';
-import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
+import { PlaylistsDialog } from './components/PlaylistsDialog';
+import { TabTags } from './components/TagNames';
+import { TagsDialog } from './components/TagsDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
 import { DEFAULT_FONT_SIZE, loadTabSettings, saveTabSettings, usePreferences, type Preferences, type SortBy, type TabSettings } from '../store/settings';
@@ -69,7 +71,7 @@ import { ChordStrip } from './components/ChordStrip';
 import { openFeedback } from './components/Feedback';
 import { TabContentBlocks } from './components/TabContentBlocks';
 import { pinchedSize } from '../model/tabGestures';
-import { chordRailWidth, defaultFontSize, isLandscape, isTablet, TAB_LINE_HEIGHT } from '../model/tabLayout';
+import { chordRailWidth, compactHeightRatio, defaultFontSize, isLandscape, isTablet, TAB_LINE_HEIGHT } from '../model/tabLayout';
 import { TabDescription } from './components/TabDescription';
 import { useTitle } from './components/useTitle';
 import { useUidChange } from './components/useUidChange';
@@ -219,7 +221,7 @@ export function TabPage({
       case 'offline':
         return (
           <LoadProblem onRetry={retry}>
-            This tab isn't saved on this device yet. Connect to the internet to open it. Tabs in your favorites and playlists are saved
+            This tab isn't saved on this device yet. Connect to the internet to open it. Tabs in your favorites, playlists and tags are saved
             automatically.
           </LoadProblem>
         );
@@ -351,7 +353,9 @@ function TabView({
     else changeFontSize(delta);
   };
 
-  useAutoscroll(scrolling, autoscrollPxPerSecond(settings.autoscrollSpeed), article);
+  // slower with compact spacing, so the shorter song takes as long
+  const heightRatio = useMemo(() => (prefs.compactSpacing ? compactHeightRatio(parsed.blocks) : 1), [parsed, prefs.compactSpacing]);
+  useAutoscroll(scrolling, autoscrollPxPerSecond(settings.autoscrollSpeed) * heightRatio, article);
   // while casting they stay: this is the TV's remote
   const bars = useFadingBars(scrolling);
   // Page turner and foot pedal support is a Pro feature, like in the app.
@@ -415,7 +419,7 @@ function TabView({
   const content = (
     <>
       <TabNote note={note} phone={phone !== null} />
-      <TabContentBlocks blocks={parsed.blocks} onChord={showChord} notation={prefs.chordNotation} fontSize={fontSize} class="cast-content" />
+      <TabContentBlocks blocks={parsed.blocks} onChord={showChord} notation={prefs.chordNotation} fontSize={fontSize} compact={prefs.compactSpacing} class="cast-content" />
     </>
   );
 
@@ -573,6 +577,7 @@ function TabView({
         versionPicker={versionPicker}
       />
       {reviewResponse}
+      <TabTags tabId={tab.id} onClick={actions.chooseTags} />
       <TabActions tab={tab} actions={actions} />
 
       {/* Pinned chords stick together with the toolbar; otherwise only the toolbar sticks. */}
@@ -709,7 +714,8 @@ function useTabActions({
 }) {
   const library = useLibrary();
   const localOnly = useLocalOnlyGuard();
-  const [addingToPlaylist, setAddingToPlaylist] = useState(false);
+  const [choosingPlaylists, setChoosingPlaylists] = useState(false);
+  const [choosingTags, setChoosingTags] = useState(false);
   const [sharingPrivately, setSharingPrivately] = useState(false);
   const [choosingEdit, setChoosingEdit] = useState(false);
   const [shareMessage, setShareMessage] = useState('');
@@ -791,9 +797,8 @@ function useTabActions({
 
   const dialogs = (
     <>
-      {addingToPlaylist && (
-        <AddToPlaylistDialog songs={[{ tabId: tab.id, transpose, isPrivate: privateTab }]} onClose={() => setAddingToPlaylist(false)} />
-      )}
+      {choosingPlaylists && <PlaylistsDialog songs={[{ tabId: tab.id, transpose, isPrivate: privateTab }]} onClose={() => setChoosingPlaylists(false)} />}
+      {choosingTags && <TagsDialog tabIds={[tab.id]} from="tab" onClose={() => setChoosingTags(false)} />}
       {sharingPrivately && <TabShareDialog tab={tab} onClose={() => setSharingPrivately(false)} onChange={onTabChange} />}
       {choosingEdit && canContribute && (
         <EditTabDialog
@@ -810,7 +815,8 @@ function useTabActions({
   return {
     favorite,
     toggleFavorite: () => (favorite ? toggleFavoriteTab() : localOnly.guard(toggleFavoriteTab)),
-    addToPlaylist: () => localOnly.guard(() => setAddingToPlaylist(true)),
+    chooseTags: () => localOnly.guard(() => setChoosingTags(true)),
+    choosePlaylists: () => localOnly.guard(() => setChoosingPlaylists(true)),
     share: () => void share(),
     /** Where the author edits the tab, or null for anyone else */
     editUrl: tab.songId && editable ? editTabUrl(tab.songId, tab.id) : null,
@@ -850,8 +856,11 @@ function TabActions({ tab, actions }: { tab: Tab; actions: TabActionsState }) {
       <button type="button" aria-pressed={actions.favorite} onClick={actions.toggleFavorite}>
         {actions.favorite ? '★ Favorite' : '☆ Favorite'}
       </button>
-      <button type="button" onClick={actions.addToPlaylist}>
-        + Playlist
+      <button type="button" onClick={actions.choosePlaylists}>
+        Playlists
+      </button>
+      <button type="button" onClick={actions.chooseTags}>
+        Tags
       </button>
       <button type="button" onClick={actions.share}>
         Share

@@ -4,10 +4,11 @@ import { useBackToClose } from '../../router';
 import { appendEntries, FAVORITES_ID, isFavorite, removeAdded, updatePlaylist } from '../../model/playlists';
 import { isApplePlatform, selectionShortcut, TYPING_SELECTOR, type SelectionShortcut } from '../../model/shortcuts';
 import { updateLibrary, useLibrary } from '../../store/library';
-import { AddToPlaylistDialog, type SongToAdd } from './AddToPlaylistDialog';
+import { PlaylistsDialog, type SongToAdd } from './PlaylistsDialog';
 import { Icon } from './Icon';
 import { useLocalOnlyGuard } from './LocalOnly';
 import { showSnackbar } from './Snackbar';
+import { TagsDialog } from './TagsDialog';
 import { useLongPress } from './useLongPress';
 import { useAppLayout } from './usePhone';
 
@@ -36,25 +37,26 @@ export interface SongSelection {
 /**
  * Picking songs from `songs` to add somewhere or remove together, as in the app: a long press picks one, and then a tap
  * picks more. Render `bar`, which says how many are picked and has what can be done with them. `onRemove` gets the picked
- * songs' keys, and `excludedId` is the playlist they're in, which isn't offered to add them to.
+ * songs' keys.
  */
 export function useSongSelection(
   songs: SelectableSong[],
-  { onRemove, excludedId }: { onRemove: (keys: string[]) => void; excludedId?: string },
+  { onRemove }: { onRemove: (keys: string[]) => void },
 ): { selection: SongSelection; bar: ComponentChildren } {
   const enabled = useAppLayout() !== null;
   const library = useLibrary();
   const localOnly = useLocalOnlyGuard();
   const longPress = useLongPress();
   const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
-  const [adding, setAdding] = useState(false);
+  /** The dialog that's open for the picked songs */
+  const [dialog, setDialog] = useState<'playlists' | 'tags' | null>(null);
 
   // from the list, so a song that leaves it is no longer picked, and they're added in its order
   const picked = enabled ? songs.filter((s) => keys.has(s.key)) : [];
   const selecting = picked.length > 0;
   const clear = () => {
     setKeys(new Set());
-    setAdding(false);
+    setDialog(null);
   };
   useBackToClose(selecting, clear);
 
@@ -140,8 +142,11 @@ export function useSongSelection(
               <Icon name="heart" />
             </button>
           )}
-          <button type="button" class="icon-button" aria-label="Add to playlist" onClick={() => localOnly.guard(() => setAdding(true))}>
+          <button type="button" class="icon-button" aria-label="Playlists" onClick={() => localOnly.guard(() => setDialog('playlists'))}>
             <Icon name="playlistAdd" />
+          </button>
+          <button type="button" class="icon-button" aria-label="Tags" onClick={() => localOnly.guard(() => setDialog('tags'))}>
+            <Icon name="tag" />
           </button>
           {picked.every((s) => s.removable) && (
             <button type="button" class="icon-button" aria-label="Remove" onClick={() => localOnly.guard(remove)}>
@@ -150,7 +155,8 @@ export function useSongSelection(
           )}
         </div>
       )}
-      {selecting && adding && <AddToPlaylistDialog songs={picked} excludedId={excludedId} onPicked={clear} onClose={() => setAdding(false)} />}
+      {selecting && dialog === 'playlists' && <PlaylistsDialog songs={picked} onChanged={clear} onClose={() => setDialog(null)} />}
+      {selecting && dialog === 'tags' && <TagsDialog tabIds={picked.map((s) => s.tabId)} from="selection" onChanged={clear} onClose={() => setDialog(null)} />}
       {localOnly.dialog}
     </>
   );

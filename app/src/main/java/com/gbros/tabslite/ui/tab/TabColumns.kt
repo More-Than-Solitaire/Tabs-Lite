@@ -35,9 +35,6 @@ import androidx.compose.ui.unit.sp
 import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.data.tab.TabContentBlock
 
-/** How tall a line of lyrics with its chords is, in text sizes, as [TabContentBlockView] spaces them */
-private const val LYRIC_LINE_HEIGHT = 2.8f
-
 /** The room above a line of lyrics */
 private val LYRIC_LINE_SPACE = 4.dp
 
@@ -90,7 +87,7 @@ internal fun longestFixedLine(content: List<TabContentBlock>): Int =
     content.filter { it.monospace }.maxOfOrNull { block -> block.content.text.lines().maxOf { it.trimEnd().length } } ?: 0
 
 /**
- * Where the columns are on a page of [size] with text [fontSizeSp] big, as many as fit with [countedFontSizeSp]. The rest is as
+ * Where the columns are on a page of [size] with text [fontSizeSp] big and [compactSpacing] or not, as many as fit with [countedFontSizeSp]. The rest is as
  * [tabColumns] has it.
  */
 internal fun Density.songColumnsLayout(
@@ -100,9 +97,10 @@ internal fun Density.songColumnsLayout(
     bottom: Int,
     longestFixedLine: Int,
     fontSizeSp: Float,
+    compactSpacing: Boolean,
     countedFontSizeSp: Float = fontSizeSp,
 ): SongColumnsLayout {
-    val overlap = (LYRIC_LINE_HEIGHT * fontSizeSp).sp.roundToPx() + LYRIC_LINE_SPACE.roundToPx()
+    val overlap = (chordLineHeight(compactSpacing) * fontSizeSp).sp.roundToPx() + LYRIC_LINE_SPACE.roundToPx()
     val gap = SongColumnsLayout.GAP_DP.dp.roundToPx()
     val fitting = SongColumnsLayout.columnCount(chosen, size.width.toDp().value, countedFontSizeSp.sp.toDp().value, longestFixedLine)
     // text so big that a column is only a line or two would barely move on from one column to the next
@@ -122,11 +120,11 @@ internal fun Density.songColumnsLayout(
  * Makes the list as tall as its [columns] on top of each other, while it takes the room of the screen. [chosen], [longestFixedLine]:
  * as [SongColumnsLayout.columnCount]; [top], [bottom]: how much of the screen the system's bars and the remote cover, in pixels.
  */
-internal fun Modifier.tabColumns(columns: TabColumns, chosen: SongColumns, longestFixedLine: Int, fontSizeSp: Float, top: Int, bottom: Int): Modifier =
+internal fun Modifier.tabColumns(columns: TabColumns, chosen: SongColumns, longestFixedLine: Int, fontSizeSp: Float, compactSpacing: Boolean, top: Int, bottom: Int): Modifier =
     layout { measurable, constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
-        val layout = songColumnsLayout(chosen, IntSize(width, height), top, bottom, longestFixedLine, fontSizeSp, columns.settledFontSizeSp)
+        val layout = songColumnsLayout(chosen, IntSize(width, height), top, bottom, longestFixedLine, fontSizeSp, compactSpacing, columns.settledFontSizeSp)
         columns.layout = layout
         val list = measurable.measure(constraints.copy(minHeight = layout.listHeight, maxHeight = layout.listHeight))
         layout(width, height) { list.place(0, 0) }

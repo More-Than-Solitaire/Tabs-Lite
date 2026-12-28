@@ -41,6 +41,8 @@ export interface Preferences {
   chordTunings: Partial<Record<StringInstrument, string>>;
   theme: Theme;
   fontStyle: FontStyle;
+  /** Whether songs have less space between their lines and sections, to fit more on the screen. */
+  compactSpacing: boolean;
   pageTurnerMode: PageTurnerMode;
   /** Whether the chord diagrams are pinned above the tab in portrait. */
   pinChords: boolean;
@@ -69,6 +71,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   chordTunings: {},
   theme: 'system',
   fontStyle: 'modern',
+  compactSpacing: false,
   pageTurnerMode: 'autoscroll',
   pinChords: false,
   pinChordsLandscape: true,
@@ -117,6 +120,7 @@ export function parsePreferences(value: unknown): Preferences {
     chordTunings: isObject(stored.chordTunings) ? Object.fromEntries(Object.entries(stored.chordTunings).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) : {},
     theme: oneOf(THEMES, stored.theme, defaults.theme),
     fontStyle: oneOf(FONT_STYLES, stored.fontStyle, defaults.fontStyle),
+    compactSpacing: bool(stored.compactSpacing, defaults.compactSpacing),
     pageTurnerMode: oneOf(PAGE_TURNER_MODES, stored.pageTurnerMode, defaults.pageTurnerMode),
     pinChords: bool(stored.pinChords, defaults.pinChords),
     pinChordsLandscape: bool(stored.pinChordsLandscape, defaults.pinChordsLandscape),

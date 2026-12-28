@@ -50,6 +50,9 @@ data class Preference(
         /** Stores [Settings.songColumns] */
         const val SONG_COLUMNS: String = "SONG_COLUMNS"
 
+        /** Stores [Settings.compactSpacing] */
+        const val COMPACT_SPACING: String = "COMPACT_SPACING"
+
         /** Stores [Settings.tabViewMode] */
         const val TAB_VIEW_MODE: String = "TAB_VIEW_MODE"
         /** Stores [Settings.pageTurnerMode] */
