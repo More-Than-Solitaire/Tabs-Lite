@@ -31,7 +31,7 @@ struct TabSpacing: Equatable {
 
     /// The gap above a block
     func above(first: Bool, section: Bool, fontSize: Double) -> CGFloat {
-        (first ? 0 : block) + (section ? fontSize * self.section : 0)
+        (first ? 0 : block) + (section ? CGFloat(fontSize * self.section) : 0)
     }
 
     /// The gap between chords and their lyrics, for text `size` points big
@@ -161,7 +161,7 @@ private struct MonospacedBlock: View {
 
     private var fittedSize: CGFloat {
         let longest = TabLineLayout.longestLine(lines, notation: notation)
-        let width = knownWidth ?? width
+        let width = knownWidth ?? self.width
         guard width > 0, longest > 0 else { return size }
         // every character is as wide as the others
         let character = ("0" as NSString).size(withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: size, weight: .regular)]).width

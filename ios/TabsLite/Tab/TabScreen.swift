@@ -314,7 +314,7 @@ struct TabScreen: View {
             chosen: state.songColumns,
             page: songPage,
             textSize: textSize,
-            countedTextSize: pinch.startSize.map(TabContentView.pointSize),
+            countedTextSize: pinch.startSize.map { TabContentView.pointSize($0) },
             longestFixedLine: state.songColumns == .auto ? TabLineLayout.longestFixedLine(state.content) : 0,
             overlap: spacing.chordLineHeight(textSize)
         )
