@@ -7,7 +7,7 @@ const GROUPS: { title: string; shortcuts: [name: string, keys: string][] }[] = [
   {
     title: 'Everywhere',
     shortcuts: [
-      ['Search', 'Mod K or /'],
+      ['Search (Pro)', 'Mod K or /'],
       ['Search field on this page', 'Mod F'],
       ['Keyboard shortcuts', 'Mod /'],
     ],

@@ -295,8 +295,8 @@ function Footer() {
 
 /**
  * Ctrl/⌘ F focuses the page's search field (the browser's find in page still works on pages without one), and
- * Ctrl/⌘ K or / does too, going to the home page's search field (Pro accounts' home page has one) from a page without one. Never
- * while typing or in a dialog.
+ * Ctrl/⌘ K or / does too, going to the home page's search field (Pro accounts' home page has one) from a page
+ * without one. Never while typing or in a dialog.
  */
 function startSearchShortcut() {
   const apple = isApplePlatform(navigator.platform);
