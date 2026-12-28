@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.search
 
+import com.gbros.tabslite.data.search.SearchDefinition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,14 +36,14 @@ fun NavController.navigateToQuickSearch() {
 
 /** Registers the destination of the search bar opened over another screen; closing it calls [onNavigateBack] */
 fun NavGraphBuilder.quickSearchScreen(
-    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
+    onNavigateToSearch: (SearchDefinition) -> Unit,
     onNavigateToTabByTabId: (tabId: String) -> Unit,
     onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
     onNavigateBack: () -> Unit,
 ) {
     composable<QuickSearchRoute> {
         val app = LocalContext.current.appContainer
-        val searchBar = viewModel { QuickSearchViewModel(app.tabs, app.tags, app.settings) }.tabSearchBarViewModel
+        val searchBar = viewModel { QuickSearchViewModel(app.tabs, app.tags, app.localSearch, app.settings) }.tabSearchBarViewModel
         var query by remember { mutableStateOf(searchBar.query) }
         val suggestions by searchBar.suggestions.collectAsStateWithLifecycle()
         val kinds by searchBar.kinds.collectAsStateWithLifecycle()
@@ -72,7 +73,7 @@ fun NavGraphBuilder.quickSearchScreen(
 @Composable
 fun QuickSearchScreen(
     searchBar: TabsSearchBarState,
-    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
+    onNavigateToSearch: (SearchDefinition) -> Unit,
     onNavigateToTab: (tabId: String) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
 ) {
@@ -93,6 +94,6 @@ fun QuickSearchScreen(
 @PhoneAndTabletPreviews
 private fun QuickSearchScreenPreview() {
     AppTheme {
-        QuickSearchScreen(TabsSearchBarState(query = "", expanded = true), onNavigateToSearch = { _, _ -> }, onNavigateToTab = {}, onNavigateToPlaylistEntry = {})
+        QuickSearchScreen(TabsSearchBarState(query = "", expanded = true), onNavigateToSearch = {}, onNavigateToTab = {}, onNavigateToPlaylistEntry = {})
     }
 }

@@ -112,6 +112,10 @@ data class Settings(
     val adminMode: Boolean = false,
     /** Whether the tabs opened and played are remembered on this device */
     val keepPlayHistory: Boolean = true,
+    /** Whether the "Recently played" saved search was added, so it isn't added again once it's deleted */
+    val recentlyPlayedAdded: Boolean = false,
+    /** Whether the dialog that says what saved searches are has been shown */
+    val savedSearchesExplained: Boolean = false,
 ) {
     /** Null for every chord as written */
     fun chordProfile(isPlus: Boolean): ChordProfile? =
@@ -184,6 +188,8 @@ data class Settings(
                 savedAppleTvs = parseSavedAppleTvs(values[Preference.SAVED_APPLE_TVS]),
                 adminMode = values[Preference.ADMIN_MODE]?.toBooleanStrictOrNull() ?: defaults.adminMode,
                 keepPlayHistory = values[Preference.KEEP_PLAY_HISTORY]?.toBooleanStrictOrNull() ?: defaults.keepPlayHistory,
+                recentlyPlayedAdded = values[Preference.RECENTLY_PLAYED_ADDED]?.toBooleanStrictOrNull() ?: defaults.recentlyPlayedAdded,
+                savedSearchesExplained = values[Preference.SAVED_SEARCHES_EXPLAINED]?.toBooleanStrictOrNull() ?: defaults.savedSearchesExplained,
             )
         }
 
@@ -367,6 +373,12 @@ class SettingsRepository(private val dataAccess: DataAccess) {
 
     /** Saves [Settings.adminMode] */
     suspend fun setAdminMode(on: Boolean) = save(Preference.ADMIN_MODE, on.toString())
+
+    /** Saves [Settings.recentlyPlayedAdded] */
+    suspend fun setRecentlyPlayedAdded(added: Boolean) = save(Preference.RECENTLY_PLAYED_ADDED, added.toString())
+
+    /** Saves [Settings.savedSearchesExplained] */
+    suspend fun setSavedSearchesExplained(explained: Boolean) = save(Preference.SAVED_SEARCHES_EXPLAINED, explained.toString())
 
     /** Saves [Settings.keepPlayHistory] */
     suspend fun setKeepPlayHistory(on: Boolean) = save(Preference.KEEP_PLAY_HISTORY, on.toString())

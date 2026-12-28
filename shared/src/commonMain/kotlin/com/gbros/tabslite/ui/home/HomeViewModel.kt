@@ -20,6 +20,9 @@ import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.tag.SongTag
+import com.gbros.tabslite.data.search.LocalSearch
+import com.gbros.tabslite.data.search.SavedSearchDetails
+import com.gbros.tabslite.data.search.SavedSearchRepository
 import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
@@ -83,6 +86,15 @@ data class SongListUiState(
     val isEmpty: Boolean get() = !isLoading && allSongs.isEmpty()
 }
 
+/** Something listed on the Playlists page */
+sealed interface PlaylistsItem {
+    /** One of the user's playlists */
+    data class OfPlaylist(val playlist: Playlist) : PlaylistsItem
+
+    /** A saved search */
+    data class OfSearch(val details: SavedSearchDetails) : PlaylistsItem
+}
+
 /** What the home screen shows */
 data class HomeUiState(
     /** The songs in Favorites */
@@ -96,6 +108,11 @@ data class HomeUiState(
     val playlistsSortBy: PlaylistsSortBy = Settings().playlistSort,
     /** What the user is searching their playlists for; [playlists] only has the ones that match it */
     val playlistQuery: String = "",
+
+    /** The user's [playlists] and saved searches together, in the order they're listed; only the ones that match [playlistQuery] */
+    val playlistItems: List<PlaylistsItem> = emptyList(),
+    /** How many saved searches there are, whatever [playlistQuery] is */
+    val savedSearchCount: Int = 0,
 
     /** Whatever [playlistQuery] is */
     val playlistCount: Int = 0,
@@ -191,6 +208,10 @@ class HomeViewModel(
     private val playlists: PlaylistRepository,
     /** The user's tags for songs */
     private val tags: TagRepository,
+    /** Finds songs by tag and play history, for the search bar */
+    localSearch: LocalSearch,
+    /** The searches the user saved, which are listed with the playlists */
+    private val savedSearches: SavedSearchRepository,
     /** The signed in account, for its Pro status and email */
     private val account: AccountRepository,
     /** The sort orders and other settings this screen shows and changes */
@@ -207,6 +228,8 @@ class HomeViewModel(
     private val documents: DocumentFiles,
     /** Imports folders of tab files */
     private val folderImporter: FolderImporter,
+    /** What this language calls the "Recently played" saved search, to sort and search by */
+    private val recentlyPlayedName: String = "Recently played",
 ) : ViewModel() {
 
     /** This screen's own import or export progress (0 to 1), message to show, and backup waiting for the user to say whether to restore its settings */
@@ -217,7 +240,7 @@ class HomeViewModel(
     )
 
     /** The parts of [state] that don't fit in its other groups */
-    private data class Extras(val import: Progress, val playlistQuery: String, val newResponses: List<ReviewResponse>, val drafts: List<DraftSummary>)
+    private data class Extras(val import: Progress, val playlistQuery: String, val newResponses: List<ReviewResponse>, val drafts: List<DraftSummary>, val searches: List<SavedSearchDetails>)
 
     /** This screen's own progress and message; its message is shown before the running import's */
     private val progress = MutableStateFlow(Progress())
@@ -319,6 +342,16 @@ class HomeViewModel(
         }
     }
 
+    /** The message that a saved search was deleted, which offers to bring it back */
+    private val deletedSearch: Flow<UserMessage?> = savedSearches.lastDeleted.map { deleted ->
+        deleted?.let { UserMessage(Message.SavedSearchDeleted, action = UserMessage.Action.UndoDelete) }
+    }
+
+    /** [runningImport], with the message about a deleted saved search shown after the import's */
+    private val runningMessages = combine(runningImport, deletedSearch) { import, deleted ->
+        if (import.userMessage == null) import.copy(userMessage = deleted) else import
+    }
+
     /** The song lists with their tags and the import of a folder */
     private val listsAndFolderImport = combine(songLists, folderImporter.state, tags.namesByTab) { state, folderImport, tagNames -> state.copy(folderImport = folderImport, tagNames = tagNames) }
 
@@ -328,12 +361,14 @@ class HomeViewModel(
         combine(playlists.sharedSyncIds, playlists.sharedWithPeopleSyncIds) { link, people -> link to people },
         combine(account.isPlus, account.currentUser, ::Pair),
         progress,
-        combine(runningImport, playlistQuery, reviews.unread, tabs.drafts, ::Extras),
-    ) { state, (shared, withPeople), (isPlus, user), progress, (import, query, newResponses, drafts) ->
+        combine(runningMessages, playlistQuery, reviews.unread, tabs.drafts, savedSearches.searches, ::Extras),
+    ) { state, (shared, withPeople), (isPlus, user), progress, (import, query, newResponses, drafts, searches) ->
         state.copy(
             draftCount = if (account.accountsAvailable) drafts.size else 0,
             newResponses = newResponses,
             playlists = filterPlaylists(state.playlists, query),
+            playlistItems = listPlaylists(filterPlaylists(state.playlists, query), filterSearches(searches, query, recentlyPlayedName), state.playlistsSortBy, recentlyPlayedName),
+            savedSearchCount = searches.size,
             playlistQuery = query,
             playlistCount = state.playlists.size,
             sharedPlaylistSyncIds = shared,
@@ -362,7 +397,7 @@ class HomeViewModel(
     )
 
     /** The home screen's search bar */
-    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, tags = tags, settings = settings, scope = viewModelScope)
+    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, tags = tags, localSearch = localSearch, settings = settings, scope = viewModelScope)
 
     /** Restarts on the saved database if storage has been freed, or else says it's still full */
     fun onStorageFullTryAgain() {
@@ -559,7 +594,7 @@ class HomeViewModel(
         val backup = progress.value.pendingImport ?: return
         val hasNothingToImport = !restoreSettings && !backup.hasSongs
         progress.update { it.copy(pendingImport = null, userMessage = if (hasNothingToImport) nothingImportedMessage(backup) else it.userMessage) }
-        if (!hasNothingToImport) playlists.startImport(backup.playlists, backup.settings.takeIf { restoreSettings }, backup.tags)
+        if (!hasNothingToImport) playlists.startImport(backup.playlists, backup.settings.takeIf { restoreSettings }, backup.tags, backup.searches)
     }
 
     /** Imports nothing from the backup waiting for the answer to [HomeUiState.askToRestoreSettings] */
@@ -586,7 +621,7 @@ class HomeViewModel(
             return nothingImportedMessage(backup)
         }
 
-        playlists.startImport(backup.playlists, tags = backup.tags)
+        playlists.startImport(backup.playlists, tags = backup.tags, searches = backup.searches)
         return null
     }
 
@@ -611,9 +646,18 @@ class HomeViewModel(
         // this screen's own message is shown before the import's (see [state]), so it's the one that was shown
         if (progress.value.userMessage != null) {
             progress.update { it.copy(userMessage = null) }
-        } else {
+        } else if (playlists.importStatus.value.let { it is ImportStatus.Finished || it is ImportStatus.Failed }) {
             playlists.onImportOutcomeShown()
+        } else {
+            savedSearches.onDeletedShown()
         }
+    }
+
+    /** Does what the message's button says */
+    fun onUserMessageAction(action: UserMessage.Action) {
+        if (action != UserMessage.Action.UndoDelete) return
+        val deleted = savedSearches.lastDeleted.value ?: return
+        savedSearches.edit { restore(deleted) }
     }
 
     companion object {
@@ -642,6 +686,41 @@ class HomeViewModel(
             return playlists.filter { playlist ->
                 words.all { word ->
                     playlist.title.contains(word, ignoreCase = true) || playlist.description.contains(word, ignoreCase = true)
+                }
+            }
+        }
+
+        /** The saved searches with every word of [query] in their name, what was typed or their tags; [recentlyPlayedName] is what one without a name is called */
+        fun filterSearches(searches: List<SavedSearchDetails>, query: String, recentlyPlayedName: String): List<SavedSearchDetails> {
+            val words = query.split(' ', '\t', '\n').filter { it.isNotEmpty() }
+            if (words.isEmpty()) return searches
+            return searches.filter { details ->
+                val texts = details.tagNames + (details.search.name ?: recentlyPlayedName) + details.search.query
+                words.all { word -> texts.any { it.contains(word, ignoreCase = true) } }
+            }
+        }
+
+        /** [playlists] and [searches] together in [sortBy]'s order; [recentlyPlayedName] is what a search without a name is called */
+        fun listPlaylists(playlists: List<Playlist>, searches: List<SavedSearchDetails>, sortBy: PlaylistsSortBy, recentlyPlayedName: String): List<PlaylistsItem> {
+            val items = playlists.map(PlaylistsItem::OfPlaylist) + searches.map(PlaylistsItem::OfSearch)
+            return when (sortBy) {
+                PlaylistsSortBy.Name -> items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) {
+                    when (it) {
+                        is PlaylistsItem.OfPlaylist -> it.playlist.title
+                        is PlaylistsItem.OfSearch -> it.details.search.name ?: recentlyPlayedName
+                    }
+                })
+                PlaylistsSortBy.DateAdded -> items.sortedByDescending {
+                    when (it) {
+                        is PlaylistsItem.OfPlaylist -> it.playlist.dateCreated
+                        is PlaylistsItem.OfSearch -> it.details.search.dateCreated
+                    }
+                }
+                PlaylistsSortBy.DateModified -> items.sortedByDescending {
+                    when (it) {
+                        is PlaylistsItem.OfPlaylist -> it.playlist.dateModified
+                        is PlaylistsItem.OfSearch -> it.details.search.dateModified
+                    }
                 }
             }
         }

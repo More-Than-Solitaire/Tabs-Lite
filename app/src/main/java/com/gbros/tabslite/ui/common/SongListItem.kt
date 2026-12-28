@@ -33,7 +33,7 @@ import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
  * A card for one song, highlighted while [selected] (see [SongSelection]); [modifier] goes on the row inside the card,
- * so a click's ripple is clipped to the card's shape. [tags] are the names of the user's tags on it. [hasNewResponse] marks it with an icon: moderators answered about it.
+ * so a click's ripple is clipped to the card's shape. [tags] are the names of the user's tags on it, and [detail] a line under the artist. [hasNewResponse] marks it with an icon: moderators answered about it.
  */
 @Composable
 fun SongListItem(
@@ -42,9 +42,10 @@ fun SongListItem(
     selected: Boolean = false,
     hasNewResponse: Boolean = false,
     tags: List<String> = emptyList(),
+    detail: String? = null,
 ) {
     Card(colors = songCardColors(selected)) {
-        SongListItemRow(song = song, showSelectedIcon = selected, hasNewResponse = hasNewResponse, tags = tags, modifier = modifier)
+        SongListItemRow(song = song, showSelectedIcon = selected, hasNewResponse = hasNewResponse, tags = tags, detail = detail, modifier = modifier)
     }
 }
 
@@ -56,10 +57,10 @@ fun songCardColors(selected: Boolean): CardColors =
 /**
  * What a song's card shows, for a card that holds more than the song (a playlist's drag handle);
  * [showSelectedIcon] draws a check mark in front of the song, and [hasNewResponse] an icon after it: moderators answered
- * about it, and the user hasn't seen that yet. The names of the user's [tags] on it go under the artist, on one line.
+ * about it, and the user hasn't seen that yet. The names of the user's [tags] on it go under the artist, on one line, after [detail].
  */
 @Composable
-fun SongListItemRow(song: Tab, showSelectedIcon: Boolean, modifier: Modifier = Modifier, hasNewResponse: Boolean = false, tags: List<String> = emptyList()) {
+fun SongListItemRow(song: Tab, showSelectedIcon: Boolean, modifier: Modifier = Modifier, hasNewResponse: Boolean = false, tags: List<String> = emptyList(), detail: String? = null) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -86,6 +87,7 @@ fun SongListItemRow(song: Tab, showSelectedIcon: Boolean, modifier: Modifier = M
                 text = song.artistName,
                 style = MaterialTheme.typography.bodyMedium,
             )
+            if (detail != null) Text(text = detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (tags.isNotEmpty()) {
                 val description = stringResource(R.string.song_tags_description, tags.joinToString())
                 Text(

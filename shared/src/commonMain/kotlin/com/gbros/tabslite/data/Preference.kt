@@ -146,6 +146,12 @@ data class Preference(
         /** Stores [Settings.adminMode] */
         const val ADMIN_MODE: String = "ADMIN_MODE"
 
+        /** Stores [Settings.recentlyPlayedAdded] */
+        const val RECENTLY_PLAYED_ADDED: String = "RECENTLY_PLAYED_ADDED"
+
+        /** Stores [Settings.savedSearchesExplained] */
+        const val SAVED_SEARCHES_EXPLAINED: String = "SAVED_SEARCHES_EXPLAINED"
+
         /** Stores [Settings.keepPlayHistory] */
         const val KEEP_PLAY_HISTORY: String = "KEEP_PLAY_HISTORY"
 

@@ -1,5 +1,7 @@
 package com.gbros.tabslite.data
 
+import com.gbros.tabslite.data.search.SavedSearch
+import com.gbros.tabslite.data.history.Recent
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.SuggestedFix
@@ -368,6 +370,17 @@ class MigrationTest {
 
         assertEquals(listOf("Campfire"), dataAccess.getTags().map { it.name })
         assertEquals(setOf("favorite", "submitted"), dataAccess.getTaggedTabs().map { it.tabId }.toSet())
+    }
+
+    @Test
+    fun searchesCanBeSavedAfterUpgrading() = runBlocking {
+        savedWithOldTabs(emptyList())
+
+        val dataAccess = open().dataAccess()
+        val search = SavedSearch(name = "Oasis", query = "oasis", kinds = listOf("Chords"), tags = listOf("a"), recent = Recent.Played, dateCreated = 5)
+        val id = dataAccess.insert(search).toInt()
+
+        assertEquals(listOf(search.copy(id = id)), dataAccess.getSavedSearches())
     }
 
     @Test

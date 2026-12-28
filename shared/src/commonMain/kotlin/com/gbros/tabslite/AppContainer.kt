@@ -35,6 +35,8 @@ import com.gbros.tabslite.data.SettingsBackup
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.data.search.LocalSearch
+import com.gbros.tabslite.data.search.SavedSearchRepository
 import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.UsageReporter
 import com.gbros.tabslite.data.waitUntil
@@ -155,7 +157,7 @@ open class AppContainer(
     val tags: TagRepository by lazy { TagRepository(dataAccess, appScope, clock) }
 
     /** Playlists and Favorites, with backups, sharing and sync */
-    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, SettingsBackup(settings, tabs, account), tags, appScope, clock) }
+    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, SettingsBackup(settings, tabs, account), tags, savedSearches, appScope, clock) }
 
     /** Imports folders of tab files */
     val folderImporter: FolderImporter by lazy { FolderImporter(documents, folders, tabs, playlists, account, appScope) }
@@ -165,6 +167,12 @@ open class AppContainer(
 
     /** Which tabs were opened and played here; not on Apple TV, which has nowhere to show them */
     val playHistory: PlayHistoryRepository by lazy { PlayHistoryRepository(dataAccess, settings, appScope, clock, waitUntil, available = platform != AppPlatform.APPLE_TV) }
+
+    /** Finds songs by the user's tags and play history */
+    val localSearch: LocalSearch by lazy { LocalSearch(dataAccess, tags, playHistory, appScope) }
+
+    /** The searches the user saved; not on Apple TV, which has nowhere to list them */
+    val savedSearches: SavedSearchRepository by lazy { SavedSearchRepository(dataAccess, settings, appScope, clock, available = platform != AppPlatform.APPLE_TV) }
 
     /** What moderators answered about the user's tabs and fixes */
     val reviews: ReviewResponseRepository by lazy { ReviewResponseRepository(dataAccess, backend, tabs, account.signedInUid, appScope, clock) }
@@ -225,6 +233,7 @@ open class AppContainer(
         account.start()
         sponsorships.start()
         playlists.startAccountWork(sync = !storageFull)
+        savedSearches.start()
         // not from the in-memory copy, which would forget that they were claimed
         if (edition.accountsAvailable && !storageFull) {
             appScope.launch { tabs.claimOldTabsOnSignIn(account.signedInUid, onClaimed = { if (showsReviews) reviews.refreshNow() }) }

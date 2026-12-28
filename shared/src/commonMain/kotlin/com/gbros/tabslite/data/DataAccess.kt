@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RewriteQueriesToDropUnusedColumns
 import androidx.room.Transaction
+import androidx.room.Update
 import androidx.room.Upsert
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
@@ -34,6 +35,7 @@ import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.SuggestedFix
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDraft
+import com.gbros.tabslite.data.search.SavedSearch
 import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.data.tag.TaggedTab
 import com.gbros.tabslite.data.tab.TabName
@@ -312,6 +314,38 @@ interface DataAccess {
         deleteTabRow(tabId)
     }
 
+    /** Every saved search, in no particular order */
+    @Query("SELECT * FROM saved_search")
+    fun observeSavedSearches(): Flow<List<SavedSearch>>
+
+    /** Every saved search, first saved first */
+    @Query("SELECT * FROM saved_search ORDER BY date_created, id")
+    suspend fun getSavedSearches(): List<SavedSearch>
+
+    /** The saved search with [id], or null if there's none */
+    @Query("SELECT * FROM saved_search WHERE id = :id")
+    suspend fun findSavedSearch(id: Int): SavedSearch?
+
+    /** How many saved searches there are */
+    @Query("SELECT COUNT(*) FROM saved_search")
+    suspend fun countSavedSearches(): Int
+
+    /** Stores [search] and returns its ID; throws if its sync ID is taken */
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(search: SavedSearch): Long
+
+    /** Stores [search], unless there's one with its ID or sync ID */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfNew(search: SavedSearch)
+
+    /** Stores the changed [search] in place of the one with its ID */
+    @Update
+    suspend fun update(search: SavedSearch)
+
+    /** Deletes the saved search with [id] */
+    @Query("DELETE FROM saved_search WHERE id = :id")
+    suspend fun deleteSavedSearch(id: Int)
+
     /** Every tag, in no particular order */
     @Query("SELECT * FROM tag")
     fun observeTags(): Flow<List<SongTag>>
@@ -394,14 +428,17 @@ interface DataAccess {
         return getTags().firstOrNull { it.tagId != exceptTagId && SongTag.key(it.name) == key }
     }
 
-    /** Renames the tag to [name], or moves its songs to the other tag of that name if there is one; does nothing if it was deleted */
+    /** Renames the tag to [name], or moves its songs and saved searches to the other tag of that name if there is one; does nothing if it was deleted */
     @Transaction
     suspend fun renameOrMergeTag(tagId: Int, name: String) {
-        if (findTag(tagId) == null) return
+        val tag = findTag(tagId) ?: return
         val existing = findTagByName(name, exceptTagId = tagId)
         if (existing == null) {
             setTagName(tagId, name)
         } else {
+            for (search in getSavedSearches()) {
+                if (tag.syncId in search.tags) update(search.copy(tags = search.tags.map { if (it == tag.syncId) existing.syncId else it }.distinct()))
+            }
             copyTaggedTabs(tagId, existing.tagId)
             deleteTag(tagId)
         }
@@ -1023,6 +1060,18 @@ interface DataAccess {
     /** Every tab that was played, once, with when it last was, newest first */
     @Query("SELECT tab_id, MAX(played_at) AS at FROM play_history WHERE played_at IS NOT NULL GROUP BY tab_id ORDER BY at DESC")
     fun observePlayedTabs(): Flow<List<RecentTab>>
+
+    /** The stored tabs that are in the play history, each once */
+    @Query("SELECT * FROM tabs WHERE id IN (SELECT tab_id FROM play_history)")
+    fun observeTabsInPlayHistory(): Flow<List<Tab>>
+
+    /** The IDs of the song's tabs that are in the play history */
+    @Query("SELECT DISTINCT tabs.id FROM tabs INNER JOIN play_history ON play_history.tab_id = tabs.id WHERE tabs.song_id = :songId")
+    suspend fun getTabIdsOfSong(songId: String): List<String>
+
+    /** Forgets that the tabs [tabIds] were opened or played */
+    @Query("DELETE FROM play_history WHERE tab_id IN (:tabIds)")
+    suspend fun removeFromPlayHistory(tabIds: List<String>)
 
     /** Whether any tab is in the play history */
     @Query("SELECT EXISTS(SELECT 1 FROM play_history)")

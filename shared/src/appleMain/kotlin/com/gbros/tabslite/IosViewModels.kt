@@ -1,5 +1,6 @@
 package com.gbros.tabslite
 
+import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.ui.tags.ManageTagsViewModel
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.TabType
@@ -39,11 +40,13 @@ class IosViewModels(
     /** For the iPhone and iPad app, with the size of Android's body text */
     constructor(app: AppContainer) : this(app, defaultFontSize = 16f)
 
-    /** The home screen's ViewModel */
-    fun home(): HomeViewModel = HomeViewModel(
+    /** The home screen's ViewModel; [recentlyPlayedName] is what this language calls the "Recently played" saved search */
+    fun home(recentlyPlayedName: String): HomeViewModel = HomeViewModel(
         tabs = app.tabs,
         playlists = app.playlists,
         tags = app.tags,
+        localSearch = app.localSearch,
+        savedSearches = app.savedSearches,
         account = app.account,
         settings = app.settings,
         reviews = app.reviews,
@@ -53,17 +56,26 @@ class IosViewModels(
         feedback = app.feedback,
         documents = app.documents,
         folderImporter = app.folderImporter,
+        recentlyPlayedName = recentlyPlayedName,
     )
 
-    /** The ViewModel of the search results for [query], only of songs with all the tags [tagIds] if there are any */
-    fun search(query: String, tagIds: Set<Int>): SearchViewModel = SearchViewModel(query, artistId = null, app.tabs, app.tags, app.settings, app.account, tagIds = tagIds)
+    /** The ViewModel of the results of searching for [definition] */
+    fun search(definition: SearchDefinition): SearchViewModel = searchViewModel(definition)
+
+    /** The search screen's ViewModel, showing the saved search with [id] */
+    fun savedSearch(id: Int): SearchViewModel = searchViewModel(SearchDefinition(), savedSearchId = id)
 
     /** The search screen's ViewModel, listing the songs of the artist [artistId] */
-    fun artistSongs(artistId: String): SearchViewModel = SearchViewModel("", artistId, app.tabs, app.tags, app.settings, app.account)
+    fun artistSongs(artistId: String): SearchViewModel = searchViewModel(SearchDefinition(), artistId = artistId)
+
+    /** A search screen's ViewModel */
+    private fun searchViewModel(definition: SearchDefinition, artistId: String? = null, savedSearchId: Int? = null) = SearchViewModel(
+        definition, artistId, app.tabs, app.tags, app.localSearch, app.savedSearches, app.playHistory, app.settings, app.account, savedSearchId = savedSearchId,
+    )
 
 
     /** The ViewModel of the versions of the song [songId], showing [type] first if it has any */
-    fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, app.reviews, app.tags, app.settings, type)
+    fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, app.reviews, app.tags, app.localSearch, app.settings, type)
 
     /** The tab screen's ViewModel for the tab [tabId]; [openedWithInvite] says whether it was opened from an invite link */
     fun tab(tabId: String, openedWithInvite: Boolean): TabViewModel = tabViewModel(tabId = tabId, entryId = null, openedWithInvite = openedWithInvite)

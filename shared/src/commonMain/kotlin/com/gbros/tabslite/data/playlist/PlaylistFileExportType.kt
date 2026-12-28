@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.playlist
 
+import com.gbros.tabslite.data.search.SavedSearchBackup
 import com.gbros.tabslite.data.tag.TagBackup
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -18,6 +19,8 @@ data class PlaylistFileExportType(
     val settings: JsonObject? = null,
     /** The user's tags with their songs; versions before tags ignore it */
     val tags: List<TagBackup> = emptyList(),
+    /** The searches the user saved; versions before saved searches ignore it */
+    val savedSearches: List<SavedSearchBackup> = emptyList(),
 ) {
     companion object {
         /** The version this app writes, and the newest it reads. A file without one is from before it was written, and is version 1. */

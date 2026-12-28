@@ -1,5 +1,7 @@
 package com.gbros.tabslite.testing
 
+import com.gbros.tabslite.data.search.SearchDefinition
+import com.gbros.tabslite.data.history.Recent
 import com.gbros.tabslite.ui.tags.ManageTagsViewModel
 import com.gbros.tabslite.data.tab.DraftKind
 import com.gbros.tabslite.data.tab.DraftSummary
@@ -451,33 +453,40 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * storage full banner.
      */
     fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, tags = container.tags, account = account, settings = settings, reviews = reviews, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents, folderImporter = container.folderImporter))
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, tags = container.tags, localSearch = container.localSearch, savedSearches = container.savedSearches, account = account, settings = settings, reviews = reviews, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents, folderImporter = container.folderImporter))
         return TestHomeScreen(viewModel, documents).also(::open)
     }
 
     /**
      * Search for [query], as from the search bar
      */
-    fun newSearch(query: String, tagIds: Set<Int> = emptySet()): TestSearchScreen = newSearchScreen(query = query, artistId = null, tagIds = tagIds)
+    fun newSearch(query: String, tagIds: Set<Int> = emptySet(), recent: Recent? = null): TestSearchScreen =
+        newSearchScreen(SearchDefinition(query, tagIds = tagIds, recent = recent))
+
+    /** Open the saved search with [id], as from the Playlists tab */
+    fun newSavedSearch(id: Int): TestSearchScreen = newSearchScreen(savedSearchId = id)
 
     /**
      * Every song by the artist with [artistId], as from an artist's name on a tab
      */
     fun newArtistSongs(artistId: String, artistName: String = ""): TestSearchScreen =
-        newSearchScreen(query = "", artistId = artistId, artistName = artistName)
+        newSearchScreen(artistId = artistId, artistName = artistName)
 
-    /** Opens the search screen for [query], or for the songs of the artist with [artistId] if it's not null */
-    private fun newSearchScreen(query: String, artistId: String?, artistName: String = "", tagIds: Set<Int> = emptySet()): TestSearchScreen {
+    /** Opens the search screen for [definition], or for the songs of the artist with [artistId] or the saved search with [savedSearchId] if it's not null */
+    private fun newSearchScreen(definition: SearchDefinition = SearchDefinition(), artistId: String? = null, artistName: String = "", savedSearchId: Int? = null): TestSearchScreen {
         val viewModel = keep(
             SearchViewModel(
-                query = query,
+                definition = definition,
                 artistId = artistId,
                 tabs = tabs,
                 songTags = container.tags,
+                localSearch = container.localSearch,
+                savedSearches = container.savedSearches,
+                playHistory = playHistory,
                 settings = settings,
                 account = account,
                 artistName = artistName,
-                tagIds = tagIds,
+                savedSearchId = savedSearchId,
             )
         )
         return TestSearchScreen(viewModel).also(::open)
@@ -533,7 +542,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * [type] first if it has any
      */
     fun newSongVersions(songId: String, type: TabType? = null): TestSongVersionScreen {
-        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, account = account, reviews = reviews, tags = container.tags, settings = settings, initialType = type))
+        val viewModel = keep(SongVersionViewModel(songId = songId, tabs = tabs, account = account, reviews = reviews, tags = container.tags, localSearch = container.localSearch, settings = settings, initialType = type))
         return TestSongVersionScreen(viewModel).also(::open)
     }
 

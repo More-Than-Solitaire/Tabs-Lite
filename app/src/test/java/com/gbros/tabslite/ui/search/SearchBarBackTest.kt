@@ -58,7 +58,7 @@ class SearchBarBackTest {
             onRetry = {},
             onNavigateToSongVersions = { _, _ -> },
             onNavigateBack = { timesLeft++ },
-            onNavigateToSearch = { _, _ -> },
+            onNavigateToSearch = {},
             onNavigateToTab = {},
             onNavigateToPlaylistEntry = {},
         )
@@ -73,7 +73,7 @@ class SearchBarBackTest {
             onRetry = {},
             onNavigateToTab = {},
             onNavigateBack = { timesLeft++ },
-            onNavigateToSearch = { _, _ -> },
+            onNavigateToSearch = {},
             onNavigateToPlaylistEntry = {},
         )
     }

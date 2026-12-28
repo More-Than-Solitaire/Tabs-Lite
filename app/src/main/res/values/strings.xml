@@ -1214,7 +1214,41 @@
     <string name="message_tags_changed" translation_description="Short confirmation shown after the user changed the labels on a song or several (NOT guitar tabs)">Tags updated</string>
     <string name="message_tags_change_failed" translation_description="Error shown when saving the labels on a song failed (NOT guitar tabs)">Couldn\'t change the tags</string>
     <string name="message_tags_full" translation_description="Error shown when the user has the most labels for songs there can be, or one is on the most songs it can be on (NOT guitar tabs)">You have too many tags to add all of these</string>
-    <string name="search_tagged_songs_only" translation_description="On the search results when the user searches by their own labels (NOT guitar tabs): only songs they put those labels on were searched">Only your tagged songs</string>
     <string name="message_no_tagged_songs" translation_description="Shown when none of the songs with the user's label match what they searched for">None of your tagged songs match</string>
 
+    <!-- Saved searches and the play history -->
+    <string name="filter_recent" translation_description="Button that filters a search by songs the user opened or played lately">Recent</string>
+    <string name="filter_recent_opened" translation_description="Filter that finds only songs the user opened in this app lately">Opened</string>
+    <string name="filter_recent_played" translation_description="Filter that finds only songs the user played lately, which means the song was open for a minute or more">Played</string>
+    <string name="search_opened_songs" translation_description="What a saved search finds: songs the user opened lately. Shown on its own or in a list like oasis · Opened songs · Chords">Opened songs</string>
+    <string name="search_played_songs" translation_description="What a saved search finds: songs the user played lately. Shown on its own or in a list like oasis · Played songs · Chords">Played songs</string>
+    <string name="song_opened_at" translation_description="Under a song in the list of recently opened songs. %1$s is how long ago or a date, like 2 hours ago or Dec 3">Opened %1$s</string>
+    <string name="song_played_at" translation_description="Under a song in the list of recently played songs. %1$s is how long ago or a date, like 2 hours ago or Dec 3">Played %1$s</string>
+    <string name="play_history_remove_song" translation_description="Menu item that takes one song off the list of songs the user opened or played">Remove from history</string>
+    <string name="play_history_off" translation_description="Above the list of songs the user played, when the Keep play history setting is off">Play history is off, so new songs aren\'t added.</string>
+    <string name="play_history_turn_on" translation_description="Button that turns the Keep play history setting on">Turn on</string>
+    <string name="message_no_played_songs" translation_description="Shown when the list of recently played songs is empty">Songs you play will show up here.</string>
+    <string name="message_no_opened_songs" translation_description="Shown when the list of recently opened songs is empty">Songs you open will show up here.</string>
+    <string name="message_no_recent_songs" translation_description="Shown when none of the songs the user opened or played lately match what they searched for">None of your recent songs match</string>
+    <string name="search_save" translation_description="Button on the search results that saves the search, so it can be opened again from the Playlists page">Save search</string>
+    <string name="search_save_title" translation_description="Title of the dialog that asks what to call a search that is being saved">Save search</string>
+    <string name="saved_search_name" translation_description="Label of the field for the name of a saved search">Name</string>
+    <string name="saved_search_label" translation_description="Accessibility description of the icon that marks a saved search in the list of playlists">Saved search</string>
+    <string name="saved_search_recently_played" translation_description="Name of the saved search every user starts with, which lists the songs they played last">Recently played</string>
+    <string name="saved_search_rename_title" translation_description="Title of the dialog that renames a saved search">Rename saved search</string>
+    <string name="saved_search_update" translation_description="Button that saves the changed filters to the saved search that is open">Update</string>
+    <string name="saved_search_save_as_new" translation_description="Button that saves the changed filters as another saved search, leaving the open one as it was">Save as new</string>
+    <string name="saved_search_missing_tag" translation_description="Shown on a saved search that looked for songs with one of the user\'s own labels, which was deleted">A tag this search used was deleted, so it finds songs without it.</string>
+    <string name="saved_search_nothing_left" translation_description="Shown instead of results on a saved search whose only filter was one of the user\'s own labels, which was deleted">The tag this search looked for was deleted. Search for something else above, or delete this saved search.</string>
+    <string name="saved_search_delete_confirm_title" translation_description="Title of the dialog that asks whether to delete a saved search">Delete saved search?</string>
+    <string name="saved_search_delete_confirm_message" translation_description="Text of the dialog that asks whether to delete a saved search">Only the search is deleted. The songs it finds aren\'t affected.</string>
+    <string name="saved_searches_about" translation_description="Menu item that explains what saved searches are">About saved searches</string>
+    <string name="saved_searches_title" translation_description="Title of the dialog that explains what saved searches are">Saved searches</string>
+    <string name="saved_searches_explanation" translation_description="Explains what saved searches are, in a dialog shown the first time one is opened">A saved search looks like a playlist, but it finds its songs again each time you open it, so it\'s always up to date. Recently played is one: it lists the songs you\'ve played on this device.</string>
+    <string name="saved_searches_how_to" translation_description="Explains how to make a saved search. Save search and Recent are buttons in the app, translated as search_save and filter_recent">To make your own, search for songs, pick filters such as Recent, and tap Save search.</string>
+    <string name="saved_searches_offline" translation_description="Explains which saved searches need an internet connection. Tags are the user\'s own labels for songs (NOT guitar tabs)">Searches of your recent or tagged songs work offline. Others need an internet connection.</string>
+    <string name="message_search_saved" translation_description="Message after a search was saved. Playlists is the name of a page in the app">Search saved to Playlists</string>
+    <string name="message_search_save_failed" translation_description="Error message when a change to a saved search couldn\'t be stored">Couldn\'t save your change. Please try again.</string>
+    <string name="message_saved_searches_full" translation_description="Error message when the user already has as many saved searches as they can have">You have too many saved searches. Delete one to save another.</string>
+    <string name="message_saved_search_deleted" translation_description="Message after a saved search was deleted, with an Undo button">Saved search deleted</string>
 </resources>

@@ -1,5 +1,8 @@
 package com.gbros.tabslite.testing
 
+import com.gbros.tabslite.ui.common.PlaylistsSortBy
+import com.gbros.tabslite.data.search.SearchDefinition
+import com.gbros.tabslite.data.history.Recent
 import com.gbros.tabslite.ui.tags.ManageTagsViewModel
 import com.gbros.tabslite.ui.tags.ManageTagsUiState
 import com.gbros.tabslite.ui.search.SearchTagsUiState
@@ -141,6 +144,9 @@ class TestHomeScreen internal constructor(
 
     override val stateFlows: List<StateFlow<*>> = listOf(state, searchBar.suggestions, searchBar.tags)
 
+    /** Tap Undo on the message */
+    fun tapUndo() = viewModel.onUserMessageAction(UserMessage.Action.UndoDelete).also { viewModel.onUserMessageShown() }
+
     /**
      * Tap Don't show again on the popup saying which files Import tab reads
      */
@@ -185,6 +191,9 @@ class TestHomeScreen internal constructor(
      * Create a new, empty playlist from the Playlists tab
      */
     fun createPlaylist(title: String, description: String = "") = viewModel.createPlaylist(title, description)
+
+    /** Sort the Playlists tab by [sortBy] */
+    fun sortPlaylists(sortBy: PlaylistsSortBy) = viewModel.sortPlaylists(sortBy)
 
     /** Delete [playlist] from the list of playlists (a swipe on iOS) */
     fun deletePlaylist(playlist: Playlist) = viewModel.deletePlaylist(playlist.playlistId)
@@ -445,6 +454,9 @@ class TestSearchBar internal constructor(private val searchBar: TabSearchBarView
     /** The user's tags in the row above the keyboard */
     val tags: StateFlow<SearchTagsUiState> = searchBar.searchTags
 
+    /** Tap Opened or Played in the row above the keyboard */
+    fun tapRecent(recent: Recent) = searchBar.onRecentToggled(recent)
+
     /** Tap the tag called [name] in the row above the keyboard */
     fun tapTag(name: String) = searchBar.onTagToggled(tags.value.tags.first { it.tag.name == name }.tag.tagId)
 }
@@ -504,6 +516,36 @@ class TestSearchScreen internal constructor(
 
     /** Tap Search all kinds of tab, under the last result */
     fun searchAllTypes() = viewModel.onSearchAllTypes()
+
+    /** Search for [definition] in a saved search's search bar */
+    fun searchFor(definition: SearchDefinition) = viewModel.changeTo(definition)
+
+    /** Tap the X on the Opened or Played chip */
+    fun removeRecent() = viewModel.onRecentRemoved()
+
+    /** Tap Save search, or Save as new, and call it [name] */
+    fun save(name: String) = viewModel.save(name)
+
+    /** Tap Update */
+    fun updateSaved() = viewModel.updateSaved()
+
+    /** Rename the saved search to [name] from its menu */
+    fun rename(name: String) = viewModel.renameSaved(name)
+
+    /** Delete the saved search from its menu, confirming it */
+    fun delete() = viewModel.deleteSaved()
+
+    /** Close the dialog that says what saved searches are */
+    fun closeExplanation() = viewModel.onSavedSearchesExplained()
+
+    /** Long press the song named [name] and tap Remove from history */
+    fun removeFromHistory(name: String) = viewModel.removeFromHistory(state.value.localResults.first { it.tab.songName == name }.tab)
+
+    /** Tap Clear play history in the menu, confirming it */
+    fun clearHistory() = viewModel.clearPlayHistory()
+
+    /** Turn Keep play history on or off in the menu */
+    fun keepHistory(on: Boolean) = viewModel.setKeepPlayHistory(on)
 }
 
 /**

@@ -4181,6 +4181,42 @@
         }
       }
     },
+    "filter_recent": {
+      "comment": "Button that filters a search by songs the user opened or played lately",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent"
+          }
+        }
+      }
+    },
+    "filter_recent_opened": {
+      "comment": "Filter that finds only songs the user opened in this app lately",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opened"
+          }
+        }
+      }
+    },
+    "filter_recent_played": {
+      "comment": "Filter that finds only songs the user played lately, which means the song was open for a minute or more",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Played"
+          }
+        }
+      }
+    },
     "filter_value_with_count": {
       "comment": "Something to filter songs by, with how many songs that would leave. %1$@ is its name, like Novice or a playlist's title",
       "extractionState": "manual",
@@ -6104,7 +6140,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Favorites, playlists and settings"
+            "value": "Favorites, playlists, tags and settings"
           }
         }
       }
@@ -7201,6 +7237,42 @@
         }
       }
     },
+    "message_no_opened_songs": {
+      "comment": "Shown when the list of recently opened songs is empty",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Songs you open will show up here."
+          }
+        }
+      }
+    },
+    "message_no_played_songs": {
+      "comment": "Shown when the list of recently played songs is empty",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Songs you play will show up here."
+          }
+        }
+      }
+    },
+    "message_no_recent_songs": {
+      "comment": "Shown when none of the songs the user opened or played lately match what they searched for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None of your recent songs match"
+          }
+        }
+      }
+    },
     "message_no_review_responses": {
       "comment": "Shown on the screen listing what moderators decided about the user's tabs and fixes, when there's nothing in it",
       "extractionState": "manual",
@@ -7831,6 +7903,30 @@
         }
       }
     },
+    "message_saved_search_deleted": {
+      "comment": "Message after a saved search was deleted, with an Undo button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved search deleted"
+          }
+        }
+      }
+    },
+    "message_saved_searches_full": {
+      "comment": "Error message when the user already has as many saved searches as they can have",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have too many saved searches. Delete one to save another."
+          }
+        }
+      }
+    },
     "message_search_no_internet": {
       "comment": "Error message shown when a search is attempted with no internet connection",
       "extractionState": "manual",
@@ -7839,6 +7935,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "You're not connected to the internet."
+          }
+        }
+      }
+    },
+    "message_search_save_failed": {
+      "comment": "Error message when a change to a saved search couldn't be stored",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save your change. Please try again."
+          }
+        }
+      }
+    },
+    "message_search_saved": {
+      "comment": "Message after a search was saved. Playlists is the name of a page in the app",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search saved to Playlists"
           }
         }
       }
@@ -9007,6 +9127,30 @@
         }
       }
     },
+    "play_history_off": {
+      "comment": "Above the list of songs the user played, when the Keep play history setting is off",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play history is off, so new songs aren't added."
+          }
+        }
+      }
+    },
+    "play_history_remove_song": {
+      "comment": "Menu item that takes one song off the list of songs the user opened or played",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from history"
+          }
+        }
+      }
+    },
     "play_history_title": {
       "comment": "Title of the setting that makes the app remember which guitar tabs were opened and played",
       "extractionState": "manual",
@@ -9015,6 +9159,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep play history"
+          }
+        }
+      }
+    },
+    "play_history_turn_on": {
+      "comment": "Button that turns the Keep play history setting on",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on"
           }
         }
       }
@@ -9775,6 +9931,210 @@
         }
       }
     },
+    "saved_search_delete_confirm_message": {
+      "comment": "Text of the dialog that asks whether to delete a saved search",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the search is deleted. The songs it finds aren't affected."
+          }
+        }
+      }
+    },
+    "saved_search_delete_confirm_title": {
+      "comment": "Title of the dialog that asks whether to delete a saved search",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete saved search?"
+          }
+        }
+      }
+    },
+    "saved_search_label": {
+      "comment": "Accessibility description of the icon that marks a saved search in the list of playlists",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved search"
+          }
+        }
+      }
+    },
+    "saved_search_missing_tag": {
+      "comment": "Shown on a saved search that looked for songs with one of the user's own labels, which was deleted",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tag this search used was deleted, so it finds songs without it."
+          }
+        }
+      }
+    },
+    "saved_search_name": {
+      "comment": "Label of the field for the name of a saved search",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        }
+      }
+    },
+    "saved_search_nothing_left": {
+      "comment": "Shown instead of results on a saved search whose only filter was one of the user's own labels, which was deleted",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The tag this search looked for was deleted. Search for something else above, or delete this saved search."
+          }
+        }
+      }
+    },
+    "saved_search_recently_played": {
+      "comment": "Name of the saved search every user starts with, which lists the songs they played last",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recently played"
+          }
+        }
+      }
+    },
+    "saved_search_rename_title": {
+      "comment": "Title of the dialog that renames a saved search",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename saved search"
+          }
+        }
+      }
+    },
+    "saved_search_save_as_new": {
+      "comment": "Button that saves the changed filters as another saved search, leaving the open one as it was",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as new"
+          }
+        }
+      }
+    },
+    "saved_search_update": {
+      "comment": "Button that saves the changed filters to the saved search that is open",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update"
+          }
+        }
+      }
+    },
+    "saved_searches_about": {
+      "comment": "Menu item that explains what saved searches are",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About saved searches"
+          }
+        }
+      }
+    },
+    "saved_searches_explanation": {
+      "comment": "Explains what saved searches are, in a dialog shown the first time one is opened",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A saved search looks like a playlist, but it finds its songs again each time you open it, so it's always up to date. Recently played is one: it lists the songs you've played on this device."
+          }
+        }
+      }
+    },
+    "saved_searches_how_to": {
+      "comment": "Explains how to make a saved search. Save search and Recent are buttons in the app, translated as search_save and filter_recent",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To make your own, search for songs, pick filters such as Recent, and tap Save search."
+          }
+        }
+      }
+    },
+    "saved_searches_offline": {
+      "comment": "Explains which saved searches need an internet connection. Tags are the user's own labels for songs (NOT guitar tabs)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Searches of your recent or tagged songs work offline. Others need an internet connection."
+          }
+        }
+      }
+    },
+    "saved_searches_title": {
+      "comment": "Title of the dialog that explains what saved searches are",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved searches"
+          }
+        }
+      }
+    },
+    "search_opened_songs": {
+      "comment": "What a saved search finds: songs the user opened lately. Shown on its own or in a list like oasis · Opened songs · Chords",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opened songs"
+          }
+        }
+      }
+    },
+    "search_played_songs": {
+      "comment": "What a saved search finds: songs the user played lately. Shown on its own or in a list like oasis · Played songs · Chords",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Played songs"
+          }
+        }
+      }
+    },
     "search_result_type_count": {
       "comment": "Badge on a search result: a kind of tab (e.g. Chords) and how many versions of that kind the song has",
       "extractionState": "manual",
@@ -9787,14 +10147,26 @@
         }
       }
     },
-    "search_tagged_songs_only": {
-      "comment": "On the search results when the user searches by their own labels (NOT guitar tabs): only songs they put those labels on were searched",
+    "search_save": {
+      "comment": "Button on the search results that saves the search, so it can be opened again from the Playlists page",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only your tagged songs"
+            "value": "Save search"
+          }
+        }
+      }
+    },
+    "search_save_title": {
+      "comment": "Title of the dialog that asks what to call a search that is being saved",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save search"
           }
         }
       }
@@ -10659,6 +11031,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not selected"
+          }
+        }
+      }
+    },
+    "song_opened_at": {
+      "comment": "Under a song in the list of recently opened songs. %1$@ is how long ago or a date, like 2 hours ago or Dec 3",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opened %1$@"
+          }
+        }
+      }
+    },
+    "song_played_at": {
+      "comment": "Under a song in the list of recently played songs. %1$@ is how long ago or a date, like 2 hours ago or Dec 3",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Played %1$@"
           }
         }
       }

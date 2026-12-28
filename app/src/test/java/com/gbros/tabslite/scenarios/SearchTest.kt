@@ -116,7 +116,7 @@ class SearchTest {
                     onRetry = { retries++ },
                     onNavigateToSongVersions = { _, _ -> },
                     onNavigateBack = {},
-                    onNavigateToSearch = { _, _ -> },
+                    onNavigateToSearch = {},
                     onNavigateToTab = {},
                     onNavigateToPlaylistEntry = {},
                 )

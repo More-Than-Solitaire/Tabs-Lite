@@ -1,9 +1,30 @@
 package com.gbros.tabslite.ui.search
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.lazy.LazyListState
+import kotlin.math.min
+import android.text.format.DateUtils
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.ButtonDefaults
+import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
+import com.gbros.tabslite.data.search.FoundTab
+import com.gbros.tabslite.data.history.Recent
+import com.gbros.tabslite.data.search.SearchDefinition
 import androidx.compose.foundation.clickable
 import com.gbros.tabslite.ui.common.SongListItem
 import com.gbros.tabslite.ui.common.RemovableFilterChip
-import com.gbros.tabslite.data.tag.SongTag
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -72,17 +93,29 @@ import com.gbros.tabslite.ui.common.label
 import kotlinx.serialization.Serializable
 
 
-/** Search results for a query, as typed in a search bar; with [tagIds], of the user's songs that have all of those tags */
+/**
+ * Search results for a query, as typed in a search bar; with [tagIds], of the user's songs that have all of those tags, and with
+ * [recent] (the name of a [Recent]) of the ones that were opened or played
+ */
 @Serializable
-data class SearchRoute(val query: String, val tagIds: List<Int> = emptyList())
+data class SearchRoute(val query: String, val tagIds: List<Int> = emptyList(), val recent: String? = null)
+
+/** The saved search with [id] */
+@Serializable
+data class SavedSearchRoute(val id: Int)
 
 /** Every song by an artist, from an artist name on a tab */
 @Serializable
 data class ArtistSongsRoute(val artistId: String, val artistName: String = "")
 
-/** Opens the search results for [query], only of songs with all the tags [tagIds] if there are any */
-fun NavController.navigateToSearch(query: String, tagIds: Set<Int>) {
-    navigate(SearchRoute(query, tagIds.toList()))
+/** Opens the search results for [definition] */
+fun NavController.navigateToSearch(definition: SearchDefinition) {
+    navigate(SearchRoute(definition.query, definition.tagIds.toList(), definition.recent?.name))
+}
+
+/** Opens the saved search with [id] */
+fun NavController.navigateToSavedSearch(id: Int) {
+    navigate(SavedSearchRoute(id))
 }
 
 /** Opens every song by the artist with [artistId] */
@@ -93,7 +126,7 @@ fun NavController.navigateToArtistSongs(artistId: String, artistName: String) {
 /** Registers the search results' destination: search by title (the normal search) */
 fun NavGraphBuilder.searchScreen(
     onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
-    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
+    onNavigateToSearch: (SearchDefinition) -> Unit,
     onNavigateToTabByTabId: (tabId: String) -> Unit,
     onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
     onNavigateBack: () -> Unit,
@@ -104,10 +137,34 @@ fun NavGraphBuilder.searchScreen(
     composable<SearchRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<SearchRoute>()
         SearchDestination(
-            query = route.query,
-            tagIds = route.tagIds.toSet(),
+            definition = SearchDefinition(route.query, tagIds = route.tagIds.toSet(), recent = Recent.entries.firstOrNull { it.name == route.recent }),
             onNavigateToSongId = onNavigateToSongId,
             onNavigateToSearch = onNavigateToSearch,
+            onNavigateBack = onNavigateBack,
+            onNavigateToTabByTabId = onNavigateToTabByTabId,
+            onNavigateToPlaylistEntryByEntryId = onNavigateToPlaylistEntryByEntryId,
+            onNavigateToCreateTab = onNavigateToCreateTab,
+            tabPane = tabPane,
+        )
+    }
+}
+
+/** Registers a saved search's destination, which looks like search results */
+fun NavGraphBuilder.savedSearchScreen(
+    onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
+    onNavigateToTabByTabId: (tabId: String) -> Unit,
+    onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
+    onNavigateBack: () -> Unit,
+    onNavigateToCreateTab: (songQuery: String) -> Unit,
+    /** Shows a tab beside the results on a wide window */
+    tabPane: TabPane? = null,
+) {
+    composable<SavedSearchRoute> { navBackStackEntry ->
+        SearchDestination(
+            savedSearchId = navBackStackEntry.toRoute<SavedSearchRoute>().id,
+            onNavigateToSongId = onNavigateToSongId,
+            // it looks for something else itself, so that can be saved
+            onNavigateToSearch = null,
             onNavigateBack = onNavigateBack,
             onNavigateToTabByTabId = onNavigateToTabByTabId,
             onNavigateToPlaylistEntryByEntryId = onNavigateToPlaylistEntryByEntryId,
@@ -120,7 +177,7 @@ fun NavGraphBuilder.searchScreen(
 /** Registers the destination with every song by an artist */
 fun NavGraphBuilder.artistSongsScreen(
     onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
-    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
+    onNavigateToSearch: (SearchDefinition) -> Unit,
     onNavigateToTabByTabId: (tabId: String) -> Unit,
     onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
     onNavigateBack: () -> Unit,
@@ -144,12 +201,13 @@ fun NavGraphBuilder.artistSongsScreen(
 /** Connects a [SearchViewModel] to the [SearchScreen], for each of the routes above */
 @Composable
 private fun SearchDestination(
-    query: String = "",
-    tagIds: Set<Int> = emptySet(),
+    definition: SearchDefinition = SearchDefinition(),
+    savedSearchId: Int? = null,
     artistId: String? = null,
     artistName: String = "",
     onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
-    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
+    /** Opens the results of another search, or null to show them here */
+    onNavigateToSearch: ((SearchDefinition) -> Unit)?,
     onNavigateBack: () -> Unit,
     onNavigateToTabByTabId: (tabId: String) -> Unit,
     onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
@@ -157,9 +215,24 @@ private fun SearchDestination(
     tabPane: TabPane?,
 ) {
     val app = LocalContext.current.appContainer
-    val viewModel = viewModel { SearchViewModel(query, artistId, app.tabs, app.tags, app.settings, app.account, artistName, tagIds) }
+    val viewModel = viewModel {
+        SearchViewModel(
+            definition, artistId, app.tabs, app.tags, app.localSearch, app.savedSearches, app.playHistory, app.settings, app.account, artistName, savedSearchId,
+        )
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchBar = rememberTabsSearchBarState(viewModel.tabSearchBarViewModel)
+    val savedSearchActions = remember(viewModel) {
+        SavedSearchActions(
+            onSave = viewModel::save,
+            onUpdate = viewModel::updateSaved,
+            onRename = viewModel::renameSaved,
+            onDelete = viewModel::deleteSaved,
+            onExplained = viewModel::onSavedSearchesExplained,
+            onClearHistory = viewModel::clearPlayHistory,
+            onKeepHistoryChange = viewModel::setKeepPlayHistory,
+        )
+    }
 
     TabListDetail(tabPane) { openTab ->
         SearchScreen(
@@ -169,12 +242,18 @@ private fun SearchDestination(
             onRetry = viewModel::onRetry,
             onNavigateToSongVersions = onNavigateToSongId,
             onNavigateBack = onNavigateBack,
-            onNavigateToSearch = onNavigateToSearch,
+            // a search that was just saved is the saved one from then on too
+            onNavigateToSearch = onNavigateToSearch.takeIf { state.saved == null } ?: viewModel::changeTo,
             onNavigateToTab = { id -> openTab(TabTarget.Tab(id, TabSource.SEARCH)) { onNavigateToTabByTabId(id) } },
             onNavigateToPlaylistEntry = { id -> openTab(TabTarget.PlaylistEntry(id, TabSource.SEARCH)) { onNavigateToPlaylistEntryByEntryId(id) } },
             onNavigateToCreateTab = onNavigateToCreateTab,
             onTypeToggled = viewModel::onTypeToggled,
             onSearchAllTypes = viewModel::onSearchAllTypes,
+            onTagRemoved = viewModel::onTagRemoved,
+            onRecentRemoved = viewModel::onRecentRemoved,
+            onRemoveFromHistory = viewModel::removeFromHistory,
+            savedSearchActions = savedSearchActions,
+            onUserMessageShown = viewModel::onUserMessageShown,
         )
     }
 }
@@ -188,15 +267,24 @@ fun SearchScreen(
     onRetry: () -> Unit,
     onNavigateToSongVersions: (songId: String, type: TabType?) -> Unit,
     onNavigateBack: () -> Unit,
-    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
+    onNavigateToSearch: (SearchDefinition) -> Unit,
     onNavigateToTab: (tabId: String) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     /** Writes a tab for the song searched for, or null where there's no query to write one for */
     onNavigateToCreateTab: ((songQuery: String) -> Unit)? = null,
     onTypeToggled: (TabType) -> Unit = {},
     onSearchAllTypes: () -> Unit = {},
+    onTagRemoved: (tagId: Int) -> Unit = {},
+    onRecentRemoved: () -> Unit = {},
+    /** Forgets that a song was opened and played */
+    onRemoveFromHistory: (Tab) -> Unit = {},
+    savedSearchActions: SavedSearchActions = SavedSearchActions(),
+    onUserMessageShown: () -> Unit = {},
 ) {
     val lazyColumnState = rememberLazyListState()
+    var naming by rememberSaveable { mutableStateOf(false) }
+    val currentOnNavigateBack by rememberUpdatedState(onNavigateBack)
+    LaunchedEffect(state.isDeleted) { if (state.isDeleted) currentOnNavigateBack() }
 
     Column(
         modifier = Modifier
@@ -213,18 +301,29 @@ fun SearchScreen(
             onNavigateToPlaylistEntry = onNavigateToPlaylistEntry,
         )
 
-        state.selectedTypes?.let { selectedTypes ->
-            TabTypeFilter(selectedTypes = selectedTypes, onTypeToggled = onTypeToggled)
+        state.saved?.let { saved -> SavedSearchHeader(state, saved, onSaveAsNew = { naming = true }, actions = savedSearchActions) }
+        SearchFilters(
+            state = state,
+            onTagRemoved = { tagId -> if (state.tags.size == 1 && state.recent == null && state.query.isBlank()) onNavigateBack() else onTagRemoved(tagId) },
+            onRecentRemoved = { if (state.tags.isEmpty() && state.query.isBlank()) onNavigateBack() else onRecentRemoved() },
+            onTypeToggled = onTypeToggled,
+            // a saved search has its own buttons
+            onSave = { naming = true }.takeIf { state.canSave && state.saved == null },
+        )
+
+        if (state.hasNothingToFind) {
+            CenteredMessage { InfoCard(text = stringResource(R.string.saved_search_nothing_left)) }
+            return@Column
         }
 
-        if (state.isTagSearch) {
-            TaggedSongs(
+        if (state.isLocal) {
+            if (state.recent != null && !state.keepPlayHistory) HistoryOffRow(onTurnOn = { savedSearchActions.onKeepHistoryChange(true) })
+            LocalResults(
                 state = state,
-                onRemoveTag = { tag ->
-                    val left = state.tags.mapTo(mutableSetOf()) { it.tagId } - tag.tagId
-                    if (left.isEmpty() && state.query.isBlank()) onNavigateBack() else onNavigateToSearch(state.query, left)
-                },
+                listState = lazyColumnState,
                 onNavigateToTab = onNavigateToTab,
+                onRemoveFromHistory = onRemoveFromHistory,
+                onSearchAllTypes = onSearchAllTypes,
             )
             return@Column
         }
@@ -297,11 +396,24 @@ fun SearchScreen(
     }
 
     // not after an error, which waits for Try again (otherwise a failing network is asked again and again)
-    LaunchedEffect(key1 = lazyColumnState.canScrollForward, key2 = state.loadingState, key3 = state.results) {
+    LaunchedEffect(lazyColumnState.canScrollForward, state.loadingState, state.results, state.localResults) {
         if (!lazyColumnState.canScrollForward && !state.allResultsLoaded && state.loadingState !is LoadingState.Error) {
             onMoreSearchResultsNeeded()
         }
     }
+
+    if (naming) {
+        val definition = SearchDefinition(state.query, recent = state.recent)
+        SearchNameDialog(
+            title = stringResource(R.string.search_save_title),
+            initialName = searchDescription(definition, state.tags.map { it.name }),
+            confirmLabel = stringResource(R.string.generic_action_save),
+            onConfirm = { naming = false; savedSearchActions.onSave(it) },
+            onDismiss = { naming = false },
+        )
+    }
+
+    UserMessageSnackbarHost(message = state.userMessage, onMessageShown = onUserMessageShown)
 
     // Back goes home from here (or to the screen the search shortcut was used on), not to an earlier search; while the
     // search bar is open, Back is left to it, to close it
@@ -310,28 +422,103 @@ fun SearchScreen(
     }
 }
 
-/** The user's songs with the tags they search by, which are chips that remove them */
+/** The filters of the search on one row, which can be scrolled, and a button that saves it unless [onSave] is null */
 @Composable
-private fun TaggedSongs(state: SearchUiState, onRemoveTag: (SongTag) -> Unit, onNavigateToTab: (tabId: String) -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.readableWidth(ListMaxWidth).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-    ) {
-        for (tag in state.tags) RemovableFilterChip(tag.name, onRemove = { onRemoveTag(tag) })
-        Text(stringResource(R.string.search_tagged_songs_only), style = MaterialTheme.typography.bodyMedium)
-    }
-    if (state.taggedTabs.isEmpty()) {
-        if (state.loadingState is LoadingState.Success) CenteredMessage { InfoCard(text = stringResource(R.string.message_no_tagged_songs)) }
-        return
-    }
-    CenteredListWidth(contentPadding = navigationBarPadding()) { sides ->
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = sides) {
-            items(items = state.taggedTabs, key = { it.tabId }) { tab ->
-                SongListItem(song = tab, modifier = Modifier.clickable { onNavigateToTab(tab.tabId) })
+private fun SearchFilters(state: SearchUiState, onTagRemoved: (tagId: Int) -> Unit, onRecentRemoved: () -> Unit, onTypeToggled: (TabType) -> Unit, onSave: (() -> Unit)?) {
+    if (state.selectedTypes == null && onSave == null) return
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.readableWidth(ListMaxWidth)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+        ) {
+            state.recent?.let { RemovableFilterChip(it.label(), onRemove = onRecentRemoved) }
+            for (tag in state.tags) RemovableFilterChip(tag.name, onRemove = { onTagRemoved(tag.tagId) })
+            state.selectedTypes?.let { TabTypeFilter(selectedTypes = it, onTypeToggled = onTypeToggled) }
+        }
+        if (onSave != null) {
+            TextButton(onClick = onSave, modifier = Modifier.padding(end = 8.dp)) {
+                Icon(Icons.Outlined.BookmarkAdd, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.search_save))
             }
         }
     }
+}
+
+/** Says that no more songs are added to what was opened and played, with a button that changes that */
+@Composable
+private fun HistoryOffRow(onTurnOn: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.readableWidth(ListMaxWidth).padding(horizontal = 16.dp)) {
+        Text(stringResource(R.string.play_history_off), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        TextButton(onClick = onTurnOn) { Text(stringResource(R.string.play_history_turn_on)) }
+    }
+}
+
+/** This device's songs that match, or why there are none */
+@Composable
+private fun LocalResults(
+    state: SearchUiState, listState: LazyListState, onNavigateToTab: (tabId: String) -> Unit, onRemoveFromHistory: (Tab) -> Unit, onSearchAllTypes: () -> Unit,
+) {
+    if (state.localResults.isEmpty()) {
+        if (state.loadingState !is LoadingState.Success) return
+        val isWholeHistory = state.recent != null && state.query.isBlank() && state.tags.isEmpty() && !state.canSearchAllTypes
+        if (isWholeHistory && !state.keepPlayHistory) return  // which is already said above
+        CenteredMessage {
+            Column {
+                InfoCard(text = stringResource(
+                    when {
+                        isWholeHistory && state.recent == Recent.Played -> R.string.message_no_played_songs
+                        isWholeHistory -> R.string.message_no_opened_songs
+                        state.recent != null -> R.string.message_no_recent_songs
+                        else -> R.string.message_no_tagged_songs
+                    }
+                ))
+                if (state.canSearchAllTypes) SearchAllTypesButton(onClick = onSearchAllTypes)
+            }
+        }
+        return
+    }
+    CenteredListWidth(contentPadding = navigationBarPadding()) { sides ->
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), state = listState, contentPadding = sides) {
+            items(items = state.localResults, key = { it.tab.tabId }) { found ->
+                LocalResult(found, state.recent, onClick = { onNavigateToTab(found.tab.tabId) }, onRemoveFromHistory = { onRemoveFromHistory(found.tab) })
+            }
+            if (state.canSearchAllTypes) item { SearchAllTypesButton(onClick = onSearchAllTypes) }
+        }
+    }
+}
+
+/** A song found on this device; if it's [recent], with when that was, and a long press offers to forget it */
+@Composable
+private fun LocalResult(found: FoundTab, recent: Recent?, onClick: () -> Unit, onRemoveFromHistory: () -> Unit) {
+    val at = found.at
+    if (recent == null || at == null) {
+        SongListItem(song = found.tab, modifier = Modifier.clickable(onClick = onClick))
+        return
+    }
+    var showMenu by remember { mutableStateOf(false) }
+    val removeLabel = stringResource(R.string.play_history_remove_song)
+    Box {
+        SongListItem(
+            song = found.tab,
+            detail = stringResource(if (recent == Recent.Played) R.string.song_played_at else R.string.song_opened_at, relativeTime(at)),
+            modifier = Modifier
+                .combinedClickable(onClick = onClick, onLongClickLabel = stringResource(R.string.playlist_menu_more), onLongClick = { showMenu = true })
+                .semantics { customActions = listOf(CustomAccessibilityAction(removeLabel) { onRemoveFromHistory(); true }) },
+        )
+        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            DropdownMenuItem(text = { Text(removeLabel) }, onClick = { showMenu = false; onRemoveFromHistory() })
+        }
+    }
+}
+
+/** How long ago [at] (in ms since the epoch) was, as "2 hours ago", or its date after a week */
+@Composable
+private fun relativeTime(at: Long): String {
+    LocalConfiguration.current  // in another language once that changes
+    val now = System.currentTimeMillis()
+    // never "in 0 minutes" or "0 minutes ago"
+    return DateUtils.getRelativeTimeSpanString(min(at, now - DateUtils.MINUTE_IN_MILLIS), now, DateUtils.MINUTE_IN_MILLIS).toString()
 }
 
 /** A message (or progress indicator) in the middle of the screen, in place of the results */
@@ -384,27 +571,19 @@ private fun WriteTabRow(query: String, onClick: () -> Unit) {
     }
 }
 
-/** Chips that pick which kinds of tab the results include */
+/** Chips that pick which kinds of tab the results include, emitted into the row it's called from */
 @Composable
 private fun TabTypeFilter(selectedTypes: Set<TabType>, onTypeToggled: (TabType) -> Unit) {
-    Row(
-        modifier = Modifier
-            .readableWidth(ListMaxWidth)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        for (type in TabType.entries) {
-            val selected = type in selectedTypes
-            FilterChip(
-                selected = selected,
-                onClick = { onTypeToggled(type) },
-                label = { Text(type.label()) },
-                leadingIcon = if (selected) {
-                    { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
-                } else null,
-            )
-        }
+    for (type in TabType.entries) {
+        val selected = type in selectedTypes
+        FilterChip(
+            selected = selected,
+            onClick = { onTypeToggled(type) },
+            label = { Text(type.label()) },
+            leadingIcon = if (selected) {
+                { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+            } else null,
+        )
     }
 }
 
@@ -433,7 +612,7 @@ private fun SearchScreenPreview() {
             onRetry = {},
             onNavigateToSongVersions = { _, _ -> },
             onNavigateBack = {},
-            onNavigateToSearch = { _, _ -> },
+            onNavigateToSearch = {},
             onNavigateToTab = {},
             onNavigateToPlaylistEntry = {},
             onNavigateToCreateTab = {}
@@ -453,7 +632,7 @@ private fun SearchScreenPreviewError() {
             onRetry = {},
             onNavigateToSongVersions = { _, _ -> },
             onNavigateBack = {},
-            onNavigateToSearch = { _, _ -> },
+            onNavigateToSearch = {},
             onNavigateToTab = {},
             onNavigateToPlaylistEntry = {},
         )

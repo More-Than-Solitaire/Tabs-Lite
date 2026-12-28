@@ -1,5 +1,8 @@
 package com.gbros.tabslite.ui.home
 
+import com.gbros.tabslite.data.search.SavedSearchDetails
+import com.gbros.tabslite.data.search.SavedSearch
+import com.gbros.tabslite.ui.search.SavedSearchListItem
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,17 +55,19 @@ import com.gbros.tabslite.ui.theme.AppTheme
 /** The home screen's Playlists page: the user's playlists, and a button to create one */
 @Composable
 fun PlaylistListView(
-    /** The playlists to show: all of them, or the ones that match [query] */
-    playlists: List<Playlist>,
+    /** The playlists and saved searches to show: all of them, or the ones that match [query] */
+    items: List<PlaylistsItem>,
     /** Sync IDs of the playlists shared with a link */
     sharedSyncIds: Set<String>,
     /** Sync IDs of the playlists shared with people */
     sharedWithPeopleSyncIds: Set<String> = emptySet(),
     /**
      * How many playlists the user has, whether they match the search or not. The search field only
-     * shows once there are playlists to search.
+     * shows once there's something to search.
      */
-    playlistCount: Int = playlists.size,
+    playlistCount: Int = items.count { it is PlaylistsItem.OfPlaylist },
+    /** How many saved searches the user has, whether they match the search or not */
+    savedSearchCount: Int = items.count { it is PlaylistsItem.OfSearch },
     /** The text the playlists are filtered by */
     query: String = "",
     /** The user changed the search text */
@@ -70,7 +75,9 @@ fun PlaylistListView(
     /** Creates a playlist from the create dialog */
     onCreatePlaylist: (title: String, description: String) -> Unit,
     /** Opens a playlist */
-    onNavigateToPlaylist: (playlistId: Int) -> Unit
+    onNavigateToPlaylist: (playlistId: Int) -> Unit,
+    /** Opens a saved search */
+    onNavigateToSavedSearch: (id: Int) -> Unit,
 ) {
     var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
     // what the field shows is kept here, so typing never waits on the ViewModel
@@ -82,7 +89,7 @@ fun PlaylistListView(
         // Beside the tabs in landscape the page starts at the top of the screen, so the search field went under the
         // status bar (ANDROID-6Z); above them (portrait) the screen has already taken the status bar, so this adds nothing
         Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
-            if (playlistCount > 0 || searchText.isNotEmpty()) {
+            if (playlistCount > 0 || savedSearchCount > 1 || searchText.isNotEmpty()) {
                 // closing the keyboard is done searching: the field lets go of focus and keeps filtering
                 var searchFocused by remember { mutableStateOf(false) }
                 ClearFocusWhenKeyboardCloses(focused = searchFocused)
@@ -107,7 +114,7 @@ fun PlaylistListView(
                 )
             }
 
-            if (playlists.isEmpty() && playlistCount > 0) {
+            if (items.isEmpty() && playlistCount + savedSearchCount > 0) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -117,7 +124,7 @@ fun PlaylistListView(
                     InfoCard(text = stringResource(R.string.playlist_search_no_results))
                 }
             } else {
-                PlaylistList(playlists, sharedSyncIds, sharedWithPeopleSyncIds, onNavigateToPlaylist)
+                PlaylistList(items, hasPlaylists = playlistCount > 0, sharedSyncIds, sharedWithPeopleSyncIds, onNavigateToPlaylist, onNavigateToSavedSearch)
             }
         }
 
@@ -145,15 +152,17 @@ fun PlaylistListView(
     }
 }
 
-/** The list of [playlists], or a message if it's empty */
+/** The list of playlists and saved searches, with how to make a playlist if the user has none */
 @Composable
 private fun PlaylistList(
-    playlists: List<Playlist>,
+    items: List<PlaylistsItem>,
+    hasPlaylists: Boolean,
     sharedSyncIds: Set<String>,
     sharedWithPeopleSyncIds: Set<String>,
     onNavigateToPlaylist: (playlistId: Int) -> Unit,
+    onNavigateToSavedSearch: (id: Int) -> Unit,
 ) {
-    if (playlists.isEmpty()) {
+    if (items.isEmpty()) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -171,13 +180,29 @@ private fun PlaylistList(
                 item {
                     Spacer(modifier = Modifier.height(height = 6.dp))
                 }
-                items(playlists, key = { it.playlistId }) { playlist ->
-                    PlaylistListItem(
-                        playlist = playlist,
-                        isShared = playlist.syncId in sharedSyncIds,
-                        isSharedWithPeople = playlist.syncId in sharedWithPeopleSyncIds,
-                    ) {
-                        onNavigateToPlaylist(playlist.playlistId)
+                items(
+                    items,
+                    key = {
+                        when (it) {
+                            is PlaylistsItem.OfPlaylist -> "playlist ${it.playlist.playlistId}"
+                            is PlaylistsItem.OfSearch -> "search ${it.details.id}"
+                        }
+                    },
+                ) { item ->
+                    when (item) {
+                        is PlaylistsItem.OfPlaylist -> PlaylistListItem(
+                            playlist = item.playlist,
+                            isShared = item.playlist.syncId in sharedSyncIds,
+                            isSharedWithPeople = item.playlist.syncId in sharedWithPeopleSyncIds,
+                        ) { onNavigateToPlaylist(item.playlist.playlistId) }
+                        is PlaylistsItem.OfSearch -> SavedSearchListItem(item.details) { onNavigateToSavedSearch(item.details.id) }
+                    }
+                }
+                if (!hasPlaylists) {
+                    item {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                            InfoCard(text = stringResource(R.string.playlists_empty_description))
+                        }
                     }
                 }
                 item {
@@ -198,10 +223,11 @@ private fun PlaylistListViewPreview() {
     val playlist = Playlist(1, true, "My amazing playlist 1.0.1", 12345, 12345, "The playlist that I'm going to use to test this playlist entry item thing with lots of text.")
     AppTheme {
         PlaylistListView(
-            playlists = (1..4).map { id -> playlist.copy(playlistId = id) },  // the list is keyed by ID
+            items = listOf(PlaylistsItem.OfSearch(SavedSearchDetails.of(SavedSearch.recentlyPlayed(now = 0), emptyList()))) + (1..4).map { id -> PlaylistsItem.OfPlaylist(playlist.copy(playlistId = id)) },  // the list is keyed by ID
             sharedSyncIds = setOf(playlist.syncId),
             onCreatePlaylist = { _, _ -> },
-            onNavigateToPlaylist = {}
+            onNavigateToPlaylist = {},
+            onNavigateToSavedSearch = {},
         )
     }
 }
@@ -210,6 +236,6 @@ private fun PlaylistListViewPreview() {
 @Composable @Preview
 private fun NoPlaylistsPreview() {
     AppTheme {
-        PlaylistListView(playlists = emptyList(), sharedSyncIds = emptySet(), onCreatePlaylist = { _, _ -> }, onNavigateToPlaylist = {})
+        PlaylistListView(items = emptyList(), sharedSyncIds = emptySet(), onCreatePlaylist = { _, _ -> }, onNavigateToPlaylist = {}, onNavigateToSavedSearch = {})
     }
 }

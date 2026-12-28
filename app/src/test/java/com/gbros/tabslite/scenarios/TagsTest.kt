@@ -55,7 +55,7 @@ class TagsTest {
     /** The names of the songs found */
     private fun TestApp.foundIn(search: TestSearchScreen): List<String> {
         settle()
-        return search.state.shown().taggedTabs.map { it.songName }
+        return search.state.shown().localResults.map { it.tab.songName }
     }
 
     @Test

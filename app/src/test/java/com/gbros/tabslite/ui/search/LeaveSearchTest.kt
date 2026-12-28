@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.search
 
+import com.gbros.tabslite.data.search.SearchDefinition
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -49,16 +50,16 @@ class LeaveSearchTest {
         compose.runOnIdle {
             navController.navigateToQuickSearch()
             SearchShortcut.consume()
-            navController.navigateToSearch("creep", emptySet())
+            navController.navigateToSearch(SearchDefinition("creep"))
         }
-        compose.runOnIdle { navController.navigateToSearch("karma police", emptySet()) }
+        compose.runOnIdle { navController.navigateToSearch(SearchDefinition("karma police")) }
         compose.runOnIdle { navController.leaveSearch() }
         compose.runOnIdle { assertEquals(playlist, navController.currentBackStackEntry!!.id) }
     }
 
     @Test
     fun `leaving any other search goes home`() {
-        compose.runOnIdle { navController.navigateToSearch("creep", emptySet()) }
+        compose.runOnIdle { navController.navigateToSearch(SearchDefinition("creep")) }
         compose.runOnIdle { navController.leaveSearch() }
         compose.runOnIdle { assertTrue(navController.currentDestination!!.hasRoute<HomeRoute>()) }
     }

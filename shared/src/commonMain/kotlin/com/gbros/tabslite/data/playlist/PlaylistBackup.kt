@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data.playlist
 
 import com.gbros.tabslite.data.SettingsBackup
+import com.gbros.tabslite.data.search.SavedSearchBackup
 import com.gbros.tabslite.data.tag.TagBackup
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -21,12 +22,12 @@ object PlaylistBackup {
     sealed interface ReadResult {
         /**
          * [playlists] excludes the Top Tabs playlist, which is never imported. [settings] is null if the file has none
-         * this version knows; each one is checked as it's restored. [tags] leaves out any that can't be read.
+         * this version knows; each one is checked as it's restored. [tags] and [searches] leave out any that can't be read.
          */
-        data class Success(val playlists: List<SelfContainedPlaylist>, val settings: JsonObject? = null, val tags: List<TagBackup> = emptyList()) : ReadResult {
-            /** Whether there are playlists or tags to import. Every export contains a Favorites playlist, so an empty one doesn't count. */
+        data class Success(val playlists: List<SelfContainedPlaylist>, val settings: JsonObject? = null, val tags: List<TagBackup> = emptyList(), val searches: List<SavedSearchBackup> = emptyList()) : ReadResult {
+            /** Whether there are playlists, tags or saved searches to import. Every export contains a Favorites playlist, so an empty one doesn't count. */
             val hasSongs: Boolean
-                get() = tags.isNotEmpty() || playlists.any { it.playlistId != Playlist.FAVORITES_PLAYLIST_ID || it.entries.isNotEmpty() }
+                get() = tags.isNotEmpty() || searches.isNotEmpty() || playlists.any { it.playlistId != Playlist.FAVORITES_PLAYLIST_ID || it.entries.isNotEmpty() }
         }
 
         /** The file is empty, or couldn't be read at all */
@@ -67,10 +68,18 @@ object PlaylistBackup {
                 playlists = playlists.filter { it.playlistId != Playlist.TOP_TABS_PLAYLIST_ID },
                 settings = (root["settings"] as? JsonObject)?.takeIf(SettingsBackup::hasSettings),
                 tags = (root["tags"] as? JsonArray).orEmpty().mapNotNull(::readTag),
+                searches = (root["savedSearches"] as? JsonArray).orEmpty().mapNotNull(::readSearch),
             )
         } catch (_: IllegalArgumentException) {  // includes SerializationException
             ReadResult.Unreadable
         }
+    }
+
+    /** The saved search written as [json], or null if it isn't one */
+    private fun readSearch(json: JsonElement): SavedSearchBackup? = try {
+        lenientJson.decodeFromJsonElement<SavedSearchBackup>(json)
+    } catch (_: IllegalArgumentException) { // includes SerializationException
+        null
     }
 
     /** The tag written as [json], or null if it isn't one, so a bad one doesn't stop the playlists from being imported */

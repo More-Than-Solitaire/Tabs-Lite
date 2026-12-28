@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.ui.common.TabPlace
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -77,7 +78,7 @@ class TabNavigationTest {
         go { navigateToPlaylist(1) }
         go { navigateToPlaylistEntry(10, TabSource.PLAYLIST) }
         go { navigateToArtistSongs("a1", "Oasis") }
-        go { navigateToSearch("wonderwall", emptySet()) }
+        go { navigateToSearch(SearchDefinition("wonderwall")) }
         go { navigateToPlaylistEntry(11, TabSource.SEARCH) }
 
         assertEquals(listOf("entry", "search", "artist", "entry", "playlist", "home"), backStack())

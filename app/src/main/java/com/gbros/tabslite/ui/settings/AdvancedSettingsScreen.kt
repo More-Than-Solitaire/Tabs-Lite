@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.settings
 
+import com.gbros.tabslite.ui.common.ClearPlayHistoryDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -33,7 +34,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -396,24 +396,7 @@ private fun PlayHistorySetting(
             Text(text = stringResource(id = R.string.play_history_clear))
         }
     }
-    if (askToClear) {
-        AlertDialog(
-            title = { Text(text = stringResource(id = R.string.play_history_clear_confirm_title)) },
-            text = { Text(text = stringResource(id = R.string.play_history_clear_confirm_message)) },
-            onDismissRequest = { askToClear = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    askToClear = false
-                    onClear()
-                }) {
-                    Text(text = stringResource(id = R.string.generic_action_clear), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { askToClear = false }) { Text(text = stringResource(id = R.string.play_history_keep)) }
-            },
-        )
-    }
+    if (askToClear) ClearPlayHistoryDialog(onClear = { askToClear = false; onClear() }, onDismiss = { askToClear = false })
 }
 
 /** Opens the website's copyright policy, which says how to send a DMCA notice */
