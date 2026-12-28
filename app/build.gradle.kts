@@ -102,6 +102,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_25
         targetCompatibility = JavaVersion.VERSION_25
+        // Android 7 has no java.time, which kotlinx-datetime needs: without this the app crashes there
+        isCoreLibraryDesugaringEnabled = true
     }
 
     lint {
@@ -129,6 +131,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.android.desugar.jdk.libs)
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
     // no code uses it: it sets the version of the AppCompat that Material's theme brings in

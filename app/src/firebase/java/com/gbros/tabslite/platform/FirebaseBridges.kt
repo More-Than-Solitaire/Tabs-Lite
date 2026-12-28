@@ -37,6 +37,8 @@ import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.functions.functions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import java.util.Date
 
 /**
@@ -220,12 +222,15 @@ class FirebaseFirestoreBridge(
  */
 class FirebaseFunctionsBridge : FunctionsBridge {
     override fun call(name: String, data: Map<String, Any?>?, callback: FunctionsCallback) {
-        try {
-            Firebase.functions.getHttpsCallable(name).call(data?.toFirestoreFields())
-                .addOnSuccessListener { result -> callback.onResult(result.getData()) }
-                .addOnFailureListener { error -> callback.onError(error.toBridgeError()) }
-        } catch (ex: Exception) {
-            callback.onError(ex.toBridgeError())
+        // the SDK sets up TLS the first time it's used, which is too slow for the main thread
+        Dispatchers.IO.asExecutor().execute {
+            try {
+                Firebase.functions.getHttpsCallable(name).call(data?.toFirestoreFields())
+                    .addOnSuccessListener { result -> callback.onResult(result.getData()) }
+                    .addOnFailureListener { error -> callback.onError(error.toBridgeError()) }
+            } catch (ex: Exception) {
+                callback.onError(ex.toBridgeError())
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.gbros.tabslite.platform
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.os.Build
 import androidx.credentials.CreatePublicKeyCredentialRequest
@@ -9,6 +10,7 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.PublicKeyCredential
 import androidx.credentials.exceptions.CreateCredentialCancellationException
+import androidx.credentials.exceptions.CreateCredentialException
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.NoCredentialException
 import androidx.credentials.exceptions.domerrors.InvalidStateError
@@ -35,8 +37,13 @@ class CredentialManagerPasskeys(context: Context) : Passkeys {
             Passkeys.Result.Answer((response as CreatePublicKeyCredentialResponse).registrationResponseJson)
         } catch (_: CreateCredentialCancellationException) {
             Passkeys.Result.Cancelled
-        } catch (ex: CreatePublicKeyCredentialDomException) {
-            if (ex.domError is InvalidStateError) Passkeys.Result.AlreadyAdded else throw ex
+        } catch (ex: CreateCredentialException) {
+            when {
+                ex is CreatePublicKeyCredentialDomException && ex.domError is InvalidStateError -> Passkeys.Result.AlreadyAdded
+                // only asked once it failed, as a password manager may make passkeys without a screen lock
+                !activity.getSystemService(KeyguardManager::class.java).isDeviceSecure -> Passkeys.Result.NoScreenLock
+                else -> throw ex
+            }
         }
     }
 

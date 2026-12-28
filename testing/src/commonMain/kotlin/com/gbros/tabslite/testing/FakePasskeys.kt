@@ -11,12 +11,16 @@ class FakePasskeys : Passkeys {
     /** Whether the user closes the prompts */
     var userCancels = false
 
+    /** Whether the device has a screen lock, without which it can't make a passkey */
+    var hasScreenLock = true
+
     override var isAvailable: Boolean = true
 
     override val deviceName: String = "Test Phone"
 
     override suspend fun create(host: UiHost, optionsJson: String): Passkeys.Result {
         if (userCancels) return Passkeys.Result.Cancelled
+        if (!hasScreenLock) return Passkeys.Result.NoScreenLock
         if (saved.any { it in optionsJson }) return Passkeys.Result.AlreadyAdded
         val id = "passkey-${saved.size}"
         saved += id

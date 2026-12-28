@@ -99,6 +99,7 @@ enum class Message(val key: String) {
     GoogleSignInUnavailable("message_google_sign_in_unavailable"),
     PasskeyAlreadyAdded("message_passkey_already_added"),
     PasskeyFailed("message_passkey_failed"),
+    PasskeyNeedsScreenLock("message_passkey_needs_screen_lock"),
     PasskeyNotFound("message_passkey_not_found"),
     PasskeyNotWorking("message_passkey_not_working"),
     PasskeySignInAgain("message_passkey_sign_in_again"),

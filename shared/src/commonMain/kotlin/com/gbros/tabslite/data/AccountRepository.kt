@@ -502,7 +502,7 @@ class AccountRepository(
                 UsageMetrics.Outcome.SUCCESS
             }
             Passkeys.Result.Cancelled -> UsageMetrics.Outcome.CANCELLED
-            Passkeys.Result.NoPasskey, Passkeys.Result.AlreadyAdded -> UsageMetrics.Outcome.UNAVAILABLE
+            Passkeys.Result.NoPasskey, Passkeys.Result.AlreadyAdded, Passkeys.Result.NoScreenLock -> UsageMetrics.Outcome.UNAVAILABLE
         }
         UsageMetrics.signInFinished("passkey", outcome)
         if (outcome == UsageMetrics.Outcome.UNAVAILABLE) AccountError(Message.PasskeyNotFound) else null
@@ -538,6 +538,7 @@ class AccountRepository(
             is Passkeys.Result.Answer -> AddPasskeyResult.Added(functions.finishPasskeyRegistration(result.json, passkeys.deviceName))
             Passkeys.Result.Cancelled -> AddPasskeyResult.Cancelled
             Passkeys.Result.AlreadyAdded -> AddPasskeyResult.Failed(AccountError(Message.PasskeyAlreadyAdded))
+            Passkeys.Result.NoScreenLock -> AddPasskeyResult.Failed(AccountError(Message.PasskeyNeedsScreenLock))
             Passkeys.Result.NoPasskey -> AddPasskeyResult.Failed(AccountError(Message.PasskeyFailed))
         }
     } catch (ex: CancellationException) {
