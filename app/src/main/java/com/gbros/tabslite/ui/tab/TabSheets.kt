@@ -23,6 +23,7 @@ import com.gbros.tabslite.utilities.openWebPage
 @Stable
 internal class TabSheets(
     simplify: MutableState<Boolean>,
+    viewMode: MutableState<Boolean>,
     note: MutableState<Boolean>,
     editChoice: MutableState<Boolean>,
     importUri: MutableState<String?>,
@@ -32,6 +33,9 @@ internal class TabSheets(
 ) {
     /** The simplify chords sheet; open it with [openSimplify] */
     var simplify by simplify
+
+    /** The picker of how much of the tab is shown */
+    var viewMode by viewMode
 
     /** The user's note on the tab */
     var note by note
@@ -69,13 +73,14 @@ internal class TabSheets(
 @Composable
 internal fun rememberTabSheets(): TabSheets {
     val simplify = rememberSaveable { mutableStateOf(false) }
+    val viewMode = rememberSaveable { mutableStateOf(false) }
     val note = rememberSaveable { mutableStateOf(false) }
     val editChoice = rememberSaveable { mutableStateOf(false) }
     val importUri = rememberSaveable { mutableStateOf<String?>(null) }
     val feedback = rememberSaveable { mutableStateOf(false) }
     val tvSettings = rememberSaveable { mutableStateOf(false) }
     val tvAddToPlaylist = rememberSaveable { mutableStateOf(false) }
-    return remember { TabSheets(simplify, note, editChoice, importUri, feedback, tvSettings, tvAddToPlaylist) }
+    return remember { TabSheets(simplify, viewMode, note, editChoice, importUri, feedback, tvSettings, tvAddToPlaylist) }
 }
 
 /** Shows the [sheets] that are open */
@@ -89,6 +94,18 @@ internal fun TabSheetsHost(
 ) {
     if (sheets.simplify) {
         SimplifyChordsSheet(state = state.chords.simplify, actions = chordActions.simplify, onDismiss = { sheets.simplify = false })
+    }
+
+    if (sheets.viewMode) {
+        ViewModeSheet(
+            selected = state.viewMode,
+            available = state.availableViewModes,
+            onSelect = {
+                sheets.viewMode = false
+                actions.onViewModeChange(it)
+            },
+            onDismiss = { sheets.viewMode = false },
+        )
     }
 
     val tab = state.tab

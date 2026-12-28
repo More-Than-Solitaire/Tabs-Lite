@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.tab
 
+import com.gbros.tabslite.data.chord.ChordNotation
 import kotlin.math.max
 import kotlin.math.min
 
@@ -60,6 +61,13 @@ data class TabText(
             val start = text.length
             content()
             chords.add(ChordSpan(start, text.length, chord, inline, original))
+        }
+
+        /** Appends [chord] in place, shown in place of [original] unless that's null, with room for its button showing its name in [notation] */
+        fun inlineChord(chord: String, original: String?, notation: ChordNotation): Builder = chord(chord, inline = true, original) {
+            // so the text around it isn't under the button
+            mark(TextMark.Hidden) { append(notation.display(chord)) }
+            append("\u00A0\u00A0") // the button's padding
         }
 
         /** Marks the text [content] appends with [mark] */

@@ -8,6 +8,7 @@ import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
+import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.utilities.Screenshot
 
@@ -57,6 +58,8 @@ class TabActions(
     val onZoomFinished: () -> Unit = {},
     /** The user picked the font of the tab */
     val onFontStyleChange: (FontStyle) -> Unit = {},
+    /** The user picked how much of the tab to show */
+    val onViewModeChange: (TabViewMode) -> Unit = {},
     /** Rates the tab from 1 to 5 */
     val onRate: (stars: Int) -> Unit = {},
     /** Saves the user's note on the tab */

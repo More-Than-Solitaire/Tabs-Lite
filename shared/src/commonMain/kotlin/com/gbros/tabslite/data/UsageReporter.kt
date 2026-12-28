@@ -84,6 +84,7 @@ class UsageReporter(
             "pro" to pro,
             "setting.theme" to settings.appTheme.name,
             "setting.font_style" to settings.fontStyle.name,
+            "setting.tab_view_mode" to settings.tabViewMode.name,
             "setting.instrument" to settings.instrument.name,
             "setting.chord_notation" to settings.chordNotation.name,
             "setting.use_flats" to settings.useFlats,

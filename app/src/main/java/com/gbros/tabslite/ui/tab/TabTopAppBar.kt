@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,6 +53,7 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.BackButton
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
+import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.common.AddToPlaylistDialog
 
@@ -125,6 +127,10 @@ fun TabTopAppBar(isFavorite: Boolean,
                  /** Whether tabs are shown in a monospace font, which [onMonospaceToggled] switches */
                  monospace: Boolean = false,
                  onMonospaceToggled: (monospace: Boolean) -> Unit = {},
+                 /** How much of the tab is shown, which the menu says */
+                 viewMode: TabViewMode = TabViewMode.Default,
+                 /** Opens the view mode picker */
+                 onViewModeClick: () -> Unit = {},
                  /** Report a problem with this tab */
                  onReportProblemClick: () -> Unit = {},
                  /** Replaces the Back button, e.g. with the button that hides the list beside the tab */
@@ -230,6 +236,21 @@ fun TabTopAppBar(isFavorite: Boolean,
                             }
                         )
                     }
+                    DropdownMenuItem(
+                        text = {
+                            Row {
+                                Icon(imageVector = Icons.Default.Visibility, contentDescription = null)
+                                Text(
+                                    text = stringResource(R.string.tab_view_mode_item, stringResource(viewMode.nameResId())),
+                                    modifier = Modifier.padding(top = 2.dp, start = 4.dp),
+                                )
+                            }
+                        },
+                        onClick = {
+                            showMenu = false
+                            onViewModeClick()
+                        }
+                    )
                     if (hasChords) {
                         UseFlatsMenuItem(
                             useFlats = useFlats,
