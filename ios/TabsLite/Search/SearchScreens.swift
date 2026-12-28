@@ -124,7 +124,7 @@ struct SearchResultsScreen: View {
 
     @ViewBuilder private var chips: some View {
         if let recent = state.recent { removableChip(recent.label, onRemove: viewModel.onRecentRemoved) }
-        ForEach(state.tags) { tag in removableChip(tag.name) { viewModel.onTagRemoved(tagId: tag.tagId) } }
+        ForEach(state.tags) { tag in removableChip(tag.name, tagColor: tag.color) { viewModel.onTagRemoved(tagId: tag.tagId) } }
         if let selected = state.selectedTypes {
             ForEach(TabType.allCases, id: \.self) { type in
                 TypeChip(type: type, isOn: selected.contains(type)) { viewModel.onTypeToggled(type: type) }
@@ -132,13 +132,13 @@ struct SearchResultsScreen: View {
         }
     }
 
-    /// Something this device's songs are filtered by, which a tap takes away; goes back if nothing would be left to search for
-    private func removableChip(_ name: String, onRemove: @escaping () -> Void) -> some View {
+    /// Something this device's songs are filtered by, in `tagColor` if it's a tag, which a tap takes away; goes back if nothing would be left to search for
+    private func removableChip(_ name: String, tagColor: String? = nil, onRemove: @escaping () -> Void) -> some View {
         Button {
             let count = state.tags.count + (state.recent == nil ? 0 : 1)
             if count == 1, state.saved == nil, state.query.trimmingCharacters(in: .whitespaces).isEmpty { router.pop() } else { onRemove() }
         } label: {
-            FilterRowLabel(text: name, systemImage: "xmark", isActive: true)
+            FilterRowLabel(text: name, systemImage: "xmark", isActive: true, tagColor: tagColor)
         }
         // each chip is its own: in a list, a plain row would send a tap to all of them
         .buttonStyle(.borderless)

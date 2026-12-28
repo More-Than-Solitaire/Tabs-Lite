@@ -7,6 +7,8 @@ import kotlinx.serialization.Serializable
 data class TagBackup(
     /** [SongTag.name] */
     val name: String,
+    /** [SongTag.color], or null if the file has none */
+    val color: String? = null,
     /** The IDs of the songs' tabs, first tagged first */
     val tabIds: List<String> = emptyList(),
 )

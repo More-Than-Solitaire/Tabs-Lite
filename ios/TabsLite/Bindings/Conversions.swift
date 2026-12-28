@@ -271,7 +271,7 @@ extension SharedStubs.PlaylistChecklistUiState {
 
 extension SharedStubs.SongTag {
     init(_ tag: Shared.SongTag) {
-        self.init(tagId: Int(tag.tagId), name: tag.name)
+        self.init(tagId: Int(tag.tagId), name: tag.name, color: tag.color)
     }
 }
 
@@ -290,7 +290,7 @@ extension TagChange {
         Shared.TagRepository.Change(
             add: Set(add.map { KotlinInt(int: Int32($0)) }),
             remove: Set(remove.map { KotlinInt(int: Int32($0)) }),
-            create: create
+            create: create.map { Shared.TagRepository.NewTag(name: $0.name, color: $0.color) }
         )
     }
 }
@@ -374,7 +374,7 @@ extension SharedStubs.SongFilterUiState {
             (group.sameCase(in: SharedStubs.FilterGroup.self), options.map(SharedStubs.FilterOption.init))
         })
         playlistTitles = Dictionary(uniqueKeysWithValues: state.playlistTitles.map { (Int($0.key.intValue), $0.value) })
-        tagNames = Dictionary(uniqueKeysWithValues: state.tagNames.map { (Int($0.key.intValue), $0.value) })
+        tags = Dictionary(uniqueKeysWithValues: state.tags.map { (Int($0.key.intValue), SharedStubs.SongTag($0.value)) })
         shownCount = Int(state.shownCount)
         totalCount = Int(state.totalCount)
         moreInPlaylist = state.moreInPlaylist.map { MoreInPlaylist(playlistId: Int($0.playlistId), title: $0.title, count: Int($0.count)) }
@@ -431,7 +431,7 @@ extension SharedStubs.HomeUiState {
         storageFull = state.storageFull
         proAvailable = state.proAvailable
         newResponses = state.newResponses.map(SharedStubs.ReviewResponse.init)
-        tagNames = state.tagNames
+        tagsOfTabs = state.tagsOfTabs.mapValues { $0.map(SharedStubs.SongTag.init) }
         draftCount = Int(state.draftCount)
         isSignedIn = state.isSignedIn
         folderImport = SharedStubs.FolderImportState(state.folderImport)
@@ -730,7 +730,7 @@ extension SharedStubs.PlaylistUiState {
         description = state.description_
         songs = state.songs.map(SharedStubs.PlaylistTab.init)
         newResponseTabIds = state.newResponseTabIds
-        tagNames = state.tagNames
+        tagsOfTabs = state.tagsOfTabs.mapValues { $0.map(SharedStubs.SongTag.init) }
         isPlus = state.isPlus
         shareLink = state.shareLink
         isUpdatingShare = state.isUpdatingShare

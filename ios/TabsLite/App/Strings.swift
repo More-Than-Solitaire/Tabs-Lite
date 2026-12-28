@@ -205,13 +205,18 @@ extension FilterValue {
     /// The value's name; `filter` has those of the user's tags and playlists
     func label(in filter: SongFilterUiState) -> String {
         switch self {
-        case .withTag(let tagId): filter.tagNames[tagId] ?? ""
+        case .withTag(let tagId): filter.tags[tagId]?.name ?? ""
         case .inPlaylist(let playlistId): filter.playlistTitles[playlistId] ?? ""
         case .ofKind(let type): type.label
         case .ofDifficulty(let difficulty): difficulty.label
         case .withCapo(let fret): fret == 0 ? L.s("filter_no_capo") : L.s("song_version_capo", fret)
         case .inTuning(let notes): TabTuning.allCases.first { $0.notes == notes }?.label ?? notes
         }
+    }
+
+    /// The color of the tag this filters by, as `filter` has it, or nil if it's something else
+    func tagColor(in filter: SongFilterUiState) -> String? {
+        if case .withTag(let tagId) = self { filter.tags[tagId]?.color } else { nil }
     }
 }
 

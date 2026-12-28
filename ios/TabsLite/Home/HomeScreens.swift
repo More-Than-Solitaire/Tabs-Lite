@@ -47,7 +47,7 @@ struct SongListScreen: View {
             ForEach(songList.songs) { song in
                 NavigationLink(value: Route.playlistEntry(entryId: song.entry.entryId)) {
                     SongRow(
-                        tab: song.tab, hasNewResponse: state.newResponseTabIds.contains(song.tab.tabId), tagNames: state.tagNames[song.tab.tabId] ?? [],
+                        tab: song.tab, hasNewResponse: state.newResponseTabIds.contains(song.tab.tabId), tags: state.tagsOfTabs[song.tab.tabId] ?? [],
                         detail: songList.lastPlayed.map { L.lastPlayed($0[song.tab.tabId], addedAt: song.entry.dateAdded) }
                     )
                         .tabMenu(song.tab) { menuItems(song) }

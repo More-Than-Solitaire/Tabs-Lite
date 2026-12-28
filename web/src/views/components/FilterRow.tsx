@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { TEXT_BUTTONS, typeButton, type TextButton } from '../../model/searchText';
 import { countMetric } from '../../sentry';
 import { Icon } from './Icon';
+import { tagStyle } from './TagChips';
 
 /** A value to pick in a group */
 export interface FilterRowValue {
@@ -10,6 +11,8 @@ export interface FilterRowValue {
   label: string;
   picked: boolean;
   onClick: () => void;
+  /** The color of its chip, if it's a tag */
+  color?: string;
 }
 
 /** A button of the row that opens a group's values */
@@ -65,7 +68,7 @@ export function FilterRow({ groups, onTextButton }: { groups: FilterRowGroup[]; 
             <Icon name="back" />
           </button>
           {open.values.map((v) => (
-            <button key={v.key} type="button" aria-pressed={v.picked} onClick={v.onClick}>
+            <button key={v.key} type="button" class={v.color && 'tag-colors'} style={v.color ? tagStyle(v.color) : undefined} aria-pressed={v.picked} onClick={v.onClick}>
               {v.label}
             </button>
           ))}

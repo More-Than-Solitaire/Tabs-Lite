@@ -37,8 +37,8 @@ struct TabHeader: View {
             }
             if !isShort { summary }
             if showingDetails { details }
-            if !state.tagChecklist.names.isEmpty {
-                Button(action: onEditTags) { TagNames(names: state.tagChecklist.names).font(.subheadline) }
+            if !state.tagChecklist.onAll.isEmpty {
+                Button(action: onEditTags) { TagLabels(tags: state.tagChecklist.onAll).font(.footnote) }
                     .buttonStyle(.plain)
                     .hoverEffect()
                     .accessibilityHint(L.s("action_edit_tags"))

@@ -242,7 +242,7 @@ final class ManageTagsAdapter: ViewModelAdapter<Shared.ManageTagsViewModel, Shar
         super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.ManageTagsUiState($0) }
     }
 
-    func rename(tagId: Int, name: String) { kotlin.rename(tagId: Int32(tagId), name: name) }
+    func update(tagId: Int, name: String, color: String) { kotlin.update(tagId: Int32(tagId), name: name, color: color) }
     func delete(tagId: Int) { kotlin.delete(tagId: Int32(tagId)) }
 }
 

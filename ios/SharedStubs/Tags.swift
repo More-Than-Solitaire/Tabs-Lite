@@ -7,10 +7,13 @@ public struct SongTag: Identifiable, Hashable, Sendable {
 
     public var tagId: Int
     public var name: String
+    /// Any #RRGGBB in capitals, not only a `TagColor`; `TagChipColors` has what to draw with it
+    public var color: String
     public var id: Int { tagId }
-    public init(tagId: Int, name: String) {
+    public init(tagId: Int, name: String, color: String = TagColor.defaultHex) {
         self.tagId = tagId
         self.name = name
+        self.color = color
     }
 
     /// `name` as it's stored: on one line, without spaces around it and at most `maxNameLength` long; empty if there's nothing left
@@ -51,8 +54,8 @@ public struct TagChecklistUiState: Hashable, Sendable {
         self.withSome = withSome
     }
 
-    /// The names of the tags every one of the songs has
-    public var names: [String] { tags.filter { withAll.contains($0.tagId) }.map(\.name) }
+    /// The tags every one of the songs has
+    public var onAll: [SongTag] { tags.filter { withAll.contains($0.tagId) } }
 
     /// The tags whose names have `text` in them, whatever its case and accents; all of them for no text
     public func find(_ text: String) -> [SongTag] {
@@ -60,11 +63,26 @@ public struct TagChecklistUiState: Hashable, Sendable {
         return key.isEmpty ? tags : tags.filter { SongTag.key($0.name).contains(key) }
     }
 
+    /// The color to offer for another new tag, beside the ones there are and the new ones `added`
+    public func suggestedColor(added: [NewTag] = []) -> String { TagColor.suggest(used: tags.map(\.color) + added.map(\.color)) }
+
     /// The name of the tag that could be made from `text`, or nil if it's empty, there is one, or it's among the new ones `added`
-    public func newName(_ text: String, added: [String] = []) -> String? {
+    public func newName(_ text: String, added: [NewTag] = []) -> String? {
         let name = SongTag.cleanName(text)
         let key = SongTag.key(name)
-        return name.isEmpty || (tags.map(\.name) + added).contains { SongTag.key($0) == key } ? nil : name
+        return name.isEmpty || (tags.map(\.name) + added.map(\.name)).contains { SongTag.key($0) == key } ? nil : name
+    }
+}
+
+/// `data.tag.TagRepository.NewTag`: a tag to make
+public struct NewTag: Identifiable, Hashable, Sendable {
+    public var name: String
+    /// As in `SongTag`
+    public var color: String
+    public var id: String { name }
+    public init(name: String, color: String) {
+        self.name = name
+        self.color = color
     }
 }
 
@@ -74,11 +92,11 @@ public struct TagChange: Hashable, Sendable {
     public var add: Set<Int>
     /// The IDs of the tags to remove from every song
     public var remove: Set<Int>
-    /// The names of new tags to add to every song
-    public var create: [String]
+    /// New tags to add to every song
+    public var create: [NewTag]
     /// Whether nothing changed
     public var isEmpty: Bool { add.isEmpty && remove.isEmpty && create.isEmpty }
-    public init(add: Set<Int> = [], remove: Set<Int> = [], create: [String] = []) {
+    public init(add: Set<Int> = [], remove: Set<Int> = [], create: [NewTag] = []) {
         self.add = add
         self.remove = remove
         self.create = create
@@ -106,7 +124,7 @@ public struct SearchTagsUiState: Hashable, Sendable {
     public init(tags: [Item] = []) { self.tags = tags }
 }
 
-/// `ui.tags.ManageTagsUiState`: what the screen to rename and delete tags shows
+/// `ui.tags.ManageTagsUiState`: what the screen to change and delete tags shows
 public struct ManageTagsUiState: Hashable, Sendable {
     /// A tag, and how many songs have it
     public struct Item: Identifiable, Hashable, Sendable {

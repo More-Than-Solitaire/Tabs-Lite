@@ -38,7 +38,6 @@ import com.gbros.tabslite.ui.search.TabSearchBarViewModel
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.FeedbackSender
-import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.TabsBackend
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
@@ -163,8 +162,8 @@ data class HomeUiState(
     val userMessage: UserMessage? = null,
     /** The songs picked from Favorites or Popular */
     val selection: SongSelectionUiState = SongSelectionUiState(),
-    /** The names of the user's tags on each song, by its tab's ID, which the lists show */
-    val tagNames: Map<String, List<String>> = emptyMap(),
+    /** The user's tags on each song, by its tab's ID, which the lists show */
+    val tagsOfTabs: Map<String, List<SongTag>> = emptyMap(),
     /** What moderators answered about the user's tabs and fixes that the user hasn't seen, latest first; the menu says so */
     val newResponses: List<ReviewResponse> = emptyList(),
     /** How many unfinished tabs are saved on this device, which the menu links to if there are any; 0 without accounts, whose tabs are written on the website */
@@ -341,25 +340,25 @@ class HomeViewModel(
         val (allPlaylists, tabsInPlaylists) = playlists
         val (allTags, tabsByTag) = tags
         val titles = allPlaylists.associate { it.playlistId to it.title }
-        val tagNames = allTags.associate { it.tagId to it.name }
+        val tagsById = allTags.associateBy { it.tagId }
         // a playlist or tag that's gone, or can't be shown, can't be unpicked either
         val shownFilter = filter.copy(picked = filter.picked.filterTo(LinkedHashSet()) {
             when (it) {
                 is FilterValue.InPlaylist -> it.playlistId in titles
-                is FilterValue.WithTag -> it.tagId in tagNames
+                is FilterValue.WithTag -> it.tagId in tagsById
                 else -> true
             }
         })
         val list = listFavorites(songs, order)
         val all = list.songs
-        val filtered = all.filterSongs(shownFilter, tabsInPlaylists.filterKeys { it in titles }, tabsByTag.filterKeys { it in tagNames }) { it.tab }
+        val filtered = all.filterSongs(shownFilter, tabsInPlaylists.filterKeys { it in titles }, tabsByTag.filterKeys { it in tagsById }) { it.tab }
         val more = (shownFilter.picked.singleOrNull() as? FilterValue.InPlaylist)?.takeIf { filter.text.isBlank() }?.let { value ->
             val count = (tabsInPlaylists[value.playlistId].orEmpty() - songs.mapTo(HashSet()) { it.tab.tabId }).size
             SongFilterUiState.MoreInPlaylist(value.playlistId, titles.getValue(value.playlistId), count).takeIf { count > 0 }
         }
         return list.copy(
             songs = filtered.songs,
-            filter = SongFilterUiState(filter.text, filtered.options, titles, tagNames, filtered.songs.size, all.size, more),
+            filter = SongFilterUiState(filter.text, filtered.options, titles, tagsById, filtered.songs.size, all.size, more),
             allSongs = all,
         )
     }
@@ -408,7 +407,7 @@ class HomeViewModel(
     }
 
     /** The song lists with their tags and the import of a folder */
-    private val listsAndFolderImport = combine(songLists, folderImporter.state, tags.namesByTab) { state, folderImport, tagNames -> state.copy(folderImport = folderImport, tagNames = tagNames) }
+    private val listsAndFolderImport = combine(songLists, folderImporter.state, tags.tagsOfTabs) { state, folderImport, tagsOfTabs -> state.copy(folderImport = folderImport, tagsOfTabs = tagsOfTabs) }
 
     /** What the home screen shows */
     val state: StateFlow<HomeUiState> = combine(

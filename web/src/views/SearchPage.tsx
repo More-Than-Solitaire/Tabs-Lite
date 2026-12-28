@@ -6,22 +6,30 @@ import { searchSaved } from '../model/savedSearch';
 import { withoutSyntax } from '../model/searchText';
 import type { Tab } from '../model/tab';
 import { appendPage, SEARCH_KINDS, toggleKind, type SearchKind, type SearchSong } from '../model/songSearch';
+import { definitionOf, describeSearch, isEmptySearch, isLocal, sameSearch, searchName, updateSearch, withFilters, withKnownTags, type SearchDefinition } from '../model/searchDefinition';
+import { RECENTS } from '../model/playHistory';
+import { byName } from '../model/tags';
+import { useAccount } from '../account/account';
 import { navigate, useEntryState } from '../router';
 import { findSavedTabs } from '../store/offline';
 import { useOnline } from '../store/online';
+import { usePlayHistory } from '../store/playHistory';
+import { updateSavedSearches, useSavedSearches } from '../store/savedSearches';
 import { useTags } from '../store/tags';
-import { useAccount } from '../account/account';
-import { byName } from '../model/tags';
 import { ListFilter } from './components/ListFilter';
 import { LoadMore } from './components/LoadMore';
 import { LoadProblem } from './components/LoadProblem';
 import { Loading, SongResultsPlaceholder } from './components/Placeholders';
 import { SearchBox } from './components/SearchBox';
 import { SavedTabRow } from './components/SongList';
-import { SongResults } from './components/SongResults';
+import { tagStyle } from './components/TagChips';
 import { TaggedSongs } from './components/TaggedSongs';
+import { SongResults } from './components/SongResults';
 import { useTitle } from './components/useTitle';
-import { createUrl, searchUrl } from './routes';
+import { ProOnly } from './components/ProOnly';
+import { HistoryResults, SavedSearchHeader, SaveSearchDialog } from './components/SavedSearch';
+import { createUrl, savedSearchUrl, searchUrl } from './routes';
+import { inThisPlace, RECENT_LABELS } from './text';
 
 /** What the page shows: the pages loaded so far, and whether the next one is loading or failed */
 type State =
@@ -29,63 +37,169 @@ type State =
   | { kind: 'error'; offline: boolean }
   | { kind: 'loaded'; songs: SearchSong[]; page: number; hasMore: boolean; fuzzy: boolean; more: 'idle' | 'loading' | 'error' };
 
-/**
- * Search results for `query`, grouped by song, with filters for the kinds of tab and "More results". With `tagIds`, only the user's songs
- * with all those tags instead, which is all that's here without Pro.
- */
-export function SearchPage({ query, kinds, tagIds = [] }: { query: string; kinds: SearchKind[]; tagIds?: readonly string[] }) {
-  const tags = byName(useTags()).filter((t) => tagIds.includes(t.id));
+/** Search results: from Tabs Lite's search, grouped by song, or from the play history. */
+export function SearchPage({ definition: asked }: { definition: SearchDefinition }) {
+  const tags = useTags();
   const { isPlus } = useAccount();
-  /** What's typed to find a tagged song, without Pro's search box */
-  const [filter, setFilter] = useEntryState('filter', '');
-  useTitle(query || tags.map((t) => t.name).join(', ') || 'Search');
-
-  if (tagIds.length) {
-    /** Where removing a tag leads: without any it's an ordinary search, which only Pro has */
-    const without = (id: string) => {
-      const left = tags.filter((t) => t.id !== id).map((t) => t.id);
-      return !left.length && !isPlus ? '/favorites' : searchUrl(query, kinds, left);
-    };
-    return (
-      <section class="search-page">
-        {isPlus ? <h1 class="visually-hidden">{query || 'Tagged songs'}</h1> : <h1>Tagged songs</h1>}
-        {isPlus ? <SearchBox initial={query} kinds={kinds} tagIds={tags.map((t) => t.id)} /> : <ListFilter label="Find in your tagged songs" value={filter} onChange={setFilter} />}
-        <div class="filter-picked">
-          {tags.map((tag) => (
-            <button key={tag.id} type="button" class="filter-chip" aria-label={`Remove filter: ${tag.name}`} onClick={() => navigate(without(tag.id), true)}>
-              {tag.name} <span aria-hidden="true">✕</span>
-            </button>
-          ))}
-        </div>
-        {isPlus && <p class="status">Only your tagged songs</p>}
-        <TaggedSongs query={isPlus ? query : filter} tagIds={tags.map((t) => t.id)} />
-      </section>
-    );
-  }
-
+  const definition = withKnownTags(asked, tags);
+  const title = describeSearch({ ...definition, kinds: [] }, tags) || 'Search';
+  useTitle(title);
+  const [naming, setNaming] = useState(false);
+  // without any filter it's an ordinary search, which only Pro has
+  const onChange = (d: SearchDefinition) => navigate(isPlus || isLocal(d) ? searchUrl(d) : '/favorites', true);
   return (
     <section class="search-page">
-      <h1 class="visually-hidden">{query || 'Search'}</h1>
-      <SearchBox initial={query} kinds={kinds} />
-      <div class="type-pills" role="group" aria-label="Kinds of tab">
-        {SEARCH_KINDS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={kinds.includes(k)}
-            onClick={() => navigate(searchUrl(query, toggleKind(kinds, k)), true)}
-          >
-            {k}
+      {isPlus ? <h1 class="visually-hidden">{title}</h1> : <h1>{definition.tags.length ? 'Tagged songs' : 'Recent songs'}</h1>}
+      <SearchControls definition={definition} onChange={onChange} />
+      {!isEmptySearch(definition) && (
+        <div class="actions">
+          <button type="button" onClick={() => setNaming(true)}>
+            Save search
           </button>
-        ))}
-      </div>
-      <Results key={`${kinds.join(',')}:${query}`} query={query} kinds={kinds} />
+        </div>
+      )}
+      <Results definition={definition} onChange={onChange} />
+      {naming && <SaveSearchDialog definition={definition} onClose={() => setNaming(false)} />}
     </section>
   );
 }
 
+/** A search the user saved. `changed` is what they changed it to look for since, or null; that's in the URL until they save it. */
+export function SavedSearchPage({ id, changed }: { id: string; changed: SearchDefinition | null }) {
+  const saved = useSavedSearches().find((s) => s.id === id);
+  const tags = useTags();
+  const [naming, setNaming] = useState(false);
+  useTitle(saved ? searchName(saved) : 'Saved search');
+  if (!saved) {
+    return (
+      <section>
+        <p class="status">This saved search isn't {inThisPlace()}.</p>
+        <a href="/playlists">All playlists</a>
+      </section>
+    );
+  }
+  const own = withKnownTags(definitionOf(saved), tags);
+  const definition = withKnownTags(changed ?? own, tags);
+  const isEmpty = isEmptySearch(definition);
+  const tagMissing = own.tags.length < saved.tags.length;
+  const isChanged = !sameSearch(own, definition);
+  const onChange = (d: SearchDefinition) => navigate(savedSearchUrl(id, sameSearch(own, d) ? undefined : d), true);
+  return (
+    <section class="search-page">
+      <SavedSearchHeader saved={saved} recent={definition.recent} />
+      <SearchControls definition={definition} onChange={onChange} onSearch={onChange} />
+      {tagMissing && (
+        <p class="status">
+          {isEmpty ? 'The tag this search looked for was deleted. Search for something else, or delete this saved search.' : 'A tag this search used was deleted, so it finds songs without it.'}
+        </p>
+      )}
+      {isChanged && !isEmpty && (
+        <div class="actions">
+          <button
+            type="button"
+            class="primary"
+            onClick={() => {
+              updateSavedSearches((all) => updateSearch(all, id, definition));
+              navigate(savedSearchUrl(id), true);
+            }}
+          >
+            Update
+          </button>
+          <button type="button" onClick={() => setNaming(true)}>
+            Save as new
+          </button>
+        </div>
+      )}
+      {!(isEmpty && tagMissing) && <Results definition={definition} onChange={onChange} isSaved />}
+      {naming && <SaveSearchDialog definition={definition} onClose={() => setNaming(false)} />}
+    </section>
+  );
+}
+
+/** The search field, and the filters of the search on the page. Without Pro, which searching Tabs Lite needs, the field only finds the user's own songs. */
+function SearchControls({
+  definition,
+  onChange,
+  onSearch,
+}: {
+  definition: SearchDefinition;
+  onChange: (definition: SearchDefinition) => void;
+  /** Shows what's searched for in the field here, in place of opening the search page */
+  onSearch?: (definition: SearchDefinition) => void;
+}) {
+  const { query, kinds, recent, tags: tagIds } = definition;
+  const { isPlus } = useAccount();
+  const hasHistory = usePlayHistory().length > 0;
+  const tags = byName(useTags()).filter((t) => tagIds.includes(t.id));
+  return (
+    <>
+      {isPlus && <SearchBox initial={query} kinds={kinds} recent={recent} tagIds={tagIds} onSearch={onSearch} />}
+      {!isPlus && isLocal(definition) && <OwnSongsFilter query={query} onChange={(q) => onChange({ ...definition, query: q })} />}
+      {tags.length > 0 && (
+        <div class="filter-picked">
+          {tags.map((tag) => (
+            <button key={tag.id} type="button" class="filter-chip tag-colors" style={tagStyle(tag.color)} aria-label={`Remove filter: ${tag.name}`} onClick={() => onChange(withFilters(definition, { tags: tagIds.filter((id) => id !== tag.id) }))}>
+              {tag.name} <span aria-hidden="true">✕</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div class="type-pills" role="group" aria-label="Kinds of tab">
+        {SEARCH_KINDS.map((k) => (
+          <button key={k} type="button" aria-pressed={kinds.includes(k)} onClick={() => onChange({ ...definition, kinds: toggleKind(kinds, k) })}>
+            {k}
+          </button>
+        ))}
+      </div>
+      {(hasHistory || recent) && (
+        <div class="type-pills" role="group" aria-label="Recent songs">
+          {RECENTS.map((r) => (
+            <button key={r} type="button" aria-pressed={recent === r} onClick={() => onChange(withFilters(definition, { recent: recent === r ? null : r }))}>
+              {RECENT_LABELS[r]}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** How long after typing the songs are filtered, in ms: browsers limit how often the address can change */
+const FILTER_DELAY_MS = 300;
+
+/** A field that finds songs among the user's own as it's typed in */
+function OwnSongsFilter({ query, onChange }: { query: string; onChange: (query: string) => void }) {
+  const [text, setText] = useState(query);
+  // other filters may change before the text is used
+  const latest = useRef(onChange);
+  latest.current = onChange;
+  useEffect(() => {
+    if (text.trim() === query.trim()) return;
+    const timer = setTimeout(() => latest.current(text), FILTER_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return <ListFilter label="Find in these songs" value={text} onChange={setText} />;
+}
+
+/** What `definition` finds. `isSaved` is for a saved search, whose page anyone can open. */
+function Results({ definition, onChange, isSaved = false }: { definition: SearchDefinition; onChange: (definition: SearchDefinition) => void; isSaved?: boolean }) {
+  const { query, kinds, recent } = definition;
+  if (recent) return <HistoryResults key={recent} definition={definition} />;
+  if (isLocal(definition)) {
+    return (
+      <>
+        {!isSaved && <p class="status">Only your tagged songs</p>}
+        <TaggedSongs definition={definition} />
+      </>
+    );
+  }
+  const results = <SongsFound key={`${kinds.join(',')}:${query}`} query={query} kinds={[...kinds]} isSaved={isSaved} onAllKinds={() => onChange({ ...definition, kinds: SEARCH_KINDS })} />;
+  // a page for the user's own songs is open to everyone, and its last tag may just have been deleted
+  return <ProOnly placeholder={<SongResultsPlaceholder />}>{results}</ProOnly>;
+}
+
 /** The songs found for one search. Keyed on the search, so another one starts over. */
-function Results({ query, kinds }: { query: string; kinds: SearchKind[] }) {
+function SongsFound({ query, kinds, isSaved, onAllKinds }: { query: string; kinds: SearchKind[]; isSaved: boolean; onAllKinds: () => void }) {
   const kindKey = kinds.join(',');
   const [state, setState] = useEntryState<State>(`search:${kindKey}:${query}`, { kind: 'loading' });
   /** Goes up to search again after it failed */
@@ -120,7 +234,7 @@ function Results({ query, kinds }: { query: string; kinds: SearchKind[] }) {
       return;
     }
     setState({ kind: 'loading' });
-    countMetric('search.performed', { kind: kindKey });
+    countMetric('search.performed', { kind: isSaved ? 'saved' : kindKey });
     load(1, search).then(
       (result) => {
         if (result && current.current === search) setState({ kind: 'loaded', songs: result.songs, page: 1, hasMore: result.hasMore, fuzzy: result.fuzzy, more: 'idle' });
@@ -179,7 +293,7 @@ function Results({ query, kinds }: { query: string; kinds: SearchKind[] }) {
           {state.hasMore && <LoadMore label="More results" loading={state.more === 'loading'} failed={state.more === 'error'} onMore={loadMore} />}
           {/* a song may only have tabs of a kind that's off, which search leaves out without saying so */}
           {!state.hasMore && kinds.length < SEARCH_KINDS.length && (
-            <button type="button" onClick={() => navigate(searchUrl(query, SEARCH_KINDS), true)}>
+            <button type="button" onClick={onAllKinds}>
               Search all kinds of tab
             </button>
           )}

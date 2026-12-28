@@ -5,8 +5,9 @@
 import { isObject } from './parse';
 import { newPlaylistId } from './playlists';
 import { changesLocal, contentHash, type Action, type Content, type LocalPlaylist } from './playlistSync';
-import { contentOf } from './remoteTags';
+import { colorOf, contentOf } from './remoteTags';
 import { fold } from './searchText';
+import { DEFAULT_TAG_COLOR, parseTagColor, suggestTagColor } from './tagColors';
 
 /** The longest name, in characters */
 export const MAX_TAG_NAME_LENGTH = 30;
@@ -20,6 +21,8 @@ export interface SongTag {
   id: string;
   /** As `cleanTagName` leaves it; no two tags have the same `tagKey` */
   name: string;
+  /** Any #RRGGBB in capitals, not only one of the palette's; `chipColors` has what to draw with it */
+  color: string;
   dateCreated: number;
   entries: TaggedTab[];
 }
@@ -52,17 +55,23 @@ export const byName = (tags: readonly SongTag[]) =>
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
     .map(({ tag }) => tag);
 
-/** The names of the tags on each tagged tab, by its ID, in the order they're listed */
-export function namesByTab(tags: readonly SongTag[]): Map<string, string[]> {
-  const names = new Map<string, string[]>();
+/** The tags on each tagged tab, by its ID, in the order they're listed */
+export function tagsByTab(tags: readonly SongTag[]): Map<string, SongTag[]> {
+  const byTab = new Map<string, SongTag[]>();
   for (const tag of byName(tags)) {
     for (const { tabId } of tag.entries) {
-      const list = names.get(tabId);
-      if (list) list.push(tag.name);
-      else names.set(tabId, [tag.name]);
+      const list = byTab.get(tabId);
+      if (list) list.push(tag);
+      else byTab.set(tabId, [tag]);
     }
   }
-  return names;
+  return byTab;
+}
+
+/** A tag to make, with a color few of the other tags have unless it's given one */
+export interface NewTag {
+  name: string;
+  color?: string;
 }
 
 /** What the user changed in the tags of some songs */
@@ -71,8 +80,8 @@ export interface TagChange {
   add: readonly string[];
   /** The IDs of tags to remove from every song */
   remove: readonly string[];
-  /** The names of new tags to add to every song; one there's already a tag for adds that */
-  create: readonly string[];
+  /** New tags to add to every song; if there's already a tag of that name, it adds that and leaves its color */
+  create: readonly NewTag[];
 }
 
 /** `tag` with the tabs it doesn't have yet, as far as there's room */
@@ -94,14 +103,15 @@ export function changeTags(
   const next = tags.map((t) => (change.remove.includes(t.id) && t.entries.some((e) => removed.has(e.tabId)) ? { ...t, entries: t.entries.filter((e) => !removed.has(e.tabId)) } : t));
   const added = new Set(change.add);
   let hadRoom = true;
-  for (const name of change.create.map(cleanTagName)) {
+  for (const wanted of change.create) {
+    const name = cleanTagName(wanted.name);
     if (!name) continue;
     const existing = findTag(next, name);
     if (existing) added.add(existing.id);
     else if (next.length >= MAX_TAGS) hadRoom = false;
     else {
       const id = makeId();
-      next.push({ id, name, dateCreated: now, entries: [] });
+      next.push({ id, name, color: parseTagColor(wanted.color) ?? suggestTagColor(next.map((t) => t.color)), dateCreated: now, entries: [] });
       added.add(id);
     }
   }
@@ -117,13 +127,16 @@ export function changeTags(
   return { tags: same ? tags : result, hadRoom };
 }
 
-/** Renames the tag `id`. If there's already one of that name, its songs get that one instead and this one goes. An empty name changes nothing. */
-export function renameTag(tags: readonly SongTag[], id: string, name: string): readonly SongTag[] {
+/**
+ * Gives the tag `id` another name and color. If there's already one of that name, its songs get that one instead, which keeps its color,
+ * and this one goes. An empty name changes nothing.
+ */
+export function updateTag(tags: readonly SongTag[], id: string, name: string, color: string): readonly SongTag[] {
   const clean = cleanTagName(name);
   const tag = tags.find((t) => t.id === id);
   if (!tag || !clean) return tags;
   const existing = findTag(tags, clean, id);
-  if (!existing) return tags.map((t) => (t === tag ? { ...t, name: clean } : t));
+  if (!existing) return tags.map((t) => (t === tag ? { ...t, name: clean, color } : t));
   return tags.filter((t) => t !== tag).map((t) => (t === existing ? withTabs(t, tag.entries) : t));
 }
 
@@ -133,23 +146,27 @@ export const deleteTag = (tags: readonly SongTag[], id: string) => tags.filter((
 /** A tag in a backup file (`BACKUP_FORMAT.md`) */
 export interface FileTag {
   name: string;
+  /** Missing if the file has none that can be read */
+  color?: string;
   tabIds: string[];
 }
 
 /** The tags for a backup file */
-export const toFileTags = (tags: readonly SongTag[]): FileTag[] => byName(tags).map((t) => ({ name: t.name, tabIds: t.entries.map((e) => e.tabId) }));
+export const toFileTags = (tags: readonly SongTag[]): FileTag[] => byName(tags).map((t) => ({ name: t.name, color: t.color, tabIds: t.entries.map((e) => e.tabId) }));
 
 /** The tags in the `tags` section of a backup file; those that can't be read are skipped */
 export function parseFileTags(value: unknown): FileTag[] {
   if (!Array.isArray(value)) return [];
   return value.filter(isObject).flatMap((t) =>
-    typeof t.name === 'string' && cleanTagName(t.name) && Array.isArray(t.tabIds) ? [{ name: cleanTagName(t.name), tabIds: t.tabIds.filter((id) => typeof id === 'string' && id !== '') as string[] }] : [],
+    typeof t.name === 'string' && cleanTagName(t.name) && Array.isArray(t.tabIds)
+      ? [{ name: cleanTagName(t.name), color: parseTagColor(t.color) ?? undefined, tabIds: t.tabIds.filter((id) => typeof id === 'string' && id !== '') as string[] }]
+      : [],
   );
 }
 
 /** Adds the tags of a backup file and their songs to the ones there are */
 export const importTags = (tags: readonly SongTag[], file: readonly FileTag[], now = Date.now(), makeId = newPlaylistId) =>
-  file.reduce((all, t) => changeTags(all, t.tabIds, { add: [], remove: [], create: [t.name] }, now, makeId).tags, tags);
+  file.reduce((all, t) => changeTags(all, t.tabIds, { add: [], remove: [], create: [t] }, now, makeId).tags, tags);
 
 /** Reads the stored tags, tolerating missing or malformed fields */
 export function parseTags(value: unknown): readonly SongTag[] {
@@ -161,6 +178,7 @@ export function parseTags(value: unknown): readonly SongTag[] {
       {
         id: t.id,
         name: t.name,
+        color: parseTagColor(t.color) ?? DEFAULT_TAG_COLOR,
         dateCreated: Number(t.dateCreated) || 0,
         entries: entries.flatMap((e) => (typeof e.tabId === 'string' ? [{ tabId: e.tabId, dateAdded: Number(e.dateAdded) || 0 }] : [])),
       },
@@ -168,22 +186,27 @@ export function parseTags(value: unknown): readonly SongTag[] {
   });
 }
 
-/** A tag as the sync sees it: a playlist without a description or transposes */
+/** A tag as the sync sees it: a playlist without transposes */
 export const toSynced = (tag: SongTag): LocalPlaylist => ({
   syncId: tag.id,
   dateCreated: tag.dateCreated,
-  content: contentOf(tag.name, tag.entries.map((e) => ({ ...e, transpose: 0 }))),
+  content: contentOf(tag.name, tag.color, tag.entries.map((e) => ({ ...e, transpose: 0 }))),
 });
 
 /**
  * Makes the changes of a sync's `actions` here, which were planned from `planned`. One for a tag that changed since is `skipped`, so
  * an edit isn't lost. If another tag has the same name as one from the account, the two become one with the songs of both: the one with the lower
- * ID, so every device keeps the same one. `syncAgain` says that left something for the next sync, such as deleting the other from the account.
+ * ID, so every device keeps the same one, and `merged` says which became which. `syncAgain` says that left something for the next sync, such as deleting the other from the account.
  */
-export function applySyncedTags(tags: readonly SongTag[], actions: readonly Action[], planned: readonly LocalPlaylist[]): { tags: readonly SongTag[]; skipped: Set<Action>; syncAgain: boolean } {
+export function applySyncedTags(
+  tags: readonly SongTag[],
+  actions: readonly Action[],
+  planned: readonly LocalPlaylist[],
+): { tags: readonly SongTag[]; skipped: Set<Action>; syncAgain: boolean; merged: Record<string, string> } {
   const before = new Map(planned.map((t) => [t.syncId, contentHash(t.content)]));
   const skipped = new Set<Action>();
   let syncAgain = false;
+  const merged: Record<string, string> = {};
   let all = tags;
   for (const action of actions) {
     if (!changesLocal(action)) continue;
@@ -196,11 +219,14 @@ export function applySyncedTags(tags: readonly SongTag[], actions: readonly Acti
     } else if (action.kind === 'applyRemote' || action.kind === 'merge') {
       const [dateCreated, content] = action.kind === 'merge' ? [action.dateCreated, action.merged] : [action.playlist.dateCreated, action.playlist.content];
       const sameName = findTag(all, content.title, action.syncId);
-      all = withSynced(all, { id: action.syncId, name: content.title, dateCreated: here?.dateCreated ?? dateCreated, entries: entriesOf(content) }, sameName);
-      if (sameName) syncAgain = true;
+      all = withSynced(all, { id: action.syncId, name: content.title, color: colorOf(content), dateCreated: here?.dateCreated ?? dateCreated, entries: entriesOf(content) }, sameName);
+      if (!sameName) continue;
+      const [kept, gone] = sameName.id < action.syncId ? [sameName.id, action.syncId] : [action.syncId, sameName.id];
+      merged[gone] = kept;
+      syncAgain = true;
     }
   }
-  return { tags: all, skipped, syncAgain };
+  return { tags: all, skipped, syncAgain, merged };
 }
 
 /** `tags` with `synced` in place of the one with its ID, made one with `sameName` if there is one */

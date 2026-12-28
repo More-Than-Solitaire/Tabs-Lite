@@ -552,7 +552,7 @@ private fun HomePageContent(
             selectedEntryIds = state.selection.selectedEntryIds,
             onToggleSelected = selectionActions.onToggleSong,
             newResponseTabIds = state.newResponseTabIds,
-            tagNames = state.tagNames,
+            tagsOfTabs = state.tagsOfTabs,
         )
 
         HomePage.Popular -> SongListView(
@@ -563,7 +563,7 @@ private fun HomePageContent(
             selectedEntryIds = state.selection.selectedEntryIds,
             onToggleSelected = selectionActions.onToggleSong,
             newResponseTabIds = state.newResponseTabIds,
-            tagNames = state.tagNames,
+            tagsOfTabs = state.tagsOfTabs,
         )
 
         HomePage.Playlists -> PlaylistListView(

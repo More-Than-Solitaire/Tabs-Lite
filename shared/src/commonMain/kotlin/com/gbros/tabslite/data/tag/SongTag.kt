@@ -16,6 +16,9 @@ data class SongTag(
     /** Its name as [cleanName] leaves it; no two tags have the same [key] */
     @ColumnInfo(name = "name") val name: String,
 
+    /** Any #RRGGBB in capitals, not only a [TagColor]; [TagChipColors] has what to draw with it */
+    @ColumnInfo(name = "color", defaultValue = TagColor.DEFAULT_HEX) val color: String = TagColor.DEFAULT_HEX,
+
     /** The account's `tags/{uid}/items/{syncId}` document. Unlike [tagId], it's the same on every device. */
     @ColumnInfo(name = "sync_id") val syncId: String = Uuid.random().toHexString(),
 

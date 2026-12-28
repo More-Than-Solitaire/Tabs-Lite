@@ -7,7 +7,6 @@ import com.gbros.tabslite.data.filter.FilterGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -25,8 +24,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -66,6 +63,7 @@ import com.gbros.tabslite.ui.common.ListMaxWidth
 import com.gbros.tabslite.ui.common.SongFilterUiState
 import com.gbros.tabslite.ui.common.SortBy
 import com.gbros.tabslite.ui.common.label
+import com.gbros.tabslite.ui.common.tagColor
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.ui.common.withTyped
 import com.gbros.tabslite.utilities.LocalIsTv
@@ -214,7 +212,7 @@ fun FavoritesFilterSummary(filter: SongFilterUiState, onToggle: (FilterValue) ->
             modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
         ) {
             for (value in filter.picked) {
-                RemovableFilterChip(value.label(filter.playlistTitles, filter.tagNames), onRemove = { onToggle(value) })
+                RemovableFilterChip(value.label(filter.playlistTitles, filter.tags), onRemove = { onToggle(value) }, tagColor = value.tagColor(filter.tags))
             }
             Text(
                 text = pluralStringResource(R.plurals.favorites_filter_count, filter.totalCount, filter.shownCount, filter.totalCount),
@@ -250,9 +248,10 @@ fun FavoritesFilterRow(filter: SongFilterUiState, find: FindFieldState, onToggle
             label = group.label(),
             values = options.map { option ->
                 FilterRowValue(
-                    label = stringResource(R.string.filter_value_with_count, option.value.label(filter.playlistTitles, filter.tagNames), option.count),
+                    label = stringResource(R.string.filter_value_with_count, option.value.label(filter.playlistTitles, filter.tags), option.count),
                     picked = option.picked,
                     onClick = { onToggle(option.value) },
+                    color = option.value.tagColor(filter.tags),
                     key = option.value,
                 )
             },

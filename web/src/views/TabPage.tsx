@@ -36,6 +36,7 @@ import { PhoneTab, PhoneTabFrame, type TabFacts } from './components/PhoneTab';
 import { TabPagePlaceholder } from './components/Placeholders';
 import { showSnackbar } from './components/Snackbar';
 import { useFadingBars } from './components/useFadingBars';
+import { usePlayRecorder } from './components/usePlayRecorder';
 import { usePhone } from './components/usePhone';
 import { SignInLink } from './components/SignInLink';
 import { MembersIcon, TabShareDialog } from './components/Sharing';
@@ -54,7 +55,7 @@ import { artistUrl } from '../data/songs';
 import { recordSongView } from '../data/search';
 import { updateLibrary, useLibrary } from '../store/library';
 import { PlaylistsDialog } from './components/PlaylistsDialog';
-import { TabTags } from './components/TagNames';
+import { TabTags } from './components/TagChips';
 import { TagsDialog } from './components/TagsDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
@@ -346,6 +347,7 @@ function TabView({
   }, [casting]);
   const tvAutoscroll = together && cast.tv?.autoscroll === true;
   const setAutoscroll = (on: boolean) => (together ? sendToTv({ type: 'Autoscroll', running: on }) : setScrolling(on));
+  usePlayRecorder(storedTab, together ? tvAutoscroll : scrolling);
   const toggleScrolling = () => (together ? sendToTv({ type: 'Autoscroll', running: !tvAutoscroll }) : setScrolling((s) => !s));
   const onFontSizeChange = (delta: number) => {
     const tvSize = cast.tv?.fontSizeSp ?? 0;

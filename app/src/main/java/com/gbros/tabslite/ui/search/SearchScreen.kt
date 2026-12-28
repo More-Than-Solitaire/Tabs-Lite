@@ -430,7 +430,7 @@ private fun SearchFilters(state: SearchUiState, onTagRemoved: (tagId: Int) -> Un
             modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
         ) {
             state.recent?.let { RemovableFilterChip(it.label(), onRemove = onRecentRemoved) }
-            for (tag in state.tags) RemovableFilterChip(tag.name, onRemove = { onTagRemoved(tag.tagId) })
+            for (tag in state.tags) RemovableFilterChip(tag.name, onRemove = { onTagRemoved(tag.tagId) }, tagColor = tag.color)
             state.selectedTypes?.let { TabTypeFilter(selectedTypes = it, onTypeToggled = onTypeToggled) }
         }
         if (onSave != null) {

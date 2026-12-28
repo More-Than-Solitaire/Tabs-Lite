@@ -4,9 +4,10 @@ import type { Playlist } from '../../model/playlists';
 import { FILTER_GROUPS, groupOf, nameOf, NO_FILTER, toggleValue, type FilteredSongs, type FilterGroup, type FilterValue, type SongFilter } from '../../model/songFilter';
 import type { SongTag } from '../../model/tags';
 import { countMetric } from '../../sentry';
-import { playlistUrl, searchUrl } from '../routes';
+import { playlistUrl, tagUrl } from '../routes';
 import { FilterRow, useTextButtons } from './FilterRow';
 import { Icon } from './Icon';
+import { tagStyle } from './TagChips';
 import { ManageTagsDialog } from './TagsDialog';
 import { useKeyboardInset } from './useKeyboardInset';
 
@@ -55,6 +56,8 @@ export function FavoritesFilter({
   tags: readonly SongTag[];
 }) {
   const label = (value: FilterValue) => labelOf(value, playlists, tags);
+  /** The color of the tag `value` is, if it's one */
+  const colorOf = (value: FilterValue) => (groupOf(value) === 'tags' ? tags.find((t) => t.id === nameOf(value))?.color : undefined);
   const [managingTags, setManagingTags] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -71,7 +74,7 @@ export function FavoritesFilter({
   const groups = FILTER_GROUPS.flatMap((group) => {
     const options = result.options[group];
     if (!options) return [];
-    const values = options.map(({ value, count, picked }) => ({ key: value, label: `${label(value)} (${count})`, picked, onClick: () => toggle(value) }));
+    const values = options.map(({ value, count, picked }) => ({ key: value, label: `${label(value)} (${count})`, picked, onClick: () => toggle(value), color: colorOf(value) }));
     const action = group === 'tags' ? { label: 'Manage tags', onClick: () => setManagingTags(true) } : undefined;
     return [{ label: GROUP_NAMES[group], values, action }];
   });
@@ -111,11 +114,21 @@ export function FavoritesFilter({
       <FilterRow groups={groups} onTextButton={onTextButton} />
       {filtering && (
         <div class="filter-picked">
-          {filter.picked.map((value) => (
-            <button key={value} type="button" class="filter-chip" aria-label={`Remove filter: ${label(value)}`} onClick={() => toggle(value)}>
-              {label(value)} <span aria-hidden="true">✕</span>
-            </button>
-          ))}
+          {filter.picked.map((value) => {
+            const color = colorOf(value);
+            return (
+              <button
+                key={value}
+                type="button"
+                class={color ? 'filter-chip tag-colors' : 'filter-chip'}
+                style={color ? tagStyle(color) : undefined}
+                aria-label={`Remove filter: ${label(value)}`}
+                onClick={() => toggle(value)}
+              >
+                {label(value)} <span aria-hidden="true">✕</span>
+              </button>
+            );
+          })}
           <span aria-live="polite">
             {result.items.length} of {total} {total === 1 ? 'favorite' : 'favorites'}
           </span>
@@ -143,7 +156,7 @@ export function MoreSongs({ filter, playlists, tags, favorites }: { filter: Song
   return (
     <p class="status">
       {more === 1 ? `1 more song ${where} isn't a favorite.` : `${more} more songs ${where} aren't favorites.`}{' '}
-      <a href={isTag ? searchUrl('', [], [from.id]) : playlistUrl(from.id)}>{isTag ? 'Show all' : 'Open playlist'}</a>
+      <a href={isTag ? tagUrl(from.id) : playlistUrl(from.id)}>{isTag ? 'Show all' : 'Open playlist'}</a>
     </p>
   );
 }

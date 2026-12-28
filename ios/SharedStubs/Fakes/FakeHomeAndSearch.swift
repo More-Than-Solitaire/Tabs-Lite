@@ -88,7 +88,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
             checklist: store.checklist(store.playlists, tabIds: pickedTabs),
             tagChecklist: store.tagChecklist(tabIds: pickedTabs)
         )
-        state.tagNames = store.tagNames
+        state.tagsOfTabs = store.tagsOfTabs
         state.selection.canAddToFavorites = state.popular.songs.contains { selectedEntryIds.contains($0.entry.entryId) && !store.isFavorite($0.tab.tabId) }
         state.selection.canRemove = !selectedEntryIds.isEmpty && selectedEntryIds.isSubset(of: state.favorites.songs.map(\.entry.entryId))
         state.storageFull = storage.startedFull
@@ -131,7 +131,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
         var state = SongFilterUiState()
         state.text = filter.text
         state.playlistTitles = Dictionary(uniqueKeysWithValues: store.playlists.map { ($0.playlistId, $0.title) })
-        state.tagNames = Dictionary(uniqueKeysWithValues: store.tags.map { ($0.tagId, $0.name) })
+        state.tags = Dictionary(uniqueKeysWithValues: store.tags.map { ($0.tagId, $0) })
         state.shownCount = shown.count
         state.totalCount = list.songs.count
         let candidates: [(FilterGroup, [FilterValue])] = [

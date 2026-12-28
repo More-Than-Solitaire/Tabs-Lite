@@ -9,9 +9,10 @@ import { matchesSong } from '../model/savedSearch';
 import { filterSongs, NO_FILTER, type SongFilter } from '../model/songFilter';
 import { isPrivate } from '../model/sharing';
 import { deletePlaylist, displayOrder, FAVORITES_ID, getPlaylist, insertEntries, insertEntry, moveEntry, removeEntries, removeEntry, updatePlaylist, type PlaylistEntry } from '../model/playlists';
+import type { SongTag } from '../model/tags';
 import { navigate, useEntryState } from '../router';
 import { updateLibrary, useLibrary } from '../store/library';
-import { useTagNames, useTags } from '../store/tags';
+import { useTags, useTagsByTab } from '../store/tags';
 import { usePreferences, type SortBy } from '../store/settings';
 import { occurrenceKeys } from '../model/reorder';
 import { ActionRow } from './components/ActionRow';
@@ -22,7 +23,7 @@ import { FILTER_FROM, ListFilter } from './components/ListFilter';
 import { LibraryBanner, useLocalOnlyGuard } from './components/LocalOnly';
 import { Modal } from './components/Modal';
 import { PlaylistDialog } from './components/PlaylistDialog';
-import { TagNames } from './components/TagNames';
+import { SongTags } from './components/TagChips';
 import { TextPlaceholder } from './components/Placeholders';
 import { showSnackbar } from './components/Snackbar';
 import { useAppLayout, usePhone } from './components/usePhone';
@@ -38,7 +39,7 @@ import { useDragReorder } from './components/useDragReorder';
 export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const library = useLibrary();
   const tags = useTags();
-  const tagNames = useTagNames();
+  const tagsByTab = useTagsByTab();
   const playlist = getPlaylist(library, playlistId);
   const isFavorites = playlistId === FAVORITES_ID;
   const [tabs, setTabs] = useEntryState<Map<string, Tab> | null>('tabs', null);
@@ -265,7 +266,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             entry={row.entry}
             selection={selection}
             tab={row.tab}
-            tags={tagNames.get(row.tab?.id ?? row.entry.tabId)}
+            tags={tagsByTab.get(row.tab?.id ?? row.entry.tabId)}
             loading={loading}
             href={entryUrl(row)}
             removal={!appLike || editing ? 'button' : 'swipe'}
@@ -341,8 +342,8 @@ function EntryRow({
   entry: PlaylistEntry;
   selection: SongSelection;
   tab?: Tab;
-  /** The names of the user's tags on the song */
-  tags?: readonly string[];
+  /** The user's tags on the song */
+  tags?: readonly SongTag[];
   loading: boolean;
   href: string;
   /** Whether the row has a Remove button, or only shows one when it's swiped (`useRowSwipe`) */
@@ -376,7 +377,7 @@ function EntryRow({
             {transpose}
           </span>
         )}
-        <TagNames names={tags} />
+        <SongTags tags={tags} />
       </a>
       <NewResponseIcon tabId={tab?.id ?? entry.tabId} />
       {selection.selecting ? null : removal === 'button' ? (

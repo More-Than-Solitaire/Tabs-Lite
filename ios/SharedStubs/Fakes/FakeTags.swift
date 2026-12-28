@@ -13,19 +13,19 @@ extension FakeStore {
         return checklist
     }
 
-    /// The names of each tagged tab's tags, by tab ID
-    var tagNames: [String: [String]] {
-        var names: [String: [String]] = [:]
-        for tag in tags { for tabId in taggedTabs[tag.tagId] ?? [] { names[tabId, default: []].append(tag.name) } }
-        return names
+    /// Each tagged tab's tags, by tab ID
+    var tagsOfTabs: [String: [SongTag]] {
+        var all: [String: [SongTag]] = [:]
+        for tag in tags { for tabId in taggedTabs[tag.tagId] ?? [] { all[tabId, default: []].append(tag) } }
+        return all
     }
 
     /// Makes `change` to the tags of the tabs `tabIds`, and returns what to say
     func changeTags(tabIds: Set<String>, change: TagChange) -> UserMessage {
         for tagId in change.add { taggedTabs[tagId, default: []].formUnion(tabIds) }
         for tagId in change.remove { taggedTabs[tagId]?.subtract(tabIds) }
-        for name in change.create {
-            let tag = SongTag(tagId: (tags.map(\.tagId).max() ?? 0) + 1, name: name)
+        for new in change.create {
+            let tag = SongTag(tagId: (tags.map(\.tagId).max() ?? 0) + 1, name: new.name, color: new.color)
             tags.append(tag)
             taggedTabs[tag.tagId] = tabIds
         }
@@ -52,12 +52,13 @@ public final class FakeManageTagsViewModel: ManageTagsViewModeling {
         ManageTagsUiState(tags: store.tags.map { .init(tag: $0, songCount: store.taggedTabs[$0.tagId]?.count ?? 0) })
     }
 
-    public func rename(tagId: Int, name: String) {
+    public func update(tagId: Int, name: String, color: String) {
         if let target = state.mergeTarget(tagId: tagId, name: name) {
             store.taggedTabs[target.tagId, default: []].formUnion(store.taggedTabs[tagId] ?? [])
             delete(tagId: tagId)
         } else if let index = store.tags.firstIndex(where: { $0.tagId == tagId }) {
             store.tags[index].name = SongTag.cleanName(name)
+            store.tags[index].color = color
             store.tags.sort { SongTag.key($0.name) < SongTag.key($1.name) }
         }
     }
