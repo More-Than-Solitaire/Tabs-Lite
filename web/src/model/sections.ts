@@ -23,7 +23,7 @@ const pathOf = (url: string): string => url.replace(/[?#].*$/, '');
 export function sectionOf(path: string): Section | null {
   if (path === '/' || /^\/(search|songs?|artists?)(\/|$)/.test(path)) return '/';
   if (/^\/favorites\/?$/.test(path)) return '/favorites';
-  if (/^\/playlists?(\/|$)/.test(path)) return '/playlists';
+  if (/^\/(playlists?|saved-search)(\/|$)/.test(path)) return '/playlists';
   return /^\/tuner\/?$/.test(path) ? '/tuner' : null;
 }
 

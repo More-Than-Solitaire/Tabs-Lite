@@ -5,8 +5,11 @@ import { contentOf, type Action, type Content, type LocalPlaylist } from '../mod
 import { FAVORITES_ID_FIELD, isShared, namesOf, parseRemote, playlistDocument, PLAYLISTS, toLocalId, toRemoteId, tombstone, USERS, type Names } from '../model/remotePlaylists';
 import { colorOf as tagColorOf, contentOf as tagContentOf, parseRemoteTag, tagDocument, tagsCollection, tagTombstone } from '../model/remoteTags';
 import { hasMembers } from '../model/sharing';
+import { applySyncedSearches, contentOf as searchContentOf, parseRemoteSearch, savedSearchesCollection, searchDocument, searchTombstone, toSynced as toSyncedSearch } from '../model/remoteSavedSearches';
+import { recentlyPlayed, RECENTLY_PLAYED_ID, replaceTags } from '../model/searchDefinition';
 import { applySyncedTags, toSynced } from '../model/tags';
 import { getLibrary, reloadLibrary, subscribeLibrary, updateLibrary } from '../store/library';
+import { getSavedSearches, reloadSavedSearches, subscribeSavedSearches, updateSavedSearches } from '../store/savedSearches';
 import { getTags, reloadTags, subscribeTags, updateTags } from '../store/tags';
 import { DocumentSync, type SyncStatus } from './documentSync';
 import { loadNames, updateShares } from './sharing';
@@ -55,11 +58,15 @@ const tagSync = new DocumentSync<null>(
     reloadLocal: reloadTags,
     subscribeLocal: subscribeTags,
     applyLocal: (actions, planned) => {
-      const { tags, skipped, syncAgain } = applySyncedTags(getTags(), actions, planned);
+      const { tags, skipped, syncAgain, merged } = applySyncedTags(getTags(), actions, planned);
       updateTags(() => tags);
+      updateSavedSearches((searches) => replaceTags(searches, merged));
       return { skipped, syncAgain };
     },
-    renameLocal: (ids) => void updateTags((tags) => tags.map((t) => ({ ...t, id: ids[t.id] ?? t.id }))),
+    renameLocal: (ids) => {
+      updateTags((tags) => tags.map((t) => ({ ...t, id: ids[t.id] ?? t.id })));
+      updateSavedSearches((searches) => replaceTags(searches, ids));
+    },
     parse: parseRemoteTag,
     document: (_, dateCreated, content) => tagDocument(dateCreated, content),
     tombstone: tagTombstone,
@@ -69,7 +76,33 @@ const tagSync = new DocumentSync<null>(
   onStatus,
 );
 
-const syncs = [playlistSync, tagSync];
+/** The searches the user saved: the account's documents in `savedSearches/{uid}/items/{id}` (model/remoteSavedSearches.ts) */
+const searchSync = new DocumentSync<null>(
+  {
+    name: 'Saved search',
+    stateKey: 'tabslite:searchSyncState',
+    open: async () => null,
+    collection: savedSearchesCollection,
+    toLocalId: (_, id) => id,
+    toRemoteId: (_, id) => id,
+    listen: (uid, onDocs, onError) => import('../data/liveDocuments').then(({ listenToSavedSearches }) => listenToSavedSearches(uid, onDocs, onError)),
+    local: () => getSavedSearches().map(toSyncedSearch),
+    reloadLocal: reloadSavedSearches,
+    subscribeLocal: subscribeSavedSearches,
+    applyLocal: (actions) => {
+      updateSavedSearches((searches) => applySyncedSearches(searches, actions));
+      return {};
+    },
+    renameLocal: (ids) => void updateSavedSearches((searches) => searches.map((s) => ({ ...s, id: ids[s.id] ?? s.id }))),
+    parse: parseRemoteSearch,
+    document: (_, dateCreated, content) => searchDocument(dateCreated, content),
+    tombstone: searchTombstone,
+    startsWith: { [RECENTLY_PLAYED_ID]: searchContentOf(recentlyPlayed()) },
+  },
+  onStatus,
+);
+
+const syncs = [playlistSync, tagSync, searchSync];
 const statusListeners = new Set<(s: SyncStatus) => void>();
 
 /** How syncing is going, of everything together: a problem or work in progress with any of it shows */

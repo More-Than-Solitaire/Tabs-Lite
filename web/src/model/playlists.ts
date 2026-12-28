@@ -85,12 +85,12 @@ export function displayOrder(playlist: Playlist, sortBy: SortBy, tabs: Map<strin
 }
 
 /** The playlists in `sortBy`'s order, as the app sorts them: by name, or the newest or last changed first. */
-export function sortPlaylists(playlists: readonly Playlist[], sortBy: PlaylistsSortBy): Playlist[] {
+export function sortPlaylists<T extends Pick<Playlist, 'title' | 'dateCreated' | 'dateModified'>>(playlists: readonly T[], sortBy: PlaylistsSortBy): T[] {
   return [...playlists].sort((a, b) => (sortBy === 'name' ? a.title.localeCompare(b.title) : b[sortBy] - a[sortBy]));
 }
 
 /** The playlists with every word of `query` in their title or description, ignoring case; all of them if it's blank. */
-export function filterPlaylists(playlists: readonly Playlist[], query: string): Playlist[] {
+export function filterPlaylists<T extends Pick<Playlist, 'title' | 'description'>>(playlists: readonly T[], query: string): T[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return playlists.filter(({ title, description }) => {
     const text = `${title} ${description}`.toLowerCase();
@@ -254,6 +254,8 @@ const FILE_FORMAT_VERSION = 1;
 export interface PlaylistFile {
   playlists: FilePlaylist[];
   tags: FileTag[];
+  /** The saved searches as they are in the file, which `importSearches` reads */
+  savedSearches?: unknown;
 }
 
 /** Exports in the app's format, so the file imports on Android and back. */
@@ -306,7 +308,7 @@ export function parsePlaylistFile(text: string): PlaylistFile {
       entries: compatibilityMode ? entries.map((e) => ({ ...e, tabId: UG_ID_PREFIX + e.tabId })) : entries,
     };
   });
-  return { playlists, tags: parseFileTags(root.tags) };
+  return { playlists, tags: parseFileTags(root.tags), savedSearches: root.savedSearches };
 }
 
 /**

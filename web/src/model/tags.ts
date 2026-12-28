@@ -196,12 +196,17 @@ export const toSynced = (tag: SongTag): LocalPlaylist => ({
 /**
  * Makes the changes of a sync's `actions` here, which were planned from `planned`. One for a tag that changed since is `skipped`, so
  * an edit isn't lost. If another tag has the same name as one from the account, the two become one with the songs of both: the one with the lower
- * ID, so every device keeps the same one. `syncAgain` says that left something for the next sync, such as deleting the other from the account.
+ * ID, so every device keeps the same one, and `merged` says which became which. `syncAgain` says that left something for the next sync, such as deleting the other from the account.
  */
-export function applySyncedTags(tags: readonly SongTag[], actions: readonly Action[], planned: readonly LocalPlaylist[]): { tags: readonly SongTag[]; skipped: Set<Action>; syncAgain: boolean } {
+export function applySyncedTags(
+  tags: readonly SongTag[],
+  actions: readonly Action[],
+  planned: readonly LocalPlaylist[],
+): { tags: readonly SongTag[]; skipped: Set<Action>; syncAgain: boolean; merged: Record<string, string> } {
   const before = new Map(planned.map((t) => [t.syncId, contentHash(t.content)]));
   const skipped = new Set<Action>();
   let syncAgain = false;
+  const merged: Record<string, string> = {};
   let all = tags;
   for (const action of actions) {
     if (!changesLocal(action)) continue;
@@ -215,10 +220,13 @@ export function applySyncedTags(tags: readonly SongTag[], actions: readonly Acti
       const [dateCreated, content] = action.kind === 'merge' ? [action.dateCreated, action.merged] : [action.playlist.dateCreated, action.playlist.content];
       const sameName = findTag(all, content.title, action.syncId);
       all = withSynced(all, { id: action.syncId, name: content.title, color: colorOf(content), dateCreated: here?.dateCreated ?? dateCreated, entries: entriesOf(content) }, sameName);
-      if (sameName) syncAgain = true;
+      if (!sameName) continue;
+      const [kept, gone] = sameName.id < action.syncId ? [sameName.id, action.syncId] : [action.syncId, sameName.id];
+      merged[gone] = kept;
+      syncAgain = true;
     }
   }
-  return { tags: all, skipped, syncAgain };
+  return { tags: all, skipped, syncAgain, merged };
 }
 
 /** `tags` with `synced` in place of the one with its ID, made one with `sameName` if there is one */

@@ -21,7 +21,7 @@ import { getAccount, subscribeAccount, type AccountState } from './account';
 /**
  * Keeps documents in this browser in sync with a signed-in Pro account's, using the same reconciliation as the app's DocumentSyncer: it
  * listens to the account's documents, and syncs when they change and a moment after each local change. `account/sync.ts` has it for
- * playlists and tags.
+ * playlists, tags and saved searches.
  */
 
 const LOCAL_CHANGE_DEBOUNCE_MS = 1500;
@@ -68,6 +68,11 @@ export interface SyncedKind<A> {
   tombstone: (uid: string, syncId: string) => Record<string, unknown> | null;
   /** The content as it's compared, for merging, which may leave it in another order */
   normalized?: (content: Content) => Content;
+  /**
+   * The content, by ID, of what every browser and device starts with. It keeps its ID in every account and counts as synced from the start,
+   * so changing or deleting it on one device isn't a conflict on another, and deleting it before signing in deletes it from the account.
+   */
+  startsWith?: Readonly<Record<string, Content>>;
   /** Called after a sync with the account's live documents as they are then */
   onSynced?: (uid: string, docs: Map<string, DocumentData>) => void;
 }
@@ -203,7 +208,9 @@ export class DocumentSync<A> {
       unlisted.forEach((data, id) => remoteDocs.set(id, data));
       const remote = [...remoteDocs].map(([id, data]) => kind.parse(id, data));
       if (this.rejected.uid !== uid) this.rejected = { uid, hashes: {} };
-      const actions = plan(local, remote, state.hashes, this.rejected.hashes, state.contents).map((a) =>
+      const { startsWith = {} } = kind;
+      const hashes = { ...Object.fromEntries(Object.entries(startsWith).map(([id, content]) => [id, contentHash(content)])), ...state.hashes };
+      const actions = plan(local, remote, hashes, this.rejected.hashes, { ...startsWith, ...state.contents }).map((a) =>
         a.kind === 'merge' && kind.normalized ? { ...a, merged: kind.normalized(a.merged) } : a,
       );
 
@@ -376,7 +383,7 @@ export class DocumentSync<A> {
       this.kind
         .local()
         .map((p) => p.syncId)
-        .filter((id) => id !== FAVORITES_ID),
+        .filter((id) => id !== FAVORITES_ID && !this.kind.startsWith?.[id]),
       current,
       returning,
       newPlaylistId,
