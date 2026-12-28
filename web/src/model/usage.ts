@@ -52,6 +52,7 @@ export function settingsAttributes(p: Preferences): Attributes {
   return {
     'setting.theme': p.theme,
     'setting.font_style': p.fontStyle,
+    'setting.compact_spacing': p.compactSpacing,
     'setting.instrument': p.instrument,
     'setting.chord_notation': p.chordNotation,
     'setting.use_flats': p.useFlats,

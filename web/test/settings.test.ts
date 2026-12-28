@@ -22,6 +22,7 @@ describe('parsePreferences', () => {
       chordTunings: { guitar: 'D A D G B E' },
       theme: 'dark',
       fontStyle: 'monospace',
+      compactSpacing: true,
       pageTurnerMode: 'pageDown',
       pinChords: true,
       pinChordsLandscape: false,
