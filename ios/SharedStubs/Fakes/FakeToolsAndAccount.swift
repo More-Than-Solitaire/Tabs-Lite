@@ -331,7 +331,7 @@ public final class FakeViewModelFactory: ViewModelFactory {
     }
 
     public func home() -> any HomeViewModeling { FakeHomeViewModel(store: store, storage: services.storage, feedback: services.feedback) }
-    public func search(query: String) -> any SearchViewModeling { FakeSearchViewModel(store: store, query: query) }
+    public func search(query: String, tagIds: Set<Int>) -> any SearchViewModeling { FakeSearchViewModel(store: store, query: query, tagIds: tagIds) }
     public func artistSongs(artistId: String) -> any SearchViewModeling { FakeSearchViewModel(store: store, query: "", artistId: artistId) }
 
     public func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling { FakeSongVersionViewModel(store: store, songId: songId, initialType: type) }
@@ -345,6 +345,7 @@ public final class FakeViewModelFactory: ViewModelFactory {
     public func advancedSettings() -> any AdvancedSettingsViewModeling { FakeAdvancedSettingsViewModel(store: store) }
     public func reviewResponses() -> any ReviewResponsesViewModeling { FakeReviewResponsesViewModel(store: store) }
     public func drafts() -> any DraftsViewModeling { FakeDraftsViewModel(store: store) }
+    public func manageTags() -> any ManageTagsViewModeling { FakeManageTagsViewModel(store: store) }
     public func account() -> any AccountViewModeling { FakeAccountViewModel(store: store, billing: services.billing, googleSignIn: services.googleSignIn) }
     public func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling { FakeJoinViewModel(store: store, target: target, id: id, secret: secret) }
     public func tabSharing(tabId: String) -> any TabSharingViewModeling { FakeTabSharingViewModel(store: store, tabId: tabId) }

@@ -49,6 +49,7 @@ struct RootView: View {
                 .accessibilityHidden(true)
         }
         .environment(\.hasNewReviewResponse, !home.state.newResponses.isEmpty)
+        .environment(\.makeManageTags, { factory.manageTags() })
         .sheet(isPresented: Binding(get: { router.showingSettings }, set: { router.showingSettings = $0 }), onDismiss: { router.settingsPath = [] }) {
             SettingsSheet(home: home, factory: factory)
         }
@@ -234,8 +235,8 @@ struct RouteDestination: View {
             WithViewModel(make: { (factory.sharedPlaylist(shareId: shareId), invite.map { factory.join(target: .playlist, id: shareId, secret: $0) }) }) { viewModels in
                 SharedPlaylistScreen(viewModel: viewModels.0, join: viewModels.1)
             }
-        case .search(let query):
-            WithViewModel(make: { factory.search(query: query) }) { SearchResultsScreen(viewModel: $0, purpose: .search) }
+        case .search(let query, let tagIds):
+            WithViewModel(make: { factory.search(query: query, tagIds: tagIds) }) { SearchResultsScreen(viewModel: $0, purpose: .search) }
         case .artistSongs(let artistId):
             WithViewModel(make: { factory.artistSongs(artistId: artistId) }) { SearchResultsScreen(viewModel: $0, purpose: .artist) }
 

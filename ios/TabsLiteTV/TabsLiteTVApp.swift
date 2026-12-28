@@ -137,7 +137,7 @@ enum TVScreens {
     static func home() -> any HomeViewModeling { useFakes ? fakes.home() : HomeAdapter(kotlin.home()) }
 
     static func search(_ query: String) -> any SearchViewModeling {
-        useFakes ? fakes.search(query: query) : SearchAdapter(kotlin.search(query: query))
+        useFakes ? fakes.search(query: query, tagIds: []) : SearchAdapter(kotlin.search(query: query, tagIds: []))
     }
 
     static func artistSongs(_ artistId: String) -> any SearchViewModeling {

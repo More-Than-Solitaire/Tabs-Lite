@@ -1,5 +1,8 @@
 package com.gbros.tabslite.ui.search
 
+import kotlinx.coroutines.flow.Flow
+import com.gbros.tabslite.data.tag.TagRepository
+import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.ui.common.CreateOnWeb
 import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
@@ -36,6 +39,12 @@ data class SearchUiState(
     val query: String = "",
     /** The songs found so far, plus stored approved tabs of the searched types whose song is named exactly the query */
     val results: List<SongSearchResult> = emptyList(),
+    /** The tags the results have; with any, the results are [taggedTabs] instead of [results] */
+    val tags: List<SongTag> = emptyList(),
+    /** The tabs on this device that have all of [tags] and match [query] */
+    val taggedTabs: List<Tab> = emptyList(),
+    /** Whether only the user's tagged songs were searched, on this device */
+    val isTagSearch: Boolean = false,
 
     /** Null if this search doesn't let the user choose (and the type filter isn't shown) */
     val selectedTypes: Set<TabType>? = null,
@@ -62,12 +71,16 @@ class SearchViewModel(
     private val artistId: String?,
     /** Runs the search and finds tabs named exactly the query */
     private val tabs: TabRepository,
+    /** The user's tags, to find the songs with [tagIds] */
+    private val songTags: TagRepository,
     /** Where the kinds of tab the user chose are saved */
     private val settings: SettingsRepository,
     /** Says whether this edition has accounts */
     private val account: AccountRepository,
     /** Shown in the search bar when listing an artist's songs, since there is no query */
     artistName: String = "",
+    /** The IDs of tags every result must have; with any, only this device's tagged songs are searched, and nothing is sent */
+    private val tagIds: Set<Int> = emptySet(),
 ) : ViewModel() {
 
     /** The results loaded so far and whether more are being fetched */
@@ -93,10 +106,27 @@ class SearchViewModel(
     private var pageJob: Job? = null
 
     /** Stored tabs whose song is named exactly the query, or none when there's no query */
-    private val exactMatches = if (query.isBlank()) flowOf(emptyList()) else tabs.observeExactMatches(query, allowPending = false)
+    private val exactMatches = if (query.isBlank() || tagIds.isNotEmpty()) flowOf(emptyList()) else tabs.observeExactMatches(query, allowPending = false)
 
     /** What the search results screen shows */
-    val state: StateFlow<SearchUiState> = combine(pages, activeTypes, exactMatches) { pages, types, exactMatches ->
+    val state: StateFlow<SearchUiState> = (if (tagIds.isEmpty()) onlineSearch() else tagSearch())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query = query, isTagSearch = tagIds.isNotEmpty(), accountsAvailable = account.accountsAvailable))
+
+    /** The user's songs with every tag of [tagIds] that match [query] */
+    private fun tagSearch(): Flow<SearchUiState> = combine(songTags.tags, songTags.search(tagIds, query)) { tags, songs ->
+        SearchUiState(
+            query = query,
+            tags = tags.filter { it.tagId in tagIds },
+            taggedTabs = songs,
+            isTagSearch = true,
+            loadingState = LoadingState.Success,
+            allResultsLoaded = true,
+            accountsAvailable = account.accountsAvailable,
+        )
+    }
+
+    /** The results of tabslite.com's search */
+    private fun onlineSearch(): Flow<SearchUiState> = combine(pages, activeTypes, exactMatches) { pages, types, exactMatches ->
         val active = types ?: TabType.DEFAULT_SEARCH_TYPES
         SearchUiState(
             query = query,
@@ -107,10 +137,10 @@ class SearchViewModel(
             allResultsLoaded = pages.allLoaded,
             accountsAvailable = account.accountsAvailable,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query = query, accountsAvailable = account.accountsAvailable))
+    }
 
     /** The search bar, starting with the query (or the artist's name when listing their songs) */
-    val tabSearchBarViewModel = TabSearchBarViewModel(initialQuery = query.ifBlank { artistName }, tabs = tabs, settings = settings, scope = viewModelScope)
+    val tabSearchBarViewModel = TabSearchBarViewModel(initialQuery = query.ifBlank { artistName }, tabs = tabs, tags = songTags, settings = settings, scope = viewModelScope, initialTagIds = tagIds)
 
     /**
      * After a page fails this does nothing until the user retries ([onRetry]), so a failing network
@@ -185,9 +215,9 @@ class SearchViewModel(
     }
 
     init {
-        UsageMetrics.searchScreenOpened(if (artistId != null) "artist" else "title")
+        UsageMetrics.searchScreenOpened(if (tagIds.isNotEmpty()) "tag" else if (artistId != null) "artist" else "title")
 
-        if (query.isNotBlank()) viewModelScope.launch {
+        if (query.isNotBlank() && tagIds.isEmpty()) viewModelScope.launch {
             // best effort: the main search results don't depend on this
             try {
                 tabs.refreshExactMatches(query, allowPending = false)
@@ -198,7 +228,7 @@ class SearchViewModel(
             }
         }
 
-        viewModelScope.launch { startSearch(settings.current().searchTabTypes) }
+        if (tagIds.isEmpty()) viewModelScope.launch { startSearch(settings.current().searchTabTypes) }
     }
 
     companion object {

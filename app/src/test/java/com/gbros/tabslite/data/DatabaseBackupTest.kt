@@ -63,6 +63,7 @@ class DatabaseBackupTest {
         before.appendToPlaylist(Playlist.FAVORITES_PLAYLIST_ID, "a", 0)
         before.appendToPlaylist(Playlist.FAVORITES_PLAYLIST_ID, "b", -3)
         before.addPlaylist("Gig", "c", "a", "c")
+        before.changeTags(listOf("a", "z"), emptySet(), emptySet(), listOf("Campfire"), now = 7)
         before.upsert(Preference(Preference.USE_FLATS, "true"))
         before.upsert(Preference(Preference.PENDING_SIGN_IN_EMAIL, "someone@example.com"))
         val saved = before.getSavedData()
@@ -76,6 +77,8 @@ class DatabaseBackupTest {
         val gig = after.getPlaylists().single()
         assertEquals(before.getPlaylists().single().copy(playlistId = gig.playlistId), gig)
         assertEquals(listOf("c", "a", "c"), after.getOrderedEntriesInPlaylist(gig.playlistId).map { it.tabId })
+        assertEquals(before.getTags().map { it.name to it.syncId }, after.getTags().map { it.name to it.syncId })
+        assertEquals(setOf("a", "z"), after.getTaggedTabs().map { it.tabId }.toSet())
         assertEquals("true", after.getPreferenceValue(Preference.USE_FLATS))
         assertNull(after.getPreferenceValue(Preference.PENDING_SIGN_IN_EMAIL))
     }

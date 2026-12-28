@@ -34,6 +34,8 @@ import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.SuggestedFix
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDraft
+import com.gbros.tabslite.data.tag.SongTag
+import com.gbros.tabslite.data.tag.TaggedTab
 import com.gbros.tabslite.data.tab.TabName
 import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.TabWithTranspose
@@ -75,9 +77,12 @@ interface DataAccess {
     @Query("SELECT tabs.*, playlist_entry.* FROM tabs INNER JOIN playlist_entry ON tabs.id = playlist_entry.tab_id WHERE playlist_entry.entry_id = :playlistEntryId")
     fun observePlaylistTab(playlistEntryId: Int): Flow<PlaylistTab?>
 
-    /** IDs of the tabs in playlists that aren't stored or have no content yet */
-    @Query("SELECT DISTINCT tab_id FROM playlist_entry LEFT JOIN tabs ON tabs.id = playlist_entry.tab_id WHERE tabs.content is NULL OR tabs.content is '' ORDER BY playlist_entry.playlist_id DESC, playlist_entry.entry_id ASC")
-    fun observeEmptyPlaylistTabIds(): Flow<List<String>>
+    /** IDs of the tabs in playlists or with a tag that aren't stored or have no content yet, tabs in playlists first */
+    @Query(
+        "SELECT DISTINCT saved.tab_id FROM (SELECT tab_id, playlist_id, entry_id FROM playlist_entry UNION ALL SELECT tab_id, -10, 0 FROM tab_tag) AS saved " +
+            "LEFT JOIN tabs ON tabs.id = saved.tab_id WHERE tabs.content is NULL OR tabs.content is '' ORDER BY saved.playlist_id DESC, saved.entry_id ASC"
+    )
+    fun observeEmptySavedTabIds(): Flow<List<String>>
 
     /** In no particular order, each with its tab if it's stored (null until it is) */
     @Transaction
@@ -90,12 +95,12 @@ interface DataAccess {
 
     /**
      * Leaves out pending, private, declined, deleted and taken-down tabs (which only their link opens, if anything)
-     * unless they're [includeTabId], written by [viewerUid] or in a playlist. Downloaded pending tabs with no author are
+     * unless they're [includeTabId], written by [viewerUid], in a playlist or tagged. Downloaded pending tabs with no author are
      * listed too: the user may have submitted them from version 4.2.0 or older, which had no accounts.
      */
     @Query(
         "SELECT * FROM tabs WHERE song_id = :songId AND (status NOT IN ('${Tab.STATUS_PENDING}', '${Tab.STATUS_PRIVATE}', '${Tab.STATUS_TAKEDOWN}', '${Tab.STATUS_REJECTED}', '${Tab.STATUS_GONE}') OR id = :includeTabId " +
-            "OR contributor_user_id = :viewerUid OR id IN (SELECT tab_id FROM playlist_entry) " +
+            "OR contributor_user_id = :viewerUid OR id IN (SELECT tab_id FROM playlist_entry) OR id IN (SELECT tab_id FROM tab_tag) " +
             "OR (status = '${Tab.STATUS_PENDING}' AND contributor_user_id = '${Tab.NO_AUTHOR}' AND content != ''))"
     )
     fun getTabsBySongId(songId: String, includeTabId: String? = null, viewerUid: String? = null): Flow<List<Tab>>
@@ -126,10 +131,10 @@ interface DataAccess {
      * ones with no author, since the user may have submitted them from version 4.2.0 or older, which had no accounts.
      */
     @Query(
-        "UPDATE tabs SET content = '' WHERE content != '' AND id NOT IN (SELECT tab_id FROM playlist_entry) AND id NOT IN (:keepTabIds) " +
+        "UPDATE tabs SET content = '' WHERE content != '' AND id NOT IN (SELECT tab_id FROM playlist_entry) AND id NOT IN (SELECT tab_id FROM tab_tag) AND id NOT IN (:keepTabIds) " +
             "AND status NOT IN ('${Tab.STATUS_REJECTED}', '${Tab.STATUS_GONE}', '${Tab.STATUS_PENDING}', '${Tab.STATUS_PRIVATE}')"
     )
-    suspend fun clearContentOfTabsNotInPlaylists(keepTabIds: List<String>): Int
+    suspend fun clearContentOfUnsavedTabs(keepTabIds: List<String>): Int
 
     /**
      * SQLite takes a row's other columns from the row with the maximum when a query has a single
@@ -297,13 +302,134 @@ interface DataAccess {
     @Query("DELETE FROM tabs WHERE id = :tabId")
     suspend fun deleteTabRow(tabId: String)
 
-    /** Removes the tab from every playlist (Favorites and Popular included), relinking them, and deletes the stored tab */
+    /** Removes the tab from every playlist (Favorites and Popular included), relinking them, and from its tags, and deletes the stored tab */
     @Transaction
     suspend fun deleteTab(tabId: String) {
         for (entryId in getEntryIdsOfTabInAllPlaylists(tabId)) {
             unlinkAndDelete(getEntryById(entryId) ?: continue)
         }
+        removeAllTagsFromTab(tabId)
         deleteTabRow(tabId)
+    }
+
+    /** Every tag, in no particular order */
+    @Query("SELECT * FROM tag")
+    fun observeTags(): Flow<List<SongTag>>
+
+    /** Every tag, in no particular order */
+    @Query("SELECT * FROM tag")
+    suspend fun getTags(): List<SongTag>
+
+    /** The tag with [tagId], or null if there's none */
+    @Query("SELECT * FROM tag WHERE id = :tagId")
+    suspend fun findTag(tagId: Int): SongTag?
+
+    /** Every song's tags */
+    @Query("SELECT * FROM tab_tag")
+    fun observeTaggedTabs(): Flow<List<TaggedTab>>
+
+    /** Every song's tags, first tagged first */
+    @Query("SELECT * FROM tab_tag ORDER BY date_added, tab_id")
+    suspend fun getTaggedTabs(): List<TaggedTab>
+
+    /** The IDs of the tab's tags */
+    @Query("SELECT tag_id FROM tab_tag WHERE tab_id = :tabId")
+    fun observeTagIdsOfTab(tabId: String): Flow<List<Int>>
+
+    /** The stored tabs that have a tag, each once */
+    @Query("SELECT * FROM tabs WHERE id IN (SELECT tab_id FROM tab_tag)")
+    fun observeTabsWithTags(): Flow<List<Tab>>
+
+    /** Stores [tag] and returns its ID; throws if its sync ID is taken */
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(tag: SongTag): Long
+
+    /** Tags songs, leaving the ones that already have the tag as they are */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTaggedTabs(tagged: List<TaggedTab>)
+
+    /** How many songs have the tag */
+    @Query("SELECT COUNT(*) FROM tab_tag WHERE tag_id = :tagId")
+    suspend fun countTabsWithTag(tagId: Int): Int
+
+    /** How many tabs have any tag */
+    @Query("SELECT COUNT(DISTINCT tab_id) FROM tab_tag")
+    suspend fun countTabsWithTags(): Int
+
+    /** Removes the tag from the tab */
+    @Query("DELETE FROM tab_tag WHERE tag_id = :tagId AND tab_id = :tabId")
+    suspend fun removeTagFromTab(tagId: Int, tabId: String)
+
+    /** Removes every tag from the tab */
+    @Query("DELETE FROM tab_tag WHERE tab_id = :tabId")
+    suspend fun removeAllTagsFromTab(tabId: String)
+
+    /** Changes only the tag's name; [renameOrMergeTag] checks that no other tag has it */
+    @Query("UPDATE tag SET name = :name WHERE id = :tagId")
+    suspend fun setTagName(tagId: Int, name: String)
+
+    /** Deletes only the tag's own row; [deleteTag] also takes it off its songs */
+    @Query("DELETE FROM tag WHERE id = :tagId")
+    suspend fun deleteTagRow(tagId: Int)
+
+    /** Takes the tag off every song */
+    @Query("DELETE FROM tab_tag WHERE tag_id = :tagId")
+    suspend fun removeTagFromAllTabs(tagId: Int)
+
+    /** Gives the songs with the tag [fromTagId] the tag [toTagId] too */
+    @Query("INSERT OR IGNORE INTO tab_tag (tag_id, tab_id, date_added) SELECT :toTagId, tab_id, date_added FROM tab_tag WHERE tag_id = :fromTagId")
+    suspend fun copyTaggedTabs(fromTagId: Int, toTagId: Int)
+
+    /** Deletes a tag and takes it off its songs */
+    @Transaction
+    suspend fun deleteTag(tagId: Int) {
+        removeTagFromAllTabs(tagId)
+        deleteTagRow(tagId)
+    }
+
+    /** The tag whose name has the same [SongTag.key] as [name], or null if there's none; [exceptTagId] doesn't count */
+    suspend fun findTagByName(name: String, exceptTagId: Int? = null): SongTag? {
+        // SQLite can't compare without accents
+        val key = SongTag.key(name)
+        return getTags().firstOrNull { it.tagId != exceptTagId && SongTag.key(it.name) == key }
+    }
+
+    /** Renames the tag to [name], or moves its songs to the other tag of that name if there is one; does nothing if it was deleted */
+    @Transaction
+    suspend fun renameOrMergeTag(tagId: Int, name: String) {
+        if (findTag(tagId) == null) return
+        val existing = findTagByName(name, exceptTagId = tagId)
+        if (existing == null) {
+            setTagName(tagId, name)
+        } else {
+            copyTaggedTabs(tagId, existing.tagId)
+            deleteTag(tagId)
+        }
+    }
+
+    /**
+     * Adds the tags [add] and those named [create] (made if there's none of that name) to the tabs, and removes the tags
+     * [remove]. Returns false if some were left out as there are too many tags, or too many songs with one.
+     */
+    @Transaction
+    suspend fun changeTags(tabIds: List<String>, add: Set<Int>, remove: Set<Int>, create: List<String>, now: Long): Boolean {
+        for (tagId in remove) for (tabId in tabIds) removeTagFromTab(tagId, tabId)
+        var hadRoom = true
+        val tagIds = add.filterTo(LinkedHashSet()) { findTag(it) != null } // it may have been deleted meanwhile
+        for (name in create) {
+            val existing = findTagByName(name)
+            when {
+                existing != null -> tagIds += existing.tagId
+                getTags().size >= SongTag.MAX_TAGS -> hadRoom = false
+                else -> tagIds += insert(SongTag(name = name, dateCreated = now)).toInt()
+            }
+        }
+        for (tagId in tagIds) {
+            val room = SongTag.MAX_SONGS - countTabsWithTag(tagId)
+            if (tabIds.size > room) hadRoom = false
+            insertTaggedTabs(tabIds.take(room.coerceAtLeast(0)).map { TaggedTab(tagId, it, now) })
+        }
+        return hadRoom
     }
 
     /** [entry] must have its current links */
@@ -543,7 +669,7 @@ interface DataAccess {
     fun observePlaylistChanges(): Flow<Int>
 
     /** Emits whenever something in [getSavedData] may have changed; the value itself means nothing */
-    @Query("SELECT (SELECT COUNT(*) FROM playlist) + (SELECT COUNT(*) FROM playlist_entry) + (SELECT COUNT(*) FROM preferences) + (SELECT COUNT(*) FROM sync_state)")
+    @Query("SELECT (SELECT COUNT(*) FROM playlist) + (SELECT COUNT(*) FROM playlist_entry) + (SELECT COUNT(*) FROM preferences) + (SELECT COUNT(*) FROM sync_state) + (SELECT COUNT(*) FROM tag) + (SELECT COUNT(*) FROM tab_tag)")
     fun observeSavedDataChanges(): Flow<Int>
 
     /** The stored preferences */
@@ -555,6 +681,7 @@ interface DataAccess {
     suspend fun getSavedData(): SavedData {
         val syncedHashes = getSyncStates().associate { it.syncId to it.lastSyncedHash }
         val favorites = findPlaylist(FAVORITES_PLAYLIST_ID)
+        val tagged = getTaggedTabs().groupBy { it.tagId }
         return SavedData(
             playlists = (listOfNotNull(favorites) + getPlaylists()).map { playlist ->
                 SavedData.SavedPlaylist(
@@ -568,6 +695,9 @@ interface DataAccess {
                 )
             },
             preferences = getPreferences().filter { it.name != Preference.PENDING_SIGN_IN_EMAIL }.associate { it.name to it.value },
+            tags = getTags().map { tag ->
+                SavedData.SavedTag(tag.syncId, tag.name, tag.dateCreated, tagged[tag.tagId].orEmpty().map { SavedData.SavedEntry(it.tabId, d = it.dateAdded) })
+            },
         )
     }
 
@@ -592,6 +722,10 @@ interface DataAccess {
                 insert(PlaylistEntry(playlistId = playlistId, tabId = entry.t, nextEntryId = null, prevEntryId = null, dateAdded = entry.d, transpose = entry.s)).toInt()
             })
             if (saved.syncedHash != null) upsert(SyncState(saved.syncId, saved.syncedHash))
+        }
+        for (saved in data.tags) {
+            val tagId = insert(SongTag(name = saved.name, syncId = saved.syncId, dateCreated = saved.created)).toInt()
+            insertTaggedTabs(saved.entries.map { TaggedTab(tagId, it.t, it.d) })
         }
         upsertPreferences(data.preferences.map { (name, value) -> Preference(name, value) })
         return true

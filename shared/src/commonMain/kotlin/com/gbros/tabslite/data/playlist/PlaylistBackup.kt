@@ -1,6 +1,7 @@
 package com.gbros.tabslite.data.playlist
 
 import com.gbros.tabslite.data.SettingsBackup
+import com.gbros.tabslite.data.tag.TagBackup
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -20,12 +21,12 @@ object PlaylistBackup {
     sealed interface ReadResult {
         /**
          * [playlists] excludes the Top Tabs playlist, which is never imported. [settings] is null if the file has none
-         * this version knows; each one is checked as it's restored.
+         * this version knows; each one is checked as it's restored. [tags] leaves out any that can't be read.
          */
-        data class Success(val playlists: List<SelfContainedPlaylist>, val settings: JsonObject? = null) : ReadResult {
-            /** Whether there are playlists to import. Every export contains a Favorites playlist, so an empty one doesn't count. */
-            val hasPlaylists: Boolean
-                get() = playlists.any { it.playlistId != Playlist.FAVORITES_PLAYLIST_ID || it.entries.isNotEmpty() }
+        data class Success(val playlists: List<SelfContainedPlaylist>, val settings: JsonObject? = null, val tags: List<TagBackup> = emptyList()) : ReadResult {
+            /** Whether there are playlists or tags to import. Every export contains a Favorites playlist, so an empty one doesn't count. */
+            val hasSongs: Boolean
+                get() = tags.isNotEmpty() || playlists.any { it.playlistId != Playlist.FAVORITES_PLAYLIST_ID || it.entries.isNotEmpty() }
         }
 
         /** The file is empty, or couldn't be read at all */
@@ -65,9 +66,17 @@ object PlaylistBackup {
             ReadResult.Success(
                 playlists = playlists.filter { it.playlistId != Playlist.TOP_TABS_PLAYLIST_ID },
                 settings = (root["settings"] as? JsonObject)?.takeIf(SettingsBackup::hasSettings),
+                tags = (root["tags"] as? JsonArray).orEmpty().mapNotNull(::readTag),
             )
         } catch (_: IllegalArgumentException) {  // includes SerializationException
             ReadResult.Unreadable
         }
+    }
+
+    /** The tag written as [json], or null if it isn't one, so a bad one doesn't stop the playlists from being imported */
+    private fun readTag(json: JsonElement): TagBackup? = try {
+        lenientJson.decodeFromJsonElement<TagBackup>(json).takeIf { it.name.isNotBlank() }
+    } catch (_: IllegalArgumentException) { // includes SerializationException
+        null
     }
 }

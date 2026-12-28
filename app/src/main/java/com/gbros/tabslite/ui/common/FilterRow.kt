@@ -1,5 +1,8 @@
 package com.gbros.tabslite.ui.common
 
+import androidx.compose.material3.InputChipDefaults
+import androidx.compose.material3.InputChip
+import androidx.compose.material.icons.filled.Clear
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -60,7 +63,12 @@ class FilterRowGroup(
     val values: List<FilterRowValue>,
     /** Whether it's shown as filtering anything */
     val isActive: Boolean = values.any { it.picked },
+    /** A button after the values, or null for none */
+    val action: FilterRowAction? = null,
 )
+
+/** A button after the values of a [FilterRowGroup], called [label] */
+class FilterRowAction(val label: String, val onClick: () -> Unit)
 
 /** A value to pick in a [FilterRowGroup] */
 class FilterRowValue(
@@ -124,6 +132,7 @@ fun FilterRow(groups: List<FilterRowGroup>, onTextButton: ((SearchTextButton) ->
                                 PickableChip(value.label, value.picked, value.onClick, modifier = if (index == 0) Modifier.focusRequester(focus) else Modifier)
                             }
                         }
+                        open.action?.let { AssistChip(onClick = it.onClick, label = { Text(it.label) }) }
                     } else {
                         for (group in groups) {
                             FilterChip(
@@ -159,6 +168,18 @@ private fun PickableChip(label: String, picked: Boolean, onClick: () -> Unit, mo
     )
 }
 
+/** Something a list is filtered by, called [label], with an X that stops it */
+@Composable
+fun RemovableFilterChip(label: String, onRemove: () -> Unit) {
+    val description = stringResource(R.string.action_remove_filter, label)
+    InputChip(
+        selected = true,
+        onClick = onRemove,
+        label = { Text(label) },
+        trailingIcon = { Icon(Icons.Default.Clear, contentDescription = description, modifier = Modifier.size(InputChipDefaults.IconSize)) },
+    )
+}
+
 /** This field after a tap on [button], with the cursor where the user types on */
 fun TextFieldValue.withTyped(button: SearchTextButton): TextFieldValue =
     button.type(text, selection.start, selection.end).let { TextFieldValue(it.text, TextRange(it.cursor)) }
@@ -179,6 +200,7 @@ private fun SearchTextButton.label(): String = stringResource(
 @Composable
 fun FilterGroup.label(): String = stringResource(
     when (this) {
+        FilterGroup.Tags -> R.string.title_tags
         FilterGroup.Playlists -> R.string.title_add_to_playlist_dialog
         FilterGroup.Kind -> R.string.filter_kind
         FilterGroup.Difficulty -> R.string.label_create_tab_difficulty
@@ -187,9 +209,10 @@ fun FilterGroup.label(): String = stringResource(
     }
 )
 
-/** The value's name; [playlistTitles] has the titles of the user's playlists by ID */
+/** The value's name; [playlistTitles] and [tagNames] have what the user's playlists and tags are called by ID */
 @Composable
-fun FilterValue.label(playlistTitles: Map<Int, String>): String = when (this) {
+fun FilterValue.label(playlistTitles: Map<Int, String>, tagNames: Map<Int, String>): String = when (this) {
+    is FilterValue.WithTag -> tagNames[tagId].orEmpty()
     is FilterValue.InPlaylist -> playlistTitles[playlistId].orEmpty()
     is FilterValue.OfKind -> type.label()
     is FilterValue.OfDifficulty -> difficulty.label()

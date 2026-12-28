@@ -52,6 +52,10 @@ public final class FakeStore {
     public var playlists: [Playlist]
     /// Every playlist entry, in playlist order
     public var entries: [PlaylistEntry]
+    /// The user's tags, by name
+    public var tags = [SongTag(tagId: 1, name: "Easy"), SongTag(tagId: 2, name: "Needs work")]
+    /// The IDs of the tabs with each tag, by the tag's ID
+    public var taggedTabs: [Int: Set<String>] = [1: ["sample-amazing-grace", "sample-susanna"], 2: ["sample-amazing-grace", "sample-greensleeves"]]
     public var settings = FakeSettings()
     /// `EditorClipboard`: the text copied last in any tab editor, or nil if it had no chords
     public var copiedText: CopiedText? = nil

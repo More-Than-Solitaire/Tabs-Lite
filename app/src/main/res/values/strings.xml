@@ -6,7 +6,7 @@
     <string name="app_about" translation_description="A one-line credit shown in small text at the bottom of the About dialog. Keep it short." tools:ignore="TypographyOther">Free and open source, from More Than Solitaire, Inc, a 501(c)(3) nonprofit.</string>
     <string name="app_action_export_playlists" translation_description="Button in the main menu, and the title of the dialog it opens: saves favorites, playlists and optionally settings to a backup file">Export backup</string>
     <string name="app_action_import_playlists" translation_description="Button in the main menu, and the title of the dialog it opens: restores favorites, playlists and optionally settings from a backup file">Import backup</string>
-    <string name="menu_description_export_playlists" translation_description="Small text under Export backup in the main menu, saying what is in the file">Favorites, playlists and settings</string>
+    <string name="menu_description_export_playlists" translation_description="Small text under Export backup in the main menu, saying what is in the file">Favorites, playlists, tags and settings</string>
     <string name="message_export_backup" translation_description="In the dialog shown before exporting a backup, above the option to include settings">Your favorites and playlists will be saved to a file.</string>
     <string name="backup_include_settings" translation_description="Checkbox in the dialog shown before exporting a backup">Include settings</string>
     <string name="backup_include_settings_description" translation_description="Small text under the Include settings checkbox, with examples of the settings">Theme, chords, autoscroll, tuner, and each tab\'s text size and speed</string>
@@ -1191,5 +1191,30 @@
     <string name="search_text_lyrics" translation_description="Button above the keyboard while searching: the next words must be in the song's lyrics">Lyrics</string>
     <string name="search_text_phrase" translation_description="Button above the keyboard while searching: types quotation marks, for words that must be next to each other">Exact phrase</string>
     <string name="search_text_leave_out" translation_description="Button above the keyboard while searching: songs with the next word are left out of the results">Leave out</string>
+    <!-- a tag is a personal label the user puts on songs, like Campfire; it isn't a guitar tab -->
+    <string name="title_tags" translation_description="The user's own labels for songs, like Campfire or Easy (NOT guitar tabs, which are called Tabs): title of the list of them, and the menu item and buttons that open it or filter songs by them">Tags</string>
+    <string name="tags_find_or_create" translation_description="Label of the field in the list of the user's own labels for songs (NOT guitar tabs), which finds one by its name or names a new one">Find or create a tag</string>
+    <string name="tags_about" translation_description="Shown in the list of the user's own labels for songs (NOT guitar tabs) while there are none">Tags are your own labels for songs, like Campfire or Easy. You can filter Favorites and search by them.</string>
+    <string name="action_create_tag" translation_description="Row that makes a new label for songs (NOT a guitar tab). %1$s is the name the user typed">Create \"%1$s\"</string>
+    <string name="action_manage_tags" translation_description="Button that opens the list where the user renames and deletes their labels for songs (NOT guitar tabs), and that list's title">Manage tags</string>
+    <string name="action_edit_tags" translation_description="Accessibility description of what a tap on a song's labels (NOT guitar tabs) does">Change tags</string>
+    <string name="song_tags_description" translation_description="Read by screen readers for the labels the user put on a song (NOT guitar tabs). %1$s is their names, with commas between them">Tags: %1$s</string>
+    <plurals name="tag_song_count" translation_description="How many songs have one of the user's labels">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <string name="title_rename_tag" translation_description="Title of the dialog that asks for a new name for one of the user's labels for songs (NOT a guitar tab)">Rename tag</string>
+    <string name="action_rename" translation_description="Button that saves the new name of one of the user's labels for songs">Rename</string>
+    <string name="action_merge" translation_description="Button that turns two of the user's labels for songs into one, when they rename one to the other's name">Merge</string>
+    <string name="tag_merge_message" translation_description="Shown when the user renames one of their labels for songs (NOT guitar tabs) to a name another one already has. %1$s is that name">You already have %1$s. Merging puts the songs of both in it.</string>
+    <string name="action_rename_tag" translation_description="Accessibility description of the button that renames one of the user's labels for songs. %1$s is its name">Rename %1$s</string>
+    <string name="action_delete_tag" translation_description="Accessibility description of the button that deletes one of the user's labels for songs. %1$s is its name">Delete %1$s</string>
+    <string name="tag_delete_confirm_title" translation_description="Title of the dialog that asks whether to delete one of the user's labels for songs. %1$s is its name">Delete %1$s?</string>
+    <string name="tag_delete_confirm_message" translation_description="Text of the dialog that asks whether to delete one of the user's labels for songs (NOT a guitar tab)">The tag is removed from all your songs. The songs stay.</string>
+    <string name="message_tags_changed" translation_description="Short confirmation shown after the user changed the labels on a song or several (NOT guitar tabs)">Tags updated</string>
+    <string name="message_tags_change_failed" translation_description="Error shown when saving the labels on a song failed (NOT guitar tabs)">Couldn\'t change the tags</string>
+    <string name="message_tags_full" translation_description="Error shown when the user has the most labels for songs there can be, or one is on the most songs it can be on (NOT guitar tabs)">You have too many tags to add all of these</string>
+    <string name="search_tagged_songs_only" translation_description="On the search results when the user searches by their own labels (NOT guitar tabs): only songs they put those labels on were searched">Only your tagged songs</string>
+    <string name="message_no_tagged_songs" translation_description="Shown when none of the songs with the user's label match what they searched for">None of your tagged songs match</string>
 
 </resources>

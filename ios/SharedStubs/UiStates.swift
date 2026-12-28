@@ -25,14 +25,17 @@ public struct SongSelectionUiState: Hashable, Sendable {
     public var selectedEntryIds: Set<Int> = []
     /// The playlists the songs can go in, with which have them
     public var checklist = PlaylistChecklistUiState()
+    /// The user's tags, with which of them the songs have
+    public var tagChecklist = TagChecklistUiState()
     /// Whether any picked song isn't in Favorites yet (Kotlin's)
     public var canAddToFavorites = false
     /// Whether every picked song can be removed from its list, which Popular's can't (Kotlin's)
     public var canRemove = false
     public var isSelecting: Bool { !selectedEntryIds.isEmpty }
-    public init(selectedEntryIds: Set<Int> = [], checklist: PlaylistChecklistUiState = PlaylistChecklistUiState(), canAddToFavorites: Bool = false, canRemove: Bool = false) {
+    public init(selectedEntryIds: Set<Int> = [], checklist: PlaylistChecklistUiState = PlaylistChecklistUiState(), tagChecklist: TagChecklistUiState = TagChecklistUiState(), canAddToFavorites: Bool = false, canRemove: Bool = false) {
         self.selectedEntryIds = selectedEntryIds
         self.checklist = checklist
+        self.tagChecklist = tagChecklist
         self.canAddToFavorites = canAddToFavorites
         self.canRemove = canRemove
     }
@@ -77,6 +80,8 @@ public struct HomeUiState: Hashable, Sendable {
     public var newResponses: [ReviewResponse] = []
     /// The tabs `newResponses` is about, which the lists mark
     public var newResponseTabIds: Set<String> { Set(newResponses.map(\.tabId)) }
+    /// The names of each tagged song's tags, by tab ID
+    public var tagNames: [String: [String]] = [:]
     /// How many drafts there are, which the settings link to unless it's 0
     public var draftCount = 0
     /// Whether someone is signed in, which importing a folder needs
@@ -174,6 +179,12 @@ public struct SearchSuggestionsUiState: Hashable, Sendable {
 public struct SearchUiState: Hashable, Sendable {
     public var query = ""
     public var results: [SongSearchResult] = []
+    /// The tags the results have; with any, the results are `taggedTabs` instead of `results`
+    public var tags: [SongTag] = []
+    /// The tabs on this device that have all of `tags` and match `query`
+    public var taggedTabs: [Tab] = []
+    /// Whether only the user's tagged songs were searched, on this device
+    public var isTagSearch = false
     public var selectedTypes: Set<TabType>? = nil
     public var loadingState: LoadingState = .loading
     public var allResultsLoaded = false
@@ -543,6 +554,8 @@ public struct TabUiState: Hashable, Sendable {
     public var chords = TabChordsUiState()
     public var chordDetails: ChordDetailsUiState? = nil
     public var playlistChecklist = PlaylistChecklistUiState()
+    /// The user's tags, with which of them the song has
+    public var tagChecklist = TagChecklistUiState()
     public var chordSequence: ChordSequence = .empty
     public var currentChord: ChordEvent? = nil
     /// Calibrating chord following, which shows its panel in place of the autoscroll button; nil when not
@@ -570,6 +583,8 @@ public struct PlaylistUiState: Hashable, Sendable {
     public var songs: [PlaylistTab] = []
     /// The tabs moderators answered about that the user hasn't seen the answer to, which the list marks
     public var newResponseTabIds: Set<String> = []
+    /// The names of each tagged song's tags, by tab ID
+    public var tagNames: [String: [String]] = [:]
     public var isPlus = false
     public var shareLink: String? = nil
     public var isUpdatingShare = false

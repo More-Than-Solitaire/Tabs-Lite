@@ -2,11 +2,12 @@ import Foundation
 
 /// `data.filter.FilterGroup`: what songs can be filtered by
 public enum FilterGroup: CaseIterable, Hashable, Sendable {
-    case playlists, kind, difficulty, capo, tuning
+    case tags, playlists, kind, difficulty, capo, tuning
 }
 
 /// `data.filter.FilterValue`: one value of a `FilterGroup` that songs can be filtered by
 public enum FilterValue: Hashable, Sendable {
+    case withTag(Int)
     case inPlaylist(Int)
     case ofKind(TabType)
     case ofDifficulty(TabDifficulty)
@@ -47,6 +48,8 @@ public struct SongFilterUiState: Hashable, Sendable {
     public var options: [FilterGroup: [FilterOption]] = [:]
     /// The titles of the user's playlists, by ID
     public var playlistTitles: [Int: String] = [:]
+    /// The names of the user's tags, by ID
+    public var tagNames: [Int: String] = [:]
     /// How many songs match, and how many there are without the filter
     public var shownCount = 0
     public var totalCount = 0

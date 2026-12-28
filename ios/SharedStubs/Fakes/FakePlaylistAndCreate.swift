@@ -53,8 +53,10 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
         let picked = state.songs.filter { selectedEntryIds.contains($0.entry.entryId) }
         state.selection = SongSelectionUiState(
             selectedEntryIds: selectedEntryIds,
-            checklist: store.checklist(store.playlists.filter { $0.playlistId != playlistId }, tabIds: Set(picked.map(\.tab.tabId)))
+            checklist: store.checklist(store.playlists.filter { $0.playlistId != playlistId }, tabIds: Set(picked.map(\.tab.tabId))),
+            tagChecklist: store.tagChecklist(tabIds: Set(picked.map(\.tab.tabId)))
         )
+        state.tagNames = store.tagNames
         state.selection.canAddToFavorites = state.songs.contains { selectedEntryIds.contains($0.entry.entryId) && !store.isFavorite($0.tab.tabId) }
         state.selection.canRemove = !selectedEntryIds.isEmpty && selectedEntryIds.isSubset(of: state.songs.map(\.entry.entryId))
         state.userMessage = userMessage
@@ -129,6 +131,11 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
     public func changeSelectedSongsPlaylists(add: [Playlist], remove: [Playlist]) {
         let songs = state.songs.filter { selectedEntryIds.contains($0.entry.entryId) }.map { (tabId: $0.tab.tabId, transpose: $0.entry.transpose) }
         userMessage = store.changePlaylists(songs: songs, add: add, remove: remove)
+        selectedEntryIds = []
+    }
+    public func changeSelectedSongsTags(change: TagChange) {
+        let picked = state.songs.filter { selectedEntryIds.contains($0.entry.entryId) }
+        userMessage = store.changeTags(tabIds: Set(picked.map(\.tab.tabId)), change: change)
         selectedEntryIds = []
     }
     public func addSelectedSongsToFavorites() {

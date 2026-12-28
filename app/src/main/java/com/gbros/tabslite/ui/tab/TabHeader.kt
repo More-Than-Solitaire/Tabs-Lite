@@ -1,5 +1,19 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Label
+import com.gbros.tabslite.ui.common.TAG_SEPARATOR
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -150,6 +164,9 @@ internal fun TabHeader(
         }
     }
 
+    val tagNames = state.tagChecklist.names
+    if (tagNames.isNotEmpty() && !isTv) TabTags(tagNames, onClick = { sheets.tags = true })
+
     // notes need a keyboard, so the TV leaves them to the phone
     if (!isTv && state.canEditNote) {
         val note = state.myNote
@@ -163,6 +180,26 @@ internal fun TabHeader(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
+    }
+}
+
+/** The names of the user's tags on the tab, on a quiet line that opens them */
+@Composable
+private fun TabTags(names: List<String>, onClick: () -> Unit) {
+    val description = stringResource(R.string.song_tags_description, names.joinToString())
+    val editLabel = stringResource(R.string.action_edit_tags)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClickLabel = editLabel, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(end = 8.dp)
+            .clearAndSetSemantics { contentDescription = description },
+    ) {
+        Icon(Icons.AutoMirrored.Filled.Label, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        Text(names.joinToString(TAG_SEPARATOR), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -222,6 +259,7 @@ private fun HeaderTopBar(
         onFavoriteButtonClick = actions.onFavorite,
         onCreatePlaylist = actions.onCreatePlaylist,
         onPlaylistsChanged = actions.onPlaylistsChanged,
+        onTagsClick = { sheets.tags = true },
         onExport = actions.onExport,
         onChordsPinnedToggled = { chordActions.onPinnedToggled(it, landscape) },
         onEditTabClick = {

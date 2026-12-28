@@ -19,6 +19,8 @@ import com.gbros.tabslite.data.PlaylistRepository.ImportStatus
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
+import com.gbros.tabslite.data.tag.SongTag
+import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistBackup
@@ -130,6 +132,8 @@ data class HomeUiState(
     val userMessage: UserMessage? = null,
     /** The songs picked from Favorites or Popular */
     val selection: SongSelectionUiState = SongSelectionUiState(),
+    /** The names of the user's tags on each song, by its tab's ID, which the lists show */
+    val tagNames: Map<String, List<String>> = emptyMap(),
     /** What moderators answered about the user's tabs and fixes that the user hasn't seen, latest first; the menu says so */
     val newResponses: List<ReviewResponse> = emptyList(),
     /** How many unfinished tabs are saved on this device, which the menu links to if there are any; 0 without accounts, whose tabs are written on the website */
@@ -185,6 +189,8 @@ class HomeViewModel(
     tabs: TabRepository,
     /** Favorites, Popular and the user's playlists, and backups of them */
     private val playlists: PlaylistRepository,
+    /** The user's tags for songs */
+    private val tags: TagRepository,
     /** The signed in account, for its Pro status and email */
     private val account: AccountRepository,
     /** The sort orders and other settings this screen shows and changes */
@@ -217,7 +223,7 @@ class HomeViewModel(
     private val progress = MutableStateFlow(Progress())
 
     /** The songs picked from Favorites or Popular */
-    private val selection = SongSelection(playlists, viewModelScope)
+    private val selection = SongSelection(playlists, tags, viewModelScope)
 
     /** What the user is searching their playlists for */
     private val playlistQuery = MutableStateFlow("")
@@ -240,20 +246,34 @@ class HomeViewModel(
         if (!filtering) {
             combine(songs, sortBy) { all, sort -> SongListUiState(sortSongs(all, sort), sort) }
         } else {
-            combine(songs, sortBy, favoritesFilter.filterNotNull(), playlists.observePlaylists(), playlists.observeTabsInUserPlaylists(), ::filterFavorites)
+            combine(
+                songs, sortBy, favoritesFilter.filterNotNull(),
+                combine(playlists.observePlaylists(), playlists.observeTabsInUserPlaylists(), ::Pair),
+                combine(tags.tags, tags.tabsByTag, ::Pair),
+                ::filterFavorites,
+            )
                 .flowOn(ioDispatcher) // finding lyrics reads every tab
         }
     }
 
     /** Favorites with the songs that match [filter], in [sortBy]'s order */
     private fun filterFavorites(
-        songs: List<PlaylistTab>, sortBy: SortBy, filter: SongFilter, playlists: List<Playlist>, tabsInPlaylists: Map<Int, Set<String>>,
+        songs: List<PlaylistTab>, sortBy: SortBy, filter: SongFilter, playlists: Pair<List<Playlist>, Map<Int, Set<String>>>, tags: Pair<List<SongTag>, Map<Int, Set<String>>>,
     ): SongListUiState {
-        val titles = playlists.associate { it.playlistId to it.title }
-        // a playlist that's gone, or can't be shown, can't be unpicked either
-        val shownFilter = filter.copy(picked = filter.picked.filterTo(LinkedHashSet()) { it !is FilterValue.InPlaylist || it.playlistId in titles })
+        val (allPlaylists, tabsInPlaylists) = playlists
+        val (allTags, tabsByTag) = tags
+        val titles = allPlaylists.associate { it.playlistId to it.title }
+        val tagNames = allTags.associate { it.tagId to it.name }
+        // a playlist or tag that's gone, or can't be shown, can't be unpicked either
+        val shownFilter = filter.copy(picked = filter.picked.filterTo(LinkedHashSet()) {
+            when (it) {
+                is FilterValue.InPlaylist -> it.playlistId in titles
+                is FilterValue.WithTag -> it.tagId in tagNames
+                else -> true
+            }
+        })
         val all = sortSongs(songs, sortBy)
-        val filtered = all.filterSongs(shownFilter, tabsInPlaylists.filterKeys { it in titles }) { it.tab }
+        val filtered = all.filterSongs(shownFilter, tabsInPlaylists.filterKeys { it in titles }, tabsByTag.filterKeys { it in tagNames }) { it.tab }
         val more = (shownFilter.picked.singleOrNull() as? FilterValue.InPlaylist)?.takeIf { filter.text.isBlank() }?.let { value ->
             val count = (tabsInPlaylists[value.playlistId].orEmpty() - songs.mapTo(HashSet()) { it.tab.tabId }).size
             SongFilterUiState.MoreInPlaylist(value.playlistId, titles.getValue(value.playlistId), count).takeIf { count > 0 }
@@ -261,7 +281,7 @@ class HomeViewModel(
         return SongListUiState(
             songs = filtered.songs,
             sortBy = sortBy,
-            filter = SongFilterUiState(filter.text, filtered.options, titles, filtered.songs.size, all.size, more),
+            filter = SongFilterUiState(filter.text, filtered.options, titles, tagNames, filtered.songs.size, all.size, more),
             allSongs = all,
         )
     }
@@ -299,8 +319,8 @@ class HomeViewModel(
         }
     }
 
-    /** The song lists with the import of a folder */
-    private val listsAndFolderImport = combine(songLists, folderImporter.state) { state, folderImport -> state.copy(folderImport = folderImport) }
+    /** The song lists with their tags and the import of a folder */
+    private val listsAndFolderImport = combine(songLists, folderImporter.state, tags.namesByTab) { state, folderImport, tagNames -> state.copy(folderImport = folderImport, tagNames = tagNames) }
 
     /** What the home screen shows */
     val state: StateFlow<HomeUiState> = combine(
@@ -342,7 +362,7 @@ class HomeViewModel(
     )
 
     /** The home screen's search bar */
-    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, settings = settings, scope = viewModelScope)
+    val tabSearchBarViewModel = TabSearchBarViewModel(tabs = tabs, tags = tags, settings = settings, scope = viewModelScope)
 
     /** Restarts on the saved database if storage has been freed, or else says it's still full */
     fun onStorageFullTryAgain() {
@@ -475,6 +495,12 @@ class HomeViewModel(
         }
     }
 
+    /** Adds tags to the picked songs and removes others from them */
+    fun changeSelectedSongsTags(change: TagRepository.Change) {
+        val state = state.value
+        selection.changeTags(change, state.favorites.allSongs + state.popular.songs) { message -> progress.update { it.copy(userMessage = message) } }
+    }
+
     /** Adds the picked songs that aren't in Favorites yet to it */
     fun addSelectedSongsToFavorites() = selection.addToFavorites(state.value.popular.songs) { message ->
         progress.update { it.copy(userMessage = message) }
@@ -531,9 +557,9 @@ class HomeViewModel(
     /** Imports the backup waiting for the answer to [HomeUiState.askToRestoreSettings], with its settings if [restoreSettings] */
     fun confirmImport(restoreSettings: Boolean) {
         val backup = progress.value.pendingImport ?: return
-        val hasNothingToImport = !restoreSettings && !backup.hasPlaylists
+        val hasNothingToImport = !restoreSettings && !backup.hasSongs
         progress.update { it.copy(pendingImport = null, userMessage = if (hasNothingToImport) nothingImportedMessage(backup) else it.userMessage) }
-        if (!hasNothingToImport) playlists.startImport(backup.playlists, backup.settings.takeIf { restoreSettings })
+        if (!hasNothingToImport) playlists.startImport(backup.playlists, backup.settings.takeIf { restoreSettings }, backup.tags)
     }
 
     /** Imports nothing from the backup waiting for the answer to [HomeUiState.askToRestoreSettings] */
@@ -555,12 +581,12 @@ class HomeViewModel(
             progress.update { it.copy(pendingImport = backup) }
             return null
         }
-        if (backup !is PlaylistBackup.ReadResult.Success || !backup.hasPlaylists) {
+        if (backup !is PlaylistBackup.ReadResult.Success || !backup.hasSongs) {
             AppLog.w(TAG, "Nothing to import from the playlist import file: $backup")
             return nothingImportedMessage(backup)
         }
 
-        playlists.startImport(backup.playlists)
+        playlists.startImport(backup.playlists, tags = backup.tags)
         return null
     }
 

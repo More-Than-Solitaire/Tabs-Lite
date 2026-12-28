@@ -5,6 +5,7 @@ import com.gbros.tabslite.data.filter.FilterValue.InTuning
 import com.gbros.tabslite.data.filter.FilterValue.OfDifficulty
 import com.gbros.tabslite.data.filter.FilterValue.OfKind
 import com.gbros.tabslite.data.filter.FilterValue.WithCapo
+import com.gbros.tabslite.data.filter.FilterValue.WithTag
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabType
@@ -95,5 +96,15 @@ class SongFilterTest {
     fun unknownTuningsAndDifficultiesAreNotOffered() {
         assertEquals(mapOf<FilterValue, Int>(InTuning("E A D G B E") to 2, InTuning("D G D G B D") to 1), options(FilterGroup.Tuning))
         assertEquals(3, options(FilterGroup.Difficulty)?.size)
+    }
+
+    @Test
+    fun everyPickedTagMustBeOnTheSong() {
+        val tags = mapOf(1 to setOf("Wonderwall", "Riptide"), 2 to setOf("Riptide"))
+        fun tagged(vararg values: FilterValue) = songs.filterSongs(SongFilter(picked = values.toSet()), playlists, tags) { it }
+        assertEquals(listOf("Wonderwall", "Riptide"), tagged(WithTag(1)).songs.map { it.songName })
+        assertEquals(listOf("Riptide"), tagged(WithTag(1), WithTag(2)).songs.map { it.songName })
+        assertEquals(emptyList(), tagged(WithTag(2), InPlaylist(1)).songs)
+        assertEquals(mapOf<FilterValue, Int>(WithTag(1) to 1, WithTag(2) to 1), tagged(WithTag(2)).options[FilterGroup.Tags]?.associate { it.value to it.count })
     }
 }

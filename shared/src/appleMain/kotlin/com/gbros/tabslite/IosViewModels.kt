@@ -1,5 +1,6 @@
 package com.gbros.tabslite
 
+import com.gbros.tabslite.ui.tags.ManageTagsViewModel
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tuner.TunerInstrument
@@ -42,6 +43,7 @@ class IosViewModels(
     fun home(): HomeViewModel = HomeViewModel(
         tabs = app.tabs,
         playlists = app.playlists,
+        tags = app.tags,
         account = app.account,
         settings = app.settings,
         reviews = app.reviews,
@@ -53,15 +55,15 @@ class IosViewModels(
         folderImporter = app.folderImporter,
     )
 
-    /** The ViewModel of the search results for [query] */
-    fun search(query: String): SearchViewModel = SearchViewModel(query, artistId = null, app.tabs, app.settings, app.account)
+    /** The ViewModel of the search results for [query], only of songs with all the tags [tagIds] if there are any */
+    fun search(query: String, tagIds: Set<Int>): SearchViewModel = SearchViewModel(query, artistId = null, app.tabs, app.tags, app.settings, app.account, tagIds = tagIds)
 
     /** The search screen's ViewModel, listing the songs of the artist [artistId] */
-    fun artistSongs(artistId: String): SearchViewModel = SearchViewModel("", artistId, app.tabs, app.settings, app.account)
+    fun artistSongs(artistId: String): SearchViewModel = SearchViewModel("", artistId, app.tabs, app.tags, app.settings, app.account)
 
 
     /** The ViewModel of the versions of the song [songId], showing [type] first if it has any */
-    fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, app.reviews, app.settings, type)
+    fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, app.reviews, app.tags, app.settings, type)
 
     /** The tab screen's ViewModel for the tab [tabId]; [openedWithInvite] says whether it was opened from an invite link */
     fun tab(tabId: String, openedWithInvite: Boolean): TabViewModel = tabViewModel(tabId = tabId, entryId = null, openedWithInvite = openedWithInvite)
@@ -76,6 +78,7 @@ class IosViewModels(
         defaultFontSize = defaultFontSize,
         tabs = app.tabs,
         playlists = app.playlists,
+        songTags = app.tags,
         account = app.account,
         settings = app.settings,
         reviews = app.reviews,
@@ -92,7 +95,10 @@ class IosViewModels(
     )
 
     /** The playlist screen's ViewModel for the playlist [playlistId] */
-    fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback, app.reviews, app.playlistExporter)
+    fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.tags, app.account, app.feedback, app.reviews, app.playlistExporter)
+
+    /** The ViewModel of the list to rename and delete tags in */
+    fun manageTags(): ManageTagsViewModel = ManageTagsViewModel(app.tags)
 
     /** The ViewModel of the playlist shared with the share ID [shareId] */
     fun sharedPlaylist(shareId: String): SharedPlaylistViewModel = SharedPlaylistViewModel(shareId, app.playlists, app.account)

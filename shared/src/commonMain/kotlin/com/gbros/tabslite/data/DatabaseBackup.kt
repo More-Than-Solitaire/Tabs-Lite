@@ -21,14 +21,29 @@ interface BackupStorage {
     fun write(text: String)
 }
 
-/** What can't be downloaded again if the database is lost: Favorites, the user's playlists and the settings */
+/** What can't be downloaded again if the database is lost: Favorites, the user's playlists and tags, and the settings */
 @Serializable
 data class SavedData(
     /** Favorites, then the user's playlists */
     val playlists: List<SavedPlaylist> = emptyList(),
     /** The [Preference] rows, by name */
     val preferences: Map<String, String> = emptyMap(),
+    /** The user's tags for songs */
+    val tags: List<SavedTag> = emptyList(),
 ) {
+    /** A [com.gbros.tabslite.data.tag.SongTag] with the songs that have it */
+    @Serializable
+    data class SavedTag(
+        /** [com.gbros.tabslite.data.tag.SongTag.syncId], which matches it up with the account's copy again */
+        val syncId: String,
+        /** [com.gbros.tabslite.data.tag.SongTag.name] */
+        val name: String,
+        /** [com.gbros.tabslite.data.tag.SongTag.dateCreated] */
+        val created: Long = 0,
+        /** The songs, first tagged first */
+        val entries: List<SavedEntry> = emptyList(),
+    )
+
     /** A [Playlist] with its entries in order */
     @Serializable
     data class SavedPlaylist(
@@ -48,7 +63,7 @@ data class SavedData(
         val entries: List<SavedEntry> = emptyList(),
     )
 
-    /** A song in a playlist. Short names, as there may be thousands: [t] its tab ID, [s] its transposition, [d] when it was added (ms) */
+    /** A song in a playlist or with a tag. Short names, as there may be thousands: [t] its tab ID, [s] its transposition, [d] when it was added (ms) */
     @Serializable
     data class SavedEntry(val t: String, val s: Int = 0, val d: Long = 0)
 }
@@ -109,16 +124,17 @@ class DatabaseBackup(
         }
     }
 
-    /** [data] as text of at most [maxLength], leaving out the last playlists if it would be longer */
+    /** [data] as text of at most [maxLength], leaving out the last tags and then the last playlists if it would be longer */
     private fun encode(data: SavedData): String {
         var kept = data
         var text = json.encodeToString(kept)
-        while (text.length > maxLength && kept.playlists.isNotEmpty()) {
-            kept = kept.copy(playlists = kept.playlists.dropLast(1))
+        while (text.length > maxLength && (kept.playlists.isNotEmpty() || kept.tags.isNotEmpty())) {
+            kept = if (kept.tags.isNotEmpty()) kept.copy(tags = kept.tags.dropLast(1)) else kept.copy(playlists = kept.playlists.dropLast(1))
             text = json.encodeToString(kept)
         }
-        val left = data.playlists.size - kept.playlists.size
-        if (left > 0) AppLog.w(TAG, "The copy of the user's data has no room for $left playlists")
+        val playlistsLeft = data.playlists.size - kept.playlists.size
+        val tagsLeft = data.tags.size - kept.tags.size
+        if (playlistsLeft > 0 || tagsLeft > 0) AppLog.w(TAG, "The copy of the user's data has no room for $playlistsLeft playlists and $tagsLeft tags")
         return text
     }
 

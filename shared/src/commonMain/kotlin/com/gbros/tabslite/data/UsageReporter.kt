@@ -67,6 +67,8 @@ class UsageReporter(
         UsageMetrics.libraryStat("playlist_tabs", userPlaylists.sumOf { it.tabCount })
         UsageMetrics.libraryStat("favorites", playlists.firstOrNull { it.isFavorites }?.tabCount ?: 0)
         UsageMetrics.libraryStat("downloaded_tabs", dataAccess().countDownloadedTabs())
+        UsageMetrics.libraryStat("tags", dataAccess().getTags().size)
+        UsageMetrics.libraryStat("tagged_tabs", dataAccess().countTabsWithTags())
         // one sample per playlist, for the average size; a few people have hundreds
         for (playlist in playlists.sortedByDescending { it.isFavorites }.take(MAX_REPORTED_PLAYLISTS)) {
             // Favorites comes with a description of its own

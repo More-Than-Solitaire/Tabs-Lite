@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.home
 
+import com.gbros.tabslite.ui.common.SongSelectionTagsDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.semantics
@@ -128,7 +129,7 @@ fun NavController.popUpToHome() {
 
 /** Registers the home screen's destination */
 fun NavGraphBuilder.homeScreen(
-    onNavigateToSearch: (String) -> Unit,
+    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
     onNavigateToTab: (String, TabSource) -> Unit,
     onNavigateToPlaylist: (Int) -> Unit,
     onNavigateToPlaylistEntry: (Int, TabSource?) -> Unit,
@@ -152,7 +153,7 @@ fun NavGraphBuilder.homeScreen(
                 override fun isFull() = isStorageFull(appContext)
                 override fun restartApp() = restartApp(appContext)
             }
-            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.reviews, storage = storage, feedback = app.feedback, documents = app.documents, folderImporter = app.folderImporter)
+            HomeViewModel(app.tabs, app.playlists, app.tags, app.account, app.settings, app.reviews, storage = storage, feedback = app.feedback, documents = app.documents, folderImporter = app.folderImporter)
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
         LaunchedEffect(viewModel) {
@@ -198,6 +199,7 @@ fun NavGraphBuilder.homeScreen(
                 onClear = viewModel::clearSongSelection,
                 onCreatePlaylist = viewModel::createPlaylistForSelectedSongs,
                 onChangePlaylists = viewModel::changeSelectedSongsPlaylists,
+                onChangeTags = viewModel::changeSelectedSongsTags,
                 onAddToFavorites = viewModel::addSelectedSongsToFavorites,
                 onRemove = viewModel::removeSelectedSongs,
             )
@@ -265,8 +267,8 @@ class HomeActions(
 
 /** Where the home screen can go */
 class HomeNavigation(
-    /** The search results for a query */
-    val toSearch: (query: String) -> Unit = {},
+    /** The search results for a query, only of songs with all the tags if there are any */
+    val toSearch: (query: String, tagIds: Set<Int>) -> Unit = { _, _ -> },
     /** A tab, with where it was opened from */
     val toTab: (tabId: String, source: TabSource) -> Unit = { _, _ -> },
     /** A tab in a playlist, by its entry */
@@ -300,6 +302,7 @@ fun HomeScreen(
     var currentPage by rememberSaveable { mutableStateOf(HomePage.Favorites) }
     var showMenu by rememberSaveable { mutableStateOf(false) }
     var showPlaylistsDialog by rememberSaveable { mutableStateOf(false) }
+    var showTagsDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveSongsDialog by rememberSaveable { mutableStateOf(false) }
     val windowSize = currentWindowSize()
     // the tuner listens to the instrument, so it's hidden without a microphone
@@ -319,6 +322,8 @@ fun HomeScreen(
     if (showPlaylistsDialog) {
         SongSelectionPlaylistsDialog(state.selection, selectionActions, onDismiss = { showPlaylistsDialog = false })
     }
+
+    if (showTagsDialog) SongSelectionTagsDialog(state.selection, selectionActions, onDismiss = { showTagsDialog = false })
 
     if (showRemoveSongsDialog) {
         SongSelectionRemoveDialog(
@@ -343,6 +348,7 @@ fun HomeScreen(
             onStorageFullTryAgain = actions.onStorageFullTryAgain,
             onOpenMenu = { showMenu = true },
             onPlaylistsClick = { showPlaylistsDialog = true },
+            onTagsClick = { showTagsDialog = true },
             onRemoveSongsClick = { showRemoveSongsDialog = true },
             shownSongs = when (currentPage) {
                 HomePage.Favorites -> state.favorites.songs
@@ -432,6 +438,7 @@ private fun ColumnScope.HomeSearchBar(
     onStorageFullTryAgain: () -> Unit,
     onOpenMenu: () -> Unit,
     onPlaylistsClick: () -> Unit,
+    onTagsClick: () -> Unit,
     onRemoveSongsClick: () -> Unit,
     /** The songs of the page that's showing, which can be selected together */
     shownSongs: List<PlaylistTab>,
@@ -467,6 +474,7 @@ private fun ColumnScope.HomeSearchBar(
                 songs = shownSongs,
                 actions = selectionActions,
                 onPlaylistsClick = onPlaylistsClick,
+                onTagsClick = onTagsClick,
                 onRemoveClick = onRemoveSongsClick,
                 removeLabel = stringResource(R.string.action_remove_from_favorites),
                 windowInsets = WindowInsets(0),
@@ -527,6 +535,7 @@ private fun HomePageContent(
             selectedEntryIds = state.selection.selectedEntryIds,
             onToggleSelected = selectionActions.onToggleSong,
             newResponseTabIds = state.newResponseTabIds,
+            tagNames = state.tagNames,
         )
 
         HomePage.Popular -> SongListView(
@@ -537,6 +546,7 @@ private fun HomePageContent(
             selectedEntryIds = state.selection.selectedEntryIds,
             onToggleSelected = selectionActions.onToggleSong,
             newResponseTabIds = state.newResponseTabIds,
+            tagNames = state.tagNames,
         )
 
         HomePage.Playlists -> PlaylistListView(

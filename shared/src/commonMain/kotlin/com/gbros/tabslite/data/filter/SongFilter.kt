@@ -12,6 +12,7 @@ enum class FilterGroup(
     /** Whether a song must have every picked value */
     val needsAll: Boolean = false,
 ) {
+    Tags("tags", needsAll = true),
     Playlists("playlists", needsAll = true),
     Kind("kind"),
     Difficulty("difficulty"),
@@ -23,6 +24,11 @@ enum class FilterGroup(
 sealed interface FilterValue {
     /** The group it's in */
     val group: FilterGroup
+
+    /** With the user's tag [tagId]; the name isn't part of what's compared, as it can change */
+    data class WithTag(val tagId: Int) : FilterValue {
+        override val group get() = FilterGroup.Tags
+    }
 
     /** In the user's playlist with [playlistId]; the title isn't part of what's compared, as it can be renamed */
     data class InPlaylist(val playlistId: Int) : FilterValue {
@@ -81,9 +87,12 @@ data class FilteredSongs<T>(
 /**
  * The songs of this list that [filter] leaves.
  * @param tabsInPlaylists The IDs of the tabs in each of the user's playlists, by the playlist's ID
+ * @param tabsByTag The IDs of the tabs with each of the user's tags, by the tag's ID
  */
-fun <T> List<T>.filterSongs(filter: SongFilter, tabsInPlaylists: Map<Int, Set<String>>, tab: (T) -> Tab): FilteredSongs<T> {
-    val songs = map { Song(it, tab(it), valuesOf(tab(it), tabsInPlaylists)) }
+fun <T> List<T>.filterSongs(
+    filter: SongFilter, tabsInPlaylists: Map<Int, Set<String>> = emptyMap(), tabsByTag: Map<Int, Set<String>> = emptyMap(), tab: (T) -> Tab,
+): FilteredSongs<T> {
+    val songs = map { Song(it, tab(it), valuesOf(tab(it), tabsInPlaylists, tabsByTag)) }
     val text = SearchText.parse(filter.text)
     fun List<Song<T>>.matching(ignorePunctuation: Boolean) = filter { song ->
         text.matches(song.tab.songName, song.tab.artistName, ignorePunctuation) { lyricsOf(song.tab.content) }
@@ -114,18 +123,19 @@ fun <T> List<T>.filterSongs(filter: SongFilter, tabsInPlaylists: Map<Int, Set<St
 /** A song of a list being filtered, with the values it has */
 private class Song<T>(val item: T, val tab: Tab, val values: Set<FilterValue>)
 
-/** Kinds, difficulties and capos in their own order; playlists and tunings are equal, for the ones with most songs to be first */
+/** Kinds, difficulties and capos in their own order; tags, playlists and tunings are equal, for the ones with most songs to be first */
 private val VALUE_ORDER = compareBy<FilterValue> {
     when (it) {
         is FilterValue.OfKind -> it.type.ordinal
         is FilterValue.OfDifficulty -> it.difficulty.ordinal
         is FilterValue.WithCapo -> it.fret
-        is FilterValue.InPlaylist, is FilterValue.InTuning -> 0
+        is FilterValue.WithTag, is FilterValue.InPlaylist, is FilterValue.InTuning -> 0
     }
 }
 
 /** Every value [tab] can be filtered by; a difficulty or tuning that isn't known is left out */
-private fun valuesOf(tab: Tab, tabsInPlaylists: Map<Int, Set<String>>): Set<FilterValue> = buildSet {
+private fun valuesOf(tab: Tab, tabsInPlaylists: Map<Int, Set<String>>, tabsByTag: Map<Int, Set<String>>): Set<FilterValue> = buildSet {
+    for ((tagId, tabIds) in tabsByTag) if (tab.tabId in tabIds) add(FilterValue.WithTag(tagId))
     for ((playlistId, tabIds) in tabsInPlaylists) if (tab.tabId in tabIds) add(FilterValue.InPlaylist(playlistId))
     tab.tabType?.let { add(FilterValue.OfKind(it)) }
     TabDifficulty.entries.firstOrNull { it != TabDifficulty.NotSet && it.name.equals(tab.difficulty, ignoreCase = true) }?.let { add(FilterValue.OfDifficulty(it)) }

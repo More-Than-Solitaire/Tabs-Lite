@@ -12,6 +12,7 @@ import com.gbros.tabslite.data.PlaylistExportFormat
 import com.gbros.tabslite.data.PlaylistExportState
 import com.gbros.tabslite.data.PlaylistExporter
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
@@ -92,6 +93,8 @@ data class PlaylistUiState(
     val confirmingRemoval: RemovePersonUiState? = null,
     /** The songs picked from the playlist */
     val selection: SongSelectionUiState = SongSelectionUiState(),
+    /** The names of the user's tags on each song, by its tab's ID */
+    val tagNames: Map<String, List<String>> = emptyMap(),
     /** The tabs moderators answered about that the user hasn't seen the answer to, which the list marks */
     val newResponseTabIds: Set<String> = emptySet(),
     /** Where exporting a playlist stands; there's one export at a time, so it may be of another playlist */
@@ -115,6 +118,8 @@ class PlaylistViewModel(
     private val playlistId: Int,
     /** The playlist, its songs and sharing it */
     private val playlists: PlaylistRepository,
+    /** The user's tags for songs */
+    tags: TagRepository,
     /** The signed in account, for its Pro status and email */
     private val account: AccountRepository,
     /** Sends the feedback the user writes in the menu */
@@ -142,7 +147,7 @@ class PlaylistViewModel(
     private val people = PeopleSharing(viewModelScope, account, showMessage = { userMessage.value = it }, target = { PlaylistTarget() })
 
     /** The songs picked from the playlist, which can be added to any other one */
-    private val selection = SongSelection(playlists, viewModelScope, excludedPlaylistId = playlistId)
+    private val selection = SongSelection(playlists, tags, viewModelScope, excludedPlaylistId = playlistId)
         .also { it.unpickRemovedFrom(playlists.observePlaylistTabs(playlistId)) }
 
     /** A message to show the user, or null once shown */
@@ -181,13 +186,13 @@ class PlaylistViewModel(
     /** What the playlist screen shows */
     val state: StateFlow<PlaylistUiState> = combine(
         playlistState,
-        combine(selection.picks, playlists.observeFavoriteTabIds(), ::Pair),
+        combine(selection.picks, playlists.observeFavoriteTabIds(), tags.namesByTab, ::Triple),
         combine(userMessage, exporter.state, ::Pair),
         account.currentUser,
         reviews.unreadTabIds,
-    ) { playlist, (picks, favoriteTabIds), (message, export), user, newResponses ->
+    ) { playlist, (picks, favoriteTabIds, tagNames), (message, export), user, newResponses ->
         val selection = picks.uiState(playlist.songs, removable = playlist.songs, favoriteTabIds)
-        playlist.copy(newResponseTabIds = newResponses, selection = selection, songExport = export, userMessage = message, accountEmail = user?.email)
+        playlist.copy(newResponseTabIds = newResponses, tagNames = tagNames, selection = selection, songExport = export, userMessage = message, accountEmail = user?.email)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(isLoading = true, accountsAvailable = account.accountsAvailable, proAvailable = account.proAvailable))
 
     /** Shares the playlist with a link, or gets its link if it's already shared; the link is then in [PlaylistUiState.linkToSend] */
@@ -304,6 +309,9 @@ class PlaylistViewModel(
     /** Adds the picked songs to the playlists [add], in this playlist's order, and removes them from [remove] */
     fun changeSelectedSongsPlaylists(add: List<Playlist>, remove: List<Playlist>) =
         selection.changePlaylists(add, remove, state.value.songs) { userMessage.value = it }
+
+    /** Adds tags to the picked songs and removes others from them */
+    fun changeSelectedSongsTags(change: TagRepository.Change) = selection.changeTags(change, state.value.songs) { userMessage.value = it }
 
     /** Adds the picked songs that aren't in Favorites yet to it */
     fun addSelectedSongsToFavorites() = selection.addToFavorites(state.value.songs) { userMessage.value = it }
