@@ -1,5 +1,5 @@
 import { useMemo } from 'preact/hooks';
-import { namesByTab, parseTags, type SongTag } from '../model/tags';
+import { parseTags, tagsByTab, type SongTag } from '../model/tags';
 import { stored } from './stored';
 
 /** The user's own tags for songs, on this browser */
@@ -11,8 +11,8 @@ export const {
   use: useTags,
 } = stored<readonly SongTag[]>('tabslite:tags', parseTags, () => []);
 
-/** The names of the tags on each tagged tab, by its ID, for a component to follow */
-export function useTagNames(): ReadonlyMap<string, readonly string[]> {
+/** The tags on each tagged tab, by its ID, for a component to follow */
+export function useTagsByTab(): ReadonlyMap<string, readonly SongTag[]> {
   const tags = useTags();
-  return useMemo(() => namesByTab(tags), [tags]);
+  return useMemo(() => tagsByTab(tags), [tags]);
 }

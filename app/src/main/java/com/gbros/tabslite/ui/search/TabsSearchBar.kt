@@ -371,6 +371,7 @@ private fun SearchFilterRow(state: TabsSearchBarState, field: TextFieldState) {
                 label = stringResource(R.string.filter_value_with_count, item.tag.name, item.songCount),
                 picked = item.picked,
                 onClick = { state.onTagToggled(item.tag.tagId) },
+                color = item.tag.color,
                 key = item.tag.tagId,
             )
         },

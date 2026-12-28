@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data.sync
 
+import com.gbros.tabslite.data.tag.TagColor
 import kotlinx.coroutines.flow.Flow
 
 /** The account's tags for songs on the server. Only [TagSyncer] reaches them, so each platform can supply its own. */
@@ -15,8 +16,8 @@ interface RemoteTagStore {
 }
 
 /**
- * How a tag is stored in its `tags/{uid}/items/{syncId}` document. To sync, a tag is a playlist without a description or transposes,
- * whose title is its name. The website has the same logic in `web/src/model/remoteTags.ts`, so keep them in step.
+ * How a tag is stored in its `tags/{uid}/items/{syncId}` document. To sync, a tag is a playlist without transposes, whose title is
+ * its name and whose description is its color, so a change of either is merged as a playlist's is. The website has the same logic in `web/src/model/remoteTags.ts`, so keep them in step.
  */
 object RemoteTags {
     /** Most live tags read from an account; one with this many stops syncing, as with [RemotePlaylists.MAX_PLAYLISTS] */
@@ -27,6 +28,8 @@ object RemoteTags {
 
     /** The field holding a tag's name */
     private const val NAME_FIELD = "name"
+    /** The field holding a tag's color, as #RRGGBB in capitals, which is all the rules allow */
+    private const val COLOR_FIELD = "color"
     /** The field holding the songs with the tag */
     private const val ENTRIES_FIELD = "entries"
     /** The field holding when the tag was made, in milliseconds */
@@ -34,13 +37,17 @@ object RemoteTags {
     /** A tombstone's name, as the rules don't allow an empty one */
     private const val DELETED_NAME = "-"
 
-    /** What's compared and synced of a tag called [name]. The songs are a set, so they're ordered by ID to be the same on every device. */
-    fun contentOf(name: String, entries: List<PlaylistSync.Entry>): PlaylistSync.Content =
-        PlaylistSync.Content(name, "", entries.distinctBy { it.tabId }.map { it.copy(transpose = 0) }.sortedBy { it.tabId })
+    /** What's compared and synced of a tag called [name] with the color [color]. The songs are a set, so they're ordered by ID to be the same on every device. */
+    fun contentOf(name: String, color: String, entries: List<PlaylistSync.Entry>): PlaylistSync.Content =
+        PlaylistSync.Content(name, color, entries.distinctBy { it.tabId }.map { it.copy(transpose = 0) }.sortedBy { it.tabId })
+
+    /** The color of the tag with [content], or the default if what's there can't be read */
+    fun colorOf(content: PlaylistSync.Content): String = TagColor.parse(content.description) ?: TagColor.DEFAULT_HEX
 
     /** The fields to merge into the tag's document; the store adds when it was updated */
     fun document(dateCreated: Long, content: PlaylistSync.Content): Map<String, Any> = mapOf(
         NAME_FIELD to content.title,
+        COLOR_FIELD to colorOf(content),
         DATE_CREATED_FIELD to dateCreated,
         RemotePlaylists.DELETED_FIELD to false,
         ENTRIES_FIELD to content.entries.map { mapOf("tabId" to it.tabId, "dateAdded" to it.dateAdded) },
@@ -59,7 +66,7 @@ object RemoteTags {
             syncId = syncId,
             dateCreated = (fields[DATE_CREATED_FIELD] as? Number)?.toLong() ?: 0L,
             deleted = RemotePlaylists.isDeleted(fields),
-            content = contentOf(fields[NAME_FIELD] as? String ?: "", entries),
+            content = contentOf(fields[NAME_FIELD] as? String ?: "", TagColor.parse(fields[COLOR_FIELD] as? String) ?: TagColor.DEFAULT_HEX, entries),
         )
     }
 }

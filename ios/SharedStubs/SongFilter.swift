@@ -49,7 +49,7 @@ public struct SongFilterUiState: Hashable, Sendable {
     /// The titles of the user's playlists, by ID
     public var playlistTitles: [Int: String] = [:]
     /// The names of the user's tags, by ID
-    public var tagNames: [Int: String] = [:]
+    public var tags: [Int: SongTag] = [:]
     /// How many songs match, and how many there are without the filter
     public var shownCount = 0
     public var totalCount = 0

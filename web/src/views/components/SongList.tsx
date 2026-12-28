@@ -1,10 +1,11 @@
 import type { Song } from '../../data/songs';
 import type { Tab } from '../../model/tab';
+import type { SongTag } from '../../model/tags';
 import { fullTypeOf } from '../../model/versions';
 import { songUrl, tabUrl } from '../routes';
 import { TextPlaceholder } from './Placeholders';
 import { SelectionMark, type SongSelection } from './SongSelection';
-import { TagNames } from './TagNames';
+import { SongTags } from './TagChips';
 
 /** Songs linking to their version lists. */
 export function SongList({ songs }: { songs: Song[] }) {
@@ -40,8 +41,8 @@ export function SavedTabRow({
   loading?: boolean;
   songKey?: string;
   selection?: SongSelection;
-  /** The names of the user's tags on it */
-  tags?: readonly string[];
+  /** The user's tags on it */
+  tags?: readonly SongTag[];
 }) {
   return (
     <li class={selection?.isSelected(songKey) ? 'selected' : undefined} {...selection?.rowProps(songKey)}>
@@ -50,7 +51,7 @@ export function SavedTabRow({
         <span class="song-name">{tab?.songName ?? (loading ? <TextPlaceholder width={14} label="Loading…" /> : tabId)}</span>
         {tab && <span class="song-artist">{tab.artistName}</span>}
         {tab && <span class="song-meta">{fullTypeOf(tab)}</span>}
-        <TagNames names={tags} />
+        <SongTags tags={tags} />
       </a>
     </li>
   );

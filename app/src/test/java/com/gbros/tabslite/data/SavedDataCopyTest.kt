@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.search.SavedSearch
 import com.gbros.tabslite.data.tab.Tab
@@ -48,7 +49,7 @@ class SavedDataCopyTest {
             appendToPlaylist(setlist, "1", transpose = 0)
             upsert(Tab(tabId = "3", songName = "Tagged", content = "[ch]C[/ch]"))
             insert(SavedSearch(name = "My Oasis", query = "oasis", dateCreated = 0))
-            changeTags(listOf("3"), emptySet(), emptySet(), listOf("Campfire"), now = 0)
+            changeTags(listOf("3"), emptySet(), emptySet(), listOf(TagRepository.NewTag("Campfire", "#123ABC")), now = 0)
             upsert(Preference(Preference.DEVICE_ID, "0123456789abcdef"))
             saveTabDraft(TabDraft("new", "half a tab"))
         }
@@ -66,7 +67,7 @@ class SavedDataCopyTest {
             assertEquals("0123456789abcdef", getPreferenceValue(Preference.DEVICE_ID))
             assertEquals("half a tab", getTabDraft("new")?.draft)
             assertEquals(listOf("My Oasis"), getSavedSearches().map { it.name })
-            assertEquals(listOf("Campfire"), getTags().map { it.name })
+            assertEquals(listOf("Campfire" to "#123ABC"), getTags().map { it.name to it.color })
             assertEquals(listOf("3"), getTaggedTabs().map { it.tabId })
             assertTrue(existsWithContent("3"))
             // tabs that aren't in a playlist or tagged are only a cache, so they're left behind

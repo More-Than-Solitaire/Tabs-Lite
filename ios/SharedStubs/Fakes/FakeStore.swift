@@ -52,7 +52,7 @@ public final class FakeStore {
     /// Every playlist entry, in playlist order
     public var entries: [PlaylistEntry]
     /// The user's tags, by name
-    public var tags = [SongTag(tagId: 1, name: "Easy"), SongTag(tagId: 2, name: "Needs work")]
+    public var tags = [SongTag(tagId: 1, name: "Easy", color: TagColor.green.rawValue), SongTag(tagId: 2, name: "Needs work", color: TagColor.orange.rawValue)]
     /// The IDs of the tabs with each tag, by the tag's ID
     public var taggedTabs: [Int: Set<String>] = [1: ["sample-amazing-grace", "sample-susanna"], 2: ["sample-amazing-grace", "sample-greensleeves"]]
     /// The searches the user saved, last changed first

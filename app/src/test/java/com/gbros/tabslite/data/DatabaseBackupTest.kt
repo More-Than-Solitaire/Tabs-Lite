@@ -3,6 +3,7 @@ package com.gbros.tabslite.data
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.sync.TagSyncState
@@ -64,7 +65,7 @@ class DatabaseBackupTest {
         before.appendToPlaylist(Playlist.FAVORITES_PLAYLIST_ID, "a", 0)
         before.appendToPlaylist(Playlist.FAVORITES_PLAYLIST_ID, "b", -3)
         before.addPlaylist("Gig", "c", "a", "c")
-        before.changeTags(listOf("a", "z"), emptySet(), emptySet(), listOf("Campfire"), now = 7)
+        before.changeTags(listOf("a", "z"), emptySet(), emptySet(), listOf(TagRepository.NewTag("Campfire", "#123ABC")), now = 7)
         before.upsert(Preference(Preference.USE_FLATS, "true"))
         before.upsert(Preference(Preference.PENDING_SIGN_IN_EMAIL, "someone@example.com"))
         val saved = before.getSavedData()
@@ -119,7 +120,7 @@ class DatabaseBackupTest {
     fun aSyncedTagIsStillKnownToMatchTheAccount() = runBlocking {
         val before = emptyDatabase()
         val (backup) = start(before)
-        before.changeTags(listOf("a"), emptySet(), emptySet(), listOf("Campfire"), now = 0)
+        before.changeTags(listOf("a"), emptySet(), emptySet(), listOf(TagRepository.NewTag("Campfire", "#123ABC")), now = 0)
         val syncId = before.getTags().single().syncId
         before.upsert(TagSyncState(syncId, before.tagSyncHash(syncId)!!))
         backup.update()

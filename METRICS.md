@@ -54,7 +54,7 @@ Engagement:
 - `library.tags`, `library.tagged_tabs` (distributions, monthly): how many tags the user has, and how many tabs have any.
 - `library.saved_searches` (distribution, monthly): how many saved searches the user has, apart from "Recently played" as everyone starts with it.
 - `saved_search.created` (count, `text`, `tags`: whether it has any, `recent`: `opened`, `played` or `none`): a search was saved; never what it looks for or is called.
-- `tags.changed` (count, `from`: `tab` or `selection`, `song_count`, `added`, `removed`, `created`) and `tags.managed` (count, `action`: `rename`, `merge`, `delete`); never the names.
+- `tags.changed` (count, `from`: `tab` or `selection`, `song_count`, `added`, `removed`, `created`) and `tags.managed` (count, `action`: `rename`, `color`, `merge`, `delete`); never the names.
 - `library.playlist.tabs` (distribution, monthly): one per playlist, with `kind` and `has_description`.
 - `screen.viewed` (count): a screen was shown, by `screen` (Android route names like `SearchRoute`; website route names like `/tab/:id`).
 - `home.page.viewed` (count): Android home screen page (`favorites`, `popular`, `playlists`).

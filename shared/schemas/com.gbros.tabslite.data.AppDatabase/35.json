@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 35,
-    "identityHash": "f3e8415cf86a9389889f46fc2d001d62",
+    "identityHash": "40a2fe6f8155b8578484c53b246ca899",
     "entities": [
       {
         "tableName": "tabs",
@@ -784,7 +784,7 @@
       },
       {
         "tableName": "tag",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `sync_id` TEXT NOT NULL, `date_created` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `color` TEXT NOT NULL DEFAULT '#0090FF', `sync_id` TEXT NOT NULL, `date_created` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "tagId",
@@ -797,6 +797,13 @@
             "columnName": "name",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "color",
+            "columnName": "color",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'#0090FF'"
           },
           {
             "fieldPath": "syncId",
@@ -939,86 +946,11 @@
             "sync_id"
           ]
         }
-      },
-      {
-        "tableName": "saved_search",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sync_id` TEXT NOT NULL, `name` TEXT, `search_query` TEXT NOT NULL, `kinds` TEXT NOT NULL, `tags` TEXT NOT NULL, `recent` TEXT, `date_created` INTEGER NOT NULL, `date_modified` INTEGER NOT NULL)",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "syncId",
-            "columnName": "sync_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "name",
-            "columnName": "name",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "query",
-            "columnName": "search_query",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "kinds",
-            "columnName": "kinds",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "tags",
-            "columnName": "tags",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "recent",
-            "columnName": "recent",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "dateCreated",
-            "columnName": "date_created",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "dateModified",
-            "columnName": "date_modified",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_saved_search_sync_id",
-            "unique": true,
-            "columnNames": [
-              "sync_id"
-            ],
-            "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_saved_search_sync_id` ON `${TABLE_NAME}` (`sync_id`)"
-          }
-        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f3e8415cf86a9389889f46fc2d001d62')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '40a2fe6f8155b8578484c53b246ca899')"
     ]
   }
 }

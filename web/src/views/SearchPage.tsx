@@ -19,6 +19,7 @@ import { Loading, SongResultsPlaceholder } from './components/Placeholders';
 import { SearchBox } from './components/SearchBox';
 import { SavedTabRow } from './components/SongList';
 import { SongResults } from './components/SongResults';
+import { tagStyle } from './components/TagChips';
 import { TaggedSongs } from './components/TaggedSongs';
 import { useTitle } from './components/useTitle';
 import { createUrl, searchUrl } from './routes';
@@ -52,7 +53,7 @@ export function SearchPage({ query, kinds, tagIds = [] }: { query: string; kinds
         {isPlus ? <SearchBox initial={query} kinds={kinds} tagIds={tags.map((t) => t.id)} /> : <ListFilter label="Find in your tagged songs" value={filter} onChange={setFilter} />}
         <div class="filter-picked">
           {tags.map((tag) => (
-            <button key={tag.id} type="button" class="filter-chip" aria-label={`Remove filter: ${tag.name}`} onClick={() => navigate(without(tag.id), true)}>
+            <button key={tag.id} type="button" class="filter-chip tag-colors" style={tagStyle(tag.color)} aria-label={`Remove filter: ${tag.name}`} onClick={() => navigate(without(tag.id), true)}>
               {tag.name} <span aria-hidden="true">✕</span>
             </button>
           ))}

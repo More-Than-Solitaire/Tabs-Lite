@@ -52,7 +52,6 @@ import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.common.ClearPlayHistoryDialog
 import com.gbros.tabslite.ui.common.ConfirmDeleteDialog
 import com.gbros.tabslite.ui.common.ListMaxWidth
-import com.gbros.tabslite.ui.common.TAG_SEPARATOR
 import com.gbros.tabslite.ui.common.label
 import com.gbros.tabslite.ui.common.readableWidth
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -100,7 +99,7 @@ internal fun searchDescription(definition: SearchDefinition, tagNames: List<Stri
     addAll(tagNames)
     val kinds = definition.kinds.orEmpty()
     for (kind in TabType.entries) if (kind in kinds) add(kind.label())
-}.joinToString(TAG_SEPARATOR)
+}.joinToString(" \u00b7 ")
 
 /** One saved search in the list of playlists, with what it looks for under its name */
 @Composable

@@ -9,17 +9,18 @@ import {
   importTags,
   MAX_TAGGED_SONGS,
   MAX_TAGS,
-  namesByTab,
   parseFileTags,
   parseTags,
-  renameTag,
   tagKey,
+  tagsByTab,
   toFileTags,
   toSynced,
+  updateTag,
   type SongTag,
 } from '../src/model/tags';
 
-const tag = (id: string, name: string, ...tabIds: string[]): SongTag => ({ id, name, dateCreated: 1, entries: tabIds.map((tabId) => ({ tabId, dateAdded: 1 })) });
+const RED = '#E5484D';
+const tag = (id: string, name: string, ...tabIds: string[]): SongTag => ({ id, name, color: RED, dateCreated: 1, entries: tabIds.map((tabId) => ({ tabId, dateAdded: 1 })) });
 const none = { add: [], remove: [], create: [] };
 const list = (tags: readonly SongTag[]) => tags.map((t) => `${t.id} ${t.name}: ${t.entries.map((e) => e.tabId).join()}`);
 
@@ -36,13 +37,14 @@ describe('names', () => {
   });
 
   it('are listed by tab in order', () => {
-    expect(namesByTab([tag('1', 'Slow', 'a'), tag('2', 'easy', 'a', 'b')])).toEqual(new Map([['a', ['easy', 'Slow']], ['b', ['easy']]]));
+    const names = [...tagsByTab([tag('1', 'Slow', 'a'), tag('2', 'easy', 'a', 'b')])].map(([tabId, tags]) => [tabId, tags.map((t) => t.name)]);
+    expect(names).toEqual([['a', ['easy', 'Slow']], ['b', ['easy']]]);
   });
 });
 
 describe('changing tags', () => {
   it('adds, removes and makes them for several songs at once', () => {
-    const { tags, hadRoom } = changeTags([tag('1', 'Campfire', 'a'), tag('2', 'Slow', 'a', 'c')], ['a', 'b'], { add: ['1'], remove: ['2'], create: ['Easy', 'CAMPFIRE'] }, 5, () => 'n');
+    const { tags, hadRoom } = changeTags([tag('1', 'Campfire', 'a'), tag('2', 'Slow', 'a', 'c')], ['a', 'b'], { add: ['1'], remove: ['2'], create: [{ name: 'Easy' }, { name: 'CAMPFIRE' }] }, 5, () => 'n');
     expect(list(tags)).toEqual(['1 Campfire: a,b', '2 Slow: c', 'n Easy: a,b']);
     expect(hadRoom).toBe(true);
   });
@@ -54,17 +56,30 @@ describe('changing tags', () => {
 
   it('says when there was no room', () => {
     const full = Array.from({ length: MAX_TAGS }, (_, i) => tag(`${i}`, `Tag ${i}`));
-    expect(changeTags(full, ['a'], { ...none, create: ['One more'] })).toEqual({ tags: full, hadRoom: false });
+    expect(changeTags(full, ['a'], { ...none, create: [{ name: 'One more' }] })).toEqual({ tags: full, hadRoom: false });
     const big = tag('1', 'Big', ...Array.from({ length: MAX_TAGGED_SONGS }, (_, i) => `t${i}`));
     expect(changeTags([big], ['a'], { ...none, add: ['1'] }).hadRoom).toBe(false);
   });
 
+  it('gives a new tag its color, or one the others lack', () => {
+    const create = [{ name: 'Campfire', color: '#123abc' }, { name: 'Easy' }, { name: 'Sad', color: 'blue' }];
+    let id = 0;
+    const { tags } = changeTags([tag('t', 'Slow')], ['a'], { ...none, create }, 5, () => `${id++}`);
+    expect(tags.map((t) => t.color)).toEqual([RED, '#123ABC', '#F76B15', '#FFC53D']);
+  });
+
+  it('changes a color, except when combining tags', () => {
+    const tags = [tag('1', 'Campfire', 'a'), tag('2', 'Fire', 'b')];
+    expect(updateTag(tags, '1', 'Campfire', '#12A594')[0].color).toBe('#12A594');
+    expect(updateTag(tags, '2', 'campfire', '#12A594').map((t) => t.color)).toEqual([RED]);
+  });
+
   it('renames, merging into a tag of the same name', () => {
     const tags = [tag('1', 'Campfire', 'a'), tag('2', 'Fire', 'a', 'b')];
-    expect(list(renameTag(tags, '2', 'Bonfire'))).toEqual(['1 Campfire: a', '2 Bonfire: a,b']);
-    expect(list(renameTag(tags, '2', 'campfire'))).toEqual(['1 Campfire: a,b']);
-    expect(list(renameTag(tags, '1', 'CAMPFIRE'))[0]).toBe('1 CAMPFIRE: a');
-    expect(renameTag(tags, '1', ' ')).toBe(tags);
+    expect(list(updateTag(tags, '2', 'Bonfire', RED))).toEqual(['1 Campfire: a', '2 Bonfire: a,b']);
+    expect(list(updateTag(tags, '2', 'campfire', RED))).toEqual(['1 Campfire: a,b']);
+    expect(list(updateTag(tags, '1', 'CAMPFIRE', RED))[0]).toBe('1 CAMPFIRE: a');
+    expect(updateTag(tags, '1', ' ', RED)).toBe(tags);
     expect(list(deleteTag(tags, '1'))).toEqual(['2 Fire: a,b']);
   });
 });
@@ -72,8 +87,13 @@ describe('changing tags', () => {
 describe('the backup file', () => {
   it('is read back into the tags of the same names', () => {
     const file = JSON.parse(JSON.stringify(toFileTags([tag('1', 'Campfire', 'a', 'b'), tag('2', 'Slow')])));
-    expect(file).toEqual([{ name: 'Campfire', tabIds: ['a', 'b'] }, { name: 'Slow', tabIds: [] }]);
+    expect(file).toEqual([{ name: 'Campfire', color: RED, tabIds: ['a', 'b'] }, { name: 'Slow', color: RED, tabIds: [] }]);
     expect(list(importTags([tag('9', 'campfire', 'c')], parseFileTags(file), 5, () => 'n'))).toEqual(['9 campfire: c,a,b', 'n Slow: ']);
+  });
+
+  it('has the color of new tags, but leaves those of the ones here', () => {
+    const file = parseFileTags([{ name: 'campfire', color: '#123ABC', tabIds: [] }, { name: 'Sad', color: '#123ABC', tabIds: [] }, { name: 'Easy', color: 'blue', tabIds: [] }]);
+    expect(importTags([tag('9', 'Campfire')], file, 5, () => 'n').map((t) => t.color)).toEqual([RED, '#123ABC', '#F76B15']);
   });
 
   it("skips what it can't read", () => {
@@ -86,7 +106,7 @@ it('reads stored tags, whatever is there', () => {
   const tags = [tag('1', 'Campfire', 'a')];
   expect(parseTags(JSON.parse(JSON.stringify(tags)))).toEqual(tags);
   expect(parseTags({})).toEqual([]);
-  expect(parseTags([null, { id: 1 }, { id: '1', name: 'x', entries: [{}] }])).toEqual([{ id: '1', name: 'x', dateCreated: 0, entries: [] }]);
+  expect(parseTags([null, { id: 1 }, { id: '1', name: 'x', entries: [{}] }])).toEqual([{ id: '1', name: 'x', color: '#0090FF', dateCreated: 0, entries: [] }]);
 });
 
 /** Browsers that sync with one account, as documentSync.ts does it */
@@ -160,6 +180,19 @@ describe('syncing', () => {
       expect(device.tags[0].entries.map((e) => e.tabId).sort()).toEqual(['a', 'b']);
     }
     expect([...account].filter(([, data]) => !data.deleted).map(([id]) => id)).toEqual(['1']);
+  });
+
+  it('brings a changed color to another device', () => {
+    const account = new Map();
+    const phone = new Device(account, [tag('1', 'Campfire', 'a')]);
+    const laptop = new Device(account);
+    phone.sync();
+    laptop.sync();
+    expect(laptop.tags[0].color).toBe(RED);
+    laptop.tags = updateTag(laptop.tags, '1', 'Campfire', '#123ABC');
+    laptop.sync();
+    phone.sync();
+    expect(phone.tags[0].color).toBe('#123ABC');
   });
 
   it('keeps an edit made while it was syncing', () => {
