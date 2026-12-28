@@ -599,6 +599,12 @@ class TestAdvancedSettingsScreen internal constructor(
      */
     fun chooseAutoscrollMode(mode: AutoscrollMode) = viewModel.setAutoscrollMode(mode)
 
+    /** Turn remembering which tabs were opened and played on or off */
+    fun setKeepPlayHistory(on: Boolean) = viewModel.setKeepPlayHistory(on)
+
+    /** Forget every tab that was opened and played */
+    fun clearPlayHistory() = viewModel.clearPlayHistory()
+
     /** Turn admin mode on or off */
     fun setAdminMode(on: Boolean) = viewModel.setAdminMode(on)
 
