@@ -16,6 +16,7 @@ import com.gbros.tabslite.data.cast.LanCastReceiverTransport
 import com.gbros.tabslite.data.cast.LineServerBridge
 import com.gbros.tabslite.data.create
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
+import com.gbros.tabslite.data.sync.RemoteTagStore
 import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.ErrorReporter
 import com.gbros.tabslite.utilities.ErrorReports
@@ -45,13 +46,14 @@ fun createTvAppContainer(
     accountFunctions: AccountFunctions,
     purchases: ProPurchases?,
     remotePlaylists: RemotePlaylistStore,
+    remoteTags: RemoteTagStore,
     feedback: FeedbackSender,
     errorReporter: ErrorReporter?,
     metrics: MetricsSink?,
 ): AppContainer {
     errorReporter?.let { ErrorReports.reporter = it }
     metrics?.let { UsageMetrics.sink = it }
-    return TvAppContainer(edition, server, backend, auth, entitlements, accountFunctions, purchases, remotePlaylists, feedback)
+    return TvAppContainer(edition, server, backend, auth, entitlements, accountFunctions, purchases, remotePlaylists, remoteTags, feedback)
 }
 
 /** The system may empty the folder the database is in, so [DatabaseBackup] keeps a copy of the user's data. */
@@ -64,6 +66,7 @@ private class TvAppContainer(
     accountFunctions: AccountFunctions,
     purchases: ProPurchases?,
     remotePlaylists: RemotePlaylistStore,
+    remoteTags: RemoteTagStore,
     feedback: FeedbackSender,
 ) : AppContainer(
     edition = edition,
@@ -77,6 +80,7 @@ private class TvAppContainer(
     accountFunctions = accountFunctions,
     purchases = { purchases ?: NoProPurchases },
     remotePlaylists = remotePlaylists,
+    remoteTags = remoteTags,
     documents = NoDocuments,
     tabPdfWriter = { _, _, _ -> ByteArray(0) },
     feedback = feedback,

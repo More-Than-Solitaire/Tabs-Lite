@@ -18,7 +18,9 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.SavedSyncState
+import com.gbros.tabslite.data.sync.SavedTagSyncState
 import com.gbros.tabslite.data.sync.SyncState
+import com.gbros.tabslite.data.sync.TagSyncState
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.SuggestedFix
 import com.gbros.tabslite.data.tab.Tab
@@ -39,7 +41,7 @@ import kotlin.time.Clock
 const val DATABASE_NAME = "local-tabs-db"
 
 /** The app's Room database; each platform opens it with [MIGRATIONS] */
-@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, ReviewResponse::class, SuggestedFix::class, Play::class, SongTag::class, TaggedTab::class], version = 33)
+@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, ReviewResponse::class, SuggestedFix::class, Play::class, SongTag::class, TaggedTab::class, TagSyncState::class, SavedTagSyncState::class], version = 34)
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -601,6 +603,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds the tables that sync the user's tags */
+        private val MIGRATION_33_34 = object : Migration(33, 34) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("CREATE TABLE IF NOT EXISTS tag_sync_state (sync_id TEXT NOT NULL, last_synced_hash TEXT NOT NULL, last_synced_content TEXT, PRIMARY KEY(sync_id))")
+                connection.execSQL(
+                    "CREATE TABLE IF NOT EXISTS saved_tag_sync_state (account_uid TEXT NOT NULL, sync_id TEXT NOT NULL, local_sync_id TEXT, " +
+                        "last_synced_hash TEXT, last_synced_content TEXT, PRIMARY KEY(account_uid, sync_id))"
+                )
+            }
+        }
+
         /** The text in this JSON object's field [name]; null if it has none, or there's no object */
         private fun JsonObject?.string(name: String): String? = (this?.get(name) as? JsonPrimitive)?.contentOrNull
 
@@ -615,7 +628,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19,
             MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23,
             MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29,
-            MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33,
+            MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34,
         )
     }
 }

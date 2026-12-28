@@ -564,6 +564,11 @@ object UsageMetrics {
         count("playlist.sync", null, outcomeAttributes(outcome))
     }
 
+    /** One run of syncing the user's tags finished */
+    fun tagSyncFinished(outcome: Outcome) {
+        count("tag.sync", null, outcomeAttributes(outcome))
+    }
+
     /**
      * [method] is "google", "apple", "email_link" or "tv_code" (a code shown on a TV, approved on
      * another device)
