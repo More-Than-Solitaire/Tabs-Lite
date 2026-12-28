@@ -622,7 +622,10 @@ extension SharedStubs.TabUiState {
         loadingState = SharedStubs.LoadingState(state.loadingState)
         tab = state.tab.map(SharedStubs.Tab.init)
         content = state.content.map(SharedStubs.TabContentBlock.init)
+        viewMode = state.viewMode.sameCase(in: SharedStubs.TabViewMode.self)
+        availableViewModes = Set(state.availableViewModes.map { $0.sameCase(in: SharedStubs.TabViewMode.self) })
         hasChords = state.hasChords
+        showsChords = state.showsChords
         transpose = Int(state.transpose)
         isFavorite = state.isFavorite
         isCopyFromPhone = state.isCopyFromPhone
@@ -665,6 +668,7 @@ extension SharedStubs.TabUiState {
         autoscroll.followStatus = state.autoscroll.followStatus.map { $0.sameCase(in: SharedStubs.ChordFollowStatus.self) }
         autoscroll.buttonOpacity = Double(state.autoscroll.buttonOpacity)
         autoscroll.delayMs = state.autoscroll.delayMs.map { Double($0.floatValue) }
+        autoscroll.shownDelayMs = state.autoscroll.shownDelayMs.map { Double($0.floatValue) }
         self.autoscroll = autoscroll
 
         var chords = SharedStubs.TabChordsUiState()

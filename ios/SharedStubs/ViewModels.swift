@@ -248,6 +248,8 @@ public protocol TabViewModeling: AnyObject, Observable {
     /// A keyboard shortcut changed the autoscroll speed a step, here or on the TV that shows this tab; it's saved too
     func onKeyboardSpeedStep(faster: Bool)
     func onFontStyleChange(style: FontStyle)
+    /// Shows every tab in `mode`, as far as it has something to show in it
+    func onViewModeChange(mode: TabViewMode)
     func onImmersiveModeChange(immersive: Bool)
     func onInstrumentSelected(instrument: Instrument)
     func onTuningSelected(tuning: ChordTuning)

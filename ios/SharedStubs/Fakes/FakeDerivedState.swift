@@ -6,6 +6,8 @@ import Foundation
 extension TabUiState {
     mutating func fillDerivedValues() {
         autoscroll.delayMs = FakeAutoscrollSpeed.delayMs(sliderPosition: autoscroll.sliderPosition)
+        autoscroll.shownDelayMs = autoscroll.delayMs
+        showsChords = hasChords && viewMode != .lyricsOnly
 
         let proAvailable = chords.proAvailable
         chords.instrumentOptions = Instrument.allCases.filter { proAvailable || !$0.isPlus }
