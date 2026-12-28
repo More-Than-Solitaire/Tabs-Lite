@@ -24,13 +24,19 @@ import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.utilities.AppLog
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlin.time.Clock
 
 /** File name of the app's database */
 const val DATABASE_NAME = "local-tabs-db"
 
 /** The app's Room database; each platform opens it with [MIGRATIONS] */
-@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, ReviewResponse::class, SuggestedFix::class], version = 30)
+@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, ReviewResponse::class, SuggestedFix::class], version = 31)
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -529,6 +535,48 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds what lists of drafts show, read from inside each draft; when they were last edited isn't known */
+        private val MIGRATION_30_31 = object : Migration(30, 31) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE tab_draft ADD COLUMN song_id TEXT")
+                for (column in listOf("song_name", "artist_name", "first_line")) {
+                    connection.execSQL("ALTER TABLE tab_draft ADD COLUMN $column TEXT NOT NULL DEFAULT ''")
+                }
+                connection.execSQL("ALTER TABLE tab_draft ADD COLUMN edited_at INTEGER")
+
+                val editors = connection.prepare("SELECT editor FROM tab_draft").use { rows ->
+                    buildList { while (rows.step()) add(rows.getText(0)) }
+                }
+                for (editor in editors) {
+                    // a draft that can't be read is still listed, and nothing it has is lost
+                    val saved = try {
+                        val draft = connection.prepare("SELECT draft FROM tab_draft WHERE editor = ?").use { row ->
+                            row.bindText(1, editor)
+                            row.step()
+                            Json.parseToJsonElement(row.getText(0)).jsonObject
+                        }
+                        val editing = draft["editing"]?.jsonObject
+                        listOf(
+                            editing.string("songId"),
+                            draft.string("songName").orEmpty(),
+                            draft.string("artistName").orEmpty(),
+                            TabDraft.firstLineOf(editing.string("content").orEmpty()),
+                        )
+                    } catch (ex: Exception) {
+                        AppLog.w("AppDatabase", "Couldn't read a saved draft while upgrading", ex)
+                        continue
+                    }
+                    connection.prepare("UPDATE tab_draft SET song_id = ?, song_name = ?, artist_name = ?, first_line = ? WHERE editor = ?").use { update ->
+                        (saved + editor).forEachIndexed { index, value -> update.bindValue(index + 1, value) }
+                        update.step()
+                    }
+                }
+            }
+        }
+
+        /** The text in this JSON object's field [name]; null if it has none, or there's no object */
+        private fun JsonObject?.string(name: String): String? = (this?.get(name) as? JsonPrimitive)?.contentOrNull
+
         /**
          * Each runs plain SQL on the connection, so the same migrations work with Android's SQLite
          * and with a bundled SQLite driver.
@@ -540,7 +588,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19,
             MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23,
             MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29,
-            MIGRATION_29_30,
+            MIGRATION_29_30, MIGRATION_30_31,
         )
     }
 }

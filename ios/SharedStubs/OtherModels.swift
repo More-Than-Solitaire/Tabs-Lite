@@ -319,6 +319,7 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageSongsAddedToFavorites = "message_songs_added_to_favorites"
     case messageSongsAddedToPlaylist = "message_songs_added_to_playlist"
     case messageStorageStillFull = "message_storage_still_full"
+    case messageDraftDeleted = "message_draft_deleted"
     case messageTablatureDeleted = "message_tablature_deleted"
     case messageTabAccessLost = "message_tab_access_lost"
     case messageTabCreationFailed = "message_tab_creation_failed"

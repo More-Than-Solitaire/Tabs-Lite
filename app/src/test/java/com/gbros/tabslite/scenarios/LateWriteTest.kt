@@ -1,6 +1,7 @@
 package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.LoadingState
+import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
@@ -124,7 +125,7 @@ class LateWriteTest {
         assertEquals(LoadingState.Success, arrived.submissionStatus)
         assertEquals(CONTENT, backend.tab(arrived.createdTabId!!)?.content)
         assertEquals(listOf("Wonderwall"), favorites())
-        assertEquals("", newCreateTab(backend.tab(arrived.createdTabId!!)!!.songId).state.shown().content)
+        assertEquals(emptyList<DraftSummary>(), drafts())
     }
 
     @Test
@@ -142,7 +143,7 @@ class LateWriteTest {
         settle()
 
         assertEquals(listOf("Wonderwall"), favorites())
-        assertEquals("", newCreateTab(backend.tabsOf("Wonderwall").first().songId).state.shown().content)
+        assertEquals(emptyList<DraftSummary>(), drafts())
     }
 
     @Test
@@ -160,7 +161,7 @@ class LateWriteTest {
 
         // not shown as done, since the server doesn't have the newer text
         assertEquals(queued, screen.state.shown().submissionStatus)
-        assertEquals("$CONTENT, and more", newCreateTab(backend.tabsOf("Wonderwall").first().songId).state.shown().content)
+        assertEquals("$CONTENT, and more", openDraft(drafts().single()).state.shown().content)
 
         // submitting it changes the tab that arrived, rather than adding another
         screen.submitTab()

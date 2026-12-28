@@ -358,8 +358,22 @@
     <string name="problem_song_not_loaded" translation_description="Shown on the review sheet before submitting a tab when the song's name and artist couldn't be loaded">The song\'s details haven\'t loaded. Check your connection.</string>
     <string name="problem_no_song" translation_description="Shown on the review sheet before submitting a new tab while no song has been picked for it">Pick the song this is a tab of</string>
     <string name="title_save_tab_draft" translation_description="Title of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved, which offers to keep them as a draft">Save as a draft?</string>
-    <string name="message_save_tab_draft" translation_description="Text of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved">A draft stays on this device, and opens the next time you come back to write this tab.</string>
+    <string name="message_save_tab_draft" translation_description="Text of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved">A draft stays on this device. To go on with it, open Drafts in the main menu.</string>
     <string name="action_save_tab_draft" translation_description="Button in the dialog shown when leaving the create-tab editor, which keeps what was written as a draft and leaves">Save draft</string>
+    <string name="title_drafts" translation_description="Title of the screen listing the user's drafts: the tabs, versions and fixes they started writing and saved without submitting">Drafts</string>
+    <string name="menu_action_drafts" translation_description="Main menu row under Create tab that opens the list of the user's drafts (tabs they started writing). %1$d is how many there are">Drafts (%1$d)</string>
+    <plurals name="message_you_have_drafts" translation_description="Line at the top of the empty create-tab editor that opens the list of the user's drafts (tabs they started writing)">
+        <item quantity="one">You have %d draft</item>
+        <item quantity="other">You have %d drafts</item>
+    </plurals>
+    <string name="message_no_drafts" translation_description="Shown instead of the list of drafts when there are none">You have no drafts. When you leave a tab before it\'s finished, you can save it as a draft.</string>
+    <string name="draft_no_song" translation_description="Shown in the list of drafts instead of the song's name, for a new tab the user hasn't picked a song for">No song picked yet</string>
+    <string name="draft_kind_new_tab" translation_description="In the list of drafts: this draft is a new tab">New tab</string>
+    <string name="draft_kind_fix" translation_description="In the list of drafts and a song's menu of versions: this draft is a fix (a correction) to suggest to someone's tab">Fix to a tab</string>
+    <string name="draft_kind_own_tab" translation_description="In the list of drafts and a song's menu of versions: this draft is a change to the user's own tab">Change to your tab</string>
+    <string name="label_draft" translation_description="Marks an unfinished tab of the user's in a song's menu of versions, followed by what it is, e.g. Draft · New version">Draft</string>
+    <string name="action_delete_draft" translation_description="Accessibility text of the button that deletes a draft in the list of drafts. %1$s is the draft's song, e.g. Wonderwall · Oasis">Delete draft: %1$s</string>
+    <string name="message_draft_deleted" translation_description="Message shown after the user deleted a draft, with a button to undo it">Draft deleted</string>
     <string name="message_saved_draft" translation_description="Shown above the create-tab editor when it opened with the draft the user saved earlier. Beside it is a button to discard the draft.">You\'re carrying on from your saved draft.</string>
     <string name="message_tab_changed_since_draft" translation_description="Shown above the create-tab editor when it opened with the draft the user saved of changes to a tab, and someone has changed the tab since. Beside it is the button action_load_latest_version.">This tab has changed since you saved this draft.</string>
     <string name="action_load_latest_version" translation_description="Button beside message_tab_changed_since_draft, which drops the user's draft and shows the tab as it is now">Load latest version</string>

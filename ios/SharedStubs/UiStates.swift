@@ -657,10 +657,13 @@ public struct NewVersionOf: Hashable, Sendable {
     public let songId: String
     public let tabId: String
     public let openReview: Bool
-    public init(songId: String, tabId: String, openReview: Bool = true) {
+    /// The editor of the draft it's in, or nil if nothing was changed yet
+    public let draft: String?
+    public init(songId: String, tabId: String, openReview: Bool = true, draft: String? = nil) {
         self.songId = songId
         self.tabId = tabId
         self.openReview = openReview
+        self.draft = draft
     }
 }
 

@@ -11,6 +11,7 @@ import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.servertypes.SongRequestType
 import com.gbros.tabslite.data.servertypes.TabEditRequestType
 import com.gbros.tabslite.data.servertypes.TabRequestType
+import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.SuggestedFix
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDraft
@@ -301,20 +302,32 @@ class TabRepository(
         return note
     }
 
-    /** The editor the last draft saved for [editor] is under, for [draft]; null if there's none */
-    suspend fun latestDraftEditor(editor: String): String? = dataAccess.getTabDraftEditors(editor).maxByOrNull(TabDraft::numberOf)
+    /** Every unfinished tab saved on this device, last edited first; those from before their date was kept are last */
+    val drafts: Flow<List<DraftSummary>> = dataAccess.observeDrafts()
 
-    /** Keeps [draft] for [editor] beside any it has; returns the editor it's saved under, for [draft], [saveDraft] and [deleteDraft] */
-    suspend fun saveAnotherDraft(editor: String, draft: String): String = dataAccess.saveAnotherTabDraft(editor, draft)
+    /** The [drafts] for the song with [songId] */
+    fun observeDraftsOfSong(songId: String): Flow<List<DraftSummary>> = dataAccess.observeDraftsOfSong(songId)
+
+    /** The editor the last edited draft of those saved for [editor] is under, for [draft]; null if there's none */
+    suspend fun latestDraftEditor(editor: String): String? = dataAccess.getTabDraftEditors(editor).firstOrNull()
+
+    /** Keeps [draft], as edited now, beside any others for its editor; returns the editor it's saved under, for [draft], [saveDraft] and [deleteDraft] */
+    suspend fun saveAnotherDraft(draft: TabDraft): String = dataAccess.saveAnotherTabDraft(draft.copy(editedAt = clock.now().toEpochMilliseconds()))
 
     /** The unfinished tab saved on this device under [editor], or null if there's none */
-    suspend fun draft(editor: String): String? = dataAccess.getTabDraft(editor)
+    suspend fun draft(editor: String): TabDraft? = dataAccess.getTabDraft(editor)
 
-    /** Keeps [draft] for [editor], replacing the one it had */
-    suspend fun saveDraft(editor: String, draft: String) = dataAccess.saveTabDraft(TabDraft(editor, draft))
+    /** Keeps [draft], as edited now, replacing the one saved under its editor */
+    suspend fun saveDraft(draft: TabDraft) = dataAccess.saveTabDraft(draft.copy(editedAt = clock.now().toEpochMilliseconds()))
 
-    /** Deletes the draft saved for [editor] */
+    /** Replaces what's encoded in the draft saved under [editor], for a change the user didn't make: it doesn't count as edited */
+    suspend fun updateDraft(editor: String, draft: String) = dataAccess.updateTabDraft(editor, draft)
+
+    /** Deletes the draft saved under [editor] */
     suspend fun deleteDraft(editor: String) = dataAccess.deleteTabDraft(editor)
+
+    /** Puts back [draft] as it was before [deleteDraft] */
+    suspend fun restoreDraft(draft: TabDraft) = dataAccess.restoreTabDraft(draft)
 
     /** The font size and autoscroll position saved for the tab, or null if it has none */
     suspend fun tabSettings(tabId: String): TabSettings? = dataAccess.getTabSettings(tabId)
