@@ -84,9 +84,9 @@ fun MainMenuDialog(
     onCreateTabClicked: () -> Unit,
     /** Picks a tab file to import, or null to hide Import, in an edition without accounts (it needs sign-in to submit) */
     onImportTabClicked: (() -> Unit)?,
-    /** The user tapped Export playlists */
+    /** The user tapped Export backup */
     onExportPlaylistsClicked: () -> Unit,
-    /** The user tapped Import playlists */
+    /** The user tapped Import backup */
     onImportPlaylistsClicked: () -> Unit,
     /** Opens the tuner, or null to hide it on a device without a microphone */
     onNavigateToTuner: (() -> Unit)?,
@@ -184,6 +184,7 @@ fun MainMenuDialog(
                             MenuRow(
                                 icon = ImageVector.vectorResource(id = R.drawable.ic_upload),
                                 title = stringResource(id = R.string.app_action_export_playlists),
+                                description = stringResource(id = R.string.menu_description_export_playlists),
                                 onClick = onExportPlaylistsClicked
                             )
                         }

@@ -61,6 +61,7 @@ import com.gbros.tabslite.data.tab.ReviewOutcome
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.SuggestedFix
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.data.tab.TabSettings
 import com.gbros.tabslite.data.tab.editor.FixLimit
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.tabType
@@ -128,11 +129,6 @@ private val DEFAULT_AUTOSCROLL_SLIDER_POSITION = Settings().autoscrollSpeed
 private val OWN_VALUE_RETRY_DELAYS_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 30_000L)
 /** How many of those tries are made before saying it couldn't be loaded, as it often loads a moment after the app opens */
 private const val QUIET_RETRIES = 2
-
-/** The smallest text size zooming allows, in sp */
-private const val MIN_FONT_SIZE_SP = 6f
-/** The largest text size zooming allows, in sp */
-private const val MAX_FONT_SIZE_SP = 42f
 
 /** Tabs with fewer chords than this aren't worth following along with */
 private const val MIN_CHORDS_TO_FOLLOW = 4
@@ -2554,7 +2550,7 @@ class TabViewModel(
     /** The user pinched to zoom by [zoomFactor] */
     fun onZoom(zoomFactor: Float) {
         userAdjustedZoom = true
-        screen.update { it.copy(fontSizeSp = (it.fontSizeSp * zoomFactor).coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP)) }
+        screen.update { it.copy(fontSizeSp = (it.fontSizeSp * zoomFactor).coerceIn(TabSettings.FONT_SIZES_SP)) }
     }
 
     /** The zoom level is saved here rather than in [onZoom] to prevent too many database calls. */
@@ -2752,7 +2748,7 @@ class TabViewModel(
                 val savedFontSize = tabSettings?.fontSizeSp
                 if (savedFontSize != null && !userAdjustedZoom) {
                     zoomRestored = true
-                    screen.update { it.copy(fontSizeSp = savedFontSize.coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP)) }
+                    screen.update { it.copy(fontSizeSp = savedFontSize.coerceIn(TabSettings.FONT_SIZES_SP)) }
                 }
 
                 val savedSliderPosition = tabSettings?.autoscrollSliderPosition

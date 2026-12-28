@@ -21,7 +21,7 @@ import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
 
-/** The MIME type of a playlists backup file */
+/** The MIME type of a backup file */
 private const val BACKUP_MIME_TYPE = "application/json"
 /** The file name a new backup is given to start with */
 private const val BACKUP_FILE_NAME = "tabslite_backup.json"
@@ -50,11 +50,27 @@ fun HomeMenu(
     onNavigateToTuner: (() -> Unit)?,
 ) {
     val context = LocalContext.current
+    // kept while the file picker is open, which can outlive this activity
+    var exportSettings by rememberSaveable { mutableStateOf(true) }
     val exportPlaylistsPicker = rememberLauncherForActivityResult(remember { CreateBackupFile() }) { destination ->
-        destination?.let { actions.onExportPlaylists(it.toString()) }  // null when the user cancelled
+        destination?.let { actions.onExportPlaylists(it.toString(), exportSettings) }  // null when the user cancelled
     }
     val importPlaylistsPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { file ->
         file?.let { actions.onImportPlaylists(it.toString()) }
+    }
+    var showExportBackup by rememberSaveable { mutableStateOf(false) }
+    if (showExportBackup) {
+        ExportBackupDialog(
+            onExport = { includeSettings ->
+                showExportBackup = false
+                exportSettings = includeSettings
+                exportPlaylistsPicker.launchFilePicker(context, BACKUP_FILE_NAME)
+            },
+            onDismiss = { showExportBackup = false },
+        )
+    }
+    if (state.askToRestoreSettings) {
+        ImportBackupDialog(onImport = actions.onConfirmImport, onDismiss = actions.onCancelImport)
     }
     // the user picks the tab's song next, then the file fills in the editor
     val importTabPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file ->
@@ -120,7 +136,7 @@ fun HomeMenu(
         } else null,
         onNavigateToAccount = if (state.showAccount) closingMenu(navigation.toAccount) else null,
         showLeaveReview = state.showLeaveReview,
-        onExportPlaylistsClicked = closingMenu { exportPlaylistsPicker.launchFilePicker(context, BACKUP_FILE_NAME) },
+        onExportPlaylistsClicked = closingMenu { showExportBackup = true },
         onImportPlaylistsClicked = closingMenu { importPlaylistsPicker.launchFilePicker(context, BACKUP_MIME_TYPE) },
         onNavigateToTuner = onNavigateToTuner?.let { closingMenu(it) },
         onNavigateToAdvancedSettings = closingMenu(navigation.toAdvancedSettings),

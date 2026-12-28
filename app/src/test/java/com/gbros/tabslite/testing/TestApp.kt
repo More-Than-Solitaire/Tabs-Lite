@@ -196,7 +196,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     private lateinit var container: TestContainer
 
     /** The tab repository the screens share */
-    private val tabs: TabRepository get() = container.tabs
+    val tabs: TabRepository get() = container.tabs
 
     /** The account repository, on the fake account services in the full edition and the `No*` ones in foss */
     val account: AccountRepository get() = container.account
@@ -211,7 +211,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     private val playlists: PlaylistRepository get() = container.playlists
 
     /** The user's settings */
-    private val settings: SettingsRepository get() = container.settings
+    val settings: SettingsRepository get() = container.settings
 
     /**
      * The app's clock, moved on by [passHours]

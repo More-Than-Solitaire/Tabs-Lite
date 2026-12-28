@@ -103,6 +103,8 @@ data class HomeUiState(
 
     /** From 0 to 1 (0 when there's none) */
     val importProgress: Float = 0f,
+    /** Whether to ask if the settings in the backup just picked should be restored too ([HomeViewModel.confirmImport]) */
+    val askToRestoreSettings: Boolean = false,
     /** The message to show the user, or null; cleared once shown */
     val userMessage: UserMessage? = null,
     /** The songs picked from Favorites or Popular */
@@ -178,8 +180,12 @@ class HomeViewModel(
     private val documents: DocumentFiles,
 ) : ViewModel() {
 
-    /** This screen's own import or export progress (0 to 1) and message to show */
-    private data class Progress(val importProgress: Float = 0f, val userMessage: UserMessage? = null)
+    /** This screen's own import or export progress (0 to 1), message to show, and backup waiting for the user to say whether to restore its settings */
+    private data class Progress(
+        val importProgress: Float = 0f,
+        val userMessage: UserMessage? = null,
+        val pendingImport: PlaylistBackup.ReadResult.Success? = null,
+    )
 
     /** The parts of [state] that don't fit in its other groups */
     private data class Extras(val import: Progress, val playlistQuery: String, val newResponses: List<ReviewResponse>, val drafts: List<DraftSummary>)
@@ -252,6 +258,7 @@ class HomeViewModel(
             isPlus = isPlus,
             accountEmail = email,
             importProgress = if (import.importProgress > 0f) import.importProgress else progress.importProgress,
+            askToRestoreSettings = progress.pendingImport != null,
             // onUserMessageShown clears them in the same order
             userMessage = progress.userMessage ?: import.userMessage,
             storageFull = storage.startedFull,
@@ -388,13 +395,13 @@ class HomeViewModel(
     /** Removes the songs picked from Favorites from it */
     fun removeSelectedSongs() = selection.removeFrom(state.value.favorites.songs)
 
-    /** Writes Favorites and the user's playlists (not Popular) to the backup file [destinationFile] */
-    fun exportPlaylists(destinationFile: String) {
+    /** Writes Favorites and the user's playlists (not Popular), and the settings if [includeSettings], to the backup file [destinationFile] */
+    fun exportPlaylists(destinationFile: String, includeSettings: Boolean) {
         // An export is too quick to measure, so the bar only shows its steps: started, read, written.
         progress.update { it.copy(importProgress = 0.2f) }
         viewModelScope.launch {
             val message = try {
-                val backup = playlists.exportBackup()
+                val backup = playlists.exportBackup(includeSettings)
                 progress.update { it.copy(importProgress = 0.8f) }
                 withContext(ioDispatcher) { documents.write(destinationFile, backup.encodeToByteArray()) }
                 progress.update { it.copy(importProgress = 1f) }
@@ -408,12 +415,13 @@ class HomeViewModel(
                 UsageMetrics.exportFinished("playlists", "json", UsageMetrics.Outcome.ERROR)
                 UserMessage(Message.PlaylistImportExportUnexpectedError, isError = true)
             }
-            progress.value = Progress(userMessage = message)
+            progress.update { it.copy(importProgress = 0f, userMessage = message) }
         }
     }
 
     /**
-     * The import itself runs in the app's scope (see [PlaylistRepository.startImport]), so it carries
+     * Imports the backup [sourceFile], or first asks whether to restore its settings if it has any
+     * ([HomeUiState.askToRestoreSettings]). The import itself runs in the app's scope (see [PlaylistRepository.startImport]), so it carries
      * on if this screen closes or the screen turns off.
      */
     fun importPlaylists(sourceFile: String) {
@@ -428,11 +436,22 @@ class HomeViewModel(
                 UserMessage(Message.PlaylistImportExportUnexpectedError, isError = true)
             }
             // from here, the import's progress and outcome come from the repository
-            progress.value = Progress(userMessage = message)
+            progress.update { it.copy(importProgress = 0f, userMessage = message) }
         }
     }
 
-    /** The message telling the user why nothing was imported, or null if the import started */
+    /** Imports the backup waiting for the answer to [HomeUiState.askToRestoreSettings], with its settings if [restoreSettings] */
+    fun confirmImport(restoreSettings: Boolean) {
+        val backup = progress.value.pendingImport ?: return
+        val hasNothingToImport = !restoreSettings && !backup.hasPlaylists
+        progress.update { it.copy(pendingImport = null, userMessage = if (hasNothingToImport) nothingImportedMessage(backup) else it.userMessage) }
+        if (!hasNothingToImport) playlists.startImport(backup.playlists, backup.settings.takeIf { restoreSettings })
+    }
+
+    /** Imports nothing from the backup waiting for the answer to [HomeUiState.askToRestoreSettings] */
+    fun cancelImport() = progress.update { it.copy(pendingImport = null) }
+
+    /** The message telling the user why nothing was imported, or null if the import started or waits for [confirmImport] */
     private suspend fun startImportFromFile(sourceFile: String): UserMessage? {
         val fileContent = try {
             withContext(ioDispatcher) { documents.readText(sourceFile) }
@@ -444,7 +463,11 @@ class HomeViewModel(
         }
 
         val backup = PlaylistBackup.read(fileContent)
-        if (backup !is PlaylistBackup.ReadResult.Success || !backup.hasContent) {
+        if (backup is PlaylistBackup.ReadResult.Success && backup.settings != null) {
+            progress.update { it.copy(pendingImport = backup) }
+            return null
+        }
+        if (backup !is PlaylistBackup.ReadResult.Success || !backup.hasPlaylists) {
             AppLog.w(TAG, "Nothing to import from the playlist import file: $backup")
             return nothingImportedMessage(backup)
         }

@@ -332,6 +332,9 @@ class TabRepository(
     /** The font size and autoscroll position saved for the tab, or null if it has none */
     suspend fun tabSettings(tabId: String): TabSettings? = dataAccess.getTabSettings(tabId)
 
+    /** The font size and autoscroll position of every tab that has one saved */
+    suspend fun allTabSettings(): List<TabSettings> = dataAccess.getAllTabSettings()
+
     /** Saves the tab's font size */
     suspend fun saveFontSize(tabId: String, fontSizeSp: Float) = dataAccess.setTabFontSize(tabId, fontSizeSp)
 

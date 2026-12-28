@@ -134,6 +134,15 @@ describe('playlist files', () => {
     expect(importPlaylistFile(lib, file, 5).favorites.entries.map((e) => e.tabId)).toEqual(['7567-1', '7567-2']);
   });
 
+  it("imports the playlists of the app's backups with settings, which the website doesn't have", () => {
+    const file = parsePlaylistFile(JSON.stringify({ formatVersion: 1, playlists: [{ playlistId: -1, entries: [{ tabId: '7567-1' }] }], settings: { theme: 'dark' } }));
+    expect(file.playlists[0].entries.map((e) => e.tabId)).toEqual(['7567-1']);
+  });
+
+  it('says when a file is from a newer version', () => {
+    expect(() => parsePlaylistFile('{"formatVersion": 2, "library": {}}')).toThrow(/newer version/);
+  });
+
   it('rejects files that are not playlist files', () => {
     expect(() => parsePlaylistFile('nope')).toThrow(/valid JSON/);
     expect(() => parsePlaylistFile('{"songs": []}')).toThrow(/no playlists/);

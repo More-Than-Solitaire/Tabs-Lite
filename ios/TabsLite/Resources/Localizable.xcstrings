@@ -744,6 +744,18 @@
         }
       }
     },
+    "action_export": {
+      "comment": "Button that goes on to choose where to save the backup",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export"
+          }
+        }
+      }
+    },
     "action_export_chordpro": {
       "comment": "Option in the Import or export this tab dialog. ChordPro is the name of a file format for songs with chords; don't translate it.",
       "extractionState": "manual",
@@ -800,6 +812,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fix"
+          }
+        }
+      }
+    },
+    "action_import": {
+      "comment": "Button that imports the backup",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import"
           }
         }
       }
@@ -1477,13 +1501,13 @@
       }
     },
     "app_action_export_playlists": {
-      "comment": "The button text to export playlists",
+      "comment": "Button in the main menu, and the title of the dialog it opens: saves favorites, playlists and optionally settings to a backup file",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Export favorites and playlists"
+            "value": "Export backup"
           }
         },
         "it": {
@@ -1495,13 +1519,13 @@
       }
     },
     "app_action_import_playlists": {
-      "comment": "The button text to export playlists",
+      "comment": "Button in the main menu, and the title of the dialog it opens: restores favorites, playlists and optionally settings from a backup file",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import favorites and playlists"
+            "value": "Import backup"
           }
         },
         "it": {
@@ -1664,6 +1688,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Autoscroll speed"
+          }
+        }
+      }
+    },
+    "backup_include_settings": {
+      "comment": "Checkbox in the dialog shown before exporting a backup",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include settings"
+          }
+        }
+      }
+    },
+    "backup_include_settings_description": {
+      "comment": "Small text under the Include settings checkbox, with examples of the settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theme, chords, autoscroll, tuner, and each tab's text size and speed"
+          }
+        }
+      }
+    },
+    "backup_restore_settings": {
+      "comment": "Checkbox in the dialog shown before importing a backup that has settings in it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore settings"
+          }
+        }
+      }
+    },
+    "backup_restore_settings_description": {
+      "comment": "Small text under the Restore settings checkbox",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replaces the settings on this device"
           }
         }
       }
@@ -4474,6 +4546,18 @@
         }
       }
     },
+    "ios_backup_without_settings": {
+      "comment": "Button that leaves the settings out, in the alerts asking whether to export them in a backup or restore them from one. The other button is Include settings or Restore settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorites and playlists only"
+          }
+        }
+      }
+    },
     "ios_create_section": {
       "comment": "Heading in the settings above the buttons that create a tab or import one from a file",
       "extractionState": "manual",
@@ -5473,8 +5557,20 @@
         }
       }
     },
+    "menu_description_export_playlists": {
+      "comment": "Small text under Export backup in the main menu, saying what is in the file",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorites, playlists and settings"
+          }
+        }
+      }
+    },
     "menu_description_import_playlists": {
-      "comment": "Small text under Import favorites and playlists in the main menu, saying which file to pick",
+      "comment": "Small text under Import backup in the main menu, saying which file to pick",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5546,7 +5642,7 @@
       }
     },
     "menu_section_backup": {
-      "comment": "Heading in the main menu above the options to import and export favorites and playlists",
+      "comment": "Heading in the main menu above the options to import and export a backup of favorites, playlists and settings",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5637,6 +5733,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "New artist: added along with your tab"
+          }
+        }
+      }
+    },
+    "message_backup_newer_version": {
+      "comment": "Error message shown when the backup file chosen was made by a newer version of the app, in a format this version can't read",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup was made by a newer version of Tabs Lite. Update the app, then import it again."
+          }
+        }
+      }
+    },
+    "message_backup_settings_need_pro": {
+      "comment": "Shown after a backup was imported, when some of the settings in it need Tabs Lite Pro, which the user doesn't have. Tabs Lite Pro is a name; don't translate it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup imported, except the settings that need Tabs Lite Pro."
           }
         }
       }
@@ -5929,6 +6049,18 @@
         }
       }
     },
+    "message_export_backup": {
+      "comment": "In the dialog shown before exporting a backup, above the option to include settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your favorites and playlists will be saved to a file."
+          }
+        }
+      }
+    },
     "message_export_failed": {
       "comment": "Error message shown when exporting a tab to a file failed",
       "extractionState": "manual",
@@ -6165,6 +6297,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Google sign-in isn't available in this version of the app."
+          }
+        }
+      }
+    },
+    "message_import_backup": {
+      "comment": "In the dialog shown before importing a backup that has settings in it, above the option to restore them",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup has settings as well as favorites and playlists."
           }
         }
       }
@@ -6596,13 +6740,13 @@
       }
     },
     "message_playlist_export_success": {
-      "comment": "Short confirmation shown after playlists and favorites were exported to a backup file",
+      "comment": "Short confirmation shown after a backup file was exported",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Playlists and favorites exported"
+            "value": "Backup exported"
           }
         }
       }
@@ -6632,13 +6776,13 @@
       }
     },
     "message_playlist_import_export_unexpected_error": {
-      "comment": "Error message shown when an import or export operation failed",
+      "comment": "Error message shown when importing or exporting a backup failed",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unexpected error importing/exporting playlists. Please report this to the developer."
+            "value": "Unexpected error importing or exporting the backup. Please report this to the developer."
           }
         }
       }
@@ -6680,13 +6824,13 @@
       }
     },
     "message_playlist_import_success": {
-      "comment": "Short confirmation shown after playlists and favorites were imported from a backup file",
+      "comment": "Short confirmation shown after a backup file was imported",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Playlists and favorites imported"
+            "value": "Backup imported"
           }
         }
       }

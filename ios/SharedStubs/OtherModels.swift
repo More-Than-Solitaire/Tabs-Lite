@@ -291,6 +291,8 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messagePdfExportFailed = "message_pdf_export_failed"
     case messagePdfExportSuccess = "message_pdf_export_success"
     case messagePeopleLoadFailed = "message_people_load_failed"
+    case messageBackupNewerVersion = "message_backup_newer_version"
+    case messageBackupSettingsNeedPro = "message_backup_settings_need_pro"
     case messagePlaylistExportSuccess = "message_playlist_export_success"
     case messagePlaylistImportDelayedInternetAccess = "message_playlist_import_delayed_internet_access"
     case messagePlaylistImportEmptyFile = "message_playlist_import_empty_file"

@@ -165,8 +165,12 @@ final class HomeAdapter: ViewModelAdapter<Shared.HomeViewModel, Shared.HomeUiSta
     func addSelectedSongsToPlaylist() { kotlin.addSelectedSongsToPlaylist() }
     func addSelectedSongsToFavorites() { kotlin.addSelectedSongsToFavorites() }
     func removeSelectedSongs() { kotlin.removeSelectedSongs() }
-    func exportPlaylists(destinationFile: URL) { kotlin.exportPlaylists(destinationFile: PickedFiles.document(destinationFile)) }
+    func exportPlaylists(destinationFile: URL, includeSettings: Bool) {
+        kotlin.exportPlaylists(destinationFile: PickedFiles.document(destinationFile), includeSettings: includeSettings)
+    }
     func importPlaylists(sourceFile: URL) { kotlin.importPlaylists(sourceFile: PickedFiles.document(sourceFile)) }
+    func confirmImport(restoreSettings: Bool) { kotlin.confirmImport(restoreSettings: restoreSettings) }
+    func cancelImport() { kotlin.cancelImport() }
     func sendFeedback(message: String, email: String?) { kotlin.sendFeedback(message: message, email: email, screenshot: nil) }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
 }
