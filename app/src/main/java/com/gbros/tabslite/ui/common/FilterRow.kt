@@ -30,13 +30,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -73,6 +78,8 @@ class FilterRowValue(
     val picked: Boolean,
     /** Picks or unpicks it */
     val onClick: () -> Unit,
+    /** What tells it from the group's other values when they change places, which picking one can do */
+    val key: Any = label,
 )
 
 /**
@@ -82,10 +89,25 @@ class FilterRowValue(
 @Composable
 fun FilterRow(groups: List<FilterRowGroup>, onTextButton: ((SearchTextButton) -> Unit)?, modifier: Modifier = Modifier) {
     var openLabel by rememberSaveable { mutableStateOf<String?>(null) }
+    // the group open last, whose button gets the focus back
+    var lastLabel by remember { mutableStateOf<String?>(null) }
+    var hasFocus by remember { mutableStateOf(false) }
+    var movesFocus by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    // the button that was pressed goes away with the others, which would leave a remote or keyboard without a focus
+    val show = { label: String? ->
+        movesFocus = hasFocus
+        if (label != null) lastLabel = label
+        openLabel = label
+    }
+    LaunchedEffect(openLabel) {
+        if (movesFocus) focus.requestFocus()
+        movesFocus = false
+    }
     val open = groups.firstOrNull { it.label == openLabel }
-    BackHandler(enabled = open != null) { openLabel = null }
+    BackHandler(enabled = open != null) { show(null) }
 
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier.fillMaxWidth()) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier.fillMaxWidth().onFocusChanged { hasFocus = it.hasFocus }) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             // the row's color goes on under the navigation bar and beside a cutout
@@ -93,7 +115,7 @@ fun FilterRow(groups: List<FilterRowGroup>, onTextButton: ((SearchTextButton) ->
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                 .heightIn(min = 56.dp),
         ) {
-            if (open != null) BackButton(onClick = { openLabel = null })
+            if (open != null) BackButton(onClick = { show(null) })
             // the values start from their first, however far the groups were scrolled
             key(open?.label) {
                 Row(
@@ -105,13 +127,18 @@ fun FilterRow(groups: List<FilterRowGroup>, onTextButton: ((SearchTextButton) ->
                         .padding(start = if (open == null) 8.dp else 0.dp, end = 8.dp),
                 ) {
                     if (open != null) {
-                        for (value in open.values) PickableChip(value.label, value.picked, value.onClick)
+                        open.values.forEachIndexed { index, value ->
+                            key(value.key) {
+                                PickableChip(value.label, value.picked, value.onClick, modifier = if (index == 0) Modifier.focusRequester(focus) else Modifier)
+                            }
+                        }
                         open.action?.let { AssistChip(onClick = it.onClick, label = { Text(it.label) }) }
                     } else {
                         for (group in groups) {
                             FilterChip(
                                 selected = group.isActive,
-                                onClick = { openLabel = group.label },
+                                onClick = { show(group.label) },
+                                modifier = if (group.label == lastLabel) Modifier.focusRequester(focus) else Modifier,
                                 label = { Text(group.label) },
                                 trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
                             )
@@ -129,8 +156,9 @@ fun FilterRow(groups: List<FilterRowGroup>, onTextButton: ((SearchTextButton) ->
 
 /** A chip with a check mark while it's [picked] */
 @Composable
-private fun PickableChip(label: String, picked: Boolean, onClick: () -> Unit) {
+private fun PickableChip(label: String, picked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     FilterChip(
+        modifier = modifier,
         selected = picked,
         onClick = onClick,
         label = { Text(label) },

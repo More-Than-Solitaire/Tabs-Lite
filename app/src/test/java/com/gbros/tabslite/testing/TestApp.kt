@@ -119,6 +119,9 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      */
     val remotePlaylists = FakeRemotePlaylistStore()
 
+    /** The accounts' tags on the server */
+    val remoteTags = FakeRemoteTagStore()
+
     /** The TV app on the other end of the Cast link, only connected by a test that casts */
     val castTransport = FakeCastTransport("Living room TV")
 
@@ -834,6 +837,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         accountFunctions = if (edition.accountsAvailable) accountServer else NoAccountFunctions,
         purchases = { if (edition.proAvailable) playStore else NoProPurchases },
         remotePlaylists = remotePlaylists,
+        remoteTags = remoteTags.takeIf { edition.accountsAvailable },
         documents = documents,
         folders = documents,
         tabPdfWriter = pdfWriter,

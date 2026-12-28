@@ -867,7 +867,7 @@
     <!-- Tabs Lite Pro and accounts -->
     <string name="plus_title" translation_description="The name of the paid Tabs Lite subscription. Usually left untranslated.">Tabs Lite Pro</string>
     <string name="plus_intro" translation_description="Short pitch shown at the top of the Tabs Lite Pro screen">Support Tabs Lite and unlock:</string>
-    <string name="plus_benefit_sync" translation_description="Tabs Lite Pro benefit: favorites and playlists sync between the user's devices">Sync favorites and playlists</string>
+    <string name="plus_benefit_sync" translation_description="Tabs Lite Pro benefit: favorites, playlists and tags (the user's own labels for songs, NOT guitar tabs) sync between the user's devices">Sync favorites, playlists and tags</string>
     <string name="plus_benefit_share" translation_description="Tabs Lite Pro benefit: playlists, and tabs only the user can see, can be shared with other people">Share playlists and private tabs</string>
     <string name="plus_benefit_pedal" translation_description="Tabs Lite Pro benefit: Bluetooth page turner and foot pedal support">Bluetooth page turner and foot pedal support</string>
     <string name="plus_benefit_support" translation_description="Tabs Lite Pro benefit: support requests are answered first">Priority support</string>
@@ -926,7 +926,7 @@
     <string name="account_action_sign_out" translation_description="Button to sign out of the Tabs Lite account">Sign out</string>
     <string name="account_action_delete" translation_description="Button to permanently delete the Tabs Lite account">Delete account</string>
     <string name="account_delete_confirm_title" translation_description="Title of the dialog that confirms deleting the account">Delete account?</string>
-    <string name="account_delete_confirm_message" translation_description="Body of the dialog that confirms deleting the account">This permanently deletes your account, the playlists synced to it, and your private tabs. Favorites, playlists and tabs saved on this device are kept. Your Google Play subscription isn\'t cancelled automatically; cancel it in Google Play.</string>
+    <string name="account_delete_confirm_message" translation_description="Body of the dialog that confirms deleting the account. Tags are the user's own labels for songs, NOT guitar tabs.">This permanently deletes your account, the playlists and tags synced to it, and your private tabs. Favorites, playlists and tabs saved on this device are kept. Your Google Play subscription isn\'t cancelled automatically; cancel it in Google Play.</string>
     <string name="account_error" translation_description="Generic error shown on the account screen. %1$s is the error details">Something went wrong: %1$s</string>
     <string name="message_already_signed_in" translation_description="Shown when an emailed sign-in link was opened while someone is signed in">You\'re already signed in.</string>
     <string name="message_google_sign_in_failed" translation_description="Shown on the account screen when signing in with Google failed">Google sign-in didn\'t work. Try again, or sign in with an email link.</string>

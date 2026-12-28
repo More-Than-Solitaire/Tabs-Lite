@@ -41,6 +41,8 @@ import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.UsageReporter
 import com.gbros.tabslite.data.waitUntil
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
+import com.gbros.tabslite.data.sync.RemoteTagStore
+import com.gbros.tabslite.data.sync.TagSyncer
 import com.gbros.tabslite.data.tab.editor.EditorClipboard
 import com.gbros.tabslite.ui.tab.TabPdfWriter
 import com.gbros.tabslite.utilities.DocumentFiles
@@ -87,6 +89,8 @@ open class AppContainer(
     accountFunctions: AccountFunctions,
     purchases: (CoroutineScope) -> ProPurchases,
     remotePlaylists: RemotePlaylistStore,
+    /** The account's tags; null without accounts, where tags stay on the device */
+    remoteTags: RemoteTagStore?,
     /** Reads and writes the files the user picks */
     val documents: DocumentFiles,
     /** Writes a tab as a PDF, for export */
@@ -155,6 +159,9 @@ open class AppContainer(
 
     /** The user's own tags for songs */
     val tags: TagRepository by lazy { TagRepository(dataAccess, appScope, clock) }
+
+    /** Syncs [tags] with the account; null without accounts */
+    private val tagSyncer: TagSyncer? by lazy { remoteTags?.let { TagSyncer(dataAccess, account, it, appScope) } }
 
     /** Playlists and Favorites, with backups, sharing and sync */
     val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, SettingsBackup(settings, tabs, account), tags, savedSearches, appScope, clock) }
@@ -234,6 +241,7 @@ open class AppContainer(
         sponsorships.start()
         playlists.startAccountWork(sync = !storageFull)
         savedSearches.start()
+        if (!storageFull) tagSyncer?.start()
         // not from the in-memory copy, which would forget that they were claimed
         if (edition.accountsAvailable && !storageFull) {
             appScope.launch { tabs.claimOldTabsOnSignIn(account.signedInUid, onClaimed = { if (showsReviews) reviews.refreshNow() }) }

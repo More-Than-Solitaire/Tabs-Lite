@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.playlist.Playlist
@@ -94,7 +95,7 @@ fun SongSelectionTopBar(
         },
         title = {
             val count = selection.selectedEntryIds.size
-            Text(pluralStringResource(R.plurals.song_selection_count, count, count))
+            Text(pluralStringResource(R.plurals.song_selection_count, count, count), maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
         actions = {
             if (selection.canAddToFavorites) {
