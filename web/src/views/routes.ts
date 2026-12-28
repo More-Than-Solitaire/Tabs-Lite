@@ -1,6 +1,7 @@
 /** The site's own URLs that carry parameters: each is built and read here, so the two can't drift apart. */
 import { normalizeTranspose } from '../model/chord';
 import { kindsParam, parseKinds, type SearchKind } from '../model/songSearch';
+import { withoutNumber, type DraftSummary } from '../model/tabDraft';
 import { navigate } from '../router';
 
 export const tabUrl = (tabId: string) => `/tab/${encodeURIComponent(tabId)}`;
@@ -86,6 +87,18 @@ export function createUrl(query = '', newSong = false): string {
 export function createTabUrl(songId: string, fromTabId?: string): string {
   const params = new URLSearchParams({ song: songId });
   if (fromTabId) params.set('from', fromTabId);
+  return `/create/tab?${params}`;
+}
+
+/** The list of the user's unfinished tabs */
+export const DRAFTS_PATH = '/drafts';
+
+/** The editor, opened with a saved draft (`&draft=<key>`). `songId` is its song, if the page linking to it knows better than the draft. */
+export function draftUrl({ key, kind, tabId, songId }: DraftSummary, knownSongId = songId): string {
+  if (kind === 'newTab' && withoutNumber(key) === 'new') return `/create?${new URLSearchParams({ draft: key })}`;
+  const params = new URLSearchParams(knownSongId ? { song: knownSongId } : {});
+  if (tabId) params.set(kind === 'fix' ? 'fix' : kind === 'ownTab' ? 'edit' : 'from', tabId);
+  params.set('draft', key);
   return `/create/tab?${params}`;
 }
 
