@@ -39,7 +39,7 @@ class SongTagTest {
         val checklist = TagChecklistUiState(tags)
         assertEquals("Camp", checklist.newName(" Camp "))
         assertNull(checklist.newName("campfire"))
-        assertNull(checklist.newName("camp", added = listOf("Camp")))
+        assertNull(checklist.newName("camp", added = listOf(TagRepository.NewTag("Camp"))))
         assertNull(checklist.newName("  "))
     }
 
@@ -48,7 +48,7 @@ class SongTagTest {
         val checklist = TagChecklistUiState.of(tags, setOf("a", "b"), mapOf(1 to setOf("a", "b", "c"), 2 to setOf("b"), 3 to setOf("c")))
         assertEquals(setOf(1), checklist.withAll)
         assertEquals(setOf(2), checklist.withSome)
-        assertEquals(listOf("Café"), checklist.names)
+        assertEquals(listOf("Café"), checklist.onAll.map { it.name })
     }
 
     @Test

@@ -38,6 +38,8 @@ import com.gbros.tabslite.data.tab.SuggestedFix
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tag.SongTag
+import com.gbros.tabslite.data.tag.TagColor
+import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.tag.TaggedTab
 import com.gbros.tabslite.data.tab.TabName
 import com.gbros.tabslite.data.tab.TabSettings
@@ -367,9 +369,9 @@ interface DataAccess {
     @Query("DELETE FROM tab_tag WHERE tab_id = :tabId")
     suspend fun removeAllTagsFromTab(tabId: String)
 
-    /** Changes only the tag's name; [renameOrMergeTag] checks that no other tag has it */
-    @Query("UPDATE tag SET name = :name WHERE id = :tagId")
-    suspend fun setTagName(tagId: Int, name: String)
+    /** Changes the tag's name and color; [updateOrMergeTag] checks that no other tag has the name */
+    @Query("UPDATE tag SET name = :name, color = :color WHERE id = :tagId")
+    suspend fun setTag(tagId: Int, name: String, color: String)
 
     /** Deletes only the tag's own row; [deleteTag] also takes it off its songs */
     @Query("DELETE FROM tag WHERE id = :tagId")
@@ -397,13 +399,13 @@ interface DataAccess {
         return getTags().firstOrNull { it.tagId != exceptTagId && SongTag.key(it.name) == key }
     }
 
-    /** Renames the tag to [name], or moves its songs to the other tag of that name if there is one; does nothing if it was deleted */
+    /** Gives the tag the [name] and [color], or moves its songs to the other tag of that name if there is one; does nothing if it was deleted */
     @Transaction
-    suspend fun renameOrMergeTag(tagId: Int, name: String) {
+    suspend fun updateOrMergeTag(tagId: Int, name: String, color: String) {
         if (findTag(tagId) == null) return
         val existing = findTagByName(name, exceptTagId = tagId)
         if (existing == null) {
-            setTagName(tagId, name)
+            setTag(tagId, name, color)
         } else {
             copyTaggedTabs(tagId, existing.tagId)
             deleteTag(tagId)
@@ -411,20 +413,20 @@ interface DataAccess {
     }
 
     /**
-     * Adds the tags [add] and those named [create] (made if there's none of that name) to the tabs, and removes the tags
+     * Adds the tags [add] and [create] (made if there's none of that name) to the tabs, and removes the tags
      * [remove]. Returns false if some were left out as there are too many tags, or too many songs with one.
      */
     @Transaction
-    suspend fun changeTags(tabIds: List<String>, add: Set<Int>, remove: Set<Int>, create: List<String>, now: Long): Boolean {
+    suspend fun changeTags(tabIds: List<String>, add: Set<Int>, remove: Set<Int>, create: List<TagRepository.NewTag>, now: Long): Boolean {
         for (tagId in remove) for (tabId in tabIds) removeTagFromTab(tagId, tabId)
         var hadRoom = true
         val tagIds = add.filterTo(LinkedHashSet()) { findTag(it) != null } // it may have been deleted meanwhile
-        for (name in create) {
+        for ((name, color) in create) {
             val existing = findTagByName(name)
             when {
                 existing != null -> tagIds += existing.tagId
                 getTags().size >= SongTag.MAX_TAGS -> hadRoom = false
-                else -> tagIds += insert(SongTag(name = name, dateCreated = now)).toInt()
+                else -> tagIds += insert(SongTag(name = name, color = color ?: TagColor.suggest(getTags().map { it.color }), dateCreated = now)).toInt()
             }
         }
         for (tagId in tagIds) {
@@ -700,7 +702,7 @@ interface DataAccess {
             },
             preferences = getPreferences().filter { it.name != Preference.PENDING_SIGN_IN_EMAIL }.associate { it.name to it.value },
             tags = getTags().map { tag ->
-                SavedData.SavedTag(tag.syncId, tag.name, tag.dateCreated, tagged[tag.tagId].orEmpty().map { SavedData.SavedEntry(it.tabId, d = it.dateAdded) }, syncedTagHashes[tag.syncId])
+                SavedData.SavedTag(tag.syncId, tag.name, tag.color, tag.dateCreated, tagged[tag.tagId].orEmpty().map { SavedData.SavedEntry(it.tabId, d = it.dateAdded) }, syncedTagHashes[tag.syncId])
             },
         )
     }
@@ -728,7 +730,7 @@ interface DataAccess {
             if (saved.syncedHash != null) upsert(SyncState(saved.syncId, saved.syncedHash))
         }
         for (saved in data.tags) {
-            val tagId = insert(SongTag(name = saved.name, syncId = saved.syncId, dateCreated = saved.created)).toInt()
+            val tagId = insert(SongTag(name = saved.name, color = saved.color, syncId = saved.syncId, dateCreated = saved.created)).toInt()
             insertTaggedTabs(saved.entries.map { TaggedTab(tagId, it.t, it.d) })
             if (saved.syncedHash != null) upsert(TagSyncState(saved.syncId, saved.syncedHash))
         }
@@ -934,7 +936,7 @@ interface DataAccess {
 
     /** [tag] with the songs [tagged] as sync compares it */
     private fun contentOf(tag: SongTag, tagged: List<TaggedTab>): PlaylistSync.Content =
-        RemoteTags.contentOf(tag.name, tagged.map { PlaylistSync.Entry(it.tabId, transpose = 0, dateAdded = it.dateAdded) })
+        RemoteTags.contentOf(tag.name, tag.color, tagged.map { PlaylistSync.Entry(it.tabId, transpose = 0, dateAdded = it.dateAdded) })
 
     /**
      * Makes the tag [syncId] match [content], creating it if needed. If its [tagSyncHash] is no longer [expectedLocalHash], nothing is
@@ -952,12 +954,13 @@ interface DataAccess {
             insertTaggedTabs(content.entries.map { TaggedTab(sameName.tagId, it.tabId, it.dateAdded) })
             if (existing != null) deleteTag(existing.tagId)
             // it may have had all the songs already, and only a change starts the next sync
-            setTagName(sameName.tagId, sameName.name)
+            setTag(sameName.tagId, sameName.name, sameName.color)
             return true
         }
 
-        val tagId = existing?.tagId ?: insert(SongTag(name = content.title, syncId = syncId, dateCreated = dateCreated)).toInt()
-        if (existing != null && existing.name != content.title) setTagName(tagId, content.title)
+        val color = RemoteTags.colorOf(content)
+        val tagId = existing?.tagId ?: insert(SongTag(name = content.title, color = color, syncId = syncId, dateCreated = dateCreated)).toInt()
+        if (existing != null && (existing.name != content.title || existing.color != color)) setTag(tagId, content.title, color)
         val target = content.entries.mapTo(mutableSetOf()) { it.tabId }
         for (tagged in getTabsWithTag(tagId)) if (tagged.tabId !in target) removeTagFromTab(tagId, tagged.tabId)
         insertTaggedTabs(content.entries.map { TaggedTab(tagId, it.tabId, it.dateAdded) })

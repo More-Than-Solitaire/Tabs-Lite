@@ -10,7 +10,7 @@ import { ActionRow } from './ActionRow';
 import { BackButton } from './BackButton';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
-import { TabTags } from './TagNames';
+import { TabTags } from './TagChips';
 import type { FadingBars } from './useFadingBars';
 
 /** What's written on a tab besides its music, as it's shown. `tuning` and `key` are blank when it doesn't say. */

@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.common
 
 import com.gbros.tabslite.data.tag.SongTag
+import com.gbros.tabslite.data.tag.TagColor
 import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.utilities.UsageMetrics
 
@@ -13,8 +14,8 @@ data class TagChecklistUiState(
     /** The IDs of the tags that some of the songs have, but not all */
     val withSome: Set<Int> = emptySet(),
 ) {
-    /** The names of the tags every one of the songs has */
-    val names: List<String> get() = tags.filter { it.tagId in withAll }.map { it.name }
+    /** The tags every one of the songs has */
+    val onAll: List<SongTag> get() = tags.filter { it.tagId in withAll }
 
     /** The tags whose names have [text] in them, whatever its case and accents; all of them for no text */
     fun find(text: String): List<SongTag> {
@@ -22,11 +23,14 @@ data class TagChecklistUiState(
         return if (key.isEmpty()) tags else tags.filter { key in SongTag.key(it.name) }
     }
 
+    /** The color to offer for another new tag, beside the ones there are and the new ones [added] */
+    fun suggestedColor(added: List<TagRepository.NewTag> = emptyList()): String = TagColor.suggest(tags.map { it.color } + added.mapNotNull { it.color })
+
     /** The name of the tag that could be made from [text], or null if it's empty, there is one, or it's among the new ones [added] */
-    fun newName(text: String, added: List<String> = emptyList()): String? {
+    fun newName(text: String, added: List<TagRepository.NewTag> = emptyList()): String? {
         val name = SongTag.cleanName(text)
         val key = SongTag.key(name)
-        return name.takeIf { it.isNotEmpty() && tags.none { tag -> SongTag.key(tag.name) == key } && added.none { new -> SongTag.key(new) == key } }
+        return name.takeIf { it.isNotEmpty() && tags.none { tag -> SongTag.key(tag.name) == key } && added.none { new -> SongTag.key(new.name) == key } }
     }
 
     companion object {

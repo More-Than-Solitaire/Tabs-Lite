@@ -50,10 +50,10 @@ struct FavoritesFilterRow: View {
                 let options = filter.options[group] ?? []
                 FilterMenu(title: group.label, isActive: options.contains(where: \.picked)) {
                     ForEach(options, id: \.value) { option in
-                        Toggle(
-                            L.s("filter_value_with_count", option.value.label(in: filter), option.count),
-                            isOn: Binding(get: { option.picked }, set: { _ in viewModel.toggleFavoritesFilter(value: option.value) })
-                        )
+                        let title = L.s("filter_value_with_count", option.value.label(in: filter), option.count)
+                        Toggle(isOn: Binding(get: { option.picked }, set: { _ in viewModel.toggleFavoritesFilter(value: option.value) })) {
+                            if let color = option.value.tagColor(in: filter) { TagMenuLabel(title: title, color: color) } else { Text(title) }
+                        }
                     }
                     if group == .tags { ManageTagsButton { managingTags = true } }
                 }
@@ -86,7 +86,7 @@ struct FavoritesFilterSummary: View {
                     ForEach(filter.picked, id: \.self) { value in
                         let label = value.label(in: filter)
                         Button { onToggle(value) } label: {
-                            FilterRowLabel(text: label, systemImage: "xmark", isActive: true)
+                            FilterRowLabel(text: label, systemImage: "xmark", isActive: true, tagColor: value.tagColor(in: filter))
                         }
                         .accessibilityLabel(L.s("action_remove_filter", label))
                     }

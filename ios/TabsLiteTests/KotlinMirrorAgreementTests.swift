@@ -62,6 +62,17 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         }
     }
 
+    func testTagColorsAreKotlins() {
+        XCTAssertEqual(SharedStubs.TagColor.allCases.map(\.rawValue), Shared.TagColor.allCases.map(\.hex))
+        for hex in SharedStubs.TagColor.allCases.map(\.rawValue) + ["not a color", "#000000", "#FFFFFF", "#00FF00", "#123ABC", "#FF00FF"] {
+            for dark in [true, false] {
+                let here = SharedStubs.TagChipColors(hex: hex, dark: dark)
+                let kotlin = Shared.TagChipColors.companion.of(hex: hex, dark: dark)
+                XCTAssertEqual([here.background, here.text], [Int(kotlin.background), Int(kotlin.text)], hex)
+            }
+        }
+    }
+
     func testSearchTextButtonsTypeWhatKotlinsDo() {
         let fields: [(String, Range<Int>)] = [("", 0..<0), ("let it be", 0..<9), ("let it be", 4..<4), ("oasis wonder", 0..<5), ("a \"b\" c", 2..<5), ("artist:", 7..<7)]
         for button in Shared.SearchTextButton.allCases {

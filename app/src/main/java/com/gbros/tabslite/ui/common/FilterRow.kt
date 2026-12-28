@@ -43,6 +43,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
@@ -52,6 +53,7 @@ import com.gbros.tabslite.data.filter.FilterGroup
 import com.gbros.tabslite.data.filter.FilterValue
 import com.gbros.tabslite.data.filter.SearchTextButton
 import com.gbros.tabslite.data.tab.TabTuning
+import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.ui.create.label
 import com.gbros.tabslite.ui.theme.AppTheme
 
@@ -78,6 +80,8 @@ class FilterRowValue(
     val picked: Boolean,
     /** Picks or unpicks it */
     val onClick: () -> Unit,
+    /** The color of its chip, if it's a tag ([SongTag.color]) */
+    val color: String? = null,
     /** What tells it from the group's other values when they change places, which picking one can do */
     val key: Any = label,
 )
@@ -129,7 +133,9 @@ fun FilterRow(groups: List<FilterRowGroup>, onTextButton: ((SearchTextButton) ->
                     if (open != null) {
                         open.values.forEachIndexed { index, value ->
                             key(value.key) {
-                                PickableChip(value.label, value.picked, value.onClick, modifier = if (index == 0) Modifier.focusRequester(focus) else Modifier)
+                                val chipModifier = if (index == 0) Modifier.focusRequester(focus) else Modifier
+                                if (value.color == null) PickableChip(value.label, value.picked, value.onClick, chipModifier)
+                                else PickableTagChip(value.label, value.color, ToggleableState(value.picked), value.onClick, chipModifier)
                             }
                         }
                         open.action?.let { AssistChip(onClick = it.onClick, label = { Text(it.label) }) }
@@ -168,15 +174,18 @@ private fun PickableChip(label: String, picked: Boolean, onClick: () -> Unit, mo
     )
 }
 
-/** Something a list is filtered by, called [label], with an X that stops it */
+/** Something a list is filtered by, called [label], with an X that stops it; [tagColor] is the color of a tag ([SongTag.color]) */
 @Composable
-fun RemovableFilterChip(label: String, onRemove: () -> Unit) {
+fun RemovableFilterChip(label: String, onRemove: () -> Unit, tagColor: String? = null) {
     val description = stringResource(R.string.action_remove_filter, label)
     InputChip(
         selected = true,
         onClick = onRemove,
         label = { Text(label) },
         trailingIcon = { Icon(Icons.Default.Clear, contentDescription = description, modifier = Modifier.size(InputChipDefaults.IconSize)) },
+        colors = tagColor?.let { tagChipStyle(it) }?.let { style ->
+            InputChipDefaults.inputChipColors(selectedContainerColor = style.background, selectedLabelColor = style.content, selectedTrailingIconColor = style.content)
+        } ?: InputChipDefaults.inputChipColors(),
     )
 }
 
@@ -209,16 +218,19 @@ fun FilterGroup.label(): String = stringResource(
     }
 )
 
-/** The value's name; [playlistTitles] and [tagNames] have what the user's playlists and tags are called by ID */
+/** The value's name; [playlistTitles] and [tags] have the user's playlists and tags by ID */
 @Composable
-fun FilterValue.label(playlistTitles: Map<Int, String>, tagNames: Map<Int, String>): String = when (this) {
-    is FilterValue.WithTag -> tagNames[tagId].orEmpty()
+fun FilterValue.label(playlistTitles: Map<Int, String>, tags: Map<Int, SongTag>): String = when (this) {
+    is FilterValue.WithTag -> tags[tagId]?.name.orEmpty()
     is FilterValue.InPlaylist -> playlistTitles[playlistId].orEmpty()
     is FilterValue.OfKind -> type.label()
     is FilterValue.OfDifficulty -> difficulty.label()
     is FilterValue.WithCapo -> if (fret == 0) stringResource(R.string.filter_no_capo) else stringResource(R.string.song_version_capo, fret)
     is FilterValue.InTuning -> TabTuning.entries.firstOrNull { it.notes == notes }?.label() ?: notes
 }
+
+/** The color of the tag this filters by, given the user's [tags] by ID, or null if it's something else */
+fun FilterValue.tagColor(tags: Map<Int, SongTag>): String? = (this as? FilterValue.WithTag)?.let { tags[it.tagId]?.color }
 
 /** Preview of [FilterRow] with a group that has a value picked */
 @Composable @Preview

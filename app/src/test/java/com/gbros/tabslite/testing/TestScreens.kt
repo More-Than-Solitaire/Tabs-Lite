@@ -449,7 +449,7 @@ class TestSearchBar internal constructor(private val searchBar: TabSearchBarView
     fun tapTag(name: String) = searchBar.onTagToggled(tags.value.tags.first { it.tag.name == name }.tag.tagId)
 }
 
-/** The list to rename and delete tags in */
+/** The list to change and delete tags in */
 class TestManageTags internal constructor(
     /** The list's ViewModel */
     private val viewModel: ManageTagsViewModel,
@@ -462,8 +462,8 @@ class TestManageTags internal constructor(
     /** The ID of the tag called [name] */
     fun idOf(name: String): Int = state.value.tags.first { it.tag.name == name }.tag.tagId
 
-    /** Rename the tag called [name] to [newName], or merge them if there's already one */
-    fun rename(name: String, newName: String) = viewModel.rename(idOf(name), newName)
+    /** Give the tag called [name] the name [newName] and the [color], or combine them if there's already one of that name */
+    fun update(name: String, newName: String, color: String = state.value.tags.first { it.tag.name == name }.tag.color) = viewModel.update(idOf(name), newName, color)
 
     /** Delete the tag called [name], confirming it */
     fun delete(name: String) = viewModel.delete(idOf(name))
