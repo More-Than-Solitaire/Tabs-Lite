@@ -26,10 +26,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -112,7 +112,7 @@ internal fun SearchBarBackButton(searchBar: TabsSearchBarState, onNavigateBack: 
 
 /**
  * The search bar at the top of the home, search and song version screens, which opens on suggestions as the user
- * types; Ctrl+F or Ctrl+K opens it, and Tab only passes through it
+ * types; Ctrl+F or Ctrl+K opens it, and Tab and the arrows only pass through it
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -185,7 +185,7 @@ fun TabsSearchBar(
     // a tap on the field when Tab had already focused it opens the bar too
     val fieldInteractions = remember { MutableInteractionSource() }
     LaunchedEffect(fieldInteractions) {
-        fieldInteractions.interactions.collect { if (it is PressInteraction.Press) currentState.onExpandedChange(true) }
+        fieldInteractions.interactions.collect { if (it is PressInteraction.Release) currentState.onExpandedChange(true) }
     }
 
     SearchBar(
