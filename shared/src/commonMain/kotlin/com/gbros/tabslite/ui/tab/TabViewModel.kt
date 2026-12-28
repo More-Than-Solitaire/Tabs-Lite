@@ -131,9 +131,9 @@ private val OWN_VALUE_RETRY_DELAYS_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L, 1
 private const val QUIET_RETRIES = 2
 
 /** The smallest text size zooming allows, in sp */
-private const val MIN_FONT_SIZE_SP = 6f
+private const val MIN_FONT_SIZE_SP = TabPageLayout.MIN_TEXT_SIZE_SP
 /** The largest text size zooming allows, in sp */
-private const val MAX_FONT_SIZE_SP = 42f
+private const val MAX_FONT_SIZE_SP = TabPageLayout.MAX_TEXT_SIZE_SP
 
 /** Tabs with fewer chords than this aren't worth following along with */
 private const val MIN_CHORDS_TO_FOLLOW = 4
@@ -1472,7 +1472,7 @@ class TabViewModel(
         }
     }
 
-    /** Puts back what the last reload reset */
+    /** Puts back what the last reload, or fitting the text to the page, changed */
     private fun undoReloadReset() {
         val reset = screen.value.reloadReset ?: return
         screen.update { it.copy(reloadReset = null) }
@@ -2571,6 +2571,17 @@ class TabViewModel(
             resolveTabId()?.let { id -> tabs.saveFontSize(id, fontSize) }
         }
         UsageMetrics.tabZoomFinished(currentDisplayState())
+    }
+
+    /** Makes the text [fontSizeSp], at which the whole song fits on the page, with an Undo; null says it doesn't at any size */
+    fun onFitTextSize(fontSizeSp: Float?) {
+        if (fontSizeSp == null) {
+            screen.update { it.copy(userMessage = UserMessage(Message.TabTooLongToFit)) }
+            return
+        }
+        val before = ReloadReset(fontSizeSp = screen.value.fontSizeSp, sliderPosition = null, transpose = null)
+        setView(fontSizeSp = fontSizeSp, sliderPosition = null, transpose = null)
+        screen.update { it.copy(userMessage = UserMessage(Message.TabTextFitted, action = UserMessage.Action.UndoReloadReset), reloadReset = before) }
     }
 
     /** Shows chords for [instrument], here and (as the new setting) in other tabs */

@@ -71,4 +71,20 @@ class SongColumnsLayoutTest {
         assertEquals(1, count(SongColumns.Auto, longestFixedLine = 70))
         assertEquals(2, count(SongColumns.Two, longestFixedLine = 70))
     }
+
+    @Test
+    fun theWidthDecidesHowManyCanBePicked() {
+        assertEquals(1, SongColumnsLayout.mostColumns(100f))
+        assertEquals(1, SongColumnsLayout.mostColumns(400f))  // phone in portrait
+        assertEquals(2, SongColumnsLayout.mostColumns(SongColumnsLayout.narrowestFor(2)))
+        assertEquals(2, SongColumnsLayout.mostColumns(768f))  // tablet in portrait
+        assertEquals(3, SongColumnsLayout.mostColumns(SongColumnsLayout.narrowestFor(3)))
+    }
+
+    @Test
+    fun allTheColumnsCanBeReadClearOfTheBars() {
+        assertEquals(320, two.copy(count = 1).readableHeight)
+        // the second repeats a line of the first
+        assertEquals(320 + 270, two.readableHeight)
+    }
 }

@@ -7495,6 +7495,18 @@
         }
       }
     },
+    "message_tab_text_fitted": {
+      "comment": "Message after the text size was changed so the whole song fits on the screen, with an Undo button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text sized to fit the song"
+          }
+        }
+      }
+    },
     "message_tab_to_change_not_loaded": {
       "comment": "Shown in the tab editor in place of the text when the tab the user wants to change couldn't be loaded. Beside it is a Try again button.",
       "extractionState": "manual",
@@ -7503,6 +7515,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "This tab couldn't be loaded, so it can't be changed yet."
+          }
+        }
+      }
+    },
+    "message_tab_too_long_to_fit": {
+      "comment": "Message when the whole song doesn't fit on the screen even with the smallest text",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This song is too long to fit on the page"
           }
         }
       }
@@ -10128,13 +10152,13 @@
       }
     },
     "tab_columns_description": {
-      "comment": "Explanation under the Columns label. Landscape means the phone or tablet is turned sideways",
+      "comment": "Under the Columns label, when some of the buttons beside it are greyed out because the screen is too narrow for that many columns",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In landscape, if they fit"
+            "value": "More columns fit on a wider screen"
           }
         }
       }
@@ -10176,6 +10200,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Favorite"
+          }
+        }
+      }
+    },
+    "tab_fit_text": {
+      "comment": "Button in the Text and layout sheet that changes the tab's text size so the whole song fits on the screen without scrolling",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fit song on page"
           }
         }
       }
@@ -10810,49 +10846,13 @@
       }
     },
     "tab_text_and_layout": {
-      "comment": "Menu item on the tab screen, and the title of the sheet it opens, with how the tab's text is shown: columns, text size and font",
+      "comment": "Menu item on the tab screen, and the title of the sheet it opens, with how the tab's text is shown: columns, fitting it to the page, and font",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Text and layout"
-          }
-        }
-      }
-    },
-    "tab_text_bigger": {
-      "comment": "Accessibility description of the button that makes the tab's text bigger",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bigger text"
-          }
-        }
-      }
-    },
-    "tab_text_size": {
-      "comment": "Label in the Text and layout sheet, beside buttons that make the tab's text smaller and bigger",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Text size"
-          }
-        }
-      }
-    },
-    "tab_text_smaller": {
-      "comment": "Accessibility description of the button that makes the tab's text smaller",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Smaller text"
           }
         }
       }

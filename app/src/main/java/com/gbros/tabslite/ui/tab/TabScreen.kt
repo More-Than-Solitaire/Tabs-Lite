@@ -1,5 +1,9 @@
 package com.gbros.tabslite.ui.tab
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import com.gbros.tabslite.data.SongColumns
 import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.layout.fillMaxHeight
 import kotlinx.coroutines.flow.merge
@@ -570,6 +574,7 @@ private fun TabViewModel.tabActions(onSharePrivateTab: () -> Unit, onJoin: (() -
     onZoom = ::onZoom,
     onZoomFinished = ::onZoomFinished,
     onFontStyleChange = ::onFontStyleChange,
+    onFitTextSize = ::onFitTextSize,
     onSongColumnsChange = ::onSongColumnsChange,
     onViewModeChange = ::onViewModeChange,
     onImmersiveModeChange = ::onImmersiveModeChange,
@@ -661,7 +666,7 @@ private fun TabViewModel.remoteMenuActions() = TabRemoteMenuActions(
 )
 
 /** Where things go on the tab screen at its size, which decides how the pinned chords and a tapped chord are shown */
-private class TabScreenLayout(state: TabUiState, widthDp: Float, heightDp: Float, val smallestScreenWidthDp: Float) {
+private class TabScreenLayout(state: TabUiState, widthDp: Float, heightDp: Float, val smallestScreenWidthDp: Float, isTv: Boolean) {
     /** Whether this is a tablet */
     val largeScreen = smallestScreenWidthDp >= TabPageLayout.LARGE_SCREEN_MIN_WIDTH_DP
 
@@ -671,8 +676,21 @@ private class TabScreenLayout(state: TabUiState, widthDp: Float, heightDp: Float
     /** Whether the tab's chords are pinned here; none are while the tab has or shows no chords */
     val chordsPinned = state.chords.isPinned(landscape) && state.showsChords
 
-    /** Whether the pinned chords go down the side, as in landscape, rather than taking height from the tab */
-    val chordsInRail = chordsPinned && TabPageLayout.chordsInRail(widthDp, heightDp)
+    /** The least room left at each side of the tab */
+    val minSideMargin = if (largeScreen) 16.dp else 4.dp
+
+    /** The width left for the tab beside the narrowest rail of pinned chords, or without one if none are pinned, in dp */
+    private val widthBesideChords = widthDp - 2 * minSideMargin.value - if (chordsPinned) narrowestChordRail(state.chords.instrument).value else 0f
+
+    /** Whether there may be room for the columns the user picked, which are only counted once the tab is laid out */
+    val roomForColumns = !isTv && SongColumnsLayout.mostColumns(widthBesideChords) > 1
+
+    /**
+     * Whether the pinned chords go down the side, as in landscape, rather than taking height from the tab. In portrait they do for
+     * columns, which can't have them in the list.
+     */
+    val chordsInRail = chordsPinned &&
+        (TabPageLayout.chordsInRail(widthDp, heightDp) || (roomForColumns && state.songColumns != SongColumns.One))
 
     /** Whether the pinned chords are in the list, below the header, sticking to the top */
     val chordsInHeader = chordsPinned && !chordsInRail
@@ -755,9 +773,9 @@ fun TabScreen(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().then(tvFocus)) {
-        val layout = TabScreenLayout(state, maxWidth.value, maxHeight.value, LocalConfiguration.current.smallestScreenWidthDp.toFloat())
+        val layout = TabScreenLayout(state, maxWidth.value, maxHeight.value, LocalConfiguration.current.smallestScreenWidthDp.toFloat(), isTv)
         // however wide or tall the user makes the pinned chords, the tab keeps half the screen
-        val maxChordRailWidth = maxWidth / 2
+        val maxChordRailWidth = if (layout.landscape) maxWidth / 2 else maxWidth - layout.minSideMargin * 2 - SongColumnsLayout.narrowestFor(2).dp
         val maxPinnedChordsHeight = maxHeight / 2
         val chordSheet: @Composable (docked: Boolean) -> Unit = { docked ->
             TabChordSheet(
@@ -809,20 +827,24 @@ fun TabScreen(
 
         val sideMargins = tabSideMargins(layout)
         val blockTextMeasurer = rememberTabTextMeasurer()
-        val columns = rememberTabColumns(state, scrollState, landscape = layout.landscape, isTv = isTv)
+        val columns = rememberTabColumns(state, scrollState, room = layout.roomForColumns)
+        // the room for the tab, between its side margins
+        var pageSize by remember { mutableStateOf(IntSize.Zero) }
+        val density = LocalDensity.current
+        val pageTop = WindowInsets.statusBars.getTop(density)
+        val pageBottom = WindowInsets.navigationBars.getBottom(density) + with(density) { bottomClearance.roundToPx() }
         // making room for the panel would put the song back in one column, with the chord that was tapped off the screen
         val chordPanelOverColumns = layout.chordPanelOpen && (columns?.layout?.count ?: 1) > 1
         val pinching = remember { mutableStateOf(false) }
         if (columns != null && !pinching.value) SideEffect { columns.settledFontSizeSp = state.fontSizeSp }
         val listInColumns = if (columns == null) Modifier else {
-            val density = LocalDensity.current
             Modifier.tabColumns(
                 columns = columns,
                 chosen = state.songColumns,
                 longestFixedLine = remember(state.content) { longestFixedLine(state.content) },
                 fontSizeSp = state.fontSizeSp,
-                top = WindowInsets.statusBars.getTop(density),
-                bottom = WindowInsets.navigationBars.getBottom(density) + with(density) { bottomClearance.roundToPx() },
+                top = pageTop,
+                bottom = pageBottom,
             )
         }
         Row(modifier = Modifier.fillMaxSize()) {
@@ -843,6 +865,7 @@ fun TabScreen(
                             },
                         )
                         .windowInsetsPadding(sideMargins)
+                        .onSizeChanged { pageSize = it }
                         .then(listInColumns)
                 ) {
                     // keys, so pinning or unpinning the chords mid-tab keeps the same lines on screen
@@ -936,7 +959,7 @@ fun TabScreen(
                 chordSheet(true)
             } else if (layout.chordsInRail) {
                 // a TV has room for two columns, and the chords are readable from across the room
-                val maxColumns = TabPageLayout.maxChordRailColumns(layout.smallestScreenWidthDp)
+                val maxColumns = if (layout.landscape) TabPageLayout.maxChordRailColumns(layout.smallestScreenWidthDp) else 1
                 ChordRail(
                     chords = state.chords.pinnedVariations,
                     pianoChords = state.chords.pinnedPianoChords,
@@ -977,7 +1000,31 @@ fun TabScreen(
             )
         }
         TvTabSheetsHost(sheets, state, navigation, actions, chordActions, autoscrollActions, onReportProblem, showRating = state.showRating && !phoneCasting)
-        TabSheetsHost(sheets, state, navigation, actions, chordActions)
+        TabSheetsHost(
+            sheets = sheets,
+            state = state,
+            navigation = navigation,
+            actions = actions,
+            chordActions = chordActions,
+            // picking columns moves the chords pinned in the list to the side
+            mostColumns = SongColumnsLayout.mostColumns(
+                with(density) { pageSize.width.toDp() }.value - if (layout.chordsInHeader) narrowestChordRail(state.chords.instrument).value else 0f
+            ),
+            onFitText = rememberFitText(
+                state = state,
+                scrollState = scrollState,
+                columns = if (columns == null) SongColumns.One else state.songColumns,
+                page = { pageSize },
+                top = {
+                    // the pinned chords stick below the status bar, and grow by its height as they get there
+                    val pinned = layout.stickyHeaderItemIndex?.let { index -> scrollState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } }
+                    if (pinned == null) pageTop else pinned.size + ((1 - pinnedChordsStuckFraction) * pageTop).roundToInt()
+                },
+                bottom = pageBottom,
+                firstBlockItemIndex = layout.firstBlockItemIndex,
+                onFitTextSize = actions.onFitTextSize,
+            ),
+        )
         if (!layout.chordDetailsDocked) chordSheet(false)
         state.calibration?.let { ChordCalibrationPanel(it, autoscrollActions.calibration, notation = state.chords.chordNotation) }
 
@@ -1118,7 +1165,7 @@ private fun rememberPinnedChordsStuckFraction(scrollState: LazyListState, sticky
 private fun tabSideMargins(layout: TabScreenLayout): WindowInsets {
     val layoutDirection = LocalLayoutDirection.current
     // leave a little more room at the sides of a tablet's wider screen
-    val minSideMargin = if (layout.largeScreen) 16.dp else 4.dp
+    val minSideMargin = layout.minSideMargin
     val leftMargin = max(
         max(minSideMargin, WindowInsets.safeDrawing.asPaddingValues().calculateLeftPadding(layoutDirection)),
         sideNavigationBarMargin(WindowInsets.navigationBars.asPaddingValues().calculateLeftPadding(layoutDirection))

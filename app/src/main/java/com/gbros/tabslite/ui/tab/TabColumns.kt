@@ -1,5 +1,7 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
@@ -76,17 +78,45 @@ internal data class ItemColumns(val holding: List<Int>, val showing: List<Int>) 
     }
 }
 
-/** The columns to show the tab of [state] in, scrolled by [list], or null when it's shown as one */
+/** The columns to show the tab of [state] in, scrolled by [list], or null when it's shown as one because there's no [room] for more */
 @Composable
-internal fun rememberTabColumns(state: TabUiState, list: LazyListState, landscape: Boolean, isTv: Boolean): TabColumns? {
-    // in portrait there's no room beside the tab, and its pinned chords are in the list
-    if (state.songColumns == SongColumns.One || !landscape || isTv) return null
+internal fun rememberTabColumns(state: TabUiState, list: LazyListState, room: Boolean): TabColumns? {
+    if (state.songColumns == SongColumns.One || !room) return null
     return remember(list) { TabColumns(list).apply { settledFontSizeSp = state.fontSizeSp } }
 }
 
 /** How many characters the longest line that can't wrap has, or 0 if every line can */
 internal fun longestFixedLine(content: List<TabContentBlock>): Int =
     content.filter { it.monospace }.maxOfOrNull { block -> block.content.text.lines().maxOf { it.trimEnd().length } } ?: 0
+
+/**
+ * Where the columns are on a page of [size] with text [fontSizeSp] big, as many as fit with [countedFontSizeSp]. The rest is as
+ * [tabColumns] has it.
+ */
+internal fun Density.songColumnsLayout(
+    chosen: SongColumns,
+    size: IntSize,
+    top: Int,
+    bottom: Int,
+    longestFixedLine: Int,
+    fontSizeSp: Float,
+    countedFontSizeSp: Float = fontSizeSp,
+): SongColumnsLayout {
+    val overlap = (LYRIC_LINE_HEIGHT * fontSizeSp).sp.roundToPx() + LYRIC_LINE_SPACE.roundToPx()
+    val gap = SongColumnsLayout.GAP_DP.dp.roundToPx()
+    val fitting = SongColumnsLayout.columnCount(chosen, size.width.toDp().value, countedFontSizeSp.sp.toDp().value, longestFixedLine)
+    // text so big that a column is only a line or two would barely move on from one column to the next
+    val count = if (size.height - bottom - top < overlap * 3) 1 else fitting
+    return SongColumnsLayout(
+        count = count,
+        width = (size.width - gap * (count - 1)) / count,
+        gap = gap,
+        height = size.height,
+        top = top,
+        bottom = size.height - bottom,
+        overlap = overlap,
+    )
+}
 
 /**
  * Makes the list as tall as its [columns] on top of each other, while it takes the room of the screen. [chosen], [longestFixedLine]:
@@ -96,20 +126,7 @@ internal fun Modifier.tabColumns(columns: TabColumns, chosen: SongColumns, longe
     layout { measurable, constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
-        val overlap = (LYRIC_LINE_HEIGHT * fontSizeSp).sp.roundToPx() + LYRIC_LINE_SPACE.roundToPx()
-        val gap = SongColumnsLayout.GAP_DP.dp.roundToPx()
-        val fitting = SongColumnsLayout.columnCount(chosen, width.toDp().value, columns.settledFontSizeSp.sp.toDp().value, longestFixedLine)
-        // text so big that a column is only a line or two would barely move on from one column to the next
-        val count = if (height - bottom - top < overlap * 3) 1 else fitting
-        val layout = SongColumnsLayout(
-            count = count,
-            width = (width - gap * (count - 1)) / count,
-            gap = gap,
-            height = height,
-            top = top,
-            bottom = height - bottom,
-            overlap = overlap,
-        )
+        val layout = songColumnsLayout(chosen, IntSize(width, height), top, bottom, longestFixedLine, fontSizeSp, columns.settledFontSizeSp)
         columns.layout = layout
         val list = measurable.measure(constraints.copy(minHeight = layout.listHeight, maxHeight = layout.listHeight))
         layout(width, height) { list.place(0, 0) }

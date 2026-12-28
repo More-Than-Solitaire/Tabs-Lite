@@ -28,6 +28,9 @@ data class SongColumnsLayout(
     /** How much of the strip there is from the top of the first column to the end of the last: what the list that scrolls is as tall as */
     val listHeight: Int get() = (count - 1) * stride + height
 
+    /** How much of the strip can be read at once, clear of the bars: a song this tall fits on the page */
+    val readableHeight: Int get() = (count - 1) * stride + bottom - top
+
     /** Where [column] is from the left */
     fun left(column: Int): Int = column * (width + gap)
 
@@ -77,7 +80,16 @@ data class SongColumnsLayout(
                 AUTO_WIDTH_IN_TEXT_SIZES * textSizeDp,
                 longestFixedLine * MONOSPACE_CHARACTER_WIDTH * AUTO_MIN_TABLATURE_SCALE * textSizeDp,
             )
-            return ((widthDp + GAP_DP) / (narrowest + GAP_DP)).toInt().coerceIn(1, chosen.most)
+            return columnsThatFit(widthDp, narrowest).coerceIn(1, chosen.most)
         }
+
+        /** The most columns the user can pick in [widthDp], however big the text is; at least 1 */
+        fun mostColumns(widthDp: Float): Int = columnsThatFit(widthDp, MIN_WIDTH_DP).coerceAtLeast(1)
+
+        /** How many columns at least [narrowest] wide fit in [widthDp], with gaps between them */
+        private fun columnsThatFit(widthDp: Float, narrowest: Float): Int = ((widthDp + GAP_DP) / (narrowest + GAP_DP)).toInt()
+
+        /** The width [count] columns need, in dp */
+        fun narrowestFor(count: Int): Float = count * (MIN_WIDTH_DP + GAP_DP) - GAP_DP
     }
 }

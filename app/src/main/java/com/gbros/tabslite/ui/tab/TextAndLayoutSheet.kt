@@ -9,17 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -30,33 +26,29 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.ui.theme.AppTheme
-import kotlin.math.roundToInt
 
-/** A sheet with how the tab's text is shown: in how many columns, how big and in which font */
+/** A sheet with how the tab's text is shown: in how many [columns], of the [mostColumns] there's room for, and in which font, and a button to fit it on the page */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TextAndLayoutSheet(
     columns: SongColumns,
-    fontSizeSp: Float,
+    mostColumns: Int,
     monospace: Boolean,
     onColumnsChange: (SongColumns) -> Unit,
-    /** Makes the text a step bigger or smaller */
-    onZoom: (bigger: Boolean) -> Unit,
+    /** Sizes the text so the whole song fits on the page */
+    onFitText: () -> Unit,
     onMonospaceChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        TextAndLayoutContent(columns, fontSizeSp, monospace, onColumnsChange, onZoom, onMonospaceChange)
+        TextAndLayoutContent(columns, mostColumns, monospace, onColumnsChange, onFitText, onMonospaceChange)
     }
 }
 
@@ -65,10 +57,10 @@ internal fun TextAndLayoutSheet(
 @Composable
 internal fun TextAndLayoutContent(
     columns: SongColumns,
-    fontSizeSp: Float,
+    mostColumns: Int,
     monospace: Boolean,
     onColumnsChange: (SongColumns) -> Unit,
-    onZoom: (bigger: Boolean) -> Unit,
+    onFitText: () -> Unit,
     onMonospaceChange: (Boolean) -> Unit,
 ) {
     Column(
@@ -88,29 +80,19 @@ internal fun TextAndLayoutContent(
         ) {
             Column(Modifier.padding(end = 16.dp)) {
                 Text(stringResource(R.string.tab_columns), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(R.string.tab_columns_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (SongColumns.entries.any { !it.fits(mostColumns) }) {
+                    Text(
+                        stringResource(R.string.tab_columns_description),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            ColumnsPicker(columns, onColumnsChange)
+            ColumnsPicker(columns, mostColumns, onColumnsChange)
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.tab_text_size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            IconButton(onClick = { onZoom(false) }) {
-                Icon(ImageVector.vectorResource(R.drawable.ic_remove), stringResource(R.string.tab_text_smaller))
-            }
-            Text(
-                fontSizeSp.roundToInt().toString(),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(min = 32.dp),
-            )
-            IconButton(onClick = { onZoom(true) }) {
-                Icon(Icons.Default.Add, stringResource(R.string.tab_text_bigger))
-            }
+        OutlinedButton(onClick = onFitText, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.tab_fit_text))
         }
 
         Row(
@@ -126,15 +108,19 @@ internal fun TextAndLayoutContent(
     }
 }
 
-/** Buttons to pick how many columns songs are shown in */
+/** Whether there's room for this many columns, where there's room for [mostColumns]; [SongColumns.Auto] picks from those that fit */
+private fun SongColumns.fits(mostColumns: Int): Boolean = this == SongColumns.Auto || most <= mostColumns
+
+/** Buttons to pick how many columns songs are shown in; one picked on a wider screen stays picked where there's no room for it */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ColumnsPicker(columns: SongColumns, onColumnsChange: (SongColumns) -> Unit) {
+private fun ColumnsPicker(columns: SongColumns, mostColumns: Int, onColumnsChange: (SongColumns) -> Unit) {
     SingleChoiceSegmentedButtonRow {
         SongColumns.entries.forEachIndexed { index, option ->
             SegmentedButton(
                 selected = option == columns,
                 onClick = { onColumnsChange(option) },
+                enabled = option.fits(mostColumns),
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = SongColumns.entries.size),
                 // the color says which is picked; a check mark would make them all wider
                 icon = {},
@@ -150,7 +136,7 @@ private fun ColumnsPicker(columns: SongColumns, onColumnsChange: (SongColumns) -
 private fun TextAndLayoutPreview() {
     AppTheme {
         Surface {
-            TextAndLayoutContent(SongColumns.Two, fontSizeSp = 16f, monospace = false, onColumnsChange = {}, onZoom = {}, onMonospaceChange = {})
+            TextAndLayoutContent(SongColumns.Two, mostColumns = 2, monospace = false, onColumnsChange = {}, onFitText = {}, onMonospaceChange = {})
         }
     }
 }

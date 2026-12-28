@@ -96,4 +96,13 @@ class TabPageLayoutTest {
         assertEquals(0, drag(-60f))
         assertEquals(3, drag(500f))
     }
+
+    @Test
+    fun theLargestTextThatFitsIsFound() {
+        val size = TabPageLayout.largestTextSize { it <= 17.3f }!!
+        assertTrue(size <= 17.3f && size > 17.1f, "was $size")
+        assertEquals(TabPageLayout.MAX_TEXT_SIZE_SP, TabPageLayout.largestTextSize { true })
+        assertEquals(null, TabPageLayout.largestTextSize { false })
+        assertTrue(TabPageLayout.largestTextSize { it <= TabPageLayout.MIN_TEXT_SIZE_SP }!! >= TabPageLayout.MIN_TEXT_SIZE_SP)
+    }
 }

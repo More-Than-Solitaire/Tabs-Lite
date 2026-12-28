@@ -51,7 +51,7 @@ internal class TabSheets(
     /** The form to report a problem with the tab */
     var feedback by feedback
 
-    /** The columns, text size and font */
+    /** The columns, fitting the text to the page, and the font */
     var textAndLayout by textAndLayout
 
     /** The TV's settings panel */
@@ -102,6 +102,10 @@ internal fun TabSheetsHost(
     navigation: TabNavigation,
     actions: TabActions,
     chordActions: TabChordActions,
+    /** The most columns there's room for */
+    mostColumns: Int,
+    /** Sizes the text so the whole song fits on the page */
+    onFitText: () -> Unit,
 ) {
     if (sheets.simplify) {
         SimplifyChordsSheet(state = state.chords.simplify, actions = chordActions.simplify, onDismiss = { sheets.simplify = false })
@@ -110,10 +114,14 @@ internal fun TabSheetsHost(
     if (sheets.textAndLayout) {
         TextAndLayoutSheet(
             columns = state.songColumns,
-            fontSizeSp = state.fontSizeSp,
+            mostColumns = mostColumns,
             monospace = state.fontStyle == FontStyle.Mono,
             onColumnsChange = actions.onSongColumnsChange,
-            onZoom = { bigger -> actions.zoomStep(bigger) },
+            // closed, to see the song
+            onFitText = {
+                sheets.textAndLayout = false
+                onFitText()
+            },
             onMonospaceChange = { actions.onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
             onDismiss = { sheets.textAndLayout = false },
         )

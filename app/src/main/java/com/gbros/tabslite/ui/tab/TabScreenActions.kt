@@ -62,6 +62,8 @@ class TabActions(
     val onZoomFinished: () -> Unit = {},
     /** The user picked the font of the tab */
     val onFontStyleChange: (FontStyle) -> Unit = {},
+    /** Makes the text this big, in sp, for the whole song to fit on the page; null if it doesn't at any size */
+    val onFitTextSize: (fontSizeSp: Float?) -> Unit = {},
     /** The user picked how many columns songs are shown in */
     val onSongColumnsChange: (SongColumns) -> Unit = {},
     /** The user picked how much of the tab to show */

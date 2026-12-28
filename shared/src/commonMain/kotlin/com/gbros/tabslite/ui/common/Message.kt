@@ -65,6 +65,8 @@ enum class Message(val key: String) {
     TabReloadedResetZoomTranspose("message_tab_reloaded_reset_zoom_transpose"),
     TabReloadedResetSpeedTranspose("message_tab_reloaded_reset_speed_transpose"),
     TabReloadedResetAll("message_tab_reloaded_reset_all"),
+    TabTextFitted("message_tab_text_fitted"),
+    TabTooLongToFit("message_tab_too_long_to_fit"),
     TabSaveFailed("message_tab_save_failed"),
     TabSentWithoutChanges("message_tab_sent_without_changes"),
     TabNotPublished("message_tab_not_published"),

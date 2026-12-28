@@ -1,5 +1,18 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.data.chord.ChordNotation
+import com.gbros.tabslite.data.FontStyle
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The tab screen with the song in columns, on a phone in landscape */
 @RunWith(RobolectricTestRunner::class)
@@ -67,9 +81,9 @@ class TabColumnsTest {
     private fun chord(line: Int) = listOf("A", "B", "C", "D", "E", "F", "G")[line / 7] + listOf("", "m", "7", "m7", "sus4", "dim", "6")[line % 7]
 
     /** Shows the screen */
-    private fun open() {
+    private fun open(actions: TabActions = TabActions()) {
         compose.setContent {
-            AppTheme { TabScreen(state = state, scrollState = scrollState, chordActions = TabChordActions(onChordClick = { chord, _ -> tapped += chord })) }
+            AppTheme { TabScreen(state = state, actions = actions, scrollState = scrollState, chordActions = TabChordActions(onChordClick = { chord, _ -> tapped += chord })) }
         }
         compose.waitForIdle()
     }
@@ -78,7 +92,7 @@ class TabColumnsTest {
     private fun line(line: Int): SemanticsNodeInteraction = compose.onNodeWithText("line $line")
 
     /** Whether line [line] is in the second column */
-    private fun inSecondColumn(line: Int) = line(line).getUnclippedBoundsInRoot().left > 400.dp
+    private fun inSecondColumn(line: Int) = line(line).getUnclippedBoundsInRoot().left > 200.dp
 
     /** The first line in the second column */
     private fun firstInSecondColumn() = (1..40).first { inSecondColumn(it) }
@@ -197,5 +211,103 @@ class TabColumnsTest {
         val bounds = line(line).getUnclippedBoundsInRoot()
         assertFalse(inSecondColumn(line))
         assertTrue("$bounds should be about a third of the way down", bounds.top > 80.dp && bounds.bottom < 230.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "sw800dp-w800dp-h1280dp-port")
+    fun aTabletInPortraitHasColumnsWithThePinnedChordsBesideThem() {
+        state = state.copy(chords = TabChordsUiState(pinnedInPortrait = true))
+        open()
+
+        assertTrue(inSecondColumn(firstInSecondColumn()))
+        // the first line comes right after the header: the chords aren't in the list
+        assertEquals(1 + content.size + 1, scrollState.layoutInfo.totalItemsCount)
+    }
+
+    /** Opens the Text and layout sheet from the menu */
+    private fun openSheet() {
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Text and layout").performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun columnsThatDontFitAreGreyedOut() {
+        state = state.copy(songColumns = SongColumns.Three)
+        open()
+        openSheet()
+
+        compose.onNodeWithText("2").assertIsEnabled()
+        // still picked, for when there's room
+        compose.onNodeWithText("3").assertIsNotEnabled().assertIsSelected()
+        compose.onNodeWithText("Auto").assertIsEnabled()
+        compose.onNodeWithText("More columns fit on a wider screen").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port")
+    fun aPhoneInPortraitOnlyHasRoomForOne() {
+        open()
+        openSheet()
+
+        compose.onNodeWithText("1").assertIsEnabled()
+        compose.onNodeWithText("2").assertIsNotEnabled().assertIsSelected()
+        compose.onNodeWithText("3").assertIsNotEnabled()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun fittingTheTextShowsTheWholeSong() {
+        state = state.copy(content = content.take(24))
+        var fitted: Float? = 0f
+        open(TabActions(onFitTextSize = { size -> fitted = size; size?.let { state = state.copy(fontSizeSp = it) } }))
+        openSheet()
+        compose.onNodeWithText("Fit song on page").performClick()
+        compose.waitUntil(timeoutMillis = 10_000) { fitted != 0f }
+        compose.waitForIdle()
+
+        assertTrue("$fitted", fitted!! in TabPageLayout.MIN_TEXT_SIZE_SP..15.9f)
+        assertTrue(line(1).getUnclippedBoundsInRoot().top >= 0.dp)
+        assertTrue(inSecondColumn(24))
+        assertTrue(line(24).getUnclippedBoundsInRoot().bottom <= 411.dp)
+    }
+
+    @Test
+    fun aSongThatCantFitSaysSo() {
+        var fitted: Float? = 0f
+        state = state.copy(content = TabContent((1..400).joinToString("\n") { "[tab]line $it[/tab]" }).contentBlocks)
+        open(TabActions(onFitTextSize = { fitted = it }))
+        openSheet()
+        compose.onNodeWithText("Fit song on page").performClick()
+        compose.waitUntil(timeoutMillis = 10_000) { fitted == null }
+    }
+
+    // text is only really laid out with native graphics
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun blocksAreMeasuredAsTallAsTheyAreShown() {
+        val blocks = TabContent(
+            "[Verse]\n[tab]{ch:Am7}Some lyrics {ch:Cadd9}long enough that they have to wrap {ch:G}onto another line of the column or two[/tab]\n" +
+                "Just words\n[tab]{ch:G}  {ch:D}\ne|--3--|\nB|--3--|\nG|--0--|[/tab]\n[tab]e|${"-".repeat(70)}|\nB|${"-".repeat(70)}|[/tab]"
+        ).contentBlocks
+        val shown = IntArray(blocks.size)
+        val measured = mutableListOf<Int?>()
+        compose.setContent {
+            val measurer = TabContentMeasurer(rememberTextMeasurer(), LocalDensity.current, FontStyle.Modern, ChordNotation.English)
+            Column(Modifier.width(300.dp)) {
+                blocks.forEachIndexed { i, block ->
+                    Box(Modifier.onSizeChanged { shown[i] = it.height }) { TabContentBlockView(block = block, fontSizeSp = 13f, fontStyle = FontStyle.Modern) {} }
+                }
+            }
+            val width = with(LocalDensity.current) { 300.dp.roundToPx() }
+            measured.clear()
+            blocks.mapTo(measured) { measurer.height(it, 13f, width) }
+        }
+        compose.waitForIdle()
+
+        assertTrue(blocks.any { it.monospace } && blocks.any { it.tab && !it.monospace })
+        // one that has to scroll sideways doesn't fit at all
+        assertEquals(null, measured.last())
+        assertEquals(shown.toList().dropLast(1), measured.dropLast(1))
     }
 }

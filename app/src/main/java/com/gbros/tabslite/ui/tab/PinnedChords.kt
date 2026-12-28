@@ -442,6 +442,10 @@ private val RAIL_GAP = 8.dp
 /** The space between the edge of [ChordRail] and its chords */
 private val RAIL_START_PADDING = 8.dp
 
+/** How wide the [ChordRail] is with one chord across, clear of the system's bars */
+internal fun narrowestChordRail(instrument: Instrument): Dp =
+    1.dp + RAIL_START_PADDING + (if (instrument == Instrument.Piano) PIANO_CHORD_WIDTH else CHORD_DIAGRAM_WIDTH) + 8.dp
+
 /** The width of a pinned chord diagram's card */
 private val CHORD_DIAGRAM_WIDTH = 90.dp
 /** The width of a pinned piano chord's card */
