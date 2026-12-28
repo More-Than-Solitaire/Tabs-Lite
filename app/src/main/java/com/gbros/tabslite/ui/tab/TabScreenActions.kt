@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.tab
 import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
+import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
@@ -57,6 +58,8 @@ class TabActions(
     val onZoomFinished: () -> Unit = {},
     /** The user picked the font of the tab */
     val onFontStyleChange: (FontStyle) -> Unit = {},
+    /** The user picked how many columns songs are shown in */
+    val onSongColumnsChange: (SongColumns) -> Unit = {},
     /** Rates the tab from 1 to 5 */
     val onRate: (stars: Int) -> Unit = {},
     /** Saves the user's note on the tab */

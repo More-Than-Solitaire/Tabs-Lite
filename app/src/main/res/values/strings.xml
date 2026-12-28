@@ -458,7 +458,14 @@
     <string name="tab_add_note" translation_description="Menu item on the tab screen that opens a dialog to write a private note on the tab">Add note</string>
     <string name="tab_edit_note" translation_description="Menu item on the tab screen that opens a dialog to change the user's private note on the tab, and accessibility text for the note shown on the tab">Edit note</string>
     <string name="tab_use_flats" translation_description="Switch menu item on the tab screen, and in the chord settings menu of the chord sheet. When checked, chords are written with flats (Bb) instead of sharps (A#)">Use flats</string>
-    <string name="tab_use_monospace" translation_description="Switch menu item on the tab screen. When checked, the tab is shown in a monospace font instead of the modern font">Monospace font</string>
+    <string name="tab_use_monospace" translation_description="Switch in the tab screen's Text and layout sheet, and in the TV's settings. When checked, the tab is shown in a monospace font instead of the modern font">Monospace font</string>
+    <string name="tab_text_and_layout" translation_description="Menu item on the tab screen, and the title of the sheet it opens, with how the tab's text is shown: columns, text size and font">Text and layout</string>
+    <string name="tab_columns" translation_description="Label in the Text and layout sheet, beside buttons to pick how many columns songs are shown in">Columns</string>
+    <string name="tab_columns_description" translation_description="Explanation under the Columns label. Landscape means the phone or tablet is turned sideways">In landscape, if they fit</string>
+    <string name="tab_columns_auto" translation_description="Button that lets the app pick how many columns to show a song in. It's beside buttons that say 1, 2 and 3, so keep it short">Auto</string>
+    <string name="tab_text_size" translation_description="Label in the Text and layout sheet, beside buttons that make the tab's text smaller and bigger">Text size</string>
+    <string name="tab_text_smaller" translation_description="Accessibility description of the button that makes the tab's text smaller">Smaller text</string>
+    <string name="tab_text_bigger" translation_description="Accessibility description of the button that makes the tab's text bigger">Bigger text</string>
     <string name="chord_settings_action" translation_description="Accessibility text for the gear button in the chord sheet (shown when a chord is tapped) that opens a menu of chord settings: use flats, simplify chords, and chord names">Chord settings</string>
     <string name="tab_sign_in_to_add_note" translation_description="Menu item on the tab screen, shown when signed out, that opens the account screen so the user can sign in and write a note on the tab">Sign in to add a note</string>
     <string name="tab_note_title" translation_description="Title of the dialog where the user writes a private note on a tab, and the label above that note on the tab screen">Your note</string>

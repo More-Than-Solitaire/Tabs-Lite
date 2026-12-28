@@ -9959,6 +9959,42 @@
         }
       }
     },
+    "tab_columns": {
+      "comment": "Label in the Text and layout sheet, beside buttons to pick how many columns songs are shown in",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Columns"
+          }
+        }
+      }
+    },
+    "tab_columns_auto": {
+      "comment": "Button that lets the app pick how many columns to show a song in. It's beside buttons that say 1, 2 and 3, so keep it short",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        }
+      }
+    },
+    "tab_columns_description": {
+      "comment": "Explanation under the Columns label. Landscape means the phone or tablet is turned sideways",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In landscape, if they fit"
+          }
+        }
+      }
+    },
     "tab_difficulty": {
       "extractionState": "manual",
       "localizations": {
@@ -10629,6 +10665,54 @@
         }
       }
     },
+    "tab_text_and_layout": {
+      "comment": "Menu item on the tab screen, and the title of the sheet it opens, with how the tab's text is shown: columns, text size and font",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text and layout"
+          }
+        }
+      }
+    },
+    "tab_text_bigger": {
+      "comment": "Accessibility description of the button that makes the tab's text bigger",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bigger text"
+          }
+        }
+      }
+    },
+    "tab_text_size": {
+      "comment": "Label in the Text and layout sheet, beside buttons that make the tab's text smaller and bigger",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text size"
+          }
+        }
+      }
+    },
+    "tab_text_smaller": {
+      "comment": "Accessibility description of the button that makes the tab's text smaller",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smaller text"
+          }
+        }
+      }
+    },
     "tab_title": {
       "extractionState": "manual",
       "localizations": {
@@ -10849,7 +10933,7 @@
       }
     },
     "tab_use_monospace": {
-      "comment": "Switch menu item on the tab screen. When checked, the tab is shown in a monospace font instead of the modern font",
+      "comment": "Switch in the tab screen's Text and layout sheet, and in the TV's settings. When checked, the tab is shown in a monospace font instead of the modern font",
       "extractionState": "manual",
       "localizations": {
         "en": {

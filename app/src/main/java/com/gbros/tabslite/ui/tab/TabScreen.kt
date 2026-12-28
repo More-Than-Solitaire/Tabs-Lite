@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.layout.fillMaxHeight
 import kotlinx.coroutines.flow.merge
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -41,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
@@ -558,6 +560,7 @@ private fun TabViewModel.tabActions(onSharePrivateTab: () -> Unit, onJoin: (() -
     onZoom = ::onZoom,
     onZoomFinished = ::onZoomFinished,
     onFontStyleChange = ::onFontStyleChange,
+    onSongColumnsChange = ::onSongColumnsChange,
     onRate = ::onRate,
     onSaveNote = ::onSaveNote,
     onRetryNote = ::onRetryNote,
@@ -794,6 +797,22 @@ fun TabScreen(
 
         val sideMargins = tabSideMargins(layout)
         val blockTextMeasurer = rememberTabTextMeasurer()
+        val columns = rememberTabColumns(state, scrollState, landscape = layout.landscape, isTv = isTv)
+        // making room for the panel would put the song back in one column, with the chord that was tapped off the screen
+        val chordPanelOverColumns = layout.chordPanelOpen && (columns?.layout?.count ?: 1) > 1
+        val pinching = remember { mutableStateOf(false) }
+        if (columns != null && !pinching.value) SideEffect { columns.settledFontSizeSp = state.fontSizeSp }
+        val listInColumns = if (columns == null) Modifier else {
+            val density = LocalDensity.current
+            Modifier.tabColumns(
+                columns = columns,
+                chosen = state.songColumns,
+                longestFixedLine = remember(state.content) { longestFixedLine(state.content) },
+                fontSizeSp = state.fontSizeSp,
+                top = WindowInsets.statusBars.getTop(density),
+                bottom = WindowInsets.navigationBars.getBottom(density) + with(density) { bottomClearance.roundToPx() },
+            )
+        }
         Row(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 LazyColumn(
@@ -801,24 +820,36 @@ fun TabScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .onGloballyPositioned { followedChordPosition.listTop = it.positionInWindow().y }
-                        .pinchToZoom(actions.onZoom, actions.onZoomFinished)
+                        .pinchToZoom(
+                            onZoom = { factor ->
+                                pinching.value = true
+                                actions.onZoom(factor)
+                            },
+                            onZoomFinished = {
+                                pinching.value = false
+                                actions.onZoomFinished()
+                            },
+                        )
                         .windowInsetsPadding(sideMargins)
+                        .then(listInColumns)
                 ) {
                     // keys, so pinning or unpinning the chords mid-tab keeps the same lines on screen
                     item(key = "header") {
-                        TabHeader(
-                            state = state,
-                            title = title,
-                            chordsPinned = layout.chordsPinned,
-                            landscape = layout.landscape,
-                            sheets = sheets,
-                            navigation = navigation,
-                            actions = actions,
-                            chordActions = chordActions,
-                            ownTabActions = ownTabActions,
-                            onReportProblem = onReportProblem,
-                            navigationIcon = navigationIcon,
-                        )
+                        InColumns(columns, index = 0) {
+                            TabHeader(
+                                state = state,
+                                title = title,
+                                chordsPinned = layout.chordsPinned,
+                                landscape = layout.landscape,
+                                sheets = sheets,
+                                navigation = navigation,
+                                actions = actions,
+                                chordActions = chordActions,
+                                ownTabActions = ownTabActions,
+                                onReportProblem = onReportProblem,
+                                navigationIcon = navigationIcon,
+                            )
+                        }
                     }
 
                     if (layout.chordsInHeader) {
@@ -840,12 +871,24 @@ fun TabScreen(
 
                     if (state.loadingState is LoadingState.Success) {
                         itemsIndexed(items = state.content, key = { blockIndex, _ -> blockIndex }) { blockIndex, block ->
-                            TabBlock(blockIndex, block, state, followedChordPosition, blockTextMeasurer, focus, chordActions, autoscrollActions)
+                            InColumns(columns, index = layout.firstBlockItemIndex + blockIndex) { toListY ->
+                                TabBlock(blockIndex, block, state, followedChordPosition, toListY, blockTextMeasurer, focus, chordActions, autoscrollActions)
+                            }
                         }
-                        item { TabEnd(state, showRating, navigation, actions.onRate, focus.endControls, bottomClearance) }
+                        item {
+                            InColumns(columns, index = layout.firstBlockItemIndex + state.content.size) {
+                                TabEnd(state, showRating, navigation, actions.onRate, focus.endControls, bottomClearance)
+                            }
+                        }
                     } else {
                         item { TabNotLoaded(state.loadingState, onReload = actions.onReload, onJoin = actions.onJoin) }
                     }
+                }
+
+                if (columns != null) {
+                    val background = MaterialTheme.colorScheme.background
+                    val divider = MaterialTheme.colorScheme.outlineVariant
+                    Box(Modifier.fillMaxSize().windowInsetsPadding(sideMargins).columnEdges(columns, background, divider))
                 }
 
                 // the tab scrolls up under the status bar, which would leave its text and the toolbar's buttons behind the clock
@@ -877,7 +920,7 @@ fun TabScreen(
                 }
             }
 
-            if (layout.chordPanelOpen) {
+            if (layout.chordPanelOpen && !chordPanelOverColumns) {
                 chordSheet(true)
             } else if (layout.chordsInRail) {
                 // a TV has room for two columns, and the chords are readable from across the room
@@ -899,6 +942,8 @@ fun TabScreen(
                 )
             }
         }
+
+        if (chordPanelOverColumns) Box(Modifier.align(Alignment.CenterEnd)) { chordSheet(true) }
 
         if (isTv) {
             // on a TV the top bar's buttons are a press to the side of the tab, and the rest is in a settings panel
@@ -949,6 +994,8 @@ fun TabScreen(
             firstBlockItemIndex = layout.firstBlockItemIndex,
             stickyHeaderItemIndex = layout.stickyHeaderItemIndex,
             position = followedChordPosition,
+            // the chord being played stays in the first column, where the next lines are always below it
+            readingFraction = columns?.columnFraction ?: 1f,
             onFollowPositionSet = autoscrollActions.onFollowPositionSet,
             onLastVisibleChanged = autoscrollActions.onFollowVisibleRangeChanged,
             scrolls = remember(castSync?.pages) { merge(followScrolls, castSync?.pages?.toScrolls(scrollState) ?: emptyFlow()) },
@@ -967,6 +1014,8 @@ private fun TabBlock(
     block: TabContentBlock,
     state: TabUiState,
     followedChordPosition: FollowedChordPosition,
+    /** Turns a y on the screen into one down the list, which differ in columns */
+    toListY: (Float) -> Float,
     textMeasurer: TextMeasurer,
     focus: TabFocus,
     chordActions: TabChordActions,
@@ -997,7 +1046,7 @@ private fun TabBlock(
             fontStyle = state.fontStyle,
             notation = state.chords.chordNotation,
             highlightedChordOffset = playingChord?.charOffset,
-            onHighlightedChordPositioned = { y -> playingChord?.let { followedChordPosition.chord = it to y } },
+            onHighlightedChordPositioned = { y -> playingChord?.let { followedChordPosition.chord = it to toListY(y) } },
             onTextTap = if (state.wantsMicrophone) { { charOffset -> moveTo(charOffset, SeekPrecision.Near) } } else null,
             onChordTap = if (state.wantsMicrophone) { { charOffset -> moveTo(charOffset, SeekPrecision.Exact) } } else null,
             textMeasurer = textMeasurer,

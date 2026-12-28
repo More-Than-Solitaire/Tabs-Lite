@@ -36,6 +36,7 @@ import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.Settings
+import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabRepository
 import com.gbros.tabslite.data.chord.Chord
@@ -466,6 +467,8 @@ data class TabUiState(
     val fontSizeSp: Float = 14f,
     /** The font the tab is shown in */
     val fontStyle: FontStyle = Settings().fontStyle,
+    /** How many columns the tab is shown in, where there's room for more than one */
+    val songColumns: SongColumns = Settings().songColumns,
 
     /** Page turner support is a Tabs Lite Pro feature, so this is [PageTurnerMode.Off] without Pro. */
     val pageTurnerMode: PageTurnerMode = PageTurnerMode.Off,
@@ -1111,6 +1114,8 @@ class TabViewModel(
     private data class UserPart(
         /** The font tabs are shown in */
         val fontStyle: FontStyle,
+        /** [TabUiState.songColumns] */
+        val songColumns: SongColumns,
         /** The autoscroll button's opacity, from 0 to 1 (the default without Pro) */
         val autoscrollButtonOpacity: Float,
         /** Whether to hide the system bars while autoscroll runs (false without Pro) */
@@ -1143,6 +1148,7 @@ class TabViewModel(
     ) { settings, isPlus, (uid, isAdmin, hasAdminRole), allPlaylists, user ->
         UserPart(
             fontStyle = settings.fontStyle,
+            songColumns = settings.songColumns,
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
             volumeKeysSetSpeed = settings.volumeKeysSetSpeed,
@@ -1240,6 +1246,7 @@ class TabViewModel(
             isTabDeleted = screen.deleted,
             fontSizeSp = screen.fontSizeSp,
             fontStyle = user.fontStyle,
+            songColumns = user.songColumns,
             pageTurnerMode = user.pageTurnerMode,
             pageTurnerNeedsPro = user.pageTurnerNeedsPro,
             autoscroll = screen.autoscroll.copy(
@@ -2549,6 +2556,11 @@ class TabViewModel(
     /** Shows tabs in [style], in this tab and in other tabs */
     fun onFontStyleChange(style: FontStyle) {
         viewModelScope.launch { settings.setFontStyle(style) }
+    }
+
+    /** Shows tabs in [columns], in this tab and in other tabs */
+    fun onSongColumnsChange(columns: SongColumns) {
+        viewModelScope.launch { settings.setSongColumns(columns) }
     }
 
     /** Pins or unpins the chords in [landscape] or portrait, in this tab and in other tabs */

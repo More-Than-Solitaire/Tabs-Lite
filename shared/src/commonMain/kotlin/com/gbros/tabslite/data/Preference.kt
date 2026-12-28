@@ -46,6 +46,9 @@ data class Preference(
 
         /** Stores [Settings.fontStyle] */
         const val FONT_STYLE: String = "FONT_STYLE"
+
+        /** Stores [Settings.songColumns] */
+        const val SONG_COLUMNS: String = "SONG_COLUMNS"
         /** Stores [Settings.pageTurnerMode] */
         const val PAGE_TURNER_MODE: String = "PAGE_TURNER_MODE"
         /** Stores [Settings.autoscrollMode] */

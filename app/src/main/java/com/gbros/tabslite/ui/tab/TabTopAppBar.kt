@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -27,7 +28,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -37,11 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -122,9 +117,8 @@ fun TabTopAppBar(isFavorite: Boolean,
                  hasChords: Boolean = true,
                  useFlats: Boolean = false,
                  onUseFlatsToggled: (useFlats: Boolean) -> Unit = {},
-                 /** Whether tabs are shown in a monospace font, which [onMonospaceToggled] switches */
-                 monospace: Boolean = false,
-                 onMonospaceToggled: (monospace: Boolean) -> Unit = {},
+                 /** Opens the sheet with the columns, text size and font */
+                 onTextAndLayoutClick: () -> Unit = {},
                  /** Report a problem with this tab */
                  onReportProblemClick: () -> Unit = {},
                  /** Replaces the Back button, e.g. with the button that hides the list beside the tab */
@@ -240,14 +234,16 @@ fun TabTopAppBar(isFavorite: Boolean,
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text(text = stringResource(R.string.tab_use_monospace), modifier = Modifier.padding(top = 2.dp)) },
-                        // the whole item toggles it, so the switch itself takes no clicks
-                        trailingIcon = { Switch(checked = monospace, onCheckedChange = null) },
-                        onClick = { onMonospaceToggled(!monospace) },
-                        modifier = Modifier.semantics {
-                            role = Role.Switch
-                            toggleableState = ToggleableState(monospace)
+                        text = {
+                            Row {
+                                Icon(imageVector = Icons.Default.FormatSize, contentDescription = null)
+                                Text(text = stringResource(R.string.tab_text_and_layout), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                            }
                         },
+                        onClick = {
+                            showMenu = false
+                            onTextAndLayoutClick()
+                        }
                     )
                     DropdownMenuItem(
                         text = {
