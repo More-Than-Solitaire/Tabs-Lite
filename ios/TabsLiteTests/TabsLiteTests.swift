@@ -356,8 +356,24 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(checklist.find("CAFE").map(\.tagId), [1])
         XCTAssertEqual(checklist.find(" ").count, 2)
         XCTAssertNil(checklist.newName("cafe"))
-        XCTAssertNil(checklist.newName("campfire", added: ["Campfire"]))
+        XCTAssertNil(checklist.newName("campfire", added: [NewTag(name: "Campfire", color: TagColor.red.rawValue)]))
         XCTAssertEqual(checklist.newName("  Campfire  songs "), "Campfire songs")
+    }
+
+    func testATagsChipIsATintOfItsColor() {
+        let light = TagChipColors(hex: "#F76B15", dark: false)
+        XCTAssertEqual([light.background, light.text], [0xFCD9C9, 0x632A0B])
+        let dark = TagChipColors(hex: "#0090FF", dark: true)
+        XCTAssertEqual([dark.background, dark.text], [0x143E69, 0xD4E7FD])
+    }
+
+    func testTagColorsAreStoredInCapitalsAndOfferedInTurn() {
+        XCTAssertEqual(TagColor.parse("#12abEF"), "#12ABEF")
+        for bad in [nil, "", "red", "12ABEF", "#12ABE", "#12ABEFF", "#12ABEG"] { XCTAssertNil(TagColor.parse(bad)) }
+        let all = TagColor.allCases.map(\.rawValue)
+        XCTAssertEqual(TagColor.suggest(used: []), all[0])
+        XCTAssertEqual(TagColor.suggest(used: [all[0], "#123456"]), all[1])
+        XCTAssertEqual(TagColor.suggest(used: all + [all[0], all[1]]), all[2])
     }
 
     func testSearchingByTagFindsOnlyTheSongsWithEveryTag() {

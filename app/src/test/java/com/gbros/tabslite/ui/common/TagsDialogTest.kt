@@ -2,14 +2,19 @@ package com.gbros.tabslite.ui.common
 
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import com.gbros.tabslite.data.tag.SongTag
+import com.gbros.tabslite.data.tag.TagColor
 import com.gbros.tabslite.data.tag.TagRepository
+import com.gbros.tabslite.data.tag.TagRepository.NewTag
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -17,7 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** The checklist of which tags a song has */
+/** The chips of the tags a song can have */
 @RunWith(RobolectricTestRunner::class)
 class TagsDialogTest {
     /** Shows the dialog */
@@ -73,12 +78,26 @@ class TagsDialogTest {
     fun aNewTagIsMadeOnlyWithDone() {
         show()
         type("Slow")
-        tap("Create \"Slow\"")
+        compose.onNodeWithContentDescription("New tag").performClick()
+        compose.onNodeWithContentDescription("Red").assertIsSelected()
+        compose.onNodeWithContentDescription("Teal").performClick()
+        tap("Create")
         compose.onNodeWithText("Slow").assertIsOn()
         // the text left in the field was meant to be added too
         type("Sad")
         tap("Done")
-        assertEquals(listOf(TagRepository.Change(create = listOf("Slow", "Sad"))), changes)
+        assertEquals(listOf(TagRepository.Change(create = listOf(NewTag("Slow", TagColor.Teal.hex), NewTag("Sad", TagColor.Red.hex)))), changes)
+    }
+
+    @Test
+    fun theFieldFiltersTheChips() {
+        show()
+        type("pr")
+        compose.onNodeWithText("Practice").assertExists()
+        compose.onNodeWithText("Easy").assertDoesNotExist()
+        // there's already one of this name
+        type("actice")
+        compose.onNodeWithContentDescription("New tag").assertIsNotEnabled()
     }
 
     @Test

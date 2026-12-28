@@ -41,7 +41,7 @@ import kotlin.time.Clock
 const val DATABASE_NAME = "local-tabs-db"
 
 /** The app's Room database; each platform opens it with [MIGRATIONS] */
-@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, ReviewResponse::class, SuggestedFix::class, Play::class, SongTag::class, TaggedTab::class, TagSyncState::class, SavedTagSyncState::class], version = 34)
+@Database(entities = [Tab::class, ChordVariation::class, Playlist::class, PlaylistEntry::class, Preference::class, SearchSuggestions::class, TabSettings::class, SyncState::class, SavedSyncState::class, TabDraft::class, ReviewResponse::class, SuggestedFix::class, Play::class, SongTag::class, TaggedTab::class, TagSyncState::class, SavedTagSyncState::class], version = 35)
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -614,6 +614,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** The color of each of the user's tags */
+        private val MIGRATION_34_35 = object : Migration(34, 35) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE tag ADD COLUMN color TEXT NOT NULL DEFAULT '#0090FF'")
+            }
+        }
+
         /** The text in this JSON object's field [name]; null if it has none, or there's no object */
         private fun JsonObject?.string(name: String): String? = (this?.get(name) as? JsonPrimitive)?.contentOrNull
 
@@ -628,7 +635,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19,
             MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23,
             MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29,
-            MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34,
+            MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35,
         )
     }
 }

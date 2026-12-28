@@ -9,6 +9,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.gbros.tabslite.data.tag.TagColor
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -38,6 +39,8 @@ data class SavedData(
         val syncId: String,
         /** [com.gbros.tabslite.data.tag.SongTag.name] */
         val name: String,
+        /** [com.gbros.tabslite.data.tag.SongTag.color] */
+        val color: String = TagColor.DEFAULT_HEX,
         /** [com.gbros.tabslite.data.tag.SongTag.dateCreated] */
         val created: Long = 0,
         /** The songs, first tagged first */

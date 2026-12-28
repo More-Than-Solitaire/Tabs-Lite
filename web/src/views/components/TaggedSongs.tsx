@@ -3,13 +3,13 @@ import { fetchTabs } from '../../data/tabs';
 import { taggedSongs } from '../../model/savedSearch';
 import type { Tab } from '../../model/tab';
 import { reportError } from '../../sentry';
-import { useTagNames, useTags } from '../../store/tags';
+import { useTags, useTagsByTab } from '../../store/tags';
 import { SavedTabRow } from './SongList';
 
 /** The user's songs that have every one of the tags `tagIds` and match `query`, by name. They come from this device, so it also works offline. */
 export function TaggedSongs({ query, tagIds }: { query: string; tagIds: readonly string[] }) {
   const tags = useTags();
-  const names = useTagNames();
+  const byTab = useTagsByTab();
   const [first, ...others] = tags.filter((t) => tagIds.includes(t.id)).map((t) => new Set(t.entries.map((e) => e.tabId)));
   const ids = [...(first ?? [])].filter((id) => others.every((tabIds) => tabIds.has(id)));
   const [tabs, setTabs] = useState<ReadonlyMap<string, Tab> | null>(null);
@@ -36,7 +36,7 @@ export function TaggedSongs({ query, tagIds }: { query: string; tagIds: readonly
       {!songs.length && !failed && <p class="status">None of your tagged songs match.</p>}
       <ul class="song-list entry-list">
         {songs.map((tab) => (
-          <SavedTabRow key={tab.id} tabId={tab.id} tab={tab} tags={names.get(tab.id)} />
+          <SavedTabRow key={tab.id} tabId={tab.id} tab={tab} tags={byTab.get(tab.id)} />
         ))}
       </ul>
     </>

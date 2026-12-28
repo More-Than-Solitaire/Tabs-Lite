@@ -109,7 +109,7 @@ struct SearchResultsScreen: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(state.tags) { tag in
-                        Button { remove(tag) } label: { FilterRowLabel(text: tag.name, systemImage: "xmark", isActive: true) }
+                        Button { remove(tag) } label: { FilterRowLabel(text: tag.name, systemImage: "xmark", isActive: true, tagColor: tag.color) }
                             .accessibilityLabel(L.s("action_remove_filter", tag.name))
                     }
                     Text(L.s("search_tagged_songs_only")).font(.subheadline).foregroundStyle(.secondary)

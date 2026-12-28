@@ -192,7 +192,7 @@ it('syncs tags beside the playlists', async () => {
   const { getTags, updateTags, requestSync, synced } = await start();
   live.onDocs(docs([]));
   await synced();
-  updateTags(() => [{ id: 'b', name: 'Campfire', dateCreated: 1, entries: [{ tabId: 'x', dateAdded: 1 }] }]);
+  updateTags(() => [{ id: 'b', name: 'Campfire', color: '#E5484D', dateCreated: 1, entries: [{ tabId: 'x', dateAdded: 1 }] }]);
   await requestSync();
   expect(live.server.get(`${TAGS}b`)).toMatchObject({ name: 'Campfire', deleted: false, updatedAt: 'now', entries: [{ tabId: 'x', dateAdded: 1 }] });
 

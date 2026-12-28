@@ -45,7 +45,7 @@ struct SongListScreen: View {
             }
             ForEach(songList.songs) { song in
                 NavigationLink(value: Route.playlistEntry(entryId: song.entry.entryId)) {
-                    SongRow(tab: song.tab, hasNewResponse: state.newResponseTabIds.contains(song.tab.tabId), tagNames: state.tagNames[song.tab.tabId] ?? [])
+                    SongRow(tab: song.tab, hasNewResponse: state.newResponseTabIds.contains(song.tab.tabId), tags: state.tagsOfTabs[song.tab.tabId] ?? [])
                         .tabMenu(song.tab) { menuItems(song) }
                 }
                 .tag(song.entry.entryId)

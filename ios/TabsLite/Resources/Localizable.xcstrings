@@ -553,6 +553,18 @@
         }
       }
     },
+    "action_combine_tags": {
+      "comment": "Button that turns two of the user's labels for songs (NOT guitar tabs) into one, when they give one the other's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Combine tags"
+          }
+        }
+      }
+    },
     "action_create_another_invite_link": {
       "comment": "Button that creates another invite link to a private tab or playlist, after one was made",
       "extractionState": "manual",
@@ -578,13 +590,13 @@
       }
     },
     "action_create_tag": {
-      "comment": "Row that makes a new label for songs (NOT a guitar tab). %1$@ is the name the user typed",
+      "comment": "Button that makes a new label for songs (NOT a guitar tab), after choosing its color",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create \"%1$@\""
+            "value": "Create"
           }
         }
       }
@@ -752,6 +764,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit"
+          }
+        }
+      }
+    },
+    "action_edit_tag": {
+      "comment": "Accessibility description of the button that changes the name and color of one of the user's labels for songs. %1$@ is its name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit %1$@"
           }
         }
       }
@@ -1069,25 +1093,13 @@
       }
     },
     "action_manage_tags": {
-      "comment": "Button that opens the list where the user renames and deletes their labels for songs (NOT guitar tabs), and that list's title",
+      "comment": "Button that opens the list where the user changes and deletes their labels for songs (NOT guitar tabs), and that list's title",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Manage tags"
-          }
-        }
-      }
-    },
-    "action_merge": {
-      "comment": "Button that turns two of the user's labels for songs into one, when they rename one to the other's name",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Merge"
           }
         }
       }
@@ -1304,30 +1316,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove"
-          }
-        }
-      }
-    },
-    "action_rename": {
-      "comment": "Button that saves the new name of one of the user's labels for songs",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rename"
-          }
-        }
-      }
-    },
-    "action_rename_tag": {
-      "comment": "Accessibility description of the button that renames one of the user's labels for songs. %1$@ is its name",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rename %1$@"
           }
         }
       }
@@ -12719,6 +12707,150 @@
         }
       }
     },
+    "tag_color_blue": {
+      "comment": "A color to choose for one of the user's labels for songs, read by screen readers",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blue"
+          }
+        }
+      }
+    },
+    "tag_color_brown": {
+      "comment": "A color to choose for one of the user's labels for songs, read by screen readers",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brown"
+          }
+        }
+      }
+    },
+    "tag_color_custom": {
+      "comment": "Read by screen readers for a label's color that isn't one of the ones to choose from",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other color"
+          }
+        }
+      }
+    },
+    "tag_color_gray": {
+      "comment": "A color to choose for one of the user's labels for songs, read by screen readers",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gray"
+          }
+        }
+      }
+    },
+    "tag_color_green": {
+      "comment": "A color to choose for one of the user's labels for songs, read by screen readers",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Green"
+          }
+        }
+      }
+    },
+    "tag_color_orange": {
+      "comment": "A color to choose for one of the user's labels for songs, read by screen readers",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orange"
+          }
+        }
+      }
+    },
+    "tag_color_pink": {
+      "comment": "A color to choose for one of the user's labels for songs, read by screen readers",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pink"
+          }
+        }
+      }
+    },
+    "tag_color_purple": {
+      "comment": "A color to choose for one of the user's labels for songs, read by screen readers",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purple"
+          }
+        }
+      }
+    },
+    "tag_color_red": {
+      "comment": "A color to choose for one of the user's labels for songs, read by screen readers",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Red"
+          }
+        }
+      }
+    },
+    "tag_color_teal": {
+      "comment": "A color to choose for one of the user's labels for songs, read by screen readers",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teal"
+          }
+        }
+      }
+    },
+    "tag_color_yellow": {
+      "comment": "A color to choose for one of the user's labels for songs, read by screen readers",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yellow"
+          }
+        }
+      }
+    },
+    "tag_combine_message": {
+      "comment": "Shown when the user gives one of their labels for songs (NOT guitar tabs) a name another one already has. %1$@ is that name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You already have a tag called \"%1$@\". Combine them into one tag? It will be on the songs of both."
+          }
+        }
+      }
+    },
     "tag_delete_confirm_message": {
       "comment": "Text of the dialog that asks whether to delete one of the user's labels for songs (NOT a guitar tab)",
       "extractionState": "manual",
@@ -12743,14 +12875,14 @@
         }
       }
     },
-    "tag_merge_message": {
-      "comment": "Shown when the user renames one of their labels for songs (NOT guitar tabs) to a name another one already has. %1$@ is that name",
+    "tag_on_some_songs": {
+      "comment": "Read by screen readers for one of the user's labels for songs (NOT guitar tabs), while several songs are picked and only some of them have it",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You already have %1$@. Merging puts the songs of both in it."
+            "value": "On some of the songs"
           }
         }
       }
@@ -12787,6 +12919,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tags are your own labels for songs, like Campfire or Easy. You can filter Favorites and search by them."
+          }
+        }
+      }
+    },
+    "tags_create_hint": {
+      "comment": "Shown when none of the user's labels for songs (NOT guitar tabs) has the name they typed, %1$@, in it. The + is a button in the field above",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap + to make a tag called \"%1$@\"."
           }
         }
       }
@@ -13031,6 +13175,18 @@
         }
       }
     },
+    "title_edit_tag": {
+      "comment": "Title of the dialog that changes the name and color of one of the user's labels for songs (NOT a guitar tab)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit tag"
+          }
+        }
+      }
+    },
     "title_export_playlist": {
       "comment": "Title of the dialog for exporting the songs of a playlist to files",
       "extractionState": "manual",
@@ -13169,6 +13325,18 @@
         }
       }
     },
+    "title_new_tag": {
+      "comment": "Title of the dialog that asks for the color of a new label for songs (NOT a guitar tab), and the accessibility description of the plus button that opens it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New tag"
+          }
+        }
+      }
+    },
     "title_new_version": {
       "comment": "The button in the Make it your own dialog that writes another version of the song, and the title of the page it opens",
       "extractionState": "manual",
@@ -13237,18 +13405,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Publish this tab?"
-          }
-        }
-      }
-    },
-    "title_rename_tag": {
-      "comment": "Title of the dialog that asks for a new name for one of the user's labels for songs (NOT a guitar tab)",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rename tag"
           }
         }
       }
