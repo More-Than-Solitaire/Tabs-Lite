@@ -1,0 +1,3 @@
+Tabs Lite 5.1.1: fixes and small improvements.
+- Search every kind of tab when your filter finds too little
+- It's easier to reset the transposition, and pinned chords have a clearer icon

@@ -1,0 +1,7 @@
+Tabs Lite 5.1.1: fixes and small improvements.
+- Tab editor: chords are easier to hold, select and move
+- Search every kind of tab when your filter finds too little
+- Sign in with a passkey (Android 9 and newer)
+- Page turner pedals work without turning them on first (Pro)
+- It's easier to reset the transposition, and pinned chords have a clearer icon
+- Clearer about what needs Pro, which you can now also get monthly
