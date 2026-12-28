@@ -42,6 +42,7 @@ struct FavoritesFilterRow: View {
     @Binding var text: String
     let viewModel: any HomeViewModeling
     let focused: FocusState<Bool>.Binding
+    @State private var managingTags = false
 
     var body: some View {
         FilterRow(onTextButton: type) {
@@ -50,14 +51,16 @@ struct FavoritesFilterRow: View {
                 FilterMenu(title: group.label, isActive: options.contains(where: \.picked)) {
                     ForEach(options, id: \.value) { option in
                         Toggle(
-                            L.s("filter_value_with_count", option.value.label(playlistTitles: filter.playlistTitles), option.count),
+                            L.s("filter_value_with_count", option.value.label(in: filter), option.count),
                             isOn: Binding(get: { option.picked }, set: { _ in viewModel.toggleFavoritesFilter(value: option.value) })
                         )
                     }
+                    if group == .tags { ManageTagsButton { managingTags = true } }
                 }
             }
         }
         .background(.bar)
+        .manageTagsSheet(isPresented: $managingTags)
     }
 
     private func type(_ button: SearchTextButton) {
@@ -81,7 +84,7 @@ struct FavoritesFilterSummary: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(filter.picked, id: \.self) { value in
-                        let label = value.label(playlistTitles: filter.playlistTitles)
+                        let label = value.label(in: filter)
                         Button { onToggle(value) } label: {
                             FilterRowLabel(text: label, systemImage: "xmark", isActive: true)
                         }

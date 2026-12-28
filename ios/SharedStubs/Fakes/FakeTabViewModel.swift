@@ -172,6 +172,7 @@ public final class FakeTabViewModel: TabViewModeling {
 
         state.chordDetails = chordDetails
         state.playlistChecklist = store.checklist(store.playlists, tabIds: Set([tab?.tabId].compactMap { $0 }))
+        state.tagChecklist = store.tagChecklist(tabIds: Set([tab?.tabId].compactMap { $0 }))
         state.chordSequence = sequence
         state.calibration = calibration
         state.currentChord = (calibration?.eventIndex ?? currentChordIndex).flatMap { i in sequence.events.indices.contains(i) ? sequence.events[i] : nil }
@@ -438,6 +439,10 @@ public final class FakeTabViewModel: TabViewModeling {
     public func onPlaylistsChanged(add: [Playlist], remove: [Playlist]) {
         guard let tab, !(add.isEmpty && remove.isEmpty) else { return }
         userMessage = store.changePlaylists(songs: [(tabId: tab.tabId, transpose: transpose)], add: add, remove: remove)
+    }
+
+    public func onTagsChanged(change: TagChange) {
+        if let tab { userMessage = store.changeTags(tabIds: [tab.tabId], change: change) }
     }
 
     public func onCreatePlaylist(title: String, description: String) { store.createPlaylist(title: title, description: description) }

@@ -8,6 +8,8 @@ struct SongRow: View {
     var showVersion = false
     /// Moderators answered about the tab, and the user hasn't seen that yet
     var hasNewResponse = false
+    /// The names of the user's tags on the song
+    var tagNames: [String] = []
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -28,6 +30,7 @@ struct SongRow: View {
                     if tab.capo > 0 { Text(L.s("song_version_capo", tab.capo)).font(.caption).foregroundStyle(.secondary) }
                     if let status = tab.reviewStatus { status.font(.caption).foregroundStyle(.secondary) }
                 }
+                if !tagNames.isEmpty { TagNames(names: tagNames).font(.caption).lineLimit(1) }
             }
             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
             if hasNewResponse { NewReviewResponseIcon() }
@@ -370,6 +373,7 @@ struct SongSelectionButtons: View {
     let removeLabel: String
     let onAddToFavorites: () -> Void
     let onPlaylists: () -> Void
+    let onTags: () -> Void
     /// Should ask before removing the songs
     let onRemove: () -> Void
 
@@ -378,9 +382,71 @@ struct SongSelectionButtons: View {
             Button(L.s("action_add_to_favorites"), systemImage: "heart", action: onAddToFavorites)
         }
         Button(L.s("title_add_to_playlist_dialog"), systemImage: "text.badge.plus", action: onPlaylists)
+        Button(L.s("title_tags"), systemImage: "tag", action: onTags)
         if selection.canRemove {
             Button(removeLabel, systemImage: "trash", role: .destructive, action: onRemove)
         }
+    }
+}
+
+/// What the user ticked and unticked in a list of what one or more songs are in
+struct ChecklistTicks {
+    /// The new state of each item the user changed, by ID; one left or put back as it was isn't in it
+    private var changes: [Int: Bool] = [:]
+
+    /// The items the user ticked
+    var ticked: Set<Int> { Set(changes.filter(\.value).keys) }
+    /// The items the user unticked
+    var unticked: Set<Int> { Set(changes.filter { !$0.value }.keys) }
+
+    /// Whether the item is ticked, or nil for a dash: it has only some of the songs
+    func isTicked(_ id: Int, withAll: Set<Int>, withSome: Set<Int>) -> Bool? {
+        if let change = changes[id] { return change }
+        return withSome.contains(id) ? nil : withAll.contains(id)
+    }
+
+    /// A dash goes to ticked, unticked and back to the dash
+    mutating func toggle(_ id: Int, withAll: Set<Int>, withSome: Set<Int>) {
+        if withSome.contains(id) {
+            switch changes[id] {
+            case nil: changes[id] = true
+            case true?: changes[id] = false
+            case false?: changes[id] = nil
+            }
+        } else {
+            changes[id] = changes[id] == nil ? !withAll.contains(id) : nil
+        }
+    }
+
+    /// Ticks the item, whatever it was
+    mutating func tick(_ id: Int, withAll: Set<Int> = []) { changes[id] = withAll.contains(id) ? nil : true }
+}
+
+/// A row to tick and untick
+struct ChecklistRow: View {
+    let title: String
+    /// A line under the title, unless it's empty
+    var details = ""
+    /// Nil for a dash: only some of the songs are in it
+    let isTicked: Bool?
+    let onToggle: () -> Void
+
+    var body: some View {
+        Button(action: onToggle) {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(title).foregroundStyle(Color.primary)
+                    if !details.isEmpty { Text(details).font(.caption).foregroundStyle(Color.secondary) }
+                }
+                Spacer()
+                Image(systemName: isTicked.map { $0 ? "checkmark.circle.fill" : "circle" } ?? "minus.circle.fill")
+                    .foregroundStyle(isTicked == false ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
+                    .imageScale(.large)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityAddTraits(isTicked == true ? .isSelected : [])
+        .accessibilityValue(isTicked == nil ? L.s("song_playlists_some") : "")
     }
 }
 
@@ -393,8 +459,7 @@ struct PlaylistChecklistSheet: View {
     let onDone: (_ add: [Playlist], _ remove: [Playlist]) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var creating = false
-    /// The playlists the user ticked and unticked, by ID; one left or put back as it was isn't in it
-    @State private var changes: [Int: Bool] = [:]
+    @State private var ticks = ChecklistTicks()
     /// The IDs of the playlists there were before the user made one here, until it's in the list
     @State private var knownBeforeCreating: Set<Int>?
 
@@ -405,24 +470,10 @@ struct PlaylistChecklistSheet: View {
                     Label(L.s("title_create_playlist_dialog"), systemImage: "plus")
                 }
                 ForEach(checklist.playlists) { playlist in
-                    let ticked = isTicked(playlist.playlistId)
-                    Button { toggle(playlist.playlistId) } label: {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(playlist.title).foregroundStyle(Color.primary)
-                                if !playlist.description.isEmpty {
-                                    Text(playlist.description).font(.caption).foregroundStyle(Color.secondary)
-                                }
-                            }
-                            Spacer()
-                            Image(systemName: ticked.map { $0 ? "checkmark.circle.fill" : "circle" } ?? "minus.circle.fill")
-                                .foregroundStyle(ticked == false ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
-                                .imageScale(.large)
-                                .accessibilityHidden(true)
-                        }
+                    let id = playlist.playlistId
+                    ChecklistRow(title: playlist.title, details: playlist.description, isTicked: ticks.isTicked(id, withAll: checklist.withAll, withSome: checklist.withSome)) {
+                        ticks.toggle(id, withAll: checklist.withAll, withSome: checklist.withSome)
                     }
-                    .accessibilityAddTraits(ticked == true ? .isSelected : [])
-                    .accessibilityValue(ticked == nil ? L.s("song_playlists_some") : "")
                 }
             }
             .navigationTitle(L.s("title_add_to_playlist_dialog"))
@@ -434,8 +485,8 @@ struct PlaylistChecklistSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L.s("generic_action_done")) {
                         onDone(
-                            checklist.playlists.filter { changes[$0.playlistId] == true },
-                            checklist.playlists.filter { changes[$0.playlistId] == false }
+                            checklist.playlists.filter { ticks.ticked.contains($0.playlistId) },
+                            checklist.playlists.filter { ticks.unticked.contains($0.playlistId) }
                         )
                         dismiss()
                     }
@@ -449,30 +500,11 @@ struct PlaylistChecklistSheet: View {
             }
             .onChange(of: checklist.playlists) { _, playlists in
                 guard let known = knownBeforeCreating, let created = playlists.first(where: { !known.contains($0.playlistId) }) else { return }
-                changes[created.playlistId] = true
+                ticks.tick(created.playlistId)
                 knownBeforeCreating = nil
             }
         }
         .presentationDetents([.medium, .large])
-    }
-
-    /// Whether the playlist is ticked, or nil for a dash: it has only some of the songs
-    private func isTicked(_ id: Int) -> Bool? {
-        if let change = changes[id] { return change }
-        return checklist.withSome.contains(id) ? nil : checklist.withAll.contains(id)
-    }
-
-    /// A dash goes to ticked, unticked and back to the dash
-    private func toggle(_ id: Int) {
-        if checklist.withSome.contains(id) {
-            switch changes[id] {
-            case nil: changes[id] = true
-            case true?: changes[id] = false
-            case false?: changes[id] = nil
-            }
-        } else {
-            changes[id] = changes[id] == nil ? !checklist.withAll.contains(id) : nil
-        }
     }
 }
 

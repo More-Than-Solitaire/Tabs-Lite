@@ -82,7 +82,9 @@ final class TabSearchBarAdapter: TabSearchBarViewModeling {
     private(set) var query: String
     private(set) var suggestions: SharedStubs.SearchSuggestionsUiState
     private(set) var kinds: Set<SharedStubs.TabType>
+    private(set) var tags: SharedStubs.SearchTagsUiState
     @ObservationIgnored private var collector: StateCollector?
+    @ObservationIgnored private var tagsCollector: StateCollector?
     @ObservationIgnored private var kindsCollector: StateCollector?
 
     init(_ kotlin: Shared.TabSearchBarViewModel) {
@@ -90,10 +92,12 @@ final class TabSearchBarAdapter: TabSearchBarViewModeling {
         query = kotlin.query
         suggestions = SharedStubs.SearchSuggestionsUiState(kotlin.suggestions.value)
         kinds = Self.mirrored(kotlin.kinds.value)
+        tags = SharedStubs.SearchTagsUiState(kotlin.searchTags.value)
         collector = StateCollector(kotlin.suggestions) { [weak self] value in
             self?.suggestions = SharedStubs.SearchSuggestionsUiState(value)
         }
         kindsCollector = StateCollector(kotlin.kinds) { [weak self] value in self?.kinds = Self.mirrored(value) }
+        tagsCollector = StateCollector(kotlin.searchTags) { [weak self] value in self?.tags = SharedStubs.SearchTagsUiState(value) }
     }
 
     private static func mirrored(_ kinds: Set<Shared.TabType>) -> Set<SharedStubs.TabType> {
@@ -107,6 +111,7 @@ final class TabSearchBarAdapter: TabSearchBarViewModeling {
 
     func onOpened() { kotlin.onOpened() }
     func onKindToggled(kind: SharedStubs.TabType) { kotlin.onKindToggled(kind: kind.sameCase(in: Shared.TabType.self)) }
+    func onTagToggled(tagId: Int) { kotlin.onTagToggled(tagId: Int32(tagId)) }
     func onTextButtonUsed(button: SharedStubs.SearchTextButton) {
         UsageMetrics.shared.searchTextButtonUsed(place: "search", button: button.sameCase(in: Shared.SearchTextButton.self).metricName)
     }
@@ -184,6 +189,7 @@ final class HomeAdapter: ViewModelAdapter<Shared.HomeViewModel, Shared.HomeUiSta
     func changeSelectedSongsPlaylists(add: [SharedStubs.Playlist], remove: [SharedStubs.Playlist]) {
         kotlin.changeSelectedSongsPlaylists(add: add.map(\.kotlin), remove: remove.map(\.kotlin))
     }
+    func changeSelectedSongsTags(change: TagChange) { kotlin.changeSelectedSongsTags(change: change.kotlin) }
     func addSelectedSongsToFavorites() { kotlin.addSelectedSongsToFavorites() }
     func removeSelectedSongs() { kotlin.removeSelectedSongs() }
     func exportPlaylists(destinationFile: URL, includeSettings: Bool) {
@@ -198,6 +204,17 @@ final class HomeAdapter: ViewModelAdapter<Shared.HomeViewModel, Shared.HomeUiSta
     func cancelImport() { kotlin.cancelImport() }
     func sendFeedback(message: String, email: String?) { kotlin.sendFeedback(message: message, email: email, screenshot: nil) }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
+}
+
+// MARK: - Tags
+
+final class ManageTagsAdapter: ViewModelAdapter<Shared.ManageTagsViewModel, Shared.ManageTagsUiState, SharedStubs.ManageTagsUiState>, ManageTagsViewModeling {
+    init(_ kotlin: Shared.ManageTagsViewModel) {
+        super.init(kotlin, ViewModelLifetime(viewModel: kotlin), kotlin.state) { SharedStubs.ManageTagsUiState($0) }
+    }
+
+    func rename(tagId: Int, name: String) { kotlin.rename(tagId: Int32(tagId), name: name) }
+    func delete(tagId: Int) { kotlin.delete(tagId: Int32(tagId)) }
 }
 
 // MARK: - Search
@@ -289,6 +306,7 @@ final class TabAdapter: ViewModelAdapter<Shared.TabViewModel, Shared.TabUiState,
     func onPlaylistsChanged(add: [SharedStubs.Playlist], remove: [SharedStubs.Playlist]) {
         kotlin.onPlaylistsChanged(add: add.map(\.kotlin), remove: remove.map(\.kotlin))
     }
+    func onTagsChanged(change: TagChange) { kotlin.onTagsChanged(change: change.kotlin) }
     func onCreatePlaylist(title: String, description: String) { kotlin.onCreatePlaylist(title: title, description: description) }
     func onZoom(zoomFactor: Double) { kotlin.onZoom(zoomFactor: Float(zoomFactor)) }
     func onZoomFinished() { kotlin.onZoomFinished() }
@@ -348,6 +366,7 @@ final class PlaylistAdapter: ViewModelAdapter<Shared.PlaylistViewModel, Shared.P
     func changeSelectedSongsPlaylists(add: [SharedStubs.Playlist], remove: [SharedStubs.Playlist]) {
         kotlin.changeSelectedSongsPlaylists(add: add.map(\.kotlin), remove: remove.map(\.kotlin))
     }
+    func changeSelectedSongsTags(change: TagChange) { kotlin.changeSelectedSongsTags(change: change.kotlin) }
     func addSelectedSongsToFavorites() { kotlin.addSelectedSongsToFavorites() }
     func removeSelectedSongs() { kotlin.removeSelectedSongs() }
     func onUserMessageShown() { kotlin.onUserMessageShown() }

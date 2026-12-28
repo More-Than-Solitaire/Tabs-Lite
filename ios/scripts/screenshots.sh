@@ -129,6 +129,7 @@ shoot 25c-edit-tab -fakes -route tabslite://tab/sample-amazing-grace -openSheet 
 shoot 25e-settings-drafts -fakes -drafts -tab settings
 shoot 25f-drafts -fakes -drafts -route tabslite://settings/drafts
 shoot 25g-new-tab-drafts -fakes -drafts -route tabslite://create
+shoot 25i-tags -fakes -route tabslite://tab/sample-amazing-grace -openSheet tags
 shoot 25h-versions-drafts -fakes -drafts -route tabslite://tab/sample-amazing-grace -openSheet versions
 shoot 25d-versions -fakes -route tabslite://tab/sample-amazing-grace -openSheet versions
 shoot 29-search-tab -fakes -tab search

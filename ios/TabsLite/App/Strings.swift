@@ -190,6 +190,7 @@ extension TabDifficulty {
 extension FilterGroup {
     var label: String {
         switch self {
+        case .tags: L.s("title_tags")
         case .playlists: L.s("title_add_to_playlist_dialog")
         case .kind: L.s("filter_kind")
         case .difficulty: L.s("label_create_tab_difficulty")
@@ -200,10 +201,11 @@ extension FilterGroup {
 }
 
 extension FilterValue {
-    /// The value's name; `playlistTitles` has the titles of the user's playlists by ID
-    func label(playlistTitles: [Int: String]) -> String {
+    /// The value's name; `filter` has those of the user's tags and playlists
+    func label(in filter: SongFilterUiState) -> String {
         switch self {
-        case .inPlaylist(let playlistId): playlistTitles[playlistId] ?? ""
+        case .withTag(let tagId): filter.tagNames[tagId] ?? ""
+        case .inPlaylist(let playlistId): filter.playlistTitles[playlistId] ?? ""
         case .ofKind(let type): type.label
         case .ofDifficulty(let difficulty): difficulty.label
         case .withCapo(let fret): fret == 0 ? L.s("filter_no_capo") : L.s("song_version_capo", fret)

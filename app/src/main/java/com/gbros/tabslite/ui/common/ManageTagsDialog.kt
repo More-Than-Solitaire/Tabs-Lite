@@ -1,5 +1,11 @@
 package com.gbros.tabslite.ui.common
 
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -104,15 +110,20 @@ private fun ManageTagsDialog(state: ManageTagsUiState, onRename: (tagId: Int, na
 /** Asks for the new name of [tag], and says so if there's already a tag of that name ([mergeTarget]), which it then merges into */
 @Composable
 private fun RenameTagDialog(tag: SongTag, mergeTarget: (name: String) -> SongTag?, onRename: (name: String) -> Unit, onDismiss: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf(tag.name) }
+    // the cursor starts at the end, to correct or add to the name
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(tag.name, TextRange(tag.name.length))) }
+    val name = field.text
+    val focusRequester = remember { FocusRequester() }
     val target = mergeTarget(name)
     val canRename = SongTag.cleanName(name).let { it.isNotEmpty() && it != tag.name }
     AlertDialog(
         title = { Text(stringResource(R.string.title_rename_tag)) },
         text = {
+            LaunchedEffect(Unit) { focusRequester.requestFocus() }
             OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.take(SongTag.MAX_NAME_LENGTH) },
+                value = field,
+                onValueChange = { if (it.text.length <= SongTag.MAX_NAME_LENGTH) field = it },
+                modifier = Modifier.focusRequester(focusRequester),
                 singleLine = true,
                 supportingText = if (target == null) null else { { Text(stringResource(R.string.tag_merge_message, target.name)) } },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),

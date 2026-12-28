@@ -16,6 +16,10 @@ public protocol TabSearchBarViewModeling: AnyObject, Observable {
     var kinds: Set<TabType> { get }
     /// Adds a kind to the ones searches look for, or leaves it out
     func onKindToggled(kind: TabType)
+    /// The user's tags to search by
+    var tags: SearchTagsUiState { get }
+    /// Searches only the songs with the tag too, or no longer
+    func onTagToggled(tagId: Int)
     /// The user typed search syntax with a button, for the usage metrics
     func onTextButtonUsed(button: SearchTextButton)
 }
@@ -49,6 +53,7 @@ public protocol HomeViewModeling: AnyObject, Observable {
     func clearSongSelection()
     func createPlaylistForSelectedSongs(title: String, description: String)
     func changeSelectedSongsPlaylists(add: [Playlist], remove: [Playlist])
+    func changeSelectedSongsTags(change: TagChange)
     func addSelectedSongsToFavorites()
     /// Remove the picked songs from the list they're in; ask first
     func removeSelectedSongs()
@@ -203,6 +208,7 @@ public protocol TabViewModeling: AnyObject, Observable {
     /// Loads the user's note again, after it failed to load
     func onRetryNote()
     func onPlaylistsChanged(add: [Playlist], remove: [Playlist])
+    func onTagsChanged(change: TagChange)
     func onCreatePlaylist(title: String, description: String)
     func onZoom(zoomFactor: Double)
     func onZoomFinished()
@@ -255,6 +261,7 @@ public protocol PlaylistViewModeling: AnyObject, Observable {
     func clearSongSelection()
     func createPlaylistForSelectedSongs(title: String, description: String)
     func changeSelectedSongsPlaylists(add: [Playlist], remove: [Playlist])
+    func changeSelectedSongsTags(change: TagChange)
     func addSelectedSongsToFavorites()
     /// Remove the picked songs from the list they're in; ask first
     func removeSelectedSongs()
@@ -462,12 +469,22 @@ public protocol AccountViewModeling: AnyObject, Observable {
     func dismissError()
 }
 
+/// `ui.tags.ManageTagsViewModel`: renaming and deleting the user's tags
+public protocol ManageTagsViewModeling: AnyObject, Observable {
+    var state: ManageTagsUiState { get }
+    /// Renames the tag, or merges it into the one that already has the name (`ManageTagsUiState.mergeTarget`)
+    func rename(tagId: Int, name: String)
+    /// Deletes the tag; its songs stay
+    func delete(tagId: Int)
+}
+
 /// Builds each screen's ViewModel from its route's arguments, as each Android destination does with
 /// `viewModel { XxxViewModel(...) }` and the repositories in `AppContainer`. `SharedViewModelFactory` wraps the
 /// Kotlin ViewModels in adapters; `FakeViewModelFactory` supplies fakes.
 public protocol ViewModelFactory: AnyObject {
     func home() -> any HomeViewModeling
-    func search(query: String) -> any SearchViewModeling
+    /// Only of songs with all the tags `tagIds`, if there are any
+    func search(query: String, tagIds: Set<Int>) -> any SearchViewModeling
     func artistSongs(artistId: String) -> any SearchViewModeling
 
     func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling
@@ -485,6 +502,7 @@ public protocol ViewModelFactory: AnyObject {
     func advancedSettings() -> any AdvancedSettingsViewModeling
     func reviewResponses() -> any ReviewResponsesViewModeling
     func drafts() -> any DraftsViewModeling
+    func manageTags() -> any ManageTagsViewModeling
     func account() -> any AccountViewModeling
     /// Joining `target` `id` with the invite `secret` from its link
     func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling

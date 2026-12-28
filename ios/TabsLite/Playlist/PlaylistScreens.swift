@@ -15,6 +15,7 @@ struct PlaylistScreen: View {
     /// What was just tapped that needs Pro (the key of a string), or nil
     @State private var proNeeded: String?
     @State private var choosingPlaylists = false
+    @State private var choosingTags = false
     @State private var confirmingRemove = false
     /// What the title and description fields show: the playlist's, until the user edits them. The state starts
     /// empty and the playlist arrives a moment later, so the fields follow it until edited, and only edited
@@ -55,7 +56,7 @@ struct PlaylistScreen: View {
                 let songs = state.songs
                 ForEach(songs) { song in
                     NavigationLink(value: Route.playlistEntry(entryId: song.entry.entryId)) {
-                        SongRow(tab: song.tab, hasNewResponse: state.newResponseTabIds.contains(song.tab.tabId))
+                        SongRow(tab: song.tab, hasNewResponse: state.newResponseTabIds.contains(song.tab.tabId), tagNames: state.tagNames[song.tab.tabId] ?? [])
                             .tabMenu(song.tab)
                     }
                     .tag(song.entry.entryId)
@@ -136,6 +137,7 @@ struct PlaylistScreen: View {
                             editMode = .inactive
                         },
                         onPlaylists: { choosingPlaylists = true },
+                        onTags: { choosingTags = true },
                         onRemove: { confirmingRemove = true }
                     )
                 }
@@ -203,6 +205,12 @@ struct PlaylistScreen: View {
                     editMode = .inactive
                 }
             )
+        }
+        .sheet(isPresented: $choosingTags) {
+            TagsSheet(checklist: state.selection.tagChecklist) { change in
+                viewModel.changeSelectedSongsTags(change: change)
+                editMode = .inactive
+            }
         }
         .playlistExportSheet(state, choosing: $choosingExport, hidden: $exportHidden, viewModel: viewModel)
         // while the share sheet is open, it shows the messages (sharing errors)

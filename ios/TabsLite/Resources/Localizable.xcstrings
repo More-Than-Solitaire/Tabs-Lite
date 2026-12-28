@@ -577,6 +577,18 @@
         }
       }
     },
+    "action_create_tag": {
+      "comment": "Row that makes a new label for songs (NOT a guitar tab). %1$@ is the name the user typed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create \"%1$@\""
+          }
+        }
+      }
+    },
     "action_delete_column": {
       "comment": "Description of the key on the tablature fret pad that removes the column at the cursor from every string",
       "extractionState": "manual",
@@ -621,6 +633,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete tablature"
+          }
+        }
+      }
+    },
+    "action_delete_tag": {
+      "comment": "Accessibility description of the button that deletes one of the user's labels for songs. %1$@ is its name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %1$@"
           }
         }
       }
@@ -728,6 +752,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit"
+          }
+        }
+      }
+    },
+    "action_edit_tags": {
+      "comment": "Accessibility description of what a tap on a song's labels (NOT guitar tabs) does",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change tags"
           }
         }
       }
@@ -1032,6 +1068,30 @@
         }
       }
     },
+    "action_manage_tags": {
+      "comment": "Button that opens the list where the user renames and deletes their labels for songs (NOT guitar tabs), and that list's title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage tags"
+          }
+        }
+      }
+    },
+    "action_merge": {
+      "comment": "Button that turns two of the user's labels for songs into one, when they rename one to the other's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge"
+          }
+        }
+      }
+    },
     "action_move_chord_left": {
       "comment": "Menu item in the visual tab editor that moves a chord one character to the left",
       "extractionState": "manual",
@@ -1244,6 +1304,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove"
+          }
+        }
+      }
+    },
+    "action_rename": {
+      "comment": "Button that saves the new name of one of the user's labels for songs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename"
+          }
+        }
+      }
+    },
+    "action_rename_tag": {
+      "comment": "Accessibility description of the button that renames one of the user's labels for songs. %1$@ is its name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename %1$@"
           }
         }
       }
@@ -6020,7 +6104,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Favorites, playlists and settings"
+            "value": "Favorites, playlists, tags and settings"
           }
         }
       }
@@ -7143,6 +7227,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nessun risultato di ricerca. Controlla la tua ricerca o la tua connessione internet."
+          }
+        }
+      }
+    },
+    "message_no_tagged_songs": {
+      "comment": "Shown when none of the songs with the user's label match what they searched for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None of your tagged songs match"
           }
         }
       }
@@ -8395,6 +8491,42 @@
         }
       }
     },
+    "message_tags_change_failed": {
+      "comment": "Error shown when saving the labels on a song failed (NOT guitar tabs)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't change the tags"
+          }
+        }
+      }
+    },
+    "message_tags_changed": {
+      "comment": "Short confirmation shown after the user changed the labels on a song or several (NOT guitar tabs)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tags updated"
+          }
+        }
+      }
+    },
+    "message_tags_full": {
+      "comment": "Error shown when the user has the most labels for songs there can be, or one is on the most songs it can be on (NOT guitar tabs)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have too many tags to add all of these"
+          }
+        }
+      }
+    },
     "message_tuning_deleted": {
       "comment": "Message shown for a few seconds after deleting one of the user's own tunings for the instrument tuner, with an Undo button",
       "extractionState": "manual",
@@ -9583,6 +9715,18 @@
         }
       }
     },
+    "search_tagged_songs_only": {
+      "comment": "On the search results when the user searches by their own labels (NOT guitar tabs): only songs they put those labels on were searched",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only your tagged songs"
+          }
+        }
+      }
+    },
     "search_text_artist": {
       "comment": "Button above the keyboard while searching: the next words must be in the artist's name",
       "extractionState": "manual",
@@ -10479,6 +10623,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clear selection"
+          }
+        }
+      }
+    },
+    "song_tags_description": {
+      "comment": "Read by screen readers for the labels the user put on a song (NOT guitar tabs). %1$@ is their names, with commas between them",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tags: %1$@"
           }
         }
       }
@@ -12443,6 +12599,90 @@
         }
       }
     },
+    "tag_delete_confirm_message": {
+      "comment": "Text of the dialog that asks whether to delete one of the user's labels for songs (NOT a guitar tab)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The tag is removed from all your songs. The songs stay."
+          }
+        }
+      }
+    },
+    "tag_delete_confirm_title": {
+      "comment": "Title of the dialog that asks whether to delete one of the user's labels for songs. %1$@ is its name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %1$@?"
+          }
+        }
+      }
+    },
+    "tag_merge_message": {
+      "comment": "Shown when the user renames one of their labels for songs (NOT guitar tabs) to a name another one already has. %1$@ is that name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You already have %1$@. Merging puts the songs of both in it."
+          }
+        }
+      }
+    },
+    "tag_song_count": {
+      "comment": "How many songs have one of the user's labels",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld song"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld songs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "tags_about": {
+      "comment": "Shown in the list of the user's own labels for songs (NOT guitar tabs) while there are none",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tags are your own labels for songs, like Campfire or Easy. You can filter Favorites and search by them."
+          }
+        }
+      }
+    },
+    "tags_find_or_create": {
+      "comment": "Label of the field in the list of the user's own labels for songs (NOT guitar tabs), which finds one by its name or names a new one",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find or create a tag"
+          }
+        }
+      }
+    },
     "terms_agree_sign_in": {
       "comment": "Small text under the ways to sign in, with the link terms_of_use beside it",
       "extractionState": "manual",
@@ -12881,6 +13121,18 @@
         }
       }
     },
+    "title_rename_tag": {
+      "comment": "Title of the dialog that asks for a new name for one of the user's labels for songs (NOT a guitar tab)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename tag"
+          }
+        }
+      }
+    },
     "title_review_responses": {
       "comment": "Title of the screen listing what moderators decided about the user's tabs and suggested fixes",
       "extractionState": "manual",
@@ -12985,6 +13237,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tab under review"
+          }
+        }
+      }
+    },
+    "title_tags": {
+      "comment": "The user's own labels for songs, like Campfire or Easy (NOT guitar tabs, which are called Tabs): title of the list of them, and the menu item and buttons that open it or filter songs by them",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tags"
           }
         }
       }
