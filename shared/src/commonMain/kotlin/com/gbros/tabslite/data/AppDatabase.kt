@@ -606,25 +606,25 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        /** Adds saved searches */
-        private val MIGRATION_33_34 = object : Migration(33, 34) {
-            override fun migrate(connection: SQLiteConnection) {
-                connection.execSQL(
-                    "CREATE TABLE IF NOT EXISTS saved_search (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, sync_id TEXT NOT NULL, name TEXT, " +
-                        "search_query TEXT NOT NULL, kinds TEXT NOT NULL, tags TEXT NOT NULL, recent TEXT, date_created INTEGER NOT NULL, date_modified INTEGER NOT NULL)"
-                )
-                connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_saved_search_sync_id ON saved_search (sync_id)")
-            }
-        }
-
         /** Adds the tables that sync the user's tags */
-        private val MIGRATION_34_35 = object : Migration(34, 35) {
+        private val MIGRATION_33_34 = object : Migration(33, 34) {
             override fun migrate(connection: SQLiteConnection) {
                 connection.execSQL("CREATE TABLE IF NOT EXISTS tag_sync_state (sync_id TEXT NOT NULL, last_synced_hash TEXT NOT NULL, last_synced_content TEXT, PRIMARY KEY(sync_id))")
                 connection.execSQL(
                     "CREATE TABLE IF NOT EXISTS saved_tag_sync_state (account_uid TEXT NOT NULL, sync_id TEXT NOT NULL, local_sync_id TEXT, " +
                         "last_synced_hash TEXT, last_synced_content TEXT, PRIMARY KEY(account_uid, sync_id))"
                 )
+            }
+        }
+
+        /** Adds saved searches */
+        private val MIGRATION_34_35 = object : Migration(34, 35) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL(
+                    "CREATE TABLE IF NOT EXISTS saved_search (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, sync_id TEXT NOT NULL, name TEXT, " +
+                        "search_query TEXT NOT NULL, kinds TEXT NOT NULL, tags TEXT NOT NULL, recent TEXT, date_created INTEGER NOT NULL, date_modified INTEGER NOT NULL)"
+                )
+                connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_saved_search_sync_id ON saved_search (sync_id)")
             }
         }
 
