@@ -672,6 +672,16 @@ final class ProGatingTests: XCTestCase {
         }
     }
 
+    func testPlayHistoryCanBeTurnedOffAndCleared() {
+        let settings = FakeAdvancedSettingsViewModel(store: store(pro: false))
+        XCTAssertTrue(settings.state.keepPlayHistory)
+        settings.setKeepPlayHistory(on: false)
+        XCTAssertFalse(settings.state.keepPlayHistory)
+        XCTAssertTrue(settings.state.hasPlayHistory)
+        settings.clearPlayHistory()
+        XCTAssertFalse(settings.state.hasPlayHistory)
+    }
+
     func testPageTurnerPressWithoutProSaysItNeedsPro() {
         for pro in [false, true] {
             let store = store(pro: pro)

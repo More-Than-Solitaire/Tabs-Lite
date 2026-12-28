@@ -146,6 +146,9 @@ data class Preference(
         /** Stores [Settings.adminMode] */
         const val ADMIN_MODE: String = "ADMIN_MODE"
 
+        /** Stores [Settings.keepPlayHistory] */
+        const val KEEP_PLAY_HISTORY: String = "KEEP_PLAY_HISTORY"
+
         /** Stores [Settings.savedAppleTvs] as JSON */
         const val SAVED_APPLE_TVS: String = "SAVED_APPLE_TVS"
 
