@@ -1,6 +1,6 @@
 # Backup files
 
-The JSON file that Export backup writes and Import backup reads, on Android and iOS. The website reads and writes the same file, but only its playlists so far, so its files have no tags or settings. It isn't the system's own backup of the app (`TabsLiteBackupAgent`, `DatabaseBackup`), which copies the database.
+The JSON file that Export backup writes and Import backup reads, on Android and iOS. The website reads and writes the same file, but not its settings so far, so its files have none. It isn't the system's own backup of the app (`TabsLiteBackupAgent`, `DatabaseBackup`), which copies the database.
 
 ```json
 {
@@ -18,7 +18,7 @@ The JSON file that Export backup writes and Import backup reads, on Android and 
 }
 ```
 
-The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylist` (`data/playlist/`), `TagBackup` (`data/tag/`), and `SettingsBackup` and `PortableSettings` (`data/`), all in `:shared`; the website's is `web/src/model/playlists.ts`.
+The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylist` (`data/playlist/`), `TagBackup` (`data/tag/`), and `SettingsBackup` and `PortableSettings` (`data/`), all in `:shared`; the website's is `web/src/model/playlists.ts` and `tags.ts`.
 
 ## Rules
 
