@@ -7,7 +7,7 @@ import { createStore, useStore } from '../store/state';
 
 /**
  * Pro that someone sponsors for everyone, or an admin for one account, mirroring the app's SponsorshipRepository: who sponsors it, the dialog that
- * says so the first time an account uses a Pro feature, and the account's own sponsorships.
+ * says so when the site opens (one account) or the first time an account uses a Pro feature (everyone), and the account's own sponsorships.
  */
 
 export interface SponsorshipState {
@@ -110,7 +110,20 @@ export async function onProFeatureUsed(): Promise<void> {
   const account = getAccount();
   if (account.user?.uid !== uid || !account.isPlus || store.get().notice) return;
   const notice = noticeFor(account.entitlement, store.get().active, allShownIds());
-  if (!notice) return;
+  if (notice) show(notice);
+}
+
+/** Shows the dialog if an admin sponsors Pro for this account and it hasn't been shown */
+function considerAccountNotice(): void {
+  const { isPlus, plusKnown, entitlement } = getAccount();
+  if (!isPlus || !plusKnown || store.get().notice) return;
+  // without who sponsors everyone, only the account's own can be in it
+  const notice = noticeFor(entitlement, [], allShownIds());
+  if (notice) show(notice);
+}
+
+/** Shows the dialog, and counts that it was shown */
+function show(notice: SponsorNotice): void {
   setState({ notice });
   countMetric('sponsor.notice_shown', { sponsors: notice.names.length });
 }
@@ -153,7 +166,7 @@ export async function thankSponsors(): Promise<void> {
   }
 }
 
-/** Starts asking for the sponsored Pro everyone has when an account made since it was paid for signs in */
+/** Starts showing the dialog about Pro sponsored for one account, and asking for the Pro everyone has when an account made since it was paid for signs in */
 export function startSponsorships(): void {
   let uid: string | null = null;
   subscribeAccount((account) => {
@@ -165,6 +178,7 @@ export function startSponsorships(): void {
     // an account that existed then has an entitlement from the sponsor, even once it has ended
     const hadPro = account.entitlement !== null && account.entitlement.hasSources !== false;
     if (current && account.plusKnown && !hadPro && claimedFor !== current) void claim(current);
+    if (current) considerAccountNotice();
   });
 }
 

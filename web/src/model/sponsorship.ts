@@ -92,7 +92,7 @@ export function sponsorNames(sponsorships: Sponsorship[], now = new Date()): str
 }
 
 /**
- * The notice to show an account that uses a Pro feature, or null: it shows only to those whose Pro is only sponsored,
+ * The notice to show an account when the site opens or it uses a Pro feature, or null: it shows only to those whose Pro is only sponsored,
  * once a name is approved, and again when there's one this browser hasn't shown (`shownIds`). Who sponsors it for only
  * this account comes first.
  */

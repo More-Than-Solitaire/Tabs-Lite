@@ -16,7 +16,7 @@ data class SponsorNoticeUiState(
     val notice: SponsorNotice? = null,
 )
 
-/** The dialog that says who sponsors the Pro the user has, the first time they use a Pro feature */
+/** The dialog that says who sponsors the Pro the user has, when the app opens if it's for only their account, or else the first time they use a Pro feature */
 class SponsorNoticeViewModel(
     /** Decides when it shows, and sends the thanks */
     private val sponsorships: SponsorshipRepository,
