@@ -29,7 +29,7 @@ data class AdvancedSettingsUiState(
     val autoscrollButtonOpacity: Float = Settings().autoscrollButtonOpacity,
 
     /** A Tabs Lite Pro setting, so it's false without Pro */
-    val autoscrollHideSystemBars: Boolean = false,
+    val immersiveMode: Boolean = false,
 
     /** Whether the volume keys change the autoscroll speed while autoscroll runs */
     val volumeKeysSetSpeed: Boolean = Settings().volumeKeysSetSpeed,
@@ -70,7 +70,7 @@ class AdvancedSettingsViewModel(
             autoscrollMode = if (uid != null) settings.autoscrollMode else AutoscrollMode.Timed,
             signedIn = uid != null,
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
-            autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
+            immersiveMode = settings.immersiveMode(isPlus),
             volumeKeysSetSpeed = settings.volumeKeysSetSpeed,
             pageTurnerMode = settings.pageTurnerMode,
             isPlus = isPlus,
@@ -102,9 +102,9 @@ class AdvancedSettingsViewModel(
     }
 
     /** Ignored without Pro */
-    fun setAutoscrollHideSystemBars(hide: Boolean) {
+    fun setImmersiveMode(immersive: Boolean) {
         if (!account.isPlus.value) return
-        viewModelScope.launch { settings.setAutoscrollHideSystemBars(hide) }
+        viewModelScope.launch { settings.setImmersiveMode(immersive) }
         account.onProFeatureUsed()
     }
 

@@ -5,7 +5,6 @@ import Foundation
 
 extension TabUiState {
     mutating func fillDerivedValues() {
-        autoscroll.systemBarsHidden = autoscroll.hideSystemBars && !autoscroll.paused
         autoscroll.delayMs = FakeAutoscrollSpeed.delayMs(sliderPosition: autoscroll.sliderPosition)
 
         let proAvailable = chords.proAvailable

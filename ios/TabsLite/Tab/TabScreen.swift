@@ -84,7 +84,8 @@ struct TabScreen: View {
         .toolbar(barsHidden ? .hidden : .automatic, for: .navigationBar)
         // the tab bar would cover the music, as in the editor; beside a list it's how the user gets around
         .toolbar(barsHidden || !router.isSplit ? .hidden : .automatic, for: .tabBar)
-        .statusBarHidden(barsHidden)
+        .statusBarHidden(statusBarHidden)
+        .persistentSystemOverlays(statusBarHidden ? .hidden : .automatic)
         .focusedSceneValue(\.tabCommands, showing && state.tab != nil ? keyboardCommands : nil)
     }
 
@@ -250,7 +251,11 @@ struct TabScreen: View {
     /// Whether the autoscroll button and the bars are kept shown while the tab autoscrolls. Always for someone who
     /// can't tap the tab to bring them back.
     private var controlsShown: Bool { controlsRevealed || voiceOverEnabled || switchControlEnabled }
-    private var barsHidden: Bool { state.autoscroll.systemBarsHidden && !controlsShown }
+    /// Whether the status bar and the home indicator are hidden: in immersive mode, except while the controls are shown
+    /// over autoscroll
+    private var statusBarHidden: Bool { state.immersiveMode && !(controlsShown && !state.autoscroll.paused) }
+    /// Whether the toolbars are hidden: only while autoscrolling, since Back and the menu are in them
+    private var barsHidden: Bool { state.immersiveMode && !state.autoscroll.paused && !controlsShown }
 
     /// Shows the autoscroll button and the bars for a few seconds, if the tab is autoscrolling: with the bars hidden
     /// and the button faded out, it's the only way to stop
@@ -535,6 +540,13 @@ struct TabScreen: View {
                     Label(L.s("autoscroll_mode_selection_title"), systemImage: "arrow.down.to.line")
                 }
                 .pickerStyle(.menu)
+            }
+            if state.chords.proAvailable {
+                Toggle(isOn: Binding(get: { state.immersiveMode }, set: { immersive in
+                    if state.chords.isPlus { viewModel.onImmersiveModeChange(immersive: immersive) } else { proNeeded = "ios_immersive_mode_pro_needed" }
+                })) {
+                    Label(L.s("immersive_mode_title"), systemImage: "arrow.up.left.and.arrow.down.right")
+                }
             }
             Divider()
             Button { viewModel.onReload() } label: { Label(L.s("generic_action_reload"), systemImage: "arrow.clockwise") }
