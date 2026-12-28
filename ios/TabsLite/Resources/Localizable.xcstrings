@@ -5002,6 +5002,18 @@
         }
       }
     },
+    "ios_favorites_filter_count": {
+      "comment": "Beside what Favorites is filtered by: %1$@ is how many songs match and %2$@ how many favorites there are, e.g. 11 of 52",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ of %2$@"
+          }
+        }
+      }
+    },
     "ios_hide_list": {
       "comment": "Accessibility label of the button that hides the list of songs beside a tab on an iPad",
       "extractionState": "manual",

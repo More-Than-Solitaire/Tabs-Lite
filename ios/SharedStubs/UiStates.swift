@@ -44,9 +44,12 @@ public struct SongSelectionUiState: Hashable, Sendable {
 public struct SongListUiState: Hashable, Sendable {
     public var songs: [PlaylistTab] = []
     public var sortBy: SortBy = .dateAdded
-    public init(songs: [PlaylistTab] = [], sortBy: SortBy = .dateAdded) {
+    /// What the songs are filtered by, or nil while the filter is closed
+    public var filter: SongFilterUiState?
+    public init(songs: [PlaylistTab] = [], sortBy: SortBy = .dateAdded, filter: SongFilterUiState? = nil) {
         self.songs = songs
         self.sortBy = sortBy
+        self.filter = filter
     }
 }
 

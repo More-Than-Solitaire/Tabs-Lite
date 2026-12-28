@@ -17,6 +17,7 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         assertSameCases(Shared.ChordNotation.self, SharedStubs.ChordNotation.self)
         assertSameCases(Shared.ChordQuality.self, SharedStubs.ChordQuality.self)
         assertSameCases(Shared.DraftKind.self, SharedStubs.DraftKind.self)
+        assertSameCases(Shared.FilterGroup.self, SharedStubs.FilterGroup.self)
         assertSameCases(Shared.Finger.self, SharedStubs.Finger.self)
         assertSameCases(Shared.FixLimit.self, SharedStubs.FixLimit.self)
         assertSameCases(Shared.FolderImportState.Stage.self, SharedStubs.FolderImportState.Stage.self)
@@ -30,6 +31,7 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         assertSameCases(Shared.PlaylistExportState.Stage.self, SharedStubs.PlaylistExportState.Stage.self)
         assertSameCases(Shared.PlaylistsSortBy.self, SharedStubs.PlaylistsSortBy.self)
         assertSameCases(Shared.ReviewOutcome.self, SharedStubs.ReviewOutcome.self)
+        assertSameCases(Shared.SearchTextButton.self, SharedStubs.SearchTextButton.self)
         assertSameCases(Shared.SongGenre.self, SharedStubs.SongGenre.self)
         assertSameCases(Shared.SortBy.self, SharedStubs.SortBy.self)
         assertSameCases(Shared.NewTabKind.self, SharedStubs.NewTabKind.self)
@@ -49,6 +51,18 @@ final class KotlinMirrorAgreementTests: XCTestCase {
     func testEveryKotlinMessageHasAKey() {
         for message in Shared.Message.allCases {
             XCTAssertNotNil(SharedStubs.MessageKey(rawValue: message.key), message.key)
+        }
+    }
+
+    func testSearchTextButtonsTypeWhatKotlinsDo() {
+        let fields: [(String, Range<Int>)] = [("", 0..<0), ("let it be", 0..<9), ("let it be", 4..<4), ("oasis wonder", 0..<5), ("a \"b\" c", 2..<5), ("artist:", 7..<7)]
+        for button in Shared.SearchTextButton.allCases {
+            for (text, selection) in fields {
+                let kotlin = button.type(text: text, selectionStart: Int32(selection.lowerBound), selectionEnd: Int32(selection.upperBound))
+                let mirror = button.sameCase(in: SharedStubs.SearchTextButton.self).type(in: text, selection: selection)
+                XCTAssertEqual(mirror.text, kotlin.text, "\(button) \(text)")
+                XCTAssertEqual(mirror.cursor, Int(kotlin.cursor), "\(button) \(text)")
+            }
         }
     }
 

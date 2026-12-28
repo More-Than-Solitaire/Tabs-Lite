@@ -81,15 +81,23 @@ final class TabSearchBarAdapter: TabSearchBarViewModeling {
     private let kotlin: Shared.TabSearchBarViewModel
     private(set) var query: String
     private(set) var suggestions: SharedStubs.SearchSuggestionsUiState
+    private(set) var kinds: Set<SharedStubs.TabType>
     @ObservationIgnored private var collector: StateCollector?
+    @ObservationIgnored private var kindsCollector: StateCollector?
 
     init(_ kotlin: Shared.TabSearchBarViewModel) {
         self.kotlin = kotlin
         query = kotlin.query
         suggestions = SharedStubs.SearchSuggestionsUiState(kotlin.suggestions.value)
+        kinds = Self.mirrored(kotlin.kinds.value)
         collector = StateCollector(kotlin.suggestions) { [weak self] value in
             self?.suggestions = SharedStubs.SearchSuggestionsUiState(value)
         }
+        kindsCollector = StateCollector(kotlin.kinds) { [weak self] value in self?.kinds = Self.mirrored(value) }
+    }
+
+    private static func mirrored(_ kinds: Set<Shared.TabType>) -> Set<SharedStubs.TabType> {
+        Set(kinds.map { $0.sameCase(in: SharedStubs.TabType.self) })
     }
 
     func onQueryChange(newQuery: String) {
@@ -98,6 +106,10 @@ final class TabSearchBarAdapter: TabSearchBarViewModeling {
     }
 
     func onOpened() { kotlin.onOpened() }
+    func onKindToggled(kind: SharedStubs.TabType) { kotlin.onKindToggled(kind: kind.sameCase(in: Shared.TabType.self)) }
+    func onTextButtonUsed(button: SharedStubs.SearchTextButton) {
+        UsageMetrics.shared.searchTextButtonUsed(place: "search", button: button.sameCase(in: Shared.SearchTextButton.self).metricName)
+    }
 }
 
 // MARK: - Who sponsors Pro
@@ -151,6 +163,14 @@ final class HomeAdapter: ViewModelAdapter<Shared.HomeViewModel, Shared.HomeUiSta
     func onStorageFullTryAgain() { kotlin.onStorageFullTryAgain() }
     func setTextStyle(style: SharedStubs.FontStyle) { kotlin.setTextStyle(style: style.sameCase(in: Shared.FontStyle.self)) }
     func sortFavorites(sortBy: SharedStubs.SortBy) { kotlin.sortFavorites(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
+    func openFavoritesFilter() { kotlin.openFavoritesFilter() }
+    func closeFavoritesFilter() { kotlin.closeFavoritesFilter() }
+    func setFavoritesFilterText(text: String) { kotlin.setFavoritesFilterText(text: text) }
+    func toggleFavoritesFilter(value: SharedStubs.FilterValue) { kotlin.toggleFavoritesFilter(value: value.kotlin) }
+    func clearFavoritesFilter() { kotlin.clearFavoritesFilter() }
+    func onFavoritesTextButtonUsed(button: SharedStubs.SearchTextButton) {
+        UsageMetrics.shared.searchTextButtonUsed(place: "favorites", button: button.sameCase(in: Shared.SearchTextButton.self).metricName)
+    }
     func sortPopular(sortBy: SharedStubs.SortBy) { kotlin.sortPopular(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
     func sortPlaylists(sortBy: SharedStubs.PlaylistsSortBy) { kotlin.sortPlaylists(sortBy: sortBy.sameCase(in: Shared.PlaylistsSortBy.self)) }
     func createPlaylist(title: String, description: String) { kotlin.createPlaylist(title: title, description: description) }

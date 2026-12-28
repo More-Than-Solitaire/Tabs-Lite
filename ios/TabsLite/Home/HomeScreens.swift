@@ -15,8 +15,14 @@ struct SongListScreen: View {
     @State private var choosingPlaylists = false
     @State private var confirmingRemove = false
     @State private var importingTab = false
+    /// What's typed in the field that finds favorites
+    @State private var findText = ""
+    /// Whether that field has the keyboard
+    @FocusState private var finding: Bool
 
     private var state: HomeUiState { viewModel.state }
+    /// What Favorites is filtered by, or nil if it isn't
+    private var filter: SongFilterUiState? { list == .favorites ? state.favorites.filter : nil }
     private var songList: SongListUiState { list == .favorites ? state.favorites : state.popular }
     private var tab: AppTab { list == .favorites ? .favorites : .popular }
 
@@ -28,6 +34,13 @@ struct SongListScreen: View {
             if state.importProgress > 0 {
                 ProgressView(value: state.importProgress)
                     .accessibilityLabel(L.s("app_action_import_playlists"))
+            }
+            if let filter, filter.isFiltering {
+                FavoritesFilterSummary(filter: filter, onToggle: viewModel.toggleFavoritesFilter) {
+                    findText = ""
+                    viewModel.clearFavoritesFilter()
+                }
+                .selectionDisabled()
             }
             ForEach(songList.songs) { song in
                 NavigationLink(value: Route.playlistEntry(entryId: song.entry.entryId)) {
@@ -44,12 +57,17 @@ struct SongListScreen: View {
                     }
                 }
             }
+            if let more = filter?.moreInPlaylist {
+                MoreInPlaylistRow(more: more) { router.push(.playlist(playlistId: more.playlistId)) }.selectionDisabled()
+            }
         }
         .listStyle(.plain)
         .refreshable(list == .popular ? { await viewModel.refreshPopular() } : nil)
         .readableWidth(listMaxWidth)
         .overlay {
-            if songList.songs.isEmpty {
+            if songList.songs.isEmpty, let filter, filter.isFiltering {
+                ContentUnavailableView(L.s("favorites_filter_no_results"), systemImage: "magnifyingglass")
+            } else if songList.songs.isEmpty {
                 ContentUnavailableView(
                     list == .favorites ? L.s("title_favorites_playlist") : L.s("title_popular_playlist"),
                     systemImage: list == .favorites ? "heart" : "flame",
@@ -57,6 +75,19 @@ struct SongListScreen: View {
                 )
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if filter != nil { FindInFavoritesField(text: $findText, focused: $finding, onClose: viewModel.closeFavoritesFilter) }
+        }
+        // above the keyboard while it's open, and otherwise above the tab bar
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let filter { FavoritesFilterRow(filter: filter, text: $findText, viewModel: viewModel, focused: $finding) }
+        }
+        .onChange(of: filter != nil) { _, open in
+            findText = ""
+            finding = open
+        }
+        .onChange(of: findText) { _, text in viewModel.setFavoritesFilterText(text: text) }
+        .onAppear { if list == .favorites && LaunchArguments.current.filtersFavorites { viewModel.openFavoritesFilter() } }
         .navigationTitle(list == .favorites ? L.s("title_favorites_playlist") : L.s("title_popular_playlist"))
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { SettingsButton() }
@@ -67,6 +98,11 @@ struct SongListScreen: View {
                 )
                 SortMenu(options: SortBy.allCases, selected: songList.sortBy, label: \.label) { sort in
                     list == .favorites ? viewModel.sortFavorites(sortBy: sort) : viewModel.sortPopular(sortBy: sort)
+                }
+                if list == .favorites && (filter != nil || !songList.songs.isEmpty) {
+                    Button { filter == nil ? viewModel.openFavoritesFilter() : viewModel.closeFavoritesFilter() } label: {
+                        Label(L.s("action_filter"), systemImage: filter == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                    }
                 }
                 EditButton()
             }

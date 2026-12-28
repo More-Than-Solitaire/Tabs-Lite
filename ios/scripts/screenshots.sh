@@ -86,6 +86,7 @@ WAIT=12 shoot live-03-song-versions -route tabslite://song/emulator-song-amazing
 WAIT=12 shoot live-04-tab -route tabslite://tab/emulator-amazing-grace
 # sample data
 shoot 01-favorites -fakes -tab favorites
+shoot 01b-favorites-filter -fakes -tab favorites -filterFavorites
 shoot 02-popular -fakes -tab popular
 shoot 03-playlists -fakes -tab playlists
 shoot 04-tab -fakes -route tabslite://tab/sample-amazing-grace

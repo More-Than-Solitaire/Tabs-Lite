@@ -12,6 +12,12 @@ public protocol TabSearchBarViewModeling: AnyObject, Observable {
     func onQueryChange(newQuery: String)
     /// The user opened the search field, with whatever it already has
     func onOpened()
+    /// The kinds of tab searches look for
+    var kinds: Set<TabType> { get }
+    /// Adds a kind to the ones searches look for, or leaves it out
+    func onKindToggled(kind: TabType)
+    /// The user typed search syntax with a button, for the usage metrics
+    func onTextButtonUsed(button: SearchTextButton)
 }
 
 /// `ui.home.HomeViewModel`: Favorites, Popular, playlists, and the settings the home menu changes
@@ -22,6 +28,16 @@ public protocol HomeViewModeling: AnyObject, Observable {
     func onStorageFullTryAgain()
     func setTextStyle(style: FontStyle)
     func sortFavorites(sortBy: SortBy)
+    /// Start filtering Favorites, with nothing picked (`SongListUiState.filter`)
+    func openFavoritesFilter()
+    func closeFavoritesFilter()
+    func setFavoritesFilterText(text: String)
+    /// Pick a value to filter Favorites by, or unpick it
+    func toggleFavoritesFilter(value: FilterValue)
+    /// Unpick every value and empty the text, leaving the filter open
+    func clearFavoritesFilter()
+    /// The user typed search syntax in the filter with a button, for the usage metrics
+    func onFavoritesTextButtonUsed(button: SearchTextButton)
     func sortPopular(sortBy: SortBy)
     func sortPlaylists(sortBy: PlaylistsSortBy)
     func createPlaylist(title: String, description: String)

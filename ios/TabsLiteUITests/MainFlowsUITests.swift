@@ -47,6 +47,26 @@ final class MainFlowsUITests: XCTestCase {
         }
     }
 
+    /// The buttons above the keyboard type where the cursor is, and only the favorites that match stay
+    func testFindingAFavorite() throws {
+        try XCTSkipIf(isPad)
+        launch("-tab", "favorites")
+        let filter = app.buttons["Filter"].firstMatch
+        XCTAssertTrue(filter.waitForExistence(timeout: Self.wait))
+        filter.tap()
+        let field = app.textFields["Find in Favorites"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.wait))
+        field.typeText("scarborough")
+        waitUntilGone(text(containing: "Shenandoah"))
+        XCTAssertTrue(text(containing: "Scarborough").exists)
+        app.buttons["Exact phrase"].firstMatch.tap()
+        field.typeText("fair")
+        XCTAssertEqual(field.value as? String, "scarborough \"fair\"")
+        keepScreenshot("favorites-filter")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "Shenandoah").waitForExistence(timeout: Self.wait))
+    }
+
     func testSettingsOpenFromTheGearAndClose() {
         launch()
         let settings = app.buttons["Settings"].firstMatch
