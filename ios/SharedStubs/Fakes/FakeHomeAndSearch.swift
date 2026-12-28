@@ -94,7 +94,8 @@ public final class FakeHomeViewModel: HomeViewModeling {
         selectedEntryIds = []
     }
 
-    public func exportPlaylists(destinationFile: URL) {
+    /// Leaves the settings out: only the real ViewModel writes them
+    public func exportPlaylists(destinationFile: URL, includeSettings: Bool) {
         let backup: [[String: Any]] = store.playlists.map { playlist in
             ["title": playlist.title, "description": playlist.description, "entries": store.playlistTabs(playlist.playlistId).map { ["tabId": $0.tab.tabId, "transpose": $0.entry.transpose] }]
         }
@@ -118,6 +119,9 @@ public final class FakeHomeViewModel: HomeViewModeling {
             userMessage = UserMessage(.messagePlaylistImportExportUnexpectedError, isError: true)
         }
     }
+
+    public func confirmImport(restoreSettings: Bool) {}
+    public func cancelImport() {}
 
     public func sendFeedback(message: String, email: String?) {
         guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }

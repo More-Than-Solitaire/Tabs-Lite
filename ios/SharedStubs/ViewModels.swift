@@ -37,9 +37,14 @@ public protocol HomeViewModeling: AnyObject, Observable {
     func addSelectedSongsToFavorites()
     /// Remove the picked songs from the list they're in; ask first
     func removeSelectedSongs()
-    /// Write the backup to a file the user picked
-    func exportPlaylists(destinationFile: URL)
+    /// Write the backup, with the settings if `includeSettings`, to a file the user picked
+    func exportPlaylists(destinationFile: URL, includeSettings: Bool)
+    /// Import a backup, or first ask whether to restore its settings if it has any (`HomeUiState.askToRestoreSettings`)
     func importPlaylists(sourceFile: URL)
+    /// Import the backup waiting for the answer to `askToRestoreSettings`
+    func confirmImport(restoreSettings: Bool)
+    /// Import nothing from it
+    func cancelImport()
     /// iOS can't attach a screenshot, so there's no screenshot argument
     func sendFeedback(message: String, email: String?)
     func onUserMessageShown()

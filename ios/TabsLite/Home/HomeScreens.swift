@@ -288,6 +288,9 @@ struct SettingsScreen: View {
     @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
     @State private var exporting = false
+    /// Asking whether to include the settings in the backup, before choosing where to save it
+    @State private var askingToIncludeSettings = false
+    @State private var includeSettings = true
     @State private var importing = false
     /// What the file importer is picking a file for (one importer: SwiftUI shows only one per view). Kept apart
     /// from `importing`, which the importer clears when it closes, possibly before it reports the file.
@@ -350,8 +353,8 @@ struct SettingsScreen: View {
             }
 
             Section(L.s("menu_section_backup")) {
-                Button { exporting = true } label: {
-                    ActionRowLabel(L.s("app_action_export_playlists"), systemImage: "square.and.arrow.up")
+                Button { askingToIncludeSettings = true } label: {
+                    ActionRowLabel(L.s("app_action_export_playlists"), detail: L.s("menu_description_export_playlists"), systemImage: "square.and.arrow.up")
                 }
                 Button { importKind = .playlists; importing = true } label: {
                     ActionRowLabel(L.s("app_action_import_playlists"), detail: L.s("menu_description_import_playlists"), systemImage: "square.and.arrow.down.on.square")
@@ -381,8 +384,23 @@ struct SettingsScreen: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) { Button(L.s("generic_action_done")) { dismiss() } }
         }
+        .alert(L.s("app_action_export_playlists"), isPresented: $askingToIncludeSettings) {
+            Button(L.s("backup_include_settings")) { includeSettings = true; exporting = true }
+            Button(L.s("ios_backup_without_settings")) { includeSettings = false; exporting = true }
+            Button(L.s("generic_action_cancel"), role: .cancel) {}
+        } message: {
+            Text(L.s("message_export_backup"))
+        }
+        // the buttons answer it; the binding only closes it
+        .alert(L.s("app_action_import_playlists"), isPresented: Binding(get: { state.askToRestoreSettings }, set: { _ in })) {
+            Button(L.s("backup_restore_settings")) { viewModel.confirmImport(restoreSettings: true) }
+            Button(L.s("ios_backup_without_settings")) { viewModel.confirmImport(restoreSettings: false) }
+            Button(L.s("generic_action_cancel"), role: .cancel) { viewModel.cancelImport() }
+        } message: {
+            Text(L.s("message_import_backup"))
+        }
         .fileExporter(isPresented: $exporting, document: JSONPlaceholderDocument(), contentType: .json, defaultFilename: "tabslite_backup.json") { result in
-            if case .success(let url) = result { viewModel.exportPlaylists(destinationFile: url) }
+            if case .success(let url) = result { viewModel.exportPlaylists(destinationFile: url, includeSettings: includeSettings) }
         }
         .fileImporter(
             isPresented: $importing,

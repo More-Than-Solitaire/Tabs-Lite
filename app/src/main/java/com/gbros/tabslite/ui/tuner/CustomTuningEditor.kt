@@ -40,11 +40,6 @@ import com.gbros.tabslite.data.tuner.Tuning
 import com.gbros.tabslite.data.tuner.TuningPresets
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/** The lowest note a string can be set to, as a MIDI number (A0) */
-private const val LOWEST_MIDI = 21
-/** The highest note a string can be set to, as a MIDI number (E6) */
-private const val HIGHEST_MIDI = 88
-
 /**
  * Dialog for creating a custom tuning (from [initialInstrument]), or editing [existing] if it isn't null. [onSave]
  * gets the tuning, with a blank id if it's new.
@@ -75,7 +70,7 @@ fun CustomTuningEditor(
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it.take(40) },
+                    onValueChange = { name = it.take(Tuning.MAX_CUSTOM_NAME_LENGTH) },
                     label = { Text(stringResource(R.string.tuner_custom_name_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -92,8 +87,8 @@ fun CustomTuningEditor(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(text = "${index + 1}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(24.dp))
                         IconButton(
-                            onClick = { strings = strings.toMutableList().also { it[index] = (midi - 1).coerceAtLeast(LOWEST_MIDI) } },
-                            enabled = midi > LOWEST_MIDI
+                            onClick = { strings = strings.toMutableList().also { it[index] = (midi - 1).coerceAtLeast(Tuning.CUSTOM_STRING_NOTES.first) } },
+                            enabled = midi > Tuning.CUSTOM_STRING_NOTES.first
                         ) {
                             Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.tuner_action_lower_string, index + 1))
                         }
@@ -104,8 +99,8 @@ fun CustomTuningEditor(
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(
-                            onClick = { strings = strings.toMutableList().also { it[index] = (midi + 1).coerceAtMost(HIGHEST_MIDI) } },
-                            enabled = midi < HIGHEST_MIDI
+                            onClick = { strings = strings.toMutableList().also { it[index] = (midi + 1).coerceAtMost(Tuning.CUSTOM_STRING_NOTES.last) } },
+                            enabled = midi < Tuning.CUSTOM_STRING_NOTES.last
                         ) {
                             Icon(Icons.Default.Add, contentDescription = stringResource(R.string.tuner_action_raise_string, index + 1))
                         }

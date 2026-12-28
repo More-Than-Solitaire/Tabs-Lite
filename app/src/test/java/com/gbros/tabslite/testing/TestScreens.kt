@@ -207,11 +207,17 @@ class TestHomeScreen internal constructor(
      */
     fun importPlaylistsFrom(file: String) = viewModel.importPlaylists(file)
 
+    /** Answer the question whether to restore the settings in the backup being imported */
+    fun answerRestoreSettings(restore: Boolean) = viewModel.confirmImport(restore)
+
+    /** Close the question whether to restore the settings in the backup being imported, without an answer */
+    fun cancelImport() = viewModel.cancelImport()
+
     /**
-     * Export the playlists to a new file named [file], as from the settings menu, and return its name
+     * Export the playlists, and the settings if [includeSettings], to a new file named [file], as from the settings menu, and return its name
      */
-    fun exportPlaylists(file: String = "Tabs Lite backup.json"): String {
-        viewModel.exportPlaylists(documents.create(file))
+    fun exportPlaylists(file: String = "Tabs Lite backup.json", includeSettings: Boolean = false): String {
+        viewModel.exportPlaylists(documents.create(file), includeSettings)
         return file
     }
 

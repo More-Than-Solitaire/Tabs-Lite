@@ -205,6 +205,9 @@ interface FilePlaylist {
   entries: FileEntry[];
 }
 
+/** `PlaylistFileExportType.FORMAT_VERSION`: the newest version of the file (`BACKUP_FORMAT.md`) this can read */
+const FILE_FORMAT_VERSION = 1;
+
 export interface PlaylistFile {
   playlists: FilePlaylist[];
 }
@@ -236,6 +239,9 @@ export function parsePlaylistFile(text: string): PlaylistFile {
     root = JSON.parse(text);
   } catch {
     throw new Error("This file isn't a Tabs Lite playlist file (it isn't valid JSON).");
+  }
+  if (isObject(root) && typeof root.formatVersion === 'number' && root.formatVersion > FILE_FORMAT_VERSION) {
+    throw new Error('This file was made by a newer version of Tabs Lite. Reload the page, then import it again.');
   }
   if (!isObject(root) || !Array.isArray(root.playlists)) {
     throw new Error("This file isn't a Tabs Lite playlist file (no playlists found).");

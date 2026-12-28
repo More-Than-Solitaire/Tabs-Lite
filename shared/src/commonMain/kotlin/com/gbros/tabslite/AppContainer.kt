@@ -31,6 +31,7 @@ import com.gbros.tabslite.data.Passkeys
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.ProPurchases
+import com.gbros.tabslite.data.SettingsBackup
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.TabCacheCleaner
 import com.gbros.tabslite.data.TabRepository
@@ -143,7 +144,7 @@ open class AppContainer(
     val sponsorships: SponsorshipRepository by lazy { SponsorshipRepository(dataAccess, appScope, account, sponsorshipSource, accountFunctions, clock) }
 
     /** Playlists and Favorites, with backups, sharing and sync */
-    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, appScope, clock) }
+    val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, SettingsBackup(settings, tabs, account), appScope, clock) }
 
     /** What moderators answered about the user's tabs and fixes */
     val reviews: ReviewResponseRepository by lazy { ReviewResponseRepository(dataAccess, backend, tabs, account.signedInUid, appScope, clock) }
