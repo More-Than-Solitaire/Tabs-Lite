@@ -1715,12 +1715,20 @@ span.more-versions {
   margin-top: 1em;
 }
 
+.tab-content.compact {
+  line-height: 1.25;
+}
+
 .compact .line.blank {
-  line-height: calc(var(--tab-line-height) / 2);
+  line-height: 0.625;
+}
+
+.compact .word {
+  line-height: 1.1;
 }
 
 .compact .word-chords {
-  line-height: 1.2;
+  line-height: 0.8;
 }
 
 /* A staff too wide for the screen is cut into rows, every string at the same column (TabContentBlocks) */

@@ -17,12 +17,12 @@ describe('compactHeightRatio', () => {
   const ratio = (content: string) => compactHeightRatio(parseTabContent(content).blocks);
 
   it('is how much shorter a song is, for its gaps, blank lines and chords', () => {
-    expect(ratio('[tab]{ch:G}Paper boats[/tab]\n\n[tab]{ch:D}on the gutter line[/tab]')).toBeCloseTo(6.2 / 7.6);
-    expect(ratio('[Intro]\nlet it ring\n\n[Verse]')).toBeCloseTo(4.9 / 5.6);
+    expect(ratio('[tab]{ch:G}Paper boats[/tab]\n\n[tab]{ch:D}on the gutter line[/tab]')).toBeCloseTo(5 / 7.6);
+    expect(ratio('[Intro]\nlet it ring\n\n[Verse]')).toBeCloseTo(4.375 / 5.6);
   });
 
-  it('is 1 where there is nothing to bring closer', () => {
-    expect(ratio('Just words')).toBe(1);
+  it('only brings the lines closer where there are no chords or gaps, and is 1 for an empty tab', () => {
+    expect(ratio('Just words')).toBeCloseTo(1.25 / 1.4);
     expect(ratio('')).toBe(1);
   });
 });

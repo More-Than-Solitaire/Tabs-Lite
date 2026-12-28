@@ -326,9 +326,11 @@ class TabColumnsTest {
         fun block(blankLines: Int) = TabContent("Just words" + "\n".repeat(blankLines + 1) + "and {ch:G} more").contentBlocks.single()
         val heights = mutableMapOf<Pair<Int, Boolean>, Int>()
         var lineHeight = 0f
+        var compactLineHeight = 0f
         compose.setContent {
             val textMeasurer = rememberTextMeasurer()
             lineHeight = with(LocalDensity.current) { 24.sp.toPx() }
+            compactLineHeight = with(LocalDensity.current) { 20.8.sp.toPx() }
             for (compact in listOf(false, true)) for (blankLines in 0..3) {
                 val measurer = TabContentMeasurer(textMeasurer, LocalDensity.current, FontStyle.Modern, ChordNotation.English, compact)
                 heights[blankLines to compact] = measurer.height(block(blankLines), 16f, 1000)!!
@@ -338,7 +340,7 @@ class TabColumnsTest {
 
         for (blankLines in 1..3) {
             assertEquals(blankLines * lineHeight, (heights.getValue(blankLines to false) - heights.getValue(0 to false)).toFloat(), 2f)
-            assertEquals(blankLines * lineHeight / 2, (heights.getValue(blankLines to true) - heights.getValue(0 to true)).toFloat(), 6f)
+            assertEquals(blankLines * compactLineHeight / 2, (heights.getValue(blankLines to true) - heights.getValue(0 to true)).toFloat(), 6f)
         }
     }
 }

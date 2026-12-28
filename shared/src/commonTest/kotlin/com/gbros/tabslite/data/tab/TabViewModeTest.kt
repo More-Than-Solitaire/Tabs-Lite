@@ -107,6 +107,6 @@ class TabViewModeTest {
             val compact = TabViewMode.heightRatio(shown, blocks, compactSpacing = true)
             assertTrue(compact < TabViewMode.heightRatio(shown, blocks), "$mode was $compact")
         }
-        assertTrue(TabViewMode.heightRatio(blocks, blocks, compactSpacing = true) in 0.75f..0.9f)
+        assertTrue(TabViewMode.heightRatio(blocks, blocks, compactSpacing = true) in 0.6f..0.8f)
     }
 }

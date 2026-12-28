@@ -268,13 +268,13 @@ private fun TabContentBlock.estimatedHeight(compactSpacing: Boolean): Double {
     if (content.text.isEmpty()) return 0.0
     val hasSpace = spaceBefore || (!tab && !compact)
     val lineHeight = when {
-        !tab -> 1.5
+        !tab -> if (compactSpacing) 1.3 else 1.5
         monospace && content.chords.isEmpty() -> 1.2
-        else -> if (compactSpacing) 2.5 else 2.8
+        else -> if (compactSpacing) 2.1 else 2.8
     }
     val spacing = if (compactSpacing) 0.5 else 1.0
     val lines = content.text.split('\n').sumOf {
         if (!tab && it.isBlank()) spacing else if (monospace) 1.0 else maxOf(1, (it.length + CHARACTERS_PER_LINE - 1) / CHARACTERS_PER_LINE).toDouble()
     }
-    return (if (hasSpace) 1.5 * spacing else 0.25) + lines * lineHeight
+    return (if (hasSpace) 1.5 else 0.25) * spacing + lines * lineHeight
 }

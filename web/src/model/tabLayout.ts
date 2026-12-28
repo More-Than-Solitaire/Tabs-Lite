@@ -98,10 +98,10 @@ export function isTablet(width: number, height: number): boolean {
  */
 export const TAB_LINE_HEIGHT = 1.4;
 
-/** Heights in the tab's text sizes, as the stylesheet has them: the gap between blocks, the one after a blank line, a blank line, and the chords over a line */
-const NORMAL_SPACING = { gap: 0.75, spaceBefore: 2, blank: TAB_LINE_HEIGHT, chords: TAB_LINE_HEIGHT };
+/** Heights in the tab's text sizes, as the stylesheet has them: the gap between blocks, the one after a blank line, a line, a blank line, and the chords over a line */
+const NORMAL_SPACING = { gap: 0.75, spaceBefore: 2, line: TAB_LINE_HEIGHT, blank: TAB_LINE_HEIGHT, chords: TAB_LINE_HEIGHT };
 /** `NORMAL_SPACING` with compact spacing */
-const COMPACT_SPACING = { gap: 0.375, spaceBefore: 1, blank: TAB_LINE_HEIGHT / 2, chords: 1.2 };
+const COMPACT_SPACING = { gap: 0.375, spaceBefore: 1, line: 1.25, blank: 0.625, chords: 0.75 };
 
 /** About how tall `blocks` are with compact spacing next to without it, from 0 to 1, so autoscroll can take as long for either */
 export function compactHeightRatio(blocks: readonly ContentBlock[]): number {
@@ -109,8 +109,8 @@ export function compactHeightRatio(blocks: readonly ContentBlock[]): number {
     let sum = 0;
     blocks.forEach((block, i) => {
       if (i > 0) sum += block.spaceBefore ? spacing.spaceBefore : spacing.gap;
-      if (block.tab) for (const line of block.lines) sum += TAB_LINE_HEIGHT + (line.chords.length > 0 ? spacing.chords : 0);
-      else for (const parts of block.lines) sum += parts.every((part) => part.kind === 'text' && part.text.trim() === '') ? spacing.blank : TAB_LINE_HEIGHT;
+      if (block.tab) for (const line of block.lines) sum += spacing.line + (line.chords.length > 0 ? spacing.chords : 0);
+      else for (const parts of block.lines) sum += parts.every((part) => part.kind === 'text' && part.text.trim() === '') ? spacing.blank : spacing.line;
     });
     return sum;
   };
