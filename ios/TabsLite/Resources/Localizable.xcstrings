@@ -816,6 +816,18 @@
         }
       }
     },
+    "action_filter": {
+      "comment": "Button beside the Sort by button above Favorites, which opens a field to find songs in Favorites and ways to filter it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter"
+          }
+        }
+      }
+    },
     "action_fix_for_everyone": {
       "comment": "The smaller choice below the New version button in the Make it your own dialog: suggests a correction to the tab itself, which everyone sees once moderators approve it",
       "extractionState": "manual",
@@ -1069,7 +1081,7 @@
       }
     },
     "action_open_playlist": {
-      "comment": "Button after importing a folder of tab files that opens the playlist they were added to",
+      "comment": "Button after importing a folder of tab files, or above Favorites filtered by a playlist, that opens the playlist the text before it is about",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1160,6 +1172,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove and cancel links"
+          }
+        }
+      }
+    },
+    "action_remove_filter": {
+      "comment": "Accessibility description of the X on something Favorites is filtered by, which stops filtering by it. %1$@ is its name, like Novice or a playlist's title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove filter: %1$@"
           }
         }
       }
@@ -3737,6 +3761,78 @@
         }
       }
     },
+    "favorites_filter_count": {
+      "comment": "Above the filtered Favorites: how many songs match. %1$lld is how many match and %2$lld how many favorites there are, which the plural is for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld of %2$lld favorite"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld of %2$lld favorites"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "favorites_filter_more_in_playlist": {
+      "comment": "Shown when Favorites is filtered by a playlist that has songs that aren't favorites, before a button that opens the playlist. %1$lld is how many, %2$@ the playlist's title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld more song in %2$@ isn't a favorite"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld more songs in %2$@ aren't favorites"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "favorites_filter_no_results": {
+      "comment": "Shown in place of the list when no song in Favorites matches what the user typed and picked",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No favorites match"
+          }
+        }
+      }
+    },
+    "favorites_find_hint": {
+      "comment": "Hint in the field that finds songs in the user's Favorites",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find in Favorites"
+          }
+        }
+      }
+    },
     "favorites_remove_confirm_title": {
       "comment": "Title of the dialog that asks whether to remove the songs the user picked from Favorites",
       "extractionState": "manual",
@@ -3973,6 +4069,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Send feedback about this tab"
+          }
+        }
+      }
+    },
+    "filter_kind": {
+      "comment": "Button that filters songs by the kind of tab: Chords, Tabs, Ukulele, Bass or Drums",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kind"
+          }
+        }
+      }
+    },
+    "filter_no_capo": {
+      "comment": "Filters songs to the ones played without a capo, beside ones like Capo 2",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No capo"
+          }
+        }
+      }
+    },
+    "filter_value_with_count": {
+      "comment": "Something to filter songs by, with how many songs that would leave. %1$@ is its name, like Novice or a playlist's title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ (%2$lld)"
           }
         }
       }
@@ -9411,6 +9543,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ %2$lld"
+          }
+        }
+      }
+    },
+    "search_text_artist": {
+      "comment": "Button above the keyboard while searching: the next words must be in the artist's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Artist"
+          }
+        }
+      }
+    },
+    "search_text_leave_out": {
+      "comment": "Button above the keyboard while searching: songs with the next word are left out of the results",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave out"
+          }
+        }
+      }
+    },
+    "search_text_lyrics": {
+      "comment": "Button above the keyboard while searching: the next words must be in the song's lyrics",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lyrics"
+          }
+        }
+      }
+    },
+    "search_text_phrase": {
+      "comment": "Button above the keyboard while searching: types quotation marks, for words that must be next to each other",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exact phrase"
+          }
+        }
+      }
+    },
+    "search_text_song": {
+      "comment": "Button above the keyboard while searching: the next words must be in the song's title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Song"
           }
         }
       }
