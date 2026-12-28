@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
@@ -251,6 +252,45 @@ private fun RowScope.PadKey(onClick: () -> Unit, label: String? = null, icon: Im
         } else {
             Text(label.orEmpty(), style = MaterialTheme.typography.titleMedium)
         }
+    }
+}
+
+/**
+ * In the fret pad's place once a keyboard is used: says that it's hidden, with buttons to show it ([onShow]) or close
+ * this ([onClose]). [undoRedo] is where the pad has it. The navigation bar is under the review button, below this.
+ */
+@Composable
+fun FretPadHiddenBar(onShow: () -> Unit, onClose: () -> Unit, undoRedo: @Composable () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        undoRedo()
+        Text(
+            text = stringResource(id = R.string.message_fret_pad_hidden),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 8.dp)
+        )
+        TextButton(onClick = onShow) {
+            Text(stringResource(id = R.string.action_show_fret_pad))
+        }
+        IconButton(onClick = onClose) {
+            Icon(Icons.Default.Close, contentDescription = stringResource(id = R.string.generic_action_close))
+        }
+    }
+}
+
+/** Preview of [FretPadHiddenBar] */
+@Composable
+@Preview
+private fun FretPadHiddenBarPreview() {
+    AppTheme {
+        FretPadHiddenBar(onShow = {}, onClose = {}, undoRedo = {})
     }
 }
 

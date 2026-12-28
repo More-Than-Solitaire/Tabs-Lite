@@ -20,12 +20,11 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.gbros.tabslite.utilities.HardwareKeyEvents
+import com.gbros.tabslite.utilities.KeyboardFocus
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -33,6 +32,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.ui.common.SongSelectionActions
 import com.gbros.tabslite.ui.search.TabsSearchBarState
 import com.gbros.tabslite.ui.theme.AppTheme
+import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -59,6 +59,9 @@ class HomeKeyboardFocusTest {
 
     /** What's typed in the search bar */
     private var query by mutableStateOf("")
+
+    @After
+    fun forgetKeys() = KeyboardFocus.onTouch()
 
     /** Shows Home with a few playlists */
     private fun showHome() {
@@ -90,7 +93,7 @@ class HomeKeyboardFocusTest {
 
     /** Notes a press of [key] without delivering it to the screen */
     private fun note(key: Key) = compose.runOnIdle {
-        HardwareKeyEvents.onKeyInput(KeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key.nativeKeyCode)))
+        KeyboardFocus.onKey(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key.nativeKeyCode))
     }
 
     /** Presses [key], noted first as the activity's root view does */
@@ -152,7 +155,7 @@ class HomeKeyboardFocusTest {
     @Test
     fun tappingTheFocusedSearchFieldOpensIt() {
         tabToSearch()
-        HardwareKeyEvents.onPointerInput()
+        KeyboardFocus.onTouch()
         searchField().performTouchInput { click() }
         compose.waitForIdle()
         assertTrue(searchOpen)
@@ -161,7 +164,7 @@ class HomeKeyboardFocusTest {
     @Test
     fun tappingTheSearchFieldOpensIt() {
         showHome()
-        HardwareKeyEvents.onPointerInput()
+        KeyboardFocus.onTouch()
         searchField().performTouchInput { click() }
         compose.waitForIdle()
         assertTrue(searchOpen)

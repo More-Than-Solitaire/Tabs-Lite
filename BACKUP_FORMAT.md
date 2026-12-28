@@ -32,6 +32,7 @@ The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylis
 | --- | --- |
 | `theme` | `system`, `dark`, `light` |
 | `fontStyle` | `monospace`, `modern` |
+| `tabViewMode` | `default`, `lyricsOnly`, `chordMap` |
 | `favoritesSort`, `popularSort` | `dateAdded`, `name`, `artist`, `popularity` |
 | `playlistSort` | `name`, `dateAdded`, `dateModified` |
 | `searchTabTypes` | list of `chords`, `tabs`, `ukulele`, `bass`, `drums` |

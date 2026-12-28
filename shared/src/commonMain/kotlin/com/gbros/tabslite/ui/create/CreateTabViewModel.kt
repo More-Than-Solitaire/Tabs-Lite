@@ -386,6 +386,9 @@ interface CreateTabActions : IDocumentEditorActions {
     /** Keeps what's written on this device, in the list of drafts, and closes the screen */
     fun saveDraft()
 
+    /** Saves what's written as a draft, if anything is, and says so, leaving the screen open */
+    fun saveDraftInPlace()
+
     /** Saves what's written as a draft, if anything is, without closing the screen: call it before leaving to sign in */
     fun keepDraftForSignIn()
 
@@ -2004,12 +2007,21 @@ class CreateTabViewModel(
 
     override fun saveDraft() = saveDraft(closes = true)
 
-    override fun keepDraftForSignIn() {
-        if (snapshotOf(form.value, markup.value, details.value) != baseline.value) saveDraft(closes = false)
+    override fun saveDraftInPlace() {
+        val submission = form.value.submissionStatus
+        if (submission is LoadingState.Loading || submission is LoadingState.Success) return
+        if (isWritten) saveDraft(closes = false, saysSo = true)
     }
 
-    /** Saves what's written as a draft, and then closes the screen if it [closes] */
-    private fun saveDraft(closes: Boolean) {
+    override fun keepDraftForSignIn() {
+        if (isWritten) saveDraft(closes = false)
+    }
+
+    /** Whether anything differs from what the screen opened with */
+    private val isWritten: Boolean get() = snapshotOf(form.value, markup.value, details.value) != baseline.value
+
+    /** Saves what's written as a draft, and then closes the screen if it [closes], or shows that it's saved if it [saysSo] */
+    private fun saveDraft(closes: Boolean, saysSo: Boolean = false) {
         val draft = draftOf(form.value, markup.value, details.value, baseline.value).copy(isSavedDraft = true)
         viewModelScope.launch {
             try {
@@ -2018,6 +2030,7 @@ class CreateTabViewModel(
                     val editor = form.value.savedDraftEditor?.also { tabs.saveDraft(draft.storedUnder(it)) } ?: tabs.saveAnotherDraft(draft.storedUnder(draftEditor))
                     savedState[SAVED_DRAFT_KEY] = editor
                     form.update { it.copy(savedDraftEditor = editor, draftSaved = closes, saved = draft.editing) }
+                    if (saysSo) userMessage.value = UserMessage(Message.TabDraftSaved)
                 }
             } catch (ex: CancellationException) {
                 throw ex
