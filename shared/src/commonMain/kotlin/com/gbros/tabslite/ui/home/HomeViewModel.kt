@@ -25,6 +25,8 @@ import com.gbros.tabslite.data.search.SavedSearchDetails
 import com.gbros.tabslite.data.search.SavedSearchRepository
 import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.ThemeSelection
+import com.gbros.tabslite.data.history.LastPlays
+import com.gbros.tabslite.data.history.PlayHistoryRepository
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.PlaylistBackup
 import com.gbros.tabslite.data.playlist.PlaylistEntry
@@ -57,6 +59,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +69,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 /** One of the song lists on the home screen (Favorites or Popular) */
 data class SongListUiState(
@@ -73,6 +80,13 @@ data class SongListUiState(
     val songs: List<PlaylistTab> = emptyList(),
     /** The order the songs are in */
     val sortBy: SortBy = SortBy.DateAdded,
+    /** The orders the user can pick */
+    val sortOptions: List<SortBy> = SortBy.FOR_POPULAR,
+    /**
+     * When each song was last played, by its tab's ID, in ms since the epoch, without the songs there's no record of; null unless
+     * they're sorted by it. It's up to date, while the songs stay where they are for a while after they're played.
+     */
+    val lastPlayed: Map<String, Long>? = null,
     /** What the user narrows [songs] down with, or null while they aren't */
     val filter: SongFilterUiState? = null,
     /** Every song in the list, whether or not it matches [filter] */
@@ -211,6 +225,8 @@ class HomeViewModel(
     localSearch: LocalSearch,
     /** The searches the user saved, which are listed with the playlists */
     private val savedSearches: SavedSearchRepository,
+    /** When songs were last played, to sort Favorites by */
+    private val playHistory: PlayHistoryRepository,
     /** The signed in account, for its Pro status and email */
     private val account: AccountRepository,
     /** The sort orders and other settings this screen shows and changes */
@@ -229,6 +245,8 @@ class HomeViewModel(
     private val folderImporter: FolderImporter,
     /** What this language calls the "Recently played" saved search, to sort and search by */
     private val recentlyPlayedName: String = "Recently played",
+    /** The time */
+    private val clock: Clock = Clock.System,
 ) : ViewModel() {
 
     /** This screen's own import or export progress (0 to 1), message to show, and backup waiting for the user to say whether to restore its settings */
@@ -260,16 +278,53 @@ class HomeViewModel(
     /** What Favorites is filtered by, or null while the filter is closed */
     private val favoritesFilter = MutableStateFlow<SongFilter?>(null)
 
+    /** The plays Favorites is sorted by, and since when: a song that moved as soon as it was played would take the list with it */
+    private class HeldPlays(val plays: LastPlays, val since: Instant)
+
+    /** The plays Favorites is sorted by, or null to sort by the latest */
+    private val heldPlays = MutableStateFlow<HeldPlays?>(null)
+
+    /** How to sort Favorites */
+    private class FavoritesOrder(
+        val sortBy: SortBy,
+        val options: List<SortBy>,
+        /** The plays to sort by */
+        val sortedPlays: LastPlays = LastPlays(),
+        /** The plays to show, or null to show none */
+        val shownPlays: LastPlays? = null,
+    )
+
+    /** How to sort Favorites: as the user chose, or by date added if that needs a play history and none is kept */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val favoritesOrder: Flow<FavoritesOrder> = combine(settings.observe { it.favoritesSort }, playHistory.keepsHistory) { chosen, keepsHistory ->
+        val options = SortBy.forFavorites(keepsHistory)
+        FavoritesOrder(chosen.takeIf { it in options } ?: Settings().favoritesSort, options)
+    }.flatMapLatest { order ->
+        if (order.sortBy != SortBy.NotPlayedRecently) return@flatMapLatest flowOf(order)
+        combine(playHistory.lastPlays, heldPlays) { latest, held ->
+            val sorted = held?.plays?.takeUnless { it.isForgottenIn(latest) }
+                ?: latest.also { heldPlays.value = HeldPlays(it, clock.now()) }
+            FavoritesOrder(order.sortBy, order.options, sorted, latest)
+        }
+    }
+
+    /** All the favorites, [songs], in [order] */
+    private fun listFavorites(songs: List<PlaylistTab>, order: FavoritesOrder) = SongListUiState(
+        songs = sortSongs(songs, order.sortBy, order.sortedPlays),
+        sortBy = order.sortBy,
+        sortOptions = order.options,
+        lastPlayed = order.shownPlays?.let { plays -> buildMap { for (song in songs) plays.of(song.tab)?.let { put(song.tab.tabId, it) } } },
+    )
+
     /** Favorites, sorted, and filtered while the filter is open */
     @OptIn(ExperimentalCoroutinesApi::class)
     private val favorites: Flow<SongListUiState> = favoritesFilter.map { it != null }.distinctUntilChanged().flatMapLatest { filtering ->
         val songs = playlists.observePlaylistTabs(Playlist.FAVORITES_PLAYLIST_ID)
-        val sortBy = settings.settings.map { it.favoritesSort }.distinctUntilChanged()
         if (!filtering) {
-            combine(songs, sortBy) { all, sort -> SongListUiState(sortSongs(all, sort), sort) }
+            combine(songs, favoritesOrder, ::listFavorites)
         } else {
             combine(
-                songs, sortBy, favoritesFilter.filterNotNull(),
+                songs, favoritesOrder, favoritesFilter.filterNotNull(),
                 combine(playlists.observePlaylists(), playlists.observeTabsInUserPlaylists(), ::Pair),
                 combine(tags.tags, tags.tabsByTag, ::Pair),
                 ::filterFavorites,
@@ -278,9 +333,9 @@ class HomeViewModel(
         }
     }
 
-    /** Favorites with the songs that match [filter], in [sortBy]'s order */
+    /** Favorites with the songs that match [filter], in [order] */
     private fun filterFavorites(
-        songs: List<PlaylistTab>, sortBy: SortBy, filter: SongFilter, playlists: Pair<List<Playlist>, Map<Int, Set<String>>>, tags: Pair<List<SongTag>, Map<Int, Set<String>>>,
+        songs: List<PlaylistTab>, order: FavoritesOrder, filter: SongFilter, playlists: Pair<List<Playlist>, Map<Int, Set<String>>>, tags: Pair<List<SongTag>, Map<Int, Set<String>>>,
     ): SongListUiState {
         val (allPlaylists, tabsInPlaylists) = playlists
         val (allTags, tabsByTag) = tags
@@ -294,15 +349,15 @@ class HomeViewModel(
                 else -> true
             }
         })
-        val all = sortSongs(songs, sortBy)
+        val list = listFavorites(songs, order)
+        val all = list.songs
         val filtered = all.filterSongs(shownFilter, tabsInPlaylists.filterKeys { it in titles }, tabsByTag.filterKeys { it in tagsById }) { it.tab }
         val more = (shownFilter.picked.singleOrNull() as? FilterValue.InPlaylist)?.takeIf { filter.text.isBlank() }?.let { value ->
             val count = (tabsInPlaylists[value.playlistId].orEmpty() - songs.mapTo(HashSet()) { it.tab.tabId }).size
             SongFilterUiState.MoreInPlaylist(value.playlistId, titles.getValue(value.playlistId), count).takeIf { count > 0 }
         }
-        return SongListUiState(
+        return list.copy(
             songs = filtered.songs,
-            sortBy = sortBy,
             filter = SongFilterUiState(filter.text, filtered.options, titles, tagsById, filtered.songs.size, all.size, more),
             allSongs = all,
         )
@@ -417,9 +472,15 @@ class HomeViewModel(
         viewModelScope.launch { settings.setImportTabFormatsDismissed(true) }
     }
 
-    /** Saves the order of Favorites */
+    /** Saves the order of Favorites, and sorts them by the latest plays if that's the order, also when it already was */
     fun sortFavorites(sortBy: SortBy) {
+        heldPlays.value = null
         viewModelScope.launch { settings.setFavoritesSort(sortBy) }
+    }
+
+    /** The screen came to the front. Favorites are sorted by the latest plays if they last were longer than [ORDER_KEPT_FOR] ago. */
+    fun onShown() {
+        heldPlays.update { held -> held?.takeIf { clock.now() - it.since < ORDER_KEPT_FOR } }
     }
 
     /** Opens the filter of Favorites, with nothing picked or typed */
@@ -673,12 +734,16 @@ class HomeViewModel(
         private fun FolderImportState.progress(): Float =
             if (stage == FolderImportState.Stage.Running) (doneCount.toFloat() / fileCount).coerceAtLeast(JUST_VISIBLE_PROGRESS) else 0f
 
-        /** [songs] in [sortBy]'s order */
-        fun sortSongs(songs: List<PlaylistTab>, sortBy: SortBy): List<PlaylistTab> = when (sortBy) {
+        /** How long songs stay where they are after they're played, which is long enough to go through the list in one sitting */
+        val ORDER_KEPT_FOR: Duration = 4.hours
+
+        /** [songs] in [sortBy]'s order. By [lastPlays], a song that has none counts from when it was added, so a new one isn't first. */
+        fun sortSongs(songs: List<PlaylistTab>, sortBy: SortBy, lastPlays: LastPlays = LastPlays()): List<PlaylistTab> = when (sortBy) {
             SortBy.Name -> songs.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.tab.songName })
             SortBy.Popularity -> songs.sortedByDescending { it.tab.votes }
             SortBy.ArtistName -> songs.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.tab.artistName })
             SortBy.DateAdded -> songs.sortedByDescending { it.entry.dateAdded }
+            SortBy.NotPlayedRecently -> songs.sortedWith(compareBy({ lastPlays.of(it.tab) ?: it.entry.dateAdded }, { it.entry.dateAdded }))
         }
 
         /** The playlists with every word of [query] in their title or description, ignoring case; all of them if it's blank */

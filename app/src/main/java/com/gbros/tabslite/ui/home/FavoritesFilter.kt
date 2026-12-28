@@ -142,7 +142,7 @@ fun FavoritesHeader(state: SongListUiState, find: FindFieldState, onSort: (SortB
         modifier = Modifier.readableWidth(ListMaxWidth),
     ) {
         Box(modifier = Modifier.weight(1f)) {
-            SortByDropdown(state.sortBy, SortBy.entries, { it.label() }, onSort)
+            SortByDropdown(state.sortBy, state.sortOptions, { it.label() }, onSort)
         }
         if (!state.isEmpty) {
             FilledTonalButton(onClick = if (state.filter == null) find.onOpen else actions.onClose, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {

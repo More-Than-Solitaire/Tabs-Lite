@@ -356,7 +356,13 @@ extension SharedStubs.SongSelectionUiState {
 
 extension SharedStubs.SongListUiState {
     init(_ state: Shared.SongListUiState) {
-        self.init(songs: state.songs.map(SharedStubs.PlaylistTab.init), sortBy: state.sortBy.sameCase(in: SharedStubs.SortBy.self), filter: state.filter.map(SharedStubs.SongFilterUiState.init))
+        self.init(
+            songs: state.songs.map(SharedStubs.PlaylistTab.init),
+            sortBy: state.sortBy.sameCase(in: SharedStubs.SortBy.self),
+            sortOptions: state.sortOptions.map { $0.sameCase(in: SharedStubs.SortBy.self) },
+            lastPlayed: state.lastPlayed.map { played in played.mapValues { Date(timeIntervalSince1970: Double($0.int64Value) / 1000) } },
+            filter: state.filter.map(SharedStubs.SongFilterUiState.init)
+        )
     }
 }
 

@@ -47,6 +47,7 @@ class IosViewModels(
         tags = app.tags,
         localSearch = app.localSearch,
         savedSearches = app.savedSearches,
+        playHistory = app.playHistory,
         account = app.account,
         settings = app.settings,
         reviews = app.reviews,

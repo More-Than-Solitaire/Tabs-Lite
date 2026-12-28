@@ -459,7 +459,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * storage full banner.
      */
     fun newHome(storage: StorageStatus = StorageStatus.Available): TestHomeScreen {
-        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, tags = container.tags, localSearch = container.localSearch, savedSearches = container.savedSearches, account = account, settings = settings, reviews = reviews, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents, folderImporter = container.folderImporter))
+        val viewModel = keep(HomeViewModel(tabs = tabs, playlists = playlists, tags = container.tags, localSearch = container.localSearch, savedSearches = container.savedSearches, playHistory = playHistory, account = account, settings = settings, reviews = reviews, ioDispatcher = dispatcher, storage = storage, feedback = feedback, documents = documents, folderImporter = container.folderImporter, clock = clock))
         return TestHomeScreen(viewModel, documents).also(::open)
     }
 
