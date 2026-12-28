@@ -35,7 +35,7 @@ class FakeRemoteTagStore : RemoteTagStore {
     fun ids(uid: String): Set<String> = live(uid).keys
 
     /** Another of [uid]'s devices saves a tag called [name] with the color [color] on the songs [tabIds]; the [id] is new unless given */
-    fun saveOnAnotherDevice(uid: String, name: String, tabIds: List<String>, color: String = TagColor.Red.hex, id: String = idOf(uid, name) ?: RemotePlaylists.newId()) {
+    fun saveOnAnotherDevice(uid: String, name: String, tabIds: List<String>, id: String = idOf(uid, name) ?: RemotePlaylists.newId(), color: String = TagColor.Red.hex) {
         val entries = tabIds.map { PlaylistSync.Entry(it, transpose = 0, dateAdded = 0) }
         write(uid, id, RemoteTags.document(dateCreated = 0, RemoteTags.contentOf(name, color, entries)))
     }
