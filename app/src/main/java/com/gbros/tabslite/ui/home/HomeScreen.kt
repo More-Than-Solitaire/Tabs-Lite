@@ -130,6 +130,7 @@ fun NavGraphBuilder.homeScreen(
     onNavigateToTuner: () -> Unit,
     onNavigateToAdvancedSettings: () -> Unit,
     onNavigateToReviewResponses: () -> Unit,
+    onNavigateToDrafts: () -> Unit,
     /** Shows a tab beside the lists on a wide window */
     tabPane: TabPane? = null,
 ) {
@@ -203,6 +204,7 @@ fun NavGraphBuilder.homeScreen(
                     toTuner = onNavigateToTuner,
                     toAdvancedSettings = onNavigateToAdvancedSettings,
                     toReviewResponses = onNavigateToReviewResponses,
+                    toDrafts = onNavigateToDrafts,
                 ),
             )
         }
@@ -259,6 +261,8 @@ class HomeNavigation(
     val toAdvancedSettings: () -> Unit = {},
     /** The list of what moderators answered about the user's tabs and fixes */
     val toReviewResponses: () -> Unit = {},
+    /** The list of unfinished tabs */
+    val toDrafts: () -> Unit = {},
 )
 
 /** The home screen: Favorites, Popular and the playlists, with search and the main menu */

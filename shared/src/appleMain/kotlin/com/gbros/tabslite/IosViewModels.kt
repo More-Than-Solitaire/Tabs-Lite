@@ -97,9 +97,10 @@ class IosViewModels(
 
     /**
      * The create screen's ViewModel. [tabId] is the tab a new version starts from, [importFile] a document
-     * whose text is imported, and [songQuery] the song search to start with when [songId] is null.
+     * whose text is imported, [songQuery] the song search to start with when [songId] is null, and [draft] the
+     * editor of the draft to carry on from.
      */
-    fun createTab(songId: String?, tabId: String?, editTabId: String?, importFile: String?, editOwn: Boolean, songQuery: String?): CreateTabViewModel = CreateTabViewModel(
+    fun createTab(songId: String?, tabId: String?, editTabId: String?, importFile: String?, editOwn: Boolean, songQuery: String?, draft: String?): CreateTabViewModel = CreateTabViewModel(
         selectedSongId = songId,
         startingContentTabId = tabId,
         editTabId = editTabId,
@@ -113,6 +114,7 @@ class IosViewModels(
         importFile = importFile?.let { document -> { app.documents.readText(document) ?: throw IllegalStateException("Couldn't read the file to import") } },
         editOwn = editOwn,
         initialSongQuery = songQuery,
+        draftToOpen = draft,
     )
 
     /** The tuner screen's ViewModel */

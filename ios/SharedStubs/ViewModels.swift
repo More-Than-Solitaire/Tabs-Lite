@@ -446,7 +446,7 @@ public protocol ViewModelFactory: AnyObject {
     /// `songId` nil: a new tab whose song is picked in the editor, starting with a search for `songQuery`.
     /// `editOwn`: change the tab `editTabId` in place (the user's own private or pending tab) rather than suggest a
     /// fix to it
-    func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?) -> any CreateTabViewModeling
+    func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling
     func tuner() -> any TunerViewModeling
     func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling
     func advancedSettings() -> any AdvancedSettingsViewModeling

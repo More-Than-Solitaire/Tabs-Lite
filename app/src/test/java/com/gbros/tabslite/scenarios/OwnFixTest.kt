@@ -232,9 +232,9 @@ class OwnFixTest {
         val fix = newSuggestFix(tab.songId, tab.tabId)
         assertEquals("Please submit this as a new version.", fix.state.shown().declinedReason)
         fix.makeNewVersion()
-        fix.state.shown()
+        val draft = fix.state.shown().newVersionOf?.draft
 
-        val version = newCreateTab(tab.songId, startingTabId = tab.tabId).state.shown()
+        val version = newCreateTab(tab.songId, startingTabId = tab.tabId, draft = draft).state.shown()
         assertEquals(FIXED, version.content)
         assertFalse(version.keepPrivate)
         assertNull(version.declinedReason)

@@ -1,5 +1,8 @@
 package com.gbros.tabslite.testing
 
+import com.gbros.tabslite.data.tab.DraftKind
+import com.gbros.tabslite.data.tab.DraftSummary
+import com.gbros.tabslite.ui.drafts.DraftsViewModel
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.tab.editor.EditorClipboard
 import com.gbros.tabslite.ui.review.ReviewResponsesUiState
@@ -560,8 +563,29 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
     /** The chords copied last, shared by every create tab screen */
     private val editorClipboard: EditorClipboard get() = container.editorClipboard
 
-    fun newCreateTab(songId: String? = null, startingTabId: String? = null, importFile: (suspend () -> String)? = null, songQuery: String? = null, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
-        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, settings, account, feedback, reviews, editorClipboard, importFile = importFile, initialSongQuery = songQuery, savedState = savedState, ioDispatcher = dispatcher))
+    fun newCreateTab(songId: String? = null, startingTabId: String? = null, importFile: (suspend () -> String)? = null, songQuery: String? = null, savedState: SavedStateHandle = SavedStateHandle(), draft: String? = null): TestCreateTabScreen {
+        val viewModel = keep(CreateTabViewModel(songId, startingTabId, null, tabs, playlists, settings, account, feedback, reviews, editorClipboard, importFile = importFile, initialSongQuery = songQuery, draftToOpen = draft, savedState = savedState, ioDispatcher = dispatcher))
+        return TestCreateTabScreen(viewModel, editorClipboard).also(::open)
+    }
+
+    /** Open the list of drafts, as from the main menu */
+    fun newDrafts(): TestDraftsScreen = TestDraftsScreen(keep(DraftsViewModel(tabs))).also(::open)
+
+    /** The drafts on this device, as the list of them shows them */
+    fun drafts(): List<DraftSummary> = newDrafts().state.shown().drafts
+
+    /** Carry on from [draft], as from the list of drafts or its song's version menu */
+    fun openDraft(draft: DraftSummary, savedState: SavedStateHandle = SavedStateHandle()): TestCreateTabScreen {
+        val changesTab = draft.kind == DraftKind.Fix || draft.kind == DraftKind.OwnTab
+        val viewModel = keep(
+            CreateTabViewModel(
+                if (draft.kind == DraftKind.NewTab) draft.startedFrom else draft.songId,
+                draft.startedFrom.takeIf { draft.kind == DraftKind.NewVersion },
+                draft.startedFrom.takeIf { changesTab },
+                tabs, playlists, settings, account, feedback, reviews, editorClipboard,
+                editOwn = draft.kind == DraftKind.OwnTab, draftToOpen = draft.editor, savedState = savedState, ioDispatcher = dispatcher,
+            )
+        )
         return TestCreateTabScreen(viewModel, editorClipboard).also(::open)
     }
 
