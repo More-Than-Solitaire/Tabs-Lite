@@ -188,20 +188,18 @@ internal fun TabHeader(
 private fun TabTags(names: List<String>, onClick: () -> Unit) {
     val description = stringResource(R.string.song_tags_description, names.joinToString())
     val editLabel = stringResource(R.string.action_edit_tags)
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .clip(MaterialTheme.shapes.small)
-                .clickable(onClickLabel = editLabel, role = Role.Button, onClick = onClick)
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 12.dp)
-                .clearAndSetSemantics { contentDescription = description },
-        ) {
-            Icon(Icons.AutoMirrored.Filled.Label, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-            Text(names.joinToString(TAG_SEPARATOR), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClickLabel = editLabel, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(end = 8.dp)
+            .clearAndSetSemantics { contentDescription = description },
+    ) {
+        Icon(Icons.AutoMirrored.Filled.Label, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        Text(names.joinToString(TAG_SEPARATOR), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
