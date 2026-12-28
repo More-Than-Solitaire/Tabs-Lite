@@ -735,10 +735,10 @@
     <string name="message_import_folder_offline" translation_description="Shown after importing a folder of tab files when it ended early because the server couldn't be reached">The import ended early because the internet connection was lost.</string>
     <string name="action_open_playlist" translation_description="Button after importing a folder of tab files that opens the playlist they were added to">Open playlist</string>
     <string name="action_export_playlist" translation_description="Item in the menu on a playlist's screen that opens a dialog for exporting its songs to files. It's not the backup of all playlists (app_action_export_playlists).">Export songs</string>
-    <string name="title_export_playlist" translation_description="Title of the dialog for exporting the songs of a playlist to files">Export this playlist\'s songs</string>
-    <string name="message_export_playlist" translation_description="Explains the export formats in the Export this playlist's songs dialog, except the song list">Pick a folder, and each song becomes a file in it, in a new folder named after the playlist.</string>
-    <string name="action_export_song_list" translation_description="Option in the Export this playlist's songs dialog that saves a text file with only the title and artist of each song">Song list</string>
-    <string name="description_export_song_list" translation_description="Explains the Song list option in the Export this playlist's songs dialog">One text file with just the titles and artists, in order.</string>
+    <string name="title_export_playlist" translation_description="Title of the dialog for exporting the songs of a playlist to files">Export songs</string>
+    <string name="message_export_playlist" translation_description="Explains the export formats in the Export songs dialog, except the song list">Pick a folder, and each song becomes a file in it, in a new folder named after the playlist.</string>
+    <string name="action_export_song_list" translation_description="Option in the Export songs dialog that saves a text file with only the title and artist of each song">Song list</string>
+    <string name="description_export_song_list" translation_description="Explains the Song list option in the Export songs dialog">One text file with just the titles and artists, in order.</string>
     <string name="message_export_playlist_progress" translation_description="Shown while a playlist's songs are exported. %1$d is how many songs are done and %2$d how many there are.">%1$d of %2$d songs</string>
     <plurals name="export_playlist_exported" translation_description="How many songs of a playlist were exported">
         <item quantity="one">Exported %d song.</item>

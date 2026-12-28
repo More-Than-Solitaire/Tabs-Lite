@@ -769,7 +769,7 @@
       }
     },
     "action_export_song_list": {
-      "comment": "Option in the Export this playlist's songs dialog that saves a text file with only the title and artist of each song",
+      "comment": "Option in the Export songs dialog that saves a text file with only the title and artist of each song",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3313,7 +3313,7 @@
       }
     },
     "description_export_song_list": {
-      "comment": "Explains the Song list option in the Export this playlist's songs dialog",
+      "comment": "Explains the Song list option in the Export songs dialog",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6146,7 +6146,7 @@
       }
     },
     "message_export_playlist": {
-      "comment": "Explains the export formats in the Export this playlist's songs dialog, except the song list",
+      "comment": "Explains the export formats in the Export songs dialog, except the song list",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -11610,7 +11610,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Export this playlist's songs"
+            "value": "Export songs"
           }
         }
       }
