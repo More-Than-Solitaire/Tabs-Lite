@@ -10,6 +10,8 @@ struct SongRow: View {
     var hasNewResponse = false
     /// The user's tags on the song
     var tags: [SongTag] = []
+    /// One more line, or nil for none
+    var detail: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -31,6 +33,7 @@ struct SongRow: View {
                     if let status = tab.reviewStatus { status.font(.caption).foregroundStyle(.secondary) }
                 }
                 if !tags.isEmpty { TagLabelLine(tags: tags).font(.caption) }
+                if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
             }
             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
             if hasNewResponse { NewReviewResponseIcon() }

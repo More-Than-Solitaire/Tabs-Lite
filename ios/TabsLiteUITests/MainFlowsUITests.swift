@@ -333,6 +333,28 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(campfireRow(containing: "Easy songs everyone knows").waitForExistence(timeout: Self.wait), "opening the playlist changed its title or description")
     }
 
+    /// Recently played opens from the Playlists page, and deleting it can be undone there
+    func testDeletingRecentlyPlayedCanBeUndone() {
+        launch("-tab", "playlists")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Recently played")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.wait), "Recently played isn't on the Playlists page")
+        keepScreenshot("playlists-with-saved-search")
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Amazing Grace"].firstMatch.waitForExistence(timeout: Self.wait), "the song played last isn't listed")
+
+        app.navigationBars.buttons["More options"].firstMatch.tap()
+        app.buttons["Delete"].firstMatch.tap()
+        let confirm = app.alerts.buttons["Delete"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: Self.wait), "deleting doesn't ask first")
+        confirm.tap()
+
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.wait), "deleting can't be undone")
+        XCTAssertFalse(row.exists)
+        undo.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: Self.wait), "Undo didn't bring it back")
+    }
+
     /// While casting, the toolbar leaves room for the title, so favoriting and adding to a playlist are in the menu
     func testCastRemoteHasFavoriteAndPlaylistsInItsMenu() {
         launch("-pro", "-casting", "-route", "tabslite://tab/sample-amazing-grace")

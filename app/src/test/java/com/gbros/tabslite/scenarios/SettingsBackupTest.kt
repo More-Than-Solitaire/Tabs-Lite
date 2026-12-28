@@ -54,10 +54,10 @@ class SettingsBackupTest {
     /** A tuning the user made */
     private val myTuning = Tuning("custom_1", TunerInstrument.Guitar, listOf(38, 45, 50, 55, 59, 62), isPlus = true, customName = "Mine")
 
-    /** The settings now */
+    /** The settings now, except that Recently played was added, which every start does and no backup has */
     private fun TestApp.savedSettings(): Settings {
         settle()
-        return runBlocking { settings.current() }
+        return runBlocking { settings.current() }.copy(recentlyPlayedAdded = false)
     }
 
     /** Changes every setting that goes in backups from its default */

@@ -295,6 +295,41 @@ extension TagChange {
     }
 }
 
+extension SharedStubs.SearchDefinition {
+    init(_ definition: Shared.SearchDefinition) {
+        self.init(
+            query: definition.query,
+            kinds: definition.kinds.map { Set($0.map { $0.sameCase(in: SharedStubs.TabType.self) }) },
+            tagIds: Set(definition.tagIds.map { Int($0.intValue) }),
+            recent: definition.recent?.sameCase(in: SharedStubs.Recent.self)
+        )
+    }
+
+    var kotlin: Shared.SearchDefinition {
+        Shared.SearchDefinition(
+            query: query,
+            kinds: kinds.map { Set($0.map { $0.sameCase(in: Shared.TabType.self) }) },
+            tagIds: Set(tagIds.map { KotlinInt(int: Int32($0)) }),
+            recent: recent?.sameCase(in: Shared.Recent.self)
+        )
+    }
+}
+
+extension SharedStubs.SavedSearchDetails {
+    init(_ details: Shared.SavedSearchDetails) {
+        self.init(id: Int(details.id), name: details.search.name, definition: SharedStubs.SearchDefinition(details.definition), tagNames: details.tagNames)
+    }
+}
+
+extension SharedStubs.PlaylistsItem {
+    init(_ item: any Shared.PlaylistsItem) {
+        self = switch onEnum(of: item) {
+        case .ofPlaylist(let item): .ofPlaylist(SharedStubs.Playlist(item.playlist))
+        case .ofSearch(let item): .ofSearch(SharedStubs.SavedSearchDetails(item.details))
+        }
+    }
+}
+
 extension SharedStubs.SearchTagsUiState {
     init(_ state: Shared.SearchTagsUiState) {
         self.init(tags: state.tags.map { Item(tag: SharedStubs.SongTag($0.tag), songCount: Int($0.songCount), picked: $0.picked) })
@@ -376,6 +411,7 @@ extension SharedStubs.HomeUiState {
         favorites = SharedStubs.SongListUiState(state.favorites)
         popular = SharedStubs.SongListUiState(state.popular)
         playlists = state.playlists.map(SharedStubs.Playlist.init)
+        playlistItems = state.playlistItems.map { SharedStubs.PlaylistsItem($0) }
         playlistsSortBy = state.playlistsSortBy.sameCase(in: SharedStubs.PlaylistsSortBy.self)
         sharedPlaylistSyncIds = state.sharedPlaylistSyncIds
         playlistsSharedWithPeople = state.playlistsSharedWithPeople
@@ -483,8 +519,19 @@ extension SharedStubs.SearchUiState {
             allResultsLoaded: state.allResultsLoaded
         )
         tags = state.tags.map(SharedStubs.SongTag.init)
-        taggedTabs = state.taggedTabs.map(SharedStubs.Tab.init)
-        isTagSearch = state.isTagSearch
+        recent = state.recent?.sameCase(in: SharedStubs.Recent.self)
+        localResults = state.localResults.map { found in
+            SharedStubs.FoundTab(tab: SharedStubs.Tab(found.tab), at: found.at.map { Date(timeIntervalSince1970: $0.doubleValue / 1000) })
+        }
+        isLocal = state.isLocal
+        saved = state.saved.map {
+            SharedStubs.SavedSearchUiState(id: Int($0.id), name: $0.name, isChanged: $0.isChanged, hasMissingTag: $0.hasMissingTag)
+        }
+        canSave = state.canSave
+        explainSavedSearches = state.explainSavedSearches
+        isDeleted = state.isDeleted
+        keepPlayHistory = state.keepPlayHistory
+        userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
     }
 }
 

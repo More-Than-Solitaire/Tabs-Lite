@@ -19,6 +19,15 @@ final class StateCollector {
         }
     }
 
+    /// Collects a flow whose value can be null, which SKIE gives a type of its own
+    init<T>(_ flow: SkieSwiftOptionalStateFlow<T>, _ onValue: @escaping @MainActor (T?) -> Void) {
+        task = Task { @MainActor in
+            for await value in flow {
+                onValue(value)
+            }
+        }
+    }
+
     deinit { task?.cancel() }
 }
 
@@ -83,8 +92,13 @@ final class TabSearchBarAdapter: TabSearchBarViewModeling {
     private(set) var suggestions: SharedStubs.SearchSuggestionsUiState
     private(set) var kinds: Set<SharedStubs.TabType>
     private(set) var tags: SharedStubs.SearchTagsUiState
+    private(set) var recent: SharedStubs.Recent?
+    private(set) var hasPlayHistory: Bool
     @ObservationIgnored private var collector: StateCollector?
     @ObservationIgnored private var tagsCollector: StateCollector?
+    @ObservationIgnored private var recentCollector: StateCollector?
+    @ObservationIgnored private var historyCollector: StateCollector?
+    @ObservationIgnored private var revisionCollector: StateCollector?
     @ObservationIgnored private var kindsCollector: StateCollector?
 
     init(_ kotlin: Shared.TabSearchBarViewModel) {
@@ -93,11 +107,20 @@ final class TabSearchBarAdapter: TabSearchBarViewModeling {
         suggestions = SharedStubs.SearchSuggestionsUiState(kotlin.suggestions.value)
         kinds = Self.mirrored(kotlin.kinds.value)
         tags = SharedStubs.SearchTagsUiState(kotlin.searchTags.value)
+        recent = kotlin.recent.value?.sameCase(in: SharedStubs.Recent.self)
+        hasPlayHistory = kotlin.hasPlayHistory.value.boolValue
         collector = StateCollector(kotlin.suggestions) { [weak self] value in
             self?.suggestions = SharedStubs.SearchSuggestionsUiState(value)
         }
         kindsCollector = StateCollector(kotlin.kinds) { [weak self] value in self?.kinds = Self.mirrored(value) }
         tagsCollector = StateCollector(kotlin.searchTags) { [weak self] value in self?.tags = SharedStubs.SearchTagsUiState(value) }
+        recentCollector = StateCollector(kotlin.recent) { [weak self] value in self?.recent = value?.sameCase(in: SharedStubs.Recent.self) }
+        historyCollector = StateCollector(kotlin.hasPlayHistory) { [weak self] value in self?.hasPlayHistory = value.boolValue }
+        // opening a saved search sets the query, which the field otherwise only sets itself
+        revisionCollector = StateCollector(kotlin.revision) { [weak self] _ in
+            guard let self, query != self.kotlin.query else { return }
+            query = self.kotlin.query
+        }
     }
 
     private static func mirrored(_ kinds: Set<Shared.TabType>) -> Set<SharedStubs.TabType> {
@@ -112,6 +135,7 @@ final class TabSearchBarAdapter: TabSearchBarViewModeling {
     func onOpened() { kotlin.onOpened() }
     func onKindToggled(kind: SharedStubs.TabType) { kotlin.onKindToggled(kind: kind.sameCase(in: Shared.TabType.self)) }
     func onTagToggled(tagId: Int) { kotlin.onTagToggled(tagId: Int32(tagId)) }
+    func onRecentToggled(recent: SharedStubs.Recent) { kotlin.onRecentToggled(recent: recent.sameCase(in: Shared.Recent.self)) }
     func onTextButtonUsed(button: SharedStubs.SearchTextButton) {
         UsageMetrics.shared.searchTextButtonUsed(place: "search", button: button.sameCase(in: Shared.SearchTextButton.self).metricName)
     }
@@ -179,6 +203,10 @@ final class HomeAdapter: ViewModelAdapter<Shared.HomeViewModel, Shared.HomeUiSta
     func sortPopular(sortBy: SharedStubs.SortBy) { kotlin.sortPopular(sortBy: sortBy.sameCase(in: Shared.SortBy.self)) }
     func sortPlaylists(sortBy: SharedStubs.PlaylistsSortBy) { kotlin.sortPlaylists(sortBy: sortBy.sameCase(in: Shared.PlaylistsSortBy.self)) }
     func createPlaylist(title: String, description: String) { kotlin.createPlaylist(title: title, description: description) }
+    func deleteSavedSearch(id: Int) { kotlin.deleteSavedSearch(id: Int32(id)) }
+    func onUserMessageAction(action: SharedStubs.UserMessage.Action) {
+        kotlin.onUserMessageAction(action: action.sameCase(in: Shared.UserMessage.Action.self))
+    }
     func deletePlaylist(playlistId: Int) { kotlin.deletePlaylist(playlistId: Int32(playlistId)) }
     func removeFavorite(entry: SharedStubs.PlaylistEntry) { kotlin.removeFavorite(entry: entry.kotlin) }
     // it only throws when the refresh indicator is cancelled; the fetch itself carries on
@@ -231,6 +259,21 @@ final class SearchAdapter: ViewModelAdapter<Shared.SearchViewModel, Shared.Searc
     func onRetry() { kotlin.onRetry() }
     func onTypeToggled(type: SharedStubs.TabType) { kotlin.onTypeToggled(type: type.sameCase(in: Shared.TabType.self)) }
     func onSearchAllTypes() { kotlin.onSearchAllTypes() }
+    func onTagRemoved(tagId: Int) { kotlin.onTagRemoved(tagId: Int32(tagId)) }
+    func onRecentRemoved() { kotlin.onRecentRemoved() }
+    func changeTo(definition: SharedStubs.SearchDefinition) { kotlin.changeTo(definition: definition.kotlin) }
+    func save(name: String) { kotlin.save(name: name) }
+    func updateSaved() { kotlin.updateSaved() }
+    func renameSaved(name: String) { kotlin.renameSaved(name: name) }
+    func deleteSaved() { kotlin.deleteSaved() }
+    func onSavedSearchesExplained() { kotlin.onSavedSearchesExplained() }
+    func removeFromHistory(tab: SharedStubs.Tab) {
+        guard let found = kotlin.state.value.localResults.first(where: { $0.tab.tabId == tab.tabId }) else { return }
+        kotlin.removeFromHistory(tab: found.tab)
+    }
+    func clearPlayHistory() { kotlin.clearPlayHistory() }
+    func setKeepPlayHistory(keep: Bool) { kotlin.setKeepPlayHistory(keep: keep) }
+    func onUserMessageShown() { kotlin.onUserMessageShown() }
 }
 
 final class SongVersionAdapter: ViewModelAdapter<Shared.SongVersionViewModel, Shared.SongVersionUiState, SharedStubs.SongVersionUiState>, SongVersionViewModeling {

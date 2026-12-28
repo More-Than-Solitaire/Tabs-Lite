@@ -235,8 +235,12 @@ struct RouteDestination: View {
             WithViewModel(make: { (factory.sharedPlaylist(shareId: shareId), invite.map { factory.join(target: .playlist, id: shareId, secret: $0) }) }) { viewModels in
                 SharedPlaylistScreen(viewModel: viewModels.0, join: viewModels.1)
             }
-        case .search(let query, let tagIds):
-            WithViewModel(make: { factory.search(query: query, tagIds: tagIds) }) { SearchResultsScreen(viewModel: $0, purpose: .search) }
+        case .search(let query, let tagIds, let recent):
+            WithViewModel(make: { factory.search(definition: SearchDefinition(query: query, tagIds: tagIds, recent: recent)) }) {
+                SearchResultsScreen(viewModel: $0, purpose: .search)
+            }
+        case .savedSearch(let id):
+            WithViewModel(make: { factory.savedSearch(id: id) }) { SearchResultsScreen(viewModel: $0, purpose: .search) }
         case .artistSongs(let artistId):
             WithViewModel(make: { factory.artistSongs(artistId: artistId) }) { SearchResultsScreen(viewModel: $0, purpose: .artist) }
 

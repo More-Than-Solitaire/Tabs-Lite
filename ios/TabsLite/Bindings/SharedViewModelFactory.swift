@@ -95,10 +95,9 @@ final class SharedViewModelFactory: ViewModelFactory {
 
     private var kotlin: Shared.IosViewModels { app.viewModels }
 
-    func home() -> any HomeViewModeling { HomeAdapter(kotlin.home()) }
-    func search(query: String, tagIds: Set<Int>) -> any SearchViewModeling {
-        SearchAdapter(kotlin.search(query: query, tagIds: Set(tagIds.map { KotlinInt(int: Int32($0)) })))
-    }
+    func home() -> any HomeViewModeling { HomeAdapter(kotlin.home(recentlyPlayedName: L.savedSearchName(nil))) }
+    func search(definition: SharedStubs.SearchDefinition) -> any SearchViewModeling { SearchAdapter(kotlin.search(definition: definition.kotlin)) }
+    func savedSearch(id: Int) -> any SearchViewModeling { SearchAdapter(kotlin.savedSearch(id: Int32(id))) }
     func artistSongs(artistId: String) -> any SearchViewModeling { SearchAdapter(kotlin.artistSongs(artistId: artistId)) }
 
     func songVersions(songId: String, type: SharedStubs.TabType?) -> any SongVersionViewModeling {

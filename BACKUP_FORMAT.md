@@ -11,6 +11,9 @@ The JSON file that Export backup writes and Import backup reads, on Android and 
   "tags": [
     { "name": "Campfire", "color": "#F76B15", "tabIds": ["7567-1052518"] }
   ],
+  "savedSearches": [
+    { "name": "Fireside Oasis", "query": "oasis", "kinds": ["Chords"], "tags": ["Campfire"], "recent": "played" }
+  ],
   "settings": {
     "theme": "dark",
     "tabs": { "7567-1052518": { "textSize": 18.0, "autoscrollSpeed": 0.4 } }
@@ -18,7 +21,7 @@ The JSON file that Export backup writes and Import backup reads, on Android and 
 }
 ```
 
-The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylist` (`data/playlist/`), `TagBackup` (`data/tag/`), and `SettingsBackup` and `PortableSettings` (`data/`), all in `:shared`; the website's is `web/src/model/playlists.ts` and `tags.ts`.
+The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylist` (`data/playlist/`), `TagBackup` (`data/tag/`), `SavedSearchBackup` (`data/search/`), and `SettingsBackup` and `PortableSettings` (`data/`), all in `:shared`; the website's is `web/src/model/playlists.ts`, `tags.ts` and `searchDefinition.ts`.
 
 ## Rules
 
@@ -26,6 +29,7 @@ The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylis
 - `formatVersion` goes up only for a change that older versions would read wrongly. They then say that the file is from a newer version (apps up to 5.1.2 ignore it). A file without one is from before it was written, and is version 1.
 - `playlists` keeps its shape: every released version reads it, and ignores what's beside it.
 - `tags` are the user's own tags with the IDs of their songs' tabs, which needn't be in a playlist. Importing adds the songs to the tag of the same name (ignoring case and accents), or makes one, and never removes a tag. A new tag gets the file's `color`, any `#RRGGBB`, or one the app picks if there's none or it can't be read; a tag there already is keeps its own. Names are cut to 30 characters; one that can't be read is skipped. Apps up to 5.1.2 ignore the section.
+- `savedSearches` are the searches the user saved: what was typed (`query`), the names of the kinds of tab (the usual ones if there are none: all of them for `recent`, and the ones chosen in settings otherwise), the names of tags and `recent` (`opened`, `played`, or left out for any song). `name` is only left out for a "Recently played" that was changed but not renamed; one that wasn't changed isn't in the file. Importing leaves out a search the user already has, and one with nothing left to look for. The songs that were opened and played are never in the file.
 - Never rename a setting or an option, or use an old name for something else. The names are written out in `PortableSettings`, apart from the Kotlin and database ones, which can change.
 - Importing a setting does what choosing it by hand does: values are checked, and those that need Tabs Lite Pro or an account are skipped without it.
 - Never add account IDs, emails, tokens or purchases.
@@ -65,5 +69,5 @@ The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylis
 
 - True of one device or its microphone: the chord following calibration, the Apple TVs cast to, whether the microphone was asked for, and when the app last reported use and cleared cached tabs.
 - Which tabs were opened and played, and when.
-- Hints already shown or dismissed: the volume keys tip, the chord following tap tip, Import tab's list of formats, the guide to writing tabs, and the sponsors shown.
+- Hints already shown or dismissed: the volume keys tip, the chord following tap tip, Import tab's list of formats, the guide to writing tabs, what saved searches are, and the sponsors shown. Also that Recently played was added to the saved searches, which every install does itself.
 - The account: the account playlists sync with, a sign-in under way, a sponsorship's name and purchase, admin mode, and old tabs to claim.

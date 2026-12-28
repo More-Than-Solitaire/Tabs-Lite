@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.search
 
+import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.ui.common.NewReviewResponseIcon
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -71,7 +72,7 @@ fun NavController.navigateToSongVersion(songId: String, type: TabType? = null) {
 fun NavGraphBuilder.songVersionScreen(
     onNavigateToTabByTabId: (String) -> Unit,
     onNavigateToTabByPlaylistEntryId: (Int) -> Unit,
-    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
+    onNavigateToSearch: (SearchDefinition) -> Unit,
     onNavigateBack: () -> Unit,
     /** Shows a tab beside the versions on a wide window */
     tabPane: TabPane? = null,
@@ -80,7 +81,7 @@ fun NavGraphBuilder.songVersionScreen(
         val route = navBackStackEntry.toRoute<SongVersionRoute>()
         val app = LocalContext.current.appContainer
         val viewModel = viewModel {
-            SongVersionViewModel(route.songId, app.tabs, app.account, app.reviews, app.tags, app.settings, TabType.entries.firstOrNull { it.name == route.type })
+            SongVersionViewModel(route.songId, app.tabs, app.account, app.reviews, app.tags, app.localSearch, app.settings, TabType.entries.firstOrNull { it.name == route.type })
         }
         SongVersionDestination(
             viewModel = viewModel,
@@ -100,7 +101,7 @@ internal fun SongVersionDestination(
     tabPane: TabPane?,
     onNavigateToTabByTabId: (String) -> Unit,
     onNavigateToTabByPlaylistEntryId: (Int) -> Unit,
-    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
+    onNavigateToSearch: (SearchDefinition) -> Unit,
     onNavigateBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -129,7 +130,7 @@ fun SongVersionScreen(
     onRetry: () -> Unit,
     onNavigateToTab: (tabId: String) -> Unit,
     onNavigateBack: () -> Unit,
-    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
+    onNavigateToSearch: (SearchDefinition) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit
 ) {
     Column(
@@ -272,7 +273,7 @@ private fun SongVersionScreenPreview() {
             onRetry = {},
             onNavigateToTab = {},
             onNavigateBack = {},
-            onNavigateToSearch = { _, _ -> },
+            onNavigateToSearch = {},
             onNavigateToPlaylistEntry = {},
         )
     }

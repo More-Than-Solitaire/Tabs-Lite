@@ -3,6 +3,7 @@ package com.gbros.tabslite.data.history
 import androidx.sqlite.SQLiteException
 import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.SettingsRepository
+import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +43,16 @@ class PlayHistoryRepository(
 
     /** Forgets everything that was opened or played */
     suspend fun clear() = dataAccess.clearPlayHistory()
+
+    /** Forgets that a tab was opened or played, with every other version of its song that was, since they're shown as one */
+    fun forget(tab: Tab) {
+        scope.launch {
+            storing("data.forget_play") {
+                val versions = if (tab.songId.isBlank() || tab.songId == "0") emptyList() else dataAccess.getTabIdsOfSong(tab.songId)
+                dataAccess.removeFromPlayHistory((versions + tab.tabId).distinct())
+            }
+        }
+    }
 
     /** Forgets what was last opened longer ago than [KEPT_FOR], in the background */
     fun start() {

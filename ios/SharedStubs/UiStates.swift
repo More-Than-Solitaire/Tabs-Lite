@@ -61,6 +61,8 @@ public struct HomeUiState: Hashable, Sendable {
     public var favorites = SongListUiState()
     public var popular = SongListUiState(sortBy: .popularity)
     public var playlists: [Playlist] = []
+    /// `playlists` and the saved searches together, in the order they're listed
+    public var playlistItems: [PlaylistsItem] = []
     public var playlistsSortBy: PlaylistsSortBy = .dateModified
     public var sharedPlaylistSyncIds: Set<String> = []
     /// The sync IDs of the playlists the account shares with people
@@ -179,15 +181,28 @@ public struct SearchSuggestionsUiState: Hashable, Sendable {
 public struct SearchUiState: Hashable, Sendable {
     public var query = ""
     public var results: [SongSearchResult] = []
-    /// The tags the results have; with any, the results are `taggedTabs` instead of `results`
+    /// The tags the results have; with any, the results are `localResults` instead of `results`
     public var tags: [SongTag] = []
-    /// The tabs on this device that have all of `tags` and match `query`
-    public var taggedTabs: [Tab] = []
-    /// Whether only the user's tagged songs were searched, on this device
-    public var isTagSearch = false
+    /// Whether the results are tabs that were opened or played on this device, or nil for any tab
+    public var recent: Recent? = nil
+    /// The tabs on this device that have all of `tags`, are `recent` and match `query`, as many as were scrolled to
+    public var localResults: [FoundTab] = []
+    /// Whether only this device's songs were searched, by the user's tags or play history
+    public var isLocal = false
     public var selectedTypes: Set<TabType>? = nil
     public var loadingState: LoadingState = .loading
     public var allResultsLoaded = false
+    /// The saved search this is, or nil if it isn't saved
+    public var saved: SavedSearchUiState? = nil
+    /// Whether it can be saved; not an artist's songs, or a saved search that hasn't changed
+    public var canSave = false
+    /// Whether to say what saved searches are, before the first one that's opened
+    public var explainSavedSearches = false
+    /// Whether the saved search is gone, so there's nothing to show
+    public var isDeleted = false
+    /// Whether the app remembers which tabs are opened and played
+    public var keepPlayHistory = true
+    public var userMessage: UserMessage? = nil
     public init(query: String = "", results: [SongSearchResult] = [], selectedTypes: Set<TabType>? = nil, loadingState: LoadingState = .loading, allResultsLoaded: Bool = false) {
         self.query = query
         self.results = results
@@ -200,6 +215,11 @@ public struct SearchUiState: Hashable, Sendable {
     public var canSearchAllTypes: Bool {
         guard allResultsLoaded, loadingState == .success, let selectedTypes else { return false }
         return selectedTypes.count < TabType.allCases.count
+    }
+
+    /// Whether there's nothing left to look for, as the only tags of the saved search were deleted
+    public var hasNothingToFind: Bool {
+        saved?.hasMissingTag == true && query.trimmingCharacters(in: .whitespaces).isEmpty && tags.isEmpty && recent == nil
     }
 }
 

@@ -1,5 +1,6 @@
 package com.gbros.tabslite.utilities
 
+import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.audio.ChordFollowCalibrationResult
 import com.gbros.tabslite.audio.ChordFollowSessionMetrics
 import com.gbros.tabslite.audio.SeekPrecision
@@ -110,6 +111,15 @@ object UsageMetrics {
     /** The user picked a value of [group] to filter the list on [page] by; which value is never sent */
     fun songFilterPicked(page: String, group: String) {
         count("song_filter.picked", null, mapOf("page" to page, "group" to group))
+    }
+
+    /** The user saved a search; only which kinds of filter it has is sent, never what it looks for or is called */
+    fun searchSaved(definition: SearchDefinition) {
+        count(
+            "saved_search.created",
+            null,
+            mapOf("text" to definition.query.isNotBlank().toString(), "tags" to definition.tagIds.isNotEmpty().toString(), "recent" to (definition.recent?.name?.lowercase() ?: "none")),
+        )
     }
 
     /** The user tapped a button that types search syntax, in the search bar ("search") or the filter of a list ("favorites") */
@@ -469,7 +479,7 @@ object UsageMetrics {
     }
 
     /**
-     * Once per screen, however many pages it loads. [kind] is "title" (a search), "artist" (an
+     * Once per screen, however many pages it loads. [kind] is "title" (a search), "tag" or "recent" (on this device), "saved" (a saved search), "artist" (an
      * artist's songs) or "song_selection" (picking the song for a new tab).
      */
     fun searchScreenOpened(kind: String) {

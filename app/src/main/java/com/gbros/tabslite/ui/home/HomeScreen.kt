@@ -1,5 +1,7 @@
 package com.gbros.tabslite.ui.home
 
+import com.gbros.tabslite.ui.common.UserMessage
+import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.ui.common.SongSelectionTagsDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.size
@@ -129,9 +131,10 @@ fun NavController.popUpToHome() {
 
 /** Registers the home screen's destination */
 fun NavGraphBuilder.homeScreen(
-    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
+    onNavigateToSearch: (SearchDefinition) -> Unit,
     onNavigateToTab: (String, TabSource) -> Unit,
     onNavigateToPlaylist: (Int) -> Unit,
+    onNavigateToSavedSearch: (Int) -> Unit,
     onNavigateToPlaylistEntry: (Int, TabSource?) -> Unit,
     onNavigateToCreateTab: (importUri: String?) -> Unit,
     onNavigateToAccount: () -> Unit,
@@ -145,6 +148,7 @@ fun NavGraphBuilder.homeScreen(
     composable<HomeRoute> {
         val context = LocalContext.current
         val app = context.appContainer
+        val recentlyPlayedName = stringResource(R.string.saved_search_recently_played)
         val viewModel = viewModel {
             // the application, not this activity, which the ViewModel outlives when it's recreated
             val appContext = context.applicationContext
@@ -153,7 +157,7 @@ fun NavGraphBuilder.homeScreen(
                 override fun isFull() = isStorageFull(appContext)
                 override fun restartApp() = restartApp(appContext)
             }
-            HomeViewModel(app.tabs, app.playlists, app.tags, app.account, app.settings, app.reviews, storage = storage, feedback = app.feedback, documents = app.documents, folderImporter = app.folderImporter)
+            HomeViewModel(app.tabs, app.playlists, app.tags, app.localSearch, app.savedSearches, app.account, app.settings, app.reviews, storage = storage, feedback = app.feedback, documents = app.documents, folderImporter = app.folderImporter, recentlyPlayedName = recentlyPlayedName)
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
         LaunchedEffect(viewModel) {
@@ -189,6 +193,7 @@ fun NavGraphBuilder.homeScreen(
                 onDismissImportTabFormats = viewModel::dismissImportTabFormats,
                 onStorageFullTryAgain = viewModel::onStorageFullTryAgain,
                 onUserMessageShown = viewModel::onUserMessageShown,
+                onUserMessageAction = viewModel::onUserMessageAction,
                 onPageViewed = viewModel::onPageViewed,
             )
         }
@@ -217,6 +222,7 @@ fun NavGraphBuilder.homeScreen(
                     toTab = { id, source -> openTab(TabTarget.Tab(id, source)) { onNavigateToTab(id, source) } },
                     toPlaylistEntry = { id, source -> openTab(TabTarget.PlaylistEntry(id, source)) { onNavigateToPlaylistEntry(id, source) } },
                     toPlaylist = onNavigateToPlaylist,
+                    toSavedSearch = onNavigateToSavedSearch,
                     toCreateTab = onNavigateToCreateTab,
                     toAccount = onNavigateToAccount,
                     toTuner = onNavigateToTuner,
@@ -261,20 +267,24 @@ class HomeActions(
     val onStorageFullTryAgain: () -> Unit = {},
     /** The snackbar finished showing [HomeUiState.userMessage] */
     val onUserMessageShown: () -> Unit = {},
+    /** The user tapped the message's button */
+    val onUserMessageAction: (UserMessage.Action) -> Unit = {},
     /** The user settled on a page, or the screen opened on it */
     val onPageViewed: (HomePage) -> Unit = {},
 )
 
 /** Where the home screen can go */
 class HomeNavigation(
-    /** The search results for a query, only of songs with all the tags if there are any */
-    val toSearch: (query: String, tagIds: Set<Int>) -> Unit = { _, _ -> },
+    /** The results of a search */
+    val toSearch: (SearchDefinition) -> Unit = {},
     /** A tab, with where it was opened from */
     val toTab: (tabId: String, source: TabSource) -> Unit = { _, _ -> },
     /** A tab in a playlist, by its entry */
     val toPlaylistEntry: (entryId: Int, source: TabSource?) -> Unit = { _, _ -> },
     /** A playlist */
     val toPlaylist: (playlistId: Int) -> Unit = {},
+    /** A saved search */
+    val toSavedSearch: (id: Int) -> Unit = {},
     /** The editor for a new tab, filled from the file at [importUri] if there is one */
     val toCreateTab: (importUri: String?) -> Unit = {},
     /** The account screen */
@@ -402,7 +412,8 @@ fun HomeScreen(
     // drawn last so it's on top of the content
     UserMessageSnackbarHost(
         message = state.userMessage,
-        onMessageShown = actions.onUserMessageShown
+        onMessageShown = actions.onUserMessageShown,
+        onAction = actions.onUserMessageAction,
     )
 }
 
@@ -550,14 +561,16 @@ private fun HomePageContent(
         )
 
         HomePage.Playlists -> PlaylistListView(
-            playlists = state.playlists,
+            items = state.playlistItems,
             sharedSyncIds = state.sharedPlaylistSyncIds,
             sharedWithPeopleSyncIds = state.playlistsSharedWithPeople,
             playlistCount = state.playlistCount,
+            savedSearchCount = state.savedSearchCount,
             query = state.playlistQuery,
             onQueryChange = actions.onSearchPlaylists,
             onCreatePlaylist = actions.onCreatePlaylist,
-            onNavigateToPlaylist = navigation.toPlaylist
+            onNavigateToPlaylist = navigation.toPlaylist,
+            onNavigateToSavedSearch = navigation.toSavedSearch,
         )
     }
 }

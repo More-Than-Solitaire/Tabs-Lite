@@ -187,7 +187,7 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
         state.showAdminMode = store.hasAdminRole
         state.adminMode = store.hasAdminRole && store.settings.adminMode
         state.keepPlayHistory = store.settings.keepPlayHistory
-        state.hasPlayHistory = store.settings.hasPlayHistory
+        state.hasPlayHistory = !store.visits.isEmpty
         state.fillDerivedValues()
         return state
     }
@@ -200,7 +200,7 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
     public func setChordNotation(notation: ChordNotation) { store.settings.chordNotation = notation }
     public func setAdminMode(on: Bool) { if store.hasAdminRole { store.settings.adminMode = on } }
     public func setKeepPlayHistory(on: Bool) { store.settings.keepPlayHistory = on }
-    public func clearPlayHistory() { store.settings.hasPlayHistory = false }
+    public func clearPlayHistory() { store.visits = [] }
 }
 
 @Observable
@@ -331,8 +331,9 @@ public final class FakeViewModelFactory: ViewModelFactory {
     }
 
     public func home() -> any HomeViewModeling { FakeHomeViewModel(store: store, storage: services.storage, feedback: services.feedback) }
-    public func search(query: String, tagIds: Set<Int>) -> any SearchViewModeling { FakeSearchViewModel(store: store, query: query, tagIds: tagIds) }
-    public func artistSongs(artistId: String) -> any SearchViewModeling { FakeSearchViewModel(store: store, query: "", artistId: artistId) }
+    public func search(definition: SearchDefinition) -> any SearchViewModeling { FakeSearchViewModel(store: store, definition: definition) }
+    public func savedSearch(id: Int) -> any SearchViewModeling { FakeSearchViewModel(store: store, savedSearchId: id) }
+    public func artistSongs(artistId: String) -> any SearchViewModeling { FakeSearchViewModel(store: store, artistId: artistId) }
 
     public func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling { FakeSongVersionViewModel(store: store, songId: songId, initialType: type) }
     public func tab(tabId: String, openedWithInvite: Bool) -> any TabViewModeling { FakeTabViewModel(store: store, tabId: tabId, openedWithInvite: openedWithInvite, pdf: services.pdf) }

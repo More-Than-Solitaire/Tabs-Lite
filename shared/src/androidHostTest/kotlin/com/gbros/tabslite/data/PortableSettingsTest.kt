@@ -46,7 +46,7 @@ class PortableSettingsTest {
     /** The fields of [Settings] left out: about this device, hints already shown, or the account (`BACKUP_FORMAT.md`) */
     private val leftOut = setOf(
         "chordFollowCalibration", "savedAppleTvs",
-        "volumeKeysTipShown", "chordFollowTapTipShown", "importTabFormatsDismissed", "tabGuideCardDismissed",
+        "volumeKeysTipShown", "chordFollowTapTipShown", "importTabFormatsDismissed", "tabGuideCardDismissed", "recentlyPlayedAdded", "savedSearchesExplained",
         "adminMode",
     )
 

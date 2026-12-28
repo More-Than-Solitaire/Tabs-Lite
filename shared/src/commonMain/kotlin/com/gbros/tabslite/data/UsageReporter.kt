@@ -4,6 +4,7 @@ import com.gbros.tabslite.AppPlatform
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.ErrorReports
+import com.gbros.tabslite.data.search.isUntouchedDefault
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 import kotlinx.coroutines.CancellationException
@@ -69,6 +70,7 @@ class UsageReporter(
         UsageMetrics.libraryStat("downloaded_tabs", dataAccess().countDownloadedTabs())
         UsageMetrics.libraryStat("tags", dataAccess().getTags().size)
         UsageMetrics.libraryStat("tagged_tabs", dataAccess().countTabsWithTags())
+        UsageMetrics.libraryStat("saved_searches", dataAccess().getSavedSearches().count { !it.isUntouchedDefault })
         // one sample per playlist, for the average size; a few people have hundreds
         for (playlist in playlists.sortedByDescending { it.isFavorites }.take(MAX_REPORTED_PLAYLISTS)) {
             // Favorites comes with a description of its own

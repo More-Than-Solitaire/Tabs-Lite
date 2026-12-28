@@ -32,7 +32,6 @@ public struct FakeSettings: Hashable {
     public var fontSizeSp: Double = 14
     public var adminMode = false
     public var keepPlayHistory = true
-    public var hasPlayHistory = true
     public init() {}
 }
 
@@ -56,6 +55,14 @@ public final class FakeStore {
     public var tags = [SongTag(tagId: 1, name: "Easy", color: TagColor.green.rawValue), SongTag(tagId: 2, name: "Needs work", color: TagColor.orange.rawValue)]
     /// The IDs of the tabs with each tag, by the tag's ID
     public var taggedTabs: [Int: Set<String>] = [1: ["sample-amazing-grace", "sample-susanna"], 2: ["sample-amazing-grace", "sample-greensleeves"]]
+    /// The searches the user saved, last changed first
+    public var savedSearches = [SavedSearchDetails(id: 1, name: nil, definition: SearchDefinition(recent: .played))]
+    /// The saved search deleted last, while deleting it can be undone
+    public var deletedSearch: SavedSearchDetails?
+    /// Whether what saved searches are was explained; true so that screenshots of one don't start with it
+    public var savedSearchesExplained = true
+    /// The tabs opened on this device
+    public var visits = FakeStore.sampleVisits()
     public var settings = FakeSettings()
     /// `EditorClipboard`: the text copied last in any tab editor, or nil if it had no chords
     public var copiedText: CopiedText? = nil

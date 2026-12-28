@@ -1,5 +1,7 @@
 package com.gbros.tabslite
 
+import com.gbros.tabslite.ui.search.savedSearchScreen
+import com.gbros.tabslite.ui.search.navigateToSavedSearch
 import com.gbros.tabslite.ui.review.reviewResponsesScreen
 import com.gbros.tabslite.ui.review.navigateToReviewResponses
 import android.content.Intent
@@ -233,6 +235,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         homeScreen(
             onNavigateToSearch = navController::navigateToSearch,
             onNavigateToTab = navController::navigateToTab,
+            onNavigateToSavedSearch = navController::navigateToSavedSearch,
             onNavigateToPlaylist = navController::navigateToPlaylist,
             onNavigateToPlaylistEntry = navController::navigateToPlaylistEntry,
             onNavigateToCreateTab = { importUri -> navigateToCreateTab(importUri, null) },
@@ -297,6 +300,14 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         searchScreen(
             onNavigateToSongId = navController::navigateToSongVersion,
             onNavigateToSearch = navController::navigateToSearch,
+            onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
+            onNavigateToPlaylistEntryByEntryId = { navController.navigateToPlaylistEntry(it, TabSource.SEARCH) },
+            onNavigateBack = navController::leaveSearch,
+            onNavigateToCreateTab = { songQuery -> navigateToCreateTab(null, songQuery) },
+            tabPane = tabPane,
+        )
+        savedSearchScreen(
+            onNavigateToSongId = navController::navigateToSongVersion,
             onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
             onNavigateToPlaylistEntryByEntryId = { navController.navigateToPlaylistEntry(it, TabSource.SEARCH) },
             onNavigateBack = navController::leaveSearch,

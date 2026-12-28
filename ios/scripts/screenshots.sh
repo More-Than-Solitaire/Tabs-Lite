@@ -96,6 +96,7 @@ shoot 06-tablature -fakes -route tabslite://tab/sample-greensleeves
 shoot 07-playlist -fakes -tab playlists -route tabslite://myplaylist/1
 shoot 08-shared-playlist -fakes -tab playlists -route tabslite://playlist/folk-night
 shoot 09-search -fakes -route tabslite://search/amazing%20grace
+shoot 09b-saved-search -fakes -tab playlists -route tabslite://savedsearch/1
 shoot 10-song-versions -fakes -route tabslite://song/song-amazing-grace
 shoot 11-tuner -fakes -tab tuner
 shoot 12-tuning-picker -fakes -tab tuner -route tabslite://tunings/guitar

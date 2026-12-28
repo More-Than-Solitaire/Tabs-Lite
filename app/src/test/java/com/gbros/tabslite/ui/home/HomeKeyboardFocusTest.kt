@@ -69,7 +69,7 @@ class HomeKeyboardFocusTest {
         compose.setContent {
             inputMode = LocalInputModeManager.current
             AppTheme {
-                HomeScreen(HomeUiState(playlists = playlists, playlistCount = 30), TabsSearchBarState(query = query, onQueryChange = { query = it }, expanded = searchOpen, onExpandedChange = { searchOpen = it }), HomeActions(), SongSelectionActions(), HomeNavigation())
+                HomeScreen(HomeUiState(playlists = playlists, playlistItems = playlists.map(PlaylistsItem::OfPlaylist), playlistCount = 30), TabsSearchBarState(query = query, onQueryChange = { query = it }, expanded = searchOpen, onExpandedChange = { searchOpen = it }), HomeActions(), SongSelectionActions(), HomeNavigation())
             }
         }
     }

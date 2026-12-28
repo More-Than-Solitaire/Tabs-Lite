@@ -118,7 +118,7 @@ class HomeAccessibilityTest {
     fun theLastPlaylistScrollsClearOfTheCreateButton() {
         val playlists = (1..30).map { Playlist(it, true, "Playlist $it", 0, 0, "") }
         show {
-            PlaylistListView(playlists = playlists, sharedSyncIds = emptySet(), onCreatePlaylist = { _, _ -> }, onNavigateToPlaylist = {})
+            PlaylistListView(items = playlists.map(PlaylistsItem::OfPlaylist), sharedSyncIds = emptySet(), onCreatePlaylist = { _, _ -> }, onNavigateToPlaylist = {}, onNavigateToSavedSearch = {})
         }
         // the space above, the playlists, and the space below
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(playlists.size + 1)

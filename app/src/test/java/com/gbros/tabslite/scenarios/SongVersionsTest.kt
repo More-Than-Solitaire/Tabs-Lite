@@ -67,7 +67,7 @@ class SongVersionsTest {
                     tabPane = null,
                     onNavigateToTabByTabId = {},
                     onNavigateToTabByPlaylistEntryId = {},
-                    onNavigateToSearch = { _, _ -> },
+                    onNavigateToSearch = {},
                     onNavigateBack = {},
                 )
             }
@@ -329,7 +329,7 @@ class SongVersionsTest {
                     tabPane = null,
                     onNavigateToTabByTabId = {},
                     onNavigateToTabByPlaylistEntryId = {},
-                    onNavigateToSearch = { _, _ -> },
+                    onNavigateToSearch = {},
                     onNavigateBack = {},
                 )
             }

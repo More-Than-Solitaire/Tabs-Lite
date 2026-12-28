@@ -262,39 +262,17 @@ struct PlaylistsScreen: View {
     @State private var creating = false
     /// The playlist the user is asked about deleting, or nil
     @State private var deleting: Playlist?
+    /// The saved search the user is asked about deleting, or nil
+    @State private var deletingSearch: SavedSearchDetails?
 
     private var state: HomeUiState { viewModel.state }
 
     var body: some View {
         List {
-            ForEach(state.playlists) { playlist in
-                NavigationLink(value: Route.playlist(playlistId: playlist.playlistId)) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(playlist.title).font(.headline)
-                            if state.sharedPlaylistSyncIds.contains(playlist.syncId) {
-                                Image(systemName: "link")
-                                    .foregroundStyle(.secondary)
-                                    .accessibilityLabel(L.s("playlist_shared_status"))
-                            }
-                            if state.playlistsSharedWithPeople.contains(playlist.syncId) {
-                                Image(systemName: "person.2.fill")
-                                    .foregroundStyle(.tint)
-                                    .accessibilityLabel(L.s("playlist_shared_with_people_status"))
-                            }
-                        }
-                        if !playlist.description.isEmpty {
-                            Text(playlist.description).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                // not `role: .destructive`, which would take the row away before the user has confirmed
-                .swipeActions {
-                    Button(L.s("generic_action_delete"), systemImage: "trash") { deleting = playlist }.tint(.red)
-                }
-                .contextMenu {
-                    Button(L.s("generic_action_delete"), systemImage: "trash", role: .destructive) { deleting = playlist }
+            ForEach(state.playlistItems) { item in
+                switch item {
+                case .ofPlaylist(let playlist): row(playlist)
+                case .ofSearch(let details): row(details)
                 }
             }
         }
@@ -311,7 +289,7 @@ struct PlaylistsScreen: View {
         }
         .readableWidth(listMaxWidth)
         .overlay {
-            if state.playlists.isEmpty {
+            if state.playlistItems.isEmpty {
                 ContentUnavailableView(L.s("title_playlists_page"), systemImage: "music.note.list", description: Text(L.s("playlist_empty_description")))
             }
         }
@@ -328,7 +306,61 @@ struct PlaylistsScreen: View {
         .sheet(isPresented: $creating) {
             CreatePlaylistSheet { viewModel.createPlaylist(title: $0, description: $1) }
         }
-        .userMessage(router.selectedTab == .playlists && !router.showingSettings ? state.userMessage : nil, onShown: viewModel.onUserMessageShown)
+        .confirmationDialog(
+            L.s("saved_search_delete_confirm_title"),
+            isPresented: Binding(get: { deletingSearch != nil }, set: { if !$0 { deletingSearch = nil } }),
+            titleVisibility: .visible,
+            presenting: deletingSearch
+        ) { details in
+            Button(L.s("generic_action_delete"), role: .destructive) { viewModel.deleteSavedSearch(id: details.id) }
+        } message: { _ in
+            Text(L.s("saved_search_delete_confirm_message"))
+        }
+        .userMessage(router.selectedTab == .playlists && !router.showingSettings ? state.userMessage : nil, onShown: viewModel.onUserMessageShown) {
+            viewModel.onUserMessageAction(action: $0)
+        }
+    }
+
+    private func row(_ details: SavedSearchDetails) -> some View {
+        NavigationLink(value: Route.savedSearch(id: details.id)) { SavedSearchRow(details: details) }
+            // not `role: .destructive`, as for a playlist
+            .swipeActions {
+                Button(L.s("generic_action_delete"), systemImage: "trash") { deletingSearch = details }.tint(.red)
+            }
+            .contextMenu {
+                Button(L.s("generic_action_delete"), systemImage: "trash", role: .destructive) { deletingSearch = details }
+            }
+    }
+
+    private func row(_ playlist: Playlist) -> some View {
+        NavigationLink(value: Route.playlist(playlistId: playlist.playlistId)) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(playlist.title).font(.headline)
+                    if state.sharedPlaylistSyncIds.contains(playlist.syncId) {
+                        Image(systemName: "link")
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel(L.s("playlist_shared_status"))
+                    }
+                    if state.playlistsSharedWithPeople.contains(playlist.syncId) {
+                        Image(systemName: "person.2.fill")
+                            .foregroundStyle(.tint)
+                            .accessibilityLabel(L.s("playlist_shared_with_people_status"))
+                    }
+                }
+                if !playlist.description.isEmpty {
+                    Text(playlist.description).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+        // not `role: .destructive`, which would take the row away before the user has confirmed
+        .swipeActions {
+            Button(L.s("generic_action_delete"), systemImage: "trash") { deleting = playlist }.tint(.red)
+        }
+        .contextMenu {
+            Button(L.s("generic_action_delete"), systemImage: "trash", role: .destructive) { deleting = playlist }
+        }
     }
 }
 

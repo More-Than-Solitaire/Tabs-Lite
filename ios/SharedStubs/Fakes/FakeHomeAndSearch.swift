@@ -6,14 +6,23 @@ public final class FakeTabSearchBarViewModel: TabSearchBarViewModeling {
     private let store: FakeStore
     public private(set) var query: String
     private var pickedTags: Set<Int>
-    public init(store: FakeStore = .shared, initialQuery: String = "", tagIds: Set<Int> = []) {
+    public private(set) var recent: Recent?
+    public init(store: FakeStore = .shared, definition: SearchDefinition = SearchDefinition()) {
         self.store = store
-        self.query = initialQuery
-        self.pickedTags = tagIds
+        self.query = definition.query
+        self.pickedTags = definition.tagIds
+        self.recent = definition.recent
+    }
+    /// Shows `definition` in the field
+    func show(_ definition: SearchDefinition) {
+        query = definition.query
+        pickedTags = definition.tagIds
+        recent = definition.recent
     }
     public var suggestions: SearchSuggestionsUiState {
-        if pickedTags.isEmpty { return store.suggestions(query: query) }
-        return SearchSuggestionsUiState(tabs: store.tagged(pickedTags, query: query).map { TabSuggestion(tab: $0, entryId: nil, playlistId: nil) }, searches: [])
+        let definition = SearchDefinition(query: query, tagIds: pickedTags, recent: recent)
+        if !definition.isLocal { return store.suggestions(query: query) }
+        return SearchSuggestionsUiState(tabs: store.find(definition).map { TabSuggestion(tab: $0.tab, entryId: nil, playlistId: nil) }, searches: [])
     }
     public var tags: SearchTagsUiState {
         SearchTagsUiState(tags: store.tags.map { tag in
@@ -21,6 +30,8 @@ public final class FakeTabSearchBarViewModel: TabSearchBarViewModeling {
         }.filter { $0.picked || $0.songCount > 0 })
     }
     public func onTagToggled(tagId: Int) { pickedTags.formSymmetricDifference([tagId]) }
+    public var hasPlayHistory: Bool { !store.visits.isEmpty }
+    public func onRecentToggled(recent: Recent) { self.recent = self.recent == recent ? nil : recent }
     public func onQueryChange(newQuery: String) { query = newQuery }
     public func onOpened() {}
     public var kinds: Set<TabType> { store.settings.searchTabTypes }
@@ -38,6 +49,10 @@ public final class FakeHomeViewModel: HomeViewModeling {
     private let feedback: FeedbackSender
     public let tabSearchBarViewModel: any TabSearchBarViewModeling
     private var userMessage: UserMessage?
+    /// Offers to bring back the saved search deleted last
+    private let deletedMessage = UserMessage(.messageSavedSearchDeleted, action: .undoDelete)
+    /// The deleted saved search `deletedMessage` was shown for
+    private var deletedShown: SavedSearchDetails?
     private var importProgress: Double = 0
     private var folderImport = FolderImportState()
     private var selectedEntryIds: Set<Int> = []
@@ -58,6 +73,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
         if let favoritesFilter { state.favorites = filtered(state.favorites, by: favoritesFilter) }
         state.popular = SongListUiState(songs: FakeStore.sortSongs(store.playlistTabs(Playlist.topTabsPlaylistId), by: settings.popularSort), sortBy: settings.popularSort)
         state.playlists = FakeStore.sortPlaylists(store.playlists, by: settings.playlistSort)
+        state.playlistItems = store.savedSearchDetails.map(PlaylistsItem.ofSearch) + state.playlists.map(PlaylistsItem.ofPlaylist)
         state.playlistsSortBy = settings.playlistSort
         state.sharedPlaylistSyncIds = store.sharedSyncIds
         state.playlistsSharedWithPeople = Set(store.playlistMembers.filter { !$0.value.isEmpty }.keys)
@@ -65,7 +81,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
         state.fontStyle = settings.fontStyle
         state.isPlus = store.hasPro
         state.importProgress = importProgress
-        state.userMessage = userMessage
+        state.userMessage = userMessage ?? (store.deletedSearch == nil || deletedShown == store.deletedSearch ? nil : deletedMessage)
         let pickedTabs = Set(pickedSongs(state).map(\.tab.tabId))
         state.selection = SongSelectionUiState(
             selectedEntryIds: selectedEntryIds,
@@ -136,6 +152,10 @@ public final class FakeHomeViewModel: HomeViewModeling {
     public func sortPlaylists(sortBy: PlaylistsSortBy) { store.settings.playlistSort = sortBy }
     public func createPlaylist(title: String, description: String) { store.createPlaylist(title: title, description: description) }
 
+    public func deleteSavedSearch(id: Int) { store.deleteSearch(id: id) }
+    public func onUserMessageAction(action: UserMessage.Action) {
+        if action == .undoDelete { store.restoreDeletedSearch() }
+    }
     public func deletePlaylist(playlistId: Int) { store.deletePlaylist(playlistId) }
     public func removeFavorite(entry: PlaylistEntry) { store.removeEntry(entry.entryId) }
     public func refreshPopular() async {}
@@ -226,71 +246,126 @@ public final class FakeHomeViewModel: HomeViewModeling {
         }
     }
 
-    public func onUserMessageShown() { userMessage = nil }
+    public func onUserMessageShown() {
+        if userMessage == nil { deletedShown = store.deletedSearch }
+        userMessage = nil
+    }
 }
 
 /// Search results, an artist's songs, or picking the song for a new tab
 @Observable
 public final class FakeSearchViewModel: SearchViewModeling {
     private let store: FakeStore
-    private let query: String
     private let artistId: String?
+    /// What's searched for; its kinds are the settings' (or for a local search, all) while they're nil
+    private var definition: SearchDefinition
+    /// The ID of the saved search this is, or nil if it isn't saved
+    private var savedId: Int?
     private var loadingState: LoadingState = .success
-    /// Whether this search is for every kind of tab, whatever the saved ones are
-    private var searchesAllTypes = false
-    public let tabSearchBarViewModel: any TabSearchBarViewModeling
+    private var userMessage: UserMessage?
+    private let searchBar: FakeTabSearchBarViewModel
+    public var tabSearchBarViewModel: any TabSearchBarViewModeling { searchBar }
 
-    /// The tags the songs searched have, if any
-    private let tagIds: Set<Int>
-
-    public init(store: FakeStore = .shared, query: String, artistId: String? = nil, tagIds: Set<Int> = []) {
-        self.tagIds = tagIds
+    public init(store: FakeStore = .shared, definition: SearchDefinition = SearchDefinition(), artistId: String? = nil, savedSearchId: Int? = nil) {
+        let shown = store.savedSearches.first { $0.id == savedSearchId }?.definition ?? definition
         self.store = store
-        self.query = query
         self.artistId = artistId
-        self.tabSearchBarViewModel = FakeTabSearchBarViewModel(store: store, initialQuery: query, tagIds: tagIds)
+        self.definition = shown
+        self.savedId = savedSearchId
+        self.searchBar = FakeTabSearchBarViewModel(store: store, definition: shown)
         // a stand-in for a failed search, to show the error state
-        if query.lowercased() == "offline" { loadingState = .error(message: .messageSearchNoInternet) }
+        if shown.query.lowercased() == "offline" { loadingState = .error(message: .messageSearchNoInternet) }
     }
 
     /// The kinds of tab this search is for
-    private var types: Set<TabType> { searchesAllTypes ? Set(TabType.allCases) : store.settings.searchTabTypes }
+    private var types: Set<TabType> { definition.kinds ?? (definition.isLocal ? Set(TabType.allCases) : store.settings.searchTabTypes) }
 
     public var state: SearchUiState {
-        if !tagIds.isEmpty {
-            var state = SearchUiState(query: query, loadingState: .success, allResultsLoaded: true)
-            state.tags = store.tags.filter { tagIds.contains($0.tagId) }
-            state.taggedTabs = store.tagged(tagIds, query: query)
-            state.isTagSearch = true
-            return state
-        }
         let types = self.types
-        let tabs: [Tab]
-        if let artistId {
-            tabs = store.tabs.values.filter { $0.artistId == artistId && $0.tabType.map(types.contains) == true }.sorted { $0.votes > $1.votes }
-        } else if case .error = loadingState {
-            tabs = []
+        var state = SearchUiState(query: definition.query, selectedTypes: types, loadingState: loadingState, allResultsLoaded: true)
+        if definition.isLocal {
+            state.tags = store.tags.filter { definition.tagIds.contains($0.tagId) }
+            state.recent = definition.recent
+            state.localResults = store.find(definition)
+            state.isLocal = true
         } else {
-            tabs = store.search(query: query, types: types)
+            let tabs: [Tab]
+            if let artistId {
+                tabs = store.tabs.values.filter { $0.artistId == artistId && $0.tabType.map(types.contains) == true }.sorted { $0.votes > $1.votes }
+            } else if case .error = loadingState {
+                tabs = []
+            } else {
+                tabs = store.search(query: definition.query, types: types)
+            }
+            state.results = SongSearchResult.groupBySong(tabs)
         }
-        return SearchUiState(query: query, results: SongSearchResult.groupBySong(tabs), selectedTypes: types, loadingState: loadingState, allResultsLoaded: true)
+        let details = store.savedSearches.first { $0.id == savedId }
+        let isChanged = details.map { $0.definition != definition } ?? false
+        state.saved = details.map { SavedSearchUiState(id: $0.id, name: $0.name, isChanged: isChanged) }
+        state.canSave = artistId == nil && !definition.isEmpty && (savedId == nil || isChanged)
+        state.explainSavedSearches = details != nil && !store.savedSearchesExplained
+        state.isDeleted = savedId != nil && details == nil
+        state.keepPlayHistory = store.settings.keepPlayHistory
+        state.userMessage = userMessage
+        return state
     }
 
     public func onMoreSearchResultsNeeded() {}
 
     public func onRetry() {
-        if case .error = loadingState, query.lowercased() != "offline" { loadingState = .success }
+        if case .error = loadingState, definition.query.lowercased() != "offline" { loadingState = .success }
     }
 
     public func onTypeToggled(type: TabType) {
-        var types = self.types
-        if types.contains(type) { types.remove(type) } else { types.insert(type) }
+        let types = self.types.symmetricDifference([type])
         guard !types.isEmpty else { return }
-        store.settings.searchTabTypes = types
-        searchesAllTypes = false
+        definition.kinds = types
+        if !definition.isLocal, savedId == nil { store.settings.searchTabTypes = types }
     }
 
-    public func onSearchAllTypes() { searchesAllTypes = true }
+    public func onSearchAllTypes() { definition.kinds = Set(TabType.allCases) }
+
+    public func onTagRemoved(tagId: Int) {
+        var changed = definition
+        changed.tagIds.remove(tagId)
+        changeTo(definition: changed)
+    }
+
+    public func onRecentRemoved() {
+        var changed = definition
+        changed.recent = nil
+        changeTo(definition: changed)
+    }
+
+    public func changeTo(definition: SearchDefinition) {
+        var changed = definition
+        if changed.isLocal != self.definition.isLocal { changed.kinds = nil }
+        self.definition = changed
+        searchBar.show(changed)
+    }
+
+    public func save(name: String) {
+        savedId = store.saveSearch(name: name, definition: definition)
+        userMessage = UserMessage(.messageSearchSaved)
+    }
+
+    public func updateSaved() {
+        if let index = store.savedSearches.firstIndex(where: { $0.id == savedId }) { store.savedSearches[index].definition = definition }
+    }
+
+    public func renameSaved(name: String) {
+        if let index = store.savedSearches.firstIndex(where: { $0.id == savedId }) { store.savedSearches[index].name = name }
+    }
+
+    public func deleteSaved() {
+        if let savedId { store.deleteSearch(id: savedId) }
+    }
+
+    public func onSavedSearchesExplained() { store.savedSearchesExplained = true }
+    public func removeFromHistory(tab: Tab) { store.visits.removeAll { $0.tabId == tab.tabId } }
+    public func clearPlayHistory() { store.visits = [] }
+    public func setKeepPlayHistory(keep: Bool) { store.settings.keepPlayHistory = keep }
+    public func onUserMessageShown() { userMessage = nil }
 }
 
 @Observable
@@ -305,7 +380,7 @@ public final class FakeSongVersionViewModel: SongVersionViewModeling {
         self.songId = songId
         self.chosenType = initialType
         let name = store.tabs.values.first { $0.songId == songId }?.songName ?? ""
-        self.tabSearchBarViewModel = FakeTabSearchBarViewModel(store: store, initialQuery: name)
+        self.tabSearchBarViewModel = FakeTabSearchBarViewModel(store: store, definition: SearchDefinition(query: name))
     }
 
     /// A stand-in for versions that can't be fetched, to show the error state
