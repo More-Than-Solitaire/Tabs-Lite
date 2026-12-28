@@ -11963,6 +11963,24 @@
         }
       }
     },
+    "title_add_to_playlist_dialog": {
+      "comment": "Title of the list of the user's playlists with a check mark at each that has the song (or the picked songs), where they add it to playlists and remove it; also the menu item and button that open it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playlists"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi alla playlist"
+          }
+        }
+      }
+    },
     "title_big_fix": {
       "comment": "Heading of a card in the review sheet, when the user's suggested fix changes a large part of the tab",
       "extractionState": "manual",
@@ -12343,18 +12361,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Song"
-          }
-        }
-      }
-    },
-    "title_song_playlists": {
-      "comment": "Title of the list of the user's playlists with a check mark at each that has the song (or the picked songs), where they add it to playlists and remove it; also the menu item and button that open it",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Playlists"
           }
         }
       }

@@ -100,7 +100,7 @@ private struct TVTabContent: View {
             if !state.isCopyFromPhone {
                 iconButton(state.isFavorite ? "heart.fill" : "heart", L.s("tab_favorite_button_accessibility_text")) { viewModel.onFavoriteButtonClick() }
                     .accessibilityAddTraits(state.isFavorite ? .isSelected : [])
-                iconButton("text.badge.plus", L.s("title_song_playlists")) { choosingPlaylists = true }
+                iconButton("text.badge.plus", L.s("title_add_to_playlist_dialog")) { choosingPlaylists = true }
             }
             if state.hasChords {
                 Button { viewModel.onChordsPinnedToggled(pinChords: !state.chords.pinnedInLandscape, landscape: true) } label: {

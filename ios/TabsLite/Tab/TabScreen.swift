@@ -474,7 +474,7 @@ struct TabScreen: View {
             Button { showingPlaylists = true } label: {
                 Image(systemName: "text.badge.plus")
             }
-            .accessibilityLabel(L.s("title_song_playlists"))
+            .accessibilityLabel(L.s("title_add_to_playlist_dialog"))
         }
 
         Menu {
@@ -486,7 +486,7 @@ struct TabScreen: View {
                     )
                 }
                 Button { showingPlaylists = true } label: {
-                    Label(L.s("title_song_playlists"), systemImage: "text.badge.plus")
+                    Label(L.s("title_add_to_playlist_dialog"), systemImage: "text.badge.plus")
                 }
             }
             if state.sharesPrivateTab && makeSharing != nil {

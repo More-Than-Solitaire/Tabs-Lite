@@ -377,7 +377,7 @@ struct SongSelectionButtons: View {
         if selection.canAddToFavorites {
             Button(L.s("action_add_to_favorites"), systemImage: "heart", action: onAddToFavorites)
         }
-        Button(L.s("title_song_playlists"), systemImage: "text.badge.plus", action: onPlaylists)
+        Button(L.s("title_add_to_playlist_dialog"), systemImage: "text.badge.plus", action: onPlaylists)
         if selection.canRemove {
             Button(removeLabel, systemImage: "trash", role: .destructive, action: onRemove)
         }
@@ -425,7 +425,7 @@ struct PlaylistChecklistSheet: View {
                     .accessibilityValue(ticked == nil ? L.s("song_playlists_some") : "")
                 }
             }
-            .navigationTitle(L.s("title_song_playlists"))
+            .navigationTitle(L.s("title_add_to_playlist_dialog"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

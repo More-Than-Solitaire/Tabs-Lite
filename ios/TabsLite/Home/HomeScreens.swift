@@ -134,7 +134,7 @@ struct SongListScreen: View {
     /// What a song's long-press menu has besides sharing it
     @ViewBuilder private func menuItems(_ song: PlaylistTab) -> some View {
         if !editMode.isEditing {
-            Button(L.s("title_song_playlists"), systemImage: "text.badge.plus") {
+            Button(L.s("title_add_to_playlist_dialog"), systemImage: "text.badge.plus") {
                 viewModel.toggleSongSelected(entryId: song.entry.entryId)
                 choosingPlaylists = true
             }

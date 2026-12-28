@@ -91,7 +91,7 @@
     <string name="title_favorites_playlist" translation_description="The title of the Favorites playlist/home tab">Favorites</string>
     <string name="title_popular_playlist" translation_description="The title of the Popular playlist/home tab">Popular</string>
     <string name="title_playlists_page" translation_description="The title of the Playlists home tab">Playlists</string>
-    <string name="title_song_playlists" translation_description="Title of the list of the user's playlists with a check mark at each that has the song (or the picked songs), where they add it to playlists and remove it; also the menu item and button that open it">Playlists</string>
+    <string name="title_add_to_playlist_dialog" translation_description="Title of the list of the user's playlists with a check mark at each that has the song (or the picked songs), where they add it to playlists and remove it; also the menu item and button that open it">Playlists</string>
     <string name="title_create_playlist_dialog" translation_description="Title for the Create Playlist dialog">Create playlist</string>
 
     <string name="placeholder_playlist_title" translation_description="Placeholder text for Playlist Title entry field">Playlist Title</string>

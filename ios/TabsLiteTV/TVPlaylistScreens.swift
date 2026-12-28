@@ -131,7 +131,7 @@ struct TVPlaylistChecklist: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Text(L.s("title_song_playlists")).font(.title3)
+                Text(L.s("title_add_to_playlist_dialog")).font(.title3)
                 ForEach(checklist.playlists) { playlist in
                     let hasTab = checklist.withAll.contains(playlist.playlistId)
                     Button {

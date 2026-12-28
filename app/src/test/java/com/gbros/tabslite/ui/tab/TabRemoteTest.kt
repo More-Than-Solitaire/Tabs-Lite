@@ -123,7 +123,7 @@ class TabRemoteTest {
     fun favoritesAndPlaylistsAreInTheMenu() {
         show()
         compose.onNodeWithContentDescription("More").performClick()
-        compose.onNodeWithText("Add to playlist").assertIsDisplayed()
+        compose.onNodeWithText("Playlists").assertIsDisplayed()
         compose.onNodeWithText("Add to favorites").performClick()
         assertEquals(listOf("favorite"), asked)
     }

@@ -79,7 +79,7 @@ fun SongSelectionTopBar(
                 }
             }
             IconButton(onClick = onPlaylistsClick) {
-                Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), stringResource(R.string.title_song_playlists))
+                Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), stringResource(R.string.title_add_to_playlist_dialog))
             }
             if (selection.canRemove) {
                 IconButton(onClick = onRemoveClick) {
