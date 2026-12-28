@@ -36,6 +36,7 @@ import { PhoneTab, PhoneTabFrame, type TabFacts } from './components/PhoneTab';
 import { TabPagePlaceholder } from './components/Placeholders';
 import { showSnackbar } from './components/Snackbar';
 import { useFadingBars } from './components/useFadingBars';
+import { usePlayRecorder } from './components/usePlayRecorder';
 import { usePhone } from './components/usePhone';
 import { SignInLink } from './components/SignInLink';
 import { MembersIcon, TabShareDialog } from './components/Sharing';
@@ -344,6 +345,7 @@ function TabView({
   }, [casting]);
   const tvAutoscroll = together && cast.tv?.autoscroll === true;
   const setAutoscroll = (on: boolean) => (together ? sendToTv({ type: 'Autoscroll', running: on }) : setScrolling(on));
+  usePlayRecorder(storedTab, together ? tvAutoscroll : scrolling);
   const toggleScrolling = () => (together ? sendToTv({ type: 'Autoscroll', running: !tvAutoscroll }) : setScrolling((s) => !s));
   const onFontSizeChange = (delta: number) => {
     const tvSize = cast.tv?.fontSizeSp ?? 0;

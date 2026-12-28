@@ -57,6 +57,8 @@ export interface Preferences {
   /** Whether `chordCustomization` is on. It only applies with Tabs Lite Pro. */
   simplifyCustom: boolean;
   chordCustomization: ChordCustomization;
+  /** Whether to remember which tabs are opened and played */
+  keepPlayHistory: boolean;
 }
 
 export const DEFAULT_TAB_SETTINGS: TabSettings = { transpose: 0, autoscrollSpeed: DEFAULT_AUTOSCROLL_SPEED };
@@ -79,6 +81,7 @@ const DEFAULT_PREFERENCES: Preferences = {
   simplifyLevel: ORIGINAL_LEVEL,
   simplifyCustom: false,
   chordCustomization: NO_CUSTOMIZATION,
+  keepPlayHistory: true,
 };
 
 export function loadTabSettings(tabId: string): TabSettings {
@@ -127,6 +130,7 @@ export function parsePreferences(value: unknown): Preferences {
     simplifyLevel: typeof level === 'number' && Number.isInteger(level) && level >= 0 && level <= ORIGINAL_LEVEL ? level : defaults.simplifyLevel,
     simplifyCustom: bool(stored.simplifyCustom, defaults.simplifyCustom),
     chordCustomization: parseCustomization(stored.chordCustomization),
+    keepPlayHistory: bool(stored.keepPlayHistory, defaults.keepPlayHistory),
   };
 }
 

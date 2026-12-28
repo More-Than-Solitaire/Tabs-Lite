@@ -24,6 +24,8 @@ const PAGES = [
   ['tab', '/tab/example'],
   ['favorites', '/favorites'],
   ['playlists', '/playlists'],
+  // the one everyone starts with, with the dialog about saved searches
+  ['saved-search', '/saved-search/00000000000000000000000000000001'],
   ['tuner', '/tuner'],
   ['settings', '/settings'],
   ['account', '/account'],

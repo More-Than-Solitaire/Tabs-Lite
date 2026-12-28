@@ -32,6 +32,7 @@ describe('parsePreferences', () => {
       simplifyLevel: 1,
       simplifyCustom: true,
       chordCustomization: { added: ['DOM7'], removed: ['MINOR'], keepBass: true, keepRepeats: true },
+      keepPlayHistory: false,
     };
     expect(parsePreferences(JSON.parse(JSON.stringify(chosen)))).toEqual(chosen);
   });

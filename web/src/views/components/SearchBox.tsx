@@ -3,6 +3,8 @@ import { fetchSuggestions } from '../../data/search';
 import { highlightMatch, stillMatching } from '../../model/search';
 import { suggestSaved, type SavedSuggestion } from '../../model/savedSearch';
 import { parseSearchText, withoutSyntax } from '../../model/searchText';
+import { RECENTS, type Recent } from '../../model/playHistory';
+import { usualKinds, withRecent, type SearchDefinition } from '../../model/searchDefinition';
 import { DEFAULT_KINDS, SEARCH_KINDS, toggleKind, type SearchKind } from '../../model/songSearch';
 import type { Tab } from '../../model/tab';
 import { PHONE_QUERIES } from '../../model/tabLayout';
@@ -11,8 +13,10 @@ import { countMetric } from '../../sentry';
 import { getLibrary } from '../../store/library';
 import { findSavedTabs } from '../../store/offline';
 import { clearRecentSearches, forgetSearch, getRecentSearches, rememberSearch } from '../../store/recentSearches';
+import { usePlayHistory } from '../../store/playHistory';
+import { RECENT_LABELS } from '../text';
 import { playlistTabUrl, searchUrl, tabUrl } from '../routes';
-import { FilterRow, useTextButtons } from './FilterRow';
+import { FilterRow, useTextButtons, type FilterRowGroup } from './FilterRow';
 import { Icon as NamedIcon } from './Icon';
 import { useKeyboardInset } from './useKeyboardInset';
 
@@ -52,11 +56,17 @@ export function SearchBox({
   autoFocus = false,
   large = false,
   kinds = [],
+  recent: initialRecent = null,
+  onSearch,
 }: {
   initial?: string;
   autoFocus?: boolean;
   large?: boolean;
   kinds?: readonly SearchKind[];
+  /** Which songs of the play history it finds; null for any song */
+  recent?: Recent | null;
+  /** Shows a search in place of opening the search page */
+  onSearch?: (definition: SearchDefinition) => void;
 }) {
   /** What the field shows, which follows the highlighted entry while arrowing through the list */
   const [text, setText] = useState(initial);
@@ -71,6 +81,8 @@ export function SearchBox({
   const [active, setActive] = useState(-1);
   /** The kinds of tab to search for */
   const [chosen, setChosen] = useState<readonly SearchKind[]>(kinds.length ? kinds : DEFAULT_KINDS);
+  const [recentSongs, setRecentSongs] = useState(initialRecent);
+  const history = usePlayHistory();
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
   useKeyboardInset(form);
@@ -86,10 +98,11 @@ export function SearchBox({
     setTyped(initial);
   }, [initial]);
   useEffect(() => setChosen(kinds.length ? kinds : DEFAULT_KINDS), [kinds.join()]);
+  useEffect(() => setRecentSongs(initialRecent), [initialRecent]);
 
   useEffect(() => {
     // each lookup is a request to our search backend, so none for a closed list (a results page's own query)
-    if (!open) return;
+    if (!open || recentSongs) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
       const result = await fetchSuggestions(plain);
@@ -99,7 +112,7 @@ export function SearchBox({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [plain, open]);
+  }, [plain, open, recentSongs]);
 
   useEffect(() => {
     if (!open) return;
@@ -111,9 +124,12 @@ export function SearchBox({
   }, [open]);
 
   const showingRecent = !plain.trim();
-  const saved = useMemo(() => suggestSaved(savedTabs, plain, getLibrary()), [savedTabs, plain]);
+  const saved = useMemo(() => {
+    const times = recentSongs && new Set(history.filter((p) => recentSongs === 'opened' || p.playedAt !== null).map((p) => p.tabId));
+    return suggestSaved(times ? savedTabs.filter((tab) => times.has(tab.id)) : savedTabs, plain, getLibrary());
+  }, [savedTabs, plain, recentSongs, history]);
   // the last names would otherwise stay until the new ones arrive, whether or not they still match
-  const names = showingRecent ? recent : suggestions.query === plain ? suggestions.names : stillMatching(suggestions.names, plain);
+  const names = recentSongs ? [] : showingRecent ? recent : suggestions.query === plain ? suggestions.names : stillMatching(suggestions.names, plain);
   const items: Item[] = [...saved.map((s) => ({ saved: s })), ...names.map((search) => ({ search }))];
   const expanded = open && items.length > 0;
 
@@ -145,14 +161,16 @@ export function SearchBox({
 
   const submit = (query: string) => {
     // nothing to search for: blank, or only syntax such as "artist:"
-    if (!parseSearchText(query).length) return;
+    if (!parseSearchText(query).length && !recentSongs) return;
     countMetric('search.submitted', { via: query === typed ? 'typed' : 'suggestion' });
     setText(query);
     setTyped(query);
-    rememberSearch(query);
+    if (query.trim()) rememberSearch(query);
     close();
     input.current?.blur();
-    const url = searchUrl(query, chosen);
+    const definition = { query, kinds: chosen, recent: recentSongs };
+    if (onSearch) return onSearch(definition);
+    const url = searchUrl(definition);
     // searching for the same thing again mustn't add a page for Back to go through
     navigate(url, url === location.pathname + location.search);
   };
@@ -175,6 +193,16 @@ export function SearchBox({
       setChosen(toggleKind(chosen, kind));
     },
   }));
+
+  const pickRecent = (value: Recent) => {
+    const next = value === recentSongs ? null : value;
+    if (next) countMetric('song_filter.picked', { page: 'search', group: 'recent' });
+    setChosen(withRecent({ query: typed, kinds: chosen, recent: recentSongs }, next).kinds);
+    setRecentSongs(next);
+  };
+  const recentValues = RECENTS.map((value) => ({ key: value, label: RECENT_LABELS[value], picked: recentSongs === value, onClick: () => pickRecent(value) }));
+  const groups: FilterRowGroup[] = [{ label: 'Kind', values: kindValues, active: chosen.join() !== usualKinds(recentSongs).join() }];
+  if (history.length || recentSongs) groups.push({ label: 'Recent', values: recentValues, active: recentSongs !== null });
 
   const highlight = (index: number) => {
     setActive(index);
@@ -260,8 +288,8 @@ export function SearchBox({
         {open && (
           <div class="search-suggestions">
             {/* some kind is always picked, so it's only marked when it isn't the usual one */}
-            <FilterRow groups={[{ label: 'Kind', values: kindValues, active: chosen.join() !== DEFAULT_KINDS.join() }]} onTextButton={onTextButton} />
-            {showingRecent && recent.length > 0 && (
+            <FilterRow groups={groups} onTextButton={onTextButton} />
+            {showingRecent && !recentSongs && recent.length > 0 && (
               <div class="search-suggestions-header">
                 <span>Recent</span>
                 <button

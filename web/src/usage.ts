@@ -8,7 +8,9 @@ import { routeName } from './model/errors';
 import { FAVORITES_ID, isFavorite } from './model/playlists';
 import { duePeriods, isRobot, libraryStats, osName, settingsAttributes, tabSource, utcDay, type UsagePeriod } from './model/usage';
 import { countMetric, recordMetric } from './sentry';
+import { RECENTLY_PLAYED_ID } from './model/searchDefinition';
 import { getLibrary } from './store/library';
+import { getSavedSearches } from './store/savedSearches';
 import { getSavedTabs } from './store/offline';
 import { loadPreferences } from './store/settings';
 
@@ -70,6 +72,7 @@ function reportUsage(): void {
 
   if (periods.includes('month')) {
     const stats = libraryStats(getLibrary());
+    recordMetric('library.saved_searches', getSavedSearches().filter((s) => s.id !== RECENTLY_PLAYED_ID).length, undefined);
     for (const [name, value] of Object.entries(stats.totals)) recordMetric(`library.${name}`, value, undefined);
     for (const playlist of stats.playlists) {
       recordMetric('library.playlist.tabs', playlist.tabs, undefined, { kind: playlist.kind, has_description: playlist.hasDescription });

@@ -104,6 +104,7 @@ export function tabSource(previousScreen: string | null, playlistId: string | nu
     case null:
       return 'link';
     case '/search':
+    case '/saved-search/:id':
     case '/song/:id':
     case '/artist/:id':
       return 'search';

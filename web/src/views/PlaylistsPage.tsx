@@ -2,8 +2,10 @@ import { useRef, useState } from 'preact/hooks';
 import { ActionRow } from './components/ActionRow';
 import { ShareButton } from './components/ShareButton';
 import { createPlaylist, filterPlaylists, importPlaylistFile, parsePlaylistFile, sortPlaylists, type Playlist } from '../model/playlists';
+import { describeSearch, importSearches, searchName, type SavedSearch } from '../model/searchDefinition';
 import { navigate, useEntryState } from '../router';
 import { getLibrary, updateLibrary, useLibrary } from '../store/library';
+import { getSavedSearches, updateSavedSearches, useSavedSearches } from '../store/savedSearches';
 import { usePreferences, type PlaylistsSortBy } from '../store/settings';
 import { exportLibrary } from './components/exportLibrary';
 import { FILTER_FROM, ListFilter } from './components/ListFilter';
@@ -12,7 +14,8 @@ import { OpenLink } from './components/OpenLink';
 import { PlaylistDialog } from './components/PlaylistDialog';
 import { usePhone } from './components/usePhone';
 import { useTitle } from './components/useTitle';
-import { playlistUrl } from './routes';
+import { Icon } from './components/Icon';
+import { playlistUrl, savedSearchUrl } from './routes';
 import { songCount } from './text';
 
 export function PlaylistsPage() {
@@ -26,8 +29,13 @@ export function PlaylistsPage() {
   const [{ playlistsSort }, updatePreferences] = usePreferences();
   /** What's typed to find a playlist */
   const [filter, setFilter] = useEntryState('filter', '');
-  const filterable = library.playlists.length >= FILTER_FROM;
-  const shown = sortPlaylists(filterable ? filterPlaylists(library.playlists, filter) : library.playlists, playlistsSort);
+  const searches = useSavedSearches();
+  const items: ListItem[] = [
+    ...library.playlists,
+    ...searches.map((search) => ({ ...search, title: searchName(search), description: describeSearch(search), search })),
+  ];
+  const filterable = items.length >= FILTER_FROM;
+  const shown = sortPlaylists(filterable ? filterPlaylists(items, filter) : items, playlistsSort);
 
   useTitle('Playlists');
 
@@ -38,7 +46,9 @@ export function PlaylistsPage() {
       const after = updateLibrary((lib) => importPlaylistFile(lib, parsed));
       const playlists = after.playlists.length - before.playlists.length;
       const favorites = after.favorites.entries.length - before.favorites.entries.length;
-      setMessage({ text: `Imported ${playlists === 1 ? '1 playlist' : `${playlists} playlists`} and ${favorites === 1 ? '1 new favorite' : `${favorites} new favorites`}.` });
+      const searchCount = getSavedSearches().length;
+      const newSearches = updateSavedSearches((saved) => importSearches(saved, parsed.savedSearches)).length - searchCount;
+      setMessage({ text: `Imported ${playlists === 1 ? '1 playlist' : `${playlists} playlists`} and ${favorites === 1 ? '1 new favorite' : `${favorites} new favorites`}${newSearches ? `, and ${newSearches === 1 ? '1 saved search' : `${newSearches} saved searches`}` : ''}.` });
     } catch (e) {
       setMessage({ text: e instanceof Error ? e.message : String(e), error: true });
     }
@@ -74,7 +84,7 @@ export function PlaylistsPage() {
     <section>
       <div class="page-title">
         <h1>Playlists</h1>
-        {(!phone || library.playlists.length > 1) && (
+        {(!phone || items.length > 1) && (
           <div class="actions">
             {!phone && (
               <>
@@ -84,7 +94,7 @@ export function PlaylistsPage() {
                 {importExport}
               </>
             )}
-            {library.playlists.length > 1 && (
+            {items.length > 1 && (
               <label class="inline">
                 Sort{' '}
                 <select value={playlistsSort} onChange={(e) => updatePreferences({ playlistsSort: e.currentTarget.value as PlaylistsSortBy })}>
@@ -112,11 +122,9 @@ export function PlaylistsPage() {
       {filterable && <ListFilter label="Find a playlist" value={filter} onChange={setFilter} />}
       {filterable && shown.length === 0 && <p class="status">No playlists match “{filter.trim()}”.</p>}
       <ul class="song-list playlists">
-        {shown.map((p) => (
-          <PlaylistRow key={p.id} playlist={p} phone={phone !== null} />
-        ))}
+        {shown.map((p) => ('search' in p ? <SavedSearchRow key={p.id} item={p} phone={phone !== null} /> : <PlaylistRow key={p.id} playlist={p} phone={phone !== null} />))}
       </ul>
-      {library.playlists.length === 0 && <p class="status">No playlists yet. Create one, or add a tab to a playlist from the tab page.</p>}
+      {library.playlists.length === 0 && !filter.trim() && <p class="status">No playlists yet. Create one, or add a tab to a playlist from the tab page.</p>}
 
       {phone && (
         <div class="import-export">
@@ -138,6 +146,24 @@ export function PlaylistsPage() {
       )}
       {localOnly.dialog}
     </section>
+  );
+}
+
+/** A saved search as the list sorts and finds it, or a playlist */
+type ListItem = Playlist | SearchItem;
+type SearchItem = Pick<Playlist, 'id' | 'title' | 'description' | 'dateCreated' | 'dateModified'> & { search: SavedSearch };
+
+function SavedSearchRow({ item, phone }: { item: SearchItem; phone: boolean }) {
+  return (
+    <li>
+      <a href={savedSearchUrl(item.id)}>
+        <span class="song-name">{item.title}</span>
+        <span class={phone ? 'song-meta' : 'song-artist'}>{item.description}</span>
+      </a>
+      <span class="saved-search-mark" role="img" aria-label="Saved search" title="Saved search">
+        <Icon name="search" />
+      </span>
+    </li>
   );
 }
 

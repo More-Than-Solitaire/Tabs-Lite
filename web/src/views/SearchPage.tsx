@@ -6,9 +6,14 @@ import { searchSaved } from '../model/savedSearch';
 import { withoutSyntax } from '../model/searchText';
 import type { Tab } from '../model/tab';
 import { appendPage, SEARCH_KINDS, toggleKind, type SearchKind, type SearchSong } from '../model/songSearch';
+import { definitionOf, describeSearch, isEmptySearch, sameSearch, searchName, updateSearch, withRecent, type SearchDefinition } from '../model/searchDefinition';
+import { RECENTS } from '../model/playHistory';
+import { useAccount } from '../account/account';
 import { navigate, useEntryState } from '../router';
 import { findSavedTabs } from '../store/offline';
 import { useOnline } from '../store/online';
+import { usePlayHistory } from '../store/playHistory';
+import { updateSavedSearches, useSavedSearches } from '../store/savedSearches';
 import { LoadMore } from './components/LoadMore';
 import { LoadProblem } from './components/LoadProblem';
 import { Loading, SongResultsPlaceholder } from './components/Placeholders';
@@ -16,7 +21,10 @@ import { SearchBox } from './components/SearchBox';
 import { SavedTabRow } from './components/SongList';
 import { SongResults } from './components/SongResults';
 import { useTitle } from './components/useTitle';
-import { createUrl, searchUrl } from './routes';
+import { ProOnly } from './components/ProOnly';
+import { HistoryResults, SavedSearchHeader, SaveSearchDialog } from './components/SavedSearch';
+import { createUrl, savedSearchUrl, searchUrl } from './routes';
+import { inThisPlace, RECENT_LABELS } from './text';
 
 /** What the page shows: the pages loaded so far, and whether the next one is loading or failed */
 type State =
@@ -24,33 +32,123 @@ type State =
   | { kind: 'error'; offline: boolean }
   | { kind: 'loaded'; songs: SearchSong[]; page: number; hasMore: boolean; fuzzy: boolean; more: 'idle' | 'loading' | 'error' };
 
-/** Search results for `query`, grouped by song, with filters for the kinds of tab and "More results". */
-export function SearchPage({ query, kinds }: { query: string; kinds: SearchKind[] }) {
-  useTitle(query || 'Search');
-
+/** Search results: from Tabs Lite's search, grouped by song, or from the play history. */
+export function SearchPage({ definition }: { definition: SearchDefinition }) {
+  const title = describeSearch({ ...definition, kinds: [] }) || 'Search';
+  useTitle(title);
+  const [naming, setNaming] = useState(false);
   return (
     <section class="search-page">
-      <h1 class="visually-hidden">{query || 'Search'}</h1>
-      <SearchBox initial={query} kinds={kinds} />
-      <div class="type-pills" role="group" aria-label="Kinds of tab">
-        {SEARCH_KINDS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={kinds.includes(k)}
-            onClick={() => navigate(searchUrl(query, toggleKind(kinds, k)), true)}
-          >
-            {k}
+      <h1 class="visually-hidden">{title}</h1>
+      <SearchControls definition={definition} onChange={(d) => navigate(searchUrl(d), true)} />
+      {!isEmptySearch(definition) && (
+        <div class="actions">
+          <button type="button" onClick={() => setNaming(true)}>
+            Save search
           </button>
-        ))}
-      </div>
-      <Results key={`${kinds.join(',')}:${query}`} query={query} kinds={kinds} />
+        </div>
+      )}
+      <Results definition={definition} onChange={(d) => navigate(searchUrl(d), true)} />
+      {naming && <SaveSearchDialog definition={definition} onClose={() => setNaming(false)} />}
     </section>
   );
 }
 
+/** A search the user saved. `changed` is what they changed it to look for since, or null; that's in the URL until they save it. */
+export function SavedSearchPage({ id, changed }: { id: string; changed: SearchDefinition | null }) {
+  const saved = useSavedSearches().find((s) => s.id === id);
+  const { isPlus } = useAccount();
+  const [naming, setNaming] = useState(false);
+  useTitle(saved ? searchName(saved) : 'Saved search');
+  if (!saved) {
+    return (
+      <section>
+        <p class="status">This saved search isn't {inThisPlace()}.</p>
+        <a href="/playlists">All playlists</a>
+      </section>
+    );
+  }
+  const own = definitionOf(saved);
+  const definition = changed ?? own;
+  const isChanged = !sameSearch(own, definition);
+  const onChange = (d: SearchDefinition) => navigate(savedSearchUrl(id, sameSearch(own, d) ? undefined : d), true);
+  return (
+    <section class="search-page">
+      <SavedSearchHeader saved={saved} recent={definition.recent} />
+      {/* only Pro accounts can search for songs on the website */}
+      <SearchControls definition={definition} onChange={onChange} withBox={isPlus} onSearch={onChange} />
+      {isChanged && !isEmptySearch(definition) && (
+        <div class="actions">
+          <button
+            type="button"
+            class="primary"
+            onClick={() => {
+              updateSavedSearches((all) => updateSearch(all, id, definition));
+              navigate(savedSearchUrl(id), true);
+            }}
+          >
+            Update
+          </button>
+          <button type="button" onClick={() => setNaming(true)}>
+            Save as new
+          </button>
+        </div>
+      )}
+      <Results definition={definition} onChange={onChange} isSaved />
+      {naming && <SaveSearchDialog definition={definition} onClose={() => setNaming(false)} />}
+    </section>
+  );
+}
+
+/** The search field, and the filters of the search on the page */
+function SearchControls({
+  definition,
+  onChange,
+  withBox = true,
+  onSearch,
+}: {
+  definition: SearchDefinition;
+  onChange: (definition: SearchDefinition) => void;
+  withBox?: boolean;
+  /** Shows what's searched for in the field here, in place of opening the search page */
+  onSearch?: (definition: SearchDefinition) => void;
+}) {
+  const { query, kinds, recent } = definition;
+  const hasHistory = usePlayHistory().length > 0;
+  return (
+    <>
+      {withBox && <SearchBox initial={query} kinds={[...kinds]} recent={recent} onSearch={onSearch} />}
+      <div class="type-pills" role="group" aria-label="Kinds of tab">
+        {SEARCH_KINDS.map((k) => (
+          <button key={k} type="button" aria-pressed={kinds.includes(k)} onClick={() => onChange({ ...definition, kinds: toggleKind(kinds, k) })}>
+            {k}
+          </button>
+        ))}
+      </div>
+      {(hasHistory || recent) && (
+        <div class="type-pills" role="group" aria-label="Recent songs">
+          {RECENTS.map((r) => (
+            <button key={r} type="button" aria-pressed={recent === r} onClick={() => onChange(withRecent(definition, recent === r ? null : r))}>
+              {RECENT_LABELS[r]}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** What `definition` finds. `isSaved` is for a saved search, whose page anyone can open. */
+function Results({ definition, onChange, isSaved = false }: { definition: SearchDefinition; onChange: (definition: SearchDefinition) => void; isSaved?: boolean }) {
+  const { query, kinds, recent } = definition;
+  const key = `${kinds.join(',')}:${query}`;
+  if (recent) return <HistoryResults key={`${recent}:${key}`} definition={definition} />;
+  const results = <SongsFound key={key} query={query} kinds={[...kinds]} isSaved={isSaved} onAllKinds={() => onChange({ ...definition, kinds: SEARCH_KINDS })} />;
+  return isSaved ? <ProOnly placeholder={<SongResultsPlaceholder />}>{results}</ProOnly> : results;
+}
+
 /** The songs found for one search. Keyed on the search, so another one starts over. */
-function Results({ query, kinds }: { query: string; kinds: SearchKind[] }) {
+function SongsFound({ query, kinds, isSaved, onAllKinds }: { query: string; kinds: SearchKind[]; isSaved: boolean; onAllKinds: () => void }) {
   const kindKey = kinds.join(',');
   const [state, setState] = useEntryState<State>(`search:${kindKey}:${query}`, { kind: 'loading' });
   /** Goes up to search again after it failed */
@@ -85,7 +183,7 @@ function Results({ query, kinds }: { query: string; kinds: SearchKind[] }) {
       return;
     }
     setState({ kind: 'loading' });
-    countMetric('search.performed', { kind: kindKey });
+    countMetric('search.performed', { kind: isSaved ? 'saved' : kindKey });
     load(1, search).then(
       (result) => {
         if (result && current.current === search) setState({ kind: 'loaded', songs: result.songs, page: 1, hasMore: result.hasMore, fuzzy: result.fuzzy, more: 'idle' });
@@ -144,7 +242,7 @@ function Results({ query, kinds }: { query: string; kinds: SearchKind[] }) {
           {state.hasMore && <LoadMore label="More results" loading={state.more === 'loading'} failed={state.more === 'error'} onMore={loadMore} />}
           {/* a song may only have tabs of a kind that's off, which search leaves out without saying so */}
           {!state.hasMore && kinds.length < SEARCH_KINDS.length && (
-            <button type="button" onClick={() => navigate(searchUrl(query, SEARCH_KINDS), true)}>
+            <button type="button" onClick={onAllKinds}>
               Search all kinds of tab
             </button>
           )}
