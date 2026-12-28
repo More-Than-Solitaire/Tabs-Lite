@@ -235,9 +235,9 @@ struct RouteDestination: View {
         case .songVersion(let songId, let type):
             WithViewModel(make: { factory.songVersions(songId: songId, type: type) }) { SongVersionScreen(viewModel: $0) }
         case .createTab(let importUri, let songQuery):
-            WithViewModel(make: { factory.createTab(songId: nil, tabId: nil, editTabId: nil, editOwn: false, importFile: importUri, songQuery: songQuery) }) { CreateTabContentScreen(viewModel: $0) }
-        case .createTabContent(let songId, let tabId, let editTabId, let importUri, let editOwn, let review):
-            WithViewModel(make: { factory.createTab(songId: songId, tabId: tabId, editTabId: editTabId, editOwn: editOwn, importFile: importUri, songQuery: nil) }) { CreateTabContentScreen(viewModel: $0, openReview: review) }
+            WithViewModel(make: { factory.createTab(songId: nil, tabId: nil, editTabId: nil, editOwn: false, importFile: importUri, songQuery: songQuery, draft: nil) }) { CreateTabContentScreen(viewModel: $0) }
+        case .createTabContent(let songId, let tabId, let editTabId, let importUri, let editOwn, let review, let draft):
+            WithViewModel(make: { factory.createTab(songId: songId, tabId: tabId, editTabId: editTabId, editOwn: editOwn, importFile: importUri, songQuery: nil, draft: draft) }) { CreateTabContentScreen(viewModel: $0, openReview: review) }
         case .account:
             WithViewModel(make: { factory.account() }) { AccountScreen(viewModel: $0) }
         case .signIn:

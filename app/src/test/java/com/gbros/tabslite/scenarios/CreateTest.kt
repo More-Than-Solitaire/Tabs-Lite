@@ -1,6 +1,7 @@
 package com.gbros.tabslite.scenarios
 
 import androidx.lifecycle.SavedStateHandle
+import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.data.tab.editor.ChordPlace
@@ -1005,10 +1006,11 @@ class CreateTest {
         fix.summaryUpdated("Easier key")
         assertTrue(fix.state.shown().isBigFix)
         fix.makeNewVersion()
-        assertEquals(NewVersionOf(wonderwall.songId, wonderwall.tabId), fix.state.shown().newVersionOf)
+        val newVersion = fix.state.shown().newVersionOf!!
+        assertEquals(NewVersionOf(wonderwall.songId, wonderwall.tabId, draft = newVersion.draft), newVersion)
 
         // what the screen opens then
-        val version = newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId)
+        val version = openVersion(newVersion)
         val shown = version.state.shown()
         assertEquals(changed, shown.content)
         assertEquals(0, shown.capo)
@@ -1023,7 +1025,7 @@ class CreateTest {
         assertEquals(emptyMap<String, Any>(), backend.editsOf(wonderwall.tabId))
         assertEquals(listOf("approved", "pending"), backend.tabsOf("Wonderwall").map { it.status })
         // and its draft is gone
-        assertFalse(newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).state.shown().isSavedDraft)
+        assertEquals(emptyList<DraftSummary>(), drafts())
     }
 
     @Test
@@ -1051,34 +1053,35 @@ class CreateTest {
             assertTrue(keepPrivate)
         }
 
-        newSuggestFix(wonderwall.songId, wonderwall.tabId).run {
+        val newVersion = newSuggestFix(wonderwall.songId, wonderwall.tabId).run {
             typeContent("[Verse]\nAnother layout")
             makeNewVersion(openReview = false)
-            assertEquals(false, state.shown().newVersionOf?.openReview)
+            state.shown().newVersionOf!!
         }
-        assertEquals("[Verse]\nAnother layout", newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).state.shown().content)
+        assertFalse(newVersion.openReview)
+        assertEquals("[Verse]\nAnother layout", openVersion(newVersion).state.shown().content)
     }
 
     @Test
     fun aVersionMadeFromAFixKeepsOnlyADescriptionTheUserWrote() = app.scenario {
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", versionDescription = "As on the record")
-        newSuggestFix(wonderwall.songId, wonderwall.tabId).run {
+        val withoutDescription = newSuggestFix(wonderwall.songId, wonderwall.tabId).run {
             typeContent("[Verse]\nAnother layout")
             makeNewVersion(openReview = false)
-            state.shown()
+            state.shown().newVersionOf!!
         }
-        newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).run {
+        openVersion(withoutDescription).run {
             assertEquals("", state.shown().versionDescription)
             discardDraft()
         }
 
-        newSuggestFix(wonderwall.songId, wonderwall.tabId).run {
+        val withDescription = newSuggestFix(wonderwall.songId, wonderwall.tabId).run {
             typeContent("[Verse]\nAnother layout")
             versionDescriptionUpdated("Acoustic")
             makeNewVersion(openReview = false)
-            state.shown()
+            state.shown().newVersionOf!!
         }
-        assertEquals("Acoustic", newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).state.shown().versionDescription)
+        assertEquals("Acoustic", openVersion(withDescription).state.shown().versionDescription)
     }
 
     @Test
@@ -1199,17 +1202,20 @@ class CreateTest {
             assertTrue(state.shown().draftSaved)
         }
 
-        newSuggestFix(wonderwall.songId, wonderwall.tabId).run {
+        val newVersion = newSuggestFix(wonderwall.songId, wonderwall.tabId).run {
             typeContent("[Verse]\nFrom the fix")
             makeNewVersion()
-            state.shown()
+            state.shown().newVersionOf!!
         }
 
-        val fromTheFix = newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId)
+        val fromTheFix = openVersion(newVersion)
         assertEquals("[Verse]\nFrom the fix", fromTheFix.state.shown().content)
         fromTheFix.discardDraft()
-        assertEquals("[Verse]\nMy own version", newCreateTab(wonderwall.songId, startingTabId = wonderwall.tabId).state.shown().content)
+        assertEquals("[Verse]\nMy own version", openDraft(drafts().single()).state.shown().content)
     }
+
+    /** Opens the editor a fix went on in as [version] */
+    private fun TestApp.openVersion(version: NewVersionOf) = newCreateTab(version.songId, startingTabId = version.tabId, draft = version.draft)
 
     /** What the tests write */
     private companion object {

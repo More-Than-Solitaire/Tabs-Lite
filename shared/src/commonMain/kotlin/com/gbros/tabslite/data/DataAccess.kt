@@ -27,6 +27,7 @@ import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.RemotePlaylists
 import com.gbros.tabslite.data.sync.SavedSyncState
 import com.gbros.tabslite.data.sync.SyncState
+import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.SuggestedFix
 import com.gbros.tabslite.data.tab.Tab
@@ -378,28 +379,48 @@ interface DataAccess {
     @Query("UPDATE playlist_entry SET transpose = :transpose WHERE entry_id = :entryId")
     suspend fun updateEntryTransposition(entryId: Int, transpose: Int)
 
-    /** The draft saved for [editor], or null if there's none */
-    @Query("SELECT draft FROM tab_draft WHERE editor = :editor")
-    suspend fun getTabDraft(editor: String): String?
+    /** The draft saved under [editor], or null if there's none */
+    @Query("SELECT * FROM tab_draft WHERE editor = :editor")
+    suspend fun getTabDraft(editor: String): TabDraft?
 
-    /** The editors of the drafts saved for [editor]: its own, and those [saveAnotherTabDraft] numbered */
-    @Query("SELECT editor FROM tab_draft WHERE editor = :editor OR substr(editor, 1, length(:editor) + 1) = :editor || '${TabDraft.NUMBER_SEPARATOR}'")
+    /** Every draft, last edited first; those with no known date are last, the last saved of them first */
+    // SQLite sorts null as the smallest, and saving a draft gives it a new rowid
+    @Query("SELECT editor, song_id, song_name, artist_name, first_line, edited_at FROM tab_draft ORDER BY edited_at DESC, rowid DESC")
+    fun observeDrafts(): Flow<List<DraftSummary>>
+
+    /** The drafts for the song with [songId], in the order of [observeDrafts] */
+    @Query("SELECT editor, song_id, song_name, artist_name, first_line, edited_at FROM tab_draft WHERE song_id = :songId ORDER BY edited_at DESC, rowid DESC")
+    fun observeDraftsOfSong(songId: String): Flow<List<DraftSummary>>
+
+    /** The editors of the drafts saved for [editor] (its own, and those [saveAnotherTabDraft] numbered), last edited first */
+    @Query("SELECT editor FROM tab_draft WHERE editor = :editor OR substr(editor, 1, length(:editor) + 1) = :editor || '${TabDraft.NUMBER_SEPARATOR}' ORDER BY edited_at DESC, rowid DESC")
     suspend fun getTabDraftEditors(editor: String): List<String>
 
-    /** Saves [draft] for [editor] without replacing the drafts it has; returns the editor it's saved under, numbered if there were any */
+    /** Saves [draft] for its editor without replacing the drafts that has; returns the editor it's saved under, numbered if there were any */
     @Transaction
-    suspend fun saveAnotherTabDraft(editor: String, draft: String): String {
-        val latest = getTabDraftEditors(editor).maxOfOrNull(TabDraft::numberOf)
-        val savedUnder = if (latest == null) editor else "$editor${TabDraft.NUMBER_SEPARATOR}${latest + 1}"
-        saveTabDraft(TabDraft(savedUnder, draft))
+    suspend fun saveAnotherTabDraft(draft: TabDraft): String {
+        val latest = getTabDraftEditors(draft.editor).maxOfOrNull(TabDraft::numberOf)
+        val savedUnder = if (latest == null) draft.editor else "${draft.editor}${TabDraft.NUMBER_SEPARATOR}${latest + 1}"
+        saveTabDraft(draft.copy(editor = savedUnder))
         return savedUnder
     }
+
+    /** Saves [draft], which was deleted, as it was; under another number if a draft saved since has its editor */
+    @Transaction
+    suspend fun restoreTabDraft(draft: TabDraft) {
+        if (getTabDraft(draft.editor) == null) saveTabDraft(draft)
+        else saveAnotherTabDraft(draft.copy(editor = TabDraft.withoutNumber(draft.editor)))
+    }
+
+    /** Replaces only what's encoded in the draft saved under [editor], if it's still there */
+    @Query("UPDATE tab_draft SET draft = :draft WHERE editor = :editor")
+    suspend fun updateTabDraft(editor: String, draft: String)
 
     /** Saves [draft], replacing any saved for its editor */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveTabDraft(draft: TabDraft)
 
-    /** Deletes the draft saved for [editor] */
+    /** Deletes the draft saved under [editor] */
     @Query("DELETE FROM tab_draft WHERE editor = :editor")
     suspend fun deleteTabDraft(editor: String)
 

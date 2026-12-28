@@ -1,5 +1,8 @@
 package com.gbros.tabslite.testing
 
+import com.gbros.tabslite.data.tab.DraftSummary
+import com.gbros.tabslite.ui.drafts.DraftsUiState
+import com.gbros.tabslite.ui.drafts.DraftsViewModel
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.data.cast.CastCommand
@@ -1120,4 +1123,24 @@ fun TestApp.playlistOf(title: String, vararg songs: String): Int {
         settle()
     }
     return playlist.playlistId
+}
+
+/** The list of drafts */
+class TestDraftsScreen internal constructor(
+    /** The screen's ViewModel */
+    private val viewModel: DraftsViewModel,
+) : OpenScreen() {
+    /** What the screen shows */
+    val state: StateFlow<DraftsUiState> = viewModel.state
+
+    override val stateFlows: List<StateFlow<*>> = listOf(state)
+
+    /** Delete [draft] with the button on its row */
+    fun delete(draft: DraftSummary) = viewModel.delete(draft.editor)
+
+    /** Tap Undo on the message that a draft was deleted, which goes away */
+    fun undo() {
+        viewModel.onUserMessageAction(UserMessage.Action.UndoDelete)
+        viewModel.onUserMessageShown()
+    }
 }

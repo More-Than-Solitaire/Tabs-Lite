@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.chord.ChordMarker
 import com.gbros.tabslite.data.AutoscrollMode
@@ -264,6 +265,17 @@ class TabScreenLayoutTest {
         compose.onNode(hasText("As on the record", substring = true)).assertDoesNotExist()
         compose.onNodeWithText("Bass tabs (1)").performClick()
         compose.onNodeWithText("Version 7").assertIsDisplayed()
+    }
+
+    @Test
+    fun theVersionMenuMarksTheUsersDrafts() {
+        state = loaded.copy(drafts = listOf(DraftSummary("fix:1", songId = "1", songName = "Wonderwall", artistName = "Oasis", firstLine = "Today is gonna be", editedAt = null)))
+        open()
+
+        compose.onNode(hasText("Version", substring = true) and hasClickAction()).performClick()
+
+        compose.onNode(hasText("Draft · Fix to a tab") and hasText("Today is gonna be") and hasClickAction()).assertIsDisplayed().performClick()
+        compose.onNodeWithText("Draft · Fix to a tab").assertDoesNotExist()
     }
 
     @Test
