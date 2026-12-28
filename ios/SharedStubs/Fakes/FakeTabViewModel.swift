@@ -13,7 +13,6 @@ public final class FakeTabViewModel: TabViewModeling {
     private var content: [TabContentBlock] = []
     private var autoscroll = AutoscrollUiState()
     private var chordDetails: ChordDetailsUiState?
-    private var selectedPlaylistId: Int?
     private var userMessage: UserMessage?
     private var fontSize: Double
     private var currentChordIndex: Int?
@@ -172,7 +171,7 @@ public final class FakeTabViewModel: TabViewModeling {
         state.chords = chords
 
         state.chordDetails = chordDetails
-        state.addToPlaylist = AddToPlaylistUiState(playlists: store.playlists, selected: store.playlists.first { $0.playlistId == selectedPlaylistId } ?? store.playlists.first)
+        state.playlistChecklist = store.checklist(store.playlists, tabIds: Set([tab?.tabId].compactMap { $0 }))
         state.chordSequence = sequence
         state.calibration = calibration
         state.currentChord = (calibration?.eventIndex ?? currentChordIndex).flatMap { i in sequence.events.indices.contains(i) ? sequence.events[i] : nil }
@@ -436,17 +435,12 @@ public final class FakeTabViewModel: TabViewModeling {
 
     public func onRetryNote() {}
 
-    public func onAddPlaylistDialogPlaylistSelected(selection: Playlist) { selectedPlaylistId = selection.playlistId }
-
-    public func onAddToPlaylist() {
-        guard let tab, let target = state.addToPlaylist.selected else { return }
-        store.addEntry(playlistId: target.playlistId, tabId: tab.tabId, transpose: transpose)
-        userMessage = UserMessage(.messageSongsAddedToPlaylist, formatArgs: [target.title])
+    public func onPlaylistsChanged(add: [Playlist], remove: [Playlist]) {
+        guard let tab, !(add.isEmpty && remove.isEmpty) else { return }
+        userMessage = store.changePlaylists(songs: [(tabId: tab.tabId, transpose: transpose)], add: add, remove: remove)
     }
 
-    public func onCreatePlaylist(title: String, description: String) {
-        selectedPlaylistId = store.createPlaylist(title: title, description: description).playlistId
-    }
+    public func onCreatePlaylist(title: String, description: String) { store.createPlaylist(title: title, description: description) }
 
     /// Multiplies the current size by [zoomFactor], as `TabViewModel.onZoom` does, so the screen sends each event's change
     public func onZoom(zoomFactor: Double) {

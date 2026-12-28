@@ -221,8 +221,8 @@ class HomeViewModel(
         playlists.observePlaylistTabs(Playlist.TOP_TABS_PLAYLIST_ID),
         playlists.observePlaylists(),
         settings.settings,
-        selection.state,
-    ) { favorites, popular, playlistList, settings, selection ->
+        selection.picks,
+    ) { favorites, popular, playlistList, settings, picks ->
         HomeUiState(
             favorites = SongListUiState(sortSongs(favorites, settings.favoritesSort), settings.favoritesSort),
             popular = SongListUiState(sortSongs(popular, settings.popularSort), settings.popularSort),
@@ -231,7 +231,7 @@ class HomeViewModel(
             appTheme = settings.appTheme,
             fontStyle = settings.fontStyle,
             showImportTabFormats = !settings.importTabFormatsDismissed,
-            selection = selection.withOptions(favorites + popular, removable = favorites, favorites.mapTo(HashSet()) { it.tab.tabId }),
+            selection = picks.uiState(favorites + popular, removable = favorites, favorites.mapTo(HashSet()) { it.tab.tabId }),
         )
     }
 
@@ -385,20 +385,16 @@ class HomeViewModel(
     /** Picks the songs in playlist entries [entryIds], beside those already picked */
     fun selectSongs(entryIds: Collection<Int>) = selection.select(entryIds)
 
-    /** Unpicks every song, keeping the chosen playlist */
+    /** Unpicks every song */
     fun clearSongSelection() = selection.clear()
 
-    /** Chooses the playlist to add the picked songs to */
-    fun chooseSelectionTargetPlaylist(playlist: Playlist) = selection.chooseTarget(playlist)
+    /** Creates a playlist from the picked songs' checklist, which then shows in it */
+    fun createPlaylistForSelectedSongs(title: String, description: String) = selection.createPlaylist(title, description)
 
-    /** Creates a playlist and chooses it as the one to add the picked songs to */
-    fun createSelectionTargetPlaylist(title: String, description: String) = selection.createTarget(title, description)
-
-    /** Favorites first, if songs are picked from both lists */
-    fun addSelectedSongsToPlaylist() {
+    /** Adds the picked songs to the playlists [add] and removes them from [remove]; Favorites first, if songs are picked from both lists */
+    fun changeSelectedSongsPlaylists(add: List<Playlist>, remove: List<Playlist>) {
         val state = state.value
-        val target = selection.targetIn(state.selection) ?: return
-        selection.addTo(target, state.favorites.songs + state.popular.songs) { message ->
+        selection.changePlaylists(add, remove, state.favorites.songs + state.popular.songs) { message ->
             progress.update { it.copy(userMessage = message) }
         }
     }

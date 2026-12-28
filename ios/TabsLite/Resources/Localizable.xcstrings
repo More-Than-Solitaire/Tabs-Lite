@@ -7423,6 +7423,30 @@
         }
       }
     },
+    "message_playlists_change_failed": {
+      "comment": "Error shown when saving which of the user's playlists have a song failed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't change your playlists"
+          }
+        }
+      }
+    },
+    "message_playlists_changed": {
+      "comment": "Short confirmation shown after the user changed which of their playlists have a song, when it was more than one playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playlists updated"
+          }
+        }
+      }
+    },
     "message_prefilling_tab_failed": {
       "comment": "Error message displayed in the tab creation screen when the tab content couldn't be prefilled from the tab ID (e.g. if the user clicked Edit Tab from the tab view, but the tab content couldn't be fetched for some reason). %s represents the error message returned by the system.",
       "extractionState": "manual",
@@ -7695,6 +7719,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Added to %1$@"
+          }
+        }
+      }
+    },
+    "message_songs_removed_from_playlist": {
+      "comment": "Short confirmation shown after a song, or the songs the user picked from a list, were removed from a playlist. %1$@ is the playlist's title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removed from %1$@"
           }
         }
       }
@@ -9463,18 +9499,6 @@
         }
       }
     },
-    "select_playlist_dialog_no_selection": {
-      "comment": "The playlist text shown when there's no playlist selected in the Add To Playlist dialog. This can happen when no playlists have been created yet.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select a playlist…"
-          }
-        }
-      }
-    },
     "share_tab_dialog_title": {
       "comment": "Title of the dialog for sharing a private tab with specific people",
       "extractionState": "manual",
@@ -10191,6 +10215,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not selected"
+          }
+        }
+      }
+    },
+    "song_playlists_some": {
+      "comment": "Screen reader state of a playlist that has only some of the songs the user picked",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some of these songs"
           }
         }
       }
@@ -12084,13 +12120,13 @@
       }
     },
     "title_add_to_playlist_dialog": {
-      "comment": "The title of the Add To Playlist dialog",
+      "comment": "Title of the list of the user's playlists with a check mark at each that has the song (or the picked songs), where they add it to playlists and remove it; also the menu item and button that open it",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add to playlist"
+            "value": "Playlists"
           }
         },
         "it": {

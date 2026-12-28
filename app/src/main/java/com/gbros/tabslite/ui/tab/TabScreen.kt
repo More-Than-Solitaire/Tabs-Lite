@@ -561,8 +561,7 @@ private fun TabViewModel.tabActions(onSharePrivateTab: () -> Unit, onJoin: (() -
     onReload = ::onReload,
     onVersionsOpened = ::onVersionsOpened,
     onFavorite = ::onFavoriteButtonClick,
-    onPlaylistPicked = ::onAddPlaylistDialogPlaylistSelected,
-    onAddToPlaylist = ::onAddToPlaylist,
+    onPlaylistsChanged = ::onPlaylistsChanged,
     onCreatePlaylist = ::onCreatePlaylist,
     onExport = ::onExport,
     onZoom = ::onZoom,
@@ -653,8 +652,7 @@ private fun TabViewModel.remoteActions(onPage: (forward: Boolean) -> Unit) = Tab
 /** What the cast remote's menu does, by this ViewModel */
 private fun TabViewModel.remoteMenuActions() = TabRemoteMenuActions(
     onFavorite = ::onFavoriteButtonClick,
-    onPlaylistSelected = ::onAddPlaylistDialogPlaylistSelected,
-    onAddToPlaylist = ::onAddToPlaylist,
+    onPlaylistsChanged = ::onPlaylistsChanged,
     onCreatePlaylist = ::onCreatePlaylist,
     onSendFeedback = ::sendFeedback,
 )

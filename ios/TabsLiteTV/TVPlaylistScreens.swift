@@ -118,27 +118,33 @@ struct TVPlaylistForm: View {
     }
 }
 
-/// The playlists to add the tab shown to, and a button to make one for it
-struct TVAddToPlaylist: View {
+/// The user's playlists with a check mark at each that has the tab shown, to add it or remove it, and a button to make one for it
+struct TVPlaylistChecklist: View {
     let viewModel: any TabViewModeling
     @State private var creating = false
-    /// The playlist selected when the user asked for a new one, which the tab is added to once it replaces this
-    @State private var selectedBefore: Int??
+    /// The IDs of the playlists there were when the user asked for a new one, which the tab is added to once it's in the list
+    @State private var knownBeforeCreating: Set<Int>?
     @Environment(\.dismiss) private var dismiss
 
-    private var selectedId: Int? { viewModel.state.addToPlaylist.selected?.playlistId }
+    private var checklist: PlaylistChecklistUiState { viewModel.state.playlistChecklist }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text(L.s("title_add_to_playlist_dialog")).font(.title3)
-                ForEach(viewModel.state.addToPlaylist.playlists) { playlist in
+                ForEach(checklist.playlists) { playlist in
+                    let hasTab = checklist.withAll.contains(playlist.playlistId)
                     Button {
-                        viewModel.onAddPlaylistDialogPlaylistSelected(selection: playlist)
-                        add()
+                        change(add: hasTab ? [] : [playlist], remove: hasTab ? [playlist] : [])
                     } label: {
-                        Text(playlist.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                        HStack {
+                            Text(playlist.title).lineLimit(1)
+                            Spacer()
+                            if hasTab { Image(systemName: "checkmark").accessibilityHidden(true) }
+                        }
+                        .frame(maxWidth: .infinity)
                     }
+                    .accessibilityAddTraits(hasTab ? .isSelected : [])
                 }
                 Button { creating = true } label: {
                     Label(L.s("title_create_playlist_dialog"), systemImage: "plus").frame(maxWidth: .infinity, alignment: .leading)
@@ -149,18 +155,19 @@ struct TVAddToPlaylist: View {
         }
         .sheet(isPresented: $creating) {
             TVPlaylistForm(heading: L.s("title_create_playlist_dialog")) { title, description in
-                selectedBefore = .some(selectedId)
+                knownBeforeCreating = Set(checklist.playlists.map(\.playlistId))
                 viewModel.onCreatePlaylist(title: title, description: description)
             }
         }
-        // the ViewModel selects the new playlist once it's stored
-        .onChange(of: selectedId) { _, selected in
-            if let before = selectedBefore, selected != before { add() }
+        .onChange(of: checklist.playlists) { _, playlists in
+            guard let known = knownBeforeCreating, let created = playlists.first(where: { !known.contains($0.playlistId) }) else { return }
+            knownBeforeCreating = nil
+            change(add: [created], remove: [])
         }
     }
 
-    private func add() {
-        viewModel.onAddToPlaylist()
+    private func change(add: [Playlist], remove: [Playlist]) {
+        viewModel.onPlaylistsChanged(add: add, remove: remove)
         dismiss()
     }
 }

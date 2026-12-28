@@ -328,6 +328,11 @@ interface DataAccess {
         return true
     }
 
+    /** Adds the tab to the end of the playlist as [appendToPlaylist] does, unless it's already in it; returns whether it was added */
+    @Transaction
+    suspend fun appendToPlaylistIfMissing(playlistId: Int, tabId: String, transpose: Int): Boolean =
+        getEntryIdsOfTab(playlistId, tabId).isEmpty() && appendToPlaylist(playlistId, tabId, transpose)
+
     /** Stores the new [playlist] with [tabs] (tab ID and transposition) appended, in one transaction; returns its ID */
     @Transaction
     suspend fun insertPlaylistWithTabs(playlist: Playlist, tabs: List<Pair<String, Int>>): Int {
@@ -366,6 +371,14 @@ interface DataAccess {
             "WHERE tabs.song_id = :songId AND (playlist_entry.playlist_id = $FAVORITES_PLAYLIST_ID OR playlist_entry.playlist_id >= $FIRST_USER_PLAYLIST_ID)"
     )
     fun observeSavedTabsOfSong(songId: String): Flow<List<SavedTab>>
+
+    /** The IDs of the user's own playlists the tab is in, each once */
+    @Query("SELECT DISTINCT playlist_id FROM playlist_entry WHERE tab_id = :tabId AND playlist_id >= $FIRST_USER_PLAYLIST_ID")
+    fun observeUserPlaylistIdsOfTab(tabId: String): Flow<List<Int>>
+
+    /** Every tab in the user's own playlists, once for each playlist it's in */
+    @Query("SELECT DISTINCT tab_id, playlist_id FROM playlist_entry WHERE playlist_id >= $FIRST_USER_PLAYLIST_ID")
+    fun observeTabsInUserPlaylists(): Flow<List<SavedTab>>
 
     /** Whether the tab is in Favorites */
     @Query("SELECT EXISTS(SELECT * FROM playlist_entry WHERE playlist_id = $FAVORITES_PLAYLIST_ID AND tab_id = :tabId)")

@@ -45,7 +45,7 @@ class SongSelectionKeysTest {
             AppTheme {
                 SongSelectionTopBar(
                     selection, songs, SongSelectionActions(onSelectSongs = { asked = it }),
-                    onAddToPlaylistClick = {}, onRemoveClick = { removals++ }, removeLabel = "Remove",
+                    onPlaylistsClick = {}, onRemoveClick = { removals++ }, removeLabel = "Remove",
                 )
             }
         }

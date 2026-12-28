@@ -26,7 +26,7 @@ private struct TVTabContent: View {
     let model: TVTabModel
     @Environment(TVRouter.self) private var router
     @FocusState private var playFocused: Bool
-    @State private var addingToPlaylist = false
+    @State private var choosingPlaylists = false
     @State private var showingSettings = false
 
     private var viewModel: any TabViewModeling { model.viewModel }
@@ -67,7 +67,7 @@ private struct TVTabContent: View {
         .onChange(of: speed, initial: true) { _, speed in model.scroller.driver.pointsPerSecond = speed }
         .onChange(of: state.fontSizeSp, initial: true) { _, size in model.scroller.lineHeight = CGFloat(size) * 1.4 }
         .tvMessage(state.userMessage) { viewModel.onUserMessageShown() }
-        .sheet(isPresented: $addingToPlaylist) { TVAddToPlaylist(viewModel: viewModel) }
+        .sheet(isPresented: $choosingPlaylists) { TVPlaylistChecklist(viewModel: viewModel) }
         .fullScreenCover(isPresented: $showingSettings) {
             TVTabSettings(viewModel: viewModel) { router.open($0) }
         }
@@ -100,7 +100,7 @@ private struct TVTabContent: View {
             if !state.isCopyFromPhone {
                 iconButton(state.isFavorite ? "heart.fill" : "heart", L.s("tab_favorite_button_accessibility_text")) { viewModel.onFavoriteButtonClick() }
                     .accessibilityAddTraits(state.isFavorite ? .isSelected : [])
-                iconButton("text.badge.plus", L.s("title_add_to_playlist_dialog")) { addingToPlaylist = true }
+                iconButton("text.badge.plus", L.s("title_add_to_playlist_dialog")) { choosingPlaylists = true }
             }
             if state.hasChords {
                 Button { viewModel.onChordsPinnedToggled(pinChords: !state.chords.pinnedInLandscape, landscape: true) } label: {

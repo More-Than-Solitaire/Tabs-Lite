@@ -259,12 +259,21 @@ extension SharedStubs.ChordSequence {
 
 // MARK: - UI states
 
+extension SharedStubs.PlaylistChecklistUiState {
+    init(_ state: Shared.PlaylistChecklistUiState) {
+        self.init(
+            playlists: state.playlists.map(SharedStubs.Playlist.init),
+            withAll: Set(state.withAll.map { Int($0.intValue) }),
+            withSome: Set(state.withSome.map { Int($0.intValue) })
+        )
+    }
+}
+
 extension SharedStubs.SongSelectionUiState {
     init(_ state: Shared.SongSelectionUiState) {
         self.init(
             selectedEntryIds: Set(state.selectedEntryIds.map { Int($0.intValue) }),
-            playlists: state.playlists.map(SharedStubs.Playlist.init),
-            targetPlaylist: state.targetPlaylist.map(SharedStubs.Playlist.init),
+            checklist: SharedStubs.PlaylistChecklistUiState(state.checklist),
             canAddToFavorites: state.canAddToFavorites,
             canRemove: state.canRemove
         )
@@ -561,10 +570,7 @@ extension SharedStubs.TabUiState {
                 simplified: details.simplified.map { SharedStubs.SimplifiedChordUiState(simpler: $0.simpler, original: $0.original, showsOriginal: $0.showsOriginal) }
             )
         }
-        addToPlaylist = SharedStubs.AddToPlaylistUiState(
-            playlists: state.addToPlaylist.playlists.map(SharedStubs.Playlist.init),
-            selected: state.addToPlaylist.selected.map(SharedStubs.Playlist.init)
-        )
+        playlistChecklist = SharedStubs.PlaylistChecklistUiState(state.playlistChecklist)
         chordSequence = SharedStubs.ChordSequence(state.chordSequence)
         currentChord = state.currentChord.map(SharedStubs.ChordEvent.init)
         calibration = state.calibration.map(SharedStubs.ChordCalibrationUiState.init)

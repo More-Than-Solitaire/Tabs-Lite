@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.create.NewTabKind
+import com.gbros.tabslite.ui.common.PlaylistChecklistUiState
+import com.gbros.tabslite.ui.common.playlistsChangedMessage
 import com.gbros.tabslite.ui.common.CreateOnWeb
 import com.gbros.tabslite.ui.common.createUserPlaylist
 import com.gbros.tabslite.ui.common.Message
@@ -345,15 +347,6 @@ data class VersionMarks(
     val hasNewResponse: Boolean = false,
 )
 
-/** The add to playlist dialog */
-data class AddToPlaylistUiState(
-    /** The user's own playlists (not Favorites or Popular), last changed first */
-    val playlists: List<Playlist> = emptyList(),
-
-    /** The one the user picked, or else the first one */
-    val selected: Playlist? = null,
-)
-
 /** Casting the tab to a TV */
 data class TabCastUiState(
     /** Whether to offer casting: casting is available and the user has Tabs Lite Pro */
@@ -486,8 +479,8 @@ data class TabUiState(
     val chords: TabChordsUiState = TabChordsUiState(),
     /** The chord sheet, or null if it isn't open */
     val chordDetails: ChordDetailsUiState? = null,
-    /** The add to playlist dialog */
-    val addToPlaylist: AddToPlaylistUiState = AddToPlaylistUiState(),
+    /** The user's playlists, with which of them have the tab */
+    val playlistChecklist: PlaylistChecklistUiState = PlaylistChecklistUiState(),
     /** The chords in this tab in playing order, for following along */
     val chordSequence: ChordSequence = ChordSequence.EMPTY,
     /** The chord being played while following chords or calibrating, or null */
@@ -622,8 +615,6 @@ class TabViewModel(
         val tappedChord: TappedChord? = null,
         /** The instrument the user picked while viewing this tab, if they did */
         val instrumentChosenHere: Instrument? = null,
-        /** The playlist the user picked in the add to playlist dialog, or null */
-        val selectedPlaylist: Playlist? = null,
         /** How many stars the signed-in user rated this tab with, if they have */
         val myRating: Int? = null,
         /** The signed-in user's note on this tab, or null; only known once [noteState] is Loaded */
@@ -1171,8 +1162,8 @@ class TabViewModel(
         val isAdmin: Boolean,
         /** Whether the signed-in account is an admin, with admin mode on or off */
         val hasAdminRole: Boolean,
-        /** The user's own playlists (not Favorites or Popular) */
-        val playlists: List<Playlist>,
+        /** The user's own playlists, with which of them have the tab */
+        val playlistChecklist: PlaylistChecklistUiState,
     )
 
     /** What the screen shows that isn't about this tab */
@@ -1180,9 +1171,12 @@ class TabViewModel(
         settings.settings,
         account.isPlus,
         combine(account.signedInUid, account.isAdmin, account.hasAdminRole, ::Triple),
-        playlists.observePlaylists(),
+        combine(
+            playlists.observePlaylists(),
+            shownTabId.flatMapLatest { id -> if (id == null) flowOf(emptySet()) else playlists.observeUserPlaylistIdsOfTab(id) },
+        ) { all, withTab -> PlaylistChecklistUiState(all.lastChangedFirst(), withAll = withTab) },
         account.currentUser,
-    ) { settings, isPlus, (uid, isAdmin, hasAdminRole), allPlaylists, user ->
+    ) { settings, isPlus, (uid, isAdmin, hasAdminRole), checklist, user ->
         UserPart(
             fontStyle = settings.fontStyle,
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
@@ -1194,7 +1188,7 @@ class TabViewModel(
             email = user?.email,
             isAdmin = isAdmin,
             hasAdminRole = hasAdminRole,
-            playlists = allPlaylists,
+            playlistChecklist = checklist,
         )
     }.distinctUntilChanged()
 
@@ -1299,7 +1293,7 @@ class TabViewModel(
             ),
             chords = chordsPart.chords,
             chordDetails = chordsPart.details,
-            addToPlaylist = user.playlists.lastChangedFirst().let { AddToPlaylistUiState(it, screen.selectedPlaylist ?: it.firstOrNull()) },
+            playlistChecklist = user.playlistChecklist,
             chordSequence = follow.sequence,
             currentChord = (screen.calibration?.eventIndex ?: followState?.eventIndex)?.let { follow.sequence.events.getOrNull(it) },
             calibration = screen.calibration,
@@ -2442,47 +2436,33 @@ class TabViewModel(
         }
     }
 
-    /** Selects [selection] in the add to playlist dialog */
-    fun onAddPlaylistDialogPlaylistSelected(selection: Playlist) {
-        screen.update { it.copy(selectedPlaylist = selection) }
-    }
-
-    /** The selection is read from [screen] first, which has a playlist the user just made before [state] has caught up. */
-    fun onAddToPlaylist() {
-        val playlist = screen.value.selectedPlaylist ?: state.value.addToPlaylist.selected ?: return
+    /** Adds the tab to the playlists [add] it isn't in yet, and removes every copy of it from [remove] */
+    fun onPlaylistsChanged(add: List<Playlist>, remove: List<Playlist>) {
         val tab = source.value?.tab ?: return
+        if (add.isEmpty() && remove.isEmpty()) return
         val transpose = currentTranspose()
         val openedAsEntry = entryId != null
-        viewModelScope.launch(ioDispatcher) {
-            val canAdd = try {
-                playlists.canAdd(playlist.playlistId, tab)
-            } catch (ex: CancellationException) {
-                throw ex
-            } catch (ex: Exception) {
-                ErrorReports.unexpected(TAG, "Couldn't check whether tab ${tab.tabId} can go in playlist ${playlist.playlistId}", ex, "playlist.edit")
-                screen.update { it.copy(userMessage = UserMessage(Message.AddToPlaylistFailed, listOf(playlist.title), isError = true)) }
-                return@launch
+        playlists.edit {
+            var change: PlaylistRepository.PlaylistsChange? = null
+            try {
+                change = changePlaylists(listOf(tab to transpose), add, remove)
+            } finally {
+                if (change == null) screen.update { it.copy(userMessage = UserMessage(Message.PlaylistsChangeFailed, isError = true)) }
             }
-            if (canAdd) {
-                // nothing is added if the playlist was deleted meanwhile (by sync, say)
-                playlists.edit {
-                    var added = false
-                    try {
-                        added = addToPlaylist(playlist.playlistId, tab.tabId, transpose)
-                    } finally {
-                        if (!added) screen.update { it.copy(userMessage = UserMessage(Message.AddToPlaylistFailed, listOf(playlist.title), isError = true)) }
-                    }
-                    if (!added) return@edit
-                    UsageMetrics.playlistTabsAdded("tab", 1)
-                    if (openedAsEntry) {
-                        // a tab opened from a playlist stays in it, rather than jumping to the other one
-                        screen.update { it.copy(userMessage = UserMessage(Message.SongsAddedToPlaylist, listOf(playlist.title))) }
-                    } else {
-                        lastEntryId(playlist.playlistId)?.let { id -> screen.update { it.copy(openPlaylistEntry = id) } }
-                    }
+            if (change == null) return@edit
+            if (change.addedCount > 0) UsageMetrics.playlistTabsAdded("tab", change.addedCount)
+            // a playlist deleted meanwhile (by sync, say)
+            val deleted = add.firstOrNull { it.playlistId !in change.added }
+            val onlyAddedTo = add.singleOrNull()?.takeIf { remove.isEmpty() && change.addedCount == 1 }
+            // a tab opened from a playlist stays in it, rather than jumping to the other one
+            val openEntry = if (onlyAddedTo != null && !openedAsEntry) lastEntryId(onlyAddedTo.playlistId) else null
+            screen.update {
+                when {
+                    change.leftPrivateOut -> it.copy(userMessage = UserMessage(Message.PrivateTabInSharedPlaylist, isError = true))
+                    deleted != null -> it.copy(userMessage = UserMessage(Message.AddToPlaylistFailed, listOf(deleted.title), isError = true))
+                    openEntry != null -> it.copy(openPlaylistEntry = openEntry)
+                    else -> it.copy(userMessage = playlistsChangedMessage(add, remove))
                 }
-            } else {
-                screen.update { it.copy(userMessage = UserMessage(Message.PrivateTabInSharedPlaylist, isError = true)) }
             }
         }
     }
@@ -2550,12 +2530,9 @@ class TabViewModel(
         screen.update { it.copy(userMessage = UserMessage(Message.SharingQueued)) }
     }
 
-    /** Creates a playlist and selects it in the add to playlist dialog */
+    /** Creates a playlist from the tab's checklist, which then shows in it */
     fun onCreatePlaylist(title: String, description: String) {
-        viewModelScope.launch {
-            val playlist = playlists.createUserPlaylist(title, description, from = "tab", logTag = TAG) ?: return@launch
-            screen.update { it.copy(selectedPlaylist = playlist) }
-        }
+        viewModelScope.launch { playlists.createUserPlaylist(title, description, from = "tab", logTag = TAG) }
     }
 
     /** The user pinched to zoom by [zoomFactor] */
