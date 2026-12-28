@@ -42,7 +42,7 @@ fun NavGraphBuilder.quickSearchScreen(
 ) {
     composable<QuickSearchRoute> {
         val app = LocalContext.current.appContainer
-        val searchBar = viewModel { QuickSearchViewModel(app.tabs) }.tabSearchBarViewModel
+        val searchBar = viewModel { QuickSearchViewModel(app.tabs, app.settings) }.tabSearchBarViewModel
         var query by remember { mutableStateOf(searchBar.query) }
         val suggestions by searchBar.suggestions.collectAsStateWithLifecycle()
         QuickSearchScreen(

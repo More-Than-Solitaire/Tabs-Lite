@@ -200,43 +200,45 @@ private fun FindField(state: FindFieldState, onClose: () -> Unit, modifier: Modi
     }
 }
 
-/** Above the favorites that match: the picked values to remove, how many songs are left, and the other songs of the picked playlist */
+/** Above the filtered favorites, on one line since the keyboard leaves little room: how many match, what they're filtered by, and Clear */
 @Composable
-fun FavoritesFilterSummary(filter: SongFilterUiState, onToggle: (FilterValue) -> Unit, onClear: () -> Unit, onOpenPlaylist: (playlistId: Int) -> Unit, modifier: Modifier = Modifier) {
-    if (!filter.isFiltering) return
-    Column(modifier = modifier.fillMaxWidth()) {
-        if (filter.picked.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                for (value in filter.picked) {
-                    val label = value.label(filter.playlistTitles)
-                    val description = stringResource(R.string.action_remove_filter, label)
-                    InputChip(
-                        selected = true,
-                        onClick = { onToggle(value) },
-                        label = { Text(label) },
-                        trailingIcon = { Icon(Icons.Default.Clear, contentDescription = description, modifier = Modifier.size(InputChipDefaults.IconSize)) },
-                    )
-                }
+fun FavoritesFilterSummary(filter: SongFilterUiState, onToggle: (FilterValue) -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+        ) {
+            for (value in filter.picked) {
+                val label = value.label(filter.playlistTitles)
+                val description = stringResource(R.string.action_remove_filter, label)
+                InputChip(
+                    selected = true,
+                    onClick = { onToggle(value) },
+                    label = { Text(label) },
+                    trailingIcon = { Icon(Icons.Default.Clear, contentDescription = description, modifier = Modifier.size(InputChipDefaults.IconSize)) },
+                )
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = pluralStringResource(R.plurals.favorites_filter_count, filter.totalCount, filter.shownCount, filter.totalCount),
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f).padding(start = 8.dp),
+                modifier = Modifier.padding(start = 8.dp),
             )
-            TextButton(onClick = onClear) { Text(stringResource(R.string.generic_action_clear)) }
         }
-        filter.moreInPlaylist?.let { more ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = pluralStringResource(R.plurals.favorites_filter_more_in_playlist, more.count, more.count, more.title),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f).padding(start = 8.dp),
-                )
-                TextButton(onClick = { onOpenPlaylist(more.playlistId) }) { Text(stringResource(R.string.action_open_playlist)) }
-            }
-        }
+        TextButton(onClick = onClear) { Text(stringResource(R.string.generic_action_clear)) }
+    }
+}
+
+/** Below the favorites that are in the picked playlist: how many of its songs aren't favorites, and a button that opens it */
+@Composable
+fun MoreInPlaylist(more: SongFilterUiState.MoreInPlaylist, onOpenPlaylist: (playlistId: Int) -> Unit, modifier: Modifier = Modifier) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = pluralStringResource(R.plurals.favorites_filter_more_in_playlist, more.count, more.count, more.title),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f).padding(start = 8.dp),
+        )
+        TextButton(onClick = { onOpenPlaylist(more.playlistId) }) { Text(stringResource(R.string.action_open_playlist)) }
     }
 }
 

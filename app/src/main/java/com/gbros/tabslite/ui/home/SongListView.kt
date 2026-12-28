@@ -53,6 +53,8 @@ fun SongListView(
     newResponseTabIds: Set<String> = emptySet(),
     /** Scrolls with the songs, above them, and stays while there are none; null for nothing */
     header: (@Composable () -> Unit)? = null,
+    /** Scrolls with the songs, below them, and only shows with a [header] while there are none; null for nothing */
+    footer: (@Composable () -> Unit)? = null,
     /** Whether the songs haven't been read yet, so nothing is shown rather than [emptyListText] */
     isLoading: Boolean = false,
 ){
@@ -99,6 +101,7 @@ fun SongListView(
                             hasNewResponse = song.tab.tabId in newResponseTabIds,
                         )
                     }
+                    if (footer != null) item(key = "footer") { footer() }
                     item {
                         Spacer(modifier = Modifier.height(height = 24.dp))
                         Spacer(modifier = Modifier.windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Bottom)))

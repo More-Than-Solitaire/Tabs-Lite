@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -212,7 +214,8 @@ fun TabsSearchBar(
         modifier = modifier,
         expanded = expanded,
         onExpandedChange = state.onExpandedChange,
-        windowInsets = WindowInsets.safeDrawing,
+        // not the bottom, which the bar would use up without leaving room for the keyboard: the filter row does
+        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         inputField = {
             Box(propagateMinConstraints = true) {
                 SearchBarDefaults.InputField(
@@ -333,6 +336,7 @@ private fun SearchFilterRow(state: TabsSearchBarState, field: TextFieldState) {
     val kinds = FilterRowGroup(
         label = stringResource(R.string.filter_kind),
         values = TabType.entries.map { kind -> FilterRowValue(kind.label(), picked = kind in state.kinds, onClick = { state.onKindToggled(kind) }) },
+        isActive = state.kinds != TabType.DEFAULT_SEARCH_TYPES,
     )
     FilterRow(
         groups = listOf(kinds),

@@ -518,10 +518,10 @@ private fun HomePageContent(
                         filter = filter,
                         onToggle = actions.favoritesFilter.onToggle,
                         onClear = find.onClear,
-                        onOpenPlaylist = navigation.toPlaylist,
                     )
                 }
             },
+            footer = state.favorites.filter?.moreInPlaylist?.let { more -> { MoreInPlaylist(more, onOpenPlaylist = navigation.toPlaylist) } },
             onNavigateToTab = { navigation.toTab(it, TabSource.FAVORITES) },
             selectedEntryIds = state.selection.selectedEntryIds,
             onToggleSelected = selectionActions.onToggleSong,

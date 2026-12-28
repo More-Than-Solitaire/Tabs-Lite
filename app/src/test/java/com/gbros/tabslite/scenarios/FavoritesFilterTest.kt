@@ -22,7 +22,7 @@ class FavoritesFilterTest {
     val app = TestApp()
 
     /** Adds a tab for each name and favorites it, except the ones in [notFavorite], returning their IDs by name */
-    private suspend fun TestApp.addSongs(vararg names: String, notFavorite: Set<String> = emptySet()): Map<String, String> = names.associateWith { name ->
+    private fun TestApp.addSongs(vararg names: String, notFavorite: Set<String> = emptySet()): Map<String, String> = names.associateWith { name ->
         val tab = backend.addTab(songName = name, artistName = "$name Band", type = if (name.startsWith("Tab")) "Tabs" else "Chords")
         if (name !in notFavorite) newTabScreen(tab.tabId).tapFavorite() else newTabScreen(tab.tabId).state.shown()
         settle()

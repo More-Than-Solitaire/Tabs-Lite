@@ -53,6 +53,8 @@ class FilterRowGroup(
     val label: String,
     /** The values to pick */
     val values: List<FilterRowValue>,
+    /** Whether it's shown as filtering anything */
+    val isActive: Boolean = values.any { it.picked },
 )
 
 /** A value to pick in a [FilterRowGroup] */
@@ -99,7 +101,7 @@ fun FilterRow(groups: List<FilterRowGroup>, onTextButton: ((SearchTextButton) ->
                     } else {
                         for (group in groups) {
                             FilterChip(
-                                selected = group.values.any { it.picked },
+                                selected = group.isActive,
                                 onClick = { openLabel = group.label },
                                 label = { Text(group.label) },
                                 trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
