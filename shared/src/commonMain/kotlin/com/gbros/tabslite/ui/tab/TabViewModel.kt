@@ -68,6 +68,8 @@ import com.gbros.tabslite.data.tab.editor.FixLimit
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.tabType
 import com.gbros.tabslite.data.tab.TabContent
+import com.gbros.tabslite.data.tab.KeyChoice
+import com.gbros.tabslite.data.tab.KeyChoices
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.data.tab.TabFile
@@ -413,6 +415,8 @@ data class TabUiState(
     val chordNames: List<String> = emptyList(),
     /** Half steps the tab is transposed by */
     val transpose: Int = 0,
+    /** The key the tab is shown in and the keys it's easier in, or null until its content is known or if it has no chords */
+    val keys: KeyChoices? = null,
     /** Whether the tab is in Favorites, as the user last set it */
     val isFavorite: Boolean = false,
     /** The song's versions, in the version menu's sections: this tab's kind first */
@@ -526,6 +530,12 @@ data class TabUiState(
     val showRating: Boolean get() = accountsAvailable && tab.isRated
     /** Whether chords are on the screen, to transpose, simplify and pin: the tab has some and [viewMode] shows them */
     val showsChords: Boolean get() = hasChords && viewMode != TabViewMode.LyricsOnly
+
+    /** The keys to choose from if some are easier; empty if none are, or for another instrument or tuning, whose easy shapes aren't known */
+    val keyChoices: List<KeyChoice> get() {
+        val keys = keys?.takeIf { showsChords && it.easier.isNotEmpty() } ?: return emptyList()
+        return if (chords.tuning == ChordTuning.standard(Instrument.Guitar)) keys.all else emptyList()
+    }
     /** Whether the menu offers a note; there are none without accounts */
     val showNote: Boolean get() = accountsAvailable
 
@@ -823,12 +833,18 @@ class TabViewModel(
         val transpose: Int,
         /** Whether its chords were simplified */
         val simplified: Boolean,
+        /** [TabUiState.keys] */
+        val keys: KeyChoices?,
     )
 
     /** What the content shown is worked out from */
     private data class ContentOptions(
         /** The tab's content as stored */
         val content: String,
+        /** The key the tab says it's in, or blank */
+        val key: String,
+        /** The tab's capo fret */
+        val capo: Int,
         /** Half steps to transpose by */
         val transpose: Int,
         /** Whether chords are written with flats rather than sharps */
@@ -855,14 +871,18 @@ class TabViewModel(
         simplifyProfile,
         settings.observe { it.chordNotation },
     ) { source, localTranspose, useFlats, simplify, notation ->
-        ContentOptions(source?.tab?.content.orEmpty(), shownTranspose(localTranspose, source?.savedTranspose), useFlats, simplify, notation)
-    }.distinctUntilChanged().mapLatest { (content, transpose, useFlats, simplify, notation) ->
+        ContentOptions(
+            source?.tab?.content.orEmpty(), source?.tab?.tonalityName.orEmpty(), source?.tab?.capo ?: 0,
+            shownTranspose(localTranspose, source?.savedTranspose), useFlats, simplify, notation,
+        )
+    }.distinctUntilChanged().mapLatest { (content, key, capo, transpose, useFlats, simplify, notation) ->
         // mapLatest, so quick taps on transpose drop the work for values they've already passed
         // transposing first, so a simplified chord is spelled like the transposed one
         val transposedText = TabContent.transpose(content, transpose, useFlats)
         val simplified = simplify?.let { TabContent.simplify(transposedText, it) }
         val text = simplified?.text ?: transposedText
-        TransposedContent(text, TabContent(text, notation, simplified?.originals.orEmpty()), notation, transpose, simplify != null)
+        val keys = KeyChoices.of(content, key, capo, transpose, useFlats, simplify)
+        TransposedContent(text, TabContent(text, notation, simplified?.originals.orEmpty()), notation, transpose, simplify != null, keys)
     }.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** The tab's content as the user's view mode shows it */
@@ -1129,6 +1149,7 @@ class TabViewModel(
                 // until the content is stored, assume there are chords so the transpose controls don't flicker
                 hasChords = content == null || content.contentBlocks.isEmpty() || content.chords.isNotEmpty(),
                 chordNames = content?.chords?.toList().orEmpty(),
+                keys = shown?.whole?.keys,
                 isFavorite = isFavorite,
                 versionGroups = versions.groups,
                 versionMarks = versions.marks,
@@ -1754,6 +1775,9 @@ class TabViewModel(
     private fun transposeTo(steps: Int) {
         if (castTvShowingThisTab() != null) castTransposeTo(steps) else transpose(steps - currentTranspose())
     }
+
+    /** Transposes the tab to [steps] half steps from how it's written, as a [KeyChoice] says */
+    fun onKeyChosen(steps: Int) = transposeTo(steps)
 
     /** Transposes the tab back to its original key */
     fun onTransposeResetClick() = transposeTo(0)
