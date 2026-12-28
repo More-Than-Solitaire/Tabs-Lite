@@ -32,7 +32,9 @@ import { ContentPage, contentPageFor } from './views/ContentPage';
 import { HomePage } from './views/HomePage';
 import { PlaylistPage } from './views/PlaylistPage';
 import { PlaylistsPage } from './views/PlaylistsPage';
-import { SearchPage } from './views/SearchPage';
+import { SavedSearchPage, SearchPage } from './views/SearchPage';
+import { ProOnly } from './views/components/ProOnly';
+import { isLocal } from './model/searchDefinition';
 import { SearchBox } from './views/components/SearchBox';
 import { SettingsPage } from './views/SettingsPage';
 import { SharedPlaylistPage } from './views/SharedPlaylistPage';
@@ -66,8 +68,7 @@ import { useDrafts } from './store/tabDrafts';
 import { headerLinks, isCurrentLink } from './views/navigation';
 import { useTitle } from './views/components/useTitle';
 import { NotFound } from './views/components/NotFound';
-import { ProNeededPage } from './views/ProNeededPage';
-import { createUrl, DRAFTS_PATH, inviteParam, parsePlaylistContext, searchKinds, searchTags, transposeParam } from './views/routes';
+import { createUrl, DRAFTS_PATH, inviteParam, parsePlaylistContext, NO_SEARCH, searchDefinition, transposeParam } from './views/routes';
 
 /** The TV cast page: `/cast`, or `/tv/cast`, its first address, which people may have saved on their TV */
 const TV_CAST_PATH = /^(\/tv)?\/cast\/?$/;
@@ -114,14 +115,19 @@ function App({ url }: { url: URL }) {
         <BrowseArtistsPage key={browseLetter} letter={browseLetter} />
       </ProOnly>
     );
-  // the user's own tagged songs are for everyone
-  if (/^\/search\/?$/.test(path) && searchTags(url).length) return <SearchPage query={url.searchParams.get('q') ?? ''} kinds={searchKinds(url)} tagIds={searchTags(url)} />;
-  if (/^\/search\/?$/.test(path))
+  if (/^\/search\/?$/.test(path)) {
+    const definition = searchDefinition(url) ?? NO_SEARCH;
+    const search = <SearchPage definition={definition} />;
+    // looking through the user's own songs asks nothing of the server
+    if (isLocal(definition)) return search;
     return (
       <ProOnly placeholder={<SearchPagePlaceholder />}>
-        <SearchPage query={url.searchParams.get('q') ?? ''} kinds={searchKinds(url)} />
+        {search}
       </ProOnly>
     );
+  }
+  const saved = path.match(/^\/saved-search\/([^/]+)\/?$/);
+  if (saved) return <SavedSearchPage key={saved[1]} id={decodeURIComponent(saved[1])} changed={searchDefinition(url)} />;
   if (/^\/about\/?$/.test(path)) return <AboutPage />;
   if (/^\/guide\/?$/.test(path)) return <TabGuidePage />;
 
@@ -232,21 +238,6 @@ function FindSong({ url, tabId }: { url: URL; tabId: string }) {
 function FullPageLoad() {
   useEffect(() => location.reload(), []);
   return null;
-}
-
-/**
- * Search, browse, artist and song pages are only for signed-in Pro accounts: everyone else is told
- * so, and can sign in there and come back. `placeholder` stands for the page until it's known
- * whether the account has Pro.
- */
-function ProOnly({ placeholder, children }: { placeholder: ComponentChildren; children: ComponentChildren }) {
-  const { isPlus, plusKnown } = useAccount();
-  const allowed = plusKnown && isPlus;
-  useEffect(() => {
-    if (allowed) void onProFeatureUsed();
-  }, [allowed]);
-  if (!plusKnown) return <>{placeholder}</>;
-  return isPlus ? <>{children}</> : <ProNeededPage />;
 }
 
 /** The review page, in a chunk of its own as only admins open it. Anyone else gets the home page, or signs in first. */

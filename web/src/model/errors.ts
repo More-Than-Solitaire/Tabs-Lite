@@ -87,7 +87,7 @@ function isNetworkMessage(message: string): boolean {
  * `/tab/:id` for `/tab/1234`.
  */
 export function routeName(path: string): string {
-  const match = path.match(/^\/(tab|song|artist|playlist)\/[^/]+\/?$/);
+  const match = path.match(/^\/(tab|song|artist|playlist|saved-search)\/[^/]+\/?$/);
   if (match) return `/${match[1]}/:id`;
   return path.length > 1 ? path.replace(/\/+$/, '') : path;
 }
