@@ -257,33 +257,78 @@ class TabColumnsTest {
         compose.onNodeWithText("3").assertIsNotEnabled()
     }
 
+    /** Actions that show the size the song fits at, as the ViewModel does, and add it to [sizes] */
+    private fun fitActions(sizes: MutableList<Float?>) = TabActions(
+        onFitSongOnPageChange = { state = state.copy(fitSongOnPage = it) },
+        onFitTextSize = { size ->
+            sizes += size
+            state = state.copy(fontSizeSp = size ?: state.fontSizeSp, songTooLongToFit = size == null)
+        },
+    )
+
+    /** Whether all of a song of [lines] lines is on the screen, in two columns */
+    private fun assertAllShown(lines: Int) {
+        assertTrue(line(1).getUnclippedBoundsInRoot().top >= 0.dp)
+        assertTrue(inSecondColumn(lines))
+        assertTrue(line(lines).getUnclippedBoundsInRoot().bottom <= 411.dp)
+    }
+
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun fittingTheTextShowsTheWholeSong() {
+    fun turningOnFittingShowsTheWholeSong() {
         state = state.copy(content = content.take(24))
-        var fitted: Float? = 0f
-        open(TabActions(onFitTextSize = { size -> fitted = size; size?.let { state = state.copy(fontSizeSp = it) } }))
+        val sizes = mutableListOf<Float?>()
+        open(fitActions(sizes))
         openSheet()
         compose.onNodeWithText("Fit song on page").performClick()
-        compose.waitUntil(timeoutMillis = 10_000) { fitted != 0f }
+        compose.waitForIdle()
+        compose.waitUntil(timeoutMillis = 10_000) { sizes.isNotEmpty() }
         // it scrolls to the song only once the text has its new size
         compose.waitUntil(timeoutMillis = 10_000) { scrollState.firstVisibleItemIndex > 0 || scrollState.firstVisibleItemScrollOffset > 0 }
         compose.waitForIdle()
 
-        assertTrue("$fitted", fitted!! in TabSettings.FONT_SIZES_SP.start..15.9f)
-        assertTrue(line(1).getUnclippedBoundsInRoot().top >= 0.dp)
-        assertTrue(inSecondColumn(24))
-        assertTrue(line(24).getUnclippedBoundsInRoot().bottom <= 411.dp)
+        assertTrue("$sizes", sizes.last()!! in TabSettings.FONT_SIZES_SP.start..15.9f)
+        assertAllShown(24)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aSongOpenedWithFittingOnIsFittedBelowItsTitleAndAgainWhenItChanges() {
+        state = state.copy(content = content.take(24), fitSongOnPage = true)
+        val sizes = mutableListOf<Float?>()
+        open(fitActions(sizes))
+        compose.waitUntil(timeoutMillis = 10_000) { sizes.isNotEmpty() }
+        compose.waitForIdle()
+        assertEquals(0, scrollState.firstVisibleItemIndex)
+        assertEquals(0, scrollState.firstVisibleItemScrollOffset)
+        val first = sizes.last()!!
+
+        runBlocking { scrollState.scrollToItem(1) }
+        compose.waitForIdle()
+        assertEquals("scrolling doesn't change the size", listOf<Float?>(first), sizes.distinct())
+        assertAllShown(24)
+
+        state = state.copy(content = content.take(34))
+        compose.waitForIdle()
+        compose.waitUntil(timeoutMillis = 10_000) { sizes.last() != first }
+        compose.waitForIdle()
+        assertTrue("$sizes", sizes.last()!! < first)
+        assertAllShown(34)
     }
 
     @Test
     fun aSongThatCantFitSaysSo() {
-        var fitted: Float? = 0f
+        val sizes = mutableListOf<Float?>()
         state = state.copy(content = TabContent((1..400).joinToString("\n") { "[tab]line $it[/tab]" }).contentBlocks)
-        open(TabActions(onFitTextSize = { fitted = it }))
+        open(fitActions(sizes))
         openSheet()
         compose.onNodeWithText("Fit song on page").performClick()
-        compose.waitUntil(timeoutMillis = 10_000) { fitted == null }
+        compose.waitForIdle()
+        compose.waitUntil(timeoutMillis = 10_000) { sizes.isNotEmpty() }
+        compose.waitForIdle()
+
+        assertEquals(null, sizes.last())
+        compose.onNodeWithText("This song is too long to fit on the page").assertExists()
     }
 
     // text is only really laid out with native graphics

@@ -13,6 +13,7 @@ class PortableSettingsTest {
         "fontStyle" to "fontStyle",
         "songColumns" to "songColumns",
         "compactSpacing" to "compactSpacing",
+        "fitSongOnPage" to "fitSongOnPage",
         "tabViewMode" to "tabViewMode",
         "favoritesSort" to "favoritesSort",
         "popularSort" to "popularSort",

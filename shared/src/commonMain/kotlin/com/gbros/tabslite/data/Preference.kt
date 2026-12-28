@@ -53,6 +53,9 @@ data class Preference(
         /** Stores [Settings.compactSpacing] */
         const val COMPACT_SPACING: String = "COMPACT_SPACING"
 
+        /** Stores [Settings.fitSongOnPage] */
+        const val FIT_SONG_ON_PAGE: String = "FIT_SONG_ON_PAGE"
+
         /** Stores [Settings.tabViewMode] */
         const val TAB_VIEW_MODE: String = "TAB_VIEW_MODE"
         /** Stores [Settings.pageTurnerMode] */

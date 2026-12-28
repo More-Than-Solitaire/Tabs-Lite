@@ -470,6 +470,10 @@ data class TabUiState(
 
     /** The tab's text size, in sp */
     val fontSizeSp: Float = 14f,
+    /** Whether songs are sized to fit on the page; the screen then works out the size for [TabViewModel.onFitTextSize] */
+    val fitSongOnPage: Boolean = Settings().fitSongOnPage,
+    /** Whether songs are to fit on the page but this one doesn't at any size, so it has the size saved for it */
+    val songTooLongToFit: Boolean = false,
     /** The font the tab is shown in */
     val fontStyle: FontStyle = Settings().fontStyle,
     /** How many columns the tab is shown in, where there's room for more than one */
@@ -632,8 +636,12 @@ class TabViewModel(
         val localFavorite: Boolean? = null,
         /** Whether adding the tab to Favorites or removing it is being saved; taps meanwhile are ignored */
         val favoriteWriteInFlight: Boolean = false,
-        /** The tab's text size, in sp */
+        /** The text size saved for the tab or its default, in sp; see [shownFontSizeSp] */
         val fontSizeSp: Float,
+        /** The text size that fits the song on the page, in sp, or null while songs aren't fitted or if there's none. Never saved. */
+        val fittedFontSizeSp: Float? = null,
+        /** Whether the screen found no text size that fits the song on the page */
+        val tooLongToFit: Boolean = false,
         /** Autoscroll's state, before [baseState] adds what comes from the settings and the tab */
         val autoscroll: AutoscrollUiState = AutoscrollUiState(),
         /** The chord the chord sheet is open for, or null if it's closed */
@@ -680,7 +688,10 @@ class TabViewModel(
 
         /** On a TV, shown instead of the TV's own setting, which stays as it is, until it's changed on the TV */
         val phoneSimplify: PhoneSimplify? = null,
-    )
+    ) {
+        /** The text size the tab is shown at, in sp */
+        val shownFontSizeSp: Float get() = fittedFontSizeSp ?: fontSizeSp
+    }
 
     /** The values a reload reset, as they were before; null for each one it didn't change */
     private data class ReloadReset(
@@ -1184,6 +1195,8 @@ class TabViewModel(
         val songColumns: SongColumns,
         /** [TabUiState.compactSpacing] */
         val compactSpacing: Boolean,
+        /** [TabUiState.fitSongOnPage] */
+        val fitSongOnPage: Boolean,
         /** The autoscroll button's opacity, from 0 to 1 (the default without Pro) */
         val autoscrollButtonOpacity: Float,
         /** Whether to hide the system bars while a tab is open (false without Pro) */
@@ -1225,6 +1238,7 @@ class TabViewModel(
             fontStyle = settings.fontStyle,
             songColumns = settings.songColumns,
             compactSpacing = settings.compactSpacing,
+            fitSongOnPage = settings.fitSongOnPage,
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
             immersiveMode = settings.immersiveMode(isPlus),
             volumeKeysSetSpeed = settings.volumeKeysSetSpeed,
@@ -1325,7 +1339,9 @@ class TabViewModel(
             fixLimit = tab?.let { FixLimit.of(it, user.signedInUid, user.isAdmin) },
             isChangingStatus = screen.changingStatus,
             isTabDeleted = screen.deleted,
-            fontSizeSp = screen.fontSizeSp,
+            fontSizeSp = screen.shownFontSizeSp,
+            fitSongOnPage = user.fitSongOnPage,
+            songTooLongToFit = user.fitSongOnPage && screen.tooLongToFit,
             fontStyle = user.fontStyle,
             songColumns = user.songColumns,
             compactSpacing = user.compactSpacing,
@@ -1509,7 +1525,7 @@ class TabViewModel(
         }
     }
 
-    /** Puts back what the last reload, or fitting the text to the page, changed */
+    /** Puts back what the last reload changed */
     private fun undoReloadReset() {
         val reset = screen.value.reloadReset ?: return
         screen.update { it.copy(reloadReset = null) }
@@ -1626,6 +1642,8 @@ class TabViewModel(
 
     /** Whether the user zoomed on this screen, so the size saved for the tab isn't restored over it */
     @Volatile private var userAdjustedZoom = false
+    /** Whether songs are fitted on the page, false from the moment the user zooms rather than once that's saved */
+    @Volatile private var fitsSongs = false
     /** Whether the user moved the speed slider on this screen, so the speed saved for the tab isn't restored over it */
     @Volatile private var userAdjustedAutoscroll = false
     /** Whether the text size saved for the tab was restored, for usage metrics */
@@ -1682,7 +1700,7 @@ class TabViewModel(
     private fun currentDisplayState(): UsageMetrics.TabDisplayState {
         val screen = screen.value
         return UsageMetrics.TabDisplayState(
-            fontSizeSp = screen.fontSizeSp,
+            fontSizeSp = screen.shownFontSizeSp,
             defaultFontSizeSp = defaultFontSize,
             autoscrollSliderPosition = screen.autoscroll.sliderPosition,
             autoscrollDelayMs = screen.autoscroll.delayMs,
@@ -2601,10 +2619,15 @@ class TabViewModel(
         viewModelScope.launch { playlists.createUserPlaylist(title, description, from = "tab", logTag = TAG) }
     }
 
-    /** The user pinched to zoom by [zoomFactor] */
-    fun onZoom(zoomFactor: Float) {
+    /** The user pinched to zoom by [zoomFactor], from the size the tab is shown at. Songs are no longer fitted on the page, here or in other tabs. */
+    fun onZoom(zoomFactor: Float) = zoomTo { shown -> shown * zoomFactor }
+
+    /** Makes the text the size [size] returns for the one shown, both in sp, and stops fitting songs on the page */
+    private fun zoomTo(size: (shown: Float) -> Float) {
         userAdjustedZoom = true
-        screen.update { it.copy(fontSizeSp = (it.fontSizeSp * zoomFactor).coerceIn(TabSettings.FONT_SIZES_SP)) }
+        // one update, so the size saved for the tab isn't shown in between
+        screen.update { it.copy(fontSizeSp = size(it.shownFontSizeSp).coerceIn(TabSettings.FONT_SIZES_SP), fittedFontSizeSp = null, tooLongToFit = false) }
+        if (fitsSongs) onFitSongOnPageChange(false)
     }
 
     /** The zoom level is saved here rather than in [onZoom] to prevent too many database calls. */
@@ -2616,21 +2639,26 @@ class TabViewModel(
         UsageMetrics.tabZoomFinished(currentDisplayState())
     }
 
-    /** Makes the text [fontSizeSp], at which the whole song fits on the page, with an Undo; null says it doesn't at any size */
+    /** Fits this and other songs on the page, or shows each at the text size saved for it */
+    fun onFitSongOnPageChange(fit: Boolean) {
+        fitsSongs = fit
+        if (!fit) stopShowingFitted()
+        viewModelScope.launch { settings.setFitSongOnPage(fit) }
+    }
+
+    /** Shows the text at the size saved for the tab */
+    private fun stopShowingFitted() = screen.update { it.copy(fittedFontSizeSp = null, tooLongToFit = false) }
+
+    /** Shows the text [fontSizeSp] big, at which the whole song fits on the page, or as it was saved if null: it doesn't fit at any size */
     fun onFitTextSize(fontSizeSp: Float?) {
-        if (fontSizeSp == null) {
-            screen.update { it.copy(userMessage = UserMessage(Message.TabTooLongToFit)) }
-            return
-        }
-        val before = ReloadReset(fontSizeSp = screen.value.fontSizeSp, sliderPosition = null, transpose = null)
-        setView(fontSizeSp = fontSizeSp, sliderPosition = null, transpose = null)
-        screen.update { it.copy(userMessage = UserMessage(Message.TabTextFitted, action = UserMessage.Action.UndoReloadReset), reloadReset = before) }
+        // the user can zoom while the screen is still working it out
+        if (!fitsSongs) return
+        screen.update { it.copy(fittedFontSizeSp = fontSizeSp, tooLongToFit = fontSizeSp == null) }
     }
 
     /** Puts the text back to its default size, and saves that */
     fun onZoomReset() {
-        userAdjustedZoom = true
-        screen.update { it.copy(fontSizeSp = defaultFontSize) }
+        zoomTo { defaultFontSize }
         onZoomFinished()
     }
 
@@ -2795,6 +2823,13 @@ class TabViewModel(
                         screen.update { if (it.localFavorite == stored && !it.favoriteWriteInFlight) it.copy(localFavorite = null) else it }
                     }
                 }
+        }
+        // it can also be turned off in another tab
+        viewModelScope.launch {
+            settings.observe { it.fitSongOnPage }.collect { fit ->
+                fitsSongs = fit
+                if (!fit) stopShowingFitted()
+            }
         }
         // keep this tab's content while it's shown, even if it isn't in a playlist and the system
         // runs low on memory
@@ -3138,7 +3173,7 @@ class TabViewModel(
                 command.running?.let(::runAutoscrollHere)
             }
             is CastCommand.Zoom -> {
-                val current = screen.value.fontSizeSp
+                val current = screen.value.shownFontSizeSp
                 if (current > 0f) {
                     onZoom(command.fontSizeSp / current)
                     onZoomFinished()

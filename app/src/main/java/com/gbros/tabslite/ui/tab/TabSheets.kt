@@ -110,8 +110,6 @@ internal fun TabSheetsHost(
     chordActions: TabChordActions,
     /** The most columns there's room for */
     mostColumns: Int,
-    /** Sizes the text so the whole song fits on the page */
-    onFitText: () -> Unit,
 ) {
     if (sheets.simplify) {
         SimplifyChordsSheet(state = state.chords.simplify, actions = chordActions.simplify, onDismiss = { sheets.simplify = false })
@@ -121,14 +119,12 @@ internal fun TabSheetsHost(
         TextAndLayoutSheet(
             columns = state.songColumns,
             mostColumns = mostColumns,
+            fitSong = state.fitSongOnPage,
+            tooLongToFit = state.songTooLongToFit,
             compactSpacing = state.compactSpacing,
             monospace = state.fontStyle == FontStyle.Mono,
             onColumnsChange = actions.onSongColumnsChange,
-            // closed, to see the song
-            onFitText = {
-                sheets.textAndLayout = false
-                onFitText()
-            },
+            onFitSongChange = actions.onFitSongOnPageChange,
             onCompactSpacingChange = actions.onCompactSpacingChange,
             onMonospaceChange = { actions.onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
             onDismiss = { sheets.textAndLayout = false },
