@@ -6123,3 +6123,22 @@ fieldset.card legend {
     font-size: 10pt !important;
   }
 }
+
+/* The list of keyboard shortcuts (ShortcutList) */
+.shortcut-group h3 {
+  margin: 1rem 0 0.25rem;
+}
+.shortcut-group dl {
+  margin: 0;
+}
+.shortcut-group dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.25rem 0;
+}
+.shortcut-group dd {
+  margin: 0;
+  white-space: nowrap;
+  font-weight: 600;
+}

@@ -262,6 +262,8 @@ final class TabAdapter: ViewModelAdapter<Shared.TabViewModel, Shared.TabUiState,
     func onCreatePlaylist(title: String, description: String) { kotlin.onCreatePlaylist(title: title, description: description) }
     func onZoom(zoomFactor: Double) { kotlin.onZoom(zoomFactor: Float(zoomFactor)) }
     func onZoomFinished() { kotlin.onZoomFinished() }
+    func onZoomReset() { kotlin.onZoomReset() }
+    func onKeyboardSpeedStep(faster: Bool) { kotlin.onKeyboardSpeedStep(faster: faster) }
     func onFontStyleChange(style: SharedStubs.FontStyle) { kotlin.onFontStyleChange(style: style.sameCase(in: Shared.FontStyle.self)) }
     func onInstrumentSelected(instrument: SharedStubs.Instrument) { kotlin.onInstrumentSelected(instrument: instrument.sameCase(in: Shared.Instrument.self)) }
     func onTuningSelected(tuning: SharedStubs.ChordTuning) { kotlin.onTuningSelected(tuning: tuning.kotlin) }

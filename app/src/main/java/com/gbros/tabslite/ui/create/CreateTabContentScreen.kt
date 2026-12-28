@@ -74,6 +74,11 @@ import com.gbros.tabslite.ui.tab.rememberTabTextMeasurer
 import com.gbros.tabslite.ui.tab.TabRoute
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.ui.theme.AppTheme
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import com.gbros.tabslite.utilities.OnKeyboardShortcut
+import com.gbros.tabslite.utilities.handleShortcut
+import com.gbros.tabslite.utilities.modifiers
 import com.gbros.tabslite.utilities.KeepScreenOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -244,6 +249,13 @@ fun CreateTabContentScreen(
     BackHandler(enabled = showPreview) { showPreview = false }
     // and the fret pad, as it does the keyboard
     BackHandler(enabled = state.editor.fretPadOpen, onBack = actions::closeFretPad)
+    OnKeyboardShortcut { event ->
+        val saves = event.key == Key.S && event.modifiers.ctrlOnly && !event.modifiers.shift
+        handleShortcut(event, Unit.takeIf { saves }) {
+            if (event.nativeKeyEvent.repeatCount == 0) actions.saveDraftInPlace()
+            true
+        }
+    }
     val discardAndLeave = {
         askToSaveDraft = false
         askToDiscardDraft = false

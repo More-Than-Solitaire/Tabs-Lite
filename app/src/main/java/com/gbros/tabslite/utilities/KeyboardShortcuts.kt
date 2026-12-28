@@ -1,8 +1,14 @@
 package com.gbros.tabslite.utilities
 
 import android.content.Context
+import android.content.res.Configuration
+import android.view.KeyEvent.KEYCODE_ESCAPE
+import android.view.KeyEvent.KEYCODE_F
+import android.view.KeyEvent.KEYCODE_SLASH
+import android.view.KeyEvent.META_CTRL_ON
 import android.view.KeyboardShortcutGroup
 import android.view.KeyboardShortcutInfo
+import androidx.activity.OnBackPressedDispatcher
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -14,8 +20,8 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import com.gbros.tabslite.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -53,14 +59,39 @@ internal data class KeyModifiers(
 internal val KeyEvent.modifiers: KeyModifiers
     get() = KeyModifiers(ctrl = isCtrlPressed, alt = isAltPressed, shift = isShiftPressed, meta = isMetaPressed)
 
-/** The key that opens search with Ctrl, as in browsers */
-private val SEARCH_SHORTCUT_KEY = Key.F
-
 /**
- * Whether this key opens search: Ctrl+F
+ * Whether this key opens search: Ctrl+F as in browsers, or Ctrl+K as in many other apps
  */
 internal fun isSearchShortcut(key: Key, modifiers: KeyModifiers): Boolean =
-    key == SEARCH_SHORTCUT_KEY && modifiers.ctrlOnly && !modifiers.shift
+    (key == Key.F || key == Key.K) && modifiers.ctrlOnly && !modifiers.shift
+
+/** Keyboard shortcuts on every screen, apart from search */
+internal enum class AppShortcut {
+    /** Goes back a screen, as Escape does (HardwareKeyInterceptingLayout) */
+    Back,
+
+    /** Shows the list of keyboard shortcuts */
+    ShowShortcuts,
+}
+
+/** The app-wide shortcut a key press is, or null: Alt ← back, Ctrl / the list of shortcuts */
+internal fun appShortcut(key: Key, modifiers: KeyModifiers): AppShortcut? = when {
+    key == Key.DirectionLeft && modifiers.altOnly -> AppShortcut.Back
+    key == Key.Slash && modifiers.ctrlOnly && !modifiers.shift -> AppShortcut.ShowShortcuts
+    else -> null
+}
+
+/** Closes what's open or goes back a screen, as Back does, but never leaves the app */
+internal fun OnBackPressedDispatcher.goBackInApp() {
+    if (hasEnabledCallbacks()) onBackPressed()
+}
+
+/** Whether a keyboard is connected, so its shortcuts are worth showing */
+@Composable
+internal fun hasHardwareKeyboard(): Boolean {
+    val configuration = LocalConfiguration.current
+    return configuration.keyboard == Configuration.KEYBOARD_QWERTY && configuration.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES
+}
 
 /**
  * Handles [event] as [shortcut] if it's not null: [act] on key down, and consume the key up too so it isn't
@@ -72,8 +103,8 @@ internal inline fun <T : Any> handleShortcut(event: KeyEvent, shortcut: T?, act:
 }
 
 /**
- * Asks the search bar to open, from Ctrl+F on a screen without one: the app goes to the home screen,
- * and its search bar opens once it's shown
+ * Asks the search bar to open, from Ctrl+F on a screen without one: a screen with one opens over it, and its search
+ * bar opens once it's shown
  */
 object SearchShortcut {
     /** Whether the search bar should open */
@@ -93,7 +124,7 @@ object SearchShortcut {
 }
 
 /**
- * A keyboard shortcut to list in Android's keyboard shortcuts helper (Meta+/)
+ * A keyboard shortcut to list in Android's keyboard shortcuts helper (Ctrl+/ or Meta+/)
  */
 data class ShortcutHelp(@param:StringRes val label: Int, val keyCode: Int, val modifiers: Int)
 
@@ -103,14 +134,16 @@ data class ShortcutHelp(@param:StringRes val label: Int, val keyCode: Int, val m
 data class ShortcutHelpGroup(@param:StringRes val title: Int, val shortcuts: List<ShortcutHelp>)
 
 /**
- * The shortcuts the screens showing now offer, for Android's keyboard shortcuts helper (Meta+/)
+ * The shortcuts the screens showing now offer, for Android's keyboard shortcuts helper (Ctrl+/ or Meta+/)
  */
 object KeyboardShortcutHelp {
     /** The app-wide shortcuts */
     private val app = ShortcutHelpGroup(
         title = R.string.app_name,
         shortcuts = listOf(
-            ShortcutHelp(R.string.app_action_description_search, SEARCH_SHORTCUT_KEY.nativeKeyCode, android.view.KeyEvent.META_CTRL_ON),
+            ShortcutHelp(R.string.app_action_description_search, KEYCODE_F, META_CTRL_ON),
+            ShortcutHelp(R.string.shortcut_back, KEYCODE_ESCAPE, 0),
+            ShortcutHelp(R.string.shortcut_list, KEYCODE_SLASH, META_CTRL_ON),
         )
     )
 

@@ -32,6 +32,7 @@ final class CreateTabAdapter: ViewModelAdapter<Shared.CreateTabViewModel, Shared
     func newSongPicked() { kotlin.doNewSongPicked() }
     func submitTab() { kotlin.submitTab() }
     func keepDraftForSignIn() { kotlin.keepDraftForSignIn() }
+    func saveDraftInPlace() { kotlin.saveDraftInPlace() }
     func discardDraft() { kotlin.discardDraft() }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
     func onUserMessageAction(action: SharedStubs.UserMessage.Action) {

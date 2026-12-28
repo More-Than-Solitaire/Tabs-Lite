@@ -39,6 +39,31 @@ class VolumeKeysTest {
     }
 
     @Test
+    fun theKeyboardChangesTheSpeedAnyTimeWithoutTheVolumeKeysTip() = app.scenario {
+        val tabId = backend.addTab(songName = "Wonderwall").tabId
+        val tab = newTabScreen(tabId)
+        tab.pressSpeedShortcut(faster = true)
+        tab.pressSpeedShortcut(faster = true)
+        settle()
+        assertEquals(0.7f, tab.state.shown().autoscroll.sliderPosition)
+        assertNull(tab.state.shown().userMessage)
+        assertEquals(0.7f, newTabScreen(tabId).state.shown().autoscroll.sliderPosition)
+    }
+
+    @Test
+    fun theTextGoesBackToItsNormalSize() = app.scenario {
+        val tabId = backend.addTab(songName = "Wonderwall").tabId
+        val tab = newTabScreen(tabId)
+        val normal = tab.state.shown().fontSizeSp
+        tab.zoom(1.5f)
+        settle()
+        tab.resetZoom()
+        settle()
+        assertEquals(normal, tab.state.shown().fontSizeSp)
+        assertEquals(normal, newTabScreen(tabId).state.shown().fontSizeSp)
+    }
+
+    @Test
     fun theFirstPressSaysSoOnceAndCanTurnItOff() = app.scenario {
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall").tabId)
         val advanced = newAdvancedSettings()

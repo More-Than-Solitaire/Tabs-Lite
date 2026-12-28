@@ -193,6 +193,13 @@ struct CreateTabContentScreen: View {
             reviewing = false
             router.replaceTop(with: .createTabContent(songId: version.songId, tabId: version.tabId, editTabId: nil, importUri: nil, review: version.openReview))
         }
+        // no button on screen saves without closing, but ⌘S does everywhere
+        .background {
+            Button(L.s("action_save_tab_draft")) { viewModel.saveDraftInPlace() }
+                .keyboardShortcut("s", modifiers: .command)
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
         .sheet(isPresented: $showingGuide) { TabGuideView() }
         .sheet(isPresented: Binding(get: { state.askForTuning }, set: { if !$0 { viewModel.tuningSheetClosed() } })) {
             TuningChoiceSheet(tunings: state.tunings, selected: state.tuning) { viewModel.tuningUpdated(tuning: $0) }

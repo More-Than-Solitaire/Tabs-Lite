@@ -1770,6 +1770,18 @@ class TabViewModel(
 
     /** A volume key changed the speed a step, here or on the TV that shows this tab; [onVolumeKeyReleased] saves it */
     fun onVolumeKeyStep(faster: Boolean) {
+        stepAutoscrollSpeed(faster)
+        showVolumeKeysTip()
+    }
+
+    /** A keyboard shortcut changed the speed a step, here or on the TV that shows this tab; it's saved too */
+    fun onKeyboardSpeedStep(faster: Boolean) {
+        stepAutoscrollSpeed(faster)
+        onVolumeKeyReleased()
+    }
+
+    /** Changes the autoscroll speed a step, here or on the TV that shows this tab, without saving it here */
+    private fun stepAutoscrollSpeed(faster: Boolean) {
         val tv = castTvShowingThisTab()
         if (tv != null) {
             val speed = autoscrollSpeedStep(askedCastSpeed ?: tv.autoscrollSpeed ?: return, faster)
@@ -1778,7 +1790,6 @@ class TabViewModel(
         } else {
             onAutoscrollSliderValueChange(autoscrollSpeedStep(screen.value.autoscroll.sliderPosition, faster))
         }
-        showVolumeKeysTip()
     }
 
     /** The volume key that changed the speed was let go; the TV saves its own speed */
@@ -2513,6 +2524,13 @@ class TabViewModel(
             resolveTabId()?.let { id -> tabs.saveFontSize(id, fontSize) }
         }
         UsageMetrics.tabZoomFinished(currentDisplayState())
+    }
+
+    /** Puts the text back to its default size, and saves that */
+    fun onZoomReset() {
+        userAdjustedZoom = true
+        screen.update { it.copy(fontSizeSp = defaultFontSize) }
+        onZoomFinished()
     }
 
     /** Shows chords for [instrument], here and (as the new setting) in other tabs */

@@ -360,6 +360,7 @@
     <string name="title_save_tab_draft" translation_description="Title of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved, which offers to keep them as a draft">Save as a draft?</string>
     <string name="message_save_tab_draft" translation_description="Text of the dialog shown when leaving the create-tab editor with changes that haven't been submitted or saved">A draft stays on this device, and opens the next time you come back to write this tab.</string>
     <string name="action_save_tab_draft" translation_description="Button in the dialog shown when leaving the create-tab editor, which keeps what was written as a draft and leaves">Save draft</string>
+    <string name="message_tab_draft_saved" translation_description="Message shown after the user saved what they're writing as a draft with a keyboard shortcut, and carries on writing">Draft saved</string>
     <string name="message_saved_draft" translation_description="Shown above the create-tab editor when it opened with the draft the user saved earlier. Beside it is a button to discard the draft.">You\'re carrying on from your saved draft.</string>
     <string name="message_tab_changed_since_draft" translation_description="Shown above the create-tab editor when it opened with the draft the user saved of changes to a tab, and someone has changed the tab since. Beside it is the button action_load_latest_version.">This tab has changed since you saved this draft.</string>
     <string name="action_load_latest_version" translation_description="Button beside message_tab_changed_since_draft, which drops the user's draft and shows the tab as it is now">Load latest version</string>
@@ -1026,13 +1027,23 @@
     <string name="feedback_discard_keep" translation_description="Button that goes back to writing the feedback">Keep writing</string>
     <string name="message_feedback_sent" translation_description="Message shown after the user sent feedback">Thanks, your feedback was sent</string>
 
-    <string name="shortcut_group_tab" translation_description="Heading in Android's keyboard shortcuts list (Meta+/) above the shortcuts that work while a tab is open">Tab</string>
+    <string name="shortcut_group_tab" translation_description="Heading in Android's keyboard shortcuts list (Ctrl+/) above the shortcuts that work while a tab is open">Tab</string>
     <string name="shortcut_text_bigger" translation_description="Keyboard shortcut list entry: make the tab's text bigger">Bigger text</string>
     <string name="shortcut_text_smaller" translation_description="Keyboard shortcut list entry: make the tab's text smaller">Smaller text</string>
+    <string name="shortcut_text_reset" translation_description="Keyboard shortcut list entry: put the tab's text back to its normal size">Normal text size</string>
     <string name="shortcut_transpose_up" translation_description="Keyboard shortcut list entry: transpose the tab's chords up a half step">Transpose up</string>
     <string name="shortcut_transpose_down" translation_description="Keyboard shortcut list entry: transpose the tab's chords down a half step">Transpose down</string>
     <string name="shortcut_toggle_autoscroll" translation_description="Keyboard shortcut list entry: start autoscroll, or pause it if it's running">Start or pause autoscroll</string>
+    <string name="shortcut_autoscroll_faster" translation_description="Keyboard shortcut list entry: make autoscroll faster">Faster autoscroll</string>
+    <string name="shortcut_autoscroll_slower" translation_description="Keyboard shortcut list entry: make autoscroll slower">Slower autoscroll</string>
+    <string name="shortcut_favorite" translation_description="Keyboard shortcut list entry: add the tab to Favorites, or remove it if it's there">Add or remove favorite</string>
     <string name="shortcut_next_song" translation_description="Keyboard shortcut list entry: open the next song in the playlist the tab was opened from">Next song in playlist</string>
     <string name="shortcut_previous_song" translation_description="Keyboard shortcut list entry: open the previous song in the playlist the tab was opened from">Previous song in playlist</string>
+    <string name="shortcut_back" translation_description="Keyboard shortcut list entry: close what's open, or go back a screen">Close or go back</string>
+    <string name="shortcut_list" translation_description="Keyboard shortcut list entry, for the shortcut that opens the list itself, and the row in the app's menu that opens it while a keyboard is connected">Keyboard shortcuts</string>
+    <string name="shortcut_group_selection" translation_description="Heading in the keyboard shortcuts list above the shortcuts that work while songs are selected in a list">Selected songs</string>
+    <string name="shortcut_select_all" translation_description="Keyboard shortcut list entry: select every song in the list">Select all</string>
+    <string name="shortcut_remove_selected" translation_description="Keyboard shortcut list entry: remove the selected songs from the list, after asking">Remove</string>
+    <string name="shortcut_group_editor" translation_description="Heading in the keyboard shortcuts list above the shortcuts that work while writing a tab">Tab editor</string>
 
 </resources>

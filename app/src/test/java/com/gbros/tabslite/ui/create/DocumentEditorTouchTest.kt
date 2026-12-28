@@ -31,6 +31,8 @@ import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.HardwareKeyEvents
+import android.view.KeyEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -81,6 +83,20 @@ class DocumentEditorTouchTest {
                 CompositionLocalProvider(LocalHapticFeedback provides recordHaptics) { DocumentEditor(state = state, actions = actions) }
             }
         }
+    }
+
+    @Test
+    fun aKeyboardWritesInTheStaffAndUndoesWhileTheFretPadIsOpen() {
+        fun press(keyCode: Int, meta: Int = 0) = compose.runOnIdle { HardwareKeyEvents.dispatch(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, keyCode, 0, meta)) }
+        assertFalse(press(KeyEvent.KEYCODE_7))
+        compose.runOnIdle { state = state.copy(fretPadOpen = true) }
+        for (key in listOf(KeyEvent.KEYCODE_7, KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_INSERT)) assertTrue(press(key))
+        assertTrue(press(KeyEvent.KEYCODE_BACKSLASH, KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON))
+        assertFalse(press(KeyEvent.KEYCODE_Q))
+        val written = listOf(FretPadKey.Digit(7), FretPadKey.Symbol('h'), FretPadKey.Right, FretPadKey.Clear, FretPadKey.InsertColumn, FretPadKey.Bar)
+        assertEquals(written, actions.padKeys)
+        assertTrue(press(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON))
+        assertEquals(1, actions.undos)
     }
 
     @Test
@@ -287,6 +303,12 @@ class DocumentEditorTouchTest {
         /** How far the chord was moved with the bar */
         var moved = 0
 
+        /** The fret pad's keys pressed, oldest first */
+        val padKeys = mutableListOf<FretPadKey>()
+
+        /** How many times Undo was pressed */
+        var undos = 0
+
         /** Where the chord was dropped, or null */
         var droppedAt: DocPosition? = null
 
@@ -317,12 +339,16 @@ class DocumentEditorTouchTest {
         override fun insertSectionHeader(name: String) {}
         override fun insertTablature() {}
         override fun staffCellTapped(sectionIndex: Int, line: Int, column: Int) {}
-        override fun fretPadKey(key: FretPadKey) {}
+        override fun fretPadKey(key: FretPadKey) {
+            padKeys += key
+        }
         override fun closeFretPad() {}
         override fun editStaffAsText(sectionIndex: Int) {}
         override fun deleteStaff(sectionIndex: Int) {}
         override fun changeStaffTuning(sectionIndex: Int, kind: NewTabKind, tuning: TabTuning?, wholeTab: Boolean) {}
-        override fun undo() {}
+        override fun undo() {
+            undos++
+        }
         override fun redo() {}
     }
 }

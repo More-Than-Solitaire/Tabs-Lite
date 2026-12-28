@@ -36,13 +36,25 @@ internal fun pageTurnerDirection(key: Key): PageTurnerDirection? = when (key) {
     else -> null
 }
 
+/** Scrolls a page with [scrollBy] if [event] is Page Up or Page Down, as anyone's keyboard does without Pro; true if consumed */
+internal fun handlePageKeyEvent(event: KeyEvent, viewportHeightPx: Int, scrollBy: (Float) -> Unit): Boolean {
+    if (event.modifiers.any) return false
+    val sign = when (event.key) {
+        Key.PageDown -> 1
+        Key.PageUp -> -1
+        else -> return false
+    }
+    if (event.type == KeyEventType.KeyDown) scrollBy(sign * viewportHeightPx * PAGE_SCROLL_FRACTION)
+    return true
+}
+
 /** Whether [event] is a new press of a page turner key, rather than one held down, let go or part of a keyboard shortcut */
 internal fun isPageTurnerPress(event: KeyEvent): Boolean =
     event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0 && !event.modifiers.any && pageTurnerDirection(event.key) != null
 
 /**
  * Handles a page turner key as [mode] says, scrolling with [scrollBy] (pixels, negative is up); true if consumed.
- * Ignored while [onControl] (a button has focus on a TV, so the arrows and Select are its own).
+ * Ignored while [onControl] (a TV's remote or Tab moved the focus to a button, so the arrows and Enter are its own).
  */
 internal fun handlePageTurnerKeyEvent(
     event: KeyEvent,

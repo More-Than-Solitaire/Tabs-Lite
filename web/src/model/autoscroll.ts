@@ -20,6 +20,11 @@ export function autoscrollPxPerSecond(slider: number, pxPerDp = 1): number {
   return (1000 / delayMs) * (pxPerDp / AUTOSCROLL_REFERENCE_PX_PER_DP);
 }
 
+/** The slider position a step `faster` or slower than `slider`, on the tenths the TV apps step through, from 0 to 1 */
+export function autoscrollSpeedStep(slider: number, faster: boolean): number {
+  return Math.min(10, Math.max(0, Math.round(slider * 10) + (faster ? 1 : -1))) / 10;
+}
+
 /** The slider position, to two decimals, whose speed is nearest `pxPerSecond` (CSS px per second, above 0) */
 export function autoscrollSliderFor(pxPerSecond: number): number {
   const delayMs = 1000 / (pxPerSecond * AUTOSCROLL_REFERENCE_PX_PER_DP);

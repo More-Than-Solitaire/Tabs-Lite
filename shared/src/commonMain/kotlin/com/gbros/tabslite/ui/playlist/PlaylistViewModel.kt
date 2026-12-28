@@ -274,6 +274,9 @@ class PlaylistViewModel(
     /** Picks the song in playlist entry [entryId], or unpicks it if it's picked */
     fun toggleSongSelected(entryId: Int) = selection.toggle(entryId)
 
+    /** Picks the songs in playlist entries [entryIds], beside those already picked */
+    fun selectSongs(entryIds: Collection<Int>) = selection.select(entryIds)
+
     /** Unpicks every song, keeping the chosen playlist */
     fun clearSongSelection() = selection.clear()
 

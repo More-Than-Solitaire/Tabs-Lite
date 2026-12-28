@@ -456,6 +456,15 @@ public final class FakeTabViewModel: TabViewModeling {
         store.settings.fontSizeSp = fontSize
     }
 
+    public func onZoomReset() {
+        fontSize = FakeTabViewModel.defaultFontSize
+        onZoomFinished()
+    }
+
+    public func onKeyboardSpeedStep(faster: Bool) {
+        onAutoscrollSliderValueChange(newValue: ((autoscroll.sliderPosition * 10).rounded() + (faster ? 1 : -1)) / 10)
+    }
+
     /// The chords' instrument: a Pro one falls back to guitar without Pro, as `TabViewModel.instrument` does
     private var instrument: Instrument {
         let preferred = store.settings.instrument

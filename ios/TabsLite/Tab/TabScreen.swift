@@ -37,6 +37,8 @@ struct TabScreen: View {
     /// The space for the tab, under the bars too, which says whether the pinned chords go down the side
     @State private var space = CGSize.zero
     @FocusState private var focused: Bool
+    /// Whether Tab was pressed here, which page turners and foot pedals don't have
+    @State private var usesKeyboard = false
     /// Whether the user tapped or scrolled the tab while it autoscrolls, which shows the faded button and the hidden
     /// bars for a moment
     @State private var controlsRevealed = false
@@ -233,6 +235,11 @@ struct TabScreen: View {
         .focusEffectDisabled()
         .onKeyPress(keys: [.downArrow, .rightArrow, .pageDown, .space]) { pageTurner(forward: true, press: $0) }
         .onKeyPress(keys: [.upArrow, .leftArrow, .pageUp]) { pageTurner(forward: false, press: $0) }
+        // only a keyboard has Tab, so its keys aren't a page turner's from then on
+        .onKeyPress(.tab) {
+            usesKeyboard = true
+            return .ignored
+        }
         // the page turner mode is loaded after the screen appears, and can change in settings
         .onChange(of: takesPageTurner, initial: true) { _, takes in focused = takes }
     }
@@ -602,9 +609,12 @@ struct TabScreen: View {
             ),
             biggerText: { viewModel.onZoom(zoomFactor: 1.1); viewModel.onZoomFinished() },
             smallerText: { viewModel.onZoom(zoomFactor: 1 / 1.1); viewModel.onZoomFinished() },
+            resetText: { viewModel.onZoomReset() },
             transposeUp: state.hasChords ? { viewModel.onTransposeUpClick() } : nil,
             transposeDown: state.hasChords ? { viewModel.onTransposeDownClick() } : nil,
             toggleAutoscroll: { viewModel.onAutoscrollButtonClick() },
+            stepAutoscrollSpeed: { viewModel.onKeyboardSpeedStep(faster: $0) },
+            toggleFavorite: { viewModel.onFavoriteButtonClick() },
             nextSong: playlist?.nextEntryId.map { id in { router.openPlaylistEntry(entryId: id) } },
             previousSong: playlist?.previousEntryId.map { id in { router.openPlaylistEntry(entryId: id) } }
         )
@@ -614,6 +624,12 @@ struct TabScreen: View {
     private func pageTurner(forward: Bool, press: KeyPress) -> KeyPress.Result {
         // ⌘, ⌥ or ⌃ with an arrow is a keyboard shortcut (`AppCommands`), not a page turner press
         if !press.modifiers.isDisjoint(with: [.command, .option, .control]) { return .ignored }
+        if state.pageTurnerNeedsPro && usesKeyboard {
+            // Page Up and Page Down scroll without Pro on a keyboard, as anywhere
+            guard press.key == .pageUp || press.key == .pageDown else { return .ignored }
+            autoscroll.scroll(by: forward ? autoscroll.pageHeight : -autoscroll.pageHeight)
+            return .handled
+        }
         if state.pageTurnerNeedsPro {
             // a held key repeats, and would bring the message back as soon as it's gone
             if press.phase == .down { viewModel.onPageTurnerNeedsPro() }

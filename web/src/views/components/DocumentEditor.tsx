@@ -208,7 +208,7 @@ export function DocumentEditor({
       const target = event.target as HTMLElement | null;
       if (event.defaultPrevented || target?.closest('dialog') || (!editor?.contains(target) && target?.closest(TYPING_SELECTOR))) return;
       const shortcut = editorShortcut(event, apple);
-      if (!shortcut) return;
+      if (!shortcut || shortcut === 'save') return; // the page saves
       event.preventDefault();
       undoRedoRef.current[shortcut]();
     };

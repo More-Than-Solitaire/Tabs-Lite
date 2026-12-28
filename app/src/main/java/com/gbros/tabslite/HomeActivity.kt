@@ -40,7 +40,10 @@ import com.gbros.tabslite.ui.common.stringRes
 import com.gbros.tabslite.ui.theme.AppTheme
 import com.gbros.tabslite.ui.theme.useDarkTheme
 import com.gbros.tabslite.utilities.HardwareKeyInterceptingLayout
+import com.gbros.tabslite.utilities.KeyboardFocus
 import com.gbros.tabslite.utilities.KeyboardShortcutHelp
+import com.gbros.tabslite.utilities.goBackInApp
+import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -118,6 +121,7 @@ class HomeActivity : FragmentActivity() {
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(color = MaterialTheme.colorScheme.background)
+                                .onFocusChanged { KeyboardFocus.contentHasFocus = it.hasFocus }
                                 // a TV may cut off the edges of the picture
                                 .then(if (isTv) Modifier.padding(horizontal = 24.dp, vertical = 14.dp).focusRing(MaterialTheme.colorScheme.primary) else Modifier)
                         ) {
@@ -133,7 +137,7 @@ class HomeActivity : FragmentActivity() {
 
         // so a page turner's first press isn't swallowed by leaving touch mode, and (with its focus) Android
         // 8.1 and older don't open the search bar by themselves; see HardwareKeyInterceptingLayout
-        val rootLayout = HardwareKeyInterceptingLayout(this, holdsFocus = !isTv).apply {
+        val rootLayout = HardwareKeyInterceptingLayout(this, holdsFocus = !isTv, onEscape = onBackPressedDispatcher::goBackInApp).apply {
             addView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         setContentView(rootLayout)
@@ -141,7 +145,7 @@ class HomeActivity : FragmentActivity() {
     }
 
     /**
-     * List the keyboard shortcuts of the screens showing in Android's keyboard shortcuts helper (Meta+/)
+     * List the keyboard shortcuts of the screens showing in Android's keyboard shortcuts helper (Ctrl+/ or Meta+/)
      */
     override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>?, menu: Menu?, deviceId: Int) {
         super.onProvideKeyboardShortcuts(data, menu, deviceId)

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ButtonDefaults
@@ -91,6 +92,8 @@ fun MainMenuDialog(
     onNavigateToTuner: (() -> Unit)?,
     /** Opens the advanced settings */
     onNavigateToAdvancedSettings: () -> Unit,
+    /** Shows the list of keyboard shortcuts, or null to hide it without a keyboard */
+    onKeyboardShortcutsClicked: (() -> Unit)? = null,
     /** The user tapped Send feedback */
     onSendFeedbackClicked: () -> Unit,
     /** What moderators answered about the user's tabs and fixes that the user hasn't seen */
@@ -157,6 +160,13 @@ fun MainMenuDialog(
                                     onClick = onNavigateToAdvancedSettings,
                                     showChevron = true
                                 )
+                                if (onKeyboardShortcutsClicked != null) {
+                                    MenuRow(
+                                        icon = Icons.Default.Keyboard,
+                                        title = stringResource(id = R.string.shortcut_list),
+                                        onClick = onKeyboardShortcutsClicked
+                                    )
+                                }
                             }
                         }
                     }

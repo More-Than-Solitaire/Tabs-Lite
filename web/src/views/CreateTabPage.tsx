@@ -67,6 +67,7 @@ import { inThisPlace } from './text';
 import { SignInToSubmit } from './components/SignInToSubmit';
 import { TermsNotice } from './components/TermsNotice';
 import { showSnackbar } from './components/Snackbar';
+import { editorShortcut, isApplePlatform } from '../model/shortcuts';
 import { TabGuideCard } from './components/TabGuideCard';
 import { TabPreview } from './components/TabPreview';
 import { useTitle } from './components/useTitle';
@@ -532,6 +533,25 @@ export function CreateTabPage({
   useAskBeforeBackLeavesSite(unsaved && !leaving, () => setLeaving({ leave: () => navigate('/', true) }));
   useBackToClose(showPreview, () => setShowPreview(false));
 
+  const saveDraftRef = useRef(() => {});
+  saveDraftRef.current = () => {
+    if (!changed || submission.kind === 'submitting' || submission.kind === 'done') return;
+    if (keepDraft()) showSnackbar('Draft saved');
+    else setDraftError('Couldn’t save the draft.');
+  };
+  // Ctrl/⌘ S, anywhere on the page, so the browser never offers to save the page itself
+  useEffect(() => {
+    const apple = isApplePlatform(navigator.platform);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !(event.target as HTMLElement | null)?.closest('dialog')) setShowPreview(false);
+      if (editorShortcut(event, apple) !== 'save') return;
+      event.preventDefault();
+      if (!event.repeat && !document.querySelector('dialog[open]')) saveDraftRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   /** Leave the page without asking, forgetting what was being written in it */
   const leaveWith = (leave: () => void) => {
     mayLeave.current = true;
@@ -558,15 +578,21 @@ export function CreateTabPage({
 
   /** Saves what's written as a draft before the user goes to sign in, in case this page is closed meanwhile */
   const keepDraftForSignIn = () => {
-    if (!changed) return;
+    if (changed) keepDraft();
+  };
+
+  /** Saves what's written as a draft, staying on the page; returns whether it could */
+  const keepDraft = (): boolean => {
     try {
       saveDraft(key, snapshot);
       setSaved(snapshot);
       setIsSavedDraft(true);
       unsavedRef.current = false; // in the installed app the page is left right away
+      return true;
     } catch (e) {
       // the page still has it, and warns before it's closed
       reportError(e, 'create_tab.save_draft');
+      return false;
     }
   };
 

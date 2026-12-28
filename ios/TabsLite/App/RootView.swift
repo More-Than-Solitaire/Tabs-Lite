@@ -41,6 +41,13 @@ struct RootView: View {
                 }
             }
         }
+        // ⌘K searches too, as in many apps; ⌘F is the one listed (`AppCommands`)
+        .background {
+            Button(L.s("app_action_description_search")) { router.requestSearch() }
+                .keyboardShortcut("k", modifiers: .command)
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
         .environment(\.hasNewReviewResponse, !home.state.newResponses.isEmpty)
         .sheet(isPresented: Binding(get: { router.showingSettings }, set: { router.showingSettings = $0 }), onDismiss: { router.settingsPath = [] }) {
             SettingsSheet(home: home, factory: factory)
