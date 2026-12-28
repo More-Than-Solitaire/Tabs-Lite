@@ -50,6 +50,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.BackButton
+import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -125,6 +126,13 @@ fun TabTopAppBar(isFavorite: Boolean,
                  /** Whether tabs are shown in a monospace font, which [onMonospaceToggled] switches */
                  monospace: Boolean = false,
                  onMonospaceToggled: (monospace: Boolean) -> Unit = {},
+                 /** Whether the phone's status and navigation bars are hidden, which [onImmersiveModeToggled] switches */
+                 immersiveMode: Boolean = false,
+                 /** Whether the menu has immersive mode at all (an edition without Pro has none) */
+                 showImmersiveMode: Boolean = false,
+                 /** Whether the user has Pro, which immersive mode needs; without it the item is marked Pro instead of having a switch */
+                 isPlus: Boolean = false,
+                 onImmersiveModeToggled: (immersive: Boolean) -> Unit = {},
                  /** Report a problem with this tab */
                  onReportProblemClick: () -> Unit = {},
                  /** Replaces the Back button, e.g. with the button that hides the list beside the tab */
@@ -249,6 +257,22 @@ fun TabTopAppBar(isFavorite: Boolean,
                             toggleableState = ToggleableState(monospace)
                         },
                     )
+                    if (showImmersiveMode) {
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(R.string.immersive_mode_title), modifier = Modifier.padding(top = 2.dp)) },
+                            trailingIcon = {
+                                if (isPlus) Switch(checked = immersiveMode, onCheckedChange = null) else ProBadge(isPlus = false)
+                            },
+                            onClick = {
+                                showMenu = false
+                                onImmersiveModeToggled(!immersiveMode)
+                            },
+                            modifier = if (!isPlus) Modifier else Modifier.semantics {
+                                role = Role.Switch
+                                toggleableState = ToggleableState(immersiveMode)
+                            },
+                        )
+                    }
                     DropdownMenuItem(
                         text = {
                             Row {

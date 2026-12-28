@@ -87,10 +87,10 @@ struct AdvancedSettingsScreen: View {
                     .disabled(!state.isPlus)
                 Text(L.s("autoscroll_button_opacity_description")).font(.caption).foregroundStyle(.secondary)
             }
-            Toggle(isOn: Binding(get: { state.isPlus && state.autoscrollHideSystemBars }, set: { viewModel.setAutoscrollHideSystemBars(hide: $0) })) {
+            Toggle(isOn: Binding(get: { state.isPlus && state.immersiveMode }, set: { viewModel.setImmersiveMode(immersive: $0) })) {
                 VStack(alignment: .leading) {
-                    HStack { Text(L.s("autoscroll_hide_system_bars_title")); ProBadge(isPlus: state.isPlus) }
-                    Text(L.s("ios_autoscroll_hide_bars_description")).font(.caption).foregroundStyle(.secondary)
+                    HStack { Text(L.s("immersive_mode_title")); ProBadge(isPlus: state.isPlus) }
+                    Text(L.s("ios_immersive_mode_description")).font(.caption).foregroundStyle(.secondary)
                 }
             }
             .disabled(!state.isPlus)
