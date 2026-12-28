@@ -225,7 +225,9 @@ struct TabScreen: View {
 
     private func keyboardHandling(_ view: some View) -> some View {
         view
-        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
+        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { action in
+            if action == .getPro { router.push(.account) } else { viewModel.onUserMessageAction(action: action) }
+        }
         .focusable(takesPageTurner)
         .focused($focused)
         .focusEffectDisabled()

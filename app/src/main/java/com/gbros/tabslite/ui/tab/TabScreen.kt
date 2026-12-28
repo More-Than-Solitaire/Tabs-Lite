@@ -105,6 +105,7 @@ import com.gbros.tabslite.ui.common.JoinWithInvite
 import com.gbros.tabslite.data.sync.SharingRules
 import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.utilities.tryOpenUri
+import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.platform.EditionServices
 import com.gbros.tabslite.platform.ActivityUiHost
@@ -937,7 +938,7 @@ fun TabScreen(
             message = state.userMessage,
             onMessageShown = actions.onUserMessageShown,
             modifier = Modifier.padding(bottom = bottomClearance),
-            onAction = actions.onUserMessageAction,
+            onAction = { action -> if (action == UserMessage.Action.GetPro) navigation.toAccount() else actions.onUserMessageAction(action) },
         )
 
         FollowChordsScroll(

@@ -18,6 +18,8 @@ data class UserMessage(
     val file: SavedFile? = null,
     /** What the message's button does, if it has one other than opening [file] */
     val action: Action? = null,
+    /** What a second button does, shown before the one for [action]; null if there's only one */
+    val secondaryAction: Action? = null,
     /** Whether it's shown for longer than usual, like a message with a button: a tip worth taking in */
     val long: Boolean = false,
     /** Distinguishes otherwise-identical messages */
@@ -47,6 +49,10 @@ data class UserMessage(
         UndoDelete,
         /** Gives the volume keys back to the volume, rather than the autoscroll speed */
         TurnOffVolumeKeys,
+        /** Opens the account screen, to get Pro; the screen does it, not the ViewModel */
+        GetPro,
+        /** Has page turner presses do nothing */
+        TurnOffPageTurner,
     }
 
     private companion object {

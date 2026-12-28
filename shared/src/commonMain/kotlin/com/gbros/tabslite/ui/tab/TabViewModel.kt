@@ -1683,8 +1683,9 @@ class TabViewModel(
             UserMessage.Action.CalibrateChordFollowing -> startCalibration()
             UserMessage.Action.UndoReloadReset -> undoReloadReset()
             UserMessage.Action.TurnOffVolumeKeys -> viewModelScope.launch { settings.setVolumeKeysSetSpeed(false) }
-            // nothing on this screen posts it
-            UserMessage.Action.UndoDelete -> Unit
+            UserMessage.Action.TurnOffPageTurner -> viewModelScope.launch { settings.setPageTurnerMode(PageTurnerMode.Off) }
+            // the screen opens the account screen itself, and nothing on this screen posts the other
+            UserMessage.Action.GetPro, UserMessage.Action.UndoDelete -> Unit
         }
     }
 
@@ -1801,7 +1802,8 @@ class TabViewModel(
 
     /** A page turner was pressed while [TabUiState.pageTurnerNeedsPro]: says it's a Pro feature, unless a message is already showing */
     fun onPageTurnerNeedsPro() {
-        screen.update { if (it.userMessage == null) it.copy(userMessage = UserMessage(Message.PageTurnerProNeeded)) else it }
+        val message = UserMessage(Message.PageTurnerProNeeded, action = UserMessage.Action.GetPro, secondaryAction = UserMessage.Action.TurnOffPageTurner)
+        screen.update { if (it.userMessage == null) it.copy(userMessage = message) else it }
     }
 
     /** Starts or pauses autoscroll; on the TV instead while it shows this tab, which the phone then follows */

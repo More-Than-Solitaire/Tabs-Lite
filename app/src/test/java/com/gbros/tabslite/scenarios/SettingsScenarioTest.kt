@@ -9,6 +9,7 @@ import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SortBy
+import com.gbros.tabslite.ui.common.UserMessage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -214,7 +215,10 @@ class SettingsScenarioTest {
         advanced.setPageTurnerMode(PageTurnerMode.LineDown)
         settle()
         assertEquals(PageTurnerMode.Autoscroll, advanced.state.shown().pageTurnerMode)
-        advanced.setPageTurnerMode(PageTurnerMode.Off)
+        tab.pressPageTurnerWithoutPro()
+        settle()
+        tab.tapMessageAction(UserMessage.Action.TurnOffPageTurner)
+        tab.dismissMessage()
         settle()
         assertEquals(PageTurnerMode.Off, advanced.state.shown().pageTurnerMode)
         assertEquals(false, tab.state.shown().pageTurnerNeedsPro)

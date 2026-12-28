@@ -58,6 +58,7 @@ extension SharedStubs.UserMessage {
             formatArgs: message.formatArgs,
             isError: message.isError,
             action: message.action?.sameCase(in: SharedStubs.UserMessage.Action.self),
+            secondaryAction: message.secondaryAction?.sameCase(in: SharedStubs.UserMessage.Action.self),
             id: id
         )
     }

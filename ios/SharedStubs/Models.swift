@@ -512,12 +512,15 @@ public struct UserMessage: Hashable, Sendable, Identifiable {
     public var isError: Bool
     /// What the message's button does, or nil if it has none
     public var action: Action?
+    /// What a second button does, shown before the one for `action`; nil if there's only one
+    public var secondaryAction: Action?
     public var id: UUID
-    public init(_ message: MessageKey, formatArgs: [String] = [], isError: Bool = false, action: Action? = nil, id: UUID = UUID()) {
+    public init(_ message: MessageKey, formatArgs: [String] = [], isError: Bool = false, action: Action? = nil, secondaryAction: Action? = nil, id: UUID = UUID()) {
         self.message = message
         self.formatArgs = formatArgs
         self.isError = isError
         self.action = action
+        self.secondaryAction = secondaryAction
         self.id = id
     }
 
@@ -531,5 +534,9 @@ public struct UserMessage: Hashable, Sendable, Identifiable {
         case undoDelete
         /// Gives the volume keys back to the volume; Android only
         case turnOffVolumeKeys
+        /// Opens the account screen, to get Pro; the screen does it, not the ViewModel
+        case getPro
+        /// Has page turner presses do nothing
+        case turnOffPageTurner
     }
 }

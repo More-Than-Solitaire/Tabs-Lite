@@ -6332,13 +6332,13 @@
       }
     },
     "message_page_turner_pro_needed": {
-      "comment": "Message shown when someone without Tabs Lite Pro presses a Bluetooth foot pedal or page turner while a tab is open. Pro is the name of the subscription",
+      "comment": "Message shown when someone without Tabs Lite Pro presses a page turner or foot pedal while a tab is open. Pro is the name of the subscription. Its buttons are Get Pro and Turn off",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bluetooth pedal support is a Pro feature"
+            "value": "Page turner support is a Pro feature"
           }
         }
       }
@@ -12643,7 +12643,7 @@
       }
     },
     "volume_keys_turn_off": {
-      "comment": "Button on the message shown the first time the volume buttons change the autoscroll speed: makes them change the volume again",
+      "comment": "Button on a message about a feature that was just used, which turns that feature off: the volume buttons changing the autoscroll speed, or page turner support",
       "extractionState": "manual",
       "localizations": {
         "en": {

@@ -653,7 +653,13 @@ final class ProGatingTests: XCTestCase {
             let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
             XCTAssertEqual(tab.state.pageTurnerMode, pro ? .pageDown : .off)
             XCTAssertEqual(tab.state.pageTurnerNeedsPro, !pro)
-            settings.setPageTurnerMode(mode: .off)
+            if !pro {
+                tab.onPageTurnerNeedsPro()
+                XCTAssertEqual(tab.state.userMessage?.action, .getPro)
+                XCTAssertEqual(tab.state.userMessage?.secondaryAction, .turnOffPageTurner)
+            }
+            tab.onUserMessageAction(action: .turnOffPageTurner)
+            XCTAssertEqual(settings.state.pageTurnerMode, .off)
             XCTAssertFalse(tab.state.pageTurnerNeedsPro)
         }
     }
