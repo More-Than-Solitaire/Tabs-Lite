@@ -23,6 +23,8 @@ import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.InviteLinksChoice
 import com.gbros.tabslite.ui.common.RemovePersonDialog
 import com.gbros.tabslite.ui.common.supportEmailUri
+import com.gbros.tabslite.data.PlaylistExportFormat
+import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.tryOpenUri
 import androidx.compose.ui.platform.LocalContext
@@ -73,7 +75,7 @@ fun NavGraphBuilder.playlistScreen(
         val playlistId = navBackStackEntry.toRoute<PlaylistRoute>().playlistId
         val context = LocalContext.current
         val app = context.appContainer
-        val viewModel = viewModel { PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback, app.reviews) }
+        val viewModel = viewModel { PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback, app.reviews, app.playlistExporter) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         // sent from here, with the current activity, once the ViewModel made the link
         LaunchedEffect(state.linkToSend) {
@@ -89,6 +91,9 @@ fun NavGraphBuilder.playlistScreen(
                 onMoveEntry = viewModel::moveEntry,
                 onRemoveEntry = viewModel::entryRemoved,
                 onDeletePlaylist = viewModel::playlistDeleted,
+                onExport = viewModel::export,
+                onStopExport = viewModel::cancelExport,
+                onExportClosed = viewModel::onExportClosed,
                 onUserMessageShown = viewModel::onUserMessageShown,
                 onSendFeedback = viewModel::sendFeedback,
             )
@@ -144,6 +149,12 @@ class PlaylistActions(
     val onRemoveEntry: (entry: PlaylistEntry) -> Unit = {},
     /** Deletes the playlist and its entries */
     val onDeletePlaylist: () -> Unit = {},
+    /** Exports the playlist's songs to the folder the user picked (a URI), or a song list to the file they picked */
+    val onExport: (format: PlaylistExportFormat, destination: String) -> Unit = { _, _ -> },
+    /** Ends the export after the song it's on */
+    val onStopExport: () -> Unit = {},
+    /** The user closed the export's result */
+    val onExportClosed: () -> Unit = {},
     /** The snackbar finished showing [PlaylistUiState.userMessage] */
     val onUserMessageShown: () -> Unit = {},
     /** Sends feedback from the feedback form; the email is null if the user left it out */
@@ -186,6 +197,7 @@ fun PlaylistScreen(
     var showShareDialog by rememberSaveable { mutableStateOf(false) }
     var showProNeeded by rememberSaveable { mutableStateOf(false) }
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
+    var showExportDialog by rememberSaveable { mutableStateOf(false) }
     var showAddSongsDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveSongsDialog by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
@@ -210,6 +222,13 @@ fun PlaylistScreen(
                         showFeedbackSheet = true
                     }
                 },
+                // a TV has nowhere to pick to save files
+                onExport = if (state.canExport && !LocalIsTv.current) {
+                    {
+                        focusManager.clearFocus()  // saves an edited title, which names the files' folder, first
+                        showExportDialog = true
+                    }
+                } else null,
                 // playlists can't be shared without accounts
                 onSharePlaylist = if (state.canShare) {
                     {
@@ -252,6 +271,14 @@ fun PlaylistScreen(
             onToggleSelected = selectionActions.onToggleSong,
         )
     }
+
+    PlaylistExportDialogs(
+        choosing = showExportDialog,
+        onChoosingDone = { showExportDialog = false },
+        playlistTitle = state.title,
+        state = state.songExport,
+        actions = actions,
+    )
 
     if (showAddSongsDialog) {
         SongSelectionAddDialog(state.selection, selectionActions, onDismiss = { showAddSongsDialog = false })

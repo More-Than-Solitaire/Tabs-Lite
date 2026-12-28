@@ -300,4 +300,12 @@ class TabFileTest {
         assertNull(TabFile.songSearch("{artist: Oasis}\n[Em]Today"))
         assertNull(TabFile.songSearch(TabFile.write(TabFileFormat.UltimateGuitar, sample, "Even If", "Someone", 0)))
     }
+
+    @Test
+    fun theFormFollowsWhatTheContentHasMostOf() {
+        assertEquals(FORM_CHORDS, TabFile.formOf("{ch:C}Some lyrics\nmore lyrics"))
+        assertEquals(FORM_TABS, TabFile.formOf("Intro\ne|--0--|\nB|--1--|"))
+        assertEquals(FORM_CHORDS, TabFile.formOf("e|--0--|\n{ch:C}Some lyrics\n{ch:G}more lyrics"))
+        assertNull(TabFile.formOf("Songs to learn\nbefore Friday"))
+    }
 }

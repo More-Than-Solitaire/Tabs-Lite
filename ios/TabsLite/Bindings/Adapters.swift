@@ -165,8 +165,16 @@ final class HomeAdapter: ViewModelAdapter<Shared.HomeViewModel, Shared.HomeUiSta
     func addSelectedSongsToPlaylist() { kotlin.addSelectedSongsToPlaylist() }
     func addSelectedSongsToFavorites() { kotlin.addSelectedSongsToFavorites() }
     func removeSelectedSongs() { kotlin.removeSelectedSongs() }
-    func exportPlaylists(destinationFile: URL) { kotlin.exportPlaylists(destinationFile: PickedFiles.document(destinationFile)) }
+    func exportPlaylists(destinationFile: URL, includeSettings: Bool) {
+        kotlin.exportPlaylists(destinationFile: PickedFiles.document(destinationFile), includeSettings: includeSettings)
+    }
     func importPlaylists(sourceFile: URL) { kotlin.importPlaylists(sourceFile: PickedFiles.document(sourceFile)) }
+    func scanFolder(folder: URL) { kotlin.scanFolder(folder: PickedFiles.document(folder)) }
+    func importFolder() { kotlin.importFolder() }
+    func cancelFolderImport() { kotlin.cancelFolderImport() }
+    func onFolderImportClosed() { kotlin.onFolderImportClosed() }
+    func confirmImport(restoreSettings: Bool) { kotlin.confirmImport(restoreSettings: restoreSettings) }
+    func cancelImport() { kotlin.cancelImport() }
     func sendFeedback(message: String, email: String?) { kotlin.sendFeedback(message: message, email: email, screenshot: nil) }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
 }
@@ -302,6 +310,11 @@ final class PlaylistAdapter: ViewModelAdapter<Shared.PlaylistViewModel, Shared.P
     }
     func stopSharing() { kotlin.stopSharing() }
     func dismissShareError() { kotlin.dismissShareError() }
+    func export(format: SharedStubs.PlaylistExportFormat, destination: URL) {
+        kotlin.export(format: format.sameCase(in: Shared.PlaylistExportFormat.self), destination: PickedFiles.document(destination))
+    }
+    func cancelExport() { kotlin.cancelExport() }
+    func onExportClosed() { kotlin.onExportClosed() }
     func moveEntry(entryId: Int, targetEntryId: Int, after: Bool) { kotlin.moveEntry(entryId: Int32(entryId), targetEntryId: Int32(targetEntryId), after: after) }
     func entryRemoved(entry: SharedStubs.PlaylistEntry) { kotlin.entryRemoved(entry: entry.kotlin) }
     func playlistDeleted() { kotlin.playlistDeleted() }

@@ -9,6 +9,7 @@ import com.gbros.tabslite.utilities.KeyboardShortcutHelp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,12 +19,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.FolderImportState
 import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.utilities.openWebPage
 import com.gbros.tabslite.utilities.tryOpenUri
 
-/** The MIME type of a playlists backup file */
+/** The MIME type of a backup file */
 private const val BACKUP_MIME_TYPE = "application/json"
 /** The file name a new backup is given to start with */
 private const val BACKUP_FILE_NAME = "tabslite_backup.json"
@@ -52,16 +54,56 @@ fun HomeMenu(
     onNavigateToTuner: (() -> Unit)?,
 ) {
     val context = LocalContext.current
+    // kept while the file picker is open, which can outlive this activity
+    var exportSettings by rememberSaveable { mutableStateOf(true) }
     val exportPlaylistsPicker = rememberLauncherForActivityResult(remember { CreateBackupFile() }) { destination ->
-        destination?.let { actions.onExportPlaylists(it.toString()) }  // null when the user cancelled
+        destination?.let { actions.onExportPlaylists(it.toString(), exportSettings) }  // null when the user cancelled
     }
     val importPlaylistsPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { file ->
         file?.let { actions.onImportPlaylists(it.toString()) }
+    }
+    var showExportBackup by rememberSaveable { mutableStateOf(false) }
+    if (showExportBackup) {
+        ExportBackupDialog(
+            onExport = { includeSettings ->
+                showExportBackup = false
+                exportSettings = includeSettings
+                exportPlaylistsPicker.launchFilePicker(context, BACKUP_FILE_NAME)
+            },
+            onDismiss = { showExportBackup = false },
+        )
+    }
+    if (state.askToRestoreSettings) {
+        ImportBackupDialog(onImport = actions.onConfirmImport, onDismiss = actions.onCancelImport)
     }
     // the user picks the tab's song next, then the file fills in the editor
     val importTabPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file ->
         file?.let { navigation.toCreateTab(it.toString()) }
     }
+
+    val importFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder ->
+        folder?.let { actions.folderImport.onScan(it.toString()) }
+    }
+    var showSignInToImportFolder by rememberSaveable { mutableStateOf(false) }
+    if (showSignInToImportFolder) {
+        ImportFolderSignInDialog(
+            onSignIn = {
+                showSignInToImportFolder = false
+                navigation.toAccount()
+            },
+            onDismiss = { showSignInToImportFolder = false },
+        )
+    }
+    var importProgressHidden by rememberSaveable { mutableStateOf(false) }
+    // the next import's progress shows, whether or not this one's was hidden
+    LaunchedEffect(state.folderImport.stage) { if (state.folderImport.stage != FolderImportState.Stage.Running) importProgressHidden = false }
+    ImportFolderDialog(
+        state = state.folderImport,
+        actions = actions.folderImport,
+        onOpenPlaylist = navigation.toPlaylist,
+        progressHidden = importProgressHidden,
+        onHideProgress = { importProgressHidden = true },
+    )
 
     // before the file picker, Import tab says which files it reads, until the user asks not to be told again
     var showImportTabFormats by rememberSaveable { mutableStateOf(false) }
@@ -120,9 +162,20 @@ fun HomeMenu(
                 if (state.showImportTabFormats) showImportTabFormats = true else importTabPicker.launchFilePicker(context, TAB_FILE_MIME_TYPES)
             }
         } else null,
+        onImportFolderClicked = if (state.showImportTab) {
+            closingMenu {
+                if (!state.isSignedIn) {
+                    showSignInToImportFolder = true
+                } else if (state.folderImport.stage == FolderImportState.Stage.Running) {
+                    importProgressHidden = false
+                } else {
+                    importFolderPicker.launchFilePicker(context, null)
+                }
+            }
+        } else null,
         onNavigateToAccount = if (state.showAccount) closingMenu(navigation.toAccount) else null,
         showLeaveReview = state.showLeaveReview,
-        onExportPlaylistsClicked = closingMenu { exportPlaylistsPicker.launchFilePicker(context, BACKUP_FILE_NAME) },
+        onExportPlaylistsClicked = closingMenu { showExportBackup = true },
         onImportPlaylistsClicked = closingMenu { importPlaylistsPicker.launchFilePicker(context, BACKUP_MIME_TYPE) },
         onNavigateToTuner = onNavigateToTuner?.let { closingMenu(it) },
         onNavigateToAdvancedSettings = closingMenu(navigation.toAdvancedSettings),

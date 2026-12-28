@@ -82,6 +82,51 @@ final class PickedFilesTests: XCTestCase {
     }
 }
 
+final class PickedFoldersTests: XCTestCase {
+    /// A folder on disk the test may use, deleted afterwards
+    private var folder: URL!
+
+    override func setUpWithError() throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("Folder \(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws { try FileManager.default.removeItem(at: folder) }
+
+    func testFilesAndFoldersMadeInAFolderAreListedAndRead() throws {
+        let folders = PickedDocumentFolders()
+        let picked = PickedFiles.document(folder)
+        let made = try folders.createFolder(parent: picked, name: "Gig")
+        let file = try folders.createFile(folder: made, name: "01 - Creep.txt", mimeType: "text/plain")
+        try PickedDocumentFiles().write(document: file, bytes: Data("Am G".utf8).kotlinBytes)
+
+        XCTAssertEqual(folders.name(folder: made), "Gig")
+        XCTAssertEqual(try folders.list(folder: picked).map(\.isFolder), [true])
+        let listed = try XCTUnwrap(try folders.list(folder: made).first)
+        XCTAssertEqual(listed.name, "01 - Creep.txt")
+        XCTAssertEqual(listed.size, 4)
+        XCTAssertEqual(PickedDocumentFiles().readText(document: listed.document), "Am G")
+        // what's in a picked folder can only be used through the folder's own access
+        XCTAssertEqual(PickedFiles.scope(listed.document), folder)
+    }
+
+    func testANameThatsTakenGetsANumber() throws {
+        let folders = PickedDocumentFolders()
+        let picked = PickedFiles.document(folder)
+        _ = try folders.createFolder(parent: picked, name: "Gig")
+        XCTAssertEqual(folders.name(folder: try folders.createFolder(parent: picked, name: "Gig")), "Gig (2)")
+    }
+
+    func testAFileOnlyInICloudIsNamedAsItWillBe() {
+        let placeholder = folder.appendingPathComponent(".Creep.txt.icloud")
+        XCTAssertEqual(PickedDocumentFolders.withoutPlaceholder(placeholder).lastPathComponent, "Creep.txt")
+    }
+
+    func testAFolderThatIsGoneCantBeListed() {
+        XCTAssertThrowsError(try PickedDocumentFolders().list(folder: PickedFiles.document(folder.appendingPathComponent("Gone"))))
+    }
+}
+
 final class SignInLinkTests: XCTestCase {
     func testTheAccountScreenOpensInTheSettings() {
         let router = Router()

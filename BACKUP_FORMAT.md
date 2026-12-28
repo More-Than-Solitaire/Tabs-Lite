@@ -1,0 +1,61 @@
+# Backup files
+
+The JSON file that Export backup writes and Import backup reads, on Android and iOS. The website reads and writes the same file, but only its playlists. It isn't the system's own backup of the app (`TabsLiteBackupAgent`, `DatabaseBackup`), which copies the database.
+
+```json
+{
+  "formatVersion": 1,
+  "playlists": [
+    { "playlistId": -1, "title": "Favorites", "description": "", "userCreated": false, "entries": [{ "tabId": "7567-1052518", "transpose": 0 }] }
+  ],
+  "settings": {
+    "theme": "dark",
+    "tabs": { "7567-1052518": { "textSize": 18.0, "autoscrollSpeed": 0.4 } }
+  }
+}
+```
+
+The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylist` (`data/playlist/`), and `SettingsBackup` and `PortableSettings` (`data/`), all in `:shared`; the website's is `web/src/model/playlists.ts`.
+
+## Rules
+
+- Anything unknown is ignored, anything missing is left as it is on the device, and a setting with a value that isn't valid is skipped on its own. So adding a section, a setting or an option needs no new version.
+- `formatVersion` goes up only for a change that older versions would read wrongly. They then say that the file is from a newer version (apps up to 5.1.2 ignore it). A file without one is from before it was written, and is version 1.
+- `playlists` keeps its shape: every released version reads it, and ignores what's beside it.
+- Never rename a setting or an option, or use an old name for something else. The names are written out in `PortableSettings`, apart from the Kotlin and database ones, which can change.
+- Importing a setting does what choosing it by hand does: values are checked, and those that need Tabs Lite Pro or an account are skipped without it.
+- Never add account IDs, emails, tokens or purchases.
+
+## Settings
+
+| Name | Value |
+| --- | --- |
+| `theme` | `system`, `dark`, `light` |
+| `fontStyle` | `monospace`, `modern` |
+| `favoritesSort`, `popularSort` | `dateAdded`, `name`, `artist`, `popularity` |
+| `playlistSort` | `name`, `dateAdded`, `dateModified` |
+| `searchTabTypes` | list of `chords`, `tabs`, `ukulele`, `bass`, `drums` |
+| `instrument` | `guitar`, `guitar7` (Pro), `bass`, `ukulele`, `banjo`, `tenorBanjo` (Pro), `piano` |
+| `chordTunings` | map from an instrument to its strings' notes (`"D A D G B E"`); all but the standard ones need Pro |
+| `chordNotation` | `english`, `german`, `solfege` |
+| `useFlats`, `pinChords`, `pinChordsInLandscape` | true or false |
+| `chordSimplify` | object: `level` (`majors`, `majorsAndMinors`, `sevenths`, `seventhsAndBassNotes`, `asWritten`), `customize`, and the user's changes (Pro): `keep` and `simplify` (lists of kinds of chord, as `m7`), `keepBassNotes`, `keepRepeats`, `keepExtensions` |
+| `pinnedChordRows`, `pinnedChordColumns` | from 1; missing until chosen |
+| `autoscrollSpeed` | the slider's position, 0 to 1 |
+| `autoscrollMode` | `timed`, `followChords` (needs an account) |
+| `autoscrollButtonOpacity` | 0 to 1 (Pro) |
+| `immersiveMode` | true or false (Pro) |
+| `volumeKeysSetSpeed` | true or false |
+| `pageTurner` | `off`, `autoscroll`, `page` (Pro), `line` (Pro) |
+| `customTunings` | list of `id`, `instrument`, `name` and `strings` (MIDI notes) (Pro). Added to the device's own; one with the same ID is replaced |
+| `tunerTuning` | the ID of a built-in or custom tuning; missing until chosen |
+| `tunerMode` | `auto`, `manual`, `chromatic` |
+| `tunerA4` | 415 to 466 Hz (Pro) |
+| `tunerHaptics` | true or false |
+| `tabs` | map from a tab's ID to its `textSize` (sp, 6 to 42) and `autoscrollSpeed` (0 to 1) |
+
+## Left out
+
+- True of one device or its microphone: the chord following calibration, the Apple TVs cast to, whether the microphone was asked for, and when the app last reported use and cleared cached tabs.
+- Hints already shown or dismissed: the volume keys tip, the chord following tap tip, Import tab's list of formats, the guide to writing tabs, and the sponsors shown.
+- The account: the account playlists sync with, a sign-in under way, a sponsorship's name and purchase, admin mode, and old tabs to claim.

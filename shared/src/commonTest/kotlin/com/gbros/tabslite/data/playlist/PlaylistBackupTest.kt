@@ -33,10 +33,10 @@ class PlaylistBackupTest {
     fun theExportFormatDoesNotChange() {
         // older and newer versions of the app need to be able to read each other's backups
         val exported = Json.encodeToString(
-            PlaylistFileExportType(listOf(SelfContainedPlaylist(3, "Gig", "Friday", true, listOf(SelfContainedPlaylist.Entry("7567-2", 2)))))
+            PlaylistFileExportType(playlists = listOf(SelfContainedPlaylist(3, "Gig", "Friday", true, listOf(SelfContainedPlaylist.Entry("7567-2", 2)))))
         )
         assertEquals(
-            """{"playlists":[{"playlistId":3,"title":"Gig","description":"Friday","userCreated":true,"entries":[{"tabId":"7567-2","transpose":2}]}]}""",
+            """{"formatVersion":1,"playlists":[{"playlistId":3,"title":"Gig","description":"Friday","userCreated":true,"entries":[{"tabId":"7567-2","transpose":2}]}]}""",
             exported,
         )
     }
@@ -45,7 +45,7 @@ class PlaylistBackupTest {
     fun readsAnExport() {
         val exported = Json.encodeToString(
             PlaylistFileExportType(
-                listOf(
+                playlists = listOf(
                     SelfContainedPlaylist(-1, "Favorites", "", false, listOf(SelfContainedPlaylist.Entry("7567-1", 0))),
                     SelfContainedPlaylist(3, "Gig", "Friday", true, listOf(SelfContainedPlaylist.Entry("7567-2", 2), SelfContainedPlaylist.Entry("7567-3", 0))),
                 )
@@ -54,7 +54,7 @@ class PlaylistBackupTest {
         val result = success(exported)
         assertEquals(listOf("Favorites", "Gig"), result.playlists.map { it.title })
         assertEquals(listOf("7567-2", "7567-3"), result.playlists[1].entries.map { it.tabId })
-        assertTrue(result.hasContent)
+        assertTrue(result.hasPlaylists)
     }
 
     @Test
@@ -71,6 +71,35 @@ class PlaylistBackupTest {
     }
 
     @Test
+    fun aFileFromANewerFormatSaysSoWhateverElseChanged() {
+        assertEquals(ReadResult.NewerVersion, PlaylistBackup.read("""{"formatVersion":2,"library":{}}"""))
+        assertEquals(ReadResult.NewerVersion, PlaylistBackup.read("""{"formatVersion":2,"playlists":[{"name":"Set"}]}"""))
+    }
+
+    @Test
+    fun aVersionThatIsntANumberCountsAsTheFirst() {
+        assertEquals(listOf("Mine"), success("""{"formatVersion":"x","playlists":[${playlistJson(4, "Mine")}]}""").playlists.map { it.title })
+    }
+
+    @Test
+    fun readsSettings() {
+        val result = success("""{"formatVersion":1,"playlists":[],"settings":{"theme":"dark"}}""")
+        assertEquals(setOf("theme"), result.settings?.keys)
+        assertFalse(result.hasPlaylists)
+        // without its playlists, a file with a version is still a backup
+        assertEquals(setOf("theme"), success("""{"formatVersion":1,"settings":{"theme":"dark"}}""").settings?.keys)
+    }
+
+    @Test
+    fun aFileWithoutSettingsItKnowsHasNone() {
+        assertEquals(null, success(backup(playlistJson(4, "Mine"))).settings)
+        assertEquals(null, success("""{"formatVersion":1,"playlists":[],"settings":{}}""").settings)
+        assertEquals(null, success("""{"formatVersion":1,"playlists":[],"settings":{"hologram":true}}""").settings)
+        // broken settings don't stop the playlists
+        assertEquals(listOf("Mine"), success("""{"playlists":[${playlistJson(4, "Mine")}],"settings":[1]}""").playlists.map { it.title })
+    }
+
+    @Test
     fun skipsTopTabs() {
         val result = success(backup(playlistJson(Playlist.TOP_TABS_PLAYLIST_ID, "Top", "\"7567-1\""), playlistJson(4, "Mine")))
         assertEquals(listOf("Mine"), result.playlists.map { it.title })
@@ -78,10 +107,10 @@ class PlaylistBackupTest {
 
     @Test
     fun emptyFavoritesAloneIsNothingToImport() {
-        assertFalse(success(backup(playlistJson(-1, "Favorites"))).hasContent)
-        assertFalse(success(backup()).hasContent)
+        assertFalse(success(backup(playlistJson(-1, "Favorites"))).hasPlaylists)
+        assertFalse(success(backup()).hasPlaylists)
         // an empty playlist the user made still counts
-        assertTrue(success(backup(playlistJson(-1, "Favorites"), playlistJson(7, "Empty"))).hasContent)
+        assertTrue(success(backup(playlistJson(-1, "Favorites"), playlistJson(7, "Empty"))).hasPlaylists)
     }
 
     @Test

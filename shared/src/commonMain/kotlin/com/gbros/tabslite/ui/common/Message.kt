@@ -29,6 +29,8 @@ enum class Message(val key: String) {
     NoteFailed("message_note_failed"),
     PdfExportFailed("message_pdf_export_failed"),
     PdfExportSuccess("message_pdf_export_success"),
+    BackupNewerVersion("message_backup_newer_version"),
+    BackupSettingsNeedPro("message_backup_settings_need_pro"),
     PlaylistExportSuccess("message_playlist_export_success"),
     PlaylistImportDelayedInternetAccess("message_playlist_import_delayed_internet_access"),
     PlaylistImportEmptyFile("message_playlist_import_empty_file"),

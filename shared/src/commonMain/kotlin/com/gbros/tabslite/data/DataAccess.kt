@@ -444,6 +444,10 @@ interface DataAccess {
     @Query("SELECT * FROM tab_settings WHERE tab_id = :tabId")
     suspend fun getTabSettings(tabId: String): TabSettings?
 
+    /** Every tab's saved font size and autoscroll position */
+    @Query("SELECT * FROM tab_settings ORDER BY tab_id")
+    suspend fun getAllTabSettings(): List<TabSettings>
+
     /** Creates the tab's settings row, with nothing saved, if it doesn't exist */
     @Query("INSERT OR IGNORE INTO tab_settings (tab_id) VALUES (:tabId)")
     suspend fun ensureTabSettingsRow(tabId: String)

@@ -32,6 +32,8 @@ fun Message.stringRes(): Int = when (this) {
     Message.NoteFailed -> R.string.message_note_failed
     Message.PdfExportFailed -> R.string.message_pdf_export_failed
     Message.PdfExportSuccess -> R.string.message_pdf_export_success
+    Message.BackupNewerVersion -> R.string.message_backup_newer_version
+    Message.BackupSettingsNeedPro -> R.string.message_backup_settings_need_pro
     Message.PlaylistExportSuccess -> R.string.message_playlist_export_success
     Message.PlaylistImportDelayedInternetAccess -> R.string.message_playlist_import_delayed_internet_access
     Message.PlaylistImportEmptyFile -> R.string.message_playlist_import_empty_file

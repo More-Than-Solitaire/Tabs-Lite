@@ -149,7 +149,7 @@ fun NavGraphBuilder.homeScreen(
                 override fun isFull() = isStorageFull(appContext)
                 override fun restartApp() = restartApp(appContext)
             }
-            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.reviews, storage = storage, feedback = app.feedback, documents = app.documents)
+            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.reviews, storage = storage, feedback = app.feedback, documents = app.documents, folderImporter = app.folderImporter)
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
         LaunchedEffect(viewModel) {
@@ -166,6 +166,14 @@ fun NavGraphBuilder.homeScreen(
                 onCreatePlaylist = viewModel::createPlaylist,
                 onExportPlaylists = viewModel::exportPlaylists,
                 onImportPlaylists = viewModel::importPlaylists,
+                folderImport = FolderImportActions(
+                    onScan = viewModel::scanFolder,
+                    onStart = viewModel::importFolder,
+                    onStop = viewModel::cancelFolderImport,
+                    onClose = viewModel::onFolderImportClosed,
+                ),
+                onConfirmImport = viewModel::confirmImport,
+                onCancelImport = viewModel::cancelImport,
                 onSendFeedback = viewModel::sendFeedback,
                 onDismissImportTabFormats = viewModel::dismissImportTabFormats,
                 onStorageFullTryAgain = viewModel::onStorageFullTryAgain,
@@ -222,10 +230,16 @@ class HomeActions(
     val onSearchPlaylists: (query: String) -> Unit = {},
     /** Creates a playlist */
     val onCreatePlaylist: (title: String, description: String) -> Unit = { _, _ -> },
-    /** Writes a backup of the playlists to the file the user picked (a URI) */
-    val onExportPlaylists: (destinationFile: String) -> Unit = {},
-    /** Imports playlists from the backup file the user picked (a URI) */
+    /** Writes a backup of the playlists, and of the settings if asked to, to the file the user picked (a URI) */
+    val onExportPlaylists: (destinationFile: String, includeSettings: Boolean) -> Unit = { _, _ -> },
+    /** Imports the backup file the user picked (a URI) */
     val onImportPlaylists: (sourceFile: String) -> Unit = {},
+    /** Importing a folder of tab files */
+    val folderImport: FolderImportActions = FolderImportActions(),
+    /** The user answered [HomeUiState.askToRestoreSettings] */
+    val onConfirmImport: (restoreSettings: Boolean) -> Unit = {},
+    /** The user closed [HomeUiState.askToRestoreSettings]'s question, so nothing is imported */
+    val onCancelImport: () -> Unit = {},
     /** Sends feedback from the feedback form; the email is null if the user left it out */
     val onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
     /** The user asked not to be told again which files Import tab reads */

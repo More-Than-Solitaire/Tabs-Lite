@@ -563,7 +563,7 @@ object UsageMetrics {
     /** Buying a sponsorship finished; [plan] is "once" or "yearly" */
     fun sponsorPurchaseFinished(plan: String, outcome: Outcome) = count("sponsor.purchase", null, outcomeAttributes(outcome) + ("plan" to plan))
 
-    /** [what] is "tab" or "playlists"; [format] e.g. "pdf", "txt" or "json" */
+    /** [what] is "tab", "playlist" (a playlist's tabs or songs) or "playlists" (a backup); [format] e.g. "pdf", "txt" or "json" */
     fun exportFinished(what: String, format: String, outcome: Outcome) {
         count(
             "export",
@@ -575,6 +575,11 @@ object UsageMetrics {
     /** An import of a playlist backup file finished */
     fun playlistImportFinished(outcome: Outcome) {
         count("playlist.import", null, outcomeAttributes(outcome))
+    }
+
+    /** An import of a folder of tab files ended, with [tabCount] tabs imported */
+    fun folderImportFinished(outcome: Outcome, tabCount: Int) {
+        count("folder.import", null, outcomeAttributes(outcome) + ("tab_count" to tabCount.coerceAtMost(MAX_REPORTED_COUNT)))
     }
 
     /** A phone started casting to a TV, or failed to; [kind] is how, e.g. "google_cast" or "tv_browser" */

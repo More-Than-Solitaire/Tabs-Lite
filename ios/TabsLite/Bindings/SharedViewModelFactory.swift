@@ -47,6 +47,7 @@ final class SharedApp {
             purchases: purchases,
             remotePlaylists: BridgedRemotePlaylistStore(firestore: firestore),
             documents: PickedDocumentFiles(),
+            folders: PickedDocumentFolders(),
             tabPdfWriter: IosTabPdfWriter(),
             feedback: SentryFeedbackSender(),
             newAudioInput: { BridgedAudioInput(bridge: MicrophoneService()) },

@@ -290,12 +290,46 @@ extension SharedStubs.HomeUiState {
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
         isPlus = state.isPlus
         importProgress = Double(state.importProgress)
+        askToRestoreSettings = state.askToRestoreSettings
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
         selection = SharedStubs.SongSelectionUiState(state.selection)
         storageFull = state.storageFull
         proAvailable = state.proAvailable
         newResponses = state.newResponses.map(SharedStubs.ReviewResponse.init)
         draftCount = Int(state.draftCount)
+        isSignedIn = state.isSignedIn
+        folderImport = SharedStubs.FolderImportState(state.folderImport)
+    }
+}
+
+extension SharedStubs.FolderImportState {
+    init(_ state: Shared.FolderImportState) {
+        self.init()
+        stage = state.stage.sameCase(in: SharedStubs.FolderImportState.Stage.self)
+        name = state.name
+        fileCount = Int(state.fileCount)
+        skippedCount = Int(state.skippedCount)
+        doneCount = Int(state.doneCount)
+        importedCount = Int(state.importedCount)
+        failedFiles = state.failedFiles
+        isCancelled = state.isCancelled
+        isOffline = state.isOffline
+        playlistId = state.playlistId.map { Int($0.intValue) }
+    }
+}
+
+extension SharedStubs.PlaylistExportState {
+    init(_ state: Shared.PlaylistExportState) {
+        self.init()
+        stage = state.stage.sameCase(in: SharedStubs.PlaylistExportState.Stage.self)
+        playlistTitle = state.playlistTitle
+        songCount = Int(state.songCount)
+        doneCount = Int(state.doneCount)
+        exportedCount = Int(state.exportedCount)
+        failedSongs = state.failedSongs
+        isCancelled = state.isCancelled
+        isOffline = state.isOffline
+        couldNotWrite = state.couldNotWrite
     }
 }
 
@@ -563,5 +597,6 @@ extension SharedStubs.PlaylistUiState {
         selection = SharedStubs.SongSelectionUiState(state.selection)
         userMessage = state.userMessage.map(SharedStubs.UserMessage.init)
         canShare = state.canShare
+        songExport = SharedStubs.PlaylistExportState(state.songExport)
     }
 }

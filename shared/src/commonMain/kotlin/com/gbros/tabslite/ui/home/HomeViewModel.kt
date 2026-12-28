@@ -10,6 +10,8 @@ import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.FolderImportState
+import com.gbros.tabslite.data.FolderImporter
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.ReviewResponseRepository
@@ -101,8 +103,15 @@ data class HomeUiState(
     /** Whether this edition has Pro, which the account entry is then named after */
     val proAvailable: Boolean = true,
 
+    /** Whether someone is signed in, which importing a folder needs */
+    val isSignedIn: Boolean = false,
+    /** Where importing a folder of tab files stands */
+    val folderImport: FolderImportState = FolderImportState(),
+
     /** From 0 to 1 (0 when there's none) */
     val importProgress: Float = 0f,
+    /** Whether to ask if the settings in the backup just picked should be restored too ([HomeViewModel.confirmImport]) */
+    val askToRestoreSettings: Boolean = false,
     /** The message to show the user, or null; cleared once shown */
     val userMessage: UserMessage? = null,
     /** The songs picked from Favorites or Popular */
@@ -176,10 +185,16 @@ class HomeViewModel(
     private val feedback: FeedbackSender,
     /** The backup files the user picks to import from or export to */
     private val documents: DocumentFiles,
+    /** Imports folders of tab files */
+    private val folderImporter: FolderImporter,
 ) : ViewModel() {
 
-    /** This screen's own import or export progress (0 to 1) and message to show */
-    private data class Progress(val importProgress: Float = 0f, val userMessage: UserMessage? = null)
+    /** This screen's own import or export progress (0 to 1), message to show, and backup waiting for the user to say whether to restore its settings */
+    private data class Progress(
+        val importProgress: Float = 0f,
+        val userMessage: UserMessage? = null,
+        val pendingImport: PlaylistBackup.ReadResult.Success? = null,
+    )
 
     /** The parts of [state] that don't fit in its other groups */
     private data class Extras(val import: Progress, val playlistQuery: String, val newResponses: List<ReviewResponse>, val drafts: List<DraftSummary>)
@@ -233,14 +248,17 @@ class HomeViewModel(
         }
     }
 
+    /** The song lists with the import of a folder */
+    private val listsAndFolderImport = combine(songLists, folderImporter.state) { state, folderImport -> state.copy(folderImport = folderImport) }
+
     /** What the home screen shows */
     val state: StateFlow<HomeUiState> = combine(
-        songLists,
+        listsAndFolderImport,
         combine(playlists.sharedSyncIds, playlists.sharedWithPeopleSyncIds) { link, people -> link to people },
-        combine(account.isPlus, account.currentUser) { isPlus, user -> isPlus to user?.email },
+        combine(account.isPlus, account.currentUser, ::Pair),
         progress,
         combine(runningImport, playlistQuery, reviews.unread, tabs.drafts, ::Extras),
-    ) { state, (shared, withPeople), (isPlus, email), progress, (import, query, newResponses, drafts) ->
+    ) { state, (shared, withPeople), (isPlus, user), progress, (import, query, newResponses, drafts) ->
         state.copy(
             draftCount = if (account.accountsAvailable) drafts.size else 0,
             newResponses = newResponses,
@@ -250,8 +268,10 @@ class HomeViewModel(
             sharedPlaylistSyncIds = shared,
             playlistsSharedWithPeople = withPeople,
             isPlus = isPlus,
-            accountEmail = email,
-            importProgress = if (import.importProgress > 0f) import.importProgress else progress.importProgress,
+            accountEmail = user?.email,
+            isSignedIn = user != null,
+            importProgress = listOf(import.importProgress, progress.importProgress, state.folderImport.progress()).firstOrNull { it > 0f } ?: 0f,
+            askToRestoreSettings = progress.pendingImport != null,
             // onUserMessageShown clears them in the same order
             userMessage = progress.userMessage ?: import.userMessage,
             storageFull = storage.startedFull,
@@ -391,13 +411,13 @@ class HomeViewModel(
     /** Removes the songs picked from Favorites from it */
     fun removeSelectedSongs() = selection.removeFrom(state.value.favorites.songs)
 
-    /** Writes Favorites and the user's playlists (not Popular) to the backup file [destinationFile] */
-    fun exportPlaylists(destinationFile: String) {
+    /** Writes Favorites and the user's playlists (not Popular), and the settings if [includeSettings], to the backup file [destinationFile] */
+    fun exportPlaylists(destinationFile: String, includeSettings: Boolean) {
         // An export is too quick to measure, so the bar only shows its steps: started, read, written.
         progress.update { it.copy(importProgress = 0.2f) }
         viewModelScope.launch {
             val message = try {
-                val backup = playlists.exportBackup()
+                val backup = playlists.exportBackup(includeSettings)
                 progress.update { it.copy(importProgress = 0.8f) }
                 withContext(ioDispatcher) { documents.write(destinationFile, backup.encodeToByteArray()) }
                 progress.update { it.copy(importProgress = 1f) }
@@ -411,12 +431,13 @@ class HomeViewModel(
                 UsageMetrics.exportFinished("playlists", "json", UsageMetrics.Outcome.ERROR)
                 UserMessage(Message.PlaylistImportExportUnexpectedError, isError = true)
             }
-            progress.value = Progress(userMessage = message)
+            progress.update { it.copy(importProgress = 0f, userMessage = message) }
         }
     }
 
     /**
-     * The import itself runs in the app's scope (see [PlaylistRepository.startImport]), so it carries
+     * Imports the backup [sourceFile], or first asks whether to restore its settings if it has any
+     * ([HomeUiState.askToRestoreSettings]). The import itself runs in the app's scope (see [PlaylistRepository.startImport]), so it carries
      * on if this screen closes or the screen turns off.
      */
     fun importPlaylists(sourceFile: String) {
@@ -431,11 +452,22 @@ class HomeViewModel(
                 UserMessage(Message.PlaylistImportExportUnexpectedError, isError = true)
             }
             // from here, the import's progress and outcome come from the repository
-            progress.value = Progress(userMessage = message)
+            progress.update { it.copy(importProgress = 0f, userMessage = message) }
         }
     }
 
-    /** The message telling the user why nothing was imported, or null if the import started */
+    /** Imports the backup waiting for the answer to [HomeUiState.askToRestoreSettings], with its settings if [restoreSettings] */
+    fun confirmImport(restoreSettings: Boolean) {
+        val backup = progress.value.pendingImport ?: return
+        val hasNothingToImport = !restoreSettings && !backup.hasPlaylists
+        progress.update { it.copy(pendingImport = null, userMessage = if (hasNothingToImport) nothingImportedMessage(backup) else it.userMessage) }
+        if (!hasNothingToImport) playlists.startImport(backup.playlists, backup.settings.takeIf { restoreSettings })
+    }
+
+    /** Imports nothing from the backup waiting for the answer to [HomeUiState.askToRestoreSettings] */
+    fun cancelImport() = progress.update { it.copy(pendingImport = null) }
+
+    /** The message telling the user why nothing was imported, or null if the import started or waits for [confirmImport] */
     private suspend fun startImportFromFile(sourceFile: String): UserMessage? {
         val fileContent = try {
             withContext(ioDispatcher) { documents.readText(sourceFile) }
@@ -447,7 +479,11 @@ class HomeViewModel(
         }
 
         val backup = PlaylistBackup.read(fileContent)
-        if (backup !is PlaylistBackup.ReadResult.Success || !backup.hasContent) {
+        if (backup is PlaylistBackup.ReadResult.Success && backup.settings != null) {
+            progress.update { it.copy(pendingImport = backup) }
+            return null
+        }
+        if (backup !is PlaylistBackup.ReadResult.Success || !backup.hasPlaylists) {
             AppLog.w(TAG, "Nothing to import from the playlist import file: $backup")
             return nothingImportedMessage(backup)
         }
@@ -455,6 +491,18 @@ class HomeViewModel(
         playlists.startImport(backup.playlists)
         return null
     }
+
+    /** Looks for tab files in the folder the user picked; [HomeUiState.folderImport] then asks them to confirm */
+    fun scanFolder(folder: String) = folderImporter.scan(folder)
+
+    /** Imports the files [scanFolder] found, as private tabs in a new playlist */
+    fun importFolder() = folderImporter.start()
+
+    /** Ends the import of a folder after the file it's on, keeping what's imported */
+    fun cancelFolderImport() = folderImporter.cancel()
+
+    /** The user closed what [HomeUiState.folderImport] said, before or after an import */
+    fun onFolderImportClosed() = folderImporter.onClosed()
 
     /** Sends the user's feedback, with the screenshot if they kept it; does nothing if [message] is blank */
     fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) =
@@ -476,6 +524,10 @@ class HomeViewModel(
 
         /** How long the full progress bar stays after an export, so it's seen to finish */
         private const val EXPORT_FINISHED_SHOWN_MS = 700L
+
+        /** How far the import of a folder is, from 0 to 1; 0 while there's none */
+        private fun FolderImportState.progress(): Float =
+            if (stage == FolderImportState.Stage.Running) (doneCount.toFloat() / fileCount).coerceAtLeast(JUST_VISIBLE_PROGRESS) else 0f
 
         /** [songs] in [sortBy]'s order */
         fun sortSongs(songs: List<PlaylistTab>, sortBy: SortBy): List<PlaylistTab> = when (sortBy) {

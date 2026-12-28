@@ -4,9 +4,18 @@
 
     <!-- Translatable resources -->
     <string name="app_about" translation_description="A one-line credit shown in small text at the bottom of the About dialog. Keep it short." tools:ignore="TypographyOther">Free and open source, from More Than Solitaire, Inc, a 501(c)(3) nonprofit.</string>
-    <string name="app_action_export_playlists" translation_description="The button text to export playlists">Export favorites and playlists</string>
-    <string name="app_action_import_playlists" translation_description="The button text to export playlists">Import favorites and playlists</string>
-    <string name="menu_description_import_playlists" translation_description="Small text under Import favorites and playlists in the main menu, saying which file to pick">From a Tabs Lite backup file</string>
+    <string name="app_action_export_playlists" translation_description="Button in the main menu, and the title of the dialog it opens: saves favorites, playlists and optionally settings to a backup file">Export backup</string>
+    <string name="app_action_import_playlists" translation_description="Button in the main menu, and the title of the dialog it opens: restores favorites, playlists and optionally settings from a backup file">Import backup</string>
+    <string name="menu_description_export_playlists" translation_description="Small text under Export backup in the main menu, saying what is in the file">Favorites, playlists and settings</string>
+    <string name="message_export_backup" translation_description="In the dialog shown before exporting a backup, above the option to include settings">Your favorites and playlists will be saved to a file.</string>
+    <string name="backup_include_settings" translation_description="Checkbox in the dialog shown before exporting a backup">Include settings</string>
+    <string name="backup_include_settings_description" translation_description="Small text under the Include settings checkbox, with examples of the settings">Theme, chords, autoscroll, tuner, and each tab\'s text size and speed</string>
+    <string name="message_import_backup" translation_description="In the dialog shown before importing a backup that has settings in it, above the option to restore them">This backup has settings as well as favorites and playlists.</string>
+    <string name="backup_restore_settings" translation_description="Checkbox in the dialog shown before importing a backup that has settings in it">Restore settings</string>
+    <string name="backup_restore_settings_description" translation_description="Small text under the Restore settings checkbox">Replaces the settings on this device</string>
+    <string name="action_export" translation_description="Button that goes on to choose where to save the backup">Export</string>
+    <string name="action_import" translation_description="Button that imports the backup">Import</string>
+    <string name="menu_description_import_playlists" translation_description="Small text under Import backup in the main menu, saying which file to pick">From a Tabs Lite backup file</string>
     <string name="menu_action_create_tab" translation_description="Button at the top of the main menu that starts writing a new tab">Create tab</string>
     <string name="menu_action_account" translation_description="Row in the main menu that opens the account screen, to sign in and get Tabs Lite Pro. Pro is short for Tabs Lite Pro, the paid subscription.">Account &amp; Pro</string>
     <string name="menu_action_import_tab" translation_description="Button at the top of the main menu that picks a tab file to start a new tab from">Import tab</string>
@@ -19,7 +28,7 @@
     <string name="message_import_tab_formats_not_supported" translation_description="Last line of the popup listing the file formats Import tab reads, saying which common files it can't read. Guitar Pro is a name; don't translate it.">PDFs, images and Guitar Pro files can\'t be imported. You can check the tab in the editor before submitting it.</string>
     <string name="generic_action_ok">OK</string>
     <string name="action_dont_show_again" translation_description="Button in a popup that closes it and carries on, and stops the popup from being shown again">Don\'t show again</string>
-    <string name="menu_section_backup" translation_description="Heading in the main menu above the options to import and export favorites and playlists">Backup</string>
+    <string name="menu_section_backup" translation_description="Heading in the main menu above the options to import and export a backup of favorites, playlists and settings">Backup</string>
     <string name="menu_section_settings" translation_description="Name of the app settings: the button that opens the main menu in the navigation rail at the side of wide screens, and on iPhone the Settings tab and its heading">Settings</string>
     <string name="smart_scroll_title" translation_description="Switch in Advanced settings. When on, autoscroll listens through the microphone to the chords being played and scrolls to keep up with them, instead of scrolling at a set speed. Smart Scroll is the feature's name.">Smart Scroll</string>
     <string name="smart_scroll_description" translation_description="Explanation under the Smart Scroll switch in Advanced settings. Smart Scroll is a beta, so it says it's still being worked on">Autoscroll follows the chords you play. It\'s still in progress, so it may lose your place.</string>
@@ -205,7 +214,7 @@
     <string name="message_cast_tab_too_long" translation_description="Shown on the phone's remote when a private tab is too long to send to the TV">This private tab is too long to send to the TV.</string>
     <string name="message_tab_playlist_entry_not_found" translation_description="Error message when loading the selected tab (in a playlist) from the internet returns a NOT FOUND result. This shouldn\'t happen, so the user is directed to report the issue to the developer.">Playlist entry not found. Please report this issue to the developer.</string>
     <string name="message_tab_unavailable_for_legal_reasons" translation_description="Error message shown when a tab can't be downloaded, usually because it was taken down (e.g. a copyright takedown). It may still appear in search results and in the user's playlists, but the tab itself is not available. Other versions of the same song may still work.">This tab isn\'t available. It may have been taken down at the copyright holder\'s request. Try another version of this song.</string>
-    <string name="message_playlist_import_export_unexpected_error" translation_description="Error message shown when an import or export operation failed">Unexpected error importing/exporting playlists. Please report this to the developer.</string>
+    <string name="message_playlist_import_export_unexpected_error" translation_description="Error message shown when importing or exporting a backup failed">Unexpected error importing or exporting the backup. Please report this to the developer.</string>
     <string name="message_pdf_export_success" translation_description="Short confirmation shown after a tab was successfully exported to a PDF file">Exported to PDF</string>
     <string name="message_tab_reloaded" translation_description="Short confirmation shown after the user tapped Reload and the tab was downloaded again">Tab reloaded</string>
     <string name="message_tab_reloaded_reset_zoom" translation_description="Shown after the user tapped Reload and the tab was downloaded again, which put back to their defaults the settings named here; it has an Undo button">Reloading reset your saved zoom.</string>
@@ -248,8 +257,10 @@
     <string name="message_storage_full_changes_not_saved" translation_description="Warning banner on the home screen when the device has no free storage left. The app still works, using a copy of the saved playlists in memory, but nothing the user changes is saved. Shown with a Try again button that reopens the app once space has been freed">Your device is out of storage, so changes you make won\'t be saved. Free up some space, then tap Try again.</string>
     <string name="message_storage_still_full" translation_description="Message shown when the user taps Try again on the storage full banner but the device still has no free storage">Your device is still out of storage</string>
     <string name="message_playlist_import_delayed_internet_access" translation_description="Informational message shown when playlists have been imported but no internet connection is available to complete the download. The tabs are downloaded automatically once the device is connected to the internet again.">No internet connection. Playlist tabs have been added, and will be downloaded once you\'re back online.</string>
-    <string name="message_playlist_import_success" translation_description="Short confirmation shown after playlists and favorites were imported from a backup file">Playlists and favorites imported</string>
-    <string name="message_playlist_export_success" translation_description="Short confirmation shown after playlists and favorites were exported to a backup file">Playlists and favorites exported</string>
+    <string name="message_backup_newer_version" translation_description="Error message shown when the backup file chosen was made by a newer version of the app, in a format this version can\'t read">This backup was made by a newer version of Tabs Lite. Update the app, then import it again.</string>
+    <string name="message_backup_settings_need_pro" translation_description="Shown after a backup was imported, when some of the settings in it need Tabs Lite Pro, which the user doesn\'t have. Tabs Lite Pro is a name; don\'t translate it.">Backup imported, except the settings that need Tabs Lite Pro.</string>
+    <string name="message_playlist_import_success" translation_description="Short confirmation shown after a backup file was imported">Backup imported</string>
+    <string name="message_playlist_export_success" translation_description="Short confirmation shown after a backup file was exported">Backup exported</string>
     <string name="message_playlist_import_empty_file" translation_description="Error message shown when the file chosen for a playlist import is empty or couldn\'t be opened">The selected file is empty or couldn\'t be opened.</string>
     <string name="message_playlist_import_not_a_backup" translation_description="Error message shown when the file chosen for a playlist import isn\'t a backup exported from Tabs Lite">The selected file isn\'t a Tabs Lite backup.</string>
     <string name="message_playlist_import_unreadable" translation_description="Error message shown when the file chosen for a playlist import looks like a Tabs Lite backup but couldn\'t be read, most likely because it was exported by a newer version of the app">This backup couldn\'t be read. It may have been made by a newer version of Tabs Lite. Update the app and try again.</string>
@@ -724,6 +735,63 @@
     <string name="message_export_success" translation_description="Short confirmation shown after a tab was exported to a file">Exported</string>
     <string name="message_export_failed" translation_description="Error message shown when exporting a tab to a file failed">Couldn\'t export the tab. Please try again.</string>
     <string name="message_import_failed" translation_description="Error message shown in the tab editor when a file the user picked to import couldn't be read as a tab. %s is the error message from the system.">Couldn\'t import the file. %s</string>
+
+    <!-- Importing a folder of tab files, and exporting a playlist's songs -->
+    <string name="menu_action_import_folder" translation_description="Row in the main menu that picks a folder and imports all the tab files in it into a new playlist">Import a folder of tabs</string>
+    <string name="menu_description_import_folder" translation_description="Small text under Import a folder of tabs in the main menu">Makes a playlist from your tab files</string>
+    <string name="title_import_folder" translation_description="Title of the dialog about importing a folder of tab files">Import a folder</string>
+    <string name="message_import_folder_sign_in" translation_description="Shown when the user who isn't signed in wants to import a folder of tab files, above a Sign in button">Sign in first. Imported tabs are saved to your account as private tabs, so only you can see them.</string>
+    <string name="message_import_folder_scanning" translation_description="Shown while the app looks for tab files in the folder the user picked">Looking for tab files…</string>
+    <string name="message_import_folder_unreadable" translation_description="Error shown when the folder the user picked to import couldn't be read">Couldn\'t read that folder. Try another one.</string>
+    <plurals name="import_folder_found" translation_description="How many tab files the folder the user picked has, before importing them. %1$d is the number and %2$s the folder's name.">
+        <item quantity="one">%1$d tab file in “%2$s”.</item>
+        <item quantity="other">%1$d tab files in “%2$s”.</item>
+    </plurals>
+    <string name="message_import_folder_private" translation_description="Explains, before importing a folder of tab files, what happens to them. Private is the badge on a tab only the user can see (label_private_tab).">They\'ll be saved to your account as private tabs, which only you can see, and added to a new playlist named after the folder. If Tabs Lite doesn\'t have a song yet, its title and artist are added to the song catalog, but not your tab.</string>
+    <string name="message_import_folder_empty" translation_description="Shown when the folder the user picked has no tab files in it. %s is the folder's name. ChordPro and Ultimate Guitar are names; don't translate them. The file name endings stay as they are.">No tab files found in “%s”. You can import ChordPro (.cho, .pro, .crd), Ultimate Guitar and plain text (.txt) files.</string>
+    <plurals name="import_folder_skipped" translation_description="How many files in the folder were or will be left out of the import because they aren't tabs">
+        <item quantity="one">%d other file isn\'t a tab, so it\'s skipped.</item>
+        <item quantity="other">%d other files aren\'t tabs, so they\'re skipped.</item>
+    </plurals>
+    <string name="action_import_folder_start" translation_description="Button that starts importing the tab files found in a folder">Import</string>
+    <string name="message_import_folder_progress" translation_description="Shown while a folder of tab files is imported. %1$d is how many files are done and %2$d how many there are.">%1$d of %2$d files</string>
+    <string name="message_import_folder_background" translation_description="Shown while a folder of tab files is imported, above the Hide and Stop buttons">You can hide this and keep using the app.</string>
+    <string name="action_hide_progress" translation_description="Button that hides the progress of an import or export, which carries on">Hide</string>
+    <string name="action_stop_progress" translation_description="Button that stops an import or export, keeping what's done so far">Stop</string>
+    <string name="message_stopping" translation_description="Shown after the user stopped an import or export, until the song it's on is finished">Stopping…</string>
+    <plurals name="import_folder_imported" translation_description="How many tabs were imported from a folder. %1$d is the number and %2$s the title of the new playlist.">
+        <item quantity="one">Imported %1$d tab into the playlist “%2$s”.</item>
+        <item quantity="other">Imported %1$d tabs into the playlist “%2$s”.</item>
+    </plurals>
+    <string name="import_folder_none_imported" translation_description="Shown after importing a folder of tab files when none could be imported">No tabs were imported.</string>
+    <plurals name="import_folder_failed" translation_description="How many tab files of a folder couldn't be imported, above a list of their names">
+        <item quantity="one">%d file couldn\'t be imported:</item>
+        <item quantity="other">%d files couldn\'t be imported:</item>
+    </plurals>
+    <plurals name="import_folder_not_read" translation_description="How many tab files of a folder weren't imported because the user stopped the import, or the internet connection was lost">
+        <item quantity="one">%d file wasn\'t imported.</item>
+        <item quantity="other">%d files weren\'t imported.</item>
+    </plurals>
+    <string name="message_import_folder_offline" translation_description="Shown after importing a folder of tab files when it ended early because the server couldn't be reached">The import ended early because the internet connection was lost.</string>
+    <string name="action_open_playlist" translation_description="Button after importing a folder of tab files that opens the playlist they were added to">Open playlist</string>
+    <string name="action_export_playlist" translation_description="Item in the menu on a playlist's screen that opens a dialog for exporting its songs to files. It's not the backup of all playlists (app_action_export_playlists).">Export songs</string>
+    <string name="title_export_playlist" translation_description="Title of the dialog for exporting the songs of a playlist to files">Export songs</string>
+    <string name="message_export_playlist" translation_description="Explains the export formats in the Export songs dialog, except the song list">Pick a folder, and each song becomes a file in it, in a new folder named after the playlist.</string>
+    <string name="action_export_song_list" translation_description="Option in the Export songs dialog that saves a text file with only the title and artist of each song">Song list</string>
+    <string name="description_export_song_list" translation_description="Explains the Song list option in the Export songs dialog">One text file with just the titles and artists, in order.</string>
+    <string name="message_export_playlist_progress" translation_description="Shown while a playlist's songs are exported. %1$d is how many songs are done and %2$d how many there are.">%1$d of %2$d songs</string>
+    <plurals name="export_playlist_exported" translation_description="How many songs of a playlist were exported">
+        <item quantity="one">Exported %d song.</item>
+        <item quantity="other">Exported %d songs.</item>
+    </plurals>
+    <string name="export_playlist_none_exported" translation_description="Shown after exporting a playlist when no song could be exported">No songs were exported.</string>
+    <plurals name="export_playlist_failed" translation_description="How many songs of a playlist couldn't be exported, above a list of their names">
+        <item quantity="one">%d song couldn\'t be exported:</item>
+        <item quantity="other">%d songs couldn\'t be exported:</item>
+    </plurals>
+    <string name="message_export_playlist_offline" translation_description="Shown after exporting a playlist when some songs weren't downloaded yet and there was no internet connection">Some songs aren\'t downloaded yet. Connect to the internet and try again.</string>
+    <string name="message_export_playlist_not_written" translation_description="Error shown when the files of a playlist's export couldn't be saved where the user chose">Couldn\'t save there. Try another folder.</string>
+    <string name="export_playlist_unknown_song" translation_description="Stands for a song whose title isn't known in the list of songs that couldn't be exported">Unknown song</string>
 
     <!-- Sponsoring Tabs Lite Pro for everyone -->
     <string name="sponsor_notice_title" translation_description="Title of the dialog shown the first time someone uses a Tabs Lite Pro feature that another person paid for on everyone\'s behalf">This is a Pro feature</string>

@@ -744,6 +744,18 @@
         }
       }
     },
+    "action_export": {
+      "comment": "Button that goes on to choose where to save the backup",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export"
+          }
+        }
+      }
+    },
     "action_export_chordpro": {
       "comment": "Option in the Import or export this tab dialog. ChordPro is the name of a file format for songs with chords; don't translate it.",
       "extractionState": "manual",
@@ -764,6 +776,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Export to plain text"
+          }
+        }
+      }
+    },
+    "action_export_playlist": {
+      "comment": "Item in the menu on a playlist's screen that opens a dialog for exporting its songs to files. It's not the backup of all playlists (app_action_export_playlists).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export songs"
+          }
+        }
+      }
+    },
+    "action_export_song_list": {
+      "comment": "Option in the Export songs dialog that saves a text file with only the title and artist of each song",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Song list"
           }
         }
       }
@@ -804,6 +840,30 @@
         }
       }
     },
+    "action_hide_progress": {
+      "comment": "Button that hides the progress of an import or export, which carries on",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide"
+          }
+        }
+      }
+    },
+    "action_import": {
+      "comment": "Button that imports the backup",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import"
+          }
+        }
+      }
+    },
     "action_import_export": {
       "comment": "Option in the tab screen's three-dot menu that opens a dialog for exporting the tab to a file or importing one",
       "extractionState": "manual",
@@ -812,6 +872,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Import / export"
+          }
+        }
+      }
+    },
+    "action_import_folder_start": {
+      "comment": "Button that starts importing the tab files found in a folder",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import"
           }
         }
       }
@@ -992,6 +1064,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Next column"
+          }
+        }
+      }
+    },
+    "action_open_playlist": {
+      "comment": "Button after importing a folder of tab files that opens the playlist they were added to",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open playlist"
           }
         }
       }
@@ -1272,6 +1356,18 @@
         }
       }
     },
+    "action_stop_progress": {
+      "comment": "Button that stops an import or export, keeping what's done so far",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
     "action_string_above": {
       "comment": "Description of the key on the tablature fret pad that moves the cursor to the string above",
       "extractionState": "manual",
@@ -1489,13 +1585,13 @@
       }
     },
     "app_action_export_playlists": {
-      "comment": "The button text to export playlists",
+      "comment": "Button in the main menu, and the title of the dialog it opens: saves favorites, playlists and optionally settings to a backup file",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Export favorites and playlists"
+            "value": "Export backup"
           }
         },
         "it": {
@@ -1507,13 +1603,13 @@
       }
     },
     "app_action_import_playlists": {
-      "comment": "The button text to export playlists",
+      "comment": "Button in the main menu, and the title of the dialog it opens: restores favorites, playlists and optionally settings from a backup file",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import favorites and playlists"
+            "value": "Import backup"
           }
         },
         "it": {
@@ -1676,6 +1772,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Autoscroll speed"
+          }
+        }
+      }
+    },
+    "backup_include_settings": {
+      "comment": "Checkbox in the dialog shown before exporting a backup",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include settings"
+          }
+        }
+      }
+    },
+    "backup_include_settings_description": {
+      "comment": "Small text under the Include settings checkbox, with examples of the settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theme, chords, autoscroll, tuner, and each tab's text size and speed"
+          }
+        }
+      }
+    },
+    "backup_restore_settings": {
+      "comment": "Checkbox in the dialog shown before importing a backup that has settings in it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore settings"
+          }
+        }
+      }
+    },
+    "backup_restore_settings_description": {
+      "comment": "Small text under the Restore settings checkbox",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replaces the settings on this device"
           }
         }
       }
@@ -3240,6 +3384,18 @@
         }
       }
     },
+    "description_export_song_list": {
+      "comment": "Explains the Song list option in the Export songs dialog",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One text file with just the titles and artists, in order."
+          }
+        }
+      }
+    },
     "description_export_ultimate_guitar": {
       "comment": "Explains the Export to Ultimate Guitar format option: a text file with chords marked up the way Ultimate Guitar's tab editor writes them, like [ch]Am[/ch]",
       "extractionState": "manual",
@@ -3505,6 +3661,78 @@
           "stringUnit": {
             "state": "translated",
             "value": "Errore"
+          }
+        }
+      }
+    },
+    "export_playlist_exported": {
+      "comment": "How many songs of a playlist were exported",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Exported %lld song."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Exported %lld songs."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "export_playlist_failed": {
+      "comment": "How many songs of a playlist couldn't be exported, above a list of their names",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld song couldn't be exported:"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld songs couldn't be exported:"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "export_playlist_none_exported": {
+      "comment": "Shown after exporting a playlist when no song could be exported",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No songs were exported."
+          }
+        }
+      }
+    },
+    "export_playlist_unknown_song": {
+      "comment": "Stands for a song whose title isn't known in the list of songs that couldn't be exported",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown song"
           }
         }
       }
@@ -4246,6 +4474,138 @@
         }
       }
     },
+    "import_folder_failed": {
+      "comment": "How many tab files of a folder couldn't be imported, above a list of their names",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file couldn't be imported:"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files couldn't be imported:"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "import_folder_found": {
+      "comment": "How many tab files the folder the user picked has, before importing them. %1$lld is the number and %2$@ the folder's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld tab file in “%2$@”."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld tab files in “%2$@”."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "import_folder_imported": {
+      "comment": "How many tabs were imported from a folder. %1$lld is the number and %2$@ the title of the new playlist.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Imported %1$lld tab into the playlist “%2$@”."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Imported %1$lld tabs into the playlist “%2$@”."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "import_folder_none_imported": {
+      "comment": "Shown after importing a folder of tab files when none could be imported",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tabs were imported."
+          }
+        }
+      }
+    },
+    "import_folder_not_read": {
+      "comment": "How many tab files of a folder weren't imported because the user stopped the import, or the internet connection was lost",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file wasn't imported."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files weren't imported."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "import_folder_skipped": {
+      "comment": "How many files in the folder were or will be left out of the import because they aren't tabs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld other file isn't a tab, so it's skipped."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld other files aren't tabs, so they're skipped."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "import_tab_format_chordpro": {
       "comment": "Item in the list of file formats Import tab reads. ChordPro is a name; don't translate it. The file name endings in brackets stay as they are.",
       "extractionState": "manual",
@@ -4482,6 +4842,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Appearance"
+          }
+        }
+      }
+    },
+    "ios_backup_without_settings": {
+      "comment": "Button that leaves the settings out, in the alerts asking whether to export them in a backup or restore them from one. The other button is Include settings or Restore settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorites and playlists only"
           }
         }
       }
@@ -5461,6 +5833,18 @@
         }
       }
     },
+    "menu_action_import_folder": {
+      "comment": "Row in the main menu that picks a folder and imports all the tab files in it into a new playlist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import a folder of tabs"
+          }
+        }
+      }
+    },
     "menu_action_import_tab": {
       "comment": "Button at the top of the main menu that picks a tab file to start a new tab from",
       "extractionState": "manual",
@@ -5485,8 +5869,32 @@
         }
       }
     },
+    "menu_description_export_playlists": {
+      "comment": "Small text under Export backup in the main menu, saying what is in the file",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorites, playlists and settings"
+          }
+        }
+      }
+    },
+    "menu_description_import_folder": {
+      "comment": "Small text under Import a folder of tabs in the main menu",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Makes a playlist from your tab files"
+          }
+        }
+      }
+    },
     "menu_description_import_playlists": {
-      "comment": "Small text under Import favorites and playlists in the main menu, saying which file to pick",
+      "comment": "Small text under Import backup in the main menu, saying which file to pick",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5558,7 +5966,7 @@
       }
     },
     "menu_section_backup": {
-      "comment": "Heading in the main menu above the options to import and export favorites and playlists",
+      "comment": "Heading in the main menu above the options to import and export a backup of favorites, playlists and settings",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5649,6 +6057,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "New artist: added along with your tab"
+          }
+        }
+      }
+    },
+    "message_backup_newer_version": {
+      "comment": "Error message shown when the backup file chosen was made by a newer version of the app, in a format this version can't read",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup was made by a newer version of Tabs Lite. Update the app, then import it again."
+          }
+        }
+      }
+    },
+    "message_backup_settings_need_pro": {
+      "comment": "Shown after a backup was imported, when some of the settings in it need Tabs Lite Pro, which the user doesn't have. Tabs Lite Pro is a name; don't translate it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup imported, except the settings that need Tabs Lite Pro."
           }
         }
       }
@@ -5941,6 +6373,18 @@
         }
       }
     },
+    "message_export_backup": {
+      "comment": "In the dialog shown before exporting a backup, above the option to include settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your favorites and playlists will be saved to a file."
+          }
+        }
+      }
+    },
     "message_export_failed": {
       "comment": "Error message shown when exporting a tab to a file failed",
       "extractionState": "manual",
@@ -5949,6 +6393,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't export the tab. Please try again."
+          }
+        }
+      }
+    },
+    "message_export_playlist": {
+      "comment": "Explains the export formats in the Export songs dialog, except the song list",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a folder, and each song becomes a file in it, in a new folder named after the playlist."
+          }
+        }
+      }
+    },
+    "message_export_playlist_not_written": {
+      "comment": "Error shown when the files of a playlist's export couldn't be saved where the user chose",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save there. Try another folder."
+          }
+        }
+      }
+    },
+    "message_export_playlist_offline": {
+      "comment": "Shown after exporting a playlist when some songs weren't downloaded yet and there was no internet connection",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some songs aren't downloaded yet. Connect to the internet and try again."
+          }
+        }
+      }
+    },
+    "message_export_playlist_progress": {
+      "comment": "Shown while a playlist's songs are exported. %1$lld is how many songs are done and %2$lld how many there are.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld songs"
           }
         }
       }
@@ -6193,6 +6685,18 @@
         }
       }
     },
+    "message_import_backup": {
+      "comment": "In the dialog shown before importing a backup that has settings in it, above the option to restore them",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup has settings as well as favorites and playlists."
+          }
+        }
+      }
+    },
     "message_import_failed": {
       "comment": "Error message shown in the tab editor when a file the user picked to import couldn't be read as a tab. %s is the error message from the system.",
       "extractionState": "manual",
@@ -6201,6 +6705,102 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't import the file. %@"
+          }
+        }
+      }
+    },
+    "message_import_folder_background": {
+      "comment": "Shown while a folder of tab files is imported, above the Hide and Stop buttons",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can hide this and keep using the app."
+          }
+        }
+      }
+    },
+    "message_import_folder_empty": {
+      "comment": "Shown when the folder the user picked has no tab files in it. %s is the folder's name. ChordPro and Ultimate Guitar are names; don't translate them. The file name endings stay as they are.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tab files found in “%@”. You can import ChordPro (.cho, .pro, .crd), Ultimate Guitar and plain text (.txt) files."
+          }
+        }
+      }
+    },
+    "message_import_folder_offline": {
+      "comment": "Shown after importing a folder of tab files when it ended early because the server couldn't be reached",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The import ended early because the internet connection was lost."
+          }
+        }
+      }
+    },
+    "message_import_folder_private": {
+      "comment": "Explains, before importing a folder of tab files, what happens to them. Private is the badge on a tab only the user can see (label_private_tab).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They'll be saved to your account as private tabs, which only you can see, and added to a new playlist named after the folder. If Tabs Lite doesn't have a song yet, its title and artist are added to the song catalog, but not your tab."
+          }
+        }
+      }
+    },
+    "message_import_folder_progress": {
+      "comment": "Shown while a folder of tab files is imported. %1$lld is how many files are done and %2$lld how many there are.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld files"
+          }
+        }
+      }
+    },
+    "message_import_folder_scanning": {
+      "comment": "Shown while the app looks for tab files in the folder the user picked",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for tab files…"
+          }
+        }
+      }
+    },
+    "message_import_folder_sign_in": {
+      "comment": "Shown when the user who isn't signed in wants to import a folder of tab files, above a Sign in button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in first. Imported tabs are saved to your account as private tabs, so only you can see them."
+          }
+        }
+      }
+    },
+    "message_import_folder_unreadable": {
+      "comment": "Error shown when the folder the user picked to import couldn't be read",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read that folder. Try another one."
           }
         }
       }
@@ -6620,13 +7220,13 @@
       }
     },
     "message_playlist_export_success": {
-      "comment": "Short confirmation shown after playlists and favorites were exported to a backup file",
+      "comment": "Short confirmation shown after a backup file was exported",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Playlists and favorites exported"
+            "value": "Backup exported"
           }
         }
       }
@@ -6656,13 +7256,13 @@
       }
     },
     "message_playlist_import_export_unexpected_error": {
-      "comment": "Error message shown when an import or export operation failed",
+      "comment": "Error message shown when importing or exporting a backup failed",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unexpected error importing/exporting playlists. Please report this to the developer."
+            "value": "Unexpected error importing or exporting the backup. Please report this to the developer."
           }
         }
       }
@@ -6704,13 +7304,13 @@
       }
     },
     "message_playlist_import_success": {
-      "comment": "Short confirmation shown after playlists and favorites were imported from a backup file",
+      "comment": "Short confirmation shown after a backup file was imported",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Playlists and favorites imported"
+            "value": "Backup imported"
           }
         }
       }
@@ -7095,6 +7695,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Added to %1$@"
+          }
+        }
+      }
+    },
+    "message_stopping": {
+      "comment": "Shown after the user stopped an import or export, until the song it's on is finished",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopping…"
           }
         }
       }
@@ -11591,6 +12203,18 @@
         }
       }
     },
+    "title_export_playlist": {
+      "comment": "Title of the dialog for exporting the songs of a playlist to files",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export songs"
+          }
+        }
+      }
+    },
     "title_favorites_playlist": {
       "comment": "The title of the Favorites playlist/home tab",
       "extractionState": "manual",
@@ -11665,6 +12289,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Import or export this tab"
+          }
+        }
+      }
+    },
+    "title_import_folder": {
+      "comment": "Title of the dialog about importing a folder of tab files",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import a folder"
           }
         }
       }
