@@ -5,6 +5,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import com.gbros.tabslite.data.search.SavedSearchBackup
 import com.gbros.tabslite.data.tag.TagBackup
 import kotlin.test.Test
 
@@ -146,5 +147,13 @@ class PlaylistBackupTest {
         assertEquals(emptyList(), success(backup(playlistJson(7, "Empty"))).tags)
         // a section that isn't a list doesn't stop the playlists
         assertEquals(emptyList(), success("""{"formatVersion":1,"playlists":[],"tags":"none"}""").tags)
+    }
+
+    @Test
+    fun readsSavedSearchesAndSkipsOnesItCantRead() {
+        val result = success("""{"formatVersion":1,"playlists":[],"savedSearches":[{"name":"Mine","query":"oasis","kinds":["Chords"],"tags":["Easy"],"recent":"played"},7,{"kinds":"none"}]}""")
+        assertEquals(listOf(SavedSearchBackup("Mine", "oasis", listOf("Chords"), listOf("Easy"), "played")), result.searches)
+        // files from before there were saved searches
+        assertEquals(emptyList(), success(backup(playlistJson(7, "Empty"))).searches)
     }
 }
