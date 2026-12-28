@@ -110,7 +110,7 @@ class SearchViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query = query, accountsAvailable = account.accountsAvailable))
 
     /** The search bar, starting with the query (or the artist's name when listing their songs) */
-    val tabSearchBarViewModel = TabSearchBarViewModel(initialQuery = query.ifBlank { artistName }, tabs = tabs, scope = viewModelScope)
+    val tabSearchBarViewModel = TabSearchBarViewModel(initialQuery = query.ifBlank { artistName }, tabs = tabs, settings = settings, scope = viewModelScope)
 
     /**
      * After a page fails this does nothing until the user retries ([onRetry]), so a failing network

@@ -282,7 +282,49 @@ extension SharedStubs.SongSelectionUiState {
 
 extension SharedStubs.SongListUiState {
     init(_ state: Shared.SongListUiState) {
-        self.init(songs: state.songs.map(SharedStubs.PlaylistTab.init), sortBy: state.sortBy.sameCase(in: SharedStubs.SortBy.self))
+        self.init(songs: state.songs.map(SharedStubs.PlaylistTab.init), sortBy: state.sortBy.sameCase(in: SharedStubs.SortBy.self), filter: state.filter.map(SharedStubs.SongFilterUiState.init))
+    }
+}
+
+extension SharedStubs.SongFilterUiState {
+    init(_ state: Shared.SongFilterUiState) {
+        self.init()
+        text = state.text
+        options = Dictionary(uniqueKeysWithValues: state.options.map { group, options in
+            (group.sameCase(in: SharedStubs.FilterGroup.self), options.map(SharedStubs.FilterOption.init))
+        })
+        playlistTitles = Dictionary(uniqueKeysWithValues: state.playlistTitles.map { (Int($0.key.intValue), $0.value) })
+        shownCount = Int(state.shownCount)
+        totalCount = Int(state.totalCount)
+        moreInPlaylist = state.moreInPlaylist.map { MoreInPlaylist(playlistId: Int($0.playlistId), title: $0.title, count: Int($0.count)) }
+    }
+}
+
+extension SharedStubs.FilterOption {
+    init(_ option: Shared.FilterOption) {
+        self.init(value: SharedStubs.FilterValue(option.value), count: Int(option.count), picked: option.picked)
+    }
+}
+
+extension SharedStubs.FilterValue {
+    init(_ value: any Shared.FilterValue) {
+        switch onEnum(of: value) {
+        case .inPlaylist(let value): self = .inPlaylist(Int(value.playlistId))
+        case .ofKind(let value): self = .ofKind(value.type.sameCase(in: SharedStubs.TabType.self))
+        case .ofDifficulty(let value): self = .ofDifficulty(value.difficulty.sameCase(in: SharedStubs.TabDifficulty.self))
+        case .withCapo(let value): self = .withCapo(Int(value.fret))
+        case .inTuning(let value): self = .inTuning(value.notes)
+        }
+    }
+
+    var kotlin: any Shared.FilterValue {
+        switch self {
+        case .inPlaylist(let playlistId): Shared.FilterValueInPlaylist(playlistId: Int32(playlistId))
+        case .ofKind(let type): Shared.FilterValueOfKind(type: type.sameCase(in: Shared.TabType.self))
+        case .ofDifficulty(let difficulty): Shared.FilterValueOfDifficulty(difficulty: difficulty.sameCase(in: Shared.TabDifficulty.self))
+        case .withCapo(let fret): Shared.FilterValueWithCapo(fret: Int32(fret))
+        case .inTuning(let notes): Shared.FilterValueInTuning(notes: notes)
+        }
     }
 }
 

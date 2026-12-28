@@ -61,7 +61,7 @@ class IosViewModels(
 
 
     /** The ViewModel of the versions of the song [songId], showing [type] first if it has any */
-    fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, app.reviews, type)
+    fun songVersions(songId: String, type: TabType?): SongVersionViewModel = SongVersionViewModel(songId, app.tabs, app.account, app.reviews, app.settings, type)
 
     /** The tab screen's ViewModel for the tab [tabId]; [openedWithInvite] says whether it was opened from an invite link */
     fun tab(tabId: String, openedWithInvite: Boolean): TabViewModel = tabViewModel(tabId = tabId, entryId = null, openedWithInvite = openedWithInvite)

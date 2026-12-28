@@ -29,6 +29,7 @@ struct TabSearchModifier: ViewModifier {
             .onChange(of: searching) { _, open in if open { viewModel.onOpened() } }
             .onChange(of: router.searchRequested) { _, _ in takeSearchRequest() }
             .searchSuggestions {
+                filterRow
                 ForEach(viewModel.suggestions.tabs) { suggestion in
                     Button {
                         if let entryId = suggestion.entryId {
@@ -56,6 +57,24 @@ struct TabSearchModifier: ViewModifier {
                 let query = viewModel.query.trimmingCharacters(in: .whitespaces)
                 if !query.isEmpty { onSearch(query) }
             }
+    }
+
+    /// The kinds of tab to look for, and buttons that type search syntax. Under the field rather than above the keyboard, which
+    /// `searchable` has no place for.
+    private var filterRow: some View {
+        FilterRow(onTextButton: { button in
+            viewModel.onTextButtonUsed(button: button)
+            if FocusedTextField.type(button) { return }
+            let end = viewModel.query.utf16.count
+            viewModel.onQueryChange(newQuery: button.type(in: viewModel.query, selection: end..<end).text)
+        }) {
+            FilterMenu(title: L.s("filter_kind"), isActive: viewModel.kinds != TabType.defaultSearchTypes) {
+                ForEach(TabType.allCases, id: \.self) { kind in
+                    Toggle(kind.label, isOn: Binding(get: { viewModel.kinds.contains(kind) }, set: { _ in viewModel.onKindToggled(kind: kind) }))
+                }
+            }
+        }
+        .listRowInsets(EdgeInsets())
     }
 
     private func takeSearchRequest() {

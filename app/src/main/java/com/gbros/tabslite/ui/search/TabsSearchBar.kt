@@ -9,10 +9,16 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
@@ -26,6 +32,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,11 +62,17 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.ui.common.BackButton
+import com.gbros.tabslite.ui.common.FilterRow
+import com.gbros.tabslite.ui.common.FilterRowGroup
+import com.gbros.tabslite.ui.common.FilterRowValue
+import com.gbros.tabslite.ui.common.label
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.data.playlist.TabSuggestion
 import com.gbros.tabslite.data.tab.Tab
@@ -79,6 +93,10 @@ class TabsSearchBarState(
     val expanded: Boolean = false,
     /** Opens or closes the bar */
     val onExpandedChange: (expanded: Boolean) -> Unit = {},
+    /** The kinds of tab searches look for */
+    val kinds: Set<TabType> = TabType.DEFAULT_SEARCH_TYPES,
+    /** Adds a kind of tab to the ones searches look for, or leaves it out */
+    val onKindToggled: (kind: TabType) -> Unit = {},
     /** Another screen is about to open from the bar, whose state is saved: closes it, so it isn't still open on coming back */
     val onLeave: () -> Unit = { onExpandedChange(false) },
 )
@@ -92,6 +110,7 @@ fun rememberTabsSearchBarState(viewModel: TabSearchBarViewModel, queryRevision: 
     var query by remember(queryRevision) { mutableStateOf(viewModel.query) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+    val kinds by viewModel.kinds.collectAsStateWithLifecycle()
     return TabsSearchBarState(
         query = query,
         suggestions = suggestions,
@@ -101,6 +120,8 @@ fun rememberTabsSearchBarState(viewModel: TabSearchBarViewModel, queryRevision: 
             if (it && !expanded) viewModel.onOpened()
             expanded = it
         },
+        kinds = kinds,
+        onKindToggled = viewModel::onKindToggled,
     )
 }
 
@@ -136,6 +157,7 @@ fun TabsSearchBar(
     val suggestions = state.suggestions
     val expanded = state.expanded
     val inputFocusRequester = remember { FocusRequester() }
+    val field = rememberFieldState(state)
 
     // on a TV the text can't have focus until the user opens the search bar (see TvSearchButton)
     val isTv = LocalIsTv.current
@@ -192,7 +214,8 @@ fun TabsSearchBar(
         modifier = modifier,
         expanded = expanded,
         onExpandedChange = state.onExpandedChange,
-        windowInsets = WindowInsets.safeDrawing,
+        // not the bottom, which the bar would use up without leaving room for the keyboard: the filter row does
+        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         inputField = {
             Box(propagateMinConstraints = true) {
                 SearchBarDefaults.InputField(
@@ -200,11 +223,7 @@ fun TabsSearchBar(
                         .tvFieldKeys { keyboard?.show() }
                         .focusProperties { canFocus = canFocusText }
                         .focusRequester(inputFocusRequester),
-                    query = query,
-                    onQueryChange = {
-                        state.onQueryChange(it)
-                        if (!expanded) state.onExpandedChange(true)
-                    },
+                    state = field,
                     onSearch = { q ->
                         if (q.isNotBlank()) {
                             UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.TYPED)
@@ -225,7 +244,7 @@ fun TabsSearchBar(
                     trailingIcon = {
                         IconButton(
                             onClick = {
-                                state.onQueryChange("")
+                                field.clearText()
                                 inputFocusRequester.requestFocus()
                             },
                             modifier = Modifier.focusProperties { canFocus = canFocusText },
@@ -245,7 +264,7 @@ fun TabsSearchBar(
             }
         },
         content = {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
                 if (query.isNotBlank()) {
                     items(items = suggestions.tabs) { suggestedTab ->
                         SuggestedTab(
@@ -278,7 +297,57 @@ fun TabsSearchBar(
                     }
                 }
             }
+            // a TV's keyboard covers the row, and the remote would have to pass it to get to the suggestions
+            if (!isTv) SearchFilterRow(state, field)
         }
+    )
+}
+
+/**
+ * The search field's text and cursor, which follow [state]'s query when the screen changes it, and tell it what the user types.
+ * Typing in a closed bar opens it.
+ */
+@Composable
+private fun rememberFieldState(state: TabsSearchBarState): TextFieldState {
+    val field = rememberTextFieldState(state.query)
+    val current by rememberUpdatedState(state)
+    // the text the field and the screen agreed on last, to tell which of them changed
+    val known = remember { mutableStateOf(state.query) }
+    SideEffect {
+        if (state.query != known.value) {
+            known.value = state.query
+            if (field.text.toString() != state.query) field.setTextAndPlaceCursorAtEnd(state.query)
+        }
+    }
+    LaunchedEffect(field) {
+        snapshotFlow { field.text.toString() }.collect { text ->
+            if (text == known.value) return@collect
+            known.value = text
+            current.onQueryChange(text)
+            if (!current.expanded) current.onExpandedChange(true)
+        }
+    }
+    return field
+}
+
+/** The row above the keyboard while searching: the kinds of tab to look for, and buttons that type search syntax into [field] */
+@Composable
+private fun SearchFilterRow(state: TabsSearchBarState, field: TextFieldState) {
+    val kinds = FilterRowGroup(
+        label = stringResource(R.string.filter_kind),
+        values = TabType.entries.map { kind -> FilterRowValue(kind.label(), picked = kind in state.kinds, onClick = { state.onKindToggled(kind) }) },
+        isActive = state.kinds != TabType.DEFAULT_SEARCH_TYPES,
+    )
+    FilterRow(
+        groups = listOf(kinds),
+        onTextButton = { button ->
+            UsageMetrics.searchTextButtonUsed("search", button.metricName)
+            val typed = button.type(field.text.toString(), field.selection.start, field.selection.end)
+            field.edit {
+                replace(0, length, typed.text)
+                selection = TextRange(typed.cursor)
+            }
+        },
     )
 }
 

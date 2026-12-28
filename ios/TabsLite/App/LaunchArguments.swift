@@ -27,6 +27,9 @@ struct LaunchArguments {
     /// `-drafts`: the fakes' user has unfinished tabs
     var drafts: Bool { has("-drafts") }
 
+    /// `-filterFavorites`: Favorites starts with its filter open
+    var filtersFavorites: Bool { has("-filterFavorites") }
+
     /// `-casting`: the fakes are connected to a TV, so a tab opens with the remote's bar under it (with `-pro`)
     var casting: Bool { has("-casting") }
 

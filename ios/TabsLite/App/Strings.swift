@@ -187,6 +187,43 @@ extension TabDifficulty {
     var details: String { L.s("description_difficulty_" + rawValue) }
 }
 
+extension FilterGroup {
+    var label: String {
+        switch self {
+        case .playlists: L.s("title_add_to_playlist_dialog")
+        case .kind: L.s("filter_kind")
+        case .difficulty: L.s("label_create_tab_difficulty")
+        case .capo: L.s("label_create_tab_capo")
+        case .tuning: L.s("label_create_tab_tuning")
+        }
+    }
+}
+
+extension FilterValue {
+    /// The value's name; `playlistTitles` has the titles of the user's playlists by ID
+    func label(playlistTitles: [Int: String]) -> String {
+        switch self {
+        case .inPlaylist(let playlistId): playlistTitles[playlistId] ?? ""
+        case .ofKind(let type): type.label
+        case .ofDifficulty(let difficulty): difficulty.label
+        case .withCapo(let fret): fret == 0 ? L.s("filter_no_capo") : L.s("song_version_capo", fret)
+        case .inTuning(let notes): TabTuning.allCases.first { $0.notes == notes }?.label ?? notes
+        }
+    }
+}
+
+extension SearchTextButton {
+    var label: String {
+        switch self {
+        case .song: L.s("search_text_song")
+        case .artist: L.s("search_text_artist")
+        case .lyrics: L.s("search_text_lyrics")
+        case .phrase: L.s("search_text_phrase")
+        case .leaveOut: L.s("search_text_leave_out")
+        }
+    }
+}
+
 extension TabTuning {
     var label: String {
         switch self {

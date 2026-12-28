@@ -1,4 +1,8 @@
 {
+  "ios_favorites_filter_count": {
+    "value": "%1$@ of %2$@",
+    "comment": "Beside what Favorites is filtered by: %1$@ is how many songs match and %2$@ how many favorites there are, e.g. 11 of 52"
+  },
   "ios_backup_without_settings": {
     "value": "Favorites and playlists only",
     "comment": "Button that leaves the settings out, in the alerts asking whether to export them in a backup or restore them from one. The other button is Include settings or Restore settings"
