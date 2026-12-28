@@ -653,6 +653,9 @@ class HomeViewModel(
         }
     }
 
+    /** Deletes the saved search with [id], which the message then offers to undo */
+    fun deleteSavedSearch(id: Int) = savedSearches.edit { delete(id) }
+
     /** Does what the message's button says */
     fun onUserMessageAction(action: UserMessage.Action) {
         if (action != UserMessage.Action.UndoDelete) return

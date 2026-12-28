@@ -30,6 +30,7 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         assertSameCases(Shared.PlaylistExportFormat.self, SharedStubs.PlaylistExportFormat.self)
         assertSameCases(Shared.PlaylistExportState.Stage.self, SharedStubs.PlaylistExportState.Stage.self)
         assertSameCases(Shared.PlaylistsSortBy.self, SharedStubs.PlaylistsSortBy.self)
+        assertSameCases(Shared.Recent.self, SharedStubs.Recent.self)
         assertSameCases(Shared.ReviewOutcome.self, SharedStubs.ReviewOutcome.self)
         assertSameCases(Shared.SearchTextButton.self, SharedStubs.SearchTextButton.self)
         assertSameCases(Shared.SongGenre.self, SharedStubs.SongGenre.self)
@@ -52,6 +53,10 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         for message in Shared.Message.allCases {
             XCTAssertNotNil(SharedStubs.MessageKey(rawValue: message.key), message.key)
         }
+    }
+
+    func testSavedSearchNamesAreAsLongAsKotlins() {
+        XCTAssertEqual(SharedStubs.SavedSearchDetails.maxNameLength, Int(Shared.SavedSearch.companion.MAX_NAME_LENGTH))
     }
 
     func testTagNamesFollowKotlinsRules() {

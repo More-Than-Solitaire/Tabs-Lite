@@ -20,6 +20,12 @@ public protocol TabSearchBarViewModeling: AnyObject, Observable {
     var tags: SearchTagsUiState { get }
     /// Searches only the songs with the tag too, or no longer
     func onTagToggled(tagId: Int)
+    /// Whether only tabs that were opened or played on this device are searched, or nil for any tab
+    var recent: Recent? { get }
+    /// Whether any tab was opened, so there's something to look for in the play history
+    var hasPlayHistory: Bool { get }
+    /// Searches only the recent tabs, or any again if that's what was picked
+    func onRecentToggled(recent: Recent)
     /// The user typed search syntax with a button, for the usage metrics
     func onTextButtonUsed(button: SearchTextButton)
 }
@@ -46,6 +52,8 @@ public protocol HomeViewModeling: AnyObject, Observable {
     func sortPlaylists(sortBy: PlaylistsSortBy)
     func createPlaylist(title: String, description: String)
     func deletePlaylist(playlistId: Int)
+    /// Delete a saved search, which `HomeUiState.userMessage` then offers to undo
+    func deleteSavedSearch(id: Int)
     func removeFavorite(entry: PlaylistEntry)
     /// Fetch the Popular list again, until it's done; a failure is shown in `HomeUiState.userMessage`
     func refreshPopular() async
@@ -76,6 +84,8 @@ public protocol HomeViewModeling: AnyObject, Observable {
     /// iOS can't attach a screenshot, so there's no screenshot argument
     func sendFeedback(message: String, email: String?)
     func onUserMessageShown()
+    /// Does what the message's button says
+    func onUserMessageAction(action: UserMessage.Action)
 }
 
 /// `ui.search.SearchViewModel`, for search results, an artist's songs, and picking a song for a new tab
@@ -88,6 +98,26 @@ public protocol SearchViewModeling: AnyObject, Observable {
     func onTypeToggled(type: TabType)
     /// Searches again for every kind of tab, for this search only: the saved kinds stay what the user picked
     func onSearchAllTypes()
+    /// Searches for songs without the tag too
+    func onTagRemoved(tagId: Int)
+    /// Searches for songs that weren't opened or played here too
+    func onRecentRemoved()
+    /// Looks for something else here, which a saved search does with what its search field is asked for
+    func changeTo(definition: SearchDefinition)
+    /// Saves this search under a name, which it then is
+    func save(name: String)
+    /// Has the saved search look for what's shown from now on
+    func updateSaved()
+    func renameSaved(name: String)
+    /// Deletes the saved search, after which `SearchUiState.isDeleted` is set and the Playlists page offers to undo it
+    func deleteSaved()
+    /// What saved searches are has been explained
+    func onSavedSearchesExplained()
+    /// Forgets that the song in the results was opened or played
+    func removeFromHistory(tab: Tab)
+    func clearPlayHistory()
+    func setKeepPlayHistory(keep: Bool)
+    func onUserMessageShown()
 }
 
 public extension SearchViewModeling {
@@ -99,7 +129,8 @@ public extension SearchViewModeling {
         case .loading, .error: return
         case .notStarted, .success: break
         }
-        let atEnd = state.results.last.map { visibleIds.contains($0.id) } ?? true
+        let last = state.isLocal ? state.localResults.last?.id : state.results.last?.id
+        let atEnd = last.map(visibleIds.contains) ?? true
         if atEnd { onMoreSearchResultsNeeded() }
     }
 }
@@ -486,8 +517,8 @@ public protocol ManageTagsViewModeling: AnyObject, Observable {
 /// Kotlin ViewModels in adapters; `FakeViewModelFactory` supplies fakes.
 public protocol ViewModelFactory: AnyObject {
     func home() -> any HomeViewModeling
-    /// Only of songs with all the tags `tagIds`, if there are any
-    func search(query: String, tagIds: Set<Int>) -> any SearchViewModeling
+    func search(definition: SearchDefinition) -> any SearchViewModeling
+    func savedSearch(id: Int) -> any SearchViewModeling
     func artistSongs(artistId: String) -> any SearchViewModeling
 
     func songVersions(songId: String, type: TabType?) -> any SongVersionViewModeling

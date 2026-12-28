@@ -329,7 +329,7 @@ final class FakeViewModelTests: XCTestCase {
     func testSearchGroupsVersionsBySong() {
         let store = FakeStore()
         store.settings.searchTabTypes = Set(TabType.allCases)
-        let search = FakeSearchViewModel(store: store, query: "amazing grace")
+        let search = FakeSearchViewModel(store: store, definition: SearchDefinition(query: "amazing grace"))
         XCTAssertEqual(search.state.results.count, 1)
         XCTAssertEqual(search.state.results[0].typeCounts, [.chords: 2, .ukulele: 1, .tabs: 1])
     }
@@ -362,15 +362,50 @@ final class FakeViewModelTests: XCTestCase {
 
     func testSearchingByTagFindsOnlyTheSongsWithEveryTag() {
         let store = FakeStore()
-        let search = FakeSearchViewModel(store: store, query: "", tagIds: [1, 2])
-        XCTAssertTrue(search.state.isTagSearch)
-        XCTAssertEqual(search.state.taggedTabs.map(\.tabId), ["sample-amazing-grace"])
+        let search = FakeSearchViewModel(store: store, definition: SearchDefinition(tagIds: [1, 2]))
+        XCTAssertTrue(search.state.isLocal)
+        XCTAssertEqual(search.state.localResults.map(\.id), ["sample-amazing-grace"])
+    }
+
+    func testRecentlyPlayedListsTheSongsPlayedLastFirst() {
+        let store = FakeStore()
+        let search = FakeSearchViewModel(store: store, savedSearchId: 1)
+        XCTAssertEqual(search.state.localResults.map(\.id), ["sample-amazing-grace", "sample-greensleeves"])
+        XCTAssertFalse(search.state.canSave)
+
+        search.onTypeToggled(type: .chords)
+
+        XCTAssertEqual(search.state.saved?.isChanged, true)
+        XCTAssertTrue(search.state.canSave)
+    }
+
+    func testADeletedSavedSearchCanBeBroughtBack() {
+        let store = FakeStore()
+        let home = FakeHomeViewModel(store: store)
+        let search = FakeSearchViewModel(store: store, savedSearchId: 1)
+
+        search.deleteSaved()
+        XCTAssertTrue(search.state.isDeleted)
+        XCTAssertEqual(home.state.userMessage?.message, .messageSavedSearchDeleted)
+        XCTAssertEqual(home.state.playlistItems.count, home.state.playlists.count)
+
+        home.onUserMessageShown()
+        XCTAssertNil(home.state.userMessage)
+        home.onUserMessageAction(action: .undoDelete)
+        XCTAssertEqual(store.savedSearches.count, 1)
+    }
+
+    func testASavedSearchIsDescribedByWhatItLooksFor() {
+        let definition = SearchDefinition(query: " oasis ", kinds: [.chords], recent: .played)
+        let details = SavedSearchDetails(id: 1, name: "Mine", definition: definition, tagNames: ["Easy"])
+        XCTAssertEqual(L.searchDescription(details), "oasis · Played songs · Easy · Chords")
+        XCTAssertEqual(L.savedSearchName(nil), "Recently played")
     }
 
     func testSearchingAllTypesIsForThatSearchOnly() {
         let store = FakeStore()
         store.settings.searchTabTypes = [.chords]
-        let search = FakeSearchViewModel(store: store, query: "greensleeves")
+        let search = FakeSearchViewModel(store: store, definition: SearchDefinition(query: "greensleeves"))
         XCTAssertTrue(search.state.results.isEmpty)
         XCTAssertTrue(search.state.canSearchAllTypes)
 

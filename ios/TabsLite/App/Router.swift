@@ -14,8 +14,11 @@ enum Route: Hashable {
     /// `SharedPlaylistRoute(shareId, invite)`, opened by `https://tabslite.com/playlist/{shareId}`, or with
     /// `?invite={secret}` by an invite link to a playlist shared with people
     case sharedPlaylist(shareId: String, invite: String? = nil)
-    /// `SearchRoute(query, tagIds)`: only of songs with all the tags `tagIds`, if there are any
-    case search(query: String, tagIds: Set<Int> = [])
+    /// `SearchRoute(query, tagIds, recent)`: only of songs with all the tags `tagIds`, if there are any, and that were
+    /// opened or played here if `recent` says so
+    case search(query: String, tagIds: Set<Int> = [], recent: Recent? = nil)
+    /// `SavedSearchRoute(id)`
+    case savedSearch(id: Int)
     /// `ArtistSongsRoute(artistId)`
     case artistSongs(artistId: String)
 
@@ -42,6 +45,11 @@ enum Route: Hashable {
     case drafts
     /// `TuningPickerRoute(instrument)`
     case tuningPicker(instrument: TunerInstrument?)
+
+    /// The results of searching for `definition` with the user's usual kinds of tab
+    static func results(of definition: SearchDefinition) -> Route {
+        .search(query: definition.query, tagIds: definition.tagIds, recent: definition.recent)
+    }
 }
 
 /// The tab bar's sections
@@ -118,7 +126,7 @@ final class Router {
     static func isTabRoute(_ route: Route) -> Bool {
         switch route {
         case .tab, .playlistEntry: return true
-        case .playlist, .sharedPlaylist, .search, .artistSongs, .songVersion, .createTab, .createTabContent, .account, .signIn,
+        case .playlist, .sharedPlaylist, .search, .savedSearch, .artistSongs, .songVersion, .createTab, .createTabContent, .account, .signIn,
              .advancedSettings, .reviewResponses, .drafts, .tuningPicker:
             return false
         }
@@ -225,7 +233,7 @@ final class Router {
         if case .createTabContent = current.last { return }
         showingSettings = false
         switch current.last {
-        case .search, .artistSongs, .songVersion: break
+        case .search, .savedSearch, .artistSongs, .songVersion: break
         case nil, .tab, .playlistEntry, .playlist, .sharedPlaylist, .createTab, .createTabContent, .account, .signIn,
              .advancedSettings, .reviewResponses, .drafts, .tuningPicker:
             selectedTab = .search
@@ -292,6 +300,7 @@ final class Router {
         case ("entry", let id?): return Int(id).map { .playlistEntry(entryId: $0) }
         case ("myplaylist", let id?): return Int(id).map { .playlist(playlistId: $0) }
         case ("search", let q?): return .search(query: q)
+        case ("savedsearch", let id?): return Int(id).map { .savedSearch(id: $0) }
         case ("song", let id?): return .songVersion(songId: id, type: nil)
         case ("artist", let id?): return .artistSongs(artistId: id)
         case ("create", nil): return .createTab(importUri: nil, songQuery: URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value)

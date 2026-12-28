@@ -134,10 +134,11 @@ enum TVScreens {
     )
     private static var kotlin: Shared.IosViewModels { TVSharedApp.shared.viewModels }
 
-    static func home() -> any HomeViewModeling { useFakes ? fakes.home() : HomeAdapter(kotlin.home()) }
+    static func home() -> any HomeViewModeling { useFakes ? fakes.home() : HomeAdapter(kotlin.home(recentlyPlayedName: L.s("saved_search_recently_played"))) }
 
     static func search(_ query: String) -> any SearchViewModeling {
-        useFakes ? fakes.search(query: query, tagIds: []) : SearchAdapter(kotlin.search(query: query, tagIds: []))
+        let definition = SearchDefinition(query: query)
+        return useFakes ? fakes.search(definition: definition) : SearchAdapter(kotlin.search(definition: definition.kotlin))
     }
 
     static func artistSongs(_ artistId: String) -> any SearchViewModeling {
