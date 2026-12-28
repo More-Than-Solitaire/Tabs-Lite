@@ -68,6 +68,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.gbros.tabslite.R
@@ -111,6 +112,8 @@ private val TabNameSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize
 
 /** Goes back to Home, or opens it if it isn't on the back stack */
 fun NavController.popUpToHome() {
+    // popBackStack also returns false when already on Home, which would open a second one over it
+    if (currentDestination?.hasRoute<HomeRoute>() == true) return
     if (!popBackStack(route = HomeRoute, inclusive = false)) {
         navigate(HomeRoute)
     }
