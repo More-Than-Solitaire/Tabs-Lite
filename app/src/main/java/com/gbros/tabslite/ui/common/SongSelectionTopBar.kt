@@ -34,12 +34,10 @@ class SongSelectionActions(
     val onToggleSong: (entryId: Int) -> Unit = {},
     /** Stop picking songs */
     val onClear: () -> Unit = {},
-    /** Choose the playlist the picked songs will be added to */
-    val onChooseTarget: (Playlist) -> Unit = {},
-    /** Create a playlist and choose it for the picked songs */
-    val onCreateTarget: (title: String, description: String) -> Unit = { _, _ -> },
-    /** Add the picked songs to the chosen playlist */
-    val onAddToPlaylist: () -> Unit = {},
+    /** Create a playlist from the picked songs' checklist */
+    val onCreatePlaylist: (title: String, description: String) -> Unit = { _, _ -> },
+    /** Add the picked songs to some playlists and remove them from others */
+    val onChangePlaylists: (add: List<Playlist>, remove: List<Playlist>) -> Unit = { _, _ -> },
     /** Add the picked songs to Favorites */
     val onAddToFavorites: () -> Unit = {},
     /** Remove the picked songs from the list they're in */
@@ -55,7 +53,7 @@ class SongSelectionActions(
 fun SongSelectionTopBar(
     selection: SongSelectionUiState,
     actions: SongSelectionActions,
-    onAddToPlaylistClick: () -> Unit,
+    onPlaylistsClick: () -> Unit,
     onRemoveClick: () -> Unit,
     removeLabel: String,
     modifier: Modifier = Modifier,
@@ -80,8 +78,8 @@ fun SongSelectionTopBar(
                     Icon(Icons.Default.FavoriteBorder, stringResource(R.string.action_add_to_favorites))
                 }
             }
-            IconButton(onClick = onAddToPlaylistClick) {
-                Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), stringResource(R.string.title_add_to_playlist_dialog))
+            IconButton(onClick = onPlaylistsClick) {
+                Icon(ImageVector.vectorResource(R.drawable.ic_playlist_add), stringResource(R.string.title_song_playlists))
             }
             if (selection.canRemove) {
                 IconButton(onClick = onRemoveClick) {
@@ -95,24 +93,20 @@ fun SongSelectionTopBar(
 }
 
 /**
- * The dialog that asks which playlist to add the picked songs to. Place it where it stays when the
+ * The checklist of which playlists have the picked songs. Place it where it stays when the
  * layout changes, so rotating keeps it and what was typed in it.
  */
 @Composable
-fun SongSelectionAddDialog(selection: SongSelectionUiState, actions: SongSelectionActions, onDismiss: () -> Unit) {
-    AddToPlaylistDialog(
-        playlists = selection.playlists,
-        onCreatePlaylist = actions.onCreateTarget,
-        onPlaylistPicked = {
-            onDismiss()
-            actions.onChooseTarget(it)
-            actions.onAddToPlaylist()
-        },
+fun SongSelectionPlaylistsDialog(selection: SongSelectionUiState, actions: SongSelectionActions, onDismiss: () -> Unit) {
+    PlaylistChecklistDialog(
+        checklist = selection.checklist,
+        onChange = actions.onChangePlaylists,
+        onCreatePlaylist = actions.onCreatePlaylist,
         onDismiss = onDismiss,
     )
 }
 
-/** The dialog that asks before removing the picked songs from their list; place it as [SongSelectionAddDialog] */
+/** The dialog that asks before removing the picked songs from their list; place it as [SongSelectionPlaylistsDialog] */
 @Composable
 fun SongSelectionRemoveDialog(title: String, selection: SongSelectionUiState, actions: SongSelectionActions, onDismiss: () -> Unit) {
     // the songs can be unpicked while it's open, if another device removes them
@@ -140,7 +134,7 @@ private fun SongSelectionTopBarPreview() {
         SongSelectionTopBar(
             selection = SongSelectionUiState(selectedEntryIds = setOf(1, 2, 3), canAddToFavorites = true, canRemove = true),
             actions = SongSelectionActions(),
-            onAddToPlaylistClick = {},
+            onPlaylistsClick = {},
             onRemoveClick = {},
             removeLabel = stringResource(R.string.playlist_song_remove),
         )

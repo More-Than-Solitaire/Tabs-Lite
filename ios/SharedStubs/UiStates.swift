@@ -6,20 +6,33 @@ import Foundation
 
 // MARK: - Common
 
+/// `ui.common.PlaylistChecklistUiState`: the user's playlists with which of them have a song, or several picked together
+public struct PlaylistChecklistUiState: Hashable, Sendable {
+    public var playlists: [Playlist] = []
+    /// The IDs of the playlists that have every one of the songs
+    public var withAll: Set<Int> = []
+    /// The IDs of the playlists that have some of the songs, but not all
+    public var withSome: Set<Int> = []
+    public init(playlists: [Playlist] = [], withAll: Set<Int> = [], withSome: Set<Int> = []) {
+        self.playlists = playlists
+        self.withAll = withAll
+        self.withSome = withSome
+    }
+}
+
 /// `ui.common.SongSelectionUiState`: songs picked from a list to add somewhere or remove together
 public struct SongSelectionUiState: Hashable, Sendable {
     public var selectedEntryIds: Set<Int> = []
-    public var playlists: [Playlist] = []
-    public var targetPlaylist: Playlist? = nil
+    /// The playlists the songs can go in, with which have them
+    public var checklist = PlaylistChecklistUiState()
     /// Whether any picked song isn't in Favorites yet (Kotlin's)
     public var canAddToFavorites = false
     /// Whether every picked song can be removed from its list, which Popular's can't (Kotlin's)
     public var canRemove = false
     public var isSelecting: Bool { !selectedEntryIds.isEmpty }
-    public init(selectedEntryIds: Set<Int> = [], playlists: [Playlist] = [], targetPlaylist: Playlist? = nil, canAddToFavorites: Bool = false, canRemove: Bool = false) {
+    public init(selectedEntryIds: Set<Int> = [], checklist: PlaylistChecklistUiState = PlaylistChecklistUiState(), canAddToFavorites: Bool = false, canRemove: Bool = false) {
         self.selectedEntryIds = selectedEntryIds
-        self.playlists = playlists
-        self.targetPlaylist = targetPlaylist
+        self.checklist = checklist
         self.canAddToFavorites = canAddToFavorites
         self.canRemove = canRemove
     }
@@ -316,16 +329,6 @@ public struct SimplifiedChordUiState: Hashable, Sendable {
     }
 }
 
-/// `ui.tab.AddToPlaylistUiState`
-public struct AddToPlaylistUiState: Hashable, Sendable {
-    public var playlists: [Playlist] = []
-    public var selected: Playlist? = nil
-    public init(playlists: [Playlist] = [], selected: Playlist? = nil) {
-        self.playlists = playlists
-        self.selected = selected
-    }
-}
-
 /// `ui.tab.TabRemoteUiState`, with what the TV shows (`CastTvMessage.State`) flattened into it
 public struct TabRemoteUiState: Hashable, Sendable {
     public var tvName: String
@@ -502,7 +505,7 @@ public struct TabUiState: Hashable, Sendable {
     public var autoscroll = AutoscrollUiState()
     public var chords = TabChordsUiState()
     public var chordDetails: ChordDetailsUiState? = nil
-    public var addToPlaylist = AddToPlaylistUiState()
+    public var playlistChecklist = PlaylistChecklistUiState()
     public var chordSequence: ChordSequence = .empty
     public var currentChord: ChordEvent? = nil
     /// Calibrating chord following, which shows its panel in place of the autoscroll button; nil when not

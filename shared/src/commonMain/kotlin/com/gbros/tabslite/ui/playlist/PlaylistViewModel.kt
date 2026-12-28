@@ -172,12 +172,12 @@ class PlaylistViewModel(
     /** What the playlist screen shows */
     val state: StateFlow<PlaylistUiState> = combine(
         playlistState,
-        combine(selection.state, playlists.observeFavoriteTabIds(), ::Pair),
+        combine(selection.picks, playlists.observeFavoriteTabIds(), ::Pair),
         userMessage,
         account.currentUser,
         reviews.unreadTabIds,
-    ) { playlist, (picked, favoriteTabIds), message, user, newResponses ->
-        val selection = picked.withOptions(playlist.songs, removable = playlist.songs, favoriteTabIds)
+    ) { playlist, (picks, favoriteTabIds), message, user, newResponses ->
+        val selection = picks.uiState(playlist.songs, removable = playlist.songs, favoriteTabIds)
         playlist.copy(newResponseTabIds = newResponses, selection = selection, userMessage = message, accountEmail = user?.email)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(isLoading = true, accountsAvailable = account.accountsAvailable, proAvailable = account.proAvailable))
 
@@ -274,21 +274,15 @@ class PlaylistViewModel(
     /** Picks the song in playlist entry [entryId], or unpicks it if it's picked */
     fun toggleSongSelected(entryId: Int) = selection.toggle(entryId)
 
-    /** Unpicks every song, keeping the chosen playlist */
+    /** Unpicks every song */
     fun clearSongSelection() = selection.clear()
 
-    /** Chooses the playlist to add the picked songs to */
-    fun chooseSelectionTargetPlaylist(playlist: Playlist) = selection.chooseTarget(playlist)
+    /** Creates a playlist from the picked songs' checklist, which then shows in it */
+    fun createPlaylistForSelectedSongs(title: String, description: String) = selection.createPlaylist(title, description)
 
-    /** Creates a playlist and chooses it as the one to add the picked songs to */
-    fun createSelectionTargetPlaylist(title: String, description: String) = selection.createTarget(title, description)
-
-    /** Adds the picked songs to the playlist chosen for them, in this playlist's order */
-    fun addSelectedSongsToPlaylist() {
-        val state = state.value
-        val target = selection.targetIn(state.selection) ?: return
-        selection.addTo(target, state.songs) { userMessage.value = it }
-    }
+    /** Adds the picked songs to the playlists [add], in this playlist's order, and removes them from [remove] */
+    fun changeSelectedSongsPlaylists(add: List<Playlist>, remove: List<Playlist>) =
+        selection.changePlaylists(add, remove, state.value.songs) { userMessage.value = it }
 
     /** Adds the picked songs that aren't in Favorites yet to it */
     fun addSelectedSongsToFavorites() = selection.addToFavorites(state.value.songs) { userMessage.value = it }

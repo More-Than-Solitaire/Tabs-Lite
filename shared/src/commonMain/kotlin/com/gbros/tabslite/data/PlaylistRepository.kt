@@ -196,6 +196,14 @@ class PlaylistRepository(
     /** The IDs of the tabs in Favorites, as they change */
     fun observeFavoriteTabIds(): Flow<Set<String>> = dataAccess.observeFavoriteTabIds().map { it.toSet() }.distinctUntilChanged()
 
+    /** The IDs of the user's own playlists the tab is in, as they change */
+    fun observeUserPlaylistIdsOfTab(tabId: String): Flow<Set<Int>> =
+        dataAccess.observeUserPlaylistIdsOfTab(tabId).map { it.toSet() }.distinctUntilChanged()
+
+    /** The IDs of the tabs in each of the user's own playlists, by playlist ID (left out if it's empty), as they change */
+    fun observeTabsInUserPlaylists(): Flow<Map<Int, Set<String>>> =
+        dataAccess.observeTabsInUserPlaylists().map { saved -> saved.groupBy({ it.playlistId }, { it.tabId }).mapValues { it.value.toSet() } }.distinctUntilChanged()
+
     /** Creates an empty playlist and returns it */
     suspend fun createPlaylist(title: String, description: String): Playlist =
         dataAccess.getPlaylist(insertPlaylist(title, description))
@@ -250,6 +258,40 @@ class PlaylistRepository(
     /** Returns how many were added: private tabs are left out of a playlist shared with a link */
     suspend fun addAllToPlaylist(playlistId: Int, songs: List<PlaylistTab>): Int =
         songs.count { song -> addToPlaylist(playlistId, song.tab.tabId, song.entry.transpose) }
+
+    /** What [changePlaylists] did */
+    data class PlaylistsChange(
+        /** How many of the songs were added to each playlist, by its ID; left out if it was deleted meanwhile */
+        val added: Map<Int, Int>,
+        /** Whether a private tab was left out of a playlist shared with a link */
+        val leftPrivateOut: Boolean,
+    ) {
+        /** How many times a song was added to a playlist */
+        val addedCount: Int get() = added.values.sum()
+    }
+
+    /**
+     * Adds [songs] (each with its transposition), in that order, to those of the playlists [add] they aren't in yet, and
+     * removes every copy of them from the playlists [remove]
+     */
+    suspend fun changePlaylists(songs: List<Pair<Tab, Int>>, add: List<Playlist>, remove: List<Playlist>): PlaylistsChange {
+        for (playlist in remove) {
+            for ((tab, _) in songs) dataAccess.removeTabFromPlaylist(tab.tabId, playlist.playlistId)
+        }
+        val added = mutableMapOf<Int, Int>()
+        var leftPrivateOut = false
+        for (playlist in add) {
+            val playlistId = playlist.playlistId
+            if (dataAccess.findPlaylist(playlistId) == null) {
+                AppLog.w(TAG, "Not adding ${songs.size} tabs to playlist $playlistId, which was deleted")
+                continue
+            }
+            val (allowed, private) = songs.partition { (tab, _) -> canAdd(playlistId, tab) }
+            if (private.isNotEmpty()) leftPrivateOut = true
+            added[playlistId] = allowed.count { (tab, transpose) -> dataAccess.appendToPlaylistIfMissing(playlistId, tab.tabId, transpose) }
+        }
+        return PlaylistsChange(added, leftPrivateOut)
+    }
 
     /** Adds the tab to the end of Favorites, as [addToPlaylist] does; returns whether it was added */
     suspend fun addToFavorites(tabId: String, transpose: Int) = addToPlaylist(Playlist.FAVORITES_PLAYLIST_ID, tabId, transpose)

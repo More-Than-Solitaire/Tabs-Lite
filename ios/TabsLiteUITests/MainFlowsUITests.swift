@@ -288,15 +288,15 @@ final class MainFlowsUITests: XCTestCase {
     }
 
     /// While casting, the toolbar leaves room for the title, so favoriting and adding to a playlist are in the menu
-    func testCastRemoteHasFavoriteAndAddToPlaylistInItsMenu() {
+    func testCastRemoteHasFavoriteAndPlaylistsInItsMenu() {
         launch("-pro", "-casting", "-route", "tabslite://tab/sample-amazing-grace")
         let menu = app.buttons["More"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: Self.wait))
-        XCTAssertFalse(app.navigationBars.buttons["Add to playlist"].exists)
+        XCTAssertFalse(app.navigationBars.buttons["Playlists"].exists)
         menu.tap()
         let remove = app.buttons["Remove from favorites"]
         XCTAssertTrue(remove.waitForExistence(timeout: Self.wait))
-        XCTAssertTrue(app.buttons["Add to playlist"].exists)
+        XCTAssertTrue(app.buttons["Playlists"].exists)
         remove.tap()
         waitUntilGone(remove)
         menu.tap()

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import com.gbros.tabslite.ui.common.PlaylistChecklistUiState
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -31,14 +32,13 @@ class TabTopAppBarTest {
                     isFavorite = false,
                     title = "",
                     shareUrl = "",
-                    allPlaylists = emptyList(),
+                    playlistChecklist = PlaylistChecklistUiState(),
                     chordsPinned = false,
                     onNavigateBack = {},
                     castButton = { IconButton(onClick = {}) {} },
                     onReloadClick = {},
-                    onAddToPlaylist = {},
                     onCreatePlaylist = { _, _ -> },
-                    onPlaylistSelectionChange = {},
+                    onPlaylistsChanged = { _, _ -> },
                     onFavoriteButtonClick = {},
                     onExport = { _, _ -> },
                     onEditTabClick = {},

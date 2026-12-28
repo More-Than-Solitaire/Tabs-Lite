@@ -62,13 +62,13 @@ class AddSongsToPlaylistTest {
         playlistOf("Sunday set", "Creep")
         val christmas = newHome().state.shown().playlists.single { it.title == "Christmas" }
         val tab = backend.addTab(songName = "Jingle Bells", artistName = "Artist")
-        assertEquals("Sunday set", newTabScreen(tab.tabId).state.shown().addToPlaylist.playlists.first().title)
+        assertEquals("Sunday set", newTabScreen(tab.tabId).state.shown().playlistChecklist.playlists.first().title)
 
         newTabScreen(tab.tabId).also { it.state.shown() }.addToPlaylist(christmas)
         settle()
 
-        assertEquals("Christmas", newTabScreen(tab.tabId).state.shown().addToPlaylist.playlists.first().title)
-        assertEquals("Christmas", newHome().state.shown().selection.playlists.first().title)
+        assertEquals("Christmas", newTabScreen(tab.tabId).state.shown().playlistChecklist.playlists.first().title)
+        assertEquals("Christmas", newHome().state.shown().selection.checklist.playlists.first().title)
     }
 
     @Test
@@ -150,9 +150,9 @@ class AddSongsToPlaylistTest {
 
         // a playlist isn't offered as somewhere to add its own songs
         val selection = gigScreen.state.shown().selection
-        assertEquals(listOf("Practice"), selection.playlists.map { it.title })
+        assertEquals(listOf("Practice"), selection.checklist.playlists.map { it.title })
 
-        gigScreen.addPickedSongsTo(selection.playlists.single())
+        gigScreen.addPickedSongsTo(selection.checklist.playlists.single())
         settle()
 
         assertEquals(listOf("Yesterday", "Creep", "Wonderwall"), songsIn(practice))
@@ -169,9 +169,7 @@ class AddSongsToPlaylistTest {
         gigScreen.pickSong(1)
         gigScreen.createPlaylistForPickedSongs("Encore")
         settle()
-        assertEquals("Encore", gigScreen.state.shown().selection.targetPlaylist?.title)
-
-        gigScreen.confirmAddPickedSongs()
+        gigScreen.changePickedSongsPlaylists(tick = listOf("Encore"))
         settle()
 
         val encore = newHome().state.shown().playlists.single { it.title == "Encore" }
@@ -294,5 +292,63 @@ class AddSongsToPlaylistTest {
         home.pickSong("Creep")
 
         assertFalse(home.state.shown().selection.canRemove)
+    }
+
+    @Test
+    fun theChecklistShowsWhichPlaylistsHaveTheTabAndChangesSeveralAtOnce() = app.scenario {
+        val gig = playlistOf("Gig", "Creep")
+        val practice = playlistOf("Practice")
+        val encore = playlistOf("Encore")
+        val screen = newPlaylistEntryScreen(newPlaylistScreen(gig).state.shown().songs.single().entry.entryId)
+        assertEquals(setOf(gig), screen.state.shown().playlistChecklist.withAll)
+
+        screen.changePlaylists(tick = listOf("Practice", "Encore"), untick = listOf("Gig"))
+        settle()
+
+        assertEquals(setOf(practice, encore), screen.state.shown().playlistChecklist.withAll)
+        assertEquals(emptyList<String>(), songsIn(gig))
+        assertEquals(listOf("Creep"), songsIn(practice))
+        assertEquals(Message.PlaylistsChanged, screen.state.shown().userMessage?.message)
+        // it's no longer in the playlist it was opened from, but stays open
+        assertEquals("Creep", screen.state.shown().tab?.songName)
+        assertNull(screen.state.shown().playlist)
+    }
+
+    @Test
+    fun removingATabFromAPlaylistRemovesEveryCopyAndSaysSo() = app.scenario {
+        val gig = playlistOf("Gig", "Creep", "Hallelujah")
+        val creep = newPlaylistScreen(gig).state.shown().songs.first().tab
+        // a playlist can have a song twice, from older versions or the website
+        storeInPlaylist(gig, creep.tabId)
+        assertEquals(listOf("Creep", "Hallelujah", "Creep"), songsIn(gig))
+        val screen = newTabScreen(creep.tabId)
+        screen.state.shown()
+
+        screen.changePlaylists(untick = listOf("Gig"))
+        settle()
+
+        assertEquals(listOf("Hallelujah"), songsIn(gig))
+        assertEquals(Message.SongsRemovedFromPlaylist to listOf("Gig"), screen.state.shown().userMessage?.let { it.message to it.formatArgs })
+        assertNull(screen.state.shown().openPlaylistEntry)
+    }
+
+    @Test
+    fun pickedSongsAreOnlyAddedWhereTheyAreMissing() = app.scenario {
+        val gig = playlistOf("Gig", "Creep", "Hallelujah")
+        val creep = newPlaylistScreen(gig).state.shown().songs.first().tab
+        val practice = playlistOf("Practice")
+        storeInPlaylist(practice, creep.tabId)
+        val screen = newPlaylistScreen(gig)
+        screen.state.shown()
+        screen.pickSong(0)
+        assertEquals(setOf(practice), screen.state.shown().selection.checklist.withAll)
+        screen.pickSong(1)
+        assertEquals(setOf(practice), screen.state.shown().selection.checklist.withSome)
+        assertEquals(emptySet<Int>(), screen.state.shown().selection.checklist.withAll)
+
+        screen.changePickedSongsPlaylists(tick = listOf("Practice"))
+        settle()
+
+        assertEquals(listOf("Creep", "Hallelujah"), songsIn(practice))
     }
 }

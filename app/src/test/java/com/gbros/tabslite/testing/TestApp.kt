@@ -293,6 +293,12 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
         settle()
     }
 
+    /** Adds the tab to the end of the playlist, even if it's in it already, as a backup or another device can */
+    fun storeInPlaylist(playlistId: Int, tabId: String) {
+        TestScope(dispatcher).launch { dataAccess.appendToPlaylist(playlistId, tabId, 0) }
+        settle()
+    }
+
     /**
      * Sign in as the user with [uid], with a Tabs Lite Pro subscription
      */

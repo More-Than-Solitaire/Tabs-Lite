@@ -196,7 +196,7 @@ internal class TvTabSettingsActions(
     /** Opens another version of the song, by its tab ID */
     val onVersion: (tabId: String) -> Unit = {},
     /** Opens the add to playlist dialog */
-    val onAddToPlaylist: () -> Unit = {},
+    val onPlaylists: () -> Unit = {},
     /** Downloads the tab again */
     val onReload: () -> Unit = {},
     /** Reports a problem with the tab */
@@ -317,7 +317,7 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
             Item(Icons.Default.Person, stringResource(R.string.tab_tv_artist_tabs, tab.artistName), actions.onArtist)
         }
         if (!state.isCopyFromPhone) {
-            Item(Icons.Default.Add, stringResource(R.string.title_add_to_playlist_dialog), actions.onAddToPlaylist)
+            Item(Icons.Default.Add, stringResource(R.string.title_song_playlists), actions.onPlaylists)
         }
         Item(Icons.Default.Refresh, stringResource(R.string.generic_action_reload), actions.onReload)
         Item(Icons.Default.Flag, stringResource(R.string.tab_action_report_problem), actions.onReportProblem)

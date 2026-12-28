@@ -159,14 +159,14 @@ final class TVUITests: XCTestCase {
     func testATabIsAddedToAPlaylist() {
         launch("-tab", "sample-home-range")
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: Self.wait))
-        moveFocus(to: app.buttons["Add to playlist"])
+        moveFocus(to: app.buttons["Playlists"])
         remote.press(.select)
         XCTAssertTrue(app.buttons["Campfire"].waitForExistence(timeout: Self.wait))
         keepScreenshot("tv-add-to-playlist")
         moveFocus(to: app.buttons["Campfire"])
         remote.press(.select)
         XCTAssertTrue(app.buttons["Campfire"].waitForNonExistence(timeout: Self.wait))
-        XCTAssertTrue(app.buttons["Add to playlist"].waitForExistence(timeout: Self.wait))
+        XCTAssertTrue(app.buttons["Playlists"].waitForExistence(timeout: Self.wait))
     }
 
     func testTheSettingsPanelChangesTheTab() {

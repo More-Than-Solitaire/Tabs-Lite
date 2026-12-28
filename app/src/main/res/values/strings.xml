@@ -91,7 +91,7 @@
     <string name="title_favorites_playlist" translation_description="The title of the Favorites playlist/home tab">Favorites</string>
     <string name="title_popular_playlist" translation_description="The title of the Popular playlist/home tab">Popular</string>
     <string name="title_playlists_page" translation_description="The title of the Playlists home tab">Playlists</string>
-    <string name="title_add_to_playlist_dialog" translation_description="The title of the Add To Playlist dialog">Add to playlist</string>
+    <string name="title_song_playlists" translation_description="Title of the list of the user's playlists with a check mark at each that has the song (or the picked songs), where they add it to playlists and remove it; also the menu item and button that open it">Playlists</string>
     <string name="title_create_playlist_dialog" translation_description="Title for the Create Playlist dialog">Create playlist</string>
 
     <string name="placeholder_playlist_title" translation_description="Placeholder text for Playlist Title entry field">Playlist Title</string>
@@ -102,7 +102,10 @@
     <string name="message_songs_added_to_favorites" translation_description="Short confirmation shown after the songs the user picked from a list were added to Favorites">Added to favorites</string>
     <string name="message_songs_added_to_playlist" translation_description="Short confirmation shown after the songs the user picked from a list were added to a playlist. %1$s is the playlist's title">Added to %1$s</string>
     <string name="message_add_to_playlist_failed" translation_description="Error shown when a song couldn't be added to a playlist, for example because the playlist was deleted. %1$s is the playlist's title">Couldn\'t add to %1$s</string>
-    <string name="select_playlist_dialog_no_selection" translation_description="The playlist text shown when there's no playlist selected in the Add To Playlist dialog. This can happen when no playlists have been created yet.">Select a playlist…</string>
+    <string name="song_playlists_some" translation_description="Screen reader state of a playlist that has only some of the songs the user picked">Some of these songs</string>
+    <string name="message_songs_removed_from_playlist" translation_description="Short confirmation shown after a song, or the songs the user picked from a list, were removed from a playlist. %1$s is the playlist's title">Removed from %1$s</string>
+    <string name="message_playlists_changed" translation_description="Short confirmation shown after the user changed which of their playlists have a song, when it was more than one playlist">Playlists updated</string>
+    <string name="message_playlists_change_failed" translation_description="Error shown when saving which of the user's playlists have a song failed">Couldn\'t change your playlists</string>
     <string name="song_not_selected" translation_description="Screen reader label of the empty circle in front of a song that isn't picked, while other songs in the playlist are picked">Not selected</string>
     <string name="playlist_search_label" translation_description="Label of the field on the Playlists page for searching the user's playlists by name">Search playlists</string>
     <string name="playlist_search_no_results" translation_description="Shown on the Playlists page when no playlist matches what the user searched for">No playlists match your search.</string>

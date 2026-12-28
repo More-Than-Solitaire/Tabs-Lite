@@ -369,7 +369,7 @@ struct SongSelectionButtons: View {
     /// What `onRemove`'s button is called, which depends on the list
     let removeLabel: String
     let onAddToFavorites: () -> Void
-    let onAddToPlaylist: () -> Void
+    let onPlaylists: () -> Void
     /// Should ask before removing the songs
     let onRemove: () -> Void
 
@@ -377,70 +377,102 @@ struct SongSelectionButtons: View {
         if selection.canAddToFavorites {
             Button(L.s("action_add_to_favorites"), systemImage: "heart", action: onAddToFavorites)
         }
-        Button(L.s("title_add_to_playlist_dialog"), systemImage: "text.badge.plus", action: onAddToPlaylist)
+        Button(L.s("title_song_playlists"), systemImage: "text.badge.plus", action: onPlaylists)
         if selection.canRemove {
             Button(removeLabel, systemImage: "trash", role: .destructive, action: onRemove)
         }
     }
 }
 
-/// Pick a playlist to add songs to, or make a new one (`AddToPlaylistDialog.kt`, `PlaylistDropdown.kt`)
-struct AddToPlaylistSheet: View {
-    let playlists: [Playlist]
-    let selected: Playlist?
-    let onSelect: (Playlist) -> Void
+/// The user's playlists with a check mark at each that has the song (or a dash, if only some of the picked songs are in it), to
+/// tick and untick, or make a new one (`PlaylistChecklistDialog.kt`)
+struct PlaylistChecklistSheet: View {
+    let checklist: PlaylistChecklistUiState
     let onCreate: (_ title: String, _ description: String) -> Void
-    let onAdd: () -> Void
+    /// Done was tapped, with the playlists to add to and to remove from (none of either if nothing changed)
+    let onDone: (_ add: [Playlist], _ remove: [Playlist]) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var creating = false
+    /// The playlists the user ticked and unticked, by ID; one left or put back as it was isn't in it
+    @State private var changes: [Int: Bool] = [:]
+    /// The IDs of the playlists there were before the user made one here, until it's in the list
+    @State private var knownBeforeCreating: Set<Int>?
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    ForEach(playlists) { playlist in
-                        Button { onSelect(playlist) } label: {
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(playlist.title).foregroundStyle(Color.primary)
-                                    if !playlist.description.isEmpty {
-                                        Text(playlist.description).font(.caption).foregroundStyle(Color.secondary)
-                                    }
-                                }
-                                Spacer()
-                                if playlist.playlistId == selected?.playlistId {
-                                    Image(systemName: "checkmark").foregroundStyle(.tint)
+                Button { creating = true } label: {
+                    Label(L.s("title_create_playlist_dialog"), systemImage: "plus")
+                }
+                ForEach(checklist.playlists) { playlist in
+                    let ticked = isTicked(playlist.playlistId)
+                    Button { toggle(playlist.playlistId) } label: {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(playlist.title).foregroundStyle(Color.primary)
+                                if !playlist.description.isEmpty {
+                                    Text(playlist.description).font(.caption).foregroundStyle(Color.secondary)
                                 }
                             }
+                            Spacer()
+                            Image(systemName: ticked.map { $0 ? "checkmark.circle.fill" : "circle" } ?? "minus.circle.fill")
+                                .foregroundStyle(ticked == false ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
+                                .imageScale(.large)
+                                .accessibilityHidden(true)
                         }
-                        .accessibilityAddTraits(playlist.playlistId == selected?.playlistId ? .isSelected : [])
                     }
-                    Button { creating = true } label: {
-                        Label(L.s("title_create_playlist_dialog"), systemImage: "plus")
-                    }
-                } footer: {
-                    if playlists.isEmpty { Text(L.s("select_playlist_dialog_no_selection")) }
+                    .accessibilityAddTraits(ticked == true ? .isSelected : [])
+                    .accessibilityValue(ticked == nil ? L.s("song_playlists_some") : "")
                 }
             }
-            .navigationTitle(L.s("title_add_to_playlist_dialog"))
+            .navigationTitle(L.s("title_song_playlists"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(L.s("generic_action_close")) { dismiss() }
+                    Button(L.s("generic_action_cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L.s("generic_action_confirm")) {
-                        onAdd()
+                    Button(L.s("generic_action_done")) {
+                        onDone(
+                            checklist.playlists.filter { changes[$0.playlistId] == true },
+                            checklist.playlists.filter { changes[$0.playlistId] == false }
+                        )
                         dismiss()
                     }
-                    .disabled(selected == nil)
                 }
             }
             .sheet(isPresented: $creating) {
-                CreatePlaylistSheet(onCreate: onCreate)
+                CreatePlaylistSheet { title, description in
+                    knownBeforeCreating = Set(checklist.playlists.map(\.playlistId))
+                    onCreate(title, description)
+                }
+            }
+            .onChange(of: checklist.playlists) { _, playlists in
+                guard let known = knownBeforeCreating, let created = playlists.first(where: { !known.contains($0.playlistId) }) else { return }
+                changes[created.playlistId] = true
+                knownBeforeCreating = nil
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// Whether the playlist is ticked, or nil for a dash: it has only some of the songs
+    private func isTicked(_ id: Int) -> Bool? {
+        if let change = changes[id] { return change }
+        return checklist.withSome.contains(id) ? nil : checklist.withAll.contains(id)
+    }
+
+    /// A dash goes to ticked, unticked and back to the dash
+    private func toggle(_ id: Int) {
+        if checklist.withSome.contains(id) {
+            switch changes[id] {
+            case nil: changes[id] = true
+            case true?: changes[id] = false
+            case false?: changes[id] = nil
+            }
+        } else {
+            changes[id] = changes[id] == nil ? !checklist.withAll.contains(id) : nil
+        }
     }
 }
 

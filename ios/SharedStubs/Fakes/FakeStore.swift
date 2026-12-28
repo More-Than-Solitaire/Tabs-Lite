@@ -204,6 +204,34 @@ public final class FakeStore {
         touch(playlistId)
     }
 
+    /// The checklist of `offered` for the songs with `tabIds`, as `PlaylistChecklistUiState.of` makes it
+    func checklist(_ offered: [Playlist], tabIds: Set<String>) -> PlaylistChecklistUiState {
+        var checklist = PlaylistChecklistUiState(playlists: offered.sorted { $0.dateModified > $1.dateModified })
+        for playlist in offered {
+            let count = tabIds.intersection(entries.filter { $0.playlistId == playlist.playlistId }.map(\.tabId)).count
+            if count == 0 { continue }
+            if count == tabIds.count { checklist.withAll.insert(playlist.playlistId) } else { checklist.withSome.insert(playlist.playlistId) }
+        }
+        return checklist
+    }
+
+    /// Adds `songs` to the playlists `add` they aren't in yet and removes them from `remove`, and returns what to say, as
+    /// `playlistsChangedMessage` does
+    func changePlaylists(songs: [(tabId: String, transpose: Int)], add: [Playlist], remove: [Playlist]) -> UserMessage {
+        for playlist in remove {
+            for song in songs { entries.removeAll { $0.playlistId == playlist.playlistId && $0.tabId == song.tabId } }
+            touch(playlist.playlistId)
+        }
+        for playlist in add {
+            for song in songs where !entries.contains(where: { $0.playlistId == playlist.playlistId && $0.tabId == song.tabId }) {
+                addEntry(playlistId: playlist.playlistId, tabId: song.tabId, transpose: song.transpose)
+            }
+        }
+        if let only = add.first, add.count == 1, remove.isEmpty { return UserMessage(.messageSongsAddedToPlaylist, formatArgs: [only.title]) }
+        if let only = remove.first, remove.count == 1, add.isEmpty { return UserMessage(.messageSongsRemovedFromPlaylist, formatArgs: [only.title]) }
+        return UserMessage(.messagePlaylistsChanged)
+    }
+
     public func removeEntry(_ entryId: Int) {
         let playlistId = entries.first { $0.entryId == entryId }?.playlistId
         entries.removeAll { $0.entryId == entryId }

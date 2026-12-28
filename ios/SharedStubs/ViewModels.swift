@@ -31,9 +31,8 @@ public protocol HomeViewModeling: AnyObject, Observable {
     func refreshPopular() async
     func toggleSongSelected(entryId: Int)
     func clearSongSelection()
-    func chooseSelectionTargetPlaylist(playlist: Playlist)
-    func createSelectionTargetPlaylist(title: String, description: String)
-    func addSelectedSongsToPlaylist()
+    func createPlaylistForSelectedSongs(title: String, description: String)
+    func changeSelectedSongsPlaylists(add: [Playlist], remove: [Playlist])
     func addSelectedSongsToFavorites()
     /// Remove the picked songs from the list they're in; ask first
     func removeSelectedSongs()
@@ -179,8 +178,7 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onDiscardDeclinedFix()
     /// Loads the user's note again, after it failed to load
     func onRetryNote()
-    func onAddPlaylistDialogPlaylistSelected(selection: Playlist)
-    func onAddToPlaylist()
+    func onPlaylistsChanged(add: [Playlist], remove: [Playlist])
     func onCreatePlaylist(title: String, description: String)
     func onZoom(zoomFactor: Double)
     func onZoomFinished()
@@ -221,9 +219,8 @@ public protocol PlaylistViewModeling: AnyObject, Observable {
     func titleChanged(newTitle: String)
     func toggleSongSelected(entryId: Int)
     func clearSongSelection()
-    func chooseSelectionTargetPlaylist(playlist: Playlist)
-    func createSelectionTargetPlaylist(title: String, description: String)
-    func addSelectedSongsToPlaylist()
+    func createPlaylistForSelectedSongs(title: String, description: String)
+    func changeSelectedSongsPlaylists(add: [Playlist], remove: [Playlist])
     func addSelectedSongsToFavorites()
     /// Remove the picked songs from the list they're in; ask first
     func removeSelectedSongs()

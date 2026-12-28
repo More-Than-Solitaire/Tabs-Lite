@@ -23,7 +23,6 @@ public final class FakeHomeViewModel: HomeViewModeling {
     private var userMessage: UserMessage?
     private var importProgress: Double = 0
     private var selectedEntryIds: Set<Int> = []
-    private var targetPlaylistId: Int?
 
     public init(store: FakeStore = .shared, storage: StorageStatus = FakeStorageStatus(), feedback: FeedbackSender = FakeFeedbackSender()) {
         self.store = store
@@ -46,7 +45,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
         state.isPlus = store.hasPro
         state.importProgress = importProgress
         state.userMessage = userMessage
-        state.selection = SongSelectionUiState(selectedEntryIds: selectedEntryIds, playlists: store.playlists, targetPlaylist: store.playlists.first { $0.playlistId == targetPlaylistId } ?? store.playlists.first)
+        state.selection = SongSelectionUiState(selectedEntryIds: selectedEntryIds, checklist: store.checklist(store.playlists, tabIds: Set(pickedSongs(state).map(\.tab.tabId))))
         state.selection.canAddToFavorites = state.popular.songs.contains { selectedEntryIds.contains($0.entry.entryId) && !store.isFavorite($0.tab.tabId) }
         state.selection.canRemove = !selectedEntryIds.isEmpty && selectedEntryIds.isSubset(of: state.favorites.songs.map(\.entry.entryId))
         state.storageFull = storage.startedFull
@@ -73,16 +72,15 @@ public final class FakeHomeViewModel: HomeViewModeling {
         if selectedEntryIds.contains(entryId) { selectedEntryIds.remove(entryId) } else { selectedEntryIds.insert(entryId) }
     }
     public func clearSongSelection() { selectedEntryIds = [] }
-    public func chooseSelectionTargetPlaylist(playlist: Playlist) { targetPlaylistId = playlist.playlistId }
-    public func createSelectionTargetPlaylist(title: String, description: String) {
-        targetPlaylistId = store.createPlaylist(title: title, description: description).playlistId
-    }
-    public func addSelectedSongsToPlaylist() {
-        guard let target = state.selection.targetPlaylist else { return }
-        let songs = (state.favorites.songs + state.popular.songs).filter { selectedEntryIds.contains($0.entry.entryId) }
-        for song in songs { store.addEntry(playlistId: target.playlistId, tabId: song.tab.tabId, transpose: song.entry.transpose) }
+    public func createPlaylistForSelectedSongs(title: String, description: String) { store.createPlaylist(title: title, description: description) }
+    public func changeSelectedSongsPlaylists(add: [Playlist], remove: [Playlist]) {
+        let songs = pickedSongs(state).map { (tabId: $0.tab.tabId, transpose: $0.entry.transpose) }
+        userMessage = store.changePlaylists(songs: songs, add: add, remove: remove)
         selectedEntryIds = []
-        userMessage = UserMessage(.messageSongsAddedToPlaylist, formatArgs: [target.title])
+    }
+    /// The picked songs of Favorites and Popular in `state`
+    private func pickedSongs(_ state: HomeUiState) -> [PlaylistTab] {
+        (state.favorites.songs + state.popular.songs).filter { selectedEntryIds.contains($0.entry.entryId) }
     }
     public func addSelectedSongsToFavorites() {
         let songs = state.popular.songs.filter { selectedEntryIds.contains($0.entry.entryId) && !store.isFavorite($0.tab.tabId) }
