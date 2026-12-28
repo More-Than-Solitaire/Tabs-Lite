@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** How tags are stored in the account. The website has the same tests in `web/src/model/remoteTags.test.ts`. */
+/** How tags are stored in the account. The website has the same tests in `web/test/remoteTags.test.ts`. */
 class RemoteTagsTest {
     /** The song [tabId] as sync sees it */
     private fun entry(tabId: String, dateAdded: Long = 0) = PlaylistSync.Entry(tabId, transpose = 0, dateAdded = dateAdded)
