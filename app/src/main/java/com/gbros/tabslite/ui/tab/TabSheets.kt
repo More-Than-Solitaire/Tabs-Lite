@@ -30,6 +30,7 @@ internal class TabSheets(
     feedback: MutableState<Boolean>,
     tvSettings: MutableState<Boolean>,
     tvPlaylists: MutableState<Boolean>,
+    textAndLayout: MutableState<Boolean>,
 ) {
     /** The simplify chords sheet; open it with [openSimplify] */
     var simplify by simplify
@@ -49,6 +50,9 @@ internal class TabSheets(
 
     /** The form to report a problem with the tab */
     var feedback by feedback
+
+    /** The columns, fitting the text to the page, and the font */
+    var textAndLayout by textAndLayout
 
     /** The TV's settings panel */
     var tvSettings by tvSettings
@@ -80,7 +84,14 @@ internal fun rememberTabSheets(): TabSheets {
     val feedback = rememberSaveable { mutableStateOf(false) }
     val tvSettings = rememberSaveable { mutableStateOf(false) }
     val tvPlaylists = rememberSaveable { mutableStateOf(false) }
-    return remember { TabSheets(simplify, viewMode, note, editChoice, importUri, feedback, tvSettings, tvPlaylists) }
+    val textAndLayout = rememberSaveable { mutableStateOf(false) }
+    return remember { TabSheets(simplify, viewMode, note, editChoice, importUri, feedback, tvSettings, tvPlaylists, textAndLayout) }
+}
+
+/** Makes the text a step [bigger] or smaller, and saves it */
+private fun TabActions.zoomStep(bigger: Boolean) {
+    onZoom(if (bigger) KEYBOARD_ZOOM_FACTOR else 1 / KEYBOARD_ZOOM_FACTOR)
+    onZoomFinished()
 }
 
 /** Shows the [sheets] that are open */
@@ -91,9 +102,29 @@ internal fun TabSheetsHost(
     navigation: TabNavigation,
     actions: TabActions,
     chordActions: TabChordActions,
+    /** The most columns there's room for */
+    mostColumns: Int,
+    /** Sizes the text so the whole song fits on the page */
+    onFitText: () -> Unit,
 ) {
     if (sheets.simplify) {
         SimplifyChordsSheet(state = state.chords.simplify, actions = chordActions.simplify, onDismiss = { sheets.simplify = false })
+    }
+
+    if (sheets.textAndLayout) {
+        TextAndLayoutSheet(
+            columns = state.songColumns,
+            mostColumns = mostColumns,
+            monospace = state.fontStyle == FontStyle.Mono,
+            onColumnsChange = actions.onSongColumnsChange,
+            // closed, to see the song
+            onFitText = {
+                sheets.textAndLayout = false
+                onFitText()
+            },
+            onMonospaceChange = { actions.onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
+            onDismiss = { sheets.textAndLayout = false },
+        )
     }
 
     if (sheets.viewMode) {
@@ -192,10 +223,8 @@ internal fun TvTabSheetsHost(
             actions = TvTabSettingsActions(
                 onTransposeUp = chordActions.onTransposeUp,
                 onTransposeDown = chordActions.onTransposeDown,
-                onZoom = { bigger ->
-                    actions.onZoom(if (bigger) KEYBOARD_ZOOM_FACTOR else 1 / KEYBOARD_ZOOM_FACTOR)
-                    actions.onZoomFinished()
-                },
+                keyPicker = keyPicker(state, chordActions)?.takeIf { it.choices.isNotEmpty() },
+                onZoom = { bigger -> actions.zoomStep(bigger) },
                 onSpeed = {
                     autoscrollActions.onSpeedChange(it)
                     autoscrollActions.onSpeedChangeFinished()

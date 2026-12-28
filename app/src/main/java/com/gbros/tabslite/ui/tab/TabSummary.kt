@@ -25,10 +25,13 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,11 +63,13 @@ import java.util.Locale
 private val ONE_ROW_WIDTH = 600.dp
 /** Between the header's buttons */
 private val CONTROLS_SPACING = 4.dp
+/** Between the tab's details */
+private const val DETAILS_SEPARATOR = " · "
 /** The narrowest the version menu gets, so a version's details and rating fit beside each other */
 private val VERSION_MENU_MIN_WIDTH = 280.dp
 
 /**
- * The tab's details on one line ([tabDetails]), with the [controls] and, at the right edge, the picker of the song's versions
+ * The tab's details on one line ([TabDetails]), with the [controls] and, at the right edge, the picker of the song's versions
  * below, or beside it where it's wide. Whatever doesn't fit on a row goes on the next.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -75,6 +80,8 @@ fun TabSummary(
     /** The capo fret, or 0 for no capo */
     capo: Int,
     key: String,
+    /** The key shown and the ones to choose from, in place of [key] and [capo]; null if the tab has no chords */
+    keyPicker: KeyPickerState? = null,
     version: Int,
     /** The ID of the tab shown, which is marked in the version menu */
     tabId: String,
@@ -94,12 +101,7 @@ fun TabSummary(
     /** Shown before the version picker (transposing and simplifying the chords) */
     controls: @Composable () -> Unit = {},
 ) {
-    val text = tabDetails(difficulty = difficulty, tuning = tuning, capo = capo, key = key)
-    val details = @Composable { modifier: Modifier ->
-        if (text.isNotEmpty()) {
-            Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
-        }
-    }
+    val details = @Composable { modifier: Modifier -> TabDetails(difficulty, tuning, capo, key, keyPicker, modifier) }
     if (!showVersions) return details(Modifier)
 
     val versions = @Composable {
@@ -129,14 +131,33 @@ fun TabSummary(
     }
 }
 
-/** The tab's difficulty, capo, key and tuning on one line, leaving out what isn't known and no capo; may be empty */
+/** The tab's difficulty, capo, key and tuning on one line if they fit, leaving out what isn't known and no capo; may be empty */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun tabDetails(difficulty: String, tuning: String, capo: Int, key: String): String = listOfNotNull(
-    difficultyLabel(difficulty),
-    if (capo > 0) stringResource(R.string.song_version_capo, capo) else null,
-    if (key.isNotBlank()) stringResource(R.string.tab_key, key) else null,
-    tuning.ifBlank { null },
-).joinToString(" · ")
+private fun TabDetails(difficulty: String, tuning: String, capo: Int, key: String, keyPicker: KeyPickerState?, modifier: Modifier) {
+    val before = listOfNotNull(
+        difficultyLabel(difficulty),
+        if (keyPicker == null && capo > 0) stringResource(R.string.song_version_capo, capo) else null,
+        if (keyPicker == null && key.isNotBlank()) stringResource(R.string.tab_key, key) else null,
+    )
+    val picker = keyPicker?.takeIf { it.summary().isNotEmpty() }
+    val after = listOfNotNull(tuning.ifBlank { null })
+    CompositionLocalProvider(
+        LocalTextStyle provides MaterialTheme.typography.bodyMedium,
+        LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
+        if (picker == null) {
+            val text = (before + after).joinToString(DETAILS_SEPARATOR)
+            if (text.isNotEmpty()) Text(text, modifier = modifier)
+        } else {
+            FlowRow(itemVerticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+                if (before.isNotEmpty()) Text(before.joinToString(DETAILS_SEPARATOR, postfix = DETAILS_SEPARATOR))
+                KeyPicker(picker)
+                if (after.isNotEmpty()) Text(after.joinToString(DETAILS_SEPARATOR, prefix = DETAILS_SEPARATOR))
+            }
+        }
+    }
+}
 
 /** A button with the version shown, which opens a menu of [versionGroups], each version with what sets it apart and its rating, after the user's [drafts] for the song */
 @Composable
