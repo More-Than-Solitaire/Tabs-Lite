@@ -1,5 +1,14 @@
 package com.gbros.tabslite.ui.create
 
+import com.gbros.tabslite.data.tab.DraftSummary
+import com.gbros.tabslite.data.tab.DraftKind
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.clickable
 import android.content.ContentResolver
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -98,6 +107,8 @@ data class CreateTabContentRoute(
     val songQuery: String? = null,
     /** Whether to open on the review sheet, going on from the one of a fix that became this new version */
     val review: Boolean = false,
+    /** The editor of the draft to carry on from ([DraftSummary.editor]), or null to start fresh (or, changing a tab, from its draft) */
+    val draft: String? = null,
 )
 
 /**
@@ -128,9 +139,22 @@ fun NavController.navigateToEditOwnTab(songId: String, tabId: String, importUri:
     navigate(CreateTabContentRoute(songId, editTabId = tabId, importUri = importUri, editOwn = true))
 }
 
-/** Go on with a fix as [version], replacing the fix's editor in the back stack; the new one opens with the draft of it */
+/** Carry on writing [draft] where the user left off */
+fun NavController.navigateToDraft(draft: DraftSummary) {
+    val startedFrom = draft.startedFrom
+    navigate(
+        when (draft.kind) {
+            DraftKind.NewTab -> CreateTabContentRoute(songId = startedFrom, draft = draft.editor)
+            DraftKind.NewVersion -> CreateTabContentRoute(draft.songId, tabId = startedFrom, draft = draft.editor)
+            DraftKind.Fix -> CreateTabContentRoute(draft.songId, editTabId = startedFrom, draft = draft.editor)
+            DraftKind.OwnTab -> CreateTabContentRoute(draft.songId, editTabId = startedFrom, editOwn = true, draft = draft.editor)
+        }
+    )
+}
+
+/** Go on with a fix as [version], replacing the fix's editor in the back stack; the new one opens its draft */
 fun NavController.navigateToVersionOfFix(version: NewVersionOf) {
-    navigate(CreateTabContentRoute(version.songId, version.tabId, review = version.openReview)) {
+    navigate(CreateTabContentRoute(version.songId, version.tabId, review = version.openReview, draft = version.draft)) {
         popUpTo<CreateTabContentRoute> { inclusive = true }
     }
 }
@@ -168,6 +192,7 @@ fun NavGraphBuilder.createTabContentScreen(
     onNavigateToSignIn: () -> Unit,
     onNavigateToGuide: () -> Unit,
     onNavigateToVersionOfFix: (NewVersionOf) -> Unit,
+    onNavigateToDrafts: () -> Unit,
 ) {
     composable<CreateTabContentRoute> { navBackStackEntry ->
         val route = navBackStackEntry.toRoute<CreateTabContentRoute>()
@@ -179,7 +204,7 @@ fun NavGraphBuilder.createTabContentScreen(
         val viewModel = viewModel {
             CreateTabViewModel(
                 route.songId, route.tabId, route.editTabId, app.tabs, app.playlists, app.settings, app.account, app.feedback, app.reviews, app.editorClipboard,
-                importFile = importFile, editOwn = route.editOwn, initialSongQuery = route.songQuery,
+                importFile = importFile, editOwn = route.editOwn, initialSongQuery = route.songQuery, draftToOpen = route.draft,
                 // keeps the draft if the app's process is stopped while it's in the background
                 savedState = createSavedStateHandle(),
             )
@@ -194,6 +219,7 @@ fun NavGraphBuilder.createTabContentScreen(
             onSignIn = onNavigateToSignIn,
             onOpenGuide = onNavigateToGuide,
             onOpenNewVersion = onNavigateToVersionOfFix,
+            onOpenDrafts = onNavigateToDrafts,
             openReview = route.review,
         )
     }
@@ -213,6 +239,8 @@ fun CreateTabContentScreen(
     onSignIn: () -> Unit,
     onOpenGuide: () -> Unit,
     onOpenNewVersion: (NewVersionOf) -> Unit = {},
+    /** Opens the list of drafts */
+    onOpenDrafts: () -> Unit = {},
     /** Whether the review sheet is open to start with */
     openReview: Boolean = false,
 ) {
@@ -458,6 +486,8 @@ fun CreateTabContentScreen(
                 }
             }
 
+            if (state.draftsToOffer > 0 && !showPreview && !WindowInsets.isImeVisible) DraftsLine(state.draftsToOffer, onClick = onOpenDrafts)
+
             // one card at a time, and none while writing, which needs the room
             val roomForCard = !state.hasPendingFix && !state.replacesEarlierFix && state.declinedReason == null &&
                 !state.tabChangedSinceDraft && !state.isSavedDraft &&
@@ -627,6 +657,36 @@ fun CreateTabContentScreen(
     }
 
     UserMessageSnackbarHost(message = state.userMessage, onMessageShown = actions::onUserMessageShown, onAction = actions::onUserMessageAction)
+}
+
+/** Says how many drafts the user has ([count]), and opens the list of them */
+@Composable
+private fun DraftsLine(count: Int, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick, role = Role.Button)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp),
+    ) {
+        Icon(Icons.Default.EditNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Text(
+            text = pluralStringResource(R.plurals.message_you_have_drafts, count, count),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+        )
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+    }
+}
+
+/** Preview of [DraftsLine] */
+@Preview(showBackground = true)
+@Composable
+private fun DraftsLinePreview() {
+    AppTheme {
+        DraftsLine(count = 3, onClick = {})
+    }
 }
 
 /** Asks before throwing away the draft the user saved earlier */

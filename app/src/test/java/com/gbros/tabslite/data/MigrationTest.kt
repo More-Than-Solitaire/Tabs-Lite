@@ -8,6 +8,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.data.playlist.Playlist
+import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.SyncState
@@ -193,7 +194,7 @@ class MigrationTest {
         assertEquals("true", dataAccess.getPreferenceValue("useFlats"))
         // and unfinished tabs can be saved
         dataAccess.saveTabDraft(TabDraft("new", "{}"))
-        assertEquals("{}", dataAccess.getTabDraft("new"))
+        assertEquals("{}", dataAccess.getTabDraft("new")?.draft)
     }
 
     @Test
@@ -260,6 +261,38 @@ class MigrationTest {
             listOf("Chords" to "ukulele", "Tabs" to "bass", "Tabs" to "drums", "Chords" to "", "Tabs" to "", "Guitar Pro" to ""),
             (1..6).map { dataAccess.getTabInstance("7567-$it").let { tab -> tab.type to tab.instrument } },
         )
+    }
+
+    @Test
+    fun savedDraftsAreListedWithTheirSongs() = runBlocking {
+        // as the create screen encoded them, without the fields that have their default
+        fun draft(content: String, songId: String?, songName: String, artistName: String) = JSONObject()
+            .put("editing", JSONObject().put("content", content).apply { if (songId != null) put("songId", songId) })
+            .put("songName", songName)
+            .put("artistName", artistName)
+            .toString()
+        val version = draft("[Verse]\n{ch:Em7}Today is gonna be the day", "song-1", "Wonderwall", "Oasis")
+        saved(30) {
+            createTablesFromSchema(30)
+            for ((editor, draft) in listOf("version:tab-1" to version, "new" to draft("{ch:G} {ch:C}", null, "", ""), "new#2" to "not JSON", "fix:tab-2" to draft("[Chorus]", "song-2", "Yesterday", "The Beatles"))) {
+                execSQL("INSERT INTO tab_draft VALUES (?, ?)", arrayOf(editor, draft))
+            }
+        }
+
+        val dataAccess = open().dataAccess()
+
+        // the last saved first, since no date is known; one that can't be read is still there
+        assertEquals(
+            listOf(
+                DraftSummary("fix:tab-2", "song-2", "Yesterday", "The Beatles", "[Chorus]", null),
+                DraftSummary("new#2", null, "", "", "", null),
+                DraftSummary("new", null, "", "", "G C", null),
+                DraftSummary("version:tab-1", "song-1", "Wonderwall", "Oasis", "Today is gonna be the day", null),
+            ),
+            dataAccess.observeDrafts().first(),
+        )
+        assertEquals(version, dataAccess.getTabDraft("version:tab-1")?.draft)
+        assertEquals("not JSON", dataAccess.getTabDraft("new#2")?.draft)
     }
 
     /** Saves a version 17 database with tabs with and without an author, and the [settings] stored in it */

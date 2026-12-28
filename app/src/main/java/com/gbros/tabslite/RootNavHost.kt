@@ -48,6 +48,10 @@ import com.gbros.tabslite.ui.common.SponsorNoticeViewModel
 import com.gbros.tabslite.ui.account.tvApprovalScreen
 import com.gbros.tabslite.ui.create.createTabContentScreen
 import com.gbros.tabslite.ui.create.navigateToCreateTab
+import com.gbros.tabslite.ui.create.navigateToDraft
+import com.gbros.tabslite.ui.drafts.draftsScreen
+import com.gbros.tabslite.ui.drafts.navigateToDrafts
+import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.ui.create.navigateToTabGuide
 import com.gbros.tabslite.ui.create.navigateToVersionOfFix
 import com.gbros.tabslite.ui.create.tabGuideScreen
@@ -149,6 +153,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         if (accounts) navController::navigateToSuggestTabFix else ({ _, _, _ -> logNoAccounts("suggest a fix") })
     val navigateToEditOwnTab: (String, String, String?) -> Unit =
         if (accounts) navController::navigateToEditOwnTab else ({ _, _, _ -> logNoAccounts("edit own tab") })
+    val navigateToDraft: (DraftSummary) -> Unit = if (accounts) navController::navigateToDraft else ({ logNoAccounts("a draft") })
 
     if (accounts) {
         // a sign-in link opened on a device that didn't request it: the account screen asks for the email.
@@ -170,6 +175,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToNewVersion = navigateToNewVersion,
             onNavigateToSuggestFix = navigateToSuggestFix,
             onNavigateToEditOwnTab = navigateToEditOwnTab,
+            onNavigateToDraft = navigateToDraft,
             onNavigateToAccount = navigateToAccount,
             onNavigateToSignIn = navigateToSignIn,
         )
@@ -215,6 +221,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToTuner = navController::navigateToTuner,
             onNavigateToAdvancedSettings = navController::navigateToAdvancedSettings,
             onNavigateToReviewResponses = navController::navigateToReviewResponses,
+            onNavigateToDrafts = navController::navigateToDrafts,
             tabPane = tabPane,
         )
 
@@ -256,6 +263,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToNewVersion = navigateToNewVersion,
             onNavigateToSuggestFix = navigateToSuggestFix,
             onNavigateToEditOwnTab = navigateToEditOwnTab,
+            onNavigateToDraft = navigateToDraft,
             onNavigateToAccount = navigateToAccount,
             onNavigateToSignIn = navigateToSignIn,
         )
@@ -317,7 +325,9 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
                 onNavigateToSignIn = navigateToSignIn,
                 onNavigateToGuide = navController::navigateToTabGuide,
                 onNavigateToVersionOfFix = navController::navigateToVersionOfFix,
+                onNavigateToDrafts = navController::navigateToDrafts,
             )
+            draftsScreen(onNavigateToDraft = navController::navigateToDraft, onNavigateBack = navController::popBackStack)
             tabGuideScreen(onNavigateBack = navController::popBackStack)
         }
     }

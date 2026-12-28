@@ -10,6 +10,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.ui.common.UserMessage
+import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.utilities.Screenshot
 
 /** Where the tab screen can go */
@@ -34,6 +35,8 @@ class TabNavigation(
     val toSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
     /** The editor for the user's own tab, filled from the file at [importUri] if there is one */
     val toEditOwn: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
+    /** The editor for one of the user's drafts */
+    val toDraft: (DraftSummary) -> Unit = {},
 )
 
 /** What the tab screen does with the tab as a whole, and with the user's messages */
