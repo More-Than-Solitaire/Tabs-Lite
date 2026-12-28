@@ -15,25 +15,36 @@ public enum FakeKeyChoices {
         var counts: [String: Int] = [:]
         for chord in played { counts[chord, default: 0] += 1 }
         var seen = Set<String>()
-        let mostPlayed = played.filter { seen.insert($0).inserted }.enumerated()
-            .sorted { (counts[$0.element]!, -$0.offset) > (counts[$1.element]!, -$1.offset) }.map(\.element)
+        let distinct: [String] = played.filter { seen.insert($0).inserted }
+        // chords played as often as each other keep the order they come in
+        let mostPlayed: [String] = distinct.enumerated().sorted { first, second in
+            let (firstCount, secondCount) = (counts[first.element, default: 0], counts[second.element, default: 0])
+            return firstCount == secondCount ? first.offset < second.offset : firstCount > secondCount
+        }.map(\.element)
 
         func shift(_ chord: String, _ steps: Int) -> String { ChordTransposer.transposeChord(chord, halfSteps: steps, useFlats: useFlats) }
         func choice(_ steps: Int) -> KeyChoice {
             let chords = mostPlayed.map { shift($0, steps) }
-            return KeyChoice(
-                transpose: steps, key: shift(key, steps), chords: chords, harderChords: chords.filter { cost($0) >= 0.5 }, capo: ((capo - steps) % 12 + 12) % 12
-            )
+            let harder = chords.filter { cost($0) >= 0.5 }
+            let soundingCapo = ((capo - steps) % 12 + 12) % 12
+            return KeyChoice(transpose: steps, key: shift(key, steps), chords: chords, harderChords: harder, capo: soundingCapo)
         }
-        func costOf(_ steps: Int) -> Double { mostPlayed.reduce(0) { $0 + cost(shift($1, steps)) * Double(counts[$1]!) } / Double(played.count) }
+        func costOf(_ steps: Int) -> Double {
+            var total = 0.0
+            for chord in played { total += cost(shift(chord, steps)) }
+            return total / Double(played.count)
+        }
 
         var written = choice(0)
         written.capo = capo
         let mostCost = costOf(0) - 0.1
-        let easier = (-5...6).filter { $0 != 0 }.map { (steps: $0, cost: costOf($0)) }
-            .filter { $0.cost <= mostCost }
-            .sorted { ($0.cost + Double(abs($0.steps)) * 0.02, $0.steps) < ($1.cost + Double(abs($1.steps)) * 0.02, $1.steps) }
-            .prefix(mostEasier).map { choice($0.steps) }
+        var candidates: [(steps: Int, rank: Double)] = []
+        for steps in -5...6 where steps != 0 {
+            let cost = costOf(steps)
+            if cost <= mostCost { candidates.append((steps: steps, rank: cost + Double(abs(steps)) * 0.02)) }
+        }
+        candidates.sort { first, second in first.rank == second.rank ? first.steps < second.steps : first.rank < second.rank }
+        let easier: [KeyChoice] = candidates.prefix(mostEasier).map { choice($0.steps) }
         return KeyChoices(written: written, current: transpose % 12 == 0 ? written : choice(transpose), easier: easier)
     }
 
