@@ -163,6 +163,48 @@ export function removeAdded(playlist: Playlist, tabIds: readonly string[], dateA
   return touch({ ...playlist, entries: playlist.entries.filter((e) => e.dateAdded !== dateAdded || !tabIds.includes(e.tabId)) }, now);
 }
 
+/** Changes to which playlists have some songs, and how to undo them */
+export interface PlaylistChanges {
+  library: PlaylistLibrary;
+  /** Undoes the changes in a later library, keeping what else changed in it */
+  undo: (library: PlaylistLibrary) => PlaylistLibrary;
+}
+
+/**
+ * Adds `songs`, in their order, to those of the playlists `add` they aren't in yet, and removes every copy of them from the
+ * playlists `remove`. A playlist called `newTitle` is made for them unless it's blank.
+ */
+export function changePlaylists(
+  library: PlaylistLibrary,
+  songs: readonly Pick<PlaylistEntry, 'tabId' | 'transpose'>[],
+  { add, remove, newTitle = '' }: { add: readonly { id: string; songs: readonly Pick<PlaylistEntry, 'tabId' | 'transpose'>[] }[]; remove: readonly string[]; newTitle?: string },
+  now = Date.now(),
+): PlaylistChanges {
+  const tabIds = songs.map((s) => s.tabId);
+  let next = library;
+  const removed = new Map<string, { index: number; entry: PlaylistEntry }[]>();
+  for (const id of remove) {
+    const taken = (getPlaylist(library, id)?.entries ?? []).map((entry, index) => ({ index, entry })).filter(({ entry }) => tabIds.includes(entry.tabId));
+    removed.set(id, taken);
+    next = updatePlaylist(next, id, (p) => removeEntries(p, taken.map((t) => t.index), now));
+  }
+  for (const { id, songs: allowed } of add) next = updatePlaylist(next, id, (p) => appendEntries(p, allowed, true, now));
+  let created: Playlist | undefined;
+  if (newTitle.trim()) {
+    [next, created] = createPlaylist(next, newTitle, '', now);
+    next = updatePlaylist(next, created.id, (p) => appendEntries(p, songs, true, now));
+  }
+  return {
+    library: next,
+    undo: (later) => {
+      let undone = created ? deletePlaylist(later, created.id) : later;
+      for (const { id } of add) undone = updatePlaylist(undone, id, (p) => removeAdded(p, tabIds, now));
+      for (const [id, taken] of removed) undone = updatePlaylist(undone, id, (p) => insertEntries(p, taken));
+      return undone;
+    },
+  };
+}
+
 /** Takes out the entries at `indexes` */
 export function removeEntries(playlist: Playlist, indexes: readonly number[], now = Date.now()): Playlist {
   return touch({ ...playlist, entries: playlist.entries.filter((_, i) => !indexes.includes(i)) }, now);

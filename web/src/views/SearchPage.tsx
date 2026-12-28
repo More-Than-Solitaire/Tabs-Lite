@@ -3,6 +3,7 @@ import { countMetric, failureOutcome, reportError } from '../sentry';
 import { fetchSearchPage } from '../data/search';
 import { isExpected, OfflineError } from '../model/errors';
 import { searchSaved } from '../model/savedSearch';
+import { withoutSyntax } from '../model/searchText';
 import type { Tab } from '../model/tab';
 import { appendPage, SEARCH_KINDS, toggleKind, type SearchKind, type SearchSong } from '../model/songSearch';
 import { navigate, useEntryState } from '../router';
@@ -148,7 +149,7 @@ function Results({ query, kinds }: { query: string; kinds: SearchKind[] }) {
             </button>
           )}
           <p class="create-song-link">
-            Can’t find the song? <a href={createUrl(query)}>Write a tab for “{query.trim()}”</a>
+            Can’t find the song? <a href={createUrl(withoutSyntax(query))}>Write a tab for “{withoutSyntax(query).trim()}”</a>
           </p>
         </>
       )}

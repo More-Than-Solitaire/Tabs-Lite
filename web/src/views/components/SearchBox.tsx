@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
 import { fetchSuggestions } from '../../data/search';
 import { highlightMatch, stillMatching } from '../../model/search';
 import { suggestSaved, type SavedSuggestion } from '../../model/savedSearch';
-import type { SearchKind } from '../../model/songSearch';
+import { parseSearchText, withoutSyntax } from '../../model/searchText';
+import { DEFAULT_KINDS, SEARCH_KINDS, toggleKind, type SearchKind } from '../../model/songSearch';
 import type { Tab } from '../../model/tab';
 import { PHONE_QUERIES } from '../../model/tabLayout';
 import { navigate, useBackToClose } from '../../router';
@@ -11,7 +12,9 @@ import { getLibrary } from '../../store/library';
 import { findSavedTabs } from '../../store/offline';
 import { clearRecentSearches, forgetSearch, getRecentSearches, rememberSearch } from '../../store/recentSearches';
 import { playlistTabUrl, searchUrl, tabUrl } from '../routes';
+import { FilterRow, useTextButtons } from './FilterRow';
 import { Icon as NamedIcon } from './Icon';
+import { useKeyboardInset } from './useKeyboardInset';
 
 const SEARCH_ICON =
   'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z';
@@ -42,7 +45,7 @@ const textOf = (item: Item) => ('saved' in item ? item.saved.tab.songName : item
 /**
  * Search field with a suggestions dropdown: recent searches while it's empty; while typing, songs saved on this device,
  * which open straight away, and song and artist names from Tabs Lite's search. Picking a name or submitting opens the
- * search page, filtered by `kinds` (chords if none).
+ * search page, filtered by `kinds` (chords if none) unless others are picked in the row of buttons that opens with the field.
  */
 export function SearchBox({
   initial = '',
@@ -66,8 +69,14 @@ export function SearchBox({
   const [recent, setRecent] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  /** The kinds of tab to search for */
+  const [chosen, setChosen] = useState<readonly SearchKind[]>(kinds.length ? kinds : DEFAULT_KINDS);
+  const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  useKeyboardInset(form);
   // The home page focuses the field on load; the list waits until the user does something.
+  /** The words typed, which songs and searches are suggested for */
+  const plain = withoutSyntax(typed);
   const skipFocus = useRef(autoFocus);
   const id = useId();
   const listId = `${id}-list`;
@@ -76,20 +85,21 @@ export function SearchBox({
     setText(initial);
     setTyped(initial);
   }, [initial]);
+  useEffect(() => setChosen(kinds.length ? kinds : DEFAULT_KINDS), [kinds.join()]);
 
   useEffect(() => {
     // each lookup is a request to our search backend, so none for a closed list (a results page's own query)
     if (!open) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const result = await fetchSuggestions(typed);
-      if (!cancelled) setSuggestions({ query: typed, names: result });
+      const result = await fetchSuggestions(plain);
+      if (!cancelled) setSuggestions({ query: plain, names: result });
     }, 200);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [typed, open]);
+  }, [plain, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -100,10 +110,10 @@ export function SearchBox({
     };
   }, [open]);
 
-  const showingRecent = !typed.trim();
-  const saved = useMemo(() => suggestSaved(savedTabs, typed, getLibrary()), [savedTabs, typed]);
+  const showingRecent = !plain.trim();
+  const saved = useMemo(() => suggestSaved(savedTabs, plain, getLibrary()), [savedTabs, plain]);
   // the last names would otherwise stay until the new ones arrive, whether or not they still match
-  const names = showingRecent ? recent : suggestions.query === typed ? suggestions.names : stillMatching(suggestions.names, typed);
+  const names = showingRecent ? recent : suggestions.query === plain ? suggestions.names : stillMatching(suggestions.names, plain);
   const items: Item[] = [...saved.map((s) => ({ saved: s })), ...names.map((search) => ({ search }))];
   const expanded = open && items.length > 0;
 
@@ -134,14 +144,15 @@ export function SearchBox({
   };
 
   const submit = (query: string) => {
-    if (!query.trim()) return;
+    // nothing to search for: blank, or only syntax such as "artist:"
+    if (!parseSearchText(query).length) return;
     countMetric('search.submitted', { via: query === typed ? 'typed' : 'suggestion' });
     setText(query);
     setTyped(query);
     rememberSearch(query);
     close();
     input.current?.blur();
-    const url = searchUrl(query, kinds);
+    const url = searchUrl(query, chosen);
     // searching for the same thing again mustn't add a page for Back to go through
     navigate(url, url === location.pathname + location.search);
   };
@@ -153,6 +164,17 @@ export function SearchBox({
   };
 
   const pick = (item: Item) => ('saved' in item ? openSaved(item.saved) : submit(item.search));
+
+  const onTextButton = useTextButtons(input, 'search', type);
+  const kindValues = SEARCH_KINDS.map((kind) => ({
+    key: kind,
+    label: kind,
+    picked: chosen.includes(kind),
+    onClick: () => {
+      if (!chosen.includes(kind)) countMetric('song_filter.picked', { page: 'search', group: 'kind' });
+      setChosen(toggleKind(chosen, kind));
+    },
+  }));
 
   const highlight = (index: number) => {
     setActive(index);
@@ -179,6 +201,7 @@ export function SearchBox({
 
   return (
     <form
+      ref={form}
       // While open, phones show the search full screen, like Google's mobile search (see style.css)
       class={`search-box${large ? ' large' : ''}${open ? ' open' : ''}`}
       role="search"
@@ -201,7 +224,7 @@ export function SearchBox({
       >
         <Icon path={BACK_ICON} />
       </button>
-      <div class={`search-field${expanded ? ' open' : ''}`}>
+      <div class={`search-field${open ? ' open' : ''}${expanded ? '' : ' bare'}`}>
         <Icon class="search-icon" path={SEARCH_ICON} />
         <input
           ref={input}
@@ -234,9 +257,11 @@ export function SearchBox({
           onInput={(e) => type(e.currentTarget.value)}
           onKeyDown={onKeyDown}
         />
-        {expanded && (
+        {open && (
           <div class="search-suggestions">
-            {showingRecent && (
+            {/* some kind is always picked, so it's only marked when it isn't the usual one */}
+            <FilterRow groups={[{ label: 'Kind', values: kindValues, active: chosen.join() !== DEFAULT_KINDS.join() }]} onTextButton={onTextButton} />
+            {showingRecent && recent.length > 0 && (
               <div class="search-suggestions-header">
                 <span>Recent</span>
                 <button
@@ -253,7 +278,8 @@ export function SearchBox({
                 </button>
               </div>
             )}
-            <ul id={listId} role="listbox" aria-label={showingRecent ? 'Recent searches' : 'Suggestions'}>
+            {expanded && (
+              <ul id={listId} role="listbox" aria-label={showingRecent ? 'Recent searches' : 'Suggestions'}>
               {items.map((item, i) => (
                 <li
                   key={'saved' in item ? `saved:${item.saved.tab.id}` : item.search}
@@ -273,7 +299,7 @@ export function SearchBox({
                       <span class="suggestion-text" dir="auto">
                         {showingRecent
                           ? item.search
-                          : highlightMatch(item.search, typed).map((part, j) =>
+                          : highlightMatch(item.search, plain).map((part, j) =>
                               part.match ? <span key={j}>{part.text}</span> : <strong key={j}>{part.text}</strong>,
                             )}
                       </span>
@@ -313,6 +339,7 @@ export function SearchBox({
                 </li>
               ))}
             </ul>
+            )}
           </div>
         )}
       </div>

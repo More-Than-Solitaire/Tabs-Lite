@@ -246,8 +246,8 @@ export function PhoneTab({
       {sheet === 'more' && (
         <Modal title="More" hideTitle onClose={close}>
           <div class="action-list">
-            <ActionRow icon="add" onClick={closeAnd(actions.addToPlaylist)}>
-              Add to playlist
+            <ActionRow icon="playlistAdd" onClick={closeAnd(actions.choosePlaylists)}>
+              Playlists
             </ActionRow>
             <ActionRow icon="share" onClick={closeAnd(actions.share)}>
               Share
