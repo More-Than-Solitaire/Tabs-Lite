@@ -83,7 +83,7 @@ public struct HomeUiState: Hashable, Sendable {
     /// The tabs `newResponses` is about, which the lists mark
     public var newResponseTabIds: Set<String> { Set(newResponses.map(\.tabId)) }
     /// The names of each tagged song's tags, by tab ID
-    public var tagNames: [String: [String]] = [:]
+    public var tagsOfTabs: [String: [SongTag]] = [:]
     /// How many drafts there are, which the settings link to unless it's 0
     public var draftCount = 0
     /// Whether someone is signed in, which importing a folder needs
@@ -604,7 +604,7 @@ public struct PlaylistUiState: Hashable, Sendable {
     /// The tabs moderators answered about that the user hasn't seen the answer to, which the list marks
     public var newResponseTabIds: Set<String> = []
     /// The names of each tagged song's tags, by tab ID
-    public var tagNames: [String: [String]] = [:]
+    public var tagsOfTabs: [String: [SongTag]] = [:]
     public var isPlus = false
     public var shareLink: String? = nil
     public var isUpdatingShare = false

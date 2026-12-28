@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
-/** What the screen to rename and delete tags shows */
+/** What the screen to change and delete tags shows */
 data class ManageTagsUiState(
     /** The user's tags, by name */
     val tags: List<Item> = emptyList(),
@@ -27,7 +27,7 @@ data class ManageTagsUiState(
     }
 }
 
-/** Renaming and deleting the user's tags */
+/** Changing and deleting the user's tags */
 class ManageTagsViewModel(
     /** Where the tags are stored */
     private val tags: TagRepository,
@@ -37,11 +37,12 @@ class ManageTagsViewModel(
         ManageTagsUiState(all.map { ManageTagsUiState.Item(it, tabsByTag[it.tagId].orEmpty().size) })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ManageTagsUiState(isLoading = true))
 
-    /** Renames the tag, or merges it into the one that already has the name ([ManageTagsUiState.mergeTarget]) */
-    fun rename(tagId: Int, name: String) {
+    /** Gives the tag another name and color, or combines it with the one that already has the name ([ManageTagsUiState.mergeTarget]) */
+    fun update(tagId: Int, name: String, color: String) {
         val merges = state.value.mergeTarget(tagId, name) != null
-        tags.edit { rename(tagId, name) }
-        UsageMetrics.tagManaged(if (merges) "merge" else "rename")
+        val renames = state.value.tags.any { it.tag.tagId == tagId && it.tag.name != SongTag.cleanName(name) }
+        tags.edit { update(tagId, name, color) }
+        UsageMetrics.tagManaged(if (merges) "merge" else if (renames) "rename" else "color")
     }
 
     /** Deletes the tag; its songs stay */

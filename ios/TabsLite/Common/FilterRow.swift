@@ -46,20 +46,32 @@ struct FilterRowLabel: View {
     /// Shown after the text, or nil for none
     var systemImage: String?
     var isActive = false
+    /// The color of the tag it filters by (`SongTag.color`), or nil if it's something else
+    var tagColor: String?
 
     var body: some View {
+        if let tagColor { content.tagChip(hex: tagColor).hoverable } else {
+            content
+                .foregroundStyle(Color.primary)
+                .background(isActive ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(.quaternary), in: Capsule())
+                .hoverable
+        }
+    }
+
+    private var content: some View {
         HStack(spacing: 4) {
             Text(text)
             if let systemImage { Image(systemName: systemImage).imageScale(.small).accessibilityHidden(true) }
         }
         .font(.subheadline)
-        .foregroundStyle(Color.primary)
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
-        .background(isActive ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(.quaternary), in: Capsule())
-        .contentShape(.hoverEffect, Capsule())
-        .hoverEffect()
     }
+}
+
+private extension View {
+    /// Highlights this capsule under an iPad's pointer
+    var hoverable: some View { contentShape(.hoverEffect, Capsule()).hoverEffect() }
 }
 
 /// Types into the text field being edited: SwiftUI can only place the cursor itself from iOS 18

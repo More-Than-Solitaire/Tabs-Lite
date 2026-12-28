@@ -4815,8 +4815,20 @@ fieldset.card legend {
   color: var(--on-secondary-container);
 }
 
-.filter-row button[aria-pressed='true']::before {
+.filter-row button[aria-pressed='true']:not(.tag-colors)::before {
   content: '✓ ';
+}
+
+/* a tag's check mark has its room all the time, so the row doesn't move */
+.filter-row button.tag-colors[aria-pressed]::before {
+  display: inline-block;
+  width: 1.1rem;
+  margin-inline-start: -0.25rem;
+  content: '';
+}
+
+.filter-row button.tag-colors[aria-pressed='true']::before {
+  content: '✓';
 }
 
 .filter-back {
@@ -4894,28 +4906,138 @@ fieldset.card legend {
   color: var(--muted);
 }
 
-.check-list .check-row.create-tag {
-  border: none;
-  background: none;
-  text-align: start;
+/* What has a tag's color: TagChips.tsx works out both pairs from it. The selectors for dark are those of the colors at the top. */
+.tag-colors,
+.filter-row button.tag-colors,
+.filter-chip.tag-colors {
+  --tag-bg: var(--tag-light-bg);
+  --tag-fg: var(--tag-light-fg);
+  border-color: transparent;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .tag-colors {
+    --tag-bg: var(--tag-dark-bg);
+    --tag-fg: var(--tag-dark-fg);
+  }
+}
+
+:root[data-theme='dark'] .tag-colors {
+  --tag-bg: var(--tag-dark-bg);
+  --tag-fg: var(--tag-dark-fg);
+}
+
+.filter-row button.tag-colors[aria-pressed='true'] {
+  border-color: var(--tag-fg);
+}
+
+.tag-label {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.05rem 0.5rem;
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
 /* The user's tags on a song: a line of its own in a row, and a button on the tab's page */
 .song-tags {
   display: flex;
-  align-items: center;
-  gap: 0.3rem;
+  flex-wrap: wrap;
+  gap: 0.25rem;
   min-width: 0;
-  color: var(--muted);
-  font-size: 0.9rem;
+}
+
+/* Finds a tag or names a new one, which the plus makes (TagsDialog.tsx) */
+.tag-field {
+  position: relative;
+}
+
+.tag-field input {
+  width: 100%;
+  padding-inline-end: 3rem;
+}
+
+.tag-field .icon-button {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0.125rem;
+  margin-block: auto;
+}
+
+.tag-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tag-check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.8rem 0.25rem 0.5rem;
+  border: 1.5px solid transparent;
+  border-radius: 0.6rem;
+  cursor: pointer;
   overflow-wrap: anywhere;
 }
 
-.song-tags .icon {
+.tag-check:has(:checked, :indeterminate) {
+  border-color: var(--tag-fg);
+}
+
+.tag-check:has(:focus-visible),
+.tag-swatch:has(:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.tag-mark {
   flex: none;
-  width: 0.9rem;
-  height: 0.9rem;
+  width: 1.1rem;
+  text-align: center;
+}
+
+:checked + .tag-mark::before {
+  content: '✓';
+}
+
+:indeterminate + .tag-mark::before {
+  content: '–';
+}
+
+.tag-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.tag-swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  background: var(--swatch);
+  cursor: pointer;
+}
+
+.tag-swatch:has(:checked) {
+  border-color: var(--fg);
+}
+
+.tag-swatch :checked + .tag-mark {
+  border-radius: 50%;
+  background: var(--tag-bg);
+  font-size: 0.8rem;
+  line-height: 1.1rem;
 }
 
 .tab-tags {

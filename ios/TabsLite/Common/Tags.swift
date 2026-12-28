@@ -6,23 +6,8 @@ extension EnvironmentValues {
     @Entry var makeManageTags: (() -> any ManageTagsViewModeling)? = nil
 }
 
-/// The names of the user's tags on a song, on one quiet line
-struct TagNames: View {
-    let names: [String]
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: "tag").imageScale(.small)
-            Text(names.joined(separator: " · ")).multilineTextAlignment(.leading)
-        }
-        .foregroundStyle(.secondary)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L.s("song_tags_description", names.joined(separator: ", ")))
-    }
-}
-
-/// The user's tags with a check mark at each that the song has (or a dash, if only some of the picked songs have it), to tick and
-/// untick, under a field that finds a tag or names a new one (`TagsDialog.kt`)
+/// The user's tags as chips to pick, checked if the song has the tag (or with a dash, if only some of the picked songs have it), under
+/// a field that finds a tag or names a new one, which its plus button makes (`TagsDialog.kt`)
 struct TagsSheet: View {
     let checklist: TagChecklistUiState
     /// Done was tapped, with what changed; not called if nothing did
@@ -30,36 +15,29 @@ struct TagsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var ticks = ChecklistTicks()
-    /// The names of new tags, which are only made with Done
-    @State private var created: [String] = []
+    /// New tags, which are only made with Done
+    @State private var created: [NewTag] = []
+    /// The new tag that's being given a color
+    @State private var naming: NewTag?
     @State private var managing = false
 
     var body: some View {
         NavigationStack {
             List {
-                TextField(L.s("tags_find_or_create"), text: $text)
-                    .submitLabel(.done)
-                    .onSubmit(submit)
-                    .onChange(of: text) { _, typed in
-                        if typed.utf16.count > SongTag.maxNameLength { text = SongTag.cleanName(typed) }
-                    }
-                if let newName {
-                    Button { create(newName) } label: { Label(L.s("action_create_tag", newName), systemImage: "plus") }
+                HStack {
+                    TextField(L.s("tags_find_or_create"), text: $text)
+                        .submitLabel(.done)
+                        .onSubmit(submit)
+                        .onChange(of: text) { _, typed in
+                            if typed.utf16.count > SongTag.maxNameLength { text = SongTag.cleanName(typed) }
+                        }
+                    Button(action: startNaming) { Image(systemName: "plus.circle.fill").imageScale(.large) }
+                        .buttonStyle(.borderless)
+                        .disabled(newName == nil)
+                        .accessibilityLabel(L.s("title_new_tag"))
                 }
-                ForEach(created, id: \.self) { name in
-                    ChecklistRow(title: name, isTicked: true) { created.removeAll { $0 == name } }
-                }
-                ForEach(checklist.find(text)) { tag in
-                    ChecklistRow(title: tag.name, isTicked: ticks.isTicked(tag.tagId, withAll: checklist.withAll, withSome: checklist.withSome)) {
-                        ticks.toggle(tag.tagId, withAll: checklist.withAll, withSome: checklist.withSome)
-                        text = ""
-                    }
-                }
-                if checklist.tags.isEmpty {
-                    if created.isEmpty && newName == nil { Text(L.s("tags_about")).foregroundStyle(.secondary) }
-                } else {
-                    Button(L.s("action_manage_tags")) { managing = true }
-                }
+                chips
+                if !checklist.tags.isEmpty { Button(L.s("action_manage_tags")) { managing = true } }
             }
             .navigationTitle(L.s("title_tags"))
             .navigationBarTitleDisplayMode(.inline)
@@ -72,8 +50,37 @@ struct TagsSheet: View {
                 }
             }
             .manageTagsSheet(isPresented: $managing)
+            .sheet(item: $naming) { tag in
+                NewTagSheet(tag: tag) { color in
+                    created.append(NewTag(name: tag.name, color: color))
+                    text = ""
+                }
+            }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// The new tags and the ones with the typed text in their names, or what to do if there are none
+    @ViewBuilder private var chips: some View {
+        let found = checklist.find(text)
+        if !created.isEmpty || !found.isEmpty {
+            FlowLayout(spacing: 8, lineSpacing: 8) {
+                ForEach(created) { tag in
+                    PickableTagChip(name: tag.name, color: tag.color, isPicked: true) { created.removeAll { $0 == tag } }
+                }
+                ForEach(found) { tag in
+                    PickableTagChip(name: tag.name, color: tag.color, isPicked: ticks.isTicked(tag.tagId, withAll: checklist.withAll, withSome: checklist.withSome)) {
+                        ticks.toggle(tag.tagId, withAll: checklist.withAll, withSome: checklist.withSome)
+                        text = ""
+                    }
+                }
+            }
+        }
+        if let newName, found.isEmpty {
+            Text(L.s("tags_create_hint", newName)).foregroundStyle(.secondary)
+        } else if checklist.tags.isEmpty && created.isEmpty {
+            Text(L.s("tags_about")).foregroundStyle(.secondary)
+        }
     }
 
     /// The name of the tag the field would make, or nil if it wouldn't
@@ -81,14 +88,14 @@ struct TagsSheet: View {
     /// The tag whose whole name was typed, which means it as much as a tap on it
     private var named: SongTag? { checklist.tags.first { SongTag.key($0.name) == SongTag.key(text) } }
 
-    private func create(_ name: String) {
-        created.append(name)
-        text = ""
+    /// Asks for the color of the tag the field names, if it names a new one
+    private func startNaming() {
+        if let newName { naming = NewTag(name: newName, color: checklist.suggestedColor(added: created)) }
     }
 
     private func submit() {
-        if let newName {
-            create(newName)
+        if newName != nil {
+            startNaming()
         } else if let named {
             ticks.tick(named.tagId, withAll: checklist.withAll)
             text = ""
@@ -99,7 +106,7 @@ struct TagsSheet: View {
         var ticks = ticks
         var created = created
         // a name still in the field was typed to be added
-        if let newName { created.append(newName) } else if let named { ticks.tick(named.tagId, withAll: checklist.withAll) }
+        if let newName { created.append(NewTag(name: newName, color: checklist.suggestedColor(added: created))) } else if let named { ticks.tick(named.tagId, withAll: checklist.withAll) }
         let tagIds = Set(checklist.tags.map(\.tagId))
         let change = TagChange(add: ticks.ticked.intersection(tagIds), remove: ticks.unticked.intersection(tagIds), create: created)
         if !change.isEmpty { onChange(change) }
@@ -107,11 +114,49 @@ struct TagsSheet: View {
     }
 }
 
-/// The user's tags with how many songs each has, to rename and delete (`ManageTagsDialog.kt`)
+/// Asks for the color of a new tag, starting with the one it has
+private struct NewTagSheet: View {
+    let tag: NewTag
+    /// Create was tapped, with the chosen color
+    let onCreate: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var color: String
+
+    init(tag: NewTag, onCreate: @escaping (String) -> Void) {
+        self.tag = tag
+        self.onCreate = onCreate
+        _color = State(initialValue: tag.color)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TagLabel(name: tag.name, color: color)
+                TagColorPicker(color: $color)
+            }
+            .navigationTitle(L.s("title_new_tag"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L.s("generic_action_cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L.s("action_create_tag")) {
+                        onCreate(color)
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// The user's tags with how many songs each has, to change and delete (`ManageTagsDialog.kt`)
 struct ManageTagsSheet: View {
     let viewModel: any ManageTagsViewModeling
     @Environment(\.dismiss) private var dismiss
-    @State private var renaming: SongTag?
+    @State private var editing: SongTag?
     @State private var deleting: SongTag?
 
     private var state: ManageTagsUiState { viewModel.state }
@@ -123,13 +168,13 @@ struct ManageTagsSheet: View {
                 ForEach(state.tags) { item in
                     HStack(spacing: 20) {
                         VStack(alignment: .leading) {
-                            Text(item.tag.name)
+                            TagLabel(name: item.tag.name, color: item.tag.color)
                             Text(L.plural("tag_song_count", item.songCount)).font(.caption).foregroundStyle(.secondary)
                         }
                         .accessibilityElement(children: .combine)
                         Spacer()
-                        Button { renaming = item.tag } label: { Image(systemName: "pencil") }
-                            .accessibilityLabel(L.s("action_rename_tag", item.tag.name))
+                        Button { editing = item.tag } label: { Image(systemName: "pencil") }
+                            .accessibilityLabel(L.s("action_edit_tag", item.tag.name))
                         Button(role: .destructive) { deleting = item.tag } label: { Image(systemName: "trash") }
                             .accessibilityLabel(L.s("action_delete_tag", item.tag.name))
                     }
@@ -142,9 +187,9 @@ struct ManageTagsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button(L.s("generic_action_done")) { dismiss() } }
             }
-            .sheet(item: $renaming) { tag in
-                RenameTagSheet(tag: tag, mergeTarget: { state.mergeTarget(tagId: tag.tagId, name: $0) }) {
-                    viewModel.rename(tagId: tag.tagId, name: $0)
+            .sheet(item: $editing) { tag in
+                EditTagSheet(tag: tag, mergeTarget: { state.mergeTarget(tagId: tag.tagId, name: $0) }) {
+                    viewModel.update(tagId: tag.tagId, name: $0, color: $1)
                 }
             }
             .alert(
@@ -161,64 +206,75 @@ struct ManageTagsSheet: View {
     }
 }
 
-/// Asks for a tag's new name, and says so if there's already a tag of that name, which it then merges into
-private struct RenameTagSheet: View {
+/// Asks for a tag's name and color; if there's already another tag of that name, it offers to combine them instead
+private struct EditTagSheet: View {
     let tag: SongTag
     /// The tag that already has the name
     let mergeTarget: (String) -> SongTag?
-    let onRename: (String) -> Void
+    let onSave: (_ name: String, _ color: String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
+    @State private var color: String
     @FocusState private var focused: Bool
 
-    init(tag: SongTag, mergeTarget: @escaping (String) -> SongTag?, onRename: @escaping (String) -> Void) {
+    init(tag: SongTag, mergeTarget: @escaping (String) -> SongTag?, onSave: @escaping (_ name: String, _ color: String) -> Void) {
         self.tag = tag
         self.mergeTarget = mergeTarget
-        self.onRename = onRename
+        self.onSave = onSave
         _name = State(initialValue: tag.name)
+        _color = State(initialValue: tag.color)
     }
 
     var body: some View {
         let target = mergeTarget(name)
         let clean = SongTag.cleanName(name)
-        let canRename = !clean.isEmpty && clean != tag.name
+        let canSave = !clean.isEmpty && (clean != tag.name || color != tag.color)
         NavigationStack {
             Form {
                 Section {
-                    TextField(L.s("title_rename_tag"), text: $name)
+                    TextField(L.s("title_edit_tag"), text: $name)
                         .focused($focused)
                         .submitLabel(.done)
-                        // merging can't be undone, so it takes the button that says so
-                        .onSubmit { if canRename && target == nil { rename() } }
+                        // combining can't be undone, so it takes the button that says so
+                        .onSubmit { if canSave && target == nil { save() } }
                         .onChange(of: name) { _, typed in
                             if typed.utf16.count > SongTag.maxNameLength { name = SongTag.cleanName(typed) }
                         }
                 } footer: {
-                    if let target { Text(L.s("tag_merge_message", target.name)) }
+                    if let target { Text(L.s("tag_combine_message", target.name)) }
+                }
+                Section {
+                    if let target {
+                        // the other tag's color is the one that stays, so there's none to choose
+                        TagLabel(name: target.name, color: target.color)
+                    } else {
+                        TagLabel(name: clean.isEmpty ? tag.name : clean, color: color)
+                        TagColorPicker(color: $color)
+                    }
                 }
             }
-            .navigationTitle(L.s("title_rename_tag"))
+            .navigationTitle(L.s("title_edit_tag"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L.s("generic_action_cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L.s(target == nil ? "action_rename" : "action_merge"), action: rename).disabled(!canRename)
+                    Button(L.s(target == nil ? "generic_action_save" : "action_combine_tags"), action: save).disabled(!canSave)
                 }
             }
             .onAppear { focused = true }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 
-    private func rename() {
-        onRename(name)
+    private func save() {
+        onSave(name, color)
         dismiss()
     }
 }
 
-/// The last item of a menu of tags, which opens the list to rename and delete them
+/// The last item of a menu of tags, which opens the list to change and delete them
 struct ManageTagsButton: View {
     let action: () -> Void
 
@@ -241,6 +297,6 @@ private struct ManageTagsModifier: ViewModifier {
 }
 
 extension View {
-    /// Opens the list to rename and delete tags in while `isPresented`
+    /// Opens the list to change and delete tags in while `isPresented`
     func manageTagsSheet(isPresented: Binding<Bool>) -> some View { modifier(ManageTagsModifier(isPresented: isPresented)) }
 }

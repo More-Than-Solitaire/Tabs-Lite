@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.data.tab.Tab
@@ -51,8 +52,8 @@ fun SongListView(
     onToggleSelected: ((entryId: Int) -> Unit)? = null,
     /** The tabs moderators answered about that the user hasn't seen the answer to, marked with an icon */
     newResponseTabIds: Set<String> = emptySet(),
-    /** The names of the user's tags on each song, by its tab's ID */
-    tagNames: Map<String, List<String>> = emptyMap(),
+    /** The user's tags on each song, by its tab's ID */
+    tagsOfTabs: Map<String, List<SongTag>> = emptyMap(),
     /** Scrolls with the songs, above them, and stays while there are none; null for nothing */
     header: (@Composable () -> Unit)? = null,
     /** Scrolls with the songs, below them, and only shows with a [header] while there are none; null for nothing */
@@ -101,7 +102,7 @@ fun SongListView(
                             song = song.tab,
                             selected = song.entry.entryId in selectedEntryIds,
                             hasNewResponse = song.tab.tabId in newResponseTabIds,
-                            tags = tagNames[song.tab.tabId].orEmpty(),
+                            tags = tagsOfTabs[song.tab.tabId].orEmpty(),
                         )
                     }
                     if (footer != null) item(key = "footer") { footer() }

@@ -1199,19 +1199,32 @@
     <string name="title_tags" translation_description="The user's own labels for songs, like Campfire or Easy (NOT guitar tabs, which are called Tabs): title of the list of them, and the menu item and buttons that open it or filter songs by them">Tags</string>
     <string name="tags_find_or_create" translation_description="Label of the field in the list of the user's own labels for songs (NOT guitar tabs), which finds one by its name or names a new one">Find or create a tag</string>
     <string name="tags_about" translation_description="Shown in the list of the user's own labels for songs (NOT guitar tabs) while there are none">Tags are your own labels for songs, like Campfire or Easy. You can filter Favorites and search by them.</string>
-    <string name="action_create_tag" translation_description="Row that makes a new label for songs (NOT a guitar tab). %1$s is the name the user typed">Create \"%1$s\"</string>
-    <string name="action_manage_tags" translation_description="Button that opens the list where the user renames and deletes their labels for songs (NOT guitar tabs), and that list's title">Manage tags</string>
+    <string name="title_new_tag" translation_description="Title of the dialog that asks for the color of a new label for songs (NOT a guitar tab), and the accessibility description of the plus button that opens it">New tag</string>
+    <string name="action_create_tag" translation_description="Button that makes a new label for songs (NOT a guitar tab), after choosing its color">Create</string>
+    <string name="tags_create_hint" translation_description="Shown when none of the user's labels for songs (NOT guitar tabs) has the name they typed, %1$s, in it. The + is a button in the field above">Tap + to make a tag called \"%1$s\".</string>
+    <string name="action_manage_tags" translation_description="Button that opens the list where the user changes and deletes their labels for songs (NOT guitar tabs), and that list's title">Manage tags</string>
     <string name="action_edit_tags" translation_description="Accessibility description of what a tap on a song's labels (NOT guitar tabs) does">Change tags</string>
     <string name="song_tags_description" translation_description="Read by screen readers for the labels the user put on a song (NOT guitar tabs). %1$s is their names, with commas between them">Tags: %1$s</string>
     <plurals name="tag_song_count" translation_description="How many songs have one of the user's labels">
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>
     </plurals>
-    <string name="title_rename_tag" translation_description="Title of the dialog that asks for a new name for one of the user's labels for songs (NOT a guitar tab)">Rename tag</string>
-    <string name="action_rename" translation_description="Button that saves the new name of one of the user's labels for songs">Rename</string>
-    <string name="action_merge" translation_description="Button that turns two of the user's labels for songs into one, when they rename one to the other's name">Merge</string>
-    <string name="tag_merge_message" translation_description="Shown when the user renames one of their labels for songs (NOT guitar tabs) to a name another one already has. %1$s is that name">You already have %1$s. Merging puts the songs of both in it.</string>
-    <string name="action_rename_tag" translation_description="Accessibility description of the button that renames one of the user's labels for songs. %1$s is its name">Rename %1$s</string>
+    <string name="title_edit_tag" translation_description="Title of the dialog that changes the name and color of one of the user's labels for songs (NOT a guitar tab)">Edit tag</string>
+    <string name="action_combine_tags" translation_description="Button that turns two of the user's labels for songs (NOT guitar tabs) into one, when they give one the other's name">Combine tags</string>
+    <string name="tag_combine_message" translation_description="Shown when the user gives one of their labels for songs (NOT guitar tabs) a name another one already has. %1$s is that name">You already have a tag called \"%1$s\". Combine them into one tag? It will be on the songs of both.</string>
+    <string name="action_edit_tag" translation_description="Accessibility description of the button that changes the name and color of one of the user's labels for songs. %1$s is its name">Edit %1$s</string>
+    <string name="tag_color_red" translation_description="A color to choose for one of the user's labels for songs, read by screen readers">Red</string>
+    <string name="tag_color_orange" translation_description="A color to choose for one of the user's labels for songs, read by screen readers">Orange</string>
+    <string name="tag_color_yellow" translation_description="A color to choose for one of the user's labels for songs, read by screen readers">Yellow</string>
+    <string name="tag_color_green" translation_description="A color to choose for one of the user's labels for songs, read by screen readers">Green</string>
+    <string name="tag_color_teal" translation_description="A color to choose for one of the user's labels for songs, read by screen readers">Teal</string>
+    <string name="tag_color_blue" translation_description="A color to choose for one of the user's labels for songs, read by screen readers">Blue</string>
+    <string name="tag_color_purple" translation_description="A color to choose for one of the user's labels for songs, read by screen readers">Purple</string>
+    <string name="tag_color_pink" translation_description="A color to choose for one of the user's labels for songs, read by screen readers">Pink</string>
+    <string name="tag_color_brown" translation_description="A color to choose for one of the user's labels for songs, read by screen readers">Brown</string>
+    <string name="tag_color_gray" translation_description="A color to choose for one of the user's labels for songs, read by screen readers">Gray</string>
+    <string name="tag_on_some_songs" translation_description="Read by screen readers for one of the user's labels for songs (NOT guitar tabs), while several songs are picked and only some of them have it">On some of the songs</string>
+    <string name="tag_color_custom" translation_description="Read by screen readers for a label's color that isn't one of the ones to choose from">Other color</string>
     <string name="action_delete_tag" translation_description="Accessibility description of the button that deletes one of the user's labels for songs. %1$s is its name">Delete %1$s</string>
     <string name="tag_delete_confirm_title" translation_description="Title of the dialog that asks whether to delete one of the user's labels for songs. %1$s is its name">Delete %1$s?</string>
     <string name="tag_delete_confirm_message" translation_description="Text of the dialog that asks whether to delete one of the user's labels for songs (NOT a guitar tab)">The tag is removed from all your songs. The songs stay.</string>
@@ -1240,6 +1253,7 @@
     <string name="saved_search_label" translation_description="Accessibility description of the icon that marks a saved search in the list of playlists">Saved search</string>
     <string name="saved_search_recently_played" translation_description="Name of the saved search every user starts with, which lists the songs they played last">Recently played</string>
     <string name="saved_search_rename_title" translation_description="Title of the dialog that renames a saved search">Rename saved search</string>
+    <string name="action_rename" translation_description="Button that saves the new name of a saved search, and the menu item that asks for one">Rename</string>
     <string name="saved_search_update" translation_description="Button that saves the changed filters to the saved search that is open">Update</string>
     <string name="saved_search_save_as_new" translation_description="Button that saves the changed filters as another saved search, leaving the open one as it was">Save as new</string>
     <string name="saved_search_missing_tag" translation_description="Shown on a saved search that looked for songs with one of the user\'s own labels, which was deleted">A tag this search used was deleted, so it finds songs without it.</string>

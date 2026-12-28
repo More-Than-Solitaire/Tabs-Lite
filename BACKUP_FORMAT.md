@@ -9,7 +9,7 @@ The JSON file that Export backup writes and Import backup reads, on Android and 
     { "playlistId": -1, "title": "Favorites", "description": "", "userCreated": false, "entries": [{ "tabId": "7567-1052518", "transpose": 0 }] }
   ],
   "tags": [
-    { "name": "Campfire", "tabIds": ["7567-1052518"] }
+    { "name": "Campfire", "color": "#F76B15", "tabIds": ["7567-1052518"] }
   ],
   "savedSearches": [
     { "name": "Fireside Oasis", "query": "oasis", "kinds": ["Chords"], "tags": ["Campfire"], "recent": "played" }
@@ -28,7 +28,7 @@ The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylis
 - Anything unknown is ignored, anything missing is left as it is on the device, and a setting with a value that isn't valid is skipped on its own. So adding a section, a setting or an option needs no new version.
 - `formatVersion` goes up only for a change that older versions would read wrongly. They then say that the file is from a newer version (apps up to 5.1.2 ignore it). A file without one is from before it was written, and is version 1.
 - `playlists` keeps its shape: every released version reads it, and ignores what's beside it.
-- `tags` are the user's own tags with the IDs of their songs' tabs, which needn't be in a playlist. Importing adds the songs to the tag of the same name (ignoring case and accents), or makes one, and never removes a tag. Names are cut to 30 characters; one that can't be read is skipped. Apps up to 5.1.2 ignore the section.
+- `tags` are the user's own tags with the IDs of their songs' tabs, which needn't be in a playlist. Importing adds the songs to the tag of the same name (ignoring case and accents), or makes one, and never removes a tag. A new tag gets the file's `color`, any `#RRGGBB`, or one the app picks if there's none or it can't be read; a tag there already is keeps its own. Names are cut to 30 characters; one that can't be read is skipped. Apps up to 5.1.2 ignore the section.
 - `savedSearches` are the searches the user saved: what was typed (`query`), the names of the kinds of tab (the usual ones if there are none: all of them for `recent`, and the ones chosen in settings otherwise), the names of tags and `recent` (`opened`, `played`, or left out for any song). `name` is only left out for a "Recently played" that was changed but not renamed; one that wasn't changed isn't in the file. Importing leaves out a search the user already has, and one with nothing left to look for. The songs that were opened and played are never in the file.
 - Never rename a setting or an option, or use an old name for something else. The names are written out in `PortableSettings`, apart from the Kotlin and database ones, which can change.
 - Importing a setting does what choosing it by hand does: values are checked, and those that need Tabs Lite Pro or an account are skipped without it.

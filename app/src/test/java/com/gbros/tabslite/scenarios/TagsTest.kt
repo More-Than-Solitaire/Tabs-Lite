@@ -3,7 +3,9 @@ package com.gbros.tabslite.scenarios
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.filter.FilterGroup
 import com.gbros.tabslite.data.filter.FilterValue
+import com.gbros.tabslite.data.tag.TagColor
 import com.gbros.tabslite.data.tag.TagRepository.Change
+import com.gbros.tabslite.data.tag.TagRepository.NewTag
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestHomeScreen
@@ -31,7 +33,7 @@ class TagsTest {
         val screen = newTabScreen(tab.tabId)
         settle()
         if (favorite) screen.tapFavorite()
-        if (tags.isNotEmpty()) screen.changeTags(Change(create = tags.toList()))
+        if (tags.isNotEmpty()) screen.changeTags(Change(create = tags.map { NewTag(it) }))
         settle()
         return tab.tabId
     }
@@ -40,7 +42,7 @@ class TagsTest {
     private fun TestApp.tagsOf(tabId: String): List<String> {
         val screen = newTabScreen(tabId)
         settle()
-        return screen.state.shown().tagChecklist.names
+        return screen.state.shown().tagChecklist.onAll.map { it.name }
     }
 
     /** The names of the favorites shown */
@@ -70,7 +72,7 @@ class TagsTest {
         newTabScreen(wonderwall).changeTags(Change(remove = setOf(tagId("Campfire"))))
         settle()
         assertEquals(listOf("easy"), tagsOf(wonderwall))
-        assertEquals(mapOf(wonderwall to listOf("easy"), creep to listOf("Campfire")), newHome().also { settle() }.state.shown().tagNames)
+        assertEquals(mapOf(wonderwall to listOf("easy"), creep to listOf("Campfire")), newHome().also { settle() }.state.shown().tagsOfTabs.mapValues { (_, tags) -> tags.map { it.name } })
     }
 
     @Test
@@ -119,7 +121,7 @@ class TagsTest {
         val easy = tagId("Easy")
         assertEquals(setOf(easy), home.state.shown().selection.tagChecklist.withSome)
 
-        home.changePickedSongsTags(Change(add = setOf(easy), create = listOf("Set 1")))
+        home.changePickedSongsTags(Change(add = setOf(easy), create = listOf(NewTag("Set 1"))))
         settle()
         assertEquals(Message.TagsChanged, home.state.shown().userMessage?.message)
         assertFalse(home.state.shown().selection.isSelecting)
@@ -144,9 +146,9 @@ class TagsTest {
         settle()
         assertEquals(listOf("Campfire" to 1, "Easy" to 1, "Simple" to 1), manage.state.shown().tags.map { it.tag.name to it.songCount })
 
-        manage.rename("Campfire", "Bonfire")
+        manage.update("Campfire", "Bonfire")
         settle()
-        manage.rename("Simple", "easy")
+        manage.update("Simple", "easy")
         settle()
         assertEquals(listOf("Bonfire" to 1, "Easy" to 2), manage.state.shown().tags.map { it.tag.name to it.songCount })
         assertEquals(listOf("Easy"), tagsOf(creep))
@@ -155,6 +157,41 @@ class TagsTest {
         settle()
         assertEquals(listOf("Bonfire"), tagsOf(wonderwall))
         assertEquals(listOf("Creep", "Wonderwall"), shownIn(newHome()))
+    }
+
+    @Test
+    fun aTagHasTheColorItWasGiven() = app.scenario {
+        val wonderwall = addSong("Wonderwall", true)
+        newTabScreen(wonderwall).changeTags(Change(create = listOf(NewTag("Campfire", "#123abc"), NewTag("Easy"), NewTag("Sad", "blue"))))
+        settle()
+        val manage = newManageTags()
+        settle()
+        fun colors() = manage.state.shown().tags.associate { it.tag.name to it.tag.color }
+        // one without a color that can be read gets one the others don't have
+        assertEquals(mapOf("Campfire" to "#123ABC", "Easy" to TagColor.Red.hex, "Sad" to TagColor.Orange.hex), colors())
+
+        manage.update("Easy", "Easy", TagColor.Teal.hex)
+        settle()
+        assertEquals(TagColor.Teal.hex, colors()["Easy"])
+
+        // the tag that stays keeps its color
+        manage.update("Sad", "Campfire", TagColor.Gray.hex)
+        settle()
+        assertEquals(mapOf("Campfire" to "#123ABC", "Easy" to TagColor.Teal.hex), colors())
+    }
+
+    @Test
+    fun aBackupKeepsColorsButDoesNotChangeOnesHere() = app.scenario {
+        val tab = backend.addTab(songName = "Yesterday", artistName = "The Beatles").tabId
+        addSong("Wonderwall", true, "Easy")
+        newHome().also { settle() }.importPlaylists(
+            """{"formatVersion":1,"playlists":[],"tags":[{"name":"easy","color":"#123ABC","tabIds":["$tab"]},{"name":"Sad","color":"#123ABC","tabIds":["$tab"]}]}"""
+        )
+        settle()
+        assertEquals(
+            mapOf("Easy" to TagColor.Red.hex, "Sad" to "#123ABC"),
+            newManageTags().also { settle() }.state.shown().tags.associate { it.tag.name to it.tag.color },
+        )
     }
 
     @Test
@@ -211,8 +248,8 @@ class FossTagsTest {
         val tab = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
         val screen = newTabScreen(tab.tabId)
         settle()
-        screen.changeTags(Change(create = listOf("Campfire")))
+        screen.changeTags(Change(create = listOf(NewTag("Campfire"))))
         settle()
-        assertEquals(listOf("Campfire"), screen.state.shown().tagChecklist.names)
+        assertEquals(listOf("Campfire"), screen.state.shown().tagChecklist.onAll.map { it.name })
     }
 }

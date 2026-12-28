@@ -56,7 +56,7 @@ public final class FakePlaylistViewModel: PlaylistViewModeling {
             checklist: store.checklist(store.playlists.filter { $0.playlistId != playlistId }, tabIds: Set(picked.map(\.tab.tabId))),
             tagChecklist: store.tagChecklist(tabIds: Set(picked.map(\.tab.tabId)))
         )
-        state.tagNames = store.tagNames
+        state.tagsOfTabs = store.tagsOfTabs
         state.selection.canAddToFavorites = state.songs.contains { selectedEntryIds.contains($0.entry.entryId) && !store.isFavorite($0.tab.tabId) }
         state.selection.canRemove = !selectedEntryIds.isEmpty && selectedEntryIds.isSubset(of: state.songs.map(\.entry.entryId))
         state.userMessage = userMessage

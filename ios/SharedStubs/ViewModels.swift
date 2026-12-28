@@ -503,11 +503,11 @@ public protocol AccountViewModeling: AnyObject, Observable {
     func dismissError()
 }
 
-/// `ui.tags.ManageTagsViewModel`: renaming and deleting the user's tags
+/// `ui.tags.ManageTagsViewModel`: changing and deleting the user's tags
 public protocol ManageTagsViewModeling: AnyObject, Observable {
     var state: ManageTagsUiState { get }
-    /// Renames the tag, or merges it into the one that already has the name (`ManageTagsUiState.mergeTarget`)
-    func rename(tagId: Int, name: String)
+    /// Gives the tag another name and color, or combines it with the one that already has the name (`ManageTagsUiState.mergeTarget`)
+    func update(tagId: Int, name: String, color: String)
     /// Deletes the tag; its songs stay
     func delete(tagId: Int)
 }

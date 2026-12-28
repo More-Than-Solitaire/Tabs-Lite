@@ -66,7 +66,7 @@ describe('libraryStats', () => {
     library = updatePlaylist(library, gig.id, (p) => appendEntry(appendEntry(p, 'tab-1', 0), 'tab-2', 0));
     [library] = createPlaylist(library, 'Practice', '  ');
 
-    const tagged = (id: string, ...tabIds: string[]) => ({ id, name: id, dateCreated: 0, entries: tabIds.map((tabId) => ({ tabId, dateAdded: 0 })) });
+    const tagged = (id: string, ...tabIds: string[]) => ({ id, name: id, color: '#E5484D', dateCreated: 0, entries: tabIds.map((tabId) => ({ tabId, dateAdded: 0 })) });
     const stats = libraryStats(library, [tagged('Easy', 'tab-1', 'tab-3'), tagged('Slow', 'tab-1')]);
 
     expect(stats.totals).toEqual({ playlists: 2, playlists_with_description: 1, playlist_tabs: 2, favorites: 1, tags: 2, tagged_tabs: 2 });

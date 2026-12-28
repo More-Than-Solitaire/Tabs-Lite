@@ -157,7 +157,7 @@ object UsageMetrics {
         count("tags.changed", null, mapOf("from" to from, "song_count" to songCount.coerceAtMost(MAX_REPORTED_COUNT), "added" to added, "removed" to removed, "created" to created))
     }
 
-    /** The user did [action] ("rename", "merge" or "delete") with one of their tags */
+    /** The user did [action] ("rename", "color", "merge" or "delete") with one of their tags */
     fun tagManaged(action: String) {
         count("tags.managed", null, mapOf("action" to action))
     }

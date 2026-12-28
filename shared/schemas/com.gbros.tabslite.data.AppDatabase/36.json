@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 36,
-    "identityHash": "5d9f26539c88a37e21ee3623e579fe82",
+    "identityHash": "09b85bac7d0524aecd80abd44c750422",
     "entities": [
       {
         "tableName": "tabs",
@@ -784,7 +784,7 @@
       },
       {
         "tableName": "tag",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `sync_id` TEXT NOT NULL, `date_created` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `color` TEXT NOT NULL DEFAULT '#0090FF', `sync_id` TEXT NOT NULL, `date_created` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "tagId",
@@ -797,6 +797,13 @@
             "columnName": "name",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "color",
+            "columnName": "color",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'#0090FF'"
           },
           {
             "fieldPath": "syncId",
@@ -872,6 +879,75 @@
         ]
       },
       {
+        "tableName": "tag_sync_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sync_id` TEXT NOT NULL, `last_synced_hash` TEXT NOT NULL, `last_synced_content` TEXT, PRIMARY KEY(`sync_id`))",
+        "fields": [
+          {
+            "fieldPath": "syncId",
+            "columnName": "sync_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSyncedHash",
+            "columnName": "last_synced_hash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSyncedContent",
+            "columnName": "last_synced_content",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sync_id"
+          ]
+        }
+      },
+      {
+        "tableName": "saved_tag_sync_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`account_uid` TEXT NOT NULL, `sync_id` TEXT NOT NULL, `local_sync_id` TEXT, `last_synced_hash` TEXT, `last_synced_content` TEXT, PRIMARY KEY(`account_uid`, `sync_id`))",
+        "fields": [
+          {
+            "fieldPath": "accountUid",
+            "columnName": "account_uid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncId",
+            "columnName": "sync_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localSyncId",
+            "columnName": "local_sync_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastSyncedHash",
+            "columnName": "last_synced_hash",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastSyncedContent",
+            "columnName": "last_synced_content",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "account_uid",
+            "sync_id"
+          ]
+        }
+      },
+      {
         "tableName": "saved_search",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sync_id` TEXT NOT NULL, `name` TEXT, `search_query` TEXT NOT NULL, `kinds` TEXT NOT NULL, `tags` TEXT NOT NULL, `recent` TEXT, `date_created` INTEGER NOT NULL, `date_modified` INTEGER NOT NULL)",
         "fields": [
@@ -945,149 +1021,11 @@
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_saved_search_sync_id` ON `${TABLE_NAME}` (`sync_id`)"
           }
         ]
-      },
-      {
-        "tableName": "tag_sync_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sync_id` TEXT NOT NULL, `last_synced_hash` TEXT NOT NULL, `last_synced_content` TEXT, PRIMARY KEY(`sync_id`))",
-        "fields": [
-          {
-            "fieldPath": "syncId",
-            "columnName": "sync_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastSyncedHash",
-            "columnName": "last_synced_hash",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastSyncedContent",
-            "columnName": "last_synced_content",
-            "affinity": "TEXT"
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "sync_id"
-          ]
-        }
-      },
-      {
-        "tableName": "saved_tag_sync_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`account_uid` TEXT NOT NULL, `sync_id` TEXT NOT NULL, `local_sync_id` TEXT, `last_synced_hash` TEXT, `last_synced_content` TEXT, PRIMARY KEY(`account_uid`, `sync_id`))",
-        "fields": [
-          {
-            "fieldPath": "accountUid",
-            "columnName": "account_uid",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "syncId",
-            "columnName": "sync_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "localSyncId",
-            "columnName": "local_sync_id",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "lastSyncedHash",
-            "columnName": "last_synced_hash",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "lastSyncedContent",
-            "columnName": "last_synced_content",
-            "affinity": "TEXT"
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "account_uid",
-            "sync_id"
-          ]
-        }
-      },
-      {
-        "tableName": "search_sync_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sync_id` TEXT NOT NULL, `last_synced_hash` TEXT NOT NULL, `last_synced_content` TEXT, PRIMARY KEY(`sync_id`))",
-        "fields": [
-          {
-            "fieldPath": "syncId",
-            "columnName": "sync_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastSyncedHash",
-            "columnName": "last_synced_hash",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastSyncedContent",
-            "columnName": "last_synced_content",
-            "affinity": "TEXT"
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "sync_id"
-          ]
-        }
-      },
-      {
-        "tableName": "saved_search_sync_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`account_uid` TEXT NOT NULL, `sync_id` TEXT NOT NULL, `local_sync_id` TEXT, `last_synced_hash` TEXT, `last_synced_content` TEXT, PRIMARY KEY(`account_uid`, `sync_id`))",
-        "fields": [
-          {
-            "fieldPath": "accountUid",
-            "columnName": "account_uid",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "syncId",
-            "columnName": "sync_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "localSyncId",
-            "columnName": "local_sync_id",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "lastSyncedHash",
-            "columnName": "last_synced_hash",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "lastSyncedContent",
-            "columnName": "last_synced_content",
-            "affinity": "TEXT"
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "account_uid",
-            "sync_id"
-          ]
-        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5d9f26539c88a37e21ee3623e579fe82')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '09b85bac7d0524aecd80abd44c750422')"
     ]
   }
 }

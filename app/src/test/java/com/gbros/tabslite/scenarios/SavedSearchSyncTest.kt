@@ -3,6 +3,7 @@ package com.gbros.tabslite.scenarios
 import com.gbros.tabslite.data.history.Recent
 import com.gbros.tabslite.data.search.SavedSearch
 import com.gbros.tabslite.data.tag.TagRepository.Change
+import com.gbros.tabslite.data.tag.TagRepository.NewTag
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestSearchScreen
 import com.gbros.tabslite.ui.home.PlaylistsItem
@@ -161,7 +162,7 @@ class SavedSearchSyncTest {
     @Test
     fun aSearchKeepsItsTagWhenAnotherAccountGivesTheTagANewId() = app.scenario {
         val tab = backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId
-        newTabScreen(tab).changeTags(Change(create = listOf("Campfire")))
+        newTabScreen(tab).changeTags(Change(create = listOf(NewTag("Campfire"))))
         settle()
         signInWithPro("first")
         val tags = newManageTags().also { settle() }

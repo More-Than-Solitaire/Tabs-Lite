@@ -6,6 +6,7 @@ import com.gbros.tabslite.data.search.SavedSearchDetails
 import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.data.tab.TabType
 import com.gbros.tabslite.data.tag.TagRepository.Change
+import com.gbros.tabslite.data.tag.TagRepository.NewTag
 import com.gbros.tabslite.testing.FakeTabsBackend
 import com.gbros.tabslite.testing.TestApp
 import com.gbros.tabslite.testing.TestHomeScreen
@@ -201,7 +202,7 @@ class SavedSearchTest {
     fun aSearchWhoseTagIsDeletedSaysSoAndNeverListsEverySong() = app.scenario {
         val tab = newTabScreen(addSong("Wonderwall"))
         settle()
-        tab.changeTags(Change(create = listOf("Campfire")))
+        tab.changeTags(Change(create = listOf(NewTag("Campfire"))))
         settle()
         val tags = newManageTags().also { settle() }
         val search = newSearch("", setOf(tags.idOf("Campfire")))
@@ -222,7 +223,7 @@ class SavedSearchTest {
     fun aMergedTagIsStillSearchedFor() = app.scenario {
         val tab = newTabScreen(addSong("Wonderwall"))
         settle()
-        tab.changeTags(Change(create = listOf("Easy", "Simple")))
+        tab.changeTags(Change(create = listOf(NewTag("Easy"), NewTag("Simple"))))
         settle()
         val tags = newManageTags().also { settle() }
         newSearch("", setOf(tags.idOf("Simple"))).also { settle() }.save("Simple ones")
@@ -275,7 +276,7 @@ class SavedSearchTest {
     fun aBackupHasTheSavedSearchesWithTheirTagsByName() = app.scenario {
         val tab = newTabScreen(addSong("Wonderwall"))
         settle()
-        tab.changeTags(Change(create = listOf("Campfire")))
+        tab.changeTags(Change(create = listOf(NewTag("Campfire"))))
         settle()
         newSearch("oasis", setOf(newManageTags().also { settle() }.idOf("Campfire")), Recent.Opened).also { settle() }.save("Mix")
         settle()

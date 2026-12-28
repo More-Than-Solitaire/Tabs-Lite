@@ -8,8 +8,8 @@ struct SongRow: View {
     var showVersion = false
     /// Moderators answered about the tab, and the user hasn't seen that yet
     var hasNewResponse = false
-    /// The names of the user's tags on the song
-    var tagNames: [String] = []
+    /// The user's tags on the song
+    var tags: [SongTag] = []
     /// One more line, or nil for none
     var detail: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -32,7 +32,7 @@ struct SongRow: View {
                     if tab.capo > 0 { Text(L.s("song_version_capo", tab.capo)).font(.caption).foregroundStyle(.secondary) }
                     if let status = tab.reviewStatus { status.font(.caption).foregroundStyle(.secondary) }
                 }
-                if !tagNames.isEmpty { TagNames(names: tagNames).font(.caption).lineLimit(1) }
+                if !tags.isEmpty { TagLabelLine(tags: tags).font(.caption) }
                 if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
             }
             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }

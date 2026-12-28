@@ -84,10 +84,9 @@ struct TabSearchModifier: ViewModifier {
             if !viewModel.tags.tags.isEmpty {
                 FilterMenu(title: L.s("title_tags"), isActive: !viewModel.tags.picked.isEmpty) {
                     ForEach(viewModel.tags.tags) { item in
-                        Toggle(
-                            L.s("filter_value_with_count", item.tag.name, item.songCount),
-                            isOn: Binding(get: { item.picked }, set: { _ in viewModel.onTagToggled(tagId: item.id) })
-                        )
+                        Toggle(isOn: Binding(get: { item.picked }, set: { _ in viewModel.onTagToggled(tagId: item.id) })) {
+                            TagMenuLabel(title: L.s("filter_value_with_count", item.tag.name, item.songCount), color: item.tag.color)
+                        }
                     }
                     ManageTagsButton { managingTags = true }
                 }

@@ -140,8 +140,8 @@ class PlaylistBackupTest {
 
     @Test
     fun readsTagsAndSkipsOnesItCantRead() {
-        val result = success("""{"formatVersion":1,"playlists":[],"tags":[{"name":"Campfire","tabIds":["1","2"]},{"tabIds":["3"]},7,{"name":"Easy"}]}""")
-        assertEquals(listOf(TagBackup("Campfire", listOf("1", "2")), TagBackup("Easy")), result.tags)
+        val result = success("""{"formatVersion":1,"playlists":[],"tags":[{"name":"Campfire","color":"#F76B15","tabIds":["1","2"]},{"tabIds":["3"]},7,{"name":"Easy"}]}""")
+        assertEquals(listOf(TagBackup("Campfire", "#F76B15", listOf("1", "2")), TagBackup("Easy")), result.tags)
         assertTrue(result.hasSongs)
         // files from before there were tags
         assertEquals(emptyList(), success(backup(playlistJson(7, "Empty"))).tags)
