@@ -379,6 +379,27 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertTrue(search.state.canSave)
     }
 
+    func testFavoritesNotPlayedRecentlyNeedAPlayHistory() {
+        let store = FakeStore()
+        let home = FakeHomeViewModel(store: store)
+        home.sortFavorites(sortBy: .notPlayedRecently)
+        XCTAssertEqual(home.state.favorites.sortBy, .notPlayedRecently)
+        XCTAssertNotNil(home.state.favorites.lastPlayed?["sample-amazing-grace"])
+        XCTAssertFalse(home.state.popular.sortOptions.contains(.notPlayedRecently))
+
+        store.settings.keepPlayHistory = false
+        XCTAssertEqual(home.state.favorites.sortBy, .dateAdded)
+        XCTAssertNil(home.state.favorites.lastPlayed)
+        XCTAssertFalse(home.state.favorites.sortOptions.contains(.notPlayedRecently))
+    }
+
+    func testAFavoriteSaysWhenItWasLastPlayed() {
+        let monthsAgo = Date().addingTimeInterval(-100 * 24 * 3600)
+        XCTAssertEqual(L.lastPlayed(monthsAgo, addedAt: 1), "Last played 3 months ago")
+        XCTAssertEqual(L.lastPlayed(nil, addedAt: Int64(monthsAgo.timeIntervalSince1970 * 1000)), "No recorded plays · Added 3 months ago")
+        XCTAssertEqual(L.lastPlayed(nil, addedAt: 0), "No recorded plays")
+    }
+
     func testADeletedSavedSearchCanBeBroughtBack() {
         let store = FakeStore()
         let home = FakeHomeViewModel(store: store)

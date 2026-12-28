@@ -22,7 +22,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlin.enums.EnumEntries
 import kotlin.enums.enumEntries
 
 /**
@@ -37,7 +36,7 @@ internal object PortableSettings {
         choice("songColumns", { it.songColumns }, ::songColumnsName) { setSongColumns(it) },
         choice("tabViewMode", { it.tabViewMode }, ::tabViewModeName) { setTabViewMode(it) },
         choice("favoritesSort", { it.favoritesSort }, ::sortName) { setFavoritesSort(it) },
-        choice("popularSort", { it.popularSort }, ::sortName) { setPopularSort(it) },
+        choice("popularSort", { it.popularSort }, ::sortName, options = SortBy.FOR_POPULAR) { setPopularSort(it) },
         choice("playlistSort", { it.playlistSort }, ::playlistsSortName) { setPlaylistSort(it) },
         searchTabTypes(),
 
@@ -91,18 +90,19 @@ internal object PortableSettings {
         save = save,
     )
 
-    /** A setting with a fixed list of options, as the option's [nameOf] */
+    /** A setting with a fixed list of [options], as the option's [nameOf] */
     private inline fun <reified T : Enum<T>> choice(
         name: String,
         crossinline get: (Settings) -> T,
         noinline nameOf: (T) -> String,
+        options: List<T> = enumEntries<T>(),
         noinline withoutPro: (T) -> T? = { it },
         noinline needsAccount: (T) -> Boolean = { false },
         noinline save: suspend SettingsRepository.(T) -> Unit,
     ) = PortableSetting(
         name,
         { JsonPrimitive(nameOf(get(it))) },
-        { element, _ -> enumEntries<T>().named(element, nameOf) },
+        { element, _ -> options.named(element, nameOf) },
         withoutPro,
         needsAccount,
         save,
@@ -250,7 +250,7 @@ internal object PortableSettings {
     private fun JsonElement.textOrNull(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     /** The entry whose [nameOf] is [element], or null if there's none */
-    private fun <T : Enum<T>> EnumEntries<T>.named(element: JsonElement, nameOf: (T) -> String): T? {
+    private fun <T : Enum<T>> List<T>.named(element: JsonElement, nameOf: (T) -> String): T? {
         val name = element.textOrNull() ?: return null
         return firstOrNull { nameOf(it) == name }
     }
@@ -291,6 +291,7 @@ internal object PortableSettings {
         SortBy.Name -> "name"
         SortBy.ArtistName -> "artist"
         SortBy.Popularity -> "popularity"
+        SortBy.NotPlayedRecently -> "notPlayedRecently"
     }
 
     /** The playlist order's name in a backup */

@@ -11,6 +11,7 @@ import androidx.room.Update
 import androidx.room.Upsert
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.history.LastPlay
 import com.gbros.tabslite.data.history.Play
 import com.gbros.tabslite.data.history.RecentTab
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
@@ -1304,6 +1305,10 @@ interface DataAccess {
     /** Every tab that was played, once, with when it last was, newest first */
     @Query("SELECT tab_id, MAX(played_at) AS at FROM play_history WHERE played_at IS NOT NULL GROUP BY tab_id ORDER BY at DESC")
     fun observePlayedTabs(): Flow<List<RecentTab>>
+
+    /** Every tab that was played, once, with its song and when it last was */
+    @Query("SELECT play_history.tab_id, tabs.song_id, MAX(played_at) AS at FROM play_history LEFT JOIN tabs ON tabs.id = play_history.tab_id WHERE played_at IS NOT NULL GROUP BY play_history.tab_id")
+    fun observeLastPlays(): Flow<List<LastPlay>>
 
     /** The stored tabs that are in the play history, each once */
     @Query("SELECT * FROM tabs WHERE id IN (SELECT tab_id FROM play_history)")

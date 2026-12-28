@@ -300,7 +300,8 @@ public final class FakeStore {
         case .name: songs.sorted { $0.tab.songName.localizedCaseInsensitiveCompare($1.tab.songName) == .orderedAscending }
         case .popularity: songs.sorted { $0.tab.votes > $1.tab.votes }
         case .artistName: songs.sorted { $0.tab.artistName.localizedCaseInsensitiveCompare($1.tab.artistName) == .orderedAscending }
-        case .dateAdded: songs.sorted { $0.entry.dateAdded > $1.entry.dateAdded }
+        // `notPlayedRecently` needs the visits, so `favorites` sorts by it
+        case .dateAdded, .notPlayedRecently: songs.sorted { $0.entry.dateAdded > $1.entry.dateAdded }
         }
     }
 

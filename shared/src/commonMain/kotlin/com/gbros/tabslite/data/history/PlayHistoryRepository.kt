@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -40,6 +41,12 @@ class PlayHistoryRepository(
         Recent.Opened -> dataAccess.observeOpenedTabs()
         Recent.Played -> dataAccess.observePlayedTabs()
     }
+
+    /** Whether tabs are being added to the history: the user wants one, and this device has one */
+    val keepsHistory: Flow<Boolean> get() = settings.observe { available && it.keepPlayHistory }
+
+    /** When songs were last played */
+    val lastPlays: Flow<LastPlays> get() = dataAccess.observeLastPlays().map { LastPlays(it.toSet()) }.distinctUntilChanged()
 
     /** Forgets everything that was opened or played */
     suspend fun clear() = dataAccess.clearPlayHistory()

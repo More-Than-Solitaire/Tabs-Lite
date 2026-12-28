@@ -167,6 +167,9 @@ class TestHomeScreen internal constructor(
      */
     fun sortFavorites(sortBy: SortBy) = viewModel.sortFavorites(sortBy)
 
+    /** The screen comes to the front, from another screen or another app */
+    fun comeToFront() = viewModel.onShown()
+
     /** Tap Filter above Favorites */
     fun openFavoritesFilter() = viewModel.openFavoritesFilter()
 

@@ -6,9 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.lazy.LazyListState
-import kotlin.math.min
-import android.text.format.DateUtils
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -18,6 +15,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.ButtonDefaults
+import com.gbros.tabslite.ui.common.relativeTime
 import com.gbros.tabslite.ui.common.UserMessageSnackbarHost
 import com.gbros.tabslite.data.search.FoundTab
 import com.gbros.tabslite.data.history.Recent
@@ -510,15 +508,6 @@ private fun LocalResult(found: FoundTab, recent: Recent?, onClick: () -> Unit, o
             DropdownMenuItem(text = { Text(removeLabel) }, onClick = { showMenu = false; onRemoveFromHistory() })
         }
     }
-}
-
-/** How long ago [at] (in ms since the epoch) was, as "2 hours ago", or its date after a week */
-@Composable
-private fun relativeTime(at: Long): String {
-    LocalConfiguration.current  // in another language once that changes
-    val now = System.currentTimeMillis()
-    // never "in 0 minutes" or "0 minutes ago"
-    return DateUtils.getRelativeTimeSpanString(min(at, now - DateUtils.MINUTE_IN_MILLIS), now, DateUtils.MINUTE_IN_MILLIS).toString()
 }
 
 /** A message (or progress indicator) in the middle of the screen, in place of the results */

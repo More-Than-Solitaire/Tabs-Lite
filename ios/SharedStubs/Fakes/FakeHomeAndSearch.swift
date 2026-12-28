@@ -69,7 +69,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
     public var state: HomeUiState {
         var state = HomeUiState()
         let settings = store.settings
-        state.favorites = SongListUiState(songs: FakeStore.sortSongs(store.playlistTabs(Playlist.favoritesPlaylistId), by: settings.favoritesSort), sortBy: settings.favoritesSort)
+        state.favorites = store.favorites()
         if let favoritesFilter { state.favorites = filtered(state.favorites, by: favoritesFilter) }
         state.popular = SongListUiState(songs: FakeStore.sortSongs(store.playlistTabs(Playlist.topTabsPlaylistId), by: settings.popularSort), sortBy: settings.popularSort)
         state.playlists = FakeStore.sortPlaylists(store.playlists, by: settings.playlistSort)
@@ -104,6 +104,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
         if storage.isFull() { userMessage = UserMessage(.messageStorageStillFull, isError: true) } else { storage.restartApp() }
     }
     public func setTextStyle(style: FontStyle) { store.settings.fontStyle = style }
+    public func onShown() {}
     public func sortFavorites(sortBy: SortBy) { store.settings.favoritesSort = sortBy }
     public func openFavoritesFilter() { if favoritesFilter == nil { favoritesFilter = ("", []) } }
     public func closeFavoritesFilter() { favoritesFilter = nil }
@@ -146,7 +147,10 @@ public final class FakeHomeViewModel: HomeViewModeling {
             let more = store.playlistTabs(playlistId).count - shown.count
             if more > 0 { state.moreInPlaylist = .init(playlistId: playlistId, title: state.playlistTitles[playlistId] ?? "", count: more) }
         }
-        return SongListUiState(songs: shown, sortBy: list.sortBy, filter: state)
+        var result = list
+        result.songs = shown
+        result.filter = state
+        return result
     }
     public func sortPopular(sortBy: SortBy) { store.settings.popularSort = sortBy }
     public func sortPlaylists(sortBy: PlaylistsSortBy) { store.settings.playlistSort = sortBy }

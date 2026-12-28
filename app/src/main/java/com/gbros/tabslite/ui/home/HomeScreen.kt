@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -157,9 +158,13 @@ fun NavGraphBuilder.homeScreen(
                 override fun isFull() = isStorageFull(appContext)
                 override fun restartApp() = restartApp(appContext)
             }
-            HomeViewModel(app.tabs, app.playlists, app.tags, app.localSearch, app.savedSearches, app.account, app.settings, app.reviews, storage = storage, feedback = app.feedback, documents = app.documents, folderImporter = app.folderImporter, recentlyPlayedName = recentlyPlayedName)
+            HomeViewModel(app.tabs, app.playlists, app.tags, app.localSearch, app.savedSearches, app.playHistory, app.account, app.settings, app.reviews, storage = storage, feedback = app.feedback, documents = app.documents, folderImporter = app.folderImporter, recentlyPlayedName = recentlyPlayedName)
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
+        LifecycleResumeEffect(viewModel) {
+            viewModel.onShown()
+            onPauseOrDispose {}
+        }
         LaunchedEffect(viewModel) {
             // once the saved songs have been read, the app's start is done
             viewModel.state.first { !it.favorites.isLoading }
@@ -511,7 +516,7 @@ private fun HomeSortByDropdown(page: HomePage, state: HomeUiState, find: FindFie
             FavoritesHeader(state.favorites, find, actions.onSortFavorites, actions.favoritesFilter)
             state.favorites.filter?.takeIf { LocalIsTv.current }?.let { FavoritesFilterRow(it, find, onToggle = actions.favoritesFilter.onToggle) }
         }
-        HomePage.Popular -> SortByDropdown(state.popular.sortBy, SortBy.entries, { it.label() }, actions.onSortPopular)
+        HomePage.Popular -> SortByDropdown(state.popular.sortBy, state.popular.sortOptions, { it.label() }, actions.onSortPopular)
         HomePage.Playlists -> SortByDropdown(state.playlistsSortBy, PlaylistsSortBy.entries, { it.label() }, actions.onSortPlaylists)
     }
 }
@@ -531,6 +536,7 @@ private fun HomePageContent(
         HomePage.Favorites -> SongListView(
             songs = state.favorites.songs,
             isLoading = state.favorites.isLoading,
+            lastPlayed = state.favorites.lastPlayed,
             emptyListText = stringResource(if (state.favorites.isEmpty) R.string.empty_favorites else R.string.favorites_filter_no_results),
             header = state.favorites.filter?.takeIf { it.isFiltering }?.let { filter ->
                 {

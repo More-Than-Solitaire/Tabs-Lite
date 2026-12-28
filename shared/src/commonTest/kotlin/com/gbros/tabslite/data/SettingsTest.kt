@@ -18,6 +18,14 @@ import kotlin.test.Test
 /** Tests of reading [Settings] from stored preferences ([Settings.fromPreferences]) */
 class SettingsTest {
     @Test
+    fun onlyFavoritesAreSortedByWhenSongsWerePlayed() {
+        val settings = Settings.fromPreferences(mapOf(Preference.FAVORITES_SORT to "NotPlayedRecently", Preference.POPULAR_SORT to "NotPlayedRecently"))
+
+        assertEquals(SortBy.NotPlayedRecently, settings.favoritesSort)
+        assertEquals(SortBy.Popularity, settings.popularSort)
+    }
+
+    @Test
     fun aFreshInstallUsesTheDefaults() {
         val settings = Settings.fromPreferences(emptyMap())
 

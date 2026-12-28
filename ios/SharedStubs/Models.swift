@@ -437,7 +437,14 @@ public enum TabLink {
 // MARK: - Settings
 
 /// `com.gbros.tabslite.ui.common.SortBy`
-public enum SortBy: String, CaseIterable, Hashable, Sendable { case dateAdded, name, artistName, popularity }
+public enum SortBy: String, CaseIterable, Hashable, Sendable {
+    case dateAdded, name, artistName, popularity
+    /// The songs last played longest ago first, which only Favorites can be sorted by
+    case notPlayedRecently
+
+    /// The ways Popular can be sorted
+    public static let forPopular = allCases.filter { $0 != .notPlayedRecently }
+}
 
 /// `com.gbros.tabslite.ui.common.PlaylistsSortBy`
 public enum PlaylistsSortBy: String, CaseIterable, Hashable, Sendable { case name, dateAdded, dateModified }
