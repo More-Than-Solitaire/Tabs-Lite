@@ -77,6 +77,9 @@ class SongSelection(
     /** Picks the song in playlist entry [entryId], or unpicks it if it's picked */
     fun toggle(entryId: Int) = picked.update { if (entryId in it) it - entryId else it + entryId }
 
+    /** Picks the songs in playlist entries [entryIds] too */
+    fun select(entryIds: Collection<Int>) = picked.update { it + entryIds }
+
     /** Unpicks every song */
     fun clear() = picked.update { emptySet() }
 

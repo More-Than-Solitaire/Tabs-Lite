@@ -43,6 +43,7 @@ import { displayChord, normalizeTranspose, transposeChord, transposeContent, typ
 import { customizes, effectiveProfile, simplifyContent } from '../model/chordSimplify';
 import { SimplifyChordsDialog, simplifyLabel } from './components/SimplifyChordsDialog';
 import { pageTurnerAction } from '../model/pageTurner';
+import { DEFAULT_TV_FONT_SIZE_SP } from '../model/tvView';
 import { isApplePlatform, tabShortcut, TYPING_SELECTOR } from '../model/shortcuts';
 import { ratingSummary, shortRating } from '../model/rating';
 import { ratingChange, votesBucket } from '../model/usage';
@@ -56,7 +57,7 @@ import { AddToPlaylistDialog } from './components/AddToPlaylistDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';
 import { DEFAULT_FONT_SIZE, loadTabSettings, saveTabSettings, usePreferences, type Preferences, type SortBy, type TabSettings } from '../store/settings';
-import { autoscrollPxPerSecond, autoscrollStep, MAX_FRAME_MS } from '../model/autoscroll';
+import { autoscrollPxPerSecond, autoscrollSpeedStep, autoscrollStep, MAX_FRAME_MS } from '../model/autoscroll';
 import { chordChoice, FIRESTORE_IDS, isStringInstrument } from '../model/chordInstruments';
 import { sendToTv, type CastState } from '../data/cast';
 import { canOfferCast, CastButton, CastProblemMessage } from './components/Cast';
@@ -360,9 +361,12 @@ function TabView({
   useTabShortcuts({
     textBigger: () => onFontSizeChange(1),
     textSmaller: () => onFontSizeChange(-1),
+    textReset: () => (together ? sendToTv({ type: 'Zoom', fontSizeSp: DEFAULT_TV_FONT_SIZE_SP }) : updateSettings(() => ({ fontSize: undefined }))),
     transposeUp: () => setTranspose((t) => t + 1),
     transposeDown: () => setTranspose((t) => t - 1),
     toggleAutoscroll: toggleScrolling,
+    autoscrollFaster: () => stepScrollSpeed(true),
+    autoscrollSlower: () => stepScrollSpeed(false),
     nextSong: playlistShortcut(1),
     previousSong: playlistShortcut(-1),
   });
@@ -440,6 +444,7 @@ function TabView({
     if (prefs.simplifyCustom && !customizes(prefs.chordCustomization, prefs.simplifyLevel)) updatePrefs({ simplifyCustom: false });
     setSimplifying(true);
   };
+  const stepScrollSpeed = (faster: boolean) => changeScrollSpeed(autoscrollSpeedStep((together && cast.tv?.autoscrollSpeed) || settings.autoscrollSpeed, faster));
   const changeScrollSpeed = (autoscrollSpeed: number) => {
     updateSettings(() => ({ autoscrollSpeed }));
     if (together) sendToTv({ type: 'Autoscroll', speed: autoscrollSpeed });
@@ -1502,9 +1507,12 @@ function useHeight(element: { current: HTMLElement | null }, layout: unknown): n
 interface TabShortcutActions {
   textBigger: () => void;
   textSmaller: () => void;
+  textReset: () => void;
   transposeUp: () => void;
   transposeDown: () => void;
   toggleAutoscroll: () => void;
+  autoscrollFaster: () => void;
+  autoscrollSlower: () => void;
   /** Where the next and previous songs of the playlist are, or null where the shortcut does nothing */
   nextSong: string | null;
   previousSong: string | null;

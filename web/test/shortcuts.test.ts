@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { editorShortcut, isApplePlatform, searchShortcut, tabShortcut, type KeyPress } from '../src/model/shortcuts';
+import { editorShortcut, isApplePlatform, isShortcutListKey, searchShortcut, selectionShortcut, tabShortcut, type KeyPress } from '../src/model/shortcuts';
 
 const press = (key: string, mods: Partial<Omit<KeyPress, 'key'>> = {}): KeyPress => ({
   key,
@@ -21,6 +21,12 @@ describe('editorShortcut', () => {
     expect(editorShortcut(press('Z', { ...cmd, shiftKey: true }), true)).toBe('redo');
   });
 
+  it('saves the draft with S', () => {
+    expect(editorShortcut(press('s', ctrl), false)).toBe('save');
+    expect(editorShortcut(press('s', cmd), true)).toBe('save');
+    expect(editorShortcut(press('S', { ...ctrl, shiftKey: true }), false)).toBeNull();
+  });
+
   it('leaves other keys alone', () => {
     expect(editorShortcut(press('z'), false)).toBeNull();
     expect(editorShortcut(press('z', ctrl), true)).toBeNull();
@@ -35,6 +41,7 @@ describe('tabShortcut', () => {
     expect(tabShortcut(press('=', ctrl), false)).toBe('textBigger');
     expect(tabShortcut(press('+', { ...ctrl, shiftKey: true }), false)).toBe('textBigger');
     expect(tabShortcut(press('-', ctrl), false)).toBe('textSmaller');
+    expect(tabShortcut(press('0', ctrl), false)).toBe('textReset');
   });
 
   it('uses ⌘ rather than Ctrl on Apple keyboards', () => {
@@ -52,6 +59,8 @@ describe('tabShortcut', () => {
 
   it('toggles autoscroll and moves through the playlist with Ctrl', () => {
     expect(tabShortcut(press('Enter', ctrl), false)).toBe('toggleAutoscroll');
+    expect(tabShortcut(press('ArrowUp', ctrl), false)).toBe('autoscrollFaster');
+    expect(tabShortcut(press('ArrowDown', ctrl), false)).toBe('autoscrollSlower');
     expect(tabShortcut(press('ArrowRight', ctrl), false)).toBe('nextSong');
     expect(tabShortcut(press('ArrowLeft', ctrl), false)).toBe('previousSong');
     expect(tabShortcut(press('ArrowLeft', { ...ctrl, shiftKey: true }), false)).toBeNull();
@@ -67,23 +76,47 @@ describe('tabShortcut', () => {
   it('ignores other combinations', () => {
     expect(tabShortcut(press('ArrowLeft', { altKey: true }), false)).toBeNull(); // the browser's Back
     expect(tabShortcut(press('=', { ...ctrl, altKey: true }), false)).toBeNull();
-    expect(tabShortcut(press('ArrowUp', ctrl), false)).toBeNull();
+    expect(tabShortcut(press('ArrowUp', { ...ctrl, shiftKey: true }), false)).toBeNull();
+    expect(tabShortcut(press('d', ctrl), false)).toBeNull(); // the browser's bookmark
   });
 });
 
 describe('searchShortcut', () => {
-  it('is Ctrl/⌘ F or /', () => {
+  it('is Ctrl/⌘ F, Ctrl/⌘ K or /', () => {
     expect(searchShortcut(press('f', ctrl), false)).toBe('find');
     expect(searchShortcut(press('F', ctrl), false)).toBe('find');
     expect(searchShortcut(press('f', cmd), true)).toBe('find');
-    expect(searchShortcut(press('/'), false)).toBe('slash');
-    expect(searchShortcut(press('/', { shiftKey: true }), false)).toBe('slash');
+    expect(searchShortcut(press('k', ctrl), false)).toBe('search');
+    expect(searchShortcut(press('k', cmd), true)).toBe('search');
+    expect(searchShortcut(press('/'), false)).toBe('search');
+    expect(searchShortcut(press('/', { shiftKey: true }), false)).toBe('search');
   });
 
   it('is nothing else', () => {
     expect(searchShortcut(press('f'), false)).toBeNull();
     expect(searchShortcut(press('f', { ...ctrl, shiftKey: true }), false)).toBeNull();
     expect(searchShortcut(press('/', ctrl), false)).toBeNull();
+  });
+});
+
+describe('isShortcutListKey', () => {
+  it('is Ctrl/⌘ /', () => {
+    expect(isShortcutListKey(press('/', ctrl), false)).toBe(true);
+    expect(isShortcutListKey(press('/', cmd), true)).toBe(true);
+    expect(isShortcutListKey(press('/'), false)).toBe(false);
+  });
+});
+
+describe('selectionShortcut', () => {
+  it('selects all, removes and clears', () => {
+    expect(selectionShortcut(press('a', ctrl), false)).toBe('selectAll');
+    expect(selectionShortcut(press('Delete'), false)).toBe('remove');
+    expect(selectionShortcut(press('Escape'), false)).toBe('clear');
+  });
+
+  it('is nothing else', () => {
+    expect(selectionShortcut(press('a'), false)).toBeNull();
+    expect(selectionShortcut(press('Delete', ctrl), false)).toBeNull();
   });
 });
 

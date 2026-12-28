@@ -99,6 +99,7 @@ import com.gbros.tabslite.ui.search.TabsSearchBar
 import com.gbros.tabslite.ui.search.TabsSearchBarState
 import com.gbros.tabslite.ui.search.rememberTabsSearchBarState
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.data.playlist.PlaylistTab
 import com.gbros.tabslite.utilities.Screenshot
 import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.utilities.hasMicrophone
@@ -193,6 +194,7 @@ fun NavGraphBuilder.homeScreen(
         val selectionActions = remember(viewModel) {
             SongSelectionActions(
                 onToggleSong = viewModel::toggleSongSelected,
+                onSelectSongs = viewModel::selectSongs,
                 onClear = viewModel::clearSongSelection,
                 onCreatePlaylist = viewModel::createPlaylistForSelectedSongs,
                 onChangePlaylists = viewModel::changeSelectedSongsPlaylists,
@@ -342,6 +344,11 @@ fun HomeScreen(
             onOpenMenu = { showMenu = true },
             onPlaylistsClick = { showPlaylistsDialog = true },
             onRemoveSongsClick = { showRemoveSongsDialog = true },
+            shownSongs = when (currentPage) {
+                HomePage.Favorites -> state.favorites.songs
+                HomePage.Popular -> state.popular.songs
+                HomePage.Playlists -> emptyList()
+            },
         )
     }
     val sortByDropdown: @Composable (HomePage) -> Unit = { page -> HomeSortByDropdown(page, state, find, actions) }
@@ -425,6 +432,8 @@ private fun ColumnScope.HomeSearchBar(
     onOpenMenu: () -> Unit,
     onPlaylistsClick: () -> Unit,
     onRemoveSongsClick: () -> Unit,
+    /** The songs of the page that's showing, which can be selected together */
+    shownSongs: List<PlaylistTab>,
 ) {
     Box {
         TabsSearchBar(
@@ -454,6 +463,7 @@ private fun ColumnScope.HomeSearchBar(
         if (state.selection.isSelecting) {
             SongSelectionTopBar(
                 selection = state.selection,
+                songs = shownSongs,
                 actions = selectionActions,
                 onPlaylistsClick = onPlaylistsClick,
                 onRemoveClick = onRemoveSongsClick,

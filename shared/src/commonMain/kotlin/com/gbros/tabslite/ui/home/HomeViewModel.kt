@@ -458,6 +458,9 @@ class HomeViewModel(
     /** Picks the song in playlist entry [entryId] in Favorites or Popular, or unpicks it */
     fun toggleSongSelected(entryId: Int) = selection.toggle(entryId)
 
+    /** Picks the songs in playlist entries [entryIds], beside those already picked */
+    fun selectSongs(entryIds: Collection<Int>) = selection.select(entryIds)
+
     /** Unpicks every song */
     fun clearSongSelection() = selection.clear()
 

@@ -3,6 +3,9 @@ package com.gbros.tabslite.ui.home
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,7 +19,7 @@ class MainMenuDialogTest {
     val compose = createComposeRule()
 
     /** Shows the menu, with a link to Tabs Lite Pro unless [withPro] is false (the free software edition) */
-    private fun show(withPro: Boolean) {
+    private fun show(withPro: Boolean, onKeyboardShortcuts: (() -> Unit)? = null) {
         compose.setContent {
             MainMenuDialog(
                 onDismissRequest = {},
@@ -28,9 +31,24 @@ class MainMenuDialogTest {
                 onImportPlaylistsClicked = {},
                 onNavigateToTuner = {},
                 onNavigateToAdvancedSettings = {},
+                onKeyboardShortcutsClicked = onKeyboardShortcuts,
                 onSendFeedbackClicked = {},
             )
         }
+    }
+
+    @Test
+    fun listsKeyboardShortcutsOnlyWithAKeyboard() {
+        var opened = 0
+        show(withPro = true, onKeyboardShortcuts = { opened++ })
+        compose.onNodeWithText("Keyboard shortcuts").performScrollTo().performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun hidesKeyboardShortcutsWithoutAKeyboard() {
+        show(withPro = true)
+        compose.onNodeWithText("Keyboard shortcuts").assertDoesNotExist()
     }
 
     @Test

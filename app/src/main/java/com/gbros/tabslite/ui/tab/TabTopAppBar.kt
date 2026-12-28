@@ -248,7 +248,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                                     imageVector = Icons.Default.Add,
                                     contentDescription = null,
                                 )
-                                Text(text = stringResource(R.string.title_song_playlists), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                                Text(text = stringResource(R.string.title_add_to_playlist_dialog), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
                             }
                         },
                         onClick = {

@@ -387,7 +387,7 @@ private fun RemoteMenu(state: TabUiState, menu: TabRemoteMenuActions, title: Str
                 },
             )
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.title_song_playlists)) },
+                text = { Text(stringResource(R.string.title_add_to_playlist_dialog)) },
                 leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
                 onClick = {
                     expanded = false

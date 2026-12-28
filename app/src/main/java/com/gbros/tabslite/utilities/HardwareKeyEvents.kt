@@ -9,11 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
 
 /**
  * Routes hardware key presses (page turners, foot pedals, keyboards) to the screen that's showing, whatever
@@ -36,23 +32,6 @@ object HardwareKeyEvents {
         return handlers.reversed().any { handler -> handler.onKeyEvent(composeEvent) }
     }
 
-    /** The keys that move the focus from one control to the next */
-    private val focusMoveKeys = setOf(Key.Tab, Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
-
-    /** Whether the user's last key press or touch was a key that moves the focus, so a control that just got it may only be on the way */
-    var lastInputMovedFocus = false
-        private set
-
-    /** Notes a key press, whether or not a text field or a handler takes it */
-    fun onKeyInput(event: KeyEvent) {
-        if (event.type == KeyEventType.KeyDown) lastInputMovedFocus = event.key in focusMoveKeys
-    }
-
-    /** Notes a touch or a mouse click */
-    fun onPointerInput() {
-        lastInputMovedFocus = false
-    }
-
     /** Offers keys to [handler], before the handlers registered earlier */
     internal fun register(handler: Handler) {
         handlers += handler
@@ -67,10 +46,14 @@ object HardwareKeyEvents {
 /**
  * Root layout that offers keys to [HardwareKeyEvents] before the first press is used up leaving touch mode. With
  * [holdsFocus] (false on a TV, where the content needs focus) it stops Android 8.1 and older opening search (#170).
+ * Escape calls [onEscape].
  */
-class HardwareKeyInterceptingLayout(context: Context, holdsFocus: Boolean = true) : FrameLayout(context) {
+class HardwareKeyInterceptingLayout(context: Context, holdsFocus: Boolean = true, private val onEscape: () -> Unit = {}) : FrameLayout(context) {
     /** Tells whether a text field is taking typed text */
     private val inputMethodManager = context.getSystemService(InputMethodManager::class.java)
+
+    /** Whether a text field has the focus: Compose opens an input connection only then */
+    private val isTyping: Boolean get() = inputMethodManager?.isAcceptingText == true
 
     init {
         if (holdsFocus) isFocusableInTouchMode = true
@@ -79,21 +62,31 @@ class HardwareKeyInterceptingLayout(context: Context, holdsFocus: Boolean = true
     }
 
     override fun dispatchKeyEventPreIme(event: android.view.KeyEvent): Boolean {
-        HardwareKeyEvents.onKeyInput(KeyEvent(event))
-        // Compose opens an input connection only while one of its text fields has focus
-        val typing = inputMethodManager?.isAcceptingText == true
-        return HardwareKeyEvents.dispatch(event, typing) || super.dispatchKeyEventPreIme(event)
+        KeyboardFocus.onKey(event)
+        return HardwareKeyEvents.dispatch(event, isTyping) || super.dispatchKeyEventPreIme(event)
+    }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        // here rather than before the input method, which uses Escape to cancel what it's composing; and before
+        // Compose, which would move the focus out of a group of controls first
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE && event.hasNoModifiers()) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) onEscape()
+            return true
+        }
+        // the shortcuts a text field has no use for (Ctrl+S, but not Ctrl+C) still work in it
+        val typing = isTyping
+        return super.dispatchKeyEvent(event) || typing && event.isCtrlPressed && !event.isAltPressed && HardwareKeyEvents.dispatch(event)
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        HardwareKeyEvents.onPointerInput()
+        KeyboardFocus.onTouch()
         return super.dispatchTouchEvent(event)
     }
 }
 
 /**
- * Handles hardware key presses (keyboard shortcuts, page turners, a TV's remote) while this is on screen,
- * except while a text field has focus; [onKeyEvent] returns true to consume one.
+ * Handles hardware key presses (keyboard shortcuts, page turners, a TV's remote) while this is on screen; [onKeyEvent]
+ * returns true to consume one. While a text field has focus, it only gets the Ctrl shortcuts the field doesn't use.
  */
 @Composable
 fun OnKeyboardShortcut(onKeyEvent: (KeyEvent) -> Boolean) {

@@ -72,7 +72,7 @@ fun PlaylistChecklistDialog(
     }
 
     AlertDialog(
-        title = { Text(text = stringResource(id = R.string.title_song_playlists)) },
+        title = { Text(text = stringResource(id = R.string.title_add_to_playlist_dialog)) },
         text = {
             LazyColumn(modifier = Modifier.heightIn(max = MAX_LIST_HEIGHT)) {
                 item {

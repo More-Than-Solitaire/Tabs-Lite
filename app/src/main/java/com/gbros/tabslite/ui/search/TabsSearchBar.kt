@@ -1,6 +1,8 @@
 package com.gbros.tabslite.ui.search
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -27,8 +29,6 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.snapshotFlow
@@ -41,9 +41,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.key
+import com.gbros.tabslite.utilities.KeyboardFocus
 import com.gbros.tabslite.utilities.LocalIsTv
 import com.gbros.tabslite.utilities.OnKeyboardShortcut
-import com.gbros.tabslite.utilities.HardwareKeyEvents
 import com.gbros.tabslite.utilities.SearchShortcut
 import com.gbros.tabslite.utilities.handleShortcut
 import com.gbros.tabslite.utilities.isSearchShortcut
@@ -95,6 +95,8 @@ class TabsSearchBarState(
     val kinds: Set<TabType> = TabType.DEFAULT_SEARCH_TYPES,
     /** Adds a kind of tab to the ones searches look for, or leaves it out */
     val onKindToggled: (kind: TabType) -> Unit = {},
+    /** Another screen is about to open from the bar, whose state is saved: closes it, so it isn't still open on coming back */
+    val onLeave: () -> Unit = { onExpandedChange(false) },
 )
 
 /**
@@ -129,7 +131,7 @@ internal fun SearchBarBackButton(searchBar: TabsSearchBarState, onNavigateBack: 
 
 /**
  * The search bar at the top of the home, search and song version screens, which opens on suggestions as the user
- * types; Ctrl+F focuses it. Tab and the arrows pass through it without opening it.
+ * types; Ctrl+F or Ctrl+K opens it, and Tab and the arrows only pass through it
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -145,9 +147,8 @@ fun TabsSearchBar(
     onNavigateToTab: (tabId: String) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
 ) {
-    // closed on the way, as the bar's state is saved and it would still be open on coming back
     val leave = { navigate: () -> Unit ->
-        state.onExpandedChange(false)
+        state.onLeave()
         navigate()
     }
     val query = state.query
@@ -156,12 +157,9 @@ fun TabsSearchBar(
     val inputFocusRequester = remember { FocusRequester() }
     val field = rememberFieldState(state)
 
-    // a field that Tab focused without opening the bar doesn't report focus again when it's tapped
-    val fieldInteractions = remember { MutableInteractionSource() }
-    val open by rememberUpdatedState { state.onExpandedChange(true) }
-    LaunchedEffect(fieldInteractions) {
-        fieldInteractions.interactions.collect { if (it is PressInteraction.Release) open() }
-    }
+    // on a TV the text can't have focus until the user opens the search bar (see TvSearchButton)
+    val isTv = LocalIsTv.current
+    var opening by remember { mutableStateOf(false) }
 
     // Ctrl+F opens the search bar, here or (from a screen without one) once this screen is shown
     OnKeyboardShortcut { event ->
@@ -171,21 +169,23 @@ fun TabsSearchBar(
         }
     }
     // collected in one effect: keying an effect on the request would cancel it as soon as it's consumed
+    val currentState by rememberUpdatedState(state)
     LaunchedEffect(Unit) {
         SearchShortcut.requested.collect { requested ->
             if (requested) {
                 SearchShortcut.consume()
-                // focusing the field opens the search bar, as tapping it does
                 withFrameNanos { }  // once the field is laid out
-                inputFocusRequester.requestFocus()
+                if (isTv) {
+                    opening = true
+                } else {
+                    inputFocusRequester.requestFocus()
+                    currentState.onExpandedChange(true)  // which the focus doesn't if Tab had already put it there
+                }
             }
         }
     }
 
-    // on a TV the text can't have focus until the user opens the search bar (see TvSearchButton)
-    val isTv = LocalIsTv.current
     val keyboard = LocalSoftwareKeyboardController.current
-    var opening by remember { mutableStateOf(false) }
     val tvButton = remember { FocusRequester() }
     val canFocusText = !isTv || expanded || opening
     if (isTv) {
@@ -200,6 +200,12 @@ fun TabsSearchBar(
             }
             wasExpanded = expanded
         }
+    }
+
+    // a tap on the field when Tab had already focused it opens the bar too
+    val fieldInteractions = remember { MutableInteractionSource() }
+    LaunchedEffect(fieldInteractions) {
+        fieldInteractions.interactions.collect { if (it is PressInteraction.Release) currentState.onExpandedChange(true) }
     }
 
     SearchBar(
@@ -219,14 +225,14 @@ fun TabsSearchBar(
                         if (q.isNotBlank()) {
                             UsageMetrics.searchSubmitted(UsageMetrics.SearchVia.TYPED)
                             leave { onSearch(q) }
-                        } else {
-                            open()
+                        } else if (!expanded) {
+                            state.onExpandedChange(true)
                         }
                     },
                     expanded = expanded,
-                    // the field asks to open the bar whenever it gets focus, which would cover the page when Tab or
-                    // the arrows only pass through it
-                    onExpandedChange = { if (!it || !HardwareKeyEvents.lastInputMovedFocus) state.onExpandedChange(it) },
+                    // the field asks to open whenever it gets the focus, which would cover the screen for someone
+                    // tabbing past it
+                    onExpandedChange = { if (isTv || !it || !KeyboardFocus.lastPressMovesFocus) state.onExpandedChange(it) },
                     interactionSource = fieldInteractions,
                     placeholder = {
                         Text(text = stringResource(id = R.string.app_action_search))
