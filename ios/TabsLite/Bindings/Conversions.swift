@@ -612,6 +612,20 @@ extension SharedStubs.CastPickerUiState {
     }
 }
 
+extension SharedStubs.KeyChoice {
+    init(_ choice: Shared.KeyChoice) {
+        self.init(transpose: Int(choice.transpose), key: choice.key, chords: choice.chords, harderChords: choice.harderChords, capo: Int(choice.capo))
+    }
+}
+
+extension SharedStubs.KeyChoices {
+    init(_ keys: Shared.KeyChoices) {
+        self.init(
+            written: SharedStubs.KeyChoice(keys.written), current: SharedStubs.KeyChoice(keys.current), easier: keys.easier.map(SharedStubs.KeyChoice.init)
+        )
+    }
+}
+
 extension SharedStubs.TabUiState {
     init(_ state: Shared.TabUiState) {
         self.init()
@@ -624,6 +638,8 @@ extension SharedStubs.TabUiState {
         content = state.content.map(SharedStubs.TabContentBlock.init)
         hasChords = state.hasChords
         transpose = Int(state.transpose)
+        keys = state.keys.map(SharedStubs.KeyChoices.init)
+        keyChoices = state.keyChoices.map(SharedStubs.KeyChoice.init)
         isFavorite = state.isFavorite
         isCopyFromPhone = state.isCopyFromPhone
         versionGroups = state.versionGroups.map {

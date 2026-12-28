@@ -185,6 +185,7 @@ targetTemplates:
       - path: TabsLite/Tab/AutoscrollDriver.swift
       - path: TabsLite/Tab/ChordDiagrams.swift
       - path: TabsLite/Tab/ContentPosition.swift
+      - path: TabsLite/Tab/KeyPicker.swift
       - path: TabsLite/Tab/TabContentView.swift
       - path: TabsLite/Tab/TabLineLayout.swift
     dependencies:

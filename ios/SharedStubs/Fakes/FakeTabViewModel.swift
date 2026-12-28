@@ -95,6 +95,7 @@ public final class FakeTabViewModel: TabViewModeling {
         state.content = content
         state.hasChords = content.contains { block in block.spans.contains { $0.kind.isChord } }
         state.transpose = transpose
+        state.keys = FakeKeyChoices.of(content: tab.content, key: tab.tonalityName, capo: tab.capo, transpose: transpose, useFlats: settings.useFlats)
         state.castAvailable = store.hasPro
         if state.castAvailable, let tvName = store.castingTo {
             var remote = TabRemoteUiState(tvName: tvName)
@@ -267,6 +268,7 @@ public final class FakeTabViewModel: TabViewModeling {
     public func onTransposeResetClick() { transpose = 0; refreshContent() }
     public func onTransposeUpClick() { transpose = transpose >= 11 ? -11 : transpose + 1; refreshContent() }
     public func onTransposeDownClick() { transpose = transpose <= -11 ? 11 : transpose - 1; refreshContent() }
+    public func onKeyChosen(steps: Int) { transpose = steps; refreshContent() }
     /// The fakes have every version from the start
     public func onVersionsOpened() {}
 

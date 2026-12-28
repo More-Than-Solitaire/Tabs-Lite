@@ -9,6 +9,8 @@ struct TVTabSettings: View {
     let onOpen: (TVRoute) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var reporting = false
+    /// Whether the keys to choose from are listed, so they aren't in the way of the remote until asked for
+    @State private var showingKeys = false
     /// The sections of versions the user opened or closed; the others are open only if they're the first, the kind of the tab shown
     @State private var changedVersionGroups: [NewTabKind: Bool] = [:]
 
@@ -70,6 +72,7 @@ struct TVTabSettings: View {
                 lessLabel: L.s("tab_remote_transpose_down"), moreLabel: L.s("tab_remote_transpose_up"),
                 onLess: { viewModel.onTransposeDownClick() }, onMore: { viewModel.onTransposeUpClick() }
             )
+            if let picker = KeyPickerState(state), !picker.choices.isEmpty { easierKeys(picker) }
         }
         TVStepper(
             label: L.s("tab_remote_text_size"), value: "\(Int(state.fontSizeSp.rounded()))",
@@ -81,6 +84,22 @@ struct TVTabSettings: View {
             lessLabel: L.s("tab_remote_speed_slower"), moreLabel: L.s("tab_remote_speed_faster"),
             onLess: { changeSpeed(by: -Self.speedStep) }, onMore: { changeSpeed(by: Self.speedStep) }
         )
+    }
+
+    @ViewBuilder private func easierKeys(_ picker: KeyPickerState) -> some View {
+        Button { showingKeys.toggle() } label: {
+            HStack {
+                Text(L.s("tab_easier_keys"))
+                Spacer()
+                Image(systemName: showingKeys ? "chevron.up" : "chevron.down")
+            }
+        }
+        if showingKeys {
+            ForEach(picker.choices, id: \.self) { choice in
+                Button { viewModel.onKeyChosen(steps: choice.transpose) } label: { KeyChoiceLabel(picker: picker, choice: choice) }
+                    .accessibilityAddTraits(choice.isSameKey(as: picker.keys.current) ? .isSelected : [])
+            }
+        }
     }
 
     @ViewBuilder private var chordSettings: some View {

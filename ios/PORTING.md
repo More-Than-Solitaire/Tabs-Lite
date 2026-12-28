@@ -44,6 +44,7 @@ navigate only through `Router`.
 | `SimplifyChordsSheet` | `SimplifyChordsSheet` (`Tab/TabSheets.swift`) | `SimplifyChordsUiState.level`, `customize`, `customization`, `isPlus`, `active` | `onSimplifyLevelChange`, `onSimplifyCustomizeToggled`, `onSimplifyQualityToggled`, `onSimplifyKeepBassToggled`, `onSimplifyKeepRepeatsToggled` | Done |
 | `ChordSettingsMenu`, `InstrumentSelector` (`InstrumentTuningPicker`) | `ChordSettingsMenu` (`InstrumentTuningPickers`, `Common/InstrumentTuningPickers.swift`) | `TabChordsUiState` | as above, plus `onChordNotationChange`, `onChordsPinnedToggled` | Done |
 | `TabSummary`, `TabDescription`, `TabRating`, `TabNote` | `TabHeader` | `tab`, `versionGroups`, `myRating`, `canRate`, `myNote`, `canEditNote` | `onRate`, `onSaveNote` | Done |
+| `KeyPicker` | `KeyPickerState`, `KeyChoiceLabel` (`Tab/KeyPicker.swift`), which the Apple TV app's settings panel uses too, and `KeyList` (`Tab/KeyList.swift`), a sheet or popover from the key in `TabHeader` | `keys`, `keyChoices` | `onKeyChosen` | Done |
 | `TabTransposeSection` | `TransposeBar` | `transpose`, `chords.simplify.active` | transpose events | Done |
 | `AutoscrollFloatingActionButton` | `AutoscrollControls`, `AutoscrollDriver` (`Tab/Autoscroll.swift`) | `AutoscrollUiState` | autoscroll events | Done |
 | `TabPlaylistNavigation` | `PlaylistNavigationBar` | `TabPlaylistUiState.title`, `nextEntryId`, `previousEntryId` | navigates to `Route.playlistEntry` | Done |

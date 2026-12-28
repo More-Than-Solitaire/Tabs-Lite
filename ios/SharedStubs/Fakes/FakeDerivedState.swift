@@ -20,6 +20,11 @@ extension TabUiState {
         chords.simplify.active = simplifies || (customizing && (!customization.removed.isEmpty || !customization.keepsRepeats(level: simplify.level)))
         chords.simplify.showCustomize = simplify.proAvailable
 
+        if let keys, hasChords, !keys.easier.isEmpty, chords.tuning == ChordTuning.standard(.guitar) {
+            let isListed = (keys.easier + [keys.written]).contains { $0.isSameKey(as: keys.current) }
+            keyChoices = [keys.written] + (isListed ? [] : [keys.current]) + keys.easier
+        }
+
         wantsMicrophone = calibration != nil || (autoscroll.mode == .followChords && !autoscroll.paused)
         showRating = tab?.isPrivate != true
         sharesPrivateTab = tab?.isPrivate == true
