@@ -36,6 +36,8 @@ class AdvancedSettingsScreenTest {
                     onNavigateToSignIn = {},
                     onChordNotationChange = {},
                     onAdminModeChange = {},
+                    onKeepPlayHistoryChange = {},
+                    onClearPlayHistory = {},
                 )
             }
         }

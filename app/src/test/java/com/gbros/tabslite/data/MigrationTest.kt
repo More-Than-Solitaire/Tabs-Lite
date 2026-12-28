@@ -7,6 +7,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.gbros.tabslite.data.history.RecentTab
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.TabDraft
@@ -367,5 +368,17 @@ class MigrationTest {
 
         assertEquals(listOf("Campfire"), dataAccess.getTags().map { it.name })
         assertEquals(setOf("favorite", "submitted"), dataAccess.getTaggedTabs().map { it.tabId }.toSet())
+    }
+
+    @Test
+    fun openedTabsCanBeRememberedAfterUpgrading() = runBlocking {
+        savedWithOldTabs(emptyList())
+
+        val dataAccess = open().dataAccess()
+        assertEquals(false, dataAccess.observeHasPlayHistory().first())
+        val play = dataAccess.recordOpened("favorite", openedAt = 5, continuesAfter = 0)
+        dataAccess.setPlayed(play, playedAt = 6)
+
+        assertEquals(listOf(RecentTab("favorite", at = 6)), dataAccess.observePlayedTabs().first())
     }
 }

@@ -58,6 +58,7 @@ import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.chord.PianoChord
 import com.gbros.tabslite.data.chord.PianoChordVoicing
+import com.gbros.tabslite.data.history.PlayHistoryRepository
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.SavedTab
 import com.gbros.tabslite.data.playlist.lastChangedFirst
@@ -582,6 +583,8 @@ class TabViewModel(
     private val settings: SettingsRepository,
     /** What moderators answered about the user's tabs and fixes */
     private val reviews: ReviewResponseRepository,
+    /** Remembers that the tab was opened and played */
+    playHistory: PlayHistoryRepository,
     /** Null if the screen can't listen */
     private val audioInput: AudioInput? = null,
     /** Where downloads, parsing, PDF writing and listening run */
@@ -1412,6 +1415,9 @@ class TabViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TabUiState(fontSizeSp = defaultFontSize, accountsAvailable = account.accountsAvailable))
 
+    /** Null on a TV for a tab a phone opened, which is in the phone's history */
+    private val playRecorder = if (openedFrom == UsageMetrics.TabSource.REMOTE) null else playHistory.newRecorder(viewModelScope)
+
     /** The tab's ID, or null until it's resolved from the playlist entry */
     private val resolvedTabId: String? get() = shownTabId.value
 
@@ -1436,6 +1442,7 @@ class TabViewModel(
             } catch (ex: Exception) {
                 loadFailure(ex)
             }
+            if (result.outcome == UsageMetrics.Outcome.SUCCESS) resolvedTabId?.let { playRecorder?.onLoaded(it) }
             val opened = openContext
             UsageMetrics.tabLoaded(result.outcome, started.elapsedNow().toDouble(DurationUnit.MILLISECONDS), opened)
             // the screen that added it to a playlist already counted this open, and its view
@@ -1917,6 +1924,7 @@ class TabViewModel(
         if (running != screen.value.autoscroll.paused) return
         screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = !running)) }
         if (running) {
+            playRecorder?.onPlaying()
             autoscrollUsed = true
             UsageMetrics.tabAutoscrollStarted(currentDisplayState(), autoscrollMode.value)
         }
@@ -1924,6 +1932,7 @@ class TabViewModel(
 
     /** Starts autoscroll where another screen of this tab left off, so it isn't counted as started again */
     fun onContinueAutoscroll() {
+        playRecorder?.onPlaying()
         autoscrollUsed = true
         screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = false)) }
     }
@@ -1931,6 +1940,7 @@ class TabViewModel(
     /** Autoscroll pauses so the tab doesn't keep moving out of sight. */
     fun onScreenHidden() {
         screenShown.value = false
+        playRecorder?.onShown(false)
         screen.update { it.copy(autoscroll = it.autoscroll.copy(paused = true)) }
     }
 
@@ -2890,6 +2900,7 @@ class TabViewModel(
     /** Called when the screen becomes visible, until [onScreenHidden] */
     fun onScreenShown() {
         screenShown.value = true
+        playRecorder?.onShown(true)
     }
 
     /** The user asked to try again to show the tab on the TV */
@@ -3026,6 +3037,7 @@ class TabViewModel(
      * listens and the TV follows, since a TV has no microphone to listen with
      */
     fun onCastAutoscroll(running: Boolean) {
+        if (running) playRecorder?.onPlaying()
         if (autoscrollMode.value != AutoscrollMode.FollowChords || castTvShowingThisTab() == null) {
             sendToTv(CastCommand.Autoscroll(running = running))
             return

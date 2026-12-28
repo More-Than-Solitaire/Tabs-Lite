@@ -432,6 +432,9 @@ public protocol AdvancedSettingsViewModeling: AnyObject, Observable {
     func setPageTurnerMode(mode: PageTurnerMode)
     func setChordNotation(notation: ChordNotation)
     func setAdminMode(on: Bool)
+    func setKeepPlayHistory(on: Bool)
+    /// Forgets every tab that was opened and played
+    func clearPlayHistory()
 }
 
 /// `ui.review.ReviewResponsesViewModel`: the list of what moderators answered

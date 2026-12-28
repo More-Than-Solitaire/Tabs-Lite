@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 33,
-    "identityHash": "79f2aebba4215507c5db36f561a9a4b7",
+    "identityHash": "d8cea94f91e970643351eaa3c0b4de5d",
     "entities": [
       {
         "tableName": "tabs",
@@ -737,6 +737,52 @@
         }
       },
       {
+        "tableName": "play_history",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tab_id` TEXT NOT NULL, `opened_at` INTEGER NOT NULL, `played_at` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tabId",
+            "columnName": "tab_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "openedAt",
+            "columnName": "opened_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "playedAt",
+            "columnName": "played_at",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_play_history_tab_id",
+            "unique": false,
+            "columnNames": [
+              "tab_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_play_history_tab_id` ON `${TABLE_NAME}` (`tab_id`)"
+          }
+        ]
+      },
+      {
         "tableName": "tag",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `sync_id` TEXT NOT NULL, `date_created` INTEGER NOT NULL)",
         "fields": [
@@ -824,80 +870,11 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_tab_tag_tab_id` ON `${TABLE_NAME}` (`tab_id`)"
           }
         ]
-      },
-      {
-        "tableName": "tag_sync_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sync_id` TEXT NOT NULL, `last_synced_hash` TEXT NOT NULL, `last_synced_content` TEXT, PRIMARY KEY(`sync_id`))",
-        "fields": [
-          {
-            "fieldPath": "syncId",
-            "columnName": "sync_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastSyncedHash",
-            "columnName": "last_synced_hash",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "lastSyncedContent",
-            "columnName": "last_synced_content",
-            "affinity": "TEXT"
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "sync_id"
-          ]
-        }
-      },
-      {
-        "tableName": "saved_tag_sync_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`account_uid` TEXT NOT NULL, `sync_id` TEXT NOT NULL, `local_sync_id` TEXT, `last_synced_hash` TEXT, `last_synced_content` TEXT, PRIMARY KEY(`account_uid`, `sync_id`))",
-        "fields": [
-          {
-            "fieldPath": "accountUid",
-            "columnName": "account_uid",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "syncId",
-            "columnName": "sync_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "localSyncId",
-            "columnName": "local_sync_id",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "lastSyncedHash",
-            "columnName": "last_synced_hash",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "lastSyncedContent",
-            "columnName": "last_synced_content",
-            "affinity": "TEXT"
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "account_uid",
-            "sync_id"
-          ]
-        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '79f2aebba4215507c5db36f561a9a4b7')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd8cea94f91e970643351eaa3c0b4de5d')"
     ]
   }
 }

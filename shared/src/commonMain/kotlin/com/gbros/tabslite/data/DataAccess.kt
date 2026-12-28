@@ -10,6 +10,8 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.Instrument
+import com.gbros.tabslite.data.history.Play
+import com.gbros.tabslite.data.history.RecentTab
 import com.gbros.tabslite.data.playlist.BrokenLinkedListException
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistEntryWithTab
@@ -1124,4 +1126,48 @@ interface DataAccess {
      */
     @Query("SELECT * FROM search_suggestions WHERE `query` = :query")
     fun getRawSearchSuggestions(query: String): Flow<SearchSuggestions?>
+
+    /** Stores a new time a tab was opened, and returns its ID */
+    @Insert
+    suspend fun insert(play: Play): Long
+
+    /** The last time [tabId] was opened, if that or playing it was after [after], in ms since the epoch */
+    @Query("SELECT * FROM play_history WHERE tab_id = :tabId AND MAX(opened_at, COALESCE(played_at, 0)) > :after ORDER BY opened_at DESC, id DESC LIMIT 1")
+    suspend fun getPlayAfter(tabId: String, after: Long): Play?
+
+    /** Moves the time the tab was opened as [playId] on to [openedAt] */
+    @Query("UPDATE play_history SET opened_at = :openedAt WHERE id = :playId")
+    suspend fun setOpened(playId: Int, openedAt: Long)
+
+    /** Sets when the tab opened as [playId] was played, if it's still in the history */
+    @Query("UPDATE play_history SET played_at = :playedAt WHERE id = :playId")
+    suspend fun setPlayed(playId: Int, playedAt: Long)
+
+    /** Records that [tabId] was opened at [openedAt], as the same time as before if that was after [continuesAfter]. Returns its ID. */
+    @Transaction
+    suspend fun recordOpened(tabId: String, openedAt: Long, continuesAfter: Long): Int {
+        val before = getPlayAfter(tabId, continuesAfter) ?: return insert(Play(tabId = tabId, openedAt = openedAt)).toInt()
+        setOpened(before.id, openedAt)
+        return before.id
+    }
+
+    /** Every tab that was opened, once, with when it last was, newest first */
+    @Query("SELECT tab_id, MAX(opened_at) AS at FROM play_history GROUP BY tab_id ORDER BY at DESC")
+    fun observeOpenedTabs(): Flow<List<RecentTab>>
+
+    /** Every tab that was played, once, with when it last was, newest first */
+    @Query("SELECT tab_id, MAX(played_at) AS at FROM play_history WHERE played_at IS NOT NULL GROUP BY tab_id ORDER BY at DESC")
+    fun observePlayedTabs(): Flow<List<RecentTab>>
+
+    /** Whether any tab is in the play history */
+    @Query("SELECT EXISTS(SELECT 1 FROM play_history)")
+    fun observeHasPlayHistory(): Flow<Boolean>
+
+    /** Forgets every tab that was opened or played */
+    @Query("DELETE FROM play_history")
+    suspend fun clearPlayHistory()
+
+    /** Forgets the times a tab was last opened or played before [before], in ms since the epoch */
+    @Query("DELETE FROM play_history WHERE MAX(opened_at, COALESCE(played_at, 0)) < :before")
+    suspend fun deletePlaysBefore(before: Long)
 }

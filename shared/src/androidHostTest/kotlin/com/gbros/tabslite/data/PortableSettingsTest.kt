@@ -34,6 +34,7 @@ class PortableSettingsTest {
         "immersiveMode" to "immersiveMode",
         "volumeKeysSetSpeed" to "volumeKeysSetSpeed",
         "pageTurnerMode" to "pageTurner",
+        "keepPlayHistory" to "keepPlayHistory",
         "customTunings" to "customTunings",
         "tunerTuningId" to "tunerTuning",
         "tunerMode" to "tunerMode",
