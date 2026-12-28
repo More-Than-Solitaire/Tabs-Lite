@@ -81,6 +81,7 @@ private class TvAppContainer(
     purchases = { purchases ?: NoProPurchases },
     remotePlaylists = remotePlaylists,
     remoteTags = remoteTags,
+    remoteSavedSearches = null,
     documents = NoDocuments,
     tabPdfWriter = { _, _, _ -> ByteArray(0) },
     feedback = feedback,

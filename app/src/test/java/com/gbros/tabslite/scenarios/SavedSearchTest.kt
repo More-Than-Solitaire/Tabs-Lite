@@ -2,7 +2,6 @@ package com.gbros.tabslite.scenarios
 
 import com.gbros.tabslite.Edition
 import com.gbros.tabslite.data.history.Recent
-import com.gbros.tabslite.data.search.SavedSearch
 import com.gbros.tabslite.data.search.SavedSearchDetails
 import com.gbros.tabslite.data.search.SearchDefinition
 import com.gbros.tabslite.data.tab.TabType
@@ -171,7 +170,7 @@ class SavedSearchTest {
         assertEquals(0, searchesIn(home).size)
 
         home.tapUndo()
-        assertEquals(listOf(SavedSearch.RECENTLY_PLAYED_SYNC_ID), searchesIn(home).map { it.search.syncId })
+        assertEquals(listOf(null to Recent.Played), searchesIn(home).map { it.search.name to it.search.recent })
         assertNull(home.state.shown().userMessage)
 
         openSaved().delete()

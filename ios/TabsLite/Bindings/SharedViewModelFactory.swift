@@ -47,6 +47,7 @@ final class SharedApp {
             purchases: purchases,
             remotePlaylists: BridgedRemotePlaylistStore(firestore: firestore),
             remoteTags: BridgedRemoteTagStore(firestore: firestore),
+            remoteSavedSearches: BridgedRemoteSavedSearchStore(firestore: firestore),
             documents: PickedDocumentFiles(),
             folders: PickedDocumentFolders(),
             tabPdfWriter: IosTabPdfWriter(),

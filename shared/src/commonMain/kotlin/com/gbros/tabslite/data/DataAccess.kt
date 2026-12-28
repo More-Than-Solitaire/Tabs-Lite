@@ -28,9 +28,12 @@ import com.gbros.tabslite.data.playlist.Playlist.Companion.FIRST_USER_PLAYLIST_I
 import com.gbros.tabslite.data.playlist.Playlist.Companion.TOP_TABS_PLAYLIST_ID
 import com.gbros.tabslite.data.sync.PlaylistSync
 import com.gbros.tabslite.data.sync.RemotePlaylists
+import com.gbros.tabslite.data.sync.RemoteSavedSearches
 import com.gbros.tabslite.data.sync.RemoteTags
 import com.gbros.tabslite.data.sync.SavedSyncState
+import com.gbros.tabslite.data.sync.SavedSearchSyncState
 import com.gbros.tabslite.data.sync.SavedTagSyncState
+import com.gbros.tabslite.data.sync.SearchSyncState
 import com.gbros.tabslite.data.sync.SyncState
 import com.gbros.tabslite.data.sync.TagSyncState
 import com.gbros.tabslite.data.tab.DraftSummary
@@ -433,6 +436,14 @@ interface DataAccess {
         return getTags().firstOrNull { it.tagId != exceptTagId && SongTag.key(it.name) == key }
     }
 
+    /** Has the saved searches that look for the tag with the sync ID [oldSyncId] look for [newSyncId] instead */
+    @Transaction
+    suspend fun replaceTagInSavedSearches(oldSyncId: String, newSyncId: String) {
+        for (search in getSavedSearches()) {
+            if (oldSyncId in search.tags) update(search.copy(tags = search.tags.map { if (it == oldSyncId) newSyncId else it }.distinct()))
+        }
+    }
+
     /** Gives the tag the [name] and [color], or moves its songs and saved searches to the other tag of that name if there is one; does nothing if it was deleted */
     @Transaction
     suspend fun updateOrMergeTag(tagId: Int, name: String, color: String) {
@@ -441,9 +452,7 @@ interface DataAccess {
         if (existing == null) {
             setTag(tagId, name, color)
         } else {
-            for (search in getSavedSearches()) {
-                if (tag.syncId in search.tags) update(search.copy(tags = search.tags.map { if (it == tag.syncId) existing.syncId else it }.distinct()))
-            }
+            replaceTagInSavedSearches(tag.syncId, existing.syncId)
             copyTaggedTabs(tagId, existing.tagId)
             deleteTag(tagId)
         }
@@ -990,6 +999,7 @@ interface DataAccess {
         if (sameName != null && sameName.syncId < syncId) {
             insertTaggedTabs(content.entries.map { TaggedTab(sameName.tagId, it.tabId, it.dateAdded) })
             if (existing != null) deleteTag(existing.tagId)
+            replaceTagInSavedSearches(syncId, sameName.syncId)
             // it may have had all the songs already, and only a change starts the next sync
             setTag(sameName.tagId, sameName.name, sameName.color)
             return true
@@ -1004,6 +1014,7 @@ interface DataAccess {
         if (sameName != null) {
             copyTaggedTabs(sameName.tagId, tagId)
             deleteTag(sameName.tagId)
+            replaceTagInSavedSearches(sameName.syncId, syncId)
         }
         return true
     }
@@ -1067,6 +1078,7 @@ interface DataAccess {
         for ((oldSyncId, newSyncId) in switch.renames) {
             if (oldSyncId == newSyncId) continue
             changeTagSyncId(oldSyncId, newSyncId)
+            replaceTagInSavedSearches(oldSyncId, newSyncId)
             changeSavedLocalTagSyncId(oldSyncId, newSyncId)
         }
         if (fromUid != null) {
@@ -1074,6 +1086,103 @@ interface DataAccess {
         }
         for (state in switch.syncStates) upsert(TagSyncState(state.syncId, state.hash, state.content?.let(PlaylistSync::encode)))
         upsert(Preference(Preference.TAG_SYNC_ACCOUNT_UID, toUid))
+    }
+
+    //#endregion
+
+    //#region syncing saved searches
+
+    /** Emits at first, and whenever a saved search may have changed; the value itself means nothing */
+    @Query("SELECT COUNT(*) FROM saved_search")
+    fun observeSavedSearchChanges(): Flow<Int>
+
+    /** The saved search with [syncId], or null if there's none */
+    @Query("SELECT * FROM saved_search WHERE sync_id = :syncId")
+    suspend fun getSavedSearchBySyncId(syncId: String): SavedSearch?
+
+    /**
+     * Makes the saved search [syncId] match [content], creating it if needed. If its content's hash is no longer [expectedLocalHash] (null
+     * for none), nothing is changed, so an edit made while syncing isn't overwritten, and it returns false.
+     */
+    @Transaction
+    suspend fun applySyncedSearch(syncId: String, dateCreated: Long, content: PlaylistSync.Content, expectedLocalHash: String?, now: Long): Boolean {
+        val existing = getSavedSearchBySyncId(syncId)
+        if (existing?.let { RemoteSavedSearches.contentOf(it).hash } != expectedLocalHash) return false
+        if (existing == null) {
+            insert(RemoteSavedSearches.apply(content, SavedSearch(syncId = syncId, name = null, dateCreated = dateCreated, dateModified = now)))
+        } else {
+            update(RemoteSavedSearches.apply(content, existing.copy(dateModified = now)))
+        }
+        return true
+    }
+
+    /** Deletes the saved search [syncId]. If its content's hash is no longer [expectedLocalHash], it's kept, so an edit made while syncing isn't lost, and it returns false. */
+    @Transaction
+    suspend fun deleteSyncedSearch(syncId: String, expectedLocalHash: String?): Boolean {
+        val search = getSavedSearchBySyncId(syncId) ?: return false
+        if (RemoteSavedSearches.contentOf(search).hash != expectedLocalHash) return false
+        deleteSavedSearch(search.id)
+        return true
+    }
+
+    /** Every saved search's sync state */
+    @Query("SELECT * FROM search_sync_state")
+    suspend fun getSearchSyncStates(): List<SearchSyncState>
+
+    /** Stores [syncState], replacing any with its sync ID */
+    @Upsert
+    suspend fun upsert(syncState: SearchSyncState)
+
+    /** Deletes the sync state of the saved search [syncId] */
+    @Query("DELETE FROM search_sync_state WHERE sync_id = :syncId")
+    suspend fun deleteSearchSyncState(syncId: String)
+
+    /** Deletes every saved search's sync state */
+    @Query("DELETE FROM search_sync_state")
+    suspend fun clearSearchSyncStates()
+
+    /** The saved searches' sync states kept for when [accountUid] syncs on this device again */
+    @Query("SELECT * FROM saved_search_sync_state WHERE account_uid = :accountUid")
+    suspend fun getSavedSearchSyncStates(accountUid: String): List<SavedSearchSyncState>
+
+    /** Stores [states], replacing any with the same account and sync ID */
+    @Upsert
+    suspend fun insertSavedSearchSyncStates(states: List<SavedSearchSyncState>)
+
+    /** Deletes the saved searches' sync states kept for [accountUid] */
+    @Query("DELETE FROM saved_search_sync_state WHERE account_uid = :accountUid")
+    suspend fun deleteSavedSearchSyncStates(accountUid: String)
+
+    /** Changes the local sync ID that the saved searches' kept sync states refer to */
+    @Query("UPDATE saved_search_sync_state SET local_sync_id = :newSyncId WHERE local_sync_id = :oldSyncId")
+    suspend fun changeSavedLocalSearchSyncId(oldSyncId: String, newSyncId: String)
+
+    /** Changes a saved search's sync ID */
+    @Query("UPDATE saved_search SET sync_id = :newSyncId WHERE sync_id = :oldSyncId")
+    suspend fun changeSearchSyncId(oldSyncId: String, newSyncId: String)
+
+    /** As [switchSyncAccount], for saved searches. "Recently played" keeps its sync ID, which is the same in every account. */
+    @Transaction
+    suspend fun switchSearchSyncAccount(fromUid: String?, toUid: String) {
+        val current = getSearchSyncStates().map { PlaylistSync.SyncedState(it.syncId, it.lastSyncedHash, PlaylistSync.decode(it.lastSyncedContent)) }
+        val returning = getSavedSearchSyncStates(toUid).map { PlaylistSync.SavedState(it.syncId, it.localSyncId, it.lastSyncedHash, PlaylistSync.decode(it.lastSyncedContent)) }
+        val here = getSavedSearches().map { it.syncId }.filter { it != SavedSearch.RECENTLY_PLAYED_SYNC_ID }
+        val switch = PlaylistSync.switchAccount(here, current, returning, RemotePlaylists::newId)
+
+        deleteSavedSearchSyncStates(toUid)
+        if (fromUid != null) deleteSavedSearchSyncStates(fromUid)
+        clearSearchSyncStates()
+        // the new IDs are all different from every current one, so renaming one at a time can't clash
+        for ((oldSyncId, newSyncId) in switch.renames) {
+            if (oldSyncId == newSyncId) continue
+            changeSearchSyncId(oldSyncId, newSyncId)
+            changeSavedLocalSearchSyncId(oldSyncId, newSyncId)
+        }
+        if (fromUid != null) {
+            insertSavedSearchSyncStates(switch.saved.map { SavedSearchSyncState(fromUid, it.syncId, it.localSyncId, it.hash, it.content?.let(PlaylistSync::encode)) })
+        }
+        for (state in switch.syncStates) upsert(SearchSyncState(state.syncId, state.hash, state.content?.let(PlaylistSync::encode)))
+        upsert(Preference(Preference.SEARCH_SYNC_ACCOUNT_UID, toUid))
     }
 
     //#endregion

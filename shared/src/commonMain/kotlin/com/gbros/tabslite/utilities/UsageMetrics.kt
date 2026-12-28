@@ -574,6 +574,11 @@ object UsageMetrics {
         count("playlist.sync", null, outcomeAttributes(outcome))
     }
 
+    /** One run of syncing the searches the user saved finished */
+    fun savedSearchSyncFinished(outcome: Outcome) {
+        count("saved_search.sync", null, outcomeAttributes(outcome))
+    }
+
     /** One run of syncing the user's tags finished */
     fun tagSyncFinished(outcome: Outcome) {
         count("tag.sync", null, outcomeAttributes(outcome))
