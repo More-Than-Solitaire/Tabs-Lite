@@ -64,8 +64,10 @@ struct TabContentMeasurer {
                 return (.wrapping(lines: lines), block.spaceBefore)
             }
             let space = width(" ", font)
-            let lines = block.text.components(separatedBy: "\n").map { line in
-                line.split(separator: " ").flatMap { [Word(width: width(String($0), font)), Word(width: space, isSpace: true)] }
+            let lines = block.text.components(separatedBy: "\n").map { line -> [Word] in
+                line.split(separator: " ").flatMap { word -> [Word] in
+                    [Word(width: width(String(word), font)), Word(width: space, isSpace: true)]
+                }
             }
             return (.wrapping(lines: lines), block.spaceBefore)
         }
@@ -79,15 +81,18 @@ struct TabContentMeasurer {
             height += spacing.above(first: index == 0, section: spaceBefore, fontSize: fontSize)
             switch block {
             case .fixed(let rows, let longest):
-                let scale = longest > 0 ? min(width / (longest * textSize) * 0.98, 1) : 1
-                if scale < Self.smallestTablature { return nil }
+                let fitting: CGFloat = longest > 0 ? width / (longest * textSize) * 0.98 : 1
+                let scale = min(fitting, 1)
+                if scale < CGFloat(Self.smallestTablature) { return nil }
                 height += CGFloat(rows) * row * scale
             case .wrapping(let lines):
                 height += CGFloat(max(lines.count - 1, 0)) * spacing.line
                 for line in lines {
                     let chords = line.contains(where: \.hasChords)
                     let rows = Self.rows(line, width: width / textSize)
-                    height += CGFloat(rows) * (chords ? 2 * row + spacing.chord(textSize) : row) + CGFloat(rows - 1) * spacing.wrap
+                    let rowHeight: CGFloat = chords ? 2 * row + spacing.chord(textSize) : row
+                    height += CGFloat(rows) * rowHeight
+                    height += CGFloat(rows - 1) * spacing.wrap
                 }
             }
         }
@@ -237,7 +242,9 @@ struct SongFitter: ViewModifier {
             let height = host.sizeThatFits(in: CGSize(width: columns.width, height: .greatestFiniteMagnitude)).height
             if height <= columns.readableHeight { return size }
             if size <= smallestSize { return nil }
-            size = max(size * min(max((columns.readableHeight / height).squareRoot(), 0.85), 0.98), smallestSize)
+            let ratio = Double(columns.readableHeight / height).squareRoot()
+            let shrink = min(max(ratio, 0.85), 0.98)
+            size = max(size * shrink, smallestSize)
         }
         return nil
     }

@@ -166,7 +166,8 @@ private struct MonospacedBlock: View {
         // every character is as wide as the others
         let character = ("0" as NSString).size(withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: size, weight: .regular)]).width
         // a little less, so rounding doesn't cut off the last one
-        return max(min(size, size * width / (character * CGFloat(longest)) * 0.98), size * smallest)
+        let fitting: CGFloat = size * width / (character * CGFloat(longest)) * 0.98
+        return max(min(size, fitting), size * CGFloat(smallest))
     }
 }
 
