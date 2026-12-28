@@ -4,6 +4,8 @@ import { ShareButton } from './components/ShareButton';
 import { createPlaylist, filterPlaylists, importPlaylistFile, parsePlaylistFile, sortPlaylists, type Playlist } from '../model/playlists';
 import { navigate, useEntryState } from '../router';
 import { getLibrary, updateLibrary, useLibrary } from '../store/library';
+import { updateTags } from '../store/tags';
+import { importTags } from '../model/tags';
 import { usePreferences, type PlaylistsSortBy } from '../store/settings';
 import { exportLibrary } from './components/exportLibrary';
 import { FILTER_FROM, ListFilter } from './components/ListFilter';
@@ -36,9 +38,11 @@ export function PlaylistsPage() {
       const parsed = parsePlaylistFile(await file.text());
       const before = getLibrary();
       const after = updateLibrary((lib) => importPlaylistFile(lib, parsed));
+      updateTags((tags) => importTags(tags, parsed.tags));
+      const tags = parsed.tags.length;
       const playlists = after.playlists.length - before.playlists.length;
       const favorites = after.favorites.entries.length - before.favorites.entries.length;
-      setMessage({ text: `Imported ${playlists === 1 ? '1 playlist' : `${playlists} playlists`} and ${favorites === 1 ? '1 new favorite' : `${favorites} new favorites`}.` });
+      setMessage({ text: `Imported ${playlists === 1 ? '1 playlist' : `${playlists} playlists`}${tags ? ',' : ' and'} ${favorites === 1 ? '1 new favorite' : `${favorites} new favorites`}${tags ? ` and ${tags === 1 ? '1 tag' : `${tags} tags`}` : ''}.` });
     } catch (e) {
       setMessage({ text: e instanceof Error ? e.message : String(e), error: true });
     }
@@ -67,7 +71,7 @@ export function PlaylistsPage() {
     </>
   );
   const importHint = (
-    <p class="hint">Export and import use the same file as the Android app's Import/Export, so you can move playlists between your phone and the web.</p>
+    <p class="hint">Export and import use the same file as the Android app's Import/Export, so you can move favorites, playlists and tags between your phone and the web.</p>
   );
 
   return (

@@ -67,7 +67,7 @@ import { headerLinks, isCurrentLink } from './views/navigation';
 import { useTitle } from './views/components/useTitle';
 import { NotFound } from './views/components/NotFound';
 import { ProNeededPage } from './views/ProNeededPage';
-import { createUrl, DRAFTS_PATH, inviteParam, parsePlaylistContext, searchKinds, transposeParam } from './views/routes';
+import { createUrl, DRAFTS_PATH, inviteParam, parsePlaylistContext, searchKinds, searchTags, transposeParam } from './views/routes';
 
 /** The TV cast page: `/cast`, or `/tv/cast`, its first address, which people may have saved on their TV */
 const TV_CAST_PATH = /^(\/tv)?\/cast\/?$/;
@@ -114,6 +114,8 @@ function App({ url }: { url: URL }) {
         <BrowseArtistsPage key={browseLetter} letter={browseLetter} />
       </ProOnly>
     );
+  // the user's own tagged songs are for everyone
+  if (/^\/search\/?$/.test(path) && searchTags(url).length) return <SearchPage query={url.searchParams.get('q') ?? ''} kinds={searchKinds(url)} tagIds={searchTags(url)} />;
   if (/^\/search\/?$/.test(path))
     return (
       <ProOnly placeholder={<SearchPagePlaceholder />}>

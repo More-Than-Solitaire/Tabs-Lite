@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   chordRailColumns,
   chordRailWidth,
+  compactHeightRatio,
   defaultFontSize,
   draggedChordRailColumns,
   draggedPinnedChordRows,
@@ -10,6 +11,21 @@ import {
   tallestPinnedChords,
   widestChordRail,
 } from '../src/model/tabLayout';
+import { parseTabContent } from '../src/model/tabContent';
+
+describe('compactHeightRatio', () => {
+  const ratio = (content: string) => compactHeightRatio(parseTabContent(content).blocks);
+
+  it('is how much shorter a song is, for its gaps, blank lines and chords', () => {
+    expect(ratio('[tab]{ch:G}Paper boats[/tab]\n\n[tab]{ch:D}on the gutter line[/tab]')).toBeCloseTo(5 / 7.6);
+    expect(ratio('[Intro]\nlet it ring\n\n[Verse]')).toBeCloseTo(4.375 / 5.6);
+  });
+
+  it('only brings the lines closer where there are no chords or gaps, and is 1 for an empty tab', () => {
+    expect(ratio('Just words')).toBeCloseTo(1.25 / 1.4);
+    expect(ratio('')).toBe(1);
+  });
+});
 
 describe('defaultFontSize', () => {
   it('is 1.3 times bigger when the shorter side is at least 600 px', () => {

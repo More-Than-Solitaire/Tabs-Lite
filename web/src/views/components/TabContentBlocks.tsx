@@ -19,6 +19,7 @@ export function TabContentBlocks({
   onChord,
   notation = 'english',
   fontSize,
+  compact = false,
   class: className,
 }: {
   blocks: ContentBlock[];
@@ -26,6 +27,8 @@ export function TabContentBlocks({
   notation?: ChordNotation;
   /** In px; the page's text size if left out */
   fontSize?: number;
+  /** Whether to leave less space between lines and sections */
+  compact?: boolean;
   class?: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -34,7 +37,7 @@ export function TabContentBlocks({
   return (
     <div
       ref={container}
-      class={className ? `tab-content ${className}` : 'tab-content'}
+      class={['tab-content', compact && 'compact', className].filter(Boolean).join(' ')}
       style={{ fontSize: fontSize === undefined ? undefined : `${fontSize}px`, '--tab-line-height': TAB_LINE_HEIGHT }}
     >
       <span ref={probe} class="tablature column-probe" aria-hidden="true">
@@ -161,7 +164,7 @@ function Block({ block, columns, onChord, notation }: { block: ContentBlock; col
             () => 0,
             (parts, { start, end }) => linkify((plainText(parts) ?? '').slice(start, end)),
             (parts, key) => (
-              <div key={key} class={parts.some((p) => p.kind === 'text' && isTablatureLine(p.text)) ? 'line tablature' : 'line'}>
+              <div key={key} class={plainText(parts)?.trim() === '' ? 'line blank' : parts.some((p) => p.kind === 'text' && isTablatureLine(p.text)) ? 'line tablature' : 'line'}>
                 {parts.length ? parts.map((part, j) => <Part key={j} part={part} onChord={onChord} notation={notation} />) : ' '}
               </div>
             ),

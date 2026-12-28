@@ -30,6 +30,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.SongColumns
@@ -265,6 +266,8 @@ class TabColumnsTest {
         openSheet()
         compose.onNodeWithText("Fit song on page").performClick()
         compose.waitUntil(timeoutMillis = 10_000) { fitted != 0f }
+        // it scrolls to the song only once the text has its new size
+        compose.waitUntil(timeoutMillis = 10_000) { scrollState.firstVisibleItemIndex > 0 || scrollState.firstVisibleItemScrollOffset > 0 }
         compose.waitForIdle()
 
         assertTrue("$fitted", fitted!! in TabSettings.FONT_SIZES_SP.start..15.9f)
@@ -286,18 +289,25 @@ class TabColumnsTest {
     // text is only really laid out with native graphics
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun blocksAreMeasuredAsTallAsTheyAreShown() {
+    fun blocksAreMeasuredAsTallAsTheyAreShown() = assertMeasuredAsShown(compactSpacing = false)
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun compactBlocksAreMeasuredAsTallAsTheyAreShown() = assertMeasuredAsShown(compactSpacing = true)
+
+    /** Checks that [TabContentMeasurer] agrees with how tall blocks of every kind are on the screen */
+    private fun assertMeasuredAsShown(compactSpacing: Boolean) {
         val blocks = TabContent(
             "[Verse]\n[tab]{ch:Am7}Some lyrics {ch:Cadd9}long enough that they have to wrap {ch:G}onto another line of the column or two[/tab]\n" +
-                "Just words\n[tab]{ch:G}  {ch:D}\ne|--3--|\nB|--3--|\nG|--0--|[/tab]\n[tab]e|${"-".repeat(70)}|\nB|${"-".repeat(70)}|[/tab]"
+                "Just words\n\n\nand {ch:G} more\n[tab]{ch:G}  {ch:D}\ne|--3--|\nB|--3--|\nG|--0--|[/tab]\n[tab]e|${"-".repeat(70)}|\nB|${"-".repeat(70)}|[/tab]"
         ).contentBlocks
         val shown = IntArray(blocks.size)
         val measured = mutableListOf<Int?>()
         compose.setContent {
-            val measurer = TabContentMeasurer(rememberTextMeasurer(), LocalDensity.current, FontStyle.Modern, ChordNotation.English)
+            val measurer = TabContentMeasurer(rememberTextMeasurer(), LocalDensity.current, FontStyle.Modern, ChordNotation.English, compactSpacing)
             Column(Modifier.width(300.dp)) {
                 blocks.forEachIndexed { i, block ->
-                    Box(Modifier.onSizeChanged { shown[i] = it.height }) { TabContentBlockView(block = block, fontSizeSp = 13f, fontStyle = FontStyle.Modern) {} }
+                    Box(Modifier.onSizeChanged { shown[i] = it.height }) { TabContentBlockView(block = block, fontSizeSp = 13f, fontStyle = FontStyle.Modern, compactSpacing = compactSpacing) {} }
                 }
             }
             val width = with(LocalDensity.current) { 300.dp.roundToPx() }
@@ -310,5 +320,29 @@ class TabColumnsTest {
         // one that has to scroll sideways doesn't fit at all
         assertEquals(null, measured.last())
         assertEquals(shown.toList().dropLast(1), measured.dropLast(1))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun compactSpacingHalvesTheBlankLinesInPlainText() {
+        fun block(blankLines: Int) = TabContent("Just words" + "\n".repeat(blankLines + 1) + "and {ch:G} more").contentBlocks.single()
+        val heights = mutableMapOf<Pair<Int, Boolean>, Int>()
+        var lineHeight = 0f
+        var compactLineHeight = 0f
+        compose.setContent {
+            val textMeasurer = rememberTextMeasurer()
+            lineHeight = with(LocalDensity.current) { 24.sp.toPx() }
+            compactLineHeight = with(LocalDensity.current) { 20.8.sp.toPx() }
+            for (compact in listOf(false, true)) for (blankLines in 0..3) {
+                val measurer = TabContentMeasurer(textMeasurer, LocalDensity.current, FontStyle.Modern, ChordNotation.English, compact)
+                heights[blankLines to compact] = measurer.height(block(blankLines), 16f, 1000)!!
+            }
+        }
+        compose.waitForIdle()
+
+        for (blankLines in 1..3) {
+            assertEquals(blankLines * lineHeight, (heights.getValue(blankLines to false) - heights.getValue(0 to false)).toFloat(), 2f)
+            assertEquals(blankLines * compactLineHeight / 2, (heights.getValue(blankLines to true) - heights.getValue(0 to true)).toFloat(), 6f)
+        }
     }
 }
