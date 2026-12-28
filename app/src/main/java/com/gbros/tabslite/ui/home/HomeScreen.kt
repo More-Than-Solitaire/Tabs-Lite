@@ -361,7 +361,8 @@ fun HomeScreen(
     val pageContent: @Composable (HomePage) -> Unit = { page -> HomePageContent(page, state, find, actions, selectionActions, navigation) }
 
     // on a TV the row is under the sort, where the remote gets to it
-    val filterRow = favoritesFilter.takeUnless { LocalIsTv.current }
+    // the open search bar has a row of its own
+    val filterRow = favoritesFilter.takeUnless { LocalIsTv.current || searchBar.expanded }
     Column(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier

@@ -99,4 +99,34 @@ class ReloadResetTest {
         assertEquals(Message.TabReloadedResetSpeed, screen.state.shown().userMessage?.message)
         assertEquals(0.5f, screen.state.shown().autoscroll.sliderPosition)
     }
+
+    @Test
+    fun fittingTheTextIsSavedAndCanBeUndone() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        val screen = newTabScreen(tab.tabId)
+        val before = screen.state.shown().fontSizeSp
+
+        screen.fitText(9f)
+        settle()
+        assertEquals(9f, screen.state.shown().fontSizeSp)
+        assertEquals(Message.TabTextFitted, screen.state.shown().userMessage?.message)
+        assertEquals(9f, newTabScreen(tab.tabId).state.shown().fontSizeSp)
+
+        screen.tapMessageAction(UserMessage.Action.UndoReloadReset)
+        settle()
+        assertEquals(before, screen.state.shown().fontSizeSp)
+        assertEquals(before, newTabScreen(tab.tabId).state.shown().fontSizeSp)
+    }
+
+    @Test
+    fun aSongTooLongToFitKeepsItsTextSize() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = content)
+        val screen = newTabScreen(tab.tabId)
+        val before = screen.state.shown().fontSizeSp
+
+        screen.fitText(null)
+
+        assertEquals(before, screen.state.shown().fontSizeSp)
+        assertEquals(Message.TabTooLongToFit, screen.state.shown().userMessage?.message)
+    }
 }

@@ -3,6 +3,7 @@ package com.gbros.tabslite.ui.common
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -70,7 +71,12 @@ fun TagsDialog(checklist: TagChecklistUiState, onChange: (TagRepository.Change) 
         text = ""
     }
     AlertDialog(
-        title = { Text(stringResource(R.string.title_tags)) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.title_tags), modifier = Modifier.weight(1f))
+                if (checklist.tags.isNotEmpty()) TextButton(onClick = { managing = true }) { Text(stringResource(R.string.action_manage_tags)) }
+            }
+        },
         text = {
             Column {
                 OutlinedTextField(
@@ -100,9 +106,6 @@ fun TagsDialog(checklist: TagChecklistUiState, onChange: (TagRepository.Change) 
                         ChecklistRow(tag.name, changes[tag.tagId]?.let(::ToggleableState) ?: initial, onClick = { changes = changes.toggled(tag.tagId, initial); text = "" })
                     }
                     if (checklist.tags.isEmpty() && created.isEmpty() && newName == null) item(key = "about") { Text(stringResource(R.string.tags_about)) }
-                    if (checklist.tags.isNotEmpty() && text.isEmpty()) {
-                        item(key = "manage") { TextButton(onClick = { managing = true }) { Text(stringResource(R.string.action_manage_tags)) } }
-                    }
                 }
             }
         },

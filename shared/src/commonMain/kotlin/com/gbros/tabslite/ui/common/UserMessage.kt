@@ -43,7 +43,7 @@ data class UserMessage(
     enum class Action {
         /** Starts calibrating chord following */
         CalibrateChordFollowing,
-        /** Puts back the zoom, autoscroll speed and transposition that reloading the tab reset */
+        /** Puts back the zoom, autoscroll speed and transposition that reloading the tab reset, or the zoom that fitting the text to the page changed */
         UndoReloadReset,
         /** Puts back what was just deleted */
         UndoDelete,

@@ -11,6 +11,7 @@ class PortableSettingsTest {
     private val portable = mapOf(
         "appTheme" to "theme",
         "fontStyle" to "fontStyle",
+        "songColumns" to "songColumns",
         "tabViewMode" to "tabViewMode",
         "favoritesSort" to "favoritesSort",
         "popularSort" to "popularSort",

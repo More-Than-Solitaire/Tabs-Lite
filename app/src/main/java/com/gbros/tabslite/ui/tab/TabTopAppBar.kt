@@ -1,19 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
 import androidx.compose.material.icons.automirrored.filled.Label
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.material3.IconToggleButton
-import com.gbros.tabslite.utilities.launchFilePicker
 import android.app.Activity.RESULT_OK
 import android.content.Context
 import android.content.Intent
@@ -22,7 +9,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Add
@@ -30,6 +24,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -40,9 +35,11 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,24 +47,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
-import com.gbros.tabslite.ui.common.BackButton
-import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.data.tab.TabViewMode
+import com.gbros.tabslite.ui.common.BackButton
+import com.gbros.tabslite.ui.common.ProBadge
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.launchFilePicker
 import com.gbros.tabslite.ui.common.PlaylistChecklistDialog
 import com.gbros.tabslite.ui.common.PlaylistChecklistUiState
 
@@ -139,9 +140,8 @@ fun TabTopAppBar(isFavorite: Boolean,
                  hasChords: Boolean = true,
                  useFlats: Boolean = false,
                  onUseFlatsToggled: (useFlats: Boolean) -> Unit = {},
-                 /** Whether tabs are shown in a monospace font, which [onMonospaceToggled] switches */
-                 monospace: Boolean = false,
-                 onMonospaceToggled: (monospace: Boolean) -> Unit = {},
+                 /** Opens the sheet with the columns, text size and font */
+                 onTextAndLayoutClick: () -> Unit = {},
                  /** How much of the tab is shown, which the menu says */
                  viewMode: TabViewMode = TabViewMode.Default,
                  /** Opens the view mode picker */
@@ -320,14 +320,16 @@ fun TabTopAppBar(isFavorite: Boolean,
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text(text = stringResource(R.string.tab_use_monospace), modifier = Modifier.padding(top = 2.dp)) },
-                        // the whole item toggles it, so the switch itself takes no clicks
-                        trailingIcon = { Switch(checked = monospace, onCheckedChange = null) },
-                        onClick = { onMonospaceToggled(!monospace) },
-                        modifier = Modifier.semantics {
-                            role = Role.Switch
-                            toggleableState = ToggleableState(monospace)
+                        text = {
+                            Row {
+                                Icon(imageVector = Icons.Default.FormatSize, contentDescription = null)
+                                Text(text = stringResource(R.string.tab_text_and_layout), modifier = Modifier.padding(top = 2.dp, start = 4.dp))
+                            }
                         },
+                        onClick = {
+                            showMenu = false
+                            onTextAndLayoutClick()
+                        }
                     )
                     if (showImmersiveMode) {
                         DropdownMenuItem(

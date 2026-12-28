@@ -1,5 +1,6 @@
 package com.gbros.tabslite.scenarios
 
+import com.gbros.tabslite.data.SongColumns
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PageTurnerMode
@@ -248,6 +249,17 @@ class SettingsScenarioTest {
 
         val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
         assertEquals(3, otherTab.state.shown().chords.pinnedColumns)
+    }
+
+    @Test
+    fun songsAreInOneColumnUntilChosenThenInAsManyInEveryTab() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
+        assertEquals(SongColumns.One, tab.state.shown().songColumns)
+        tab.chooseColumns(SongColumns.Auto)
+        settle()
+
+        val otherTab = newTabScreen(backend.addTab(songName = "Creep", artistName = "Radiohead").tabId)
+        assertEquals(SongColumns.Auto, otherTab.state.shown().songColumns)
     }
 
     @Test
