@@ -17,6 +17,8 @@ interface Passkeys {
         data object NoPasskey : Result
         /** This device already has a passkey for the account it was making one for */
         data object AlreadyAdded : Result
+        /** This device has no screen lock, which it needs to make a passkey */
+        data object NoScreenLock : Result
     }
 
     /** Whether passkeys can be used in this build and on this device */

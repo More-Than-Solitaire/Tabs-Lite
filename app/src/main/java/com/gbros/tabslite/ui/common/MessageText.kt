@@ -103,6 +103,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.GoogleSignInUnavailable -> R.string.message_google_sign_in_unavailable
     Message.PasskeyAlreadyAdded -> R.string.message_passkey_already_added
     Message.PasskeyFailed -> R.string.message_passkey_failed
+    Message.PasskeyNeedsScreenLock -> R.string.message_passkey_needs_screen_lock
     Message.PasskeyNotFound -> R.string.message_passkey_not_found
     Message.PasskeyNotWorking -> R.string.message_passkey_not_working
     Message.PasskeySignInAgain -> R.string.message_passkey_sign_in_again

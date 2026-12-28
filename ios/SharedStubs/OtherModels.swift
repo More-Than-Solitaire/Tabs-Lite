@@ -283,6 +283,7 @@ public enum MessageKey: String, CaseIterable, Hashable, Sendable {
     case messageNoteFailed = "message_note_failed"
     case messagePasskeyAlreadyAdded = "message_passkey_already_added"
     case messagePasskeyFailed = "message_passkey_failed"
+    case messagePasskeyNeedsScreenLock = "message_passkey_needs_screen_lock"
     case messagePasskeyNotFound = "message_passkey_not_found"
     case messagePasskeyNotWorking = "message_passkey_not_working"
     case messagePasskeySignInAgain = "message_passkey_sign_in_again"

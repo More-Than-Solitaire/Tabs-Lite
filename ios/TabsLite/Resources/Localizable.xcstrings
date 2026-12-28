@@ -6367,6 +6367,18 @@
         }
       }
     },
+    "message_passkey_needs_screen_lock": {
+      "comment": "Shown on the account screen when adding a passkey on a device that has no screen lock (PIN, pattern, password or fingerprint)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passkeys need a screen lock. Set one in your device's settings, then try again."
+          }
+        }
+      }
+    },
     "message_passkey_not_found": {
       "comment": "Shown on the account screen when signing in with a passkey and the device has none",
       "extractionState": "manual",

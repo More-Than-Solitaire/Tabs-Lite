@@ -21,6 +21,7 @@ composeReorderable = "3.1.0"
 composeUi = "1.13.1"
 coreKtx = "1.20.0"
 credentials = "1.6.0"
+desugarJdkLibs = "2.1.5"
 firebaseBom = "35.3.0"
 googleId = "1.2.1"
 junit = "4.13.2"
@@ -47,6 +48,7 @@ skie = "0.10.17"
 sqlite = "2.6.2"
 
 [libraries]
+android-desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugarJdkLibs" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
 androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }

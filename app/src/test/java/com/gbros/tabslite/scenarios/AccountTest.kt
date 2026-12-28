@@ -79,6 +79,18 @@ class AccountTest {
     }
 
     @Test
+    fun addingAPasskeyWithoutAScreenLockSaysOneIsNeeded() = app.scenario {
+        signIn("player")
+        devicePasskeys.hasScreenLock = false
+        val screen = newAccountScreen()
+
+        screen.addPasskey()
+
+        assertEquals(AccountError(Message.PasskeyNeedsScreenLock), screen.state.shown().error)
+        assertEquals(emptyList<Any>(), screen.state.shown().passkeys)
+    }
+
+    @Test
     fun aRemovedPasskeyNoLongerSignsIn() = app.scenario {
         signIn("player")
         accountServer.addPasskeyElsewhere("player", "laptop", "Laptop")
