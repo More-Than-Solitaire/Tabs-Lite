@@ -5,6 +5,7 @@ import com.gbros.tabslite.data.DataAccess
 import com.gbros.tabslite.data.SettingsRepository
 import com.gbros.tabslite.data.history.Recent
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.sync.RemotePlaylists
 import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.TAG
@@ -113,9 +114,9 @@ class SavedSearchRepository(
         _lastDeleted.value = null
     }
 
-    /** Brings back [search], as it was */
+    /** Brings back [search], as it was. Its sync ID is new, as the account may already have the old one as deleted, which would delete it again. */
     suspend fun restore(search: SavedSearch) {
-        dataAccess.insertIfNew(search.copy(dateModified = now()))
+        dataAccess.insertIfNew(search.copy(syncId = RemotePlaylists.newId(), dateModified = now()))
     }
 
     /** This search, looking for [definition] */

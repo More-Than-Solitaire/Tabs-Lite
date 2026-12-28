@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.sync.SyncState
+import com.gbros.tabslite.data.sync.TagSyncState
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -112,6 +113,21 @@ class DatabaseBackupTest {
         // the same hash means it hasn't changed here, so what changed in the account wins
         assertEquals(mapOf(syncId to after.localSyncHash(syncId)), after.getSyncStates().associate { it.syncId to it.lastSyncedHash })
         assertEquals("uid", after.getPreferenceValue(Preference.SYNC_ACCOUNT_UID))
+    }
+
+    @Test
+    fun aSyncedTagIsStillKnownToMatchTheAccount() = runBlocking {
+        val before = emptyDatabase()
+        val (backup) = start(before)
+        before.changeTags(listOf("a"), emptySet(), emptySet(), listOf("Campfire"), now = 0)
+        val syncId = before.getTags().single().syncId
+        before.upsert(TagSyncState(syncId, before.tagSyncHash(syncId)!!))
+        backup.update()
+
+        val after = emptyDatabase()
+        start(after)
+
+        assertEquals(mapOf(syncId to after.tagSyncHash(syncId)), after.getTagSyncStates().associate { it.syncId to it.lastSyncedHash })
     }
 
     @Test

@@ -34,11 +34,11 @@ class SponsorNoticeDialogTest {
     fun whatsIncludedListsWhatProAddsAndThanksStays() {
         show(isForAccount = true)
         compose.onNodeWithText("You have Tabs Lite Pro").assertIsDisplayed()
-        compose.onNodeWithText("Sync favorites and playlists").assertDoesNotExist()
+        compose.onNodeWithText("Sync favorites, playlists, tags and saved searches").assertDoesNotExist()
 
         compose.onNodeWithText("What's included").performClick()
 
-        compose.onNodeWithText("Sync favorites and playlists").assertIsDisplayed()
+        compose.onNodeWithText("Sync favorites, playlists, tags and saved searches").assertIsDisplayed()
         compose.onNodeWithText("What's included").assertDoesNotExist()
         compose.onNodeWithText("Thanks!").performClick()
         assertEquals(1, thanks)

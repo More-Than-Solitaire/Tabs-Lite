@@ -42,3 +42,55 @@ data class SavedSyncState(
     /** [PlaylistSync.SavedState.content] as [PlaylistSync.encode] stores it */
     @ColumnInfo(name = "last_synced_content") val lastSyncedContent: String?,
 )
+
+/** A tag's [SyncState], apart from the playlists' as sync takes a state without its playlist for a deleted playlist */
+@Entity(tableName = "tag_sync_state")
+data class TagSyncState(
+    /** The tag's sync ID ([com.gbros.tabslite.data.tag.SongTag.syncId]) */
+    @PrimaryKey @ColumnInfo(name = "sync_id") val syncId: String,
+    /** As [SyncState.lastSyncedHash] */
+    @ColumnInfo(name = "last_synced_hash") val lastSyncedHash: String,
+    /** As [SyncState.lastSyncedContent] */
+    @ColumnInfo(name = "last_synced_content") val lastSyncedContent: String? = null,
+)
+
+/** A tag's [SavedSyncState] */
+@Entity(tableName = "saved_tag_sync_state", primaryKeys = ["account_uid", "sync_id"])
+data class SavedTagSyncState(
+    /** The uid of the account this state was with */
+    @ColumnInfo(name = "account_uid") val accountUid: String,
+    /** The tag's sync ID in that account */
+    @ColumnInfo(name = "sync_id") val syncId: String,
+    /** As [PlaylistSync.SavedState.localSyncId] */
+    @ColumnInfo(name = "local_sync_id") val localSyncId: String?,
+    /** As [PlaylistSync.SavedState.hash] */
+    @ColumnInfo(name = "last_synced_hash") val lastSyncedHash: String?,
+    /** [PlaylistSync.SavedState.content] as [PlaylistSync.encode] stores it */
+    @ColumnInfo(name = "last_synced_content") val lastSyncedContent: String?,
+)
+
+/** A saved search's [SyncState], in a table of its own for the same reason as [TagSyncState] */
+@Entity(tableName = "search_sync_state")
+data class SearchSyncState(
+    /** The search's sync ID ([com.gbros.tabslite.data.search.SavedSearch.syncId]) */
+    @PrimaryKey @ColumnInfo(name = "sync_id") val syncId: String,
+    /** As [SyncState.lastSyncedHash] */
+    @ColumnInfo(name = "last_synced_hash") val lastSyncedHash: String,
+    /** As [SyncState.lastSyncedContent] */
+    @ColumnInfo(name = "last_synced_content") val lastSyncedContent: String? = null,
+)
+
+/** The [SavedSyncState] of a saved search */
+@Entity(tableName = "saved_search_sync_state", primaryKeys = ["account_uid", "sync_id"])
+data class SavedSearchSyncState(
+    /** The uid of the account this state was with */
+    @ColumnInfo(name = "account_uid") val accountUid: String,
+    /** The search's sync ID in that account */
+    @ColumnInfo(name = "sync_id") val syncId: String,
+    /** As [PlaylistSync.SavedState.localSyncId] */
+    @ColumnInfo(name = "local_sync_id") val localSyncId: String?,
+    /** As [PlaylistSync.SavedState.hash] */
+    @ColumnInfo(name = "last_synced_hash") val lastSyncedHash: String?,
+    /** [PlaylistSync.SavedState.content] as [PlaylistSync.encode] stores it */
+    @ColumnInfo(name = "last_synced_content") val lastSyncedContent: String?,
+)

@@ -12,9 +12,13 @@ import com.gbros.tabslite.data.firebase.BridgedAccountFunctions
 import com.gbros.tabslite.data.firebase.BridgedEntitlementSource
 import com.gbros.tabslite.data.SponsorshipSource
 import com.gbros.tabslite.data.firebase.BridgedRemotePlaylistStore
+import com.gbros.tabslite.data.firebase.BridgedRemoteSavedSearchStore
+import com.gbros.tabslite.data.firebase.BridgedRemoteTagStore
 import com.gbros.tabslite.data.firebase.BridgedSponsorshipSource
 import com.gbros.tabslite.data.firebase.BridgedTabsBackend
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
+import com.gbros.tabslite.data.sync.RemoteSavedSearchStore
+import com.gbros.tabslite.data.sync.RemoteTagStore
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.RemoteSettings
 import com.gbros.tabslite.utilities.SentryFeedback
@@ -50,6 +54,12 @@ abstract class FirebaseEditionServices {
 
     /** Synced and shared playlists, in Firestore */
     fun remotePlaylists(): RemotePlaylistStore = BridgedRemotePlaylistStore(firestore)
+
+    /** The account's tags in Firestore */
+    fun remoteTags(): RemoteTagStore = BridgedRemoteTagStore(firestore)
+
+    /** The account's saved searches in Firestore */
+    fun remoteSavedSearches(): RemoteSavedSearchStore = BridgedRemoteSavedSearchStore(firestore)
 
     /** Firebase Remote Config, such as how many chord following sessions are recorded */
     fun remoteSettings(): RemoteSettings = FirebaseRemoteSettings()

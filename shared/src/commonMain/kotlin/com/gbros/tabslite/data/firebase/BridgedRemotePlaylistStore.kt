@@ -3,19 +3,15 @@ package com.gbros.tabslite.data.firebase
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.sync.RemotePlaylists
 import com.gbros.tabslite.data.sync.SharingRules
-import com.gbros.tabslite.utilities.ErrorReports
-import com.gbros.tabslite.utilities.TAG
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 
 /** [RemotePlaylistStore] over [FirestoreBridge], for the full edition on Android and iOS */
 class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : RemotePlaylistStore {
     /** The path of the synced playlist [id] */
     private fun playlist(id: String) = "${RemotePlaylists.COLLECTION}/$id"
 
-    override fun observeOwned(uid: String): Flow<RemotePlaylistStore.Snapshot> = callbackFlow {
-        val query = FirestoreQuery(
+    override fun observeOwned(uid: String): Flow<RemotePlaylistStore.Snapshot> = firestore.observeSynced(
+        FirestoreQuery(
             RemotePlaylists.COLLECTION,
             FirestoreFilter.And(
                 listOf(
@@ -25,44 +21,9 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
                 )
             ),
             limit = RemotePlaylists.MAX_PLAYLISTS,
-        )
-        var listener: FirestoreListener? = null
-        var stopped = false
-        // so the switch from cached to server data is seen even when the documents didn't change
-        listener = firestore.listenQuery(
-            query,
-            includeMetadataChanges = true,
-            object : FirestoreQueryCallback {
-                override fun onSnapshot(snapshot: FirestoreQuerySnapshot) {
-                    if (stopped) return
-                    if (!snapshot.isFromCache && snapshot.documents.size >= RemotePlaylists.MAX_PLAYLISTS) {
-                        // playlists past the limit would look like ones the account doesn't have, and
-                        // be uploaded again: stop, as the website does, and send nothing more
-                        stopped = true
-                        listener?.remove()
-                        listener = null
-                        ErrorReports.problem(TAG, "Too many playlists to sync (${snapshot.documents.size})", what = "playlist.listen")
-                        return
-                    }
-                    val documents = snapshot.documents.map { RemotePlaylistStore.Document(it.id, it.fields) }
-                    trySend(RemotePlaylistStore.Snapshot(documents, snapshot.isFromCache))
-                }
-
-                override fun onError(error: FirebaseBridgeError) {
-                    // fail the flow, so whoever collects it (the syncer) retries
-                    val ex = FirebaseBridgeException(error.code, error.message)
-                    ErrorReports.unexpected(TAG, "Couldn't load synced playlists (${error.code})", ex, what = "playlist.listen")
-                    close(ex)
-                }
-            },
-        )
-        // a listener can answer before it's returned
-        if (stopped) {
-            listener?.remove()
-            listener = null
-        }
-        awaitClose { listener?.remove() }
-    }
+        ),
+        what = "playlist",
+    )
 
     override suspend fun getOrCreateFavoritesId(uid: String, newId: () -> String): String =
         firestore.transaction("${RemotePlaylists.USERS_COLLECTION}/$uid") { user ->
@@ -75,13 +36,8 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
             }
         }
 
-    override suspend fun mergeIfUnchanged(id: String, fields: Map<String, Any>, unchanged: (current: Map<String, Any?>?) -> Boolean): Boolean = firestoreCall {
-        val result = firestore.transaction(playlist(id)) { current ->
-            if (unchanged(current?.fields)) FirestoreTransactionWrite(merge = fields.withServerUpdateTime(), result = WRITTEN)
-            else FirestoreTransactionWrite(merge = null, result = CONFLICT)
-        }
-        result == WRITTEN
-    }
+    override suspend fun mergeIfUnchanged(id: String, fields: Map<String, Any>, unchanged: (current: Map<String, Any?>?) -> Boolean): Boolean =
+        firestore.mergeIfUnchanged(playlist(id), fields, unchanged)
 
     override suspend fun mergeAndWait(id: String, fields: Map<String, Any>) {
         firestore.set(playlist(id), fields.withServerUpdateTime(), merge = true)
@@ -153,16 +109,5 @@ class BridgedRemotePlaylistStore(private val firestore: FirestoreBridge) : Remot
 
     override suspend fun readAccess(id: String, uid: String): SharingRules.Access? = firestoreCall {
         firestore.get("${access(id)}/$uid", serverOnly = true)?.let { SharingRules.parseAccess(uid, it.fields) }
-    }
-
-    /** These fields plus the server's time as [RemotePlaylists.UPDATED_AT_FIELD] */
-    private fun Map<String, Any>.withServerUpdateTime(): Map<String, Any?> =
-        this + (RemotePlaylists.UPDATED_AT_FIELD to FirestoreFieldValue.ServerTimestamp)
-
-    private companion object {
-        /** The transaction result when [mergeIfUnchanged] wrote its fields */
-        const val WRITTEN = "written"
-        /** The transaction result when [mergeIfUnchanged] found the playlist changed and wrote nothing */
-        const val CONFLICT = "conflict"
     }
 }

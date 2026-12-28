@@ -42,6 +42,8 @@ data class SavedData(
         val created: Long = 0,
         /** The songs, first tagged first */
         val entries: List<SavedEntry> = emptyList(),
+        /** As [SavedPlaylist.syncedHash] */
+        val syncedHash: String? = null,
     )
 
     /** A [Playlist] with its entries in order */
