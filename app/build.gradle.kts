@@ -53,7 +53,7 @@ android {
         versionName = "5.1.1"
     }
 
-    // The editions, with one application ID (see Edition in :shared, and CLAUDE.md for each flavor); each has its own platform/EditionServices.kt.
+    // The editions, with one application ID (see Edition in :shared, and .claude/rules/editions.md for each flavor); each has its own platform/EditionServices.kt.
     // `amazon` is a flavor, not a second dimension (store), as that would rename the foss tasks F-Droid's recipe and CI use.
     flavorDimensions += "edition"
     productFlavors {
