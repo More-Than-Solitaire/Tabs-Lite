@@ -8,6 +8,9 @@ struct AdvancedSettingsScreen: View {
     let viewModel: any AdvancedSettingsViewModeling
     @Environment(Router.self) private var router
 
+    /// Whether the question whether to clear the play history is shown
+    @State private var asksToClearHistory = false
+
     private var state: AdvancedSettingsUiState { viewModel.state }
 
     var body: some View {
@@ -49,6 +52,24 @@ struct AdvancedSettingsScreen: View {
                 }
             } footer: {
                 Text(L.s("chord_notation_description"))
+            }
+
+            Section {
+                // turning it off asks whether to forget what's remembered too
+                Toggle(L.s("play_history_title"), isOn: Binding(get: { state.keepPlayHistory }, set: { on in
+                    viewModel.setKeepPlayHistory(on: on)
+                    if !on, state.hasPlayHistory { asksToClearHistory = true }
+                }))
+                Button(L.s("play_history_clear")) { asksToClearHistory = true }
+                    .disabled(!state.hasPlayHistory)
+            } footer: {
+                Text(L.s("play_history_description"))
+            }
+            .alert(L.s("play_history_clear_confirm_title"), isPresented: $asksToClearHistory) {
+                Button(L.s("generic_action_clear"), role: .destructive) { viewModel.clearPlayHistory() }
+                Button(L.s("play_history_keep"), role: .cancel) {}
+            } message: {
+                Text(L.s("play_history_clear_confirm_message"))
             }
 
             if state.showAdminMode {

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 32,
-    "identityHash": "285d4a9cc72a2580f29d8e7ee41ae4a0",
+    "identityHash": "93cff90931939cac38bd97719349afe7",
     "entities": [
       {
         "tableName": "tabs",
@@ -737,59 +737,12 @@
         }
       },
       {
-        "tableName": "tag",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `sync_id` TEXT NOT NULL, `date_created` INTEGER NOT NULL)",
+        "tableName": "play_history",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tab_id` TEXT NOT NULL, `opened_at` INTEGER NOT NULL, `played_at` INTEGER)",
         "fields": [
           {
-            "fieldPath": "tagId",
+            "fieldPath": "id",
             "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "name",
-            "columnName": "name",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "syncId",
-            "columnName": "sync_id",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "dateCreated",
-            "columnName": "date_created",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_tag_sync_id",
-            "unique": true,
-            "columnNames": [
-              "sync_id"
-            ],
-            "orders": [],
-            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_tag_sync_id` ON `${TABLE_NAME}` (`sync_id`)"
-          }
-        ]
-      },
-      {
-        "tableName": "tab_tag",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`tag_id` INTEGER NOT NULL, `tab_id` TEXT NOT NULL, `date_added` INTEGER NOT NULL, PRIMARY KEY(`tag_id`, `tab_id`))",
-        "fields": [
-          {
-            "fieldPath": "tagId",
-            "columnName": "tag_id",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -800,35 +753,39 @@
             "notNull": true
           },
           {
-            "fieldPath": "dateAdded",
-            "columnName": "date_added",
+            "fieldPath": "openedAt",
+            "columnName": "opened_at",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "playedAt",
+            "columnName": "played_at",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
-          "autoGenerate": false,
+          "autoGenerate": true,
           "columnNames": [
-            "tag_id",
-            "tab_id"
+            "id"
           ]
         },
         "indices": [
           {
-            "name": "index_tab_tag_tab_id",
+            "name": "index_play_history_tab_id",
             "unique": false,
             "columnNames": [
               "tab_id"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_tab_tag_tab_id` ON `${TABLE_NAME}` (`tab_id`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_play_history_tab_id` ON `${TABLE_NAME}` (`tab_id`)"
           }
         ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '285d4a9cc72a2580f29d8e7ee41ae4a0')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '93cff90931939cac38bd97719349afe7')"
     ]
   }
 }

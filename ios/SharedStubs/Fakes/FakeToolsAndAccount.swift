@@ -186,6 +186,8 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
         state.chordNotation = store.settings.chordNotation
         state.showAdminMode = store.hasAdminRole
         state.adminMode = store.hasAdminRole && store.settings.adminMode
+        state.keepPlayHistory = store.settings.keepPlayHistory
+        state.hasPlayHistory = store.settings.hasPlayHistory
         state.fillDerivedValues()
         return state
     }
@@ -197,6 +199,8 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
     public func setPageTurnerMode(mode: PageTurnerMode) { if store.hasPro || !mode.needsPro { store.settings.pageTurnerMode = mode } }
     public func setChordNotation(notation: ChordNotation) { store.settings.chordNotation = notation }
     public func setAdminMode(on: Bool) { if store.hasAdminRole { store.settings.adminMode = on } }
+    public func setKeepPlayHistory(on: Bool) { store.settings.keepPlayHistory = on }
+    public func clearPlayHistory() { store.settings.hasPlayHistory = false }
 }
 
 @Observable

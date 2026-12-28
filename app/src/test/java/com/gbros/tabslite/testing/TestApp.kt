@@ -56,6 +56,7 @@ import com.gbros.tabslite.data.cast.CastRepository
 import com.gbros.tabslite.data.cast.NoCastTransport
 import com.gbros.tabslite.data.cast.CompositeCastTransport
 import com.gbros.tabslite.data.cast.WebRtcCastTransport
+import com.gbros.tabslite.data.history.PlayHistoryRepository
 import com.gbros.tabslite.ui.tab.TabViewModel
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.UserFeedback
@@ -198,6 +199,9 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
 
     /** The tab repository the screens share */
     val tabs: TabRepository get() = container.tabs
+
+    /** The app's history of the tabs opened and played */
+    val playHistory: PlayHistoryRepository get() = container.playHistory
 
     /** The account repository, on the fake account services in the full edition and the `No*` ones in foss */
     val account: AccountRepository get() = container.account
@@ -563,7 +567,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
      * Open the advanced settings screen, as from the settings dialog
      */
     fun newAdvancedSettings(): TestAdvancedSettingsScreen {
-        val viewModel = keep(AdvancedSettingsViewModel(settings, account))
+        val viewModel = keep(AdvancedSettingsViewModel(settings, account, playHistory))
         return TestAdvancedSettingsScreen(viewModel).also(::open)
     }
 
@@ -666,6 +670,7 @@ class TestApp(val edition: Edition = Edition.FULL) : TestRule {
                 account = account,
                 settings = settings,
                 reviews = reviews,
+                playHistory = playHistory,
                 ioDispatcher = dispatcher,
                 feedback = feedback,
                 audioInput = microphone,
