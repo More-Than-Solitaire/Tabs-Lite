@@ -171,8 +171,12 @@ public final class FakeTabViewModel: TabViewModeling {
         state.chords = chords
 
         state.chordDetails = chordDetails
-        state.playlistChecklist = store.checklist(store.playlists, tabIds: Set([tab?.tabId].compactMap { $0 }))
-        state.tagChecklist = store.tagChecklist(tabIds: Set([tab?.tabId].compactMap { $0 }))
+<<<<<<< HEAD
+        state.playlistChecklist = store.checklist(store.playlists, tabIds: [tab.tabId])
+        state.tagChecklist = store.tagChecklist(tabIds: [tab.tabId])
+=======
+        state.playlistChecklist = store.checklist(store.playlists, tabIds: [tab.tabId])
+>>>>>>> task/find-favorites
         state.chordSequence = sequence
         state.calibration = calibration
         state.currentChord = (calibration?.eventIndex ?? currentChordIndex).flatMap { i in sequence.events.indices.contains(i) ? sequence.events[i] : nil }
