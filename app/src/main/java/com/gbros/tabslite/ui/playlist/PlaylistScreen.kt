@@ -113,6 +113,7 @@ fun NavGraphBuilder.playlistScreen(
         val selectionActions = remember(viewModel) {
             SongSelectionActions(
                 onToggleSong = viewModel::toggleSongSelected,
+                onSelectSongs = viewModel::selectSongs,
                 onClear = viewModel::clearSongSelection,
                 onCreatePlaylist = viewModel::createPlaylistForSelectedSongs,
                 onChangePlaylists = viewModel::changeSelectedSongsPlaylists,
@@ -242,6 +243,7 @@ fun PlaylistScreen(
             if (state.selection.isSelecting) {
                 SongSelectionTopBar(
                     selection = state.selection,
+                    songs = state.songs,
                     actions = selectionActions,
                     onPlaylistsClick = { showPlaylistsDialog = true },
                     onRemoveClick = { showRemoveSongsDialog = true },

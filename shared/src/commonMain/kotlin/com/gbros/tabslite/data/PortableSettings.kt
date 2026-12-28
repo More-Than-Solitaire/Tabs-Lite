@@ -6,6 +6,7 @@ import com.gbros.tabslite.data.chord.ChordQuality
 import com.gbros.tabslite.data.chord.ChordTuning
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.tab.TabType
+import com.gbros.tabslite.data.tab.TabViewMode
 import com.gbros.tabslite.data.tuner.Note
 import com.gbros.tabslite.data.tuner.TunerInstrument
 import com.gbros.tabslite.data.tuner.TunerMode
@@ -33,6 +34,7 @@ internal object PortableSettings {
     val ALL: List<PortableSetting<*>> = listOf(
         choice("theme", { it.appTheme }, ::themeName) { setAppTheme(it) },
         choice("fontStyle", { it.fontStyle }, ::fontStyleName) { setFontStyle(it) },
+        choice("tabViewMode", { it.tabViewMode }, ::tabViewModeName) { setTabViewMode(it) },
         choice("favoritesSort", { it.favoritesSort }, ::sortName) { setFavoritesSort(it) },
         choice("popularSort", { it.popularSort }, ::sortName) { setPopularSort(it) },
         choice("playlistSort", { it.playlistSort }, ::playlistsSortName) { setPlaylistSort(it) },
@@ -264,6 +266,13 @@ internal object PortableSettings {
     private fun fontStyleName(style: FontStyle) = when (style) {
         FontStyle.Mono -> "monospace"
         FontStyle.Modern -> "modern"
+    }
+
+    /** The view mode's name in a backup */
+    private fun tabViewModeName(mode: TabViewMode) = when (mode) {
+        TabViewMode.Default -> "default"
+        TabViewMode.LyricsOnly -> "lyricsOnly"
+        TabViewMode.ChordMap -> "chordMap"
     }
 
     /** The song order's name in a backup */

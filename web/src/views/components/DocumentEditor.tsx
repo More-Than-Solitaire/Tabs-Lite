@@ -37,6 +37,7 @@ import {
 } from '../../model/editorContent';
 import { chordColumns, chordSuggestions, sanitizeChordName } from '../../model/tabDocument';
 import { editorShortcut, isApplePlatform, TYPING_SELECTOR } from '../../model/shortcuts';
+import { showsPad, type FretPadDisplay } from '../../model/fretPadDisplay';
 import { STAFF_SYMBOLS, staffOf } from '../../model/tabStaff';
 import { copiedText, rememberCopied } from '../../store/copiedText';
 import { useBackToClose } from '../../router';
@@ -94,6 +95,8 @@ export function DocumentEditor({
   changeTuningLabel,
   onChangeStaffTuning,
   onDeleteStaff,
+  fretPadDisplay,
+  onFretPadDisplayChange,
 }: {
   state: DocumentEditorState;
   onChange: Update;
@@ -112,6 +115,10 @@ export function DocumentEditor({
   onChangeStaffTuning: (sectionIndex: number) => void;
   /** Delete the staff at `sectionIndex` */
   onDeleteStaff: (sectionIndex: number) => void;
+  /** Whether the fret pad shows while it's open, or is hidden for a keyboard */
+  fretPadDisplay: FretPadDisplay;
+  /** Show the hidden fret pad again, or close the message that it's hidden */
+  onFretPadDisplayChange: (display: FretPadDisplay) => void;
 }) {
   const { content } = state;
   const [chordRequest, setChordRequest] = useState<ChordRequest | null>(null);
@@ -195,7 +202,7 @@ export function DocumentEditor({
     if (by !== 0) window.scrollBy({ top: by, behavior: 'instant' });
   };
   const phone = usePhone();
-  useEffect(keepStaffInSight, [state.selection, state.fretPadOpen, phone]);
+  useEffect(keepStaffInSight, [state.selection, state.fretPadOpen, fretPadDisplay, phone]);
   useBackToClose(state.fretPadOpen, () => onChange(closeFretPad));
 
   const undoRedoRef = useRef({ undo: onUndo, redo: onRedo });
@@ -208,7 +215,7 @@ export function DocumentEditor({
       const target = event.target as HTMLElement | null;
       if (event.defaultPrevented || target?.closest('dialog') || (!editor?.contains(target) && target?.closest(TYPING_SELECTOR))) return;
       const shortcut = editorShortcut(event, apple);
-      if (!shortcut) return;
+      if (!shortcut || shortcut === 'save') return; // the page saves
       event.preventDefault();
       undoRedoRef.current[shortcut]();
     };
@@ -288,8 +295,21 @@ export function DocumentEditor({
       </div>
 
       <div class="editor-footer" ref={footer}>
-        {state.fretPadOpen ? (
+        {state.fretPadOpen && showsPad(fretPadDisplay) ? (
           <FretPad onKey={(key) => onChange((s) => fretPadKey(s, key, Date.now()))} onDone={() => onChange(closeFretPad)} undoRedo={undoRedo} />
+        ) : state.fretPadOpen && fretPadDisplay === 'replaced' ? (
+          <div class="fret-pad-hidden">
+            {undoRedo}
+            <span class="hint" role="status">
+              Keyboard detected, fret pad hidden
+            </span>
+            <button type="button" onMouseDown={keepFocus} onClick={() => onFretPadDisplayChange('kept')}>
+              Show
+            </button>
+            <button type="button" class="icon-button" title="Close" aria-label="Close" onMouseDown={keepFocus} onClick={() => onFretPadDisplayChange('hidden')}>
+              <Icon name="close" />
+            </button>
+          </div>
         ) : selectedChord ? (
           <ChordMenu
             content={content}

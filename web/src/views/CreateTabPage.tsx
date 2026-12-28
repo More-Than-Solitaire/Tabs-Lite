@@ -40,6 +40,8 @@ import {
   type SubmitProblem,
 } from '../model/newTab';
 import { addedStaff, changeStaffStrings, closeFretPad, deletedStaff, deleteStaff, documentEditorState, instrumentAfter, insertTablature, redo, replaceContent, restoreStaff, startEditing, undo, type DocumentEditorState } from '../model/documentEditor';
+import { isTouchScreen } from './links';
+import { afterTyping, isKeyboardTyping, type FretPadDisplay } from '../model/fretPadDisplay';
 import { importedSongMatch, NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
 import { isFavorite, toggleFavorite } from '../model/playlists';
 import { changedSinceDraft, draftKey, isDraftFor, sameDraft, tabToSend, type TabDraft, type UnansweredTab } from '../model/tabDraft';
@@ -67,6 +69,7 @@ import { inThisPlace } from './text';
 import { SignInToSubmit } from './components/SignInToSubmit';
 import { TermsNotice } from './components/TermsNotice';
 import { showSnackbar } from './components/Snackbar';
+import { editorShortcut, isApplePlatform, TYPING_SELECTOR } from '../model/shortcuts';
 import { TabGuideCard } from './components/TabGuideCard';
 import { TabPreview } from './components/TabPreview';
 import { useTitle } from './components/useTitle';
@@ -209,6 +212,17 @@ export function CreateTabPage({
   const [markup, setMarkupState] = useState(start?.fields.content ?? '');
   const [doc, setDocState] = useState<DocumentEditorState>(() => documentEditorState(start?.fields.content ?? ''));
   const docRef = useRef(doc);
+  /** Whether the fret pad shows, or is hidden for a keyboard, on this visit to the editor */
+  const [fretPadDisplay, setFretPadDisplay] = useState<FretPadDisplay>('shown');
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const inTextField = !!(event.target as HTMLElement | null)?.closest(TYPING_SELECTOR);
+      if (isKeyboardTyping(event.key, inTextField, isTouchScreen())) setFretPadDisplay(afterTyping);
+    };
+    // before the staff, which handles the keys it writes
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
   const [details, setDetails] = useState<Details>(() => {
     const { content: _, ...fields } = start?.fields ?? { content: '', versionDescription: '', difficulty: '', tuning: '', capo: 0 };
     return fields;
@@ -540,6 +554,25 @@ export function CreateTabPage({
   useAskBeforeBackLeavesSite(unsaved && !leaving, () => setLeaving({ leave: () => navigate('/', true) }));
   useBackToClose(showPreview, () => setShowPreview(false));
 
+  const saveDraftRef = useRef(() => {});
+  saveDraftRef.current = () => {
+    if (!changed || submission.kind === 'submitting' || submission.kind === 'done') return;
+    if (keepDraft()) showSnackbar('Draft saved');
+    else setDraftError('Couldn’t save the draft.');
+  };
+  // Ctrl/⌘ S, anywhere on the page, so the browser never offers to save the page itself
+  useEffect(() => {
+    const apple = isApplePlatform(navigator.platform);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !(event.target as HTMLElement | null)?.closest('dialog')) setShowPreview(false);
+      if (editorShortcut(event, apple) !== 'save') return;
+      event.preventDefault();
+      if (!event.repeat && !document.querySelector('dialog[open]')) saveDraftRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   /** Leave the page without asking, forgetting what was being written in it */
   const leaveWith = (leave: () => void) => {
     mayLeave.current = true;
@@ -574,14 +607,20 @@ export function CreateTabPage({
 
   /** Saves what's written as a draft before the user goes to sign in, in case this page is closed meanwhile */
   const keepDraftForSignIn = () => {
-    if (!changed) return;
+    if (changed) keepDraft();
+  };
+
+  /** Saves what's written as a draft, staying on the page; returns whether it could */
+  const keepDraft = (): boolean => {
     try {
       setSavedAs(saveSnapshot());
       setSaved(snapshot);
       unsavedRef.current = false; // in the installed app the page is left right away
+      return true;
     } catch (e) {
       // the page still has it, and warns before it's closed
       reportError(e, 'create_tab.save_draft');
+      return false;
     }
   };
 
@@ -968,6 +1007,8 @@ export function CreateTabPage({
             changeTuningLabel={creating ? 'Change instrument or tuning' : hasTunings(type) ? 'Change tuning' : null}
             onChangeStaffTuning={setTuningStaff}
             onDeleteStaff={removeStaff}
+            fretPadDisplay={fretPadDisplay}
+            onFretPadDisplayChange={setFretPadDisplay}
           />
         )}
       </div>

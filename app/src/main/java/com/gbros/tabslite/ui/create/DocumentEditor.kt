@@ -80,6 +80,11 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
+import android.view.KeyEvent.KEYCODE_S
+import android.view.KeyEvent.KEYCODE_Z
+import android.view.KeyEvent.META_CTRL_ON
+import android.view.KeyEvent.META_SHIFT_ON
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -131,9 +136,17 @@ import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.EditorContent
 import com.gbros.tabslite.data.tab.editor.EditorSection
 import com.gbros.tabslite.data.tab.editor.StaffCursor
+import com.gbros.tabslite.data.tab.editor.TabStaff
 import com.gbros.tabslite.ui.common.currentWindowSize
 import com.gbros.tabslite.ui.tab.ChordName
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.utilities.KeyboardFocus
+import com.gbros.tabslite.utilities.OnKeyboardShortcut
+import com.gbros.tabslite.utilities.ProvideKeyboardShortcutHelp
+import com.gbros.tabslite.utilities.ShortcutHelp
+import com.gbros.tabslite.utilities.ShortcutHelpGroup
+import com.gbros.tabslite.utilities.handleShortcut
+import com.gbros.tabslite.utilities.modifiers
 import com.gbros.tabslite.utilities.withPlainLineBreaks
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -168,6 +181,37 @@ private fun IDocumentEditorActions.onUndoShortcut(event: KeyEvent): Boolean {
     return true
 }
 
+/** The fret pad's key that [event] stands for on a keyboard, or null; the same as the website's `keyOf` */
+internal fun fretPadKey(event: KeyEvent): FretPadKey? {
+    if (event.modifiers.any) return null
+    when (event.key) {
+        Key.DirectionLeft -> return FretPadKey.Left
+        Key.DirectionRight -> return FretPadKey.Right
+        Key.DirectionUp -> return FretPadKey.Up
+        Key.DirectionDown -> return FretPadKey.Down
+        Key.Backspace, Key.Delete -> return FretPadKey.Clear
+        Key.Insert -> return FretPadKey.InsertColumn
+    }
+    // by what it types rather than which key it is, as symbols are on different keys around the world
+    return when (val char = event.utf16CodePoint.toChar().lowercaseChar()) {
+        in '0'..'9' -> FretPadKey.Digit(char - '0')
+        '|' -> FretPadKey.Bar
+        '-' -> FretPadKey.Clear
+        in TabStaff.SYMBOLS -> FretPadKey.Symbol(char)
+        else -> null
+    }
+}
+
+/** The editor's shortcuts, for the list of keyboard shortcuts */
+private val EDITOR_SHORTCUTS = ShortcutHelpGroup(
+    title = R.string.shortcut_group_editor,
+    shortcuts = listOf(
+        ShortcutHelp(R.string.action_save_tab_draft, KEYCODE_S, META_CTRL_ON),
+        ShortcutHelp(R.string.generic_action_undo, KEYCODE_Z, META_CTRL_ON),
+        ShortcutHelp(R.string.generic_action_redo, KEYCODE_Z, META_CTRL_ON or META_SHIFT_ON),
+    )
+)
+
 /** What the chord picker dialog is open for */
 private sealed interface ChordPickerRequest {
     /** Adding a chord at the cursor */
@@ -190,6 +234,10 @@ fun DocumentEditor(
     changeTuningLabel: String? = null,
     /** Asks which instrument and tuning the staff at this section is for */
     onChangeStaffTuning: (sectionIndex: Int) -> Unit = {},
+    /** Whether the fret pad shows while it's open, or is hidden for a keyboard */
+    fretPadDisplay: FretPadDisplay = FretPadDisplay.Shown,
+    /** Shows the hidden fret pad again, or closes the message that it's hidden */
+    onFretPadDisplayChange: (FretPadDisplay) -> Unit = {},
 ) {
     val content = state.content
     val selection = state.selection
@@ -227,11 +275,22 @@ fun DocumentEditor(
     val selectedSection = selection?.let { content.sectionIndexOf(it.start) }
 
     // a phone held sideways is too short for the pad under the staff
-    val padBeside = state.fretPadOpen && currentWindowSize().isShortAndWide
+    val showsPad = state.fretPadOpen && fretPadDisplay.showsPad
+    val padBeside = showsPad && currentWindowSize().isShortAndWide
     val scrollState = rememberScrollState()
     // the height of the sections, below which the editor is empty
     var contentHeight by remember { mutableIntStateOf(0) }
     val undoRedo = @Composable { UndoRedoButtons(canUndo = state.canUndo, canRedo = state.canRedo, onUndo = actions::undo, onRedo = actions::redo) }
+    ProvideKeyboardShortcutHelp(EDITOR_SHORTCUTS)
+    // the fret pad has no text field to type in, and undo has to work without one too
+    OnKeyboardShortcut { event ->
+        // a button that was tabbed to keeps the arrows
+        val padKey = if (state.fretPadOpen && !KeyboardFocus.onControl) fretPadKey(event) else null
+        actions.onUndoShortcut(event) || handleShortcut(event, padKey) {
+            actions.fretPadKey(it)
+            true
+        }
+    }
     // before the text field, whose own undo only knows its text and not the chords above it
     Row(modifier = modifier.onPreviewKeyEvent(actions::onUndoShortcut)) {
         Column(modifier = Modifier.weight(1f)) {
@@ -343,8 +402,14 @@ fun DocumentEditor(
             }
 
             if (!padBeside) HorizontalDivider()
-            if (state.fretPadOpen) {
+            if (showsPad) {
                 if (!padBeside) FretPad(onKey = actions::fretPadKey, onDone = actions::closeFretPad, undoRedo = undoRedo)
+            } else if (state.fretPadOpen && fretPadDisplay == FretPadDisplay.Replaced) {
+                FretPadHiddenBar(
+                    onShow = { onFretPadDisplayChange(FretPadDisplay.Kept) },
+                    onClose = { onFretPadDisplayChange(FretPadDisplay.Hidden) },
+                    undoRedo = undoRedo,
+                )
             } else if (selectedChord != null) {
                 val (line, chordIndex) = selectedChord
                 SelectedChordBar(

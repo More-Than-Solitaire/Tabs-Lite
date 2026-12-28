@@ -210,6 +210,7 @@ public final class FakeCreateTabViewModel: CreateTabViewModeling {
 
     // the fake keeps no drafts
     public func keepDraftForSignIn() {}
+    public func saveDraftInPlace() { form.userMessage = UserMessage(.messageTabDraftSaved) }
     public func discardDraft() {}
 
     // MARK: Messages

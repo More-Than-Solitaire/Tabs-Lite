@@ -28,6 +28,7 @@ import com.gbros.tabslite.ui.create.NewTabKind
 import com.gbros.tabslite.ui.create.SubmitProblem
 import com.gbros.tabslite.ui.create.TabLoad
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.ui.common.Message
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -379,6 +380,28 @@ class CreateDraftTest {
         reopened.submitTab()
         assertEquals(LoadingState.Success, reopened.state.shown().submissionStatus)
         assertEquals(emptyList<DraftSummary>(), drafts())
+    }
+
+    @Test
+    fun savingWithTheKeyboardStaysInTheEditor() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val editor = newCreateTab(wonderwall.songId)
+        editor.saveDraftInPlace()
+        settle()
+        assertEquals("nothing is written yet", null, editor.state.shown().userMessage)
+
+        editor.typeContent("[Verse]\nToday")
+        editor.saveDraftInPlace()
+        settle()
+        assertEquals(Message.TabDraftSaved, editor.state.shown().userMessage?.message)
+        assertFalse(editor.state.shown().draftSaved)
+        assertFalse(editor.state.shown().hasUnsavedChanges)
+
+        // saving again changes the same draft
+        editor.typeContent("[Verse]\nToday is")
+        editor.saveDraftInPlace()
+        settle()
+        assertEquals("[Verse]\nToday is", openDraft(drafts().single()).also { it.state.shown() }.content)
     }
 
     @Test

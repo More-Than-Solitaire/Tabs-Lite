@@ -927,6 +927,12 @@ class TestTabScreen internal constructor(
         viewModel.onVolumeKeyReleased()
     }
 
+    /** Press the keyboard shortcut for faster or slower autoscroll */
+    fun pressSpeedShortcut(faster: Boolean) = viewModel.onKeyboardSpeedStep(faster)
+
+    /** Press the keyboard shortcut for the normal text size */
+    fun resetZoom() = viewModel.onZoomReset()
+
     /** Pinch to zoom the tab's text by [factor], then let go */
     fun zoom(factor: Float) {
         viewModel.onZoom(factor)
