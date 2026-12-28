@@ -21,6 +21,8 @@ struct SongListScreen: View {
     @State private var findText = ""
     /// Whether that field has the keyboard
     @FocusState private var finding: Bool
+    /// The playlist entries whose rows are on screen
+    @State private var visibleIds: Set<Int> = []
 
     private var state: HomeUiState { viewModel.state }
     /// What Favorites is filtered by, or nil if it isn't
@@ -45,7 +47,7 @@ struct SongListScreen: View {
                 .selectionDisabled()
             }
             ForEach(songList.songs) { song in
-                NavigationLink(value: Route.playlistEntry(entryId: song.entry.entryId)) {
+                NavigationLink(value: route(song)) {
                     SongRow(
                         tab: song.tab, hasNewResponse: state.newResponseTabIds.contains(song.tab.tabId), tags: state.tagsOfTabs[song.tab.tabId] ?? [],
                         detail: songList.lastPlayed.map { L.lastPlayed($0[song.tab.tabId], addedAt: song.entry.dateAdded) }
@@ -53,7 +55,12 @@ struct SongListScreen: View {
                         .tabMenu(song.tab) { menuItems(song) }
                 }
                 .tag(song.entry.entryId)
-                .highlightedWhenOpen(.playlistEntry(entryId: song.entry.entryId))
+                .highlightedWhenOpen(route(song))
+                .onAppear {
+                    visibleIds.insert(song.entry.entryId)
+                    loadMoreIfNearEnd()
+                }
+                .onDisappear { visibleIds.remove(song.entry.entryId) }
                 .swipeActions {
                     if list == .favorites {
                         Button(L.s("action_remove_from_favorites"), systemImage: "heart.slash", role: .destructive) {
@@ -65,8 +72,13 @@ struct SongListScreen: View {
             if let more = filter?.moreInPlaylist {
                 MoreInPlaylistRow(more: more) { router.push(.playlist(playlistId: more.playlistId)) }.selectionDisabled()
             }
+            if let more = songList.more {
+                MoreSongsRow(more: more, onLoadMore: viewModel.loadMorePopular).selectionDisabled()
+            }
         }
         .listStyle(.plain)
+        // the last songs can already be on screen when more can be fetched, so their onAppear doesn't run again
+        .onChange(of: songList.more) { loadMoreIfNearEnd() }
         .refreshable(list == .popular ? { await viewModel.refreshPopular() } : nil)
         .readableWidth(listMaxWidth)
         .overlay {
@@ -186,6 +198,15 @@ struct SongListScreen: View {
         .userMessage(router.selectedTab == tab && !router.showingSettings ? state.userMessage : nil, onShown: viewModel.onUserMessageShown)
     }
 
+    /// Popular's songs after the first page aren't in the stored playlist (their entry IDs are negative), so those open by tab
+    private func route(_ song: PlaylistTab) -> Route {
+        song.entry.entryId < 0 ? .tab(tabId: song.tab.tabId) : .playlistEntry(entryId: song.entry.entryId)
+    }
+
+    private func loadMoreIfNearEnd() {
+        if list == .popular { viewModel.loadMorePopular(ifNearEndOf: visibleIds) }
+    }
+
     /// What a song's long-press menu has besides sharing it
     @ViewBuilder private func menuItems(_ song: PlaylistTab) -> some View {
         if !editMode.isEditing {
@@ -227,6 +248,25 @@ private extension View {
     @ViewBuilder
     func refreshable(_ action: (@Sendable () async -> Void)?) -> some View {
         if let action { refreshable(action: action) } else { self }
+    }
+}
+
+/// The end of Popular while there are more songs: that they're loading or couldn't be, or a button to load them
+struct MoreSongsRow: View {
+    let more: MoreSongsUiState
+    let onLoadMore: () -> Void
+
+    var body: some View {
+        if let error = L.error(more.loadingState) {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(error, systemImage: "wifi.exclamationmark")
+                Button(L.s("generic_action_try_again"), action: onLoadMore)
+            }
+        } else if more.loadingState == .loading {
+            ProgressView().frame(maxWidth: .infinity)
+        } else if !more.loadsAtEnd {
+            Button(L.s("action_load_more"), action: onLoadMore).frame(maxWidth: .infinity)
+        }
     }
 }
 

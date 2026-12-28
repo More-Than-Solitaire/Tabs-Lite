@@ -119,6 +119,8 @@ struct TVSongsPage: View {
     let viewModel: any HomeViewModeling
     let list: List
     @Environment(TVRouter.self) private var router
+    /// The playlist entries whose cards are on screen
+    @State private var visibleIds: Set<Int> = []
 
     private var songList: SongListUiState { list == .favorites ? viewModel.state.favorites : viewModel.state.popular }
 
@@ -142,12 +144,43 @@ struct TVSongsPage: View {
                         .frame(maxWidth: .infinity, minHeight: 400)
                 } else {
                     LazyVGrid(columns: tvCardColumns, spacing: 40) {
-                        ForEach(songList.songs) { song in card(song) }
+                        ForEach(songList.songs) { song in
+                            card(song)
+                                .onAppear {
+                                    visibleIds.insert(song.entry.entryId)
+                                    loadMoreIfNearEnd()
+                                }
+                                .onDisappear { visibleIds.remove(song.entry.entryId) }
+                        }
                     }
                     .focusSection()
+                    if let more = songList.more { moreSongs(more) }
                 }
             }
             .padding(.vertical, 40)
+        }
+        // the last songs can already be on screen when more can be fetched, so their onAppear doesn't run again
+        .onChange(of: songList.more) { loadMoreIfNearEnd() }
+    }
+
+    private func loadMoreIfNearEnd() {
+        if list == .popular { viewModel.loadMorePopular(ifNearEndOf: visibleIds) }
+    }
+
+    /// The end of Popular while there are more songs: that they're loading or couldn't be, or a button to load them
+    @ViewBuilder private func moreSongs(_ more: MoreSongsUiState) -> some View {
+        if let error = L.error(more.loadingState) {
+            VStack(alignment: .leading, spacing: 24) {
+                Text(error)
+                Button(L.s("generic_action_try_again")) { viewModel.loadMorePopular() }
+            }
+            .focusSection()
+        } else if more.loadingState == .loading {
+            ProgressView().frame(maxWidth: .infinity)
+        } else if !more.loadsAtEnd {
+            Button(L.s("action_load_more")) { viewModel.loadMorePopular() }
+                .frame(maxWidth: .infinity)
+                .focusSection()
         }
     }
 

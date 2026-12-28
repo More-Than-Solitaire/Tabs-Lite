@@ -153,6 +153,7 @@
     <string name="generic_action_preview">Preview</string>
     <string name="generic_action_done">Done</string>
     <string name="generic_action_not_now" translation_description="Button that declines a request for now, e.g. to allow the microphone">Not now</string>
+    <string name="action_load_more" translation_description="Button at the end of the list of popular songs that adds more songs to the list">Load more</string>
     <string name="generic_action_try_again" translation_description="Button text to retry an action that failed">Try again</string>
     <string name="generic_action_cancel" translation_description="Button that closes a dialog without doing anything">Cancel</string>
     <string name="error">Error</string>

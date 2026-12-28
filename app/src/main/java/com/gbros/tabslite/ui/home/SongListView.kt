@@ -16,8 +16,15 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -35,6 +42,10 @@ import com.gbros.tabslite.ui.common.SongListItem
 import com.gbros.tabslite.ui.common.SongSelection
 import com.gbros.tabslite.ui.common.longAgo
 import com.gbros.tabslite.ui.theme.AppTheme
+import kotlinx.coroutines.flow.first
+
+/** How many songs from the end of a list more are fetched, so they're usually there before the user is */
+private const val LOAD_MORE_BEFORE_END = 10
 
 /** A page of songs on the home screen (Favorites or Popular) */
 @Composable
@@ -63,7 +74,11 @@ fun SongListView(
     footer: (@Composable () -> Unit)? = null,
     /** Whether the songs haven't been read yet, so nothing is shown rather than [emptyListText] */
     isLoading: Boolean = false,
+    /** Called when the last songs are nearly on screen, again after [songs] changes; null while there's nothing to do then */
+    onNearEnd: (() -> Unit)? = null,
 ){
+    val listState = rememberLazyListState()
+    if (onNearEnd != null) NearEndEffect(listState, songs, onNearEnd)
     Column {
         if (isLoading) {
             // shows nothing until the songs are read, which is quick, so a spinner would only flash
@@ -79,6 +94,7 @@ fun SongListView(
         } else {
             CenteredListWidth { padding ->
                 LazyColumn(
+                    state = listState,
                     verticalArrangement = verticalArrangement,
                     contentPadding = padding,
                     modifier = modifier
@@ -117,6 +133,18 @@ fun SongListView(
                 }
             }
         }
+    }
+}
+
+/** Calls [onNearEnd] once one of the last of [songs] is on screen in [listState] */
+@Composable
+private fun NearEndEffect(listState: LazyListState, songs: List<PlaylistTab>, onNearEnd: () -> Unit) {
+    val currentOnNearEnd by rememberUpdatedState(onNearEnd)
+    // by key, since just after songs are added the layout is still the old one, whose end isn't the list's any more
+    val lastEntryIds = remember(songs) { songs.takeLast(LOAD_MORE_BEFORE_END).map { it.entry.entryId } }
+    LaunchedEffect(listState, lastEntryIds) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.key in lastEntryIds } }.first { it }
+        currentOnNearEnd()
     }
 }
 

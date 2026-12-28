@@ -208,6 +208,12 @@ class TestHomeScreen internal constructor(
     /** Pull the Popular list down to fetch it again, returning whether it finished */
     suspend fun refreshPopular() = viewModel.refreshPopular()
 
+    /** Reach the end of Popular, or tap Load more or Try again there */
+    fun loadMorePopular() = viewModel.loadMorePopular()
+
+    /** Change how the Popular list is sorted */
+    fun sortPopular(sortBy: SortBy) = viewModel.sortPopular(sortBy)
+
     /**
      * Pick the song in Favorites or Popular named [songName] (a long press on the first, then taps),
      * or unpick it if it's picked
