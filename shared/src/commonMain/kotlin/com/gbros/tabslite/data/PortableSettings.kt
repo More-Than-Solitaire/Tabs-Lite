@@ -56,6 +56,7 @@ internal object PortableSettings {
         toggle("immersiveMode", { it.immersiveMode }, withoutPro = { null }) { setImmersiveMode(it) },
         toggle("volumeKeysSetSpeed", { it.volumeKeysSetSpeed }) { setVolumeKeysSetSpeed(it) },
         choice("pageTurner", { it.pageTurnerMode }, ::pageTurnerName, withoutPro = { mode -> mode.takeIf { !it.needsPro } }) { setPageTurnerMode(it) },
+        toggle("keepPlayHistory", { it.keepPlayHistory }) { setKeepPlayHistory(it) },
 
         // before the tuning selected, which may be one of them
         customTunings(),

@@ -99,6 +99,7 @@ class UsageReporter(
             "setting.autoscroll_button_opacity" to settings.autoscrollButtonOpacity.roundToStep(0.1f),
             "setting.immersive_mode" to settings.immersiveMode,
             "setting.volume_keys_set_speed" to settings.volumeKeysSetSpeed,
+            "setting.keep_play_history" to settings.keepPlayHistory,
             "setting.chord_simplify_level" to settings.chordSimplifyLevel,
             "setting.chord_simplify_custom" to settings.chordSimplifyCustom,
             "setting.chord_tuning_changed" to settings.chordTunings.any { (instrument, notes) -> notes != ChordTuning.standard(instrument)?.notes },

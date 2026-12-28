@@ -46,6 +46,7 @@ import com.gbros.tabslite.utilities.DocumentFolders
 import com.gbros.tabslite.utilities.NoDocumentFolders
 import com.gbros.tabslite.data.FolderImporter
 import com.gbros.tabslite.data.PlaylistExporter
+import com.gbros.tabslite.data.history.PlayHistoryRepository
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.TAG
@@ -162,6 +163,9 @@ open class AppContainer(
     /** Exports playlists' tabs and song lists */
     val playlistExporter: PlaylistExporter by lazy { PlaylistExporter(documents, folders, tabs, playlists, settings, account, tabPdfWriter, appScope) }
 
+    /** Which tabs were opened and played here; not on Apple TV, which has nowhere to show them */
+    val playHistory: PlayHistoryRepository by lazy { PlayHistoryRepository(dataAccess, settings, appScope, clock, waitUntil, available = platform != AppPlatform.APPLE_TV) }
+
     /** What moderators answered about the user's tabs and fixes */
     val reviews: ReviewResponseRepository by lazy { ReviewResponseRepository(dataAccess, backend, tabs, account.signedInUid, appScope, clock) }
 
@@ -240,6 +244,7 @@ open class AppContainer(
     /** Starts the repositories, refreshes what's fetched on each start, starts Pro's cast transport and reports usage */
     protected open fun startWork() {
         startRepositories()
+        playHistory.start()
         playlists.start(sync = !storageFull)
         appScope.launch { remoteSettings.refresh() }
         appScope.launch {
