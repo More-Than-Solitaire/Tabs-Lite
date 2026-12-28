@@ -34,6 +34,7 @@ internal object PortableSettings {
     val ALL: List<PortableSetting<*>> = listOf(
         choice("theme", { it.appTheme }, ::themeName) { setAppTheme(it) },
         choice("fontStyle", { it.fontStyle }, ::fontStyleName) { setFontStyle(it) },
+        choice("songColumns", { it.songColumns }, ::songColumnsName) { setSongColumns(it) },
         choice("tabViewMode", { it.tabViewMode }, ::tabViewModeName) { setTabViewMode(it) },
         choice("favoritesSort", { it.favoritesSort }, ::sortName) { setFavoritesSort(it) },
         choice("popularSort", { it.popularSort }, ::sortName) { setPopularSort(it) },
@@ -267,6 +268,14 @@ internal object PortableSettings {
     private fun fontStyleName(style: FontStyle) = when (style) {
         FontStyle.Mono -> "monospace"
         FontStyle.Modern -> "modern"
+    }
+
+    /** The number of columns' name in a backup */
+    private fun songColumnsName(columns: SongColumns) = when (columns) {
+        SongColumns.One -> "one"
+        SongColumns.Two -> "two"
+        SongColumns.Three -> "three"
+        SongColumns.Auto -> "auto"
     }
 
     /** The view mode's name in a backup */

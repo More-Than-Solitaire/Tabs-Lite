@@ -44,4 +44,33 @@ class TransposeTest {
 
         assertEquals(listOf("B", "Em", "A"), screen.state.shown().chords.pinnedPianoChords.map { it.chordId })
     }
+
+    @Test
+    fun choosingAnEasierKeyTransposesToItAndSaysTheCapoForTheOriginal() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = "[tab]{ch:A#}Today is {ch:F}gonna {ch:Gm}be {ch:D#}the day[/tab]")
+        val screen = newTabScreen(tab.tabId)
+        settle()
+        val easiest = screen.state.shown().keyChoices[1]
+        assertEquals(listOf("G", "D", "Em", "C"), easiest.chords)
+
+        screen.chooseKey(easiest.transpose)
+
+        val shown = screen.state.shown()
+        assertEquals(-3, shown.transpose)
+        assertEquals(listOf("G", "D", "Em", "C"), shown.chordSequence.events.map { it.name })
+        assertEquals(3, shown.keys?.current?.capo)
+
+        screen.resetTranspose()
+        assertEquals(false, screen.state.shown().keys?.isTransposed)
+    }
+
+    @Test
+    fun easierKeysAreOnlyForAGuitarsShapes() = app.scenario {
+        val tab = backend.addTab(songName = "Wonderwall", content = "[tab]{ch:A#}Today is {ch:F}gonna {ch:Gm}be the day[/tab]")
+        val screen = newTabScreen(tab.tabId)
+        screen.chooseInstrument(Instrument.Ukulele)
+        settle()
+
+        assertEquals(emptyList<Any>(), screen.state.shown().keyChoices)
+    }
 }
