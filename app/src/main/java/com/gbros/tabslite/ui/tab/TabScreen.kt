@@ -355,6 +355,7 @@ private fun TabDestination(
             account = app.account,
             settings = app.settings,
             reviews = app.reviews,
+            playHistory = app.playHistory,
             audioInput = if (hasMicrophone) app.newAudioInput() else null,
             feedback = app.feedback,
             documents = app.documents,

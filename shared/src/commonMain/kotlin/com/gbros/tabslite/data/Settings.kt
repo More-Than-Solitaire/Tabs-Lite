@@ -108,6 +108,8 @@ data class Settings(
     val savedAppleTvs: List<SavedTv> = emptyList(),
     /** Whether an admin's account does what only admins can. It means nothing for other accounts, so read [AccountRepository.isAdmin]. */
     val adminMode: Boolean = false,
+    /** Whether the tabs opened and played are remembered on this device */
+    val keepPlayHistory: Boolean = true,
 ) {
     /** Null for every chord as written */
     fun chordProfile(isPlus: Boolean): ChordProfile? =
@@ -178,6 +180,7 @@ data class Settings(
                     ?: defaults.chordFollowTapTipShown,
                 savedAppleTvs = parseSavedAppleTvs(values[Preference.SAVED_APPLE_TVS]),
                 adminMode = values[Preference.ADMIN_MODE]?.toBooleanStrictOrNull() ?: defaults.adminMode,
+                keepPlayHistory = values[Preference.KEEP_PLAY_HISTORY]?.toBooleanStrictOrNull() ?: defaults.keepPlayHistory,
             )
         }
 
@@ -359,6 +362,9 @@ class SettingsRepository(private val dataAccess: DataAccess) {
 
     /** Saves [Settings.adminMode] */
     suspend fun setAdminMode(on: Boolean) = save(Preference.ADMIN_MODE, on.toString())
+
+    /** Saves [Settings.keepPlayHistory] */
+    suspend fun setKeepPlayHistory(on: Boolean) = save(Preference.KEEP_PLAY_HISTORY, on.toString())
 
     /** Saves [tuning] as the one its instrument's chords are shown in */
     suspend fun setChordTuning(tuning: ChordTuning) {

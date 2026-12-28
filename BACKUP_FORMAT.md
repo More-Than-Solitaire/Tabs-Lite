@@ -47,6 +47,7 @@ The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylis
 | `autoscrollButtonOpacity` | 0 to 1 (Pro) |
 | `immersiveMode` | true or false (Pro) |
 | `volumeKeysSetSpeed` | true or false |
+| `keepPlayHistory` | true or false |
 | `pageTurner` | `off`, `autoscroll`, `page` (Pro), `line` (Pro) |
 | `customTunings` | list of `id`, `instrument`, `name` and `strings` (MIDI notes) (Pro). Added to the device's own; one with the same ID is replaced |
 | `tunerTuning` | the ID of a built-in or custom tuning; missing until chosen |
@@ -58,5 +59,6 @@ The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylis
 ## Left out
 
 - True of one device or its microphone: the chord following calibration, the Apple TVs cast to, whether the microphone was asked for, and when the app last reported use and cleared cached tabs.
+- Which tabs were opened and played, and when.
 - Hints already shown or dismissed: the volume keys tip, the chord following tap tip, Import tab's list of formats, the guide to writing tabs, and the sponsors shown.
 - The account: the account playlists sync with, a sign-in under way, a sponsorship's name and purchase, admin mode, and old tabs to claim.

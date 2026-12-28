@@ -31,6 +31,8 @@ public struct FakeSettings: Hashable {
     public var tuningId = TuningPresets.guitarStandard.id
     public var fontSizeSp: Double = 14
     public var adminMode = false
+    public var keepPlayHistory = true
+    public var hasPlayHistory = true
     public init() {}
 }
 

@@ -921,6 +921,10 @@ public struct AdvancedSettingsUiState: Hashable, Sendable {
     public var showAdminMode = false
     /// Whether an admin's account does what only admins can, rather than working like anyone's
     public var adminMode = false
+    /// Whether the tabs opened and played are remembered on this device
+    public var keepPlayHistory = true
+    /// Whether there is a play history to clear
+    public var hasPlayHistory = false
     public init() {}
 }
 
