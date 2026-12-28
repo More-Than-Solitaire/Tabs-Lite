@@ -11,6 +11,9 @@ import android.view.KeyboardShortcutInfo
 import androidx.activity.OnBackPressedDispatcher
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -124,17 +127,18 @@ object SearchShortcut {
 }
 
 /**
- * A keyboard shortcut to list in Android's keyboard shortcuts helper (Ctrl+/ or Meta+/)
+ * A keyboard shortcut to list (see [KeyboardShortcutHelp])
  */
 data class ShortcutHelp(@param:StringRes val label: Int, val keyCode: Int, val modifiers: Int)
 
 /**
- * A group of shortcuts in Android's keyboard shortcuts helper
+ * A group of shortcuts to list (see [KeyboardShortcutHelp])
  */
 data class ShortcutHelpGroup(@param:StringRes val title: Int, val shortcuts: List<ShortcutHelp>)
 
 /**
- * The shortcuts the screens showing now offer, for Android's keyboard shortcuts helper (Ctrl+/ or Meta+/)
+ * The shortcuts the screens showing now offer, for the app's list (Ctrl+/) and Android's keyboard shortcuts helper
+ * (Meta+/)
  */
 object KeyboardShortcutHelp {
     /** The app-wide shortcuts */
@@ -146,6 +150,20 @@ object KeyboardShortcutHelp {
             ShortcutHelp(R.string.shortcut_list, KEYCODE_SLASH, META_CTRL_ON),
         )
     )
+
+    /** The groups the app's list shows, or null while it's closed */
+    var shownList by mutableStateOf<List<ShortcutHelpGroup>?>(null)
+        private set
+
+    /** Opens the app's list */
+    fun showList() {
+        shownList = listOf(app) + screenGroups
+    }
+
+    /** Closes the app's list */
+    fun closeList() {
+        shownList = null
+    }
 
     /** Only used on the main thread: by the screens' compositions and by the activity when the helper opens */
     private var screenGroups = emptyList<ShortcutHelpGroup>()
@@ -172,7 +190,7 @@ object KeyboardShortcutHelp {
 }
 
 /**
- * List [group] in Android's keyboard shortcuts helper while this composable is on screen
+ * List [group] with the keyboard shortcuts while this composable is on screen
  */
 @Composable
 fun ProvideKeyboardShortcutHelp(group: ShortcutHelpGroup) {

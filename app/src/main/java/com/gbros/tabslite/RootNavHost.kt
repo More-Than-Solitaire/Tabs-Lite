@@ -84,8 +84,9 @@ import com.gbros.tabslite.utilities.OnKeyboardShortcut
 import androidx.navigation.NavController
 import com.gbros.tabslite.utilities.AppShortcut
 import com.gbros.tabslite.utilities.appShortcut
+import com.gbros.tabslite.utilities.KeyboardShortcutHelp
+import com.gbros.tabslite.ui.common.KeyboardShortcutsDialog
 import com.gbros.tabslite.utilities.goBackInApp
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import com.gbros.tabslite.utilities.handleShortcut
 import com.gbros.tabslite.utilities.isSearchShortcut
@@ -192,18 +193,18 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         }
     }
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    val activity = LocalActivity.current
     OnKeyboardShortcut { event ->
         handleShortcut(event, appShortcut(event.key, event.modifiers)) { shortcut ->
             if (event.nativeKeyEvent.repeatCount == 0) when (shortcut) {
                 AppShortcut.Back -> backDispatcher?.goBackInApp()
-                AppShortcut.ShowShortcuts -> activity?.requestShowKeyboardShortcuts()
+                AppShortcut.ShowShortcuts -> KeyboardShortcutHelp.showList()
             }
             true
         }
     }
 
     // over whichever screen is open
+    KeyboardShortcutHelp.shownList?.let { KeyboardShortcutsDialog(it, onDismiss = KeyboardShortcutHelp::closeList) }
     val sponsorNoticeViewModel = viewModel { SponsorNoticeViewModel(app.sponsorships) }
     val sponsorNotice by sponsorNoticeViewModel.state.collectAsStateWithLifecycle()
     sponsorNotice.notice?.let { SponsorNoticeDialog(it, onThank = sponsorNoticeViewModel::onThank, onDismiss = sponsorNoticeViewModel::onDismiss) }

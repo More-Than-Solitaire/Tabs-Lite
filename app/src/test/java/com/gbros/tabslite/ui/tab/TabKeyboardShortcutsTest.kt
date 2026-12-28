@@ -1,6 +1,7 @@
 package com.gbros.tabslite.ui.tab
 
 import androidx.compose.ui.input.key.Key
+import com.gbros.tabslite.ui.common.shortcutKeys
 import com.gbros.tabslite.utilities.AppShortcut
 import com.gbros.tabslite.utilities.KeyModifiers
 import com.gbros.tabslite.utilities.appShortcut
@@ -10,8 +11,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /** Which keys with which modifiers are the tab screen's keyboard shortcuts */
+@RunWith(RobolectricTestRunner::class)
 class TabKeyboardShortcutsTest {
     /** Ctrl held */
     private val ctrl = KeyModifiers(ctrl = true)
@@ -52,6 +56,12 @@ class TabKeyboardShortcutsTest {
     fun ctrlUpAndDownChangeTheAutoscrollSpeed() {
         assertEquals(TabShortcut.AutoscrollFaster, tabShortcut(Key.DirectionUp, ctrl))
         assertEquals(TabShortcut.AutoscrollSlower, tabShortcut(Key.DirectionDown, ctrl))
+    }
+
+    @Test
+    fun theListNamesKeysAsTheyAreWrittenOnThem() {
+        val keys = tabShortcutHelp(playlistNavigation = true).shortcuts.map { shortcutKeys(it) }
+        assertEquals(listOf("Ctrl +", "Ctrl −", "Ctrl 0", "Alt ↑", "Alt ↓", "Ctrl Enter", "Ctrl ↑", "Ctrl ↓", "Ctrl D", "Ctrl →", "Ctrl ←"), keys)
     }
 
     @Test

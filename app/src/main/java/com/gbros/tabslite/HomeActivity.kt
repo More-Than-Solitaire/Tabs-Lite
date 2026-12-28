@@ -145,7 +145,7 @@ class HomeActivity : FragmentActivity() {
     }
 
     /**
-     * List the keyboard shortcuts of the screens showing in Android's keyboard shortcuts helper (Ctrl+/ or Meta+/)
+     * List the keyboard shortcuts of the screens showing in Android's keyboard shortcuts helper (Meta+/)
      */
     override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>?, menu: Menu?, deviceId: Int) {
         super.onProvideKeyboardShortcuts(data, menu, deviceId)
