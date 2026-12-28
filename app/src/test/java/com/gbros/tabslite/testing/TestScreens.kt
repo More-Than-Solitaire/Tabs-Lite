@@ -572,7 +572,7 @@ class TestAdvancedSettingsScreen internal constructor(
     fun setAutoscrollHideSystemBars(hide: Boolean) = viewModel.setAutoscrollHideSystemBars(hide)
 
     /**
-     * Choose what a page turner or foot pedal press does (the real screen only offers it with Pro)
+     * Choose what a page turner or foot pedal press does (the real screen only offers some modes with Pro)
      */
     fun setPageTurnerMode(mode: PageTurnerMode) = viewModel.setPageTurnerMode(mode)
 
@@ -868,6 +868,12 @@ class TestTabScreen internal constructor(
      * Press the autoscroll play/pause button
      */
     fun tapAutoscroll() = viewModel.onAutoscrollButtonClick()
+
+    /** Press a Bluetooth pedal without Pro */
+    fun pressPageTurnerWithoutPro() {
+        check(state.value.pageTurnerNeedsPro) { "The press would do nothing, or turn the page" }
+        viewModel.onPageTurnerNeedsPro()
+    }
 
     /** Press a volume key while autoscroll runs, and let it go */
     fun pressVolumeKey(up: Boolean) {

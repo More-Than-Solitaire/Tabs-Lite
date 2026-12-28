@@ -6331,6 +6331,18 @@
         }
       }
     },
+    "message_page_turner_pro_needed": {
+      "comment": "Message shown when someone without Tabs Lite Pro presses a Bluetooth foot pedal or page turner while a tab is open. Pro is the name of the subscription",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth pedal support is a Pro feature"
+          }
+        }
+      }
+    },
     "message_passkey_already_added": {
       "comment": "Shown on the account screen when adding a passkey on a device that already has one",
       "extractionState": "manual",

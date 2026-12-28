@@ -86,7 +86,7 @@ StoreKit's prices, as Android does with Play's, and `FakeStoreBilling` returns t
 | --- | --- | --- |
 | Playlist sync between devices | `PlaylistSyncer` (data layer) | Playlists stay on the device; no UI gate |
 | Sharing playlists with a link | Playlist screen, Share | Share opens the Pro screen; sharing (and the link, Stop sharing) needs Pro |
-| Page turner / foot pedal | Advanced settings, tab screen | Picker shows Off, disabled, with a Pro badge and Get Pro; the tab screen ignores the pedal |
+| Page turner / foot pedal | Advanced settings, tab screen | On by default; Page down and Line down are locked, with a Pro badge and Get Pro. Pressing the pedal on the tab screen says it's a Pro feature, unless it's Off |
 | Tuner reference pitch (A4) | Tuner settings | Locked at 440 Hz: lock icon, disabled, Get Pro instead of Reset |
 | Pro tuner tunings and instruments (7-string, mandolin, violin, viola, cello, alternate tunings), custom tunings | Tuning picker | Lock icon; picking one or creating a custom tuning opens the Pro screen; Get Pro button; a saved one falls back to a free tuning |
 | Chord diagrams for 7-string guitar and tenor banjo, and in alternate tunings | Chord settings menu (tab menu, chord sheet) | Marked Pro (star or lock); picking one opens the Pro screen; a saved one falls back to guitar / standard |

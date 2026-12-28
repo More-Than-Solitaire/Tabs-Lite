@@ -452,6 +452,7 @@ extension SharedStubs.TabUiState {
         fontSizeSp = Double(state.fontSizeSp)
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
         pageTurnerMode = state.pageTurnerMode.sameCase(in: SharedStubs.PageTurnerMode.self)
+        pageTurnerNeedsPro = state.pageTurnerNeedsPro
 
         var autoscroll = SharedStubs.AutoscrollUiState()
         autoscroll.paused = state.autoscroll.paused

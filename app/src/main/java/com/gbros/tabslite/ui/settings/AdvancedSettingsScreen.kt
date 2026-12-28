@@ -413,7 +413,7 @@ private fun ChordNotationSetting(
 
 /**
  * What a Bluetooth page turner or foot pedal press does on the tab screen; a Pro setting, so without Pro
- * the dropdown shows Off, its other modes are marked Pro and disabled, and a button gets Pro.
+ * the modes that need it are marked Pro and disabled, and a button gets Pro.
  */
 @Composable
 private fun PageTurnerSetting(
@@ -430,12 +430,12 @@ private fun PageTurnerSetting(
             isPro = isPro,
         )
         SettingDropdown(
-            selected = if (isPro) mode else PageTurnerMode.Off,
+            selected = mode,
             options = PageTurnerMode.entries,
             labelResId = PageTurnerMode::labelResId,
             onSelected = onModeChange,
-            // Off is what free accounts have, so only the other modes need Pro
-            isLocked = { !isPro && it != PageTurnerMode.Off },
+            // Off stays open to everyone, since without Pro a press says it's a Pro feature
+            isLocked = { !isPro && it.needsPro },
         )
         GetProButton(isPro = isPro, onNavigateToAccount = onNavigateToAccount)
     }

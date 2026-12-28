@@ -151,6 +151,8 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onFollowVisibleRangeChanged(lastVisibleEventIndex: Int?)
     /// The user tapped the button of a message that had `UserMessage.action`
     func onUserMessageAction(action: UserMessage.Action)
+    /// A page turner was pressed while `TabUiState.pageTurnerNeedsPro`: says it's a Pro feature
+    func onPageTurnerNeedsPro()
     /// While calibrating chord following: the player moved on to the next chord
     func onCalibrationNext()
     /// The player has played enough: works out the calibration, then reports how it went in a message

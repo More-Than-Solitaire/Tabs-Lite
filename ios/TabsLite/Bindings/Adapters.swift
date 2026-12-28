@@ -211,6 +211,7 @@ final class TabAdapter: ViewModelAdapter<Shared.TabViewModel, Shared.TabUiState,
     }
     func sendFeedback(message: String, email: String?) { kotlin.sendFeedback(message: message, email: email, screenshot: nil) }
     func onUserMessageShown() { kotlin.onUserMessageShown() }
+    func onPageTurnerNeedsPro() { kotlin.onPageTurnerNeedsPro() }
     func onTransposeResetClick() { kotlin.onTransposeResetClick() }
     func onTransposeUpClick() { kotlin.onTransposeUpClick() }
     func onTransposeDownClick() { kotlin.onTransposeDownClick() }

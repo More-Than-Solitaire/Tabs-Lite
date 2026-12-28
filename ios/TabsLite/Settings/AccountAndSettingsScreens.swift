@@ -103,9 +103,9 @@ struct AdvancedSettingsScreen: View {
     /// The page turner (Pro)
     private var pageTurnerSection: some View {
         Section {
-            Picker(selection: Binding(get: { state.isPlus ? state.pageTurnerMode : .off }, set: { viewModel.setPageTurnerMode(mode: $0) })) {
+            Picker(selection: Binding(get: { state.pageTurnerMode }, set: { viewModel.setPageTurnerMode(mode: $0) })) {
                 ForEach(PageTurnerMode.allCases, id: \.self) { mode in
-                    let locked = !state.isPlus && mode != .off
+                    let locked = !state.isPlus && mode.needsPro
                     Group {
                         if locked {
                             Label(mode.label + " · " + L.s("plus_badge"), systemImage: "lock.fill")

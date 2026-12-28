@@ -73,6 +73,8 @@ class TabActions(
     val onUserMessageShown: () -> Unit = {},
     /** The user tapped the snackbar's button */
     val onUserMessageAction: (UserMessage.Action) -> Unit = {},
+    /** A page turner was pressed while [TabUiState.pageTurnerNeedsPro] */
+    val onPageTurnerNeedsPro: () -> Unit = {},
 )
 
 /** What the tab screen does with the tab's chords */

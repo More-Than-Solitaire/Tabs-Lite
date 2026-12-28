@@ -565,6 +565,7 @@ private fun TabViewModel.tabActions(onSharePrivateTab: () -> Unit, onJoin: (() -
     onSendFeedback = ::sendFeedback,
     onUserMessageShown = ::onUserMessageShown,
     onUserMessageAction = ::onUserMessageAction,
+    onPageTurnerNeedsPro = ::onPageTurnerNeedsPro,
 )
 
 /** What the tab screen does with the tab's chords, by this ViewModel; [onNavigateToAccount] is for getting Pro */

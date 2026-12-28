@@ -455,7 +455,12 @@ public enum AutoscrollMode: String, CaseIterable, Hashable, Sendable { case time
 public enum NoteState: String, CaseIterable, Hashable, Sendable { case loading, loaded, failed }
 
 /// `com.gbros.tabslite.data.PageTurnerMode`
-public enum PageTurnerMode: String, CaseIterable, Hashable, Sendable { case off, autoscroll, pageDown, lineDown }
+public enum PageTurnerMode: String, CaseIterable, Hashable, Sendable {
+    case off, autoscroll, pageDown, lineDown
+
+    /// Whether choosing it needs Pro, as Kotlin's `needsPro`
+    public var needsPro: Bool { self == .pageDown || self == .lineDown }
+}
 
 /// `com.gbros.tabslite.data.chord.ChordNotation`
 public enum ChordNotation: String, CaseIterable, Hashable, Sendable {
