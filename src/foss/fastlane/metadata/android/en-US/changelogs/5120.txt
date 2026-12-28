@@ -1,0 +1,4 @@
+Tabs Lite 5.1.2: fixes and small improvements.
+- Fixed a crash on Android 7
+- Search every kind of tab when your filter finds too little
+- It's easier to reset the transposition, and pinned chords have a clearer icon

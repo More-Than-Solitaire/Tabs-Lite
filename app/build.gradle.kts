@@ -49,8 +49,8 @@ android {
         applicationId = "com.gbros.tabslite"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = 37
-        versionCode = 5110
-        versionName = "5.1.1"
+        versionCode = 5120
+        versionName = "5.1.2"
     }
 
     // The editions, with one application ID (see Edition in :shared, and .claude/rules/editions.md for each flavor); each has its own platform/EditionServices.kt.
