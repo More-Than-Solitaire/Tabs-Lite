@@ -263,7 +263,7 @@ fun PlaylistScreen(
         PlaylistSongList(
             songs = state.songs,
             newResponseTabIds = state.newResponseTabIds,
-            tagNames = state.tagNames,
+            tagsOfTabs = state.tagsOfTabs,
             isLoading = state.isLoading,
             onNavigateToPlaylistEntry = { entryId ->
                 focusManager.clearFocus()  // saves an edited title or description first

@@ -1,7 +1,5 @@
 package com.gbros.tabslite.ui.common
 
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material.icons.filled.MarkUnreadChatAlt
 import androidx.compose.foundation.layout.Column
@@ -29,11 +27,13 @@ import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.Tab
 import com.gbros.tabslite.data.tab.instrumentId
 import com.gbros.tabslite.data.tab.tabType
+import com.gbros.tabslite.data.tag.SongTag
+import com.gbros.tabslite.data.tag.TagColor
 import com.gbros.tabslite.ui.theme.AppTheme
 
 /**
  * A card for one song, highlighted while [selected] (see [SongSelection]); [modifier] goes on the row inside the card,
- * so a click's ripple is clipped to the card's shape. [tags] are the names of the user's tags on it. [hasNewResponse] marks it with an icon: moderators answered about it.
+ * so a click's ripple is clipped to the card's shape. [tags] are the user's tags on it. [hasNewResponse] marks it with an icon: moderators answered about it.
  */
 @Composable
 fun SongListItem(
@@ -41,7 +41,7 @@ fun SongListItem(
     song: Tab,
     selected: Boolean = false,
     hasNewResponse: Boolean = false,
-    tags: List<String> = emptyList(),
+    tags: List<SongTag> = emptyList(),
 ) {
     Card(colors = songCardColors(selected)) {
         SongListItemRow(song = song, showSelectedIcon = selected, hasNewResponse = hasNewResponse, tags = tags, modifier = modifier)
@@ -56,10 +56,10 @@ fun songCardColors(selected: Boolean): CardColors =
 /**
  * What a song's card shows, for a card that holds more than the song (a playlist's drag handle);
  * [showSelectedIcon] draws a check mark in front of the song, and [hasNewResponse] an icon after it: moderators answered
- * about it, and the user hasn't seen that yet. The names of the user's [tags] on it go under the artist, on one line.
+ * about it, and the user hasn't seen that yet. The user's [tags] on it go under the artist, on one line.
  */
 @Composable
-fun SongListItemRow(song: Tab, showSelectedIcon: Boolean, modifier: Modifier = Modifier, hasNewResponse: Boolean = false, tags: List<String> = emptyList()) {
+fun SongListItemRow(song: Tab, showSelectedIcon: Boolean, modifier: Modifier = Modifier, hasNewResponse: Boolean = false, tags: List<SongTag> = emptyList()) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -86,17 +86,7 @@ fun SongListItemRow(song: Tab, showSelectedIcon: Boolean, modifier: Modifier = M
                 text = song.artistName,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            if (tags.isNotEmpty()) {
-                val description = stringResource(R.string.song_tags_description, tags.joinToString())
-                Text(
-                    text = tags.joinToString(TAG_SEPARATOR),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { contentDescription = description },
-                )
-            }
+            if (tags.isNotEmpty()) TagLabelLine(tags, modifier = Modifier.padding(top = 4.dp, end = 8.dp))
         }
         if (hasNewResponse) NewReviewResponseIcon(modifier = Modifier.padding(horizontal = 8.dp))
         if (song.isPrivate && song.isSharedWithOthers) {
@@ -121,9 +111,6 @@ fun SongListItemRow(song: Tab, showSelectedIcon: Boolean, modifier: Modifier = M
     }
 }
 
-/** What goes between the names of a song's tags */
-const val TAG_SEPARATOR = " \u00b7 "
-
 /** The icon on a tab in a list that moderators answered about, until the user has seen the answer */
 @Composable
 fun NewReviewResponseIcon(modifier: Modifier = Modifier) {
@@ -141,7 +128,7 @@ private fun SongListItemPreview(){
     val tabForTest = Tab(tabId = "1", songId = "0", songName = "Long Time Ago", songGenre = "rock", artistName = "CoolGuyz", artistId = "1", versionsCount = 5, type = "Chords", version = 1, votes = 4, rating = 3.6, date = 1234, tonalityName = "C", difficulty = "expert", capo = 2, contributorUserName = "Joe Blow")
     AppTheme {
         Column {
-            SongListItem(song = tabForTest, tags = listOf("Campfire", "Easy"))
+            SongListItem(song = tabForTest, tags = listOf(SongTag(1, "Campfire", TagColor.Orange.hex, dateCreated = 0), SongTag(2, "Easy", TagColor.Green.hex, dateCreated = 0)))
             SongListItem(song = tabForTest.copy(status = Tab.STATUS_PRIVATE))
             SongListItem(song = tabForTest.copy(status = Tab.STATUS_PENDING))
             SongListItem(song = tabForTest.copy(status = Tab.STATUS_REJECTED), hasNewResponse = true)

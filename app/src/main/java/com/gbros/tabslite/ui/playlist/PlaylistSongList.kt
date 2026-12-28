@@ -39,6 +39,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.ui.common.ConfirmDeleteDialog
 import com.gbros.tabslite.data.playlist.PlaylistEntry
 import com.gbros.tabslite.data.playlist.PlaylistTab
@@ -70,8 +71,8 @@ fun PlaylistSongList(
     onToggleSelected: (entryId: Int) -> Unit = {},
     /** The tabs moderators answered about that the user hasn't seen the answer to, marked with an icon */
     newResponseTabIds: Set<String> = emptySet(),
-    /** The names of the user's tags on each song, by its tab's ID */
-    tagNames: Map<String, List<String>> = emptyMap(),
+    /** The user's tags on each song, by its tab's ID */
+    tagsOfTabs: Map<String, List<SongTag>> = emptyMap(),
     /** Whether the playlist hasn't been read yet, so nothing is shown rather than the empty playlist card */
     isLoading: Boolean = false,
 ) {
@@ -156,7 +157,7 @@ fun PlaylistSongList(
                                 selecting = selectedEntryIds.isNotEmpty(),
                                 selected = entryId in selectedEntryIds,
                                 hasNewResponse = song.tab.tabId in newResponseTabIds,
-                                tags = tagNames[song.tab.tabId].orEmpty(),
+                                tags = tagsOfTabs[song.tab.tabId].orEmpty(),
                                 interactionSource = interactionSource,
                                 onClick = { if (selectedEntryIds.isEmpty()) onNavigateToPlaylistEntry(entryId) else onToggleSelected(entryId) },
                                 onLongClick = { onToggleSelected(entryId) },
@@ -238,7 +239,7 @@ private fun PlaylistSongRow(
     selecting: Boolean,
     selected: Boolean,
     hasNewResponse: Boolean,
-    tags: List<String>,
+    tags: List<SongTag>,
     interactionSource: MutableInteractionSource,
     onClick: () -> Unit,
     onLongClick: () -> Unit,

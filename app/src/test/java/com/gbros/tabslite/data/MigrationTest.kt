@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import org.json.JSONObject
+import com.gbros.tabslite.data.tag.TagColor
+import com.gbros.tabslite.data.tag.TagRepository
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -364,9 +366,9 @@ class MigrationTest {
         savedWithOldTabs(emptyList())
 
         val dataAccess = open().dataAccess()
-        dataAccess.changeTags(listOf("favorite", "submitted"), emptySet(), emptySet(), listOf("Campfire"), now = 5)
+        dataAccess.changeTags(listOf("favorite", "submitted"), emptySet(), emptySet(), listOf(TagRepository.NewTag("Campfire", TagColor.Teal.hex)), now = 5)
 
-        assertEquals(listOf("Campfire"), dataAccess.getTags().map { it.name })
+        assertEquals(listOf("Campfire" to TagColor.Teal.hex), dataAccess.getTags().map { it.name to it.color })
         assertEquals(setOf("favorite", "submitted"), dataAccess.getTaggedTabs().map { it.tabId }.toSet())
     }
 

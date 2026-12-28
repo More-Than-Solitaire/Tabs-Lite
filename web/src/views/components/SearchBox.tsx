@@ -231,6 +231,7 @@ export function SearchBox({
   const tagValues = tags.map((tag) => ({
     key: tag.id,
     label: tag.name,
+    color: tag.color,
     picked: chosenTags.includes(tag.id),
     onClick: () => {
       if (!chosenTags.includes(tag.id)) countMetric('song_filter.picked', { page: 'search', group: 'tags' });

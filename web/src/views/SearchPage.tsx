@@ -22,6 +22,7 @@ import { LoadProblem } from './components/LoadProblem';
 import { Loading, SongResultsPlaceholder } from './components/Placeholders';
 import { SearchBox } from './components/SearchBox';
 import { SavedTabRow } from './components/SongList';
+import { tagStyle } from './components/TagChips';
 import { TaggedSongs } from './components/TaggedSongs';
 import { SongResults } from './components/SongResults';
 import { useTitle } from './components/useTitle';
@@ -137,7 +138,7 @@ function SearchControls({
       {tags.length > 0 && (
         <div class="filter-picked">
           {tags.map((tag) => (
-            <button key={tag.id} type="button" class="filter-chip" aria-label={`Remove filter: ${tag.name}`} onClick={() => onChange(withFilters(definition, { tags: tagIds.filter((id) => id !== tag.id) }))}>
+            <button key={tag.id} type="button" class="filter-chip tag-colors" style={tagStyle(tag.color)} aria-label={`Remove filter: ${tag.name}`} onClick={() => onChange(withFilters(definition, { tags: tagIds.filter((id) => id !== tag.id) }))}>
               {tag.name} <span aria-hidden="true">✕</span>
             </button>
           ))}

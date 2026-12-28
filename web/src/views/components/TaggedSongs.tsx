@@ -4,13 +4,13 @@ import { taggedSongs } from '../../model/savedSearch';
 import { tabsWithTags, type SearchDefinition } from '../../model/searchDefinition';
 import type { Tab } from '../../model/tab';
 import { reportError } from '../../sentry';
-import { useTagNames, useTags } from '../../store/tags';
+import { useTags, useTagsByTab } from '../../store/tags';
 import { SavedTabRow } from './SongList';
 
 /** The user's songs that a search for tags finds, by name. They come from this device, so it also works offline. */
 export function TaggedSongs({ definition: { query, kinds, tags: tagIds } }: { definition: SearchDefinition }) {
   const tags = useTags();
-  const names = useTagNames();
+  const byTab = useTagsByTab();
   const ids = [...(tabsWithTags(tags, tagIds) ?? [])];
   const [tabs, setTabs] = useState<ReadonlyMap<string, Tab> | null>(null);
   const [failed, setFailed] = useState(false);
@@ -36,7 +36,7 @@ export function TaggedSongs({ definition: { query, kinds, tags: tagIds } }: { de
       {!songs.length && !failed && <p class="status">None of your tagged songs match.</p>}
       <ul class="song-list entry-list">
         {songs.map((tab) => (
-          <SavedTabRow key={tab.id} tabId={tab.id} tab={tab} tags={names.get(tab.id)} />
+          <SavedTabRow key={tab.id} tabId={tab.id} tab={tab} tags={byTab.get(tab.id)} />
         ))}
       </ul>
     </>

@@ -12,6 +12,7 @@ import com.gbros.tabslite.data.PlaylistExportFormat
 import com.gbros.tabslite.data.PlaylistExportState
 import com.gbros.tabslite.data.PlaylistExporter
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.tag.SongTag
 import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.playlist.Playlist
@@ -28,10 +29,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
-import kotlinx.coroutines.withContext
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.Screenshot
-import com.gbros.tabslite.utilities.UserFeedback
 import com.gbros.tabslite.ui.common.SongSelection
 import com.gbros.tabslite.ui.common.SongSelectionUiState
 import com.gbros.tabslite.ui.common.UserMessage
@@ -93,8 +92,8 @@ data class PlaylistUiState(
     val confirmingRemoval: RemovePersonUiState? = null,
     /** The songs picked from the playlist */
     val selection: SongSelectionUiState = SongSelectionUiState(),
-    /** The names of the user's tags on each song, by its tab's ID */
-    val tagNames: Map<String, List<String>> = emptyMap(),
+    /** The user's tags on each song, by its tab's ID */
+    val tagsOfTabs: Map<String, List<SongTag>> = emptyMap(),
     /** The tabs moderators answered about that the user hasn't seen the answer to, which the list marks */
     val newResponseTabIds: Set<String> = emptySet(),
     /** Where exporting a playlist stands; there's one export at a time, so it may be of another playlist */
@@ -186,13 +185,13 @@ class PlaylistViewModel(
     /** What the playlist screen shows */
     val state: StateFlow<PlaylistUiState> = combine(
         playlistState,
-        combine(selection.picks, playlists.observeFavoriteTabIds(), tags.namesByTab, ::Triple),
+        combine(selection.picks, playlists.observeFavoriteTabIds(), tags.tagsOfTabs, ::Triple),
         combine(userMessage, exporter.state, ::Pair),
         account.currentUser,
         reviews.unreadTabIds,
-    ) { playlist, (picks, favoriteTabIds, tagNames), (message, export), user, newResponses ->
+    ) { playlist, (picks, favoriteTabIds, tagsOfTabs), (message, export), user, newResponses ->
         val selection = picks.uiState(playlist.songs, removable = playlist.songs, favoriteTabIds)
-        playlist.copy(newResponseTabIds = newResponses, tagNames = tagNames, selection = selection, songExport = export, userMessage = message, accountEmail = user?.email)
+        playlist.copy(newResponseTabIds = newResponses, tagsOfTabs = tagsOfTabs, selection = selection, songExport = export, userMessage = message, accountEmail = user?.email)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(isLoading = true, accountsAvailable = account.accountsAvailable, proAvailable = account.proAvailable))
 
     /** Shares the playlist with a link, or gets its link if it's already shared; the link is then in [PlaylistUiState.linkToSend] */

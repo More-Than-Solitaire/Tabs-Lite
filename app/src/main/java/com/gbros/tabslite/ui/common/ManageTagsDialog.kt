@@ -6,12 +6,16 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -35,7 +39,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +46,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gbros.tabslite.R
 import com.gbros.tabslite.appContainer
 import com.gbros.tabslite.data.tag.SongTag
+import com.gbros.tabslite.data.tag.TagColor
 import com.gbros.tabslite.ui.tags.ManageTagsUiState
 import com.gbros.tabslite.ui.tags.ManageTagsViewModel
 import com.gbros.tabslite.ui.theme.AppTheme
@@ -50,19 +54,19 @@ import com.gbros.tabslite.ui.theme.AppTheme
 /** How tall the list of tags gets before it scrolls */
 private val MAX_LIST_HEIGHT = 400.dp
 
-/** The user's tags, to rename and delete, over whichever screen it's opened from */
+/** The user's tags, to change and delete, over whichever screen it's opened from */
 @Composable
 fun ManageTagsDialog(onDismiss: () -> Unit) {
     val app = LocalContext.current.appContainer
     val viewModel = viewModel { ManageTagsViewModel(app.tags) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    ManageTagsDialog(state, onRename = viewModel::rename, onDelete = viewModel::delete, onDismiss = onDismiss)
+    ManageTagsDialog(state, onUpdate = viewModel::update, onDelete = viewModel::delete, onDismiss = onDismiss)
 }
 
-/** The user's tags with how many songs each has, and buttons to rename and delete it */
+/** The user's tags with how many songs each has, and buttons to change and delete it */
 @Composable
-private fun ManageTagsDialog(state: ManageTagsUiState, onRename: (tagId: Int, name: String) -> Unit, onDelete: (tagId: Int) -> Unit, onDismiss: () -> Unit) {
-    var renamingId by rememberSaveable { mutableStateOf<Int?>(null) }
+private fun ManageTagsDialog(state: ManageTagsUiState, onUpdate: (tagId: Int, name: String, color: String) -> Unit, onDelete: (tagId: Int) -> Unit, onDismiss: () -> Unit) {
+    var editingId by rememberSaveable { mutableStateOf<Int?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<Int?>(null) }
 
     AlertDialog(
@@ -72,11 +76,11 @@ private fun ManageTagsDialog(state: ManageTagsUiState, onRename: (tagId: Int, na
                 if (state.tags.isEmpty() && !state.isLoading) item(key = "about") { Text(stringResource(R.string.tags_about)) }
                 items(state.tags, key = { it.tag.tagId }) { (tag, songCount) ->
                     ListItem(
-                        headlineContent = { Text(tag.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        headlineContent = { TagLabel(tag.name, tag.color) },
                         supportingContent = { Text(pluralStringResource(R.plurals.tag_song_count, songCount, songCount)) },
                         trailingContent = {
                             Row {
-                                IconButton(onClick = { renamingId = tag.tagId }) { Icon(Icons.Default.Edit, stringResource(R.string.action_rename_tag, tag.name)) }
+                                IconButton(onClick = { editingId = tag.tagId }) { Icon(Icons.Default.Edit, stringResource(R.string.action_edit_tag, tag.name)) }
                                 IconButton(onClick = { deletingId = tag.tagId }) { Icon(Icons.Default.Delete, stringResource(R.string.action_delete_tag, tag.name)) }
                             }
                         },
@@ -89,12 +93,12 @@ private fun ManageTagsDialog(state: ManageTagsUiState, onRename: (tagId: Int, na
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.generic_action_done)) } },
     )
 
-    state.tags.firstOrNull { it.tag.tagId == renamingId }?.let { (tag, _) ->
-        RenameTagDialog(
+    state.tags.firstOrNull { it.tag.tagId == editingId }?.let { (tag, _) ->
+        EditTagDialog(
             tag = tag,
             mergeTarget = { state.mergeTarget(tag.tagId, it) },
-            onRename = { renamingId = null; onRename(tag.tagId, it) },
-            onDismiss = { renamingId = null },
+            onSave = { name, color -> editingId = null; onUpdate(tag.tagId, name, color) },
+            onDismiss = { editingId = null },
         )
     }
     state.tags.firstOrNull { it.tag.tagId == deletingId }?.let { (tag, _) ->
@@ -107,33 +111,43 @@ private fun ManageTagsDialog(state: ManageTagsUiState, onRename: (tagId: Int, na
     }
 }
 
-/** Asks for the new name of [tag], and says so if there's already a tag of that name ([mergeTarget]), which it then merges into */
+/** Asks for the name and color of [tag]; if there's already another tag of that name ([mergeTarget]), it offers to combine them instead */
 @Composable
-private fun RenameTagDialog(tag: SongTag, mergeTarget: (name: String) -> SongTag?, onRename: (name: String) -> Unit, onDismiss: () -> Unit) {
+private fun EditTagDialog(tag: SongTag, mergeTarget: (name: String) -> SongTag?, onSave: (name: String, color: String) -> Unit, onDismiss: () -> Unit) {
     // the cursor starts at the end, to correct or add to the name
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(tag.name, TextRange(tag.name.length))) }
+    var color by rememberSaveable { mutableStateOf(tag.color) }
     val name = field.text
     val focusRequester = remember { FocusRequester() }
     val target = mergeTarget(name)
-    val canRename = SongTag.cleanName(name).let { it.isNotEmpty() && it != tag.name }
+    val canSave = SongTag.cleanName(name).let { it.isNotEmpty() && (it != tag.name || color != tag.color) }
     AlertDialog(
-        title = { Text(stringResource(R.string.title_rename_tag)) },
+        title = { Text(stringResource(R.string.title_edit_tag)) },
         text = {
             LaunchedEffect(Unit) { focusRequester.requestFocus() }
-            OutlinedTextField(
-                value = field,
-                onValueChange = { if (it.text.length <= SongTag.MAX_NAME_LENGTH) field = it },
-                modifier = Modifier.focusRequester(focusRequester),
-                singleLine = true,
-                supportingText = if (target == null) null else { { Text(stringResource(R.string.tag_merge_message, target.name)) } },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (canRename && target == null) onRename(name) }),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = field,
+                    onValueChange = { if (it.text.length <= SongTag.MAX_NAME_LENGTH) field = it },
+                    modifier = Modifier.focusRequester(focusRequester),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (canSave && target == null) onSave(name, color) }),
+                )
+                if (target == null) {
+                    TagLabel(SongTag.cleanName(name).ifEmpty { tag.name }, color)
+                    TagColorPicker(color, onPick = { color = it })
+                } else {
+                    // the other tag's color is the one that stays, so there's none to choose
+                    TagLabel(target.name, target.color)
+                    Text(stringResource(R.string.tag_combine_message, target.name))
+                }
+            }
         },
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = { onRename(name) }, enabled = canRename) {
-                Text(stringResource(if (target == null) R.string.action_rename else R.string.action_merge))
+            TextButton(onClick = { onSave(name, color) }, enabled = canSave) {
+                Text(stringResource(if (target == null) R.string.generic_action_save else R.string.action_combine_tags))
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.generic_action_cancel)) } },
@@ -145,8 +159,8 @@ private fun RenameTagDialog(tag: SongTag, mergeTarget: (name: String) -> SongTag
 private fun ManageTagsDialogPreview() {
     AppTheme {
         ManageTagsDialog(
-            state = ManageTagsUiState(listOf("Campfire" to 12, "Easy" to 1).mapIndexed { i, (name, songs) -> ManageTagsUiState.Item(SongTag(i + 1, name, dateCreated = 0), songs) }),
-            onRename = { _, _ -> },
+            state = ManageTagsUiState(listOf("Campfire" to 12, "Easy" to 1).mapIndexed { i, (name, songs) -> ManageTagsUiState.Item(SongTag(i + 1, name, TagColor.entries[i].hex, dateCreated = 0), songs) }),
+            onUpdate = { _, _, _ -> },
             onDelete = {},
             onDismiss = {},
         )

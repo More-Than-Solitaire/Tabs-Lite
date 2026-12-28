@@ -55,7 +55,7 @@ import { artistUrl } from '../data/songs';
 import { recordSongView } from '../data/search';
 import { updateLibrary, useLibrary } from '../store/library';
 import { PlaylistsDialog } from './components/PlaylistsDialog';
-import { TabTags } from './components/TagNames';
+import { TabTags } from './components/TagChips';
 import { TagsDialog } from './components/TagsDialog';
 import { useLocalOnlyGuard } from './components/LocalOnly';
 import { parseTabContent } from '../model/tabContent';

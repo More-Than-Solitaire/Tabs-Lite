@@ -8,12 +8,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Label
-import com.gbros.tabslite.ui.common.TAG_SEPARATOR
+import com.gbros.tabslite.data.tag.SongTag
+import com.gbros.tabslite.ui.common.TagLabel
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -164,8 +162,8 @@ internal fun TabHeader(
         }
     }
 
-    val tagNames = state.tagChecklist.names
-    if (tagNames.isNotEmpty() && !isTv) TabTags(tagNames, onClick = { sheets.tags = true })
+    val tags = state.tagChecklist.onAll
+    if (tags.isNotEmpty() && !isTv) TabTags(tags, onClick = { sheets.tags = true })
 
     // notes need a keyboard, so the TV leaves them to the phone
     if (!isTv && state.canEditNote) {
@@ -183,14 +181,14 @@ internal fun TabHeader(
     }
 }
 
-/** The names of the user's tags on the tab, on a quiet line that opens them */
+/** The user's [tags] on the tab, which open to change them */
 @Composable
-private fun TabTags(names: List<String>, onClick: () -> Unit) {
-    val description = stringResource(R.string.song_tags_description, names.joinToString())
+private fun TabTags(tags: List<SongTag>, onClick: () -> Unit) {
+    val description = stringResource(R.string.song_tags_description, tags.joinToString { it.name })
     val editLabel = stringResource(R.string.action_edit_tags)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         modifier = Modifier
             .clip(MaterialTheme.shapes.small)
             .clickable(onClickLabel = editLabel, role = Role.Button, onClick = onClick)
@@ -198,8 +196,7 @@ private fun TabTags(names: List<String>, onClick: () -> Unit) {
             .padding(end = 8.dp)
             .clearAndSetSemantics { contentDescription = description },
     ) {
-        Icon(Icons.AutoMirrored.Filled.Label, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-        Text(names.joinToString(TAG_SEPARATOR), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        for (tag in tags) TagLabel(tag.name, tag.color)
     }
 }
 

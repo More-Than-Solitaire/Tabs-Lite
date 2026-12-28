@@ -5,6 +5,7 @@ import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.sync.RemotePlaylists
 import com.gbros.tabslite.data.sync.RemoteTagStore
 import com.gbros.tabslite.data.sync.RemoteTags
+import com.gbros.tabslite.data.tag.TagColor
 import com.gbros.tabslite.utilities.AccessDeniedException
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.flow.Flow
@@ -27,13 +28,16 @@ class FakeRemoteTagStore : RemoteTagStore {
         content.title to content.entries.mapTo(mutableSetOf()) { it.tabId }
     }
 
+    /** The color of each of [uid]'s tags, by the tag's name */
+    fun colors(uid: String): Map<String, String> = live(uid).values.associate { it["name"] as String to it["color"] as String }
+
     /** The IDs of [uid]'s tags that aren't deleted */
     fun ids(uid: String): Set<String> = live(uid).keys
 
-    /** Another of [uid]'s devices saves a tag called [name] on the songs [tabIds]; the [id] is new unless given */
-    fun saveOnAnotherDevice(uid: String, name: String, tabIds: List<String>, id: String = idOf(uid, name) ?: RemotePlaylists.newId()) {
+    /** Another of [uid]'s devices saves a tag called [name] with the color [color] on the songs [tabIds]; the [id] is new unless given */
+    fun saveOnAnotherDevice(uid: String, name: String, tabIds: List<String>, id: String = idOf(uid, name) ?: RemotePlaylists.newId(), color: String = TagColor.Red.hex) {
         val entries = tabIds.map { PlaylistSync.Entry(it, transpose = 0, dateAdded = 0) }
-        write(uid, id, RemoteTags.document(dateCreated = 0, RemoteTags.contentOf(name, entries)))
+        write(uid, id, RemoteTags.document(dateCreated = 0, RemoteTags.contentOf(name, color, entries)))
     }
 
     /** Another of [uid]'s devices deletes its tag called [name] */
@@ -49,6 +53,7 @@ class FakeRemoteTagStore : RemoteTagStore {
     private fun write(uid: String, id: String, fields: Map<String, Any?>) {
         check(RemotePlaylists.isId(id)) { "The rules refuse the ID $id" }
         check((fields["name"] as String).length in 1..100) { "The rules refuse the name" }
+        check(fields["color"].let { it == null || it == TagColor.parse(it as String) }) { "The rules refuse the color" }
         val account = documents.value[uid].orEmpty()
         documents.value += uid to account + (id to account[id].orEmpty() + fields)
     }

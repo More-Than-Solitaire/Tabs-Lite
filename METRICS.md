@@ -52,7 +52,7 @@ Engagement:
 - `app.active` (count): first use in a UTC day or month (`period`), with `app_platform`, `signed_in`, `pro` and the `setting.*` attributes. It waits for the account's Pro status (up to 30 s in the app), and `pro` is false if that doesn't load. The website adds `installed` (opened as an installed app) and `os.name`, which Sentry adds in the apps.
 - `library.playlists`, `library.playlists_with_description`, `library.playlist_tabs`, `library.favorites`, `library.downloaded_tabs` (distributions, monthly; the website has no `downloaded_tabs`).
 - `library.tags`, `library.tagged_tabs` (distributions, monthly): how many tags the user has, and how many tabs have any.
-- `tags.changed` (count, `from`: `tab` or `selection`, `song_count`, `added`, `removed`, `created`) and `tags.managed` (count, `action`: `rename`, `merge`, `delete`); never the names.
+- `tags.changed` (count, `from`: `tab` or `selection`, `song_count`, `added`, `removed`, `created`) and `tags.managed` (count, `action`: `rename`, `color`, `merge`, `delete`); never the names.
 - `library.playlist.tabs` (distribution, monthly): one per playlist, with `kind` and `has_description`.
 - `screen.viewed` (count): a screen was shown, by `screen` (Android route names like `SearchRoute`; website route names like `/tab/:id`).
 - `home.page.viewed` (count): Android home screen page (`favorites`, `popular`, `playlists`).

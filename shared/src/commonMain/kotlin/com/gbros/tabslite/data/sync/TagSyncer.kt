@@ -41,7 +41,7 @@ class TagSyncer(
     override fun tombstoneOf(account: String): Map<String, Any> = RemoteTags.tombstone()
 
     // merging keeps an order, but a tag's songs have none
-    override fun normalized(content: PlaylistSync.Content): PlaylistSync.Content = RemoteTags.contentOf(content.title, content.entries)
+    override fun normalized(content: PlaylistSync.Content): PlaylistSync.Content = RemoteTags.contentOf(content.title, RemoteTags.colorOf(content), content.entries)
 
     override suspend fun loadStates(): List<PlaylistSync.SyncedState> =
         dataAccess.getTagSyncStates().map { PlaylistSync.SyncedState(it.syncId, it.lastSyncedHash, PlaylistSync.decode(it.lastSyncedContent)) }

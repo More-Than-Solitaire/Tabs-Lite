@@ -318,7 +318,7 @@ private fun TaggedSongs(state: SearchUiState, onRemoveTag: (SongTag) -> Unit, on
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.readableWidth(ListMaxWidth).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
     ) {
-        for (tag in state.tags) RemovableFilterChip(tag.name, onRemove = { onRemoveTag(tag) })
+        for (tag in state.tags) RemovableFilterChip(tag.name, onRemove = { onRemoveTag(tag) }, tagColor = tag.color)
         Text(stringResource(R.string.search_tagged_songs_only), style = MaterialTheme.typography.bodyMedium)
     }
     if (state.taggedTabs.isEmpty()) {

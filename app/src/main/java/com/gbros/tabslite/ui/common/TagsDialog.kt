@@ -1,39 +1,33 @@
 package com.gbros.tabslite.ui.common
 
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -41,23 +35,29 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tag.SongTag
+import com.gbros.tabslite.data.tag.TagColor
 import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.ui.theme.AppTheme
 
-/** How tall the list of tags gets before it scrolls */
-private val MAX_LIST_HEIGHT = 300.dp
+/** Saves the new tags as their names and colors in turn */
+private val NEW_TAGS_SAVER = listSaver<List<TagRepository.NewTag>, String>(
+    save = { tags -> tags.flatMap { listOf(it.name, it.color.orEmpty()) } },
+    restore = { saved -> saved.chunked(2) { (name, color) -> TagRepository.NewTag(name, color.ifEmpty { null }) } },
+)
 
 /**
- * The user's tags with a check mark at each that the song has (or a dash, if only some of the picked songs have it), to tick and
- * untick, under a field that finds a tag or names a new one. Done calls [onChange] if anything changed.
+ * The user's tags as chips to pick, checked if the song has the tag (or with a dash, if only some of the picked songs have it), under a
+ * field that finds a tag or names a new one, which its plus button makes. Done calls [onChange] if anything changed.
  */
 @Composable
 fun TagsDialog(checklist: TagChecklistUiState, onChange: (TagRepository.Change) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
-    /** The tags the user ticked and unticked, by ID; one left or put back as it was isn't in it */
+    /** The tags the user picked and unpicked, by ID; one left or put back as it was isn't in it */
     var changes by rememberSaveable(stateSaver = CHANGES_SAVER) { mutableStateOf(emptyMap()) }
-    // the names of new tags, which are only made with Done
-    var created by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    // new tags, which are only made with Done
+    var created by rememberSaveable(stateSaver = NEW_TAGS_SAVER) { mutableStateOf(emptyList()) }
+    // the name of the new tag that's being given a color
+    var naming by rememberSaveable { mutableStateOf<String?>(null) }
     var managing by rememberSaveable { mutableStateOf(false) }
 
     val newName = checklist.newName(text, created)
@@ -68,10 +68,6 @@ fun TagsDialog(checklist: TagChecklistUiState, onChange: (TagRepository.Change) 
         named.tagId in checklist.withAll -> changes - named.tagId
         else -> changes + (named.tagId to true)
     }
-    val create = { name: String ->
-        created = created + name
-        text = ""
-    }
     AlertDialog(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -80,37 +76,52 @@ fun TagsDialog(checklist: TagChecklistUiState, onChange: (TagRepository.Change) 
             }
         },
         text = {
-            Column {
+            // the field scrolls too: with large text, a phone on its side has no room for more than it
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.take(SongTag.MAX_NAME_LENGTH) },
                     label = { Text(stringResource(R.string.tags_find_or_create)) },
+                    trailingIcon = {
+                        IconButton(onClick = { naming = newName }, enabled = newName != null) {
+                            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.title_new_tag))
+                        }
+                    },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
                         when {
-                            newName != null -> create(newName)
+                            newName != null -> naming = newName
                             named != null -> { changes = withNamed; text = "" }
                             else -> defaultKeyboardAction(ImeAction.Done)
                         }
                     }),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
-                val listState = rememberLazyListState()
-                // a list keeps its place when a row is added above it, which would hide Create
-                LaunchedEffect(text) { listState.scrollToItem(0) }
-                LazyColumn(state = listState, modifier = Modifier.heightIn(max = MAX_LIST_HEIGHT)) {
-                    if (newName != null) item(key = "create") { CreateTagRow(newName, onClick = { create(newName) }) }
-                    items(created, key = { it }) { name -> ChecklistRow(name, ToggleableState.On, onClick = { created = created - name }) }
-                    items(checklist.find(text), key = { it.tagId }) { tag ->
-                        val initial = when (tag.tagId) {
-                            in checklist.withAll -> ToggleableState.On
-                            in checklist.withSome -> ToggleableState.Indeterminate
-                            else -> ToggleableState.Off
+                val found = checklist.find(text)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (tag in created) {
+                        key(tag.name) {
+                            PickableTagChip(tag.name, tag.color ?: TagColor.DEFAULT_HEX, ToggleableState.On, onClick = { created = created - tag })
                         }
-                        ChecklistRow(tag.name, changes[tag.tagId]?.let(::ToggleableState) ?: initial, onClick = { changes = changes.toggled(tag.tagId, initial); text = "" })
                     }
-                    if (checklist.tags.isEmpty() && created.isEmpty() && newName == null) item(key = "about") { Text(stringResource(R.string.tags_about)) }
+                    for (tag in found) {
+                        key(tag.tagId) {
+                            val initial = when (tag.tagId) {
+                                in checklist.withAll -> ToggleableState.On
+                                in checklist.withSome -> ToggleableState.Indeterminate
+                                else -> ToggleableState.Off
+                            }
+                            PickableTagChip(
+                                label = tag.name,
+                                color = tag.color,
+                                state = changes[tag.tagId]?.let(::ToggleableState) ?: initial,
+                                onClick = { changes = changes.toggled(tag.tagId, initial); text = "" },
+                            )
+                        }
+                    }
+                    if (newName != null && found.isEmpty()) Text(stringResource(R.string.tags_create_hint, newName))
+                    else if (checklist.tags.isEmpty() && created.isEmpty()) Text(stringResource(R.string.tags_about))
                 }
             }
         },
@@ -123,7 +134,7 @@ fun TagsDialog(checklist: TagChecklistUiState, onChange: (TagRepository.Change) 
                     add = tagIds.filterTo(mutableSetOf()) { withNamed[it] == true },
                     remove = tagIds.filterTo(mutableSetOf()) { withNamed[it] == false },
                     // a name still in the field was typed to be added
-                    create = created + listOfNotNull(newName),
+                    create = created + listOfNotNull(newName?.let { TagRepository.NewTag(it, checklist.suggestedColor(created)) }),
                 )
                 if (!change.isEmpty) onChange(change)
             }) { Text(stringResource(R.string.generic_action_done)) }
@@ -131,22 +142,32 @@ fun TagsDialog(checklist: TagChecklistUiState, onChange: (TagRepository.Change) 
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.generic_action_cancel)) } },
     )
 
+    naming?.let { name ->
+        NewTagDialog(
+            name = name,
+            suggestedColor = checklist.suggestedColor(created),
+            onCreate = { color -> created = created + TagRepository.NewTag(name, color); text = ""; naming = null },
+            onDismiss = { naming = null },
+        )
+    }
     if (managing) ManageTagsDialog(onDismiss = { managing = false })
 }
 
-/** Makes a tag called [name] */
+/** Asks for the color of a new tag called [name], starting with [suggestedColor] */
 @Composable
-private fun CreateTagRow(name: String, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.action_create_tag, name)) },
-        leadingContent = {
-            // as wide as a check box, so the names line up
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+private fun NewTagDialog(name: String, suggestedColor: String, onCreate: (color: String) -> Unit, onDismiss: () -> Unit) {
+    var color by rememberSaveable { mutableStateOf(suggestedColor) }
+    AlertDialog(
+        title = { Text(stringResource(R.string.title_new_tag)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                TagLabel(name, color)
+                TagColorPicker(color, onPick = { color = it })
             }
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = { onCreate(color) }) { Text(stringResource(R.string.action_create_tag)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.generic_action_cancel)) } },
     )
 }
 
@@ -156,7 +177,7 @@ private fun TagsDialogPreview() {
     AppTheme {
         TagsDialog(
             checklist = TagChecklistUiState(
-                tags = listOf("Campfire", "Easy", "Needs work").mapIndexed { i, name -> SongTag(i + 1, name, dateCreated = 0) },
+                tags = listOf("Campfire", "Easy", "Needs work").mapIndexed { i, name -> SongTag(i + 1, name, TagColor.entries[i].hex, dateCreated = 0) },
                 withAll = setOf(1),
                 withSome = setOf(2),
             ),

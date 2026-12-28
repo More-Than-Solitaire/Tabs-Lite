@@ -3,7 +3,7 @@ import { db } from '../firebase';
 import { FAVORITES_ID, newPlaylistId, type Playlist, type PlaylistLibrary } from '../model/playlists';
 import { contentOf, type Action, type Content, type LocalPlaylist } from '../model/playlistSync';
 import { FAVORITES_ID_FIELD, isShared, namesOf, parseRemote, playlistDocument, PLAYLISTS, toLocalId, toRemoteId, tombstone, USERS, type Names } from '../model/remotePlaylists';
-import { contentOf as tagContentOf, parseRemoteTag, tagDocument, tagsCollection, tagTombstone } from '../model/remoteTags';
+import { colorOf as tagColorOf, contentOf as tagContentOf, parseRemoteTag, tagDocument, tagsCollection, tagTombstone } from '../model/remoteTags';
 import { hasMembers } from '../model/sharing';
 import { applySyncedSearches, contentOf as searchContentOf, parseRemoteSearch, savedSearchesCollection, searchDocument, searchTombstone, toSynced as toSyncedSearch } from '../model/remoteSavedSearches';
 import { recentlyPlayed, RECENTLY_PLAYED_ID, replaceTags } from '../model/searchDefinition';
@@ -71,7 +71,7 @@ const tagSync = new DocumentSync<null>(
     document: (_, dateCreated, content) => tagDocument(dateCreated, content),
     tombstone: tagTombstone,
     // merging keeps an order, but a tag's songs have none
-    normalized: (content) => tagContentOf(content.title, content.entries),
+    normalized: (content) => tagContentOf(content.title, tagColorOf(content), content.entries),
   },
   onStatus,
 );

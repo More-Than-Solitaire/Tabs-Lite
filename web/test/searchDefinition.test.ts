@@ -32,7 +32,7 @@ vi.mock('../src/router', () => ({}));
 const oasis: SearchDefinition = { query: 'oasis', kinds: ['Chords'], recent: null, tags: [] };
 const played: SearchDefinition = { query: '', kinds: SEARCH_KINDS, recent: 'played', tags: [] };
 /** The user's tags: tabs 1 and 2 are for the campfire, 2 and 3 for a set list */
-const tag = (id: string, name: string, ...tabIds: string[]): SongTag => ({ id, name, dateCreated: 0, entries: tabIds.map((tabId) => ({ tabId, dateAdded: 0 })) });
+const tag = (id: string, name: string, ...tabIds: string[]): SongTag => ({ id, name, color: '#0090FF', dateCreated: 0, entries: tabIds.map((tabId) => ({ tabId, dateAdded: 0 })) });
 const tags = [tag('t2', 'Set list', '2', '3'), tag('t1', 'Campfire', '1', '2')];
 
 describe('saved searches', () => {

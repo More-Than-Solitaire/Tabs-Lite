@@ -78,7 +78,13 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: Self.wait))
         field.tap()
         field.typeText("Campfire")
-        app.buttons["Create \"Campfire\""].firstMatch.tap()
+        app.buttons["New tag"].firstMatch.tap()
+        let teal = app.buttons["Teal"].firstMatch
+        XCTAssertTrue(teal.waitForExistence(timeout: Self.wait))
+        teal.tap()
+        keepScreenshot("tag-color")
+        app.buttons["Create"].firstMatch.tap()
+        waitUntilGone(teal)
         keepScreenshot("tags")
         // the keyboard has a Done of its own, which leaves the sheet open
         app.navigationBars.buttons["Done"].firstMatch.tap()
