@@ -569,8 +569,8 @@ class TestAdvancedSettingsScreen internal constructor(
     /** Set how opaque the autoscroll button is */
     fun setAutoscrollButtonOpacity(opacity: Float) = viewModel.setAutoscrollButtonOpacity(opacity)
 
-    /** Turn hiding the system bars while autoscrolling on or off */
-    fun setAutoscrollHideSystemBars(hide: Boolean) = viewModel.setAutoscrollHideSystemBars(hide)
+    /** Turn immersive mode on or off */
+    fun setImmersiveMode(immersive: Boolean) = viewModel.setImmersiveMode(immersive)
 
     /**
      * Choose what a page turner or foot pedal press does (the real screen only offers some modes with Pro)
@@ -829,6 +829,9 @@ class TestTabScreen internal constructor(
      * Tap the button that transposes back to the original key
      */
     fun resetTranspose() = viewModel.onTransposeResetClick()
+
+    /** Check or uncheck "Immersive mode" in the three-dot menu */
+    fun setImmersiveMode(immersive: Boolean) = viewModel.onImmersiveModeChange(immersive)
 
     /**
      * Check or uncheck "Use flats" in the three-dot menu
