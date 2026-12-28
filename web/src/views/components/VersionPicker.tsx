@@ -108,7 +108,7 @@ function VersionOptions({ tab, uid, onClose }: { tab: Tab; uid: string | null; o
               <a class="version-option" href={draftUrl(draft, tab.songId)}>
                 <span class="version-text">
                   <span class="version-title">{draftKindText(draft.kind)}</span>
-                  <small>{[draft.editedAt !== null && editedAgo(draft.editedAt), draft.firstLine].filter(Boolean).join(' · ')}</small>
+                  <small>{draft.editedAt === null ? draft.firstLine : editedAgo(draft.editedAt)}</small>
                 </span>
                 <span class="pending-badge">Draft</span>
               </a>

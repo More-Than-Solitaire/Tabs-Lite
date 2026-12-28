@@ -57,7 +57,7 @@ function DraftRow({ draft }: { draft: DraftSummary }) {
       <a href={draftUrl(draft)}>
         <span class="song-name">{name}</span>
         <span class="draft-details">{[draftKindText(draft.kind), draft.editedAt !== null && editedAgo(draft.editedAt)].filter(Boolean).join(' · ')}</span>
-        {draft.firstLine && <span class="draft-details draft-line">{draft.firstLine}</span>}
+        {!draft.songName && draft.firstLine && <span class="draft-details draft-line">{draft.firstLine}</span>}
       </a>
       <button type="button" class="icon-button" aria-label={`Delete draft: ${name}`} title="Delete draft" onClick={remove}>
         <Icon name="delete" />
