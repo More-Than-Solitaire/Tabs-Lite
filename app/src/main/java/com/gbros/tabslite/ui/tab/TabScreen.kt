@@ -121,6 +121,7 @@ import kotlin.math.sqrt
 import androidx.compose.runtime.State
 import androidx.compose.ui.text.TextMeasurer
 import com.gbros.tabslite.data.tab.TabContentBlock
+import com.gbros.tabslite.data.tab.TabViewMode
 
 /** The font size, in sp, when the theme's body font size is neither in sp nor em */
 private const val FALLBACK_FONT_SIZE_SP = 14f
@@ -567,6 +568,7 @@ private fun TabViewModel.tabActions(onSharePrivateTab: () -> Unit, onJoin: (() -
     onZoom = ::onZoom,
     onZoomFinished = ::onZoomFinished,
     onFontStyleChange = ::onFontStyleChange,
+    onViewModeChange = ::onViewModeChange,
     onImmersiveModeChange = ::onImmersiveModeChange,
     onRate = ::onRate,
     onSaveNote = ::onSaveNote,
@@ -663,8 +665,8 @@ private class TabScreenLayout(state: TabUiState, widthDp: Float, heightDp: Float
     /** Portrait and landscape each remember whether the chords are pinned */
     val landscape = TabPageLayout.isLandscape(widthDp, heightDp)
 
-    /** Whether the tab's chords are pinned here; tabs without chords have none to pin */
-    val chordsPinned = state.chords.isPinned(landscape) && state.hasChords
+    /** Whether the tab's chords are pinned here; none are while the tab has or shows no chords */
+    val chordsPinned = state.chords.isPinned(landscape) && state.showsChords
 
     /** Whether the pinned chords go down the side, as in landscape, rather than taking height from the tab */
     val chordsInRail = chordsPinned && TabPageLayout.chordsInRail(widthDp, heightDp)
@@ -918,7 +920,7 @@ fun TabScreen(
                 readingFocus = focus.reading,
                 backFocus = focus.back,
                 actionsFocus = focus.topActions,
-                showPin = state.hasChords,
+                showPin = state.showsChords,
                 chordsPinned = layout.chordsPinned,
                 onChordsPinnedToggled = { chordActions.onPinnedToggled(it, layout.landscape) },
                 canFavorite = !state.isCopyFromPhone,
@@ -965,7 +967,7 @@ fun TabScreen(
         )
 
         if (!state.autoscroll.paused && state.autoscroll.mode == AutoscrollMode.Timed && castSync == null) {
-            TimedAutoscroll(scrollState, state.autoscroll.delayMs)
+            TimedAutoscroll(scrollState, state.autoscroll.shownDelayMs)
         }
     }
 }
@@ -1000,7 +1002,14 @@ private fun TabBlock(
     fun moveTo(charOffset: Int, precision: SeekPrecision) {
         state.chordSequence.eventAt(blockIndex, charOffset)?.let { autoscrollActions.onFollowPositionTapped(it.index, precision) }
     }
-    Box(modifier = backToReading) {
+    val lyricsOnly = state.viewMode == TabViewMode.LyricsOnly
+    // the chords aren't there to say where they are, so they're taken to be spread evenly down the block's lyrics
+    val hiddenChordPosition = if (lyricsOnly && playingChord != null) {
+        val inBlock = remember(state.chordSequence, blockIndex) { state.chordSequence.events.filter { it.blockIndex == blockIndex } }
+        val through = inBlock.indexOf(playingChord).coerceAtLeast(0).toFloat() / inBlock.size.coerceAtLeast(1)
+        Modifier.onGloballyPositioned { followedChordPosition.chord = playingChord to it.positionInWindow().y + it.size.height * through }
+    } else Modifier
+    Box(modifier = backToReading.then(hiddenChordPosition)) {
         TabContentBlockView(
             block = block,
             fontSizeSp = state.fontSizeSp,
@@ -1008,7 +1017,8 @@ private fun TabBlock(
             notation = state.chords.chordNotation,
             highlightedChordOffset = playingChord?.charOffset,
             onHighlightedChordPositioned = { y -> playingChord?.let { followedChordPosition.chord = it to y } },
-            onTextTap = if (state.wantsMicrophone) { { charOffset -> moveTo(charOffset, SeekPrecision.Near) } } else null,
+            // offsets in the lyrics alone aren't those of the chords, so a tap there goes to the block's first chord
+            onTextTap = if (state.wantsMicrophone) { { charOffset -> moveTo(if (lyricsOnly) 0 else charOffset, SeekPrecision.Near) } } else null,
             onChordTap = if (state.wantsMicrophone) { { charOffset -> moveTo(charOffset, SeekPrecision.Exact) } } else null,
             textMeasurer = textMeasurer,
             // chords in the tab can't be opened with a remote, so there'd be no way to see what the mark means
