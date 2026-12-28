@@ -157,7 +157,7 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
         state.autoscrollMode = store.settings.autoscrollMode
         state.autoscrollButtonOpacity = store.settings.autoscrollButtonOpacity
         state.autoscrollHideSystemBars = store.settings.autoscrollHideSystemBars
-        state.pageTurnerMode = store.hasPro ? store.settings.pageTurnerMode : .off
+        state.pageTurnerMode = store.settings.pageTurnerMode
         state.isPlus = store.hasPro
         state.signedIn = store.isSignedIn
         state.proAvailable = store.proAvailable
@@ -172,7 +172,7 @@ public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
     public func setAutoscrollMode(mode: AutoscrollMode) { if store.isSignedIn { store.settings.autoscrollMode = mode } }
     public func setAutoscrollButtonOpacity(opacity: Double) { store.settings.autoscrollButtonOpacity = min(max(opacity, 0), 1) }
     public func setAutoscrollHideSystemBars(hide: Bool) { store.settings.autoscrollHideSystemBars = hide }
-    public func setPageTurnerMode(mode: PageTurnerMode) { if store.hasPro { store.settings.pageTurnerMode = mode } }
+    public func setPageTurnerMode(mode: PageTurnerMode) { if store.hasPro || !mode.needsPro { store.settings.pageTurnerMode = mode } }
     public func setChordNotation(notation: ChordNotation) { store.settings.chordNotation = notation }
     public func setAdminMode(on: Bool) { if store.hasAdminRole { store.settings.adminMode = on } }
 }

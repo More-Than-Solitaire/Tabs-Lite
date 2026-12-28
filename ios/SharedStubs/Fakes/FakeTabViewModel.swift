@@ -135,6 +135,7 @@ public final class FakeTabViewModel: TabViewModeling {
         state.fontSizeSp = fontSize
         state.fontStyle = settings.fontStyle
         state.pageTurnerMode = store.hasPro ? settings.pageTurnerMode : .off
+        state.pageTurnerNeedsPro = !store.hasPro && store.proAvailable && settings.pageTurnerMode != .off
 
         var autoscroll = self.autoscroll
         autoscroll.mode = settings.autoscrollMode
@@ -258,6 +259,9 @@ public final class FakeTabViewModel: TabViewModeling {
 
     public func sendFeedback(message: String, email: String?) { userMessage = UserMessage(.messageFeedbackSent) }
     public func onUserMessageShown() { userMessage = nil }
+    public func onPageTurnerNeedsPro() {
+        if userMessage == nil { userMessage = UserMessage(.messagePageTurnerProNeeded, action: .getPro, secondaryAction: .turnOffPageTurner) }
+    }
 
     public func onTransposeResetClick() { transpose = 0; refreshContent() }
     public func onTransposeUpClick() { transpose = transpose >= 11 ? -11 : transpose + 1; refreshContent() }
@@ -364,8 +368,9 @@ public final class FakeTabViewModel: TabViewModeling {
             autoscroll.sliderPosition = before.sliderPosition
             transpose = before.transpose
             refreshContent()
-        // nothing on this screen posts it
-        case .undoDelete, .turnOffVolumeKeys: break
+        case .turnOffPageTurner: store.settings.pageTurnerMode = .off
+        // the screen opens the account screen itself, and nothing on this screen posts the others
+        case .getPro, .undoDelete, .turnOffVolumeKeys: break
         }
     }
 

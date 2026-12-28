@@ -644,13 +644,23 @@ final class ProGatingTests: XCTestCase {
         }
     }
 
-    func testPageTurnerIsOffWithoutPro() {
+    func testPageTurnerPressWithoutProSaysItNeedsPro() {
         for pro in [false, true] {
             let store = store(pro: pro)
             let settings = FakeAdvancedSettingsViewModel(store: store)
             settings.setPageTurnerMode(mode: .pageDown)
-            XCTAssertEqual(settings.state.pageTurnerMode, pro ? .pageDown : .off)
-            XCTAssertEqual(FakeTabViewModel(store: store, tabId: "sample-amazing-grace").state.pageTurnerMode, pro ? .pageDown : .off)
+            XCTAssertEqual(settings.state.pageTurnerMode, pro ? .pageDown : .autoscroll)
+            let tab = FakeTabViewModel(store: store, tabId: "sample-amazing-grace")
+            XCTAssertEqual(tab.state.pageTurnerMode, pro ? .pageDown : .off)
+            XCTAssertEqual(tab.state.pageTurnerNeedsPro, !pro)
+            if !pro {
+                tab.onPageTurnerNeedsPro()
+                XCTAssertEqual(tab.state.userMessage?.action, .getPro)
+                XCTAssertEqual(tab.state.userMessage?.secondaryAction, .turnOffPageTurner)
+            }
+            tab.onUserMessageAction(action: .turnOffPageTurner)
+            XCTAssertEqual(settings.state.pageTurnerMode, .off)
+            XCTAssertFalse(tab.state.pageTurnerNeedsPro)
         }
     }
 

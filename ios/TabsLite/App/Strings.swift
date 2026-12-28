@@ -58,7 +58,8 @@ enum L {
         switch action {
         case .calibrateChordFollowing: s("chord_follow_calibrate")
         case .undoReloadReset, .undoDelete: s("generic_action_undo")
-        case .turnOffVolumeKeys: s("volume_keys_turn_off")
+        case .turnOffVolumeKeys, .turnOffPageTurner: s("volume_keys_turn_off")
+        case .getPro: s("plus_action_get")
         }
     }
 

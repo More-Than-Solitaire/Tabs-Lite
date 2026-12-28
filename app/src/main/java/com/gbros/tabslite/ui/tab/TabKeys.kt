@@ -62,6 +62,11 @@ internal fun TabKeys(
     val isTv = LocalIsTv.current
     val coroutineScope = rememberCoroutineScope()
     OnKeyboardShortcut { event ->
+        // a TV's remote sends the same keys, and scrolls without Pro. The key isn't consumed, so a keyboard still moves the focus
+        if (!isTv && state.pageTurnerNeedsPro && isPageTurnerPress(event)) {
+            actions.onPageTurnerNeedsPro()
+            return@OnKeyboardShortcut false
+        }
         // handled at the root layout level rather than through Compose focus, so presses work
         // without the user tapping first and never activate whichever button has focus
         handlePageTurnerKeyEvent(

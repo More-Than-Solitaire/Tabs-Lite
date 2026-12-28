@@ -6,8 +6,10 @@ import com.gbros.tabslite.data.PageTurnerMode
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.testing.TestApp
+import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.PlaylistsSortBy
 import com.gbros.tabslite.ui.common.SortBy
+import com.gbros.tabslite.ui.common.UserMessage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -197,26 +199,48 @@ class SettingsScenarioTest {
     }
 
     @Test
-    fun thePageTurnerShowsOffWithoutPro() = app.scenario {
+    fun aPageTurnerPressWithoutProSaysItNeedsPro() = app.scenario {
         val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
         val advanced = newAdvancedSettings()
-        assertEquals(false, advanced.state.shown().isPlus)
+        // on by default, but a press only says it's a Pro feature
+        assertEquals(PageTurnerMode.Autoscroll, advanced.state.shown().pageTurnerMode)
+        assertEquals(PageTurnerMode.Off, tab.state.shown().pageTurnerMode)
+        tab.pressPageTurnerWithoutPro()
+        settle()
+        assertEquals(Message.PageTurnerProNeeded, tab.state.shown().userMessage?.message)
+        assertEquals(true, tab.state.shown().autoscroll.paused)
+        tab.dismissMessage()
 
-        // without Pro it's off, and choosing a mode does nothing
-        assertEquals(PageTurnerMode.Off, advanced.state.shown().pageTurnerMode)
+        // the modes that need Pro can't be chosen, but it can be turned off and on again
         advanced.setPageTurnerMode(PageTurnerMode.LineDown)
         settle()
+        assertEquals(PageTurnerMode.Autoscroll, advanced.state.shown().pageTurnerMode)
+        tab.pressPageTurnerWithoutPro()
+        settle()
+        tab.tapMessageAction(UserMessage.Action.TurnOffPageTurner)
+        tab.dismissMessage()
+        settle()
         assertEquals(PageTurnerMode.Off, advanced.state.shown().pageTurnerMode)
-        assertEquals(PageTurnerMode.Off, tab.state.shown().pageTurnerMode)
+        assertEquals(false, tab.state.shown().pageTurnerNeedsPro)
+        advanced.setPageTurnerMode(PageTurnerMode.Autoscroll)
+        settle()
+        assertEquals(true, tab.state.shown().pageTurnerNeedsPro)
+    }
 
-        // chosen with Pro, then the subscription ends: it shows as off again
+    @Test
+    fun thePageTurnerModeIsKeptWhenProEnds() = app.scenario {
+        val tab = newTabScreen(backend.addTab(songName = "Wonderwall", artistName = "Oasis").tabId)
+        val advanced = newAdvancedSettings()
         signInWithPro("pro-user")
         advanced.setPageTurnerMode(PageTurnerMode.LineDown)
         settle()
-        assertEquals(PageTurnerMode.LineDown, advanced.state.shown().pageTurnerMode)
+        assertEquals(PageTurnerMode.LineDown, tab.state.shown().pageTurnerMode)
+        assertEquals(false, tab.state.shown().pageTurnerNeedsPro)
+
         losePro()
-        assertEquals(PageTurnerMode.Off, advanced.state.shown().pageTurnerMode)
+        assertEquals(PageTurnerMode.LineDown, advanced.state.shown().pageTurnerMode)
         assertEquals(PageTurnerMode.Off, tab.state.shown().pageTurnerMode)
+        assertEquals(true, tab.state.shown().pageTurnerNeedsPro)
     }
 
     @Test

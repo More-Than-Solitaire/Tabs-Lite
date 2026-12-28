@@ -470,6 +470,9 @@ data class TabUiState(
     /** Page turner support is a Tabs Lite Pro feature, so this is [PageTurnerMode.Off] without Pro. */
     val pageTurnerMode: PageTurnerMode = PageTurnerMode.Off,
 
+    /** Whether page turner presses would do something if the user had Pro; tell [TabViewModel.onPageTurnerNeedsPro] of them */
+    val pageTurnerNeedsPro: Boolean = false,
+
     /** Autoscroll's state */
     val autoscroll: AutoscrollUiState = AutoscrollUiState(),
     /** How chords are shown, and the pinned chord diagrams */
@@ -1116,6 +1119,8 @@ class TabViewModel(
         val volumeKeysSetSpeed: Boolean,
         /** What a page turner press does ([PageTurnerMode.Off] without Pro) */
         val pageTurnerMode: PageTurnerMode,
+        /** Whether only the lack of Pro keeps a page turner press from doing anything */
+        val pageTurnerNeedsPro: Boolean,
         /** The signed-in user's ID, or null */
         val signedInUid: String?,
         /** The signed-in account's email address, or null */
@@ -1142,6 +1147,7 @@ class TabViewModel(
             autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
             volumeKeysSetSpeed = settings.volumeKeysSetSpeed,
             pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
+            pageTurnerNeedsPro = !isPlus && account.proAvailable && settings.pageTurnerMode != PageTurnerMode.Off,
             signedInUid = uid,
             email = user?.email,
             isAdmin = isAdmin,
@@ -1235,6 +1241,7 @@ class TabViewModel(
             fontSizeSp = screen.fontSizeSp,
             fontStyle = user.fontStyle,
             pageTurnerMode = user.pageTurnerMode,
+            pageTurnerNeedsPro = user.pageTurnerNeedsPro,
             autoscroll = screen.autoscroll.copy(
                 mode = follow.mode,
                 canFollowChords = follow.canFollow,
@@ -1676,8 +1683,9 @@ class TabViewModel(
             UserMessage.Action.CalibrateChordFollowing -> startCalibration()
             UserMessage.Action.UndoReloadReset -> undoReloadReset()
             UserMessage.Action.TurnOffVolumeKeys -> viewModelScope.launch { settings.setVolumeKeysSetSpeed(false) }
-            // nothing on this screen posts it
-            UserMessage.Action.UndoDelete -> Unit
+            UserMessage.Action.TurnOffPageTurner -> viewModelScope.launch { settings.setPageTurnerMode(PageTurnerMode.Off) }
+            // the screen opens the account screen itself, and nothing on this screen posts the other
+            UserMessage.Action.GetPro, UserMessage.Action.UndoDelete -> Unit
         }
     }
 
@@ -1790,6 +1798,12 @@ class TabViewModel(
             settings.setVolumeKeysTipShown(true)
             screen.update { it.copy(userMessage = UserMessage(Message.VolumeKeysTip, action = UserMessage.Action.TurnOffVolumeKeys)) }
         }
+    }
+
+    /** A page turner was pressed while [TabUiState.pageTurnerNeedsPro]: says it's a Pro feature, unless a message is already showing */
+    fun onPageTurnerNeedsPro() {
+        val message = UserMessage(Message.PageTurnerProNeeded, action = UserMessage.Action.GetPro, secondaryAction = UserMessage.Action.TurnOffPageTurner)
+        screen.update { if (it.userMessage == null) it.copy(userMessage = message) else it }
     }
 
     /** Starts or pauses autoscroll; on the TV instead while it shows this tab, which the phone then follows */

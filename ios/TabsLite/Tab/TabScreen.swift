@@ -225,15 +225,20 @@ struct TabScreen: View {
 
     private func keyboardHandling(_ view: some View) -> some View {
         view
-        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { viewModel.onUserMessageAction(action: $0) }
-        .focusable(state.pageTurnerMode != .off)
+        .userMessage(state.userMessage, onShown: viewModel.onUserMessageShown) { action in
+            if action == .getPro { router.push(.account) } else { viewModel.onUserMessageAction(action: action) }
+        }
+        .focusable(takesPageTurner)
         .focused($focused)
         .focusEffectDisabled()
         .onKeyPress(keys: [.downArrow, .rightArrow, .pageDown, .space]) { pageTurner(forward: true, press: $0) }
         .onKeyPress(keys: [.upArrow, .leftArrow, .pageUp]) { pageTurner(forward: false, press: $0) }
         // the page turner mode is loaded after the screen appears, and can change in settings
-        .onChange(of: state.pageTurnerMode, initial: true) { _, mode in focused = mode != .off }
+        .onChange(of: takesPageTurner, initial: true) { _, takes in focused = takes }
     }
+
+    /// Whether a page turner press does something, if only saying that it needs Pro
+    private var takesPageTurner: Bool { state.pageTurnerMode != .off || state.pageTurnerNeedsPro }
 
     /// Scrolls the tab along with the TV's while it shows this tab, and the TV with it
     private func syncWithTv() {
@@ -609,6 +614,11 @@ struct TabScreen: View {
     private func pageTurner(forward: Bool, press: KeyPress) -> KeyPress.Result {
         // ⌘, ⌥ or ⌃ with an arrow is a keyboard shortcut (`AppCommands`), not a page turner press
         if !press.modifiers.isDisjoint(with: [.command, .option, .control]) { return .ignored }
+        if state.pageTurnerNeedsPro {
+            // a held key repeats, and would bring the message back as soon as it's gone
+            if press.phase == .down { viewModel.onPageTurnerNeedsPro() }
+            return .ignored
+        }
         switch state.pageTurnerMode {
         case .off:
             return .ignored

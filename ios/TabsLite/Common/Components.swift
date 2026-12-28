@@ -293,8 +293,8 @@ struct SortMenu<Option: Hashable>: View {
 
 // MARK: - User messages
 
-/// Shows `UserMessage`s as a banner at the bottom for a few seconds (longer with a button for its
-/// `UserMessage.action`, which calls `onAction`), then reports them shown, as Android's snackbar host does
+/// Shows `UserMessage`s as a banner at the bottom for a few seconds (longer with a button for each
+/// action it has, which calls `onAction`), then reports them shown, as Android's snackbar host does
 struct UserMessageModifier: ViewModifier {
     let message: UserMessage?
     let onShown: () -> Void
@@ -305,21 +305,25 @@ struct UserMessageModifier: ViewModifier {
         content
             .overlay(alignment: .bottom) {
                 if let shown {
-                    HStack(spacing: 12) {
+                    // two buttons go under the text, since they don't fit beside it on an iPhone
+                    let layout = shown.secondaryAction == nil ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(alignment: .trailing, spacing: 12))
+                    layout {
                         Label(L.message(shown), systemImage: shown.isError ? "exclamationmark.triangle.fill" : (shown.action != nil ? "info.circle.fill" : "checkmark.circle.fill"))
-                        if let action = shown.action {
-                            Button(L.actionLabel(action)) {
-                                withAnimation { self.shown = nil }
-                                onAction(action)
+                        HStack(spacing: 24) {
+                            ForEach([shown.secondaryAction, shown.action].compactMap { $0 }, id: \.self) { action in
+                                Button(L.actionLabel(action)) {
+                                    withAnimation { self.shown = nil }
+                                    onAction(action)
+                                }
+                                .bold()
+                                .foregroundStyle(.tint)
                             }
-                            .bold()
-                            .foregroundStyle(.tint)
                         }
                     }
                     .font(.subheadline)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
-                    .background(.regularMaterial, in: Capsule())
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
                     .foregroundStyle(shown.isError ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                     .padding(.bottom, 12)
                     .padding(.horizontal)

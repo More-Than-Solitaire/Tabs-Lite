@@ -475,6 +475,8 @@ public struct TabUiState: Hashable, Sendable {
     public var fontSizeSp: Double = 14
     public var fontStyle: FontStyle = .modern
     public var pageTurnerMode: PageTurnerMode = .off
+    /// Whether page turner presses would do something if the user had Pro
+    public var pageTurnerNeedsPro = false
     public var autoscroll = AutoscrollUiState()
     public var chords = TabChordsUiState()
     public var chordDetails: ChordDetailsUiState? = nil

@@ -43,8 +43,11 @@ import com.gbros.tabslite.data.tab.TabContent
 import com.gbros.tabslite.ui.create.NewTabKind
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.TabPlace
+import com.gbros.tabslite.ui.common.UserMessage
 import com.gbros.tabslite.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -92,6 +95,15 @@ class TabScreenLayoutTest {
     /** The places in the tab chord following was moved to */
     private val followPositions = mutableListOf<Int>()
 
+    /** How many times a page turner press was said to need Pro */
+    private var pageTurnerNeedsPro = 0
+
+    /** The message buttons tapped that the screen left to the ViewModel */
+    private val messageActions = mutableListOf<UserMessage.Action>()
+
+    /** How many times the account screen was opened */
+    private var openedAccount = 0
+
     /** Shows the screen starting at [place], with text at [fontScale] */
     private fun open(place: TabPlace = TabPlace(), fontScale: Float = 1f) {
         compose.setContent {
@@ -102,7 +114,8 @@ class TabScreenLayoutTest {
                         scrollState = scrollState,
                         placeKeeper = rememberTabPlaceKeeper(scrollState, place),
                         autoscrollActions = TabAutoscrollActions(onContinue = { continued++ }, onFollowPositionSet = { followPositions += it }),
-                        actions = TabActions(onReload = { reloads++ }),
+                        actions = TabActions(onReload = { reloads++ }, onPageTurnerNeedsPro = { pageTurnerNeedsPro++ }, onUserMessageShown = { state = state.copy(userMessage = null) }, onUserMessageAction = { messageActions += it }),
+                        navigation = TabNavigation(toAccount = { openedAccount++ }),
                     )
                 }
             }
@@ -285,6 +298,39 @@ class TabScreenLayoutTest {
         compose.mainClock.advanceTimeBy(3_000)
 
         assertTrue("moved to $followPositions", followPositions.isNotEmpty() && followPositions.last() > 5)
+    }
+
+    @Test
+    fun aPageTurnerPressWithoutProIsReportedOnceAndNotConsumed() {
+        state = loaded.copy(pageTurnerNeedsPro = true)
+        open()
+        fun press(keyCode: Int, repeat: Int = 0, meta: Int = 0) =
+            compose.runOnUiThread { assertFalse(HardwareKeyEvents.dispatch(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, keyCode, repeat, meta))) }
+        press(KeyEvent.KEYCODE_PAGE_DOWN)
+        // held down, a shortcut's key, and a key no page turner sends
+        press(KeyEvent.KEYCODE_PAGE_DOWN, repeat = 1)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, meta = KeyEvent.META_SHIFT_ON or KeyEvent.META_CTRL_ON)
+        press(KeyEvent.KEYCODE_A)
+        assertEquals(1, pageTurnerNeedsPro)
+    }
+
+    @Test
+    fun thePageTurnerMessageOffersProAndTurningItOff() {
+        fun message() = UserMessage(Message.PageTurnerProNeeded, action = UserMessage.Action.GetPro, secondaryAction = UserMessage.Action.TurnOffPageTurner)
+        state = loaded.copy(userMessage = message())
+        open()
+        compose.onNodeWithText("Turn off").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(UserMessage.Action.TurnOffPageTurner), messageActions)
+        assertNull(state.userMessage)
+        assertEquals(0, openedAccount)
+
+        state = state.copy(userMessage = message())
+        compose.waitForIdle()
+        compose.onNodeWithText("Get Pro").performClick()
+        compose.waitForIdle()
+        assertEquals(1, openedAccount)
+        assertNull(state.userMessage)
     }
 
     @Test

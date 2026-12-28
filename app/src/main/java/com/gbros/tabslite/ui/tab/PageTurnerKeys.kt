@@ -36,6 +36,10 @@ internal fun pageTurnerDirection(key: Key): PageTurnerDirection? = when (key) {
     else -> null
 }
 
+/** Whether [event] is a new press of a page turner key, rather than one held down, let go or part of a keyboard shortcut */
+internal fun isPageTurnerPress(event: KeyEvent): Boolean =
+    event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0 && !event.modifiers.any && pageTurnerDirection(event.key) != null
+
 /**
  * Handles a page turner key as [mode] says, scrolling with [scrollBy] (pixels, negative is up); true if consumed.
  * Ignored while [onControl] (a button has focus on a TV, so the arrows and Select are its own).
