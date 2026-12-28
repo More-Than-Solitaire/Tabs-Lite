@@ -41,8 +41,8 @@ spotless = "8.12.0"
 tinyWebrtc = "0.8.0"
 # Bump these two together (Dependabot's sentry group does): the plugin no longer adds the SDK by
 # itself, so sentrySdk is the version it used to pick
-sentry = "6.29.0"
-sentrySdk = "8.68.0"
+sentry = "6.30.0"
+sentrySdk = "8.69.1"
 skie = "0.10.17"
 sqlite = "2.6.2"
 
