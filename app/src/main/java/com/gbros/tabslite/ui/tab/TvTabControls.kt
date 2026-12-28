@@ -20,6 +20,8 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -42,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -179,6 +182,8 @@ internal class TvTabSettingsActions(
     val onTransposeUp: () -> Unit = {},
     /** Transposes down a half step */
     val onTransposeDown: () -> Unit = {},
+    /** The keys to choose from and what picking one does, or null if none are easier */
+    val keyPicker: KeyPickerState? = null,
     /** Makes the text bigger ([bigger]) or smaller by a step */
     val onZoom: (bigger: Boolean) -> Unit = {},
     /** Sets autoscroll's speed, 0 to 1 */
@@ -253,6 +258,7 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
                 onMore = actions.onTransposeUp,
                 modifier = Modifier.focusRequester(first),
             )
+            actions.keyPicker?.let { EasierKeys(it) }
         }
         Stepper(
             label = stringResource(R.string.tab_remote_text_size),
@@ -331,6 +337,18 @@ private fun TvTabSettings(state: TabUiState, actions: TvTabSettingsActions, show
             }
         }
     }
+}
+
+/** A row that shows or hides the keys to choose from below it, so they aren't in the way of the remote until asked for */
+@Composable
+private fun EasierKeys(state: KeyPickerState) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.tab_easier_keys)) },
+        trailingIcon = { Icon(if (expanded) Icons.Default.ArrowDropUp else Icons.Default.ArrowDropDown, contentDescription = null) },
+        onClick = { expanded = !expanded },
+    )
+    if (expanded) KeyMenuItems(state) { state.onKeyChosen(it.transpose) }
 }
 
 /** A setting changed a step at a time: [label], then − [value] +, which Left and Right move between */

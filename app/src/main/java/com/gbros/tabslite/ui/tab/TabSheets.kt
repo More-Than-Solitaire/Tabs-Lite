@@ -192,6 +192,7 @@ internal fun TvTabSheetsHost(
             actions = TvTabSettingsActions(
                 onTransposeUp = chordActions.onTransposeUp,
                 onTransposeDown = chordActions.onTransposeDown,
+                keyPicker = keyPicker(state, chordActions)?.takeIf { it.choices.isNotEmpty() },
                 onZoom = { bigger ->
                     actions.onZoom(if (bigger) KEYBOARD_ZOOM_FACTOR else 1 / KEYBOARD_ZOOM_FACTOR)
                     actions.onZoomFinished()
