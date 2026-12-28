@@ -11447,6 +11447,18 @@
         }
       }
     },
+    "tab_compact_spacing": {
+      "comment": "Switch in the TV's settings. When checked, there's less space between a song's lines and sections, to fit more on the screen",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compact spacing"
+          }
+        }
+      }
+    },
     "tab_difficulty": {
       "extractionState": "manual",
       "localizations": {
@@ -12209,6 +12221,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Simplify"
+          }
+        }
+      }
+    },
+    "tab_spacing": {
+      "comment": "Label in the Text and layout sheet, beside buttons to pick how much space there is between a song's lines and sections: Normal or Compact",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spacing"
+          }
+        }
+      }
+    },
+    "tab_spacing_compact": {
+      "comment": "Button for less space between a song's lines and sections, to fit more on the screen. It's beside a button that says Normal, so keep it short",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compact"
+          }
+        }
+      }
+    },
+    "tab_spacing_normal": {
+      "comment": "Button for the usual space between a song's lines and sections. It's beside a button that says Compact, so keep it short",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
           }
         }
       }

@@ -1706,6 +1706,31 @@ span.more-versions {
   margin-top: 2em;
 }
 
+/* Compact spacing: COMPACT_* in tabLayout.ts estimate how much shorter this makes a song */
+.compact .block + .block {
+  margin-top: 0.375em;
+}
+
+.compact .block + .block.space-before {
+  margin-top: 1em;
+}
+
+.tab-content.compact {
+  line-height: 1.25;
+}
+
+.compact .line.blank {
+  line-height: 0.625;
+}
+
+.compact .word {
+  line-height: 1.1;
+}
+
+.compact .word-chords {
+  line-height: 0.8;
+}
+
 /* A staff too wide for the screen is cut into rows, every string at the same column (TabContentBlocks) */
 .staff-row {
   font-family: var(--mono);

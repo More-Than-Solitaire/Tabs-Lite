@@ -71,7 +71,7 @@ import { ChordStrip } from './components/ChordStrip';
 import { openFeedback } from './components/Feedback';
 import { TabContentBlocks } from './components/TabContentBlocks';
 import { pinchedSize } from '../model/tabGestures';
-import { chordRailWidth, defaultFontSize, isLandscape, isTablet, TAB_LINE_HEIGHT } from '../model/tabLayout';
+import { chordRailWidth, compactHeightRatio, defaultFontSize, isLandscape, isTablet, TAB_LINE_HEIGHT } from '../model/tabLayout';
 import { TabDescription } from './components/TabDescription';
 import { useTitle } from './components/useTitle';
 import { useUidChange } from './components/useUidChange';
@@ -353,7 +353,9 @@ function TabView({
     else changeFontSize(delta);
   };
 
-  useAutoscroll(scrolling, autoscrollPxPerSecond(settings.autoscrollSpeed), article);
+  // slower with compact spacing, so the shorter song takes as long
+  const heightRatio = useMemo(() => (prefs.compactSpacing ? compactHeightRatio(parsed.blocks) : 1), [parsed, prefs.compactSpacing]);
+  useAutoscroll(scrolling, autoscrollPxPerSecond(settings.autoscrollSpeed) * heightRatio, article);
   // while casting they stay: this is the TV's remote
   const bars = useFadingBars(scrolling);
   // Page turner and foot pedal support is a Pro feature, like in the app.
@@ -417,7 +419,7 @@ function TabView({
   const content = (
     <>
       <TabNote note={note} phone={phone !== null} />
-      <TabContentBlocks blocks={parsed.blocks} onChord={showChord} notation={prefs.chordNotation} fontSize={fontSize} class="cast-content" />
+      <TabContentBlocks blocks={parsed.blocks} onChord={showChord} notation={prefs.chordNotation} fontSize={fontSize} compact={prefs.compactSpacing} class="cast-content" />
     </>
   );
 

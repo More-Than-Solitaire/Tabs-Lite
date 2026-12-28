@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -61,6 +62,21 @@ import com.gbros.tabslite.ui.theme.AppTheme
 /** The smallest fraction of the user's font size a monospace block shrinks to to fit the width; wider ones scroll */
 private const val MIN_MONOSPACE_SCALE = 0.6f
 
+/** A line break and the blank lines after it, up to the next line with text */
+private val BLANK_LINES = Regex("\\n(?:[ \\t]*\\n)+")
+
+/** How tall a line of plain text is, in text sizes */
+private const val PLAIN_LINE_HEIGHT = 1.5f
+
+/** [PLAIN_LINE_HEIGHT] with compact spacing */
+private const val COMPACT_PLAIN_LINE_HEIGHT = 1.3f
+
+/** How far a chord's baseline is above its lyrics' with compact spacing, in text sizes: just clear of tall letters in either font */
+private const val COMPACT_CHORD_RISE = 1.05f
+
+/** How tall a line with its chords above it is, in text sizes; [compactSpacing] leaves just enough room for them */
+internal fun chordLineHeight(compactSpacing: Boolean): Float = if (compactSpacing) 2.1f else 2.8f
+
 /** How many layouts a [rememberTabTextMeasurer] keeps: enough for a tab's chord names and the lines on screen */
 private const val TAB_TEXT_CACHE_SIZE = 64
 
@@ -70,7 +86,7 @@ fun rememberTabTextMeasurer(): TextMeasurer = rememberTextMeasurer(cacheSize = T
 
 /**
  * One [block] of the tab with its chords over the text, always left to right, as their places are measured from the left. [onTextTap] gets
- * the character tapped off a chord. Chords shown simplified are underlined if [markSimplified]. Sharing [textMeasurer] ([rememberTabTextMeasurer]) between blocks saves laying out chord names again.
+ * the character tapped off a chord. Chords shown simplified are underlined if [markSimplified], and [compactSpacing] halves the gaps and brings chords closer to their lyrics. Sharing [textMeasurer] ([rememberTabTextMeasurer]) between blocks saves laying out chord names again.
  */
 @Composable
 fun TabContentBlockView(
@@ -85,10 +101,11 @@ fun TabContentBlockView(
     onChordTap: ((charOffset: Int) -> Unit)? = null,
     textMeasurer: TextMeasurer = rememberTabTextMeasurer(),
     markSimplified: Boolean = true,
+    compactSpacing: Boolean = false,
     onChordClick: (chord: ChordSpan) -> Unit
 ) = CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     // as wide as there is room for, so every block starts at the left there too
-    BlockView(modifier.fillMaxWidth(), block, fontSizeSp, fontStyle, notation, highlightedChordOffset, onHighlightedChordPositioned, onTextTap, onChordTap, textMeasurer, markSimplified, onChordClick)
+    BlockView(modifier.fillMaxWidth(), block, fontSizeSp, fontStyle, notation, highlightedChordOffset, onHighlightedChordPositioned, onTextTap, onChordTap, textMeasurer, markSimplified, compactSpacing, onChordClick)
 }
 
 /** [TabContentBlockView]'s content: a [MonospaceBlockView], or text that wraps with its chords. */
@@ -105,6 +122,7 @@ private fun BlockView(
     onChordTap: ((charOffset: Int) -> Unit)?,
     textMeasurer: TextMeasurer,
     markSimplified: Boolean,
+    compactSpacing: Boolean,
     onChordClick: (chord: ChordSpan) -> Unit
 ) {
     // it only keeps the block's place in the list, for a view mode it has nothing to show in
@@ -121,6 +139,7 @@ private fun BlockView(
             onChordTap = onChordTap,
             textMeasurer = textMeasurer,
             markSimplified = markSimplified,
+            compactSpacing = compactSpacing,
             onChordClick = onChordClick
         )
         return
@@ -130,12 +149,12 @@ private fun BlockView(
     val selectedChordFontFamily = remember(fontStyle) { if (fontStyle == FontStyle.Mono) Font(R.font.roboto_mono_bold).toFontFamily() else null }
 
     Column(modifier = modifier) {
-        Spacer(modifier = Modifier.height(block.spaceAbove()))
+        Spacer(modifier = Modifier.height(block.spaceAbove(compactSpacing)))
 
         ChordAnnotatedText(
             modifier = modifier,
             content = block.content,
-            textStyle = block.wrappingTextStyle(fontSizeSp, selectedContentFontFamily).copy(color = MaterialTheme.colorScheme.onSurface),
+            textStyle = block.wrappingTextStyle(fontSizeSp, selectedContentFontFamily, compactSpacing).copy(color = MaterialTheme.colorScheme.onSurface),
             chordFontFamily = selectedChordFontFamily,
             chordFontSizeSp = fontSizeSp,
             notation = notation,
@@ -148,6 +167,7 @@ private fun BlockView(
             onChordTap = onChordTap,
             textMeasurer = textMeasurer,
             markSimplified = markSimplified,
+            compactSpacing = compactSpacing,
             onChordClick = onChordClick
         )
     }
@@ -169,6 +189,7 @@ private fun MonospaceBlockView(
     onChordTap: ((charOffset: Int) -> Unit)? = null,
     textMeasurer: TextMeasurer,
     markSimplified: Boolean,
+    compactSpacing: Boolean,
     onChordClick: (chord: ChordSpan) -> Unit
 ) {
     val contentFontFamily = remember { Font(R.font.roboto_mono_regular).toFontFamily() }
@@ -188,12 +209,12 @@ private fun MonospaceBlockView(
         }
 
         Column {
-            Spacer(modifier = Modifier.height(block.spaceAbove()))
+            Spacer(modifier = Modifier.height(block.spaceAbove(compactSpacing)))
 
             Box(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 ChordAnnotatedText(
                     content = block.content,
-                    textStyle = block.monospaceTextStyle(fittedFontSizeSp, contentFontFamily).copy(color = MaterialTheme.colorScheme.onSurface),
+                    textStyle = block.monospaceTextStyle(fittedFontSizeSp, contentFontFamily, compactSpacing).copy(color = MaterialTheme.colorScheme.onSurface),
                     chordFontFamily = chordFontFamily,
                     chordFontSizeSp = fittedFontSizeSp,
                     notation = notation,
@@ -204,6 +225,7 @@ private fun MonospaceBlockView(
                     onChordTap = onChordTap,
                     textMeasurer = textMeasurer,
                     markSimplified = markSimplified,
+                    compactSpacing = compactSpacing,
                     onChordClick = onChordClick
                 )
             }
@@ -212,30 +234,30 @@ private fun MonospaceBlockView(
 }
 
 /** The room above this block */
-private fun TabContentBlock.spaceAbove(): Dp = when {
-    monospace -> if (spaceBefore) 24.dp else 8.dp
-    spaceBefore || !(tab || compact) -> 24.dp
-    tab -> 4.dp
+private fun TabContentBlock.spaceAbove(compactSpacing: Boolean): Dp = when {
+    spaceBefore || !(tab || compact) -> if (compactSpacing) 12.dp else 24.dp
+    monospace -> 8.dp
+    tab -> if (compactSpacing) 2.dp else 4.dp
     else -> 0.dp
 }
 
 /** The style of this block's text if it wraps, but for its color */
-private fun TabContentBlock.wrappingTextStyle(fontSizeSp: Float, fontFamily: FontFamily?) = TextStyle(
+private fun TabContentBlock.wrappingTextStyle(fontSizeSp: Float, fontFamily: FontFamily?, compactSpacing: Boolean) = TextStyle(
     fontSize = TextUnit(fontSizeSp, TextUnitType.Sp),
     fontFamily = fontFamily,
-    lineHeight = if (tab) 2.8.em else 1.5.em,
+    lineHeight = (if (tab) chordLineHeight(compactSpacing) else if (compactSpacing) COMPACT_PLAIN_LINE_HEIGHT else PLAIN_LINE_HEIGHT).em,
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None),
     baselineShift = if (tab) BaselineShift(.15f) else BaselineShift(0f)
 )
 
 /** The style of this block's text if it's [TabContentBlock.monospace], but for its color */
-private fun TabContentBlock.monospaceTextStyle(fontSizeSp: Float, fontFamily: FontFamily): TextStyle {
+private fun TabContentBlock.monospaceTextStyle(fontSizeSp: Float, fontFamily: FontFamily, compactSpacing: Boolean): TextStyle {
     // some tabs put chord names above notes in the staff, which need room between the lines
     val hasChords = content.chords.isNotEmpty()
     return TextStyle(
         fontSize = TextUnit(fontSizeSp, TextUnitType.Sp),
         fontFamily = fontFamily,
-        lineHeight = if (hasChords) 2.8.em else TextUnit.Unspecified,
+        lineHeight = if (hasChords) chordLineHeight(compactSpacing).em else TextUnit.Unspecified,
         lineHeightStyle = if (hasChords) LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None) else null,
         baselineShift = if (hasChords) BaselineShift(.15f) else null
     )
@@ -260,6 +282,7 @@ internal class TabContentMeasurer(
     private val density: Density,
     private val fontStyle: FontStyle,
     private val notation: ChordNotation,
+    private val compactSpacing: Boolean = false,
 ) {
     /** The regular monospace font */
     private val monoRegular = Font(R.font.roboto_mono_regular).toFontFamily()
@@ -280,16 +303,16 @@ internal class TabContentMeasurer(
     /** How tall [block] is, in pixels, or null if it has to scroll sideways */
     fun height(block: TabContentBlock, fontSizeSp: Float, widthPx: Int): Int? {
         if (block.content.text.isEmpty()) return 0
-        val space = with(density) { block.spaceAbove().roundToPx() }
+        val space = with(density) { block.spaceAbove(compactSpacing).roundToPx() }
         if (!block.monospace) {
             val mono = fontStyle == FontStyle.Mono
-            val style = block.wrappingTextStyle(fontSizeSp, if (mono) monoRegular else null)
+            val style = block.wrappingTextStyle(fontSizeSp, if (mono) monoRegular else null, compactSpacing)
             return space + textHeight(block, style, chordNameStyle(fontSizeSp, if (mono) monoBold else null), widthPx, softWrap = true)
         }
         val longestLine = block.content.text.lines().maxOf { it.trimEnd().length }
         val fitted = if (longestLine == 0) fontSizeSp else sizeThatFitsLine(longestLine, fontSizeSp, widthPx, monoRegular, measurer, density)
         if (fitted < fontSizeSp * MIN_MONOSPACE_SCALE) return null
-        return space + textHeight(block, block.monospaceTextStyle(fitted, monoRegular), chordNameStyle(fitted, monoBold), widthPx, softWrap = false)
+        return space + textHeight(block, block.monospaceTextStyle(fitted, monoRegular, compactSpacing), chordNameStyle(fitted, monoBold), widthPx, softWrap = false)
     }
 
     /** How tall [block]'s text is as [ChordAnnotatedText] lays it out */
@@ -297,7 +320,7 @@ internal class TabContentMeasurer(
         val text = if (block.tab && softWrap) {
             val names = block.content.chords.map { measurer.measure(notation.display(it.chord), chordStyle, layoutDirection = LayoutDirection.Ltr, density = density) }
             block.content.toShownTextWithRoomForChords(measurer, style, names, density).text
-        } else block.content.toAnnotatedString()
+        } else block.content.toAnnotatedString().let { if (compactSpacing && !block.tab) it.withHalvedBlankLines() else it }
         val constraints = if (softWrap) Constraints(maxWidth = widthPx) else Constraints()
         return measurer.measure(text, style, softWrap = softWrap, constraints = constraints, layoutDirection = LayoutDirection.Ltr, density = density).size.height
     }
@@ -320,6 +343,7 @@ private fun ChordAnnotatedText(
     onChordTap: ((charOffset: Int) -> Unit)? = null,
     textMeasurer: TextMeasurer,
     markSimplified: Boolean,
+    compactSpacing: Boolean,
     onChordClick: (chord: ChordSpan) -> Unit
 ) {
     val textLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -333,9 +357,10 @@ private fun ChordAnnotatedText(
         // shown in the chosen notation, but clicks and lookups use the English name
         chordAnnotations.map { textMeasurer.measure(notation.display(it.chord), chordStyle, layoutDirection = LayoutDirection.Ltr, density = density) }
     }
-    val shown = remember(content, makeRoomForChords, textStyle, chordNames, density) {
+    val halveBlankLines = compactSpacing && softWrap && !makeRoomForChords
+    val shown = remember(content, makeRoomForChords, halveBlankLines, textStyle, chordNames, density) {
         if (makeRoomForChords) content.toShownTextWithRoomForChords(textMeasurer, textStyle, chordNames, density)
-        else ShownChordText(content.toAnnotatedString())
+        else ShownChordText(content.toAnnotatedString().let { if (halveBlankLines) it.withHalvedBlankLines() else it })
     }
 
     Layout(
@@ -370,7 +395,22 @@ private fun ChordAnnotatedText(
             }
         }
     ) { measurables, constraints ->
-        placeChordButtons(chordAnnotations, shown::shown, textLayoutResult, measurables, constraints, softWrap)
+        placeChordButtons(chordAnnotations, shown::shown, textLayoutResult, measurables, constraints, softWrap, compactChordNames = if (compactSpacing) chordNames else null)
+    }
+}
+
+/** This text, for compact spacing, with its blank lines half as tall, and every character where it was */
+private fun AnnotatedString.withHalvedBlankLines(): AnnotatedString {
+    val gaps = BLANK_LINES.findAll(text).toList()
+    if (gaps.isEmpty()) return this
+    return buildAnnotatedString {
+        append(this@withHalvedBlankLines)
+        for (gap in gaps) {
+            // a paragraph of only line breaks has a line more than it has breaks, and the text around it needs none of them
+            val breaks = gap.value.count { it == '\n' }
+            val height = COMPACT_PLAIN_LINE_HEIGHT / 2 * (breaks - 1) / (breaks + 1)
+            addStyle(ParagraphStyle(lineHeight = height.em, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Bottom, LineHeightStyle.Trim.None)), gap.range.first, gap.range.last + 1)
+        }
     }
 }
 
@@ -438,14 +478,15 @@ private fun AnnotatedString.withBreaks(breaks: ChordSpaceBreaks): AnnotatedStrin
     }
 }
 
-/** Places the text (the first of [measurables]) and a chord button at each of [chordAnnotations]' characters (above it, or on its line if inline). */
+/** Places the text (the first of [measurables]) and a chord button at each of [chordAnnotations]' characters (above it, or on its line if inline). With compact spacing, [compactChordNames] are the names on the buttons. */
 private fun MeasureScope.placeChordButtons(
     chordAnnotations: List<ChordSpan>,
     shown: (index: Int) -> Int,
     textLayoutResult: MutableState<TextLayoutResult?>,
     measurables: List<Measurable>,
     constraints: Constraints,
-    softWrap: Boolean
+    softWrap: Boolean,
+    compactChordNames: List<TextLayoutResult>?,
 ): MeasureResult {
     val basicTextPlaceable = measurables[0].measure(constraints)
 
@@ -465,13 +506,18 @@ private fun MeasureScope.placeChordButtons(
             // wrapping text keeps chords on screen; text that doesn't wrap scrolls horizontally instead
             val maxWidth = if (softWrap && constraints.hasBoundedWidth) constraints.maxWidth else null
             val xs = placeChords(slots, maxWidth)
+            val compactRise = with(layoutResult.layoutInput) { with(density) { style.fontSize.toPx() } } * COMPACT_CHORD_RISE
 
             for (i in chordAnnotations.indices) {
                 val chordButton = chordButtons[i]
                 val boundingBox = boundingBoxes[i]
                 val inline = chordAnnotations[i].inline
-                val y = if (inline) boundingBox.bottom.toInt() - chordButton.height
-                        else boundingBox.top.toInt() + (chordButton.height.toDouble() * 0.25).toInt()
+                val y = when {
+                    inline -> boundingBox.bottom.toInt() - chordButton.height
+                    // from baseline to baseline, as fonts differ in the room they have over their letters
+                    compactChordNames != null -> (layoutResult.getLineBaseline(slots[i].line) - compactRise - compactChordNames[i].firstBaseline).roundToInt()
+                    else -> boundingBox.top.toInt() + (chordButton.height * 0.25f).toInt()
+                }
                 chordButton.placeRelative(xs[i], y)
             }
         }

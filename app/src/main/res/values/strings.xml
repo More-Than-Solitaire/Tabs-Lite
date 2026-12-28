@@ -503,6 +503,10 @@
     <string name="tab_columns" translation_description="Label in the Text and layout sheet, beside buttons to pick how many columns songs are shown in">Columns</string>
     <string name="tab_columns_description" translation_description="Under the Columns label, when some of the buttons beside it are greyed out because the screen is too narrow for that many columns">More columns fit on a wider screen</string>
     <string name="tab_columns_auto" translation_description="Button that lets the app pick how many columns to show a song in. It's beside buttons that say 1, 2 and 3, so keep it short">Auto</string>
+    <string name="tab_spacing" translation_description="Label in the Text and layout sheet, beside buttons to pick how much space there is between a song\'s lines and sections: Normal or Compact">Spacing</string>
+    <string name="tab_spacing_normal" translation_description="Button for the usual space between a song\'s lines and sections. It\'s beside a button that says Compact, so keep it short">Normal</string>
+    <string name="tab_spacing_compact" translation_description="Button for less space between a song\'s lines and sections, to fit more on the screen. It\'s beside a button that says Normal, so keep it short">Compact</string>
+    <string name="tab_compact_spacing" translation_description="Switch in the TV\'s settings. When checked, there\'s less space between a song\'s lines and sections, to fit more on the screen">Compact spacing</string>
     <string name="tab_fit_text" translation_description="Button in the Text and layout sheet that changes the tab\'s text size so the whole song fits on the screen without scrolling">Fit song on page</string>
     <string name="tab_view_mode_item" translation_description="Item in the tab screen\'s menu that opens a picker of how much of the tab is shown. The placeholder is the choice now: Default, Lyrics only or Chord map">View mode: %1$s</string>
     <string name="tab_view_mode_title" translation_description="Title of the sheet where the user picks how much of the tab is shown">View mode</string>

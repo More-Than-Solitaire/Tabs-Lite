@@ -69,6 +69,8 @@ class TabActions(
     val onFitTextSize: (fontSizeSp: Float?) -> Unit = {},
     /** The user picked how many columns songs are shown in */
     val onSongColumnsChange: (SongColumns) -> Unit = {},
+    /** Shows songs with less space between their lines and sections, or with the usual space */
+    val onCompactSpacingChange: (compact: Boolean) -> Unit = {},
     /** The user picked how much of the tab to show */
     val onViewModeChange: (TabViewMode) -> Unit = {},
     /** Hides the phone's status and navigation bars while tabs are open, or shows them */
