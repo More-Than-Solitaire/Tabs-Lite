@@ -76,6 +76,7 @@ class PlayHistoryTest {
         assertEquals(emptyList<String>(), played())
 
         tab.comeToFront()
+        settle()
         passMinutesWhileOpen(1)
         assertEquals(listOf(wonderwall), played())
     }
