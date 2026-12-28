@@ -1,5 +1,7 @@
 package com.gbros.tabslite.ui.home
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -42,6 +44,9 @@ class FavoritesFilterUiTest {
     /** What Favorites is filtered by */
     private var filter by mutableStateOf<SongFilterUiState?>(null)
 
+    /** The search bar, closed */
+    private var searchBar by mutableStateOf(TabsSearchBarState(query = ""))
+
     /** What Home asked its ViewModel to find, last first */
     private val typed = mutableListOf<String>()
 
@@ -55,7 +60,7 @@ class FavoritesFilterUiTest {
         compose.setContent {
             AppTheme {
                 HomeScreen(
-                    HomeUiState(favorites = SongListUiState(listOf(song), filter = filter)), TabsSearchBarState(query = ""),
+                    HomeUiState(favorites = SongListUiState(listOf(song), filter = filter)), searchBar,
                     HomeActions(favoritesFilter = SongFilterActions(
                         onOpen = { filter = SongFilterUiState(options = mapOf(FilterGroup.Kind to listOf(chords)), shownCount = 1, totalCount = 1) },
                         onClose = { filter = null },
@@ -90,5 +95,14 @@ class FavoritesFilterUiTest {
         compose.onNodeWithText("Chords (1)").assertIsDisplayed().performClick()
         assertEquals(listOf<FilterValue>(FilterValue.OfKind(TabType.Chords)), toggled)
         compose.onNodeWithText("Artist").assertDoesNotExist()
+    }
+
+    @Test
+    fun theOpenSearchBarHasTheOnlyRow() {
+        openFilter()
+        compose.onAllNodesWithText("Artist").assertCountEquals(1)
+        searchBar = TabsSearchBarState(query = "", expanded = true)
+        compose.onAllNodesWithText("Artist").assertCountEquals(1)
+        compose.onNodeWithContentDescription("Find in Favorites").assertExists()
     }
 }
