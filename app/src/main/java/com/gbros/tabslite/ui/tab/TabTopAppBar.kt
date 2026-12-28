@@ -1,5 +1,16 @@
 package com.gbros.tabslite.ui.tab
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.material3.IconToggleButton
 import com.gbros.tabslite.utilities.launchFilePicker
 import android.app.Activity.RESULT_OK
@@ -157,16 +168,38 @@ fun TabTopAppBar(isFavorite: Boolean,
         if (uri != null) onImportFile(uri)
     }
 
+    val buttonCount = listOf(castButton != null, hasChords, canFavorite, true, true).count { it }
+    // the whole window until it's laid out, which is where it is on a phone
+    val windowWidth = LocalWindowInfo.current.containerSize.width.toFloat()
+    var toolbarBounds by remember(windowWidth) { mutableStateOf(0f to windowWidth) }
+    // with the status bar hidden the toolbar moves up beside the camera, rather than leaving that strip of the screen empty
+    val cameraGap = if (immersiveMode) rememberToolbarGap(buttonCount, toolbarBounds.first, toolbarBounds.second) else null
+
+    /** Leaves room for the camera, if it goes just before the last [buttonsLeft] buttons */
+    @Composable
+    fun CameraGap(buttonsLeft: Int) {
+        if (cameraGap?.buttonsAfter == buttonsLeft) Spacer(Modifier.width(cameraGap.width))
+    }
+
     TopAppBar(
+        modifier = Modifier.onGloballyPositioned { toolbarBounds = it.positionInWindow().x.let { left -> left to left + it.size.width } },
+        windowInsets = if (cameraGap == null) TopAppBarDefaults.windowInsets
+            // the status bar's height goes as it's hidden, and is back with it
+            else TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal).union(WindowInsets.statusBars),
         // the song's name is right under the bar, which scrolls away with it
         title = {},
         navigationIcon = navigationIcon ?: {
             BackButton(onClick = onNavigateBack)
         },
         actions = {
-            castButton?.invoke()
+            val buttonsAfterChords = if (canFavorite) 3 else 2
+            if (castButton != null) {
+                CameraGap(buttonCount)
+                castButton()
+            }
 
             if (hasChords) {
+                CameraGap(buttonsAfterChords + 1)
                 // a toggle, so a screen reader says whether the chords are pinned
                 IconToggleButton(checked = chordsPinned, onCheckedChange = onChordsPinnedToggled) {
                     Icon(
@@ -177,6 +210,7 @@ fun TabTopAppBar(isFavorite: Boolean,
             }
 
             if (canFavorite) {
+                CameraGap(3)
                 // a toggle too, so a screen reader says whether the tab is in Favorites
                 IconToggleButton(checked = isFavorite, onCheckedChange = { onFavoriteButtonClick() }) {
                     Icon(
@@ -187,9 +221,11 @@ fun TabTopAppBar(isFavorite: Boolean,
                 }
             }
 
+            CameraGap(2)
             ShareTabButton(title = title, shareUrl = shareUrl, onShareClick = onShareClick, enabled = canShare)
 
             // the menu lines up with what it's in: without this that's the whole row of buttons, not this one
+            CameraGap(1)
             Box {
                 IconButton(onClick = { showMenu = !showMenu }) {
                     Icon(Icons.Default.MoreVert, stringResource(R.string.generic_action_more))
@@ -330,6 +366,7 @@ fun TabTopAppBar(isFavorite: Boolean,
                     )
                 }
             }
+            CameraGap(0)
         }
     )
 
