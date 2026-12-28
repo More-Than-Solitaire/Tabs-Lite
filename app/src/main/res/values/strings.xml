@@ -6,7 +6,7 @@
     <string name="app_about" translation_description="A one-line credit shown in small text at the bottom of the About dialog. Keep it short." tools:ignore="TypographyOther">Free and open source, from More Than Solitaire, Inc, a 501(c)(3) nonprofit.</string>
     <string name="app_action_export_playlists" translation_description="Button in the main menu, and the title of the dialog it opens: saves favorites, playlists and optionally settings to a backup file">Export backup</string>
     <string name="app_action_import_playlists" translation_description="Button in the main menu, and the title of the dialog it opens: restores favorites, playlists and optionally settings from a backup file">Import backup</string>
-    <string name="menu_description_export_playlists" translation_description="Small text under Export backup in the main menu, saying what is in the file">Favorites, playlists, tags and settings</string>
+    <string name="menu_description_export_playlists" translation_description="Small text under Export backup in the main menu, saying what is in the file">Favorites, playlists, tags, saved searches and settings</string>
     <string name="message_export_backup" translation_description="In the dialog shown before exporting a backup, above the option to include settings">Your favorites and playlists will be saved to a file.</string>
     <string name="backup_include_settings" translation_description="Checkbox in the dialog shown before exporting a backup">Include settings</string>
     <string name="backup_include_settings_description" translation_description="Small text under the Include settings checkbox, with examples of the settings">Theme, chords, autoscroll, tuner, and each tab\'s text size and speed</string>

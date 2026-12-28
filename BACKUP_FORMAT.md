@@ -1,6 +1,6 @@
 # Backup files
 
-The JSON file that Export backup writes and Import backup reads, on Android and iOS. The website reads and writes the same file, but only its playlists so far, so its files have no tags, saved searches or settings. It isn't the system's own backup of the app (`TabsLiteBackupAgent`, `DatabaseBackup`), which copies the database.
+The JSON file that Export backup writes and Import backup reads, on Android and iOS. The website reads and writes the same file, but only its playlists and saved searches so far, so its files have no tags or settings. It isn't the system's own backup of the app (`TabsLiteBackupAgent`, `DatabaseBackup`), which copies the database.
 
 ```json
 {
@@ -21,7 +21,7 @@ The JSON file that Export backup writes and Import backup reads, on Android and 
 }
 ```
 
-The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylist` (`data/playlist/`), `TagBackup` (`data/tag/`), `SavedSearchBackup` (`data/search/`), and `SettingsBackup` and `PortableSettings` (`data/`), all in `:shared`; the website's is `web/src/model/playlists.ts`.
+The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylist` (`data/playlist/`), `TagBackup` (`data/tag/`), `SavedSearchBackup` (`data/search/`), and `SettingsBackup` and `PortableSettings` (`data/`), all in `:shared`; the website's is `web/src/model/playlists.ts` and `searchDefinition.ts`.
 
 ## Rules
 
@@ -29,7 +29,7 @@ The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylis
 - `formatVersion` goes up only for a change that older versions would read wrongly. They then say that the file is from a newer version (apps up to 5.1.2 ignore it). A file without one is from before it was written, and is version 1.
 - `playlists` keeps its shape: every released version reads it, and ignores what's beside it.
 - `tags` are the user's own tags with the IDs of their songs' tabs, which needn't be in a playlist. Importing adds the songs to the tag of the same name (ignoring case and accents), or makes one, and never removes a tag. Names are cut to 30 characters; one that can't be read is skipped. Apps up to 5.1.2 ignore the section.
-- `savedSearches` are the searches the user saved: what was typed (`query`), the names of the kinds of tab (all of them if there are none), the names of tags and `recent` (`opened`, `played`, or left out for any song). `name` is only left out for a "Recently played" that was changed but not renamed; one that wasn't changed isn't in the file. Importing leaves out a search the user already has, and one with nothing left to look for. The songs that were opened and played are never in the file.
+- `savedSearches` are the searches the user saved: what was typed (`query`), the names of the kinds of tab (the usual ones if there are none: all of them for `recent`, and the ones chosen in settings otherwise), the names of tags and `recent` (`opened`, `played`, or left out for any song). `name` is only left out for a "Recently played" that was changed but not renamed; one that wasn't changed isn't in the file. Importing leaves out a search the user already has, and one with nothing left to look for. The songs that were opened and played are never in the file.
 - Never rename a setting or an option, or use an old name for something else. The names are written out in `PortableSettings`, apart from the Kotlin and database ones, which can change.
 - Importing a setting does what choosing it by hand does: values are checked, and those that need Tabs Lite Pro or an account are skipped without it.
 - Never add account IDs, emails, tokens or purchases.
