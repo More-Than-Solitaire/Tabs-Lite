@@ -48,6 +48,12 @@ struct RootView: View {
                 .opacity(0)
                 .accessibilityHidden(true)
         }
+        .background {
+            EscapeButton {
+                // a sheet or menu over the screen closes by itself, and what's under it stays
+                if KeyWindow.current?.rootViewController?.presentedViewController == nil { router.escape() }
+            }
+        }
         .environment(\.hasNewReviewResponse, !home.state.newResponses.isEmpty)
         .environment(\.makeManageTags, { factory.manageTags() })
         .sheet(isPresented: Binding(get: { router.showingSettings }, set: { router.showingSettings = $0 }), onDismiss: { router.settingsPath = [] }) {
@@ -196,6 +202,7 @@ private struct SettingsSheet: View {
                     RouteDestination(route: route, factory: factory).id(route)
                 }
         }
+        .background { EscapeButton { router.escape() } }
         .modifier(SignInNoticeModifier(inSettings: true))
         // a sheet doesn't follow the window when the theme changes while it's open
         .preferredColorScheme(home.state.appTheme.colorScheme)

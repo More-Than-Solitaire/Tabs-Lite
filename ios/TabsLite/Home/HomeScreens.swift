@@ -135,6 +135,14 @@ struct SongListScreen: View {
                 }
             }
         }
+        .onEscape(when: filter != nil && !editMode.isEditing) { viewModel.closeFavoritesFilter() }
+        .songSelectionShortcuts(
+            isSelecting: editMode.isEditing && !finding,
+            canRemove: !selectedHere.isEmpty && state.selection.canRemove,
+            onSelectAll: { selection.wrappedValue = Set(songList.songs.map(\.entry.entryId)) },
+            onRemove: { confirmingRemove = true },
+            onDone: { editMode = .inactive }
+        )
         .environment(\.editMode, $editMode)
         // Favorites and Popular share the ViewModel's selection, so a page's picks end with its edit mode, which
         // ends when the user leaves the page

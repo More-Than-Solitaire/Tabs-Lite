@@ -93,6 +93,37 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(tags.waitForExistence(timeout: Self.wait))
     }
 
+    /// Frets are typed into the staff on a keyboard, which hides the fret pad until it's asked for
+    func testFretsAreTypedOnAKeyboard() {
+        launch("-fretPad", "-route", "tabslite://create/song-greensleeves/sample-greensleeves")
+        let clearNote = app.buttons["Clear note"].firstMatch
+        XCTAssertTrue(clearNote.waitForExistence(timeout: Self.wait))
+        app.typeKey("7", modifierFlags: [])
+        let hidden = text(containing: "fret pad hidden")
+        XCTAssertTrue(hidden.waitForExistence(timeout: Self.wait), "the key didn't reach the staff")
+        XCTAssertFalse(clearNote.exists)
+        keepScreenshot("fret-typed-on-a-keyboard")
+        app.buttons["Show"].firstMatch.tap()
+        XCTAssertTrue(clearNote.waitForExistence(timeout: Self.wait))
+    }
+
+    func testAKeyboardPicksSongsAndGoesBack() {
+        launch("-tab", "favorites")
+        app.buttons["Edit"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: Self.wait))
+        app.typeKey("a", modifierFlags: .command)
+        let selected = text(containing: " selected")
+        XCTAssertTrue(selected.waitForExistence(timeout: Self.wait))
+        keepScreenshot("all-songs-selected")
+        app.typeKey(.escape, modifierFlags: [])
+        waitUntilGone(selected)
+
+        launch("-tab", "playlists", "-route", "tabslite://myplaylist/1")
+        XCTAssertTrue(app.buttons["Edit"].firstMatch.waitForExistence(timeout: Self.wait))
+        app.typeKey(.escape, modifierFlags: [])
+        waitUntilGone(app.buttons["Edit"].firstMatch)
+    }
+
     func testSettingsOpenFromTheGearAndClose() {
         launch()
         let settings = app.buttons["Settings"].firstMatch

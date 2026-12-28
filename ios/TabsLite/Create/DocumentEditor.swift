@@ -1,3 +1,4 @@
+import GameController
 import SharedStubs
 import SwiftUI
 import UIKit
@@ -13,6 +14,7 @@ struct DocumentEditorView: View {
     @State private var tuningStaff: StaffTuningRequest?
     /// Whether a text field had the focus when undo or redo was last tapped: without, they'd open the keyboard
     @State private var wasTyping = true
+    @State private var fretPadDisplay = FretPadDisplay.shown
 
     private var content: EditorContent { state.editor.content }
 
@@ -66,9 +68,11 @@ struct DocumentEditorView: View {
             }
 
             Divider()
-            if state.editor.fretPadOpen {
+            if state.editor.fretPadOpen && fretPadDisplay.showsPad {
                 FretPadView(history: history, onKey: { actions.fretPadKey(key: $0) }, onDone: { actions.closeFretPad() })
                     .transition(.move(edge: .bottom))
+            } else if state.editor.fretPadOpen && fretPadDisplay == .replaced {
+                FretPadHiddenBar(history: history, onShow: { fretPadDisplay = .kept }, onClose: { fretPadDisplay = .hidden })
             } else if let chord = state.editor.selectedChord, let name = content.nameOf(chord) {
                 SelectedChordBar(
                     history: history,
@@ -90,6 +94,20 @@ struct DocumentEditorView: View {
             }
         }
         .animation(.snappy, value: state.editor.fretPadOpen)
+        .animation(.snappy, value: fretPadDisplay)
+        .background {
+            if state.editor.fretPadOpen {
+                FretKeyCatcher(cursor: state.editor.selection) { key in
+                    fretPadDisplay = fretPadDisplay.afterTyping
+                    actions.fretPadKey(key: key)
+                }
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+            }
+        }
+        .onEscape(when: state.editor.fretPadOpen) { actions.closeFretPad() }
+        // without the keyboard, the pad is the only way left to write frets
+        .onReceive(NotificationCenter.default.publisher(for: .GCKeyboardDidDisconnect)) { _ in fretPadDisplay = .shown }
         .sheet(item: $chordPicker) { request in
             ChordPickerSheet(
                 title: request.isRename ? L.s("action_change_chord") : L.s("title_add_chord"),
@@ -1019,7 +1037,7 @@ private struct PadKeyStyle: ButtonStyle {
 }
 
 /// Undo and Redo, each disabled while there's nothing for it to do
-private struct UndoRedoButtons: View {
+struct UndoRedoButtons: View {
     let history: EditorUndoRedo
 
     var body: some View {

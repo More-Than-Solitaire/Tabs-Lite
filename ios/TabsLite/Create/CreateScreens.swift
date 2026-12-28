@@ -208,6 +208,8 @@ struct CreateTabContentScreen: View {
             reviewing = false
             router.replaceTop(with: .createTabContent(songId: version.songId, tabId: version.tabId, editTabId: nil, importUri: nil, review: version.openReview, draft: version.draft))
         }
+        // Esc asks first too, after closing the fret pad
+        .onEscape(when: state.hasUnsavedChanges && !state.editor.fretPadOpen) { askToDiscard = true }
         // no button on screen saves without closing, but ⌘S does everywhere
         .background {
             Button(L.s("action_save_tab_draft")) { viewModel.saveDraftInPlace() }
