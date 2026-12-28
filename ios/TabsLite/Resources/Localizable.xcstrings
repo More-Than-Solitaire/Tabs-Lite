@@ -1236,6 +1236,18 @@
         }
       }
     },
+    "action_show_fret_pad": {
+      "comment": "Button beside the message that the pad of keys for writing guitar tablature is hidden: shows it again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show"
+          }
+        }
+      }
+    },
     "action_sign_in": {
       "comment": "Button that opens the account screen so the user can sign in",
       "extractionState": "manual",
@@ -6117,6 +6129,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fix submitted"
+          }
+        }
+      }
+    },
+    "message_fret_pad_hidden": {
+      "comment": "Shown in the tab editor in place of the on-screen pad of keys for writing guitar tablature, once the user types on a physical keyboard. A Show button is beside it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keyboard detected, fret pad hidden"
           }
         }
       }

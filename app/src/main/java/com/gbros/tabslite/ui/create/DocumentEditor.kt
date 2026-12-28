@@ -234,6 +234,10 @@ fun DocumentEditor(
     changeTuningLabel: String? = null,
     /** Asks which instrument and tuning the staff at this section is for */
     onChangeStaffTuning: (sectionIndex: Int) -> Unit = {},
+    /** Whether the fret pad shows while it's open, or is hidden for a keyboard */
+    fretPadDisplay: FretPadDisplay = FretPadDisplay.Shown,
+    /** Shows the hidden fret pad again, or closes the message that it's hidden */
+    onFretPadDisplayChange: (FretPadDisplay) -> Unit = {},
 ) {
     val content = state.content
     val selection = state.selection
@@ -271,7 +275,8 @@ fun DocumentEditor(
     val selectedSection = selection?.let { content.sectionIndexOf(it.start) }
 
     // a phone held sideways is too short for the pad under the staff
-    val padBeside = state.fretPadOpen && currentWindowSize().isShortAndWide
+    val showsPad = state.fretPadOpen && fretPadDisplay.showsPad
+    val padBeside = showsPad && currentWindowSize().isShortAndWide
     val scrollState = rememberScrollState()
     // the height of the sections, below which the editor is empty
     var contentHeight by remember { mutableIntStateOf(0) }
@@ -397,8 +402,14 @@ fun DocumentEditor(
             }
 
             if (!padBeside) HorizontalDivider()
-            if (state.fretPadOpen) {
+            if (showsPad) {
                 if (!padBeside) FretPad(onKey = actions::fretPadKey, onDone = actions::closeFretPad, undoRedo = undoRedo)
+            } else if (state.fretPadOpen && fretPadDisplay == FretPadDisplay.Replaced) {
+                FretPadHiddenBar(
+                    onShow = { onFretPadDisplayChange(FretPadDisplay.Kept) },
+                    onClose = { onFretPadDisplayChange(FretPadDisplay.Hidden) },
+                    undoRedo = undoRedo,
+                )
             } else if (selectedChord != null) {
                 val (line, chordIndex) = selectedChord
                 SelectedChordBar(

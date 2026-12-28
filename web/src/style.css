@@ -3217,6 +3217,16 @@ fieldset.card legend {
   font-size: 0.85rem;
 }
 
+/* The message in the fret pad's place while a keyboard is used */
+.fret-pad-hidden {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.fret-pad-hidden .hint,
 .fret-pad-head .hint {
   flex: 1;
 }

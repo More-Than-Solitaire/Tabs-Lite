@@ -85,6 +85,7 @@ import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.ui.theme.AppTheme
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
+import com.gbros.tabslite.utilities.NoSearchShortcut
 import com.gbros.tabslite.utilities.OnKeyboardShortcut
 import com.gbros.tabslite.utilities.handleShortcut
 import com.gbros.tabslite.utilities.modifiers
@@ -277,6 +278,8 @@ fun CreateTabContentScreen(
     BackHandler(enabled = showPreview) { showPreview = false }
     // and the fret pad, as it does the keyboard
     BackHandler(enabled = state.editor.fretPadOpen, onBack = actions::closeFretPad)
+    var fretPadDisplay by rememberFretPadDisplay()
+    NoSearchShortcut()
     OnKeyboardShortcut { event ->
         val saves = event.key == Key.S && event.modifiers.ctrlOnly && !event.modifiers.shift
         handleShortcut(event, Unit.takeIf { saves }) {
@@ -577,12 +580,14 @@ fun CreateTabContentScreen(
                         else -> null
                     },
                     onChangeStaffTuning = { tuningStaff = it },
+                    fretPadDisplay = fretPadDisplay,
+                    onFretPadDisplayChange = { fretPadDisplay = it },
                 )
             }
         }
 
         // the keyboard and the fret pad need the room while writing; the review button comes back once they close
-        if (!WindowInsets.isImeVisible && !state.editor.fretPadOpen) {
+        if (!WindowInsets.isImeVisible && !(state.editor.fretPadOpen && fretPadDisplay.showsPad)) {
             Button(
                 onClick = { showReview = true },
                 modifier = Modifier

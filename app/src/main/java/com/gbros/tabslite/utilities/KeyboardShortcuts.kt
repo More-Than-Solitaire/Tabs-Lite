@@ -151,13 +151,19 @@ object KeyboardShortcutHelp {
         )
     )
 
+    /** Whether search has a shortcut on the screen showing, which [NoSearchShortcut] turns off */
+    internal var listsSearch = true
+
+    /** The app-wide shortcuts that work on the screen showing */
+    private val appHere get() = if (listsSearch) app else app.copy(shortcuts = app.shortcuts.filterNot { it.label == R.string.app_action_description_search })
+
     /** The groups the app's list shows, or null while it's closed */
     var shownList by mutableStateOf<List<ShortcutHelpGroup>?>(null)
         private set
 
     /** Opens the app's list */
     fun showList() {
-        shownList = listOf(app) + screenGroups
+        shownList = listOf(appHere) + screenGroups
     }
 
     /** Closes the app's list */
@@ -171,7 +177,7 @@ object KeyboardShortcutHelp {
     /**
      * The groups to show: the app-wide shortcuts, then those of the screens showing
      */
-    fun groups(context: Context): List<KeyboardShortcutGroup> = (listOf(app) + screenGroups).map { group ->
+    fun groups(context: Context): List<KeyboardShortcutGroup> = (listOf(appHere) + screenGroups).map { group ->
         KeyboardShortcutGroup(
             context.getString(group.title),
             group.shortcuts.map { KeyboardShortcutInfo(context.getString(it.label), it.keyCode, it.modifiers) }
@@ -186,6 +192,16 @@ object KeyboardShortcutHelp {
     /** Stops listing [group] */
     internal fun remove(group: ShortcutHelpGroup) {
         screenGroups -= group
+    }
+}
+
+/** Turns the search shortcuts off while this is on screen, for a screen where they'd interrupt writing */
+@Composable
+fun NoSearchShortcut() {
+    OnKeyboardShortcut { event -> isSearchShortcut(event.key, event.modifiers) }
+    DisposableEffect(Unit) {
+        KeyboardShortcutHelp.listsSearch = false
+        onDispose { KeyboardShortcutHelp.listsSearch = true }
     }
 }
 

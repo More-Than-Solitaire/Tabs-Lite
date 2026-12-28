@@ -64,6 +64,21 @@ class KeyboardFocusTest {
     }
 
     @Test
+    fun onlyAKeyboardCountsAsTyping() {
+        var typed = 0
+        KeyboardFocus.onTyping = { typed++ }
+        try {
+            for (key in listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_SHIFT_LEFT)) press(key)
+            KeyboardFocus.onKey(KeyEvent.changeFlags(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL), KeyEvent.FLAG_SOFT_KEYBOARD))
+            assertEquals(0, typed)
+            press(KeyEvent.KEYCODE_7)
+            assertEquals(1, typed)
+        } finally {
+            KeyboardFocus.onTyping = null
+        }
+    }
+
+    @Test
     fun escapeGoesBackOncePerPress() {
         press(KeyEvent.KEYCODE_ESCAPE)
         press(KeyEvent.KEYCODE_ESCAPE, repeat = 1)

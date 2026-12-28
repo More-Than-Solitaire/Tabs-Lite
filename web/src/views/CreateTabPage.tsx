@@ -40,6 +40,8 @@ import {
   type SubmitProblem,
 } from '../model/newTab';
 import { addedStaff, changeStaffStrings, closeFretPad, deletedStaff, deleteStaff, documentEditorState, instrumentAfter, insertTablature, redo, replaceContent, restoreStaff, startEditing, undo, type DocumentEditorState } from '../model/documentEditor';
+import { isTouchScreen } from './links';
+import { afterTyping, isKeyboardTyping, type FretPadDisplay } from '../model/fretPadDisplay';
 import { importedSongMatch, NO_SONG, pickedSongNames, songIdToSubmit, type PickedSong } from '../model/songPicker';
 import { isFavorite, toggleFavorite } from '../model/playlists';
 import { changedSinceDraft, draftKey, isDraftFor, sameDraft, tabToSend, type TabDraft, type UnansweredTab } from '../model/tabDraft';
@@ -67,7 +69,7 @@ import { inThisPlace } from './text';
 import { SignInToSubmit } from './components/SignInToSubmit';
 import { TermsNotice } from './components/TermsNotice';
 import { showSnackbar } from './components/Snackbar';
-import { editorShortcut, isApplePlatform } from '../model/shortcuts';
+import { editorShortcut, isApplePlatform, TYPING_SELECTOR } from '../model/shortcuts';
 import { TabGuideCard } from './components/TabGuideCard';
 import { TabPreview } from './components/TabPreview';
 import { useTitle } from './components/useTitle';
@@ -210,6 +212,17 @@ export function CreateTabPage({
   const [markup, setMarkupState] = useState(start?.fields.content ?? '');
   const [doc, setDocState] = useState<DocumentEditorState>(() => documentEditorState(start?.fields.content ?? ''));
   const docRef = useRef(doc);
+  /** Whether the fret pad shows, or is hidden for a keyboard, on this visit to the editor */
+  const [fretPadDisplay, setFretPadDisplay] = useState<FretPadDisplay>('shown');
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const inTextField = !!(event.target as HTMLElement | null)?.closest(TYPING_SELECTOR);
+      if (isKeyboardTyping(event.key, inTextField, isTouchScreen())) setFretPadDisplay(afterTyping);
+    };
+    // before the staff, which handles the keys it writes
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
   const [details, setDetails] = useState<Details>(() => {
     const { content: _, ...fields } = start?.fields ?? { content: '', versionDescription: '', difficulty: '', tuning: '', capo: 0 };
     return fields;
@@ -994,6 +1007,8 @@ export function CreateTabPage({
             changeTuningLabel={creating ? 'Change instrument or tuning' : hasTunings(type) ? 'Change tuning' : null}
             onChangeStaffTuning={setTuningStaff}
             onDeleteStaff={removeStaff}
+            fretPadDisplay={fretPadDisplay}
+            onFretPadDisplayChange={setFretPadDisplay}
           />
         )}
       </div>

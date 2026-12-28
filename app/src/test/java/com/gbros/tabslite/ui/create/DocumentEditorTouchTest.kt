@@ -31,7 +31,11 @@ import com.gbros.tabslite.data.tab.editor.DocPosition
 import com.gbros.tabslite.data.tab.editor.DocSelection
 import com.gbros.tabslite.data.tab.editor.EditorContent
 import com.gbros.tabslite.ui.theme.AppTheme
+import com.gbros.tabslite.R
 import com.gbros.tabslite.utilities.HardwareKeyEvents
+import com.gbros.tabslite.utilities.KeyboardFocus
+import com.gbros.tabslite.utilities.KeyboardShortcutHelp
+import com.gbros.tabslite.utilities.NoSearchShortcut
 import android.view.KeyEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -80,7 +84,11 @@ class DocumentEditorTouchTest {
         }
         compose.setContent {
             AppTheme {
-                CompositionLocalProvider(LocalHapticFeedback provides recordHaptics) { DocumentEditor(state = state, actions = actions) }
+                CompositionLocalProvider(LocalHapticFeedback provides recordHaptics) {
+                    var display by rememberFretPadDisplay()
+                    NoSearchShortcut()
+                    DocumentEditor(state = state, actions = actions, fretPadDisplay = display, onFretPadDisplayChange = { display = it })
+                }
             }
         }
     }
@@ -97,6 +105,45 @@ class DocumentEditorTouchTest {
         assertEquals(written, actions.padKeys)
         assertTrue(press(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON))
         assertEquals(1, actions.undos)
+    }
+
+    @Test
+    fun aKeyboardHidesTheFretPadUntilItsAskedFor() {
+        val pad = compose.onNodeWithContentDescription("Insert column")
+        val message = compose.onNodeWithText("Keyboard detected, fret pad hidden")
+        fun type() = compose.runOnIdle { KeyboardFocus.onKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_7)) }
+        compose.runOnIdle { state = state.copy(fretPadOpen = true) }
+        pad.assertExists()
+        message.assertDoesNotExist()
+        type()
+        pad.assertDoesNotExist()
+        compose.onNodeWithText("Show").performClick()
+        type()
+        pad.assertExists()
+        message.assertDoesNotExist()
+    }
+
+    @Test
+    fun closingTheMessageLeavesTheFretPadHidden() {
+        compose.runOnIdle {
+            state = state.copy(fretPadOpen = true)
+            KeyboardFocus.onKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_7))
+        }
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithText("Keyboard detected, fret pad hidden").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Insert column").assertDoesNotExist()
+        compose.onNodeWithText("Tablature").assertExists()
+    }
+
+    @Test
+    fun searchHasNoShortcutInTheEditor() {
+        // taken, so nothing opens over the tab
+        for (key in listOf(KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_K)) {
+            assertTrue(compose.runOnIdle { HardwareKeyEvents.dispatch(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, key, 0, KeyEvent.META_CTRL_ON)) })
+        }
+        compose.runOnIdle { KeyboardShortcutHelp.showList() }
+        assertFalse(KeyboardShortcutHelp.shownList!!.flatMap { it.shortcuts }.any { it.label == R.string.app_action_description_search })
+        KeyboardShortcutHelp.closeList()
     }
 
     @Test

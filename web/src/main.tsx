@@ -339,7 +339,7 @@ function Footer() {
 /**
  * Ctrl/⌘ F focuses the page's search field (the browser's find in page still works on pages without one), and
  * Ctrl/⌘ K or / does too, going to the home page's search field (Pro accounts' home page has one) from a page
- * without one. Never while typing or in a dialog.
+ * without one. Never while typing or in a dialog, and not from the tab editor, which it would leave.
  */
 function startSearchShortcut() {
   const apple = isApplePlatform(navigator.platform);
@@ -354,7 +354,7 @@ function startSearchShortcut() {
       event.preventDefault();
       field.focus();
       field.select();
-    } else if (shortcut === 'search' && getAccount().isPlus) {
+    } else if (shortcut === 'search' && getAccount().isPlus && !document.querySelector('main .create-editor')) {
       event.preventDefault();
       navigate('/'); // its search field takes focus as it opens
     }
