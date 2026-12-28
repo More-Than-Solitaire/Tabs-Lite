@@ -295,6 +295,28 @@ extension SharedStubs.HomeUiState {
         storageFull = state.storageFull
         proAvailable = state.proAvailable
         newResponses = state.newResponses.map(SharedStubs.ReviewResponse.init)
+        draftCount = Int(state.draftCount)
+    }
+}
+
+extension SharedStubs.DraftSummary {
+    init(_ draft: Shared.DraftSummary) {
+        self.init(
+            editor: draft.editor,
+            kind: draft.kind.sameCase(in: SharedStubs.DraftKind.self),
+            startedFrom: draft.startedFrom,
+            songId: draft.songId,
+            songName: draft.songName,
+            artistName: draft.artistName,
+            firstLine: draft.firstLine,
+            editedAt: draft.editedAt.map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+        )
+    }
+}
+
+extension SharedStubs.DraftsUiState {
+    init(_ state: Shared.DraftsUiState) {
+        self.init(drafts: state.drafts.map(SharedStubs.DraftSummary.init), isLoading: state.isLoading, userMessage: state.userMessage.map(SharedStubs.UserMessage.init))
     }
 }
 
@@ -440,6 +462,7 @@ extension SharedStubs.TabUiState {
         canRate = state.canRate
         myNote = state.myNote
         noteState = state.noteState.sameCase(in: SharedStubs.NoteState.self)
+        drafts = state.drafts.map(SharedStubs.DraftSummary.init)
         canEditNote = state.canEditNote
         canEditOwn = state.canEditOwn
         fixLimit = state.fixLimit.map { $0.sameCase(in: SharedStubs.FixLimit.self) }

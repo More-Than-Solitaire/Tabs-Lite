@@ -117,6 +117,7 @@ public final class FakeTabViewModel: TabViewModeling {
         let shownKind = NewTabKind.of(tab.tabType, instrumentId: tab.instrument)
         state.versionGroups = ([shownKind] + NewTabKind.allCases.filter { $0 != shownKind })
             .compactMap { kind in kinds[kind].map { VersionGroup(kind: kind, versions: $0) } }
+        state.drafts = store.drafts.filter { $0.songId == tab.songId }
         if let entryId, let entry = store.entry(entryId) {
             state.playlist = TabPlaylistUiState(title: store.playlist(entry.entry.playlistId)?.title ?? "", nextEntryId: entry.entry.nextEntryId, previousEntryId: entry.entry.prevEntryId)
         }

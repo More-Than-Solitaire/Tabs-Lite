@@ -145,6 +145,28 @@ public final class FakeReviewResponsesViewModel: ReviewResponsesViewModeling {
     public var state: ReviewResponsesUiState { ReviewResponsesUiState(responses: store.reviewResponses) }
 }
 
+/// `ui.drafts.DraftsViewModel` on the fake store
+@Observable
+public final class FakeDraftsViewModel: DraftsViewModeling {
+    private let store: FakeStore
+    private var userMessage: UserMessage?
+    private var deleted: (index: Int, draft: DraftSummary)?
+    public init(store: FakeStore = .shared) { self.store = store }
+
+    public var state: DraftsUiState { DraftsUiState(drafts: store.drafts, userMessage: userMessage) }
+    public func delete(editor: String) {
+        guard let index = store.drafts.firstIndex(where: { $0.editor == editor }) else { return }
+        deleted = (index, store.drafts.remove(at: index))
+        userMessage = UserMessage(.messageDraftDeleted, action: .undoDelete)
+    }
+    public func onUserMessageShown() { userMessage = nil }
+    public func onUserMessageAction(action: UserMessage.Action) {
+        guard action == .undoDelete, let deleted else { return }
+        store.drafts.insert(deleted.draft, at: min(deleted.index, store.drafts.count))
+        self.deleted = nil
+    }
+}
+
 /// `ui.settings.AdvancedSettingsViewModel` on the fake store
 @Observable
 public final class FakeAdvancedSettingsViewModel: AdvancedSettingsViewModeling {
@@ -313,11 +335,12 @@ public final class FakeViewModelFactory: ViewModelFactory {
     public func playlistEntry(entryId: Int) -> any TabViewModeling { FakeTabViewModel(store: store, entryId: entryId, pdf: services.pdf) }
     public func playlist(playlistId: Int) -> any PlaylistViewModeling { FakePlaylistViewModel(store: store, playlistId: playlistId, loadDelay: .milliseconds(300)) }
     public func sharedPlaylist(shareId: String) -> any SharedPlaylistViewModeling { FakeSharedPlaylistViewModel(store: store, shareId: shareId) }
-    public func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling { FakeCreateTabViewModel(store: store, songId: songId, tabId: tabId, editTabId: editTabId, editOwn: editOwn, songQuery: songQuery) }
+    public func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling { FakeCreateTabViewModel(store: store, songId: songId, tabId: tabId, editTabId: editTabId, editOwn: editOwn, songQuery: songQuery, draft: draft) }
     public func tuner() -> any TunerViewModeling { FakeTunerViewModel(store: store) }
     public func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling { FakeTuningPickerViewModel(store: store, instrument: instrument) }
     public func advancedSettings() -> any AdvancedSettingsViewModeling { FakeAdvancedSettingsViewModel(store: store) }
     public func reviewResponses() -> any ReviewResponsesViewModeling { FakeReviewResponsesViewModel(store: store) }
+    public func drafts() -> any DraftsViewModeling { FakeDraftsViewModel(store: store) }
     public func account() -> any AccountViewModeling { FakeAccountViewModel(store: store, billing: services.billing, googleSignIn: services.googleSignIn) }
     public func join(target: SharingRules.Target, id: String, secret: String) -> any JoinViewModeling { FakeJoinViewModel(store: store, target: target, id: id, secret: secret) }
     public func tabSharing(tabId: String) -> any TabSharingViewModeling { FakeTabSharingViewModel(store: store, tabId: tabId) }

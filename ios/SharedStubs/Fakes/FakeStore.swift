@@ -84,6 +84,18 @@ public final class FakeStore {
     }
     /// The answers the user hasn't seen
     public var newResponses: [ReviewResponse] { isSignedIn ? reviewResponses.filter { !$0.isRead } : [] }
+    /// The user's unfinished tabs, last edited first; none by default (`-drafts` adds some)
+    public var drafts: [DraftSummary] = []
+    /// A new tab without a song, a new version and a fix
+    public func addDrafts() {
+        guard let tab = tabs["sample-amazing-grace"] else { return }
+        let now = Date()
+        drafts = [
+            DraftSummary(editor: "new", kind: .newTab, firstLine: "Woke up this morning with a tune in my head", editedAt: now.addingTimeInterval(-300)),
+            DraftSummary(editor: "version:\(tab.tabId)", kind: .newVersion, startedFrom: tab.tabId, songId: tab.songId, songName: tab.songName, artistName: tab.artistName, editedAt: now.addingTimeInterval(-3 * 3600)),
+            DraftSummary(editor: "fix:\(tab.tabId)", kind: .fix, startedFrom: tab.tabId, songId: tab.songId, songName: tab.songName, artistName: tab.artistName, firstLine: "Amazing grace, how sweet the sound"),
+        ]
+    }
     public var ratings: [String: Int] = [:]
     public var notes: [String: String] = ["sample-amazing-grace": "Slow down on the last line."]
     public var customTunings: [Tuning] = [
