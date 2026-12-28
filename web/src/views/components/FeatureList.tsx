@@ -13,7 +13,7 @@ const FEATURES: { icon: string; title: string; text: string; href?: string; link
 /** What the features say instead on an iPhone or iPad, by title: Pro's search is the only one there */
 const IOS_TEXT: Record<string, Partial<(typeof FEATURES)[number]>> = {
   'Over a million tabs': { text: 'Search chords and tabs for songs and artists with Tabs Lite Pro, with every version rated by players.', href: '/account', link: 'Get Pro' },
-  'Tabs Lite Pro': { text: 'Search every tab, sync favorites, playlists and tags between your devices, share playlists with a link, and use a page-turner pedal.' },
+  'Tabs Lite Pro': { text: 'Search every tab, sync favorites, playlists, tags and saved searches between your devices, share playlists with a link, and use a page-turner pedal.' },
 };
 
 /** The "What you can do" tour of the app's features, on the home and About pages. */

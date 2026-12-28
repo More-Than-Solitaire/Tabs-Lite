@@ -1,11 +1,12 @@
 /**
- * The account's playlist and tag documents as they change, with the full Firestore SDK, whose listeners read
+ * The account's playlist, tag and saved search documents as they change, with the full Firestore SDK, whose listeners read
  * every document once and then only the ones that change. The rest of the site uses Firestore Lite, which
  * is much smaller but can't listen, so import this only on demand, for accounts that sync.
  */
 import { collection, connectFirestoreEmulator, getFirestore, limit, onSnapshot, query, setLogLevel, where, type DocumentData, type Query } from 'firebase/firestore';
 import { app, EMULATOR, useEmulators } from '../firebase';
 import { MAX_PLAYLISTS, PLAYLISTS } from '../model/remotePlaylists';
+import { MAX_SYNCED_SEARCHES, savedSearchesCollection } from '../model/remoteSavedSearches';
 import { MAX_SYNCED_TAGS, tagsCollection } from '../model/remoteTags';
 
 setLogLevel('error'); // as for Firestore Lite in firebase.ts
@@ -25,6 +26,10 @@ export const listenToPlaylists = (uid: string, onDocs: OnDocs, onError: (e: unkn
 /** As `listenToPlaylists`, for the tags of `uid` */
 export const listenToTags = (uid: string, onDocs: OnDocs, onError: (e: unknown) => void) =>
   listen(query(collection(db, tagsCollection(uid)), where('deleted', '==', false), limit(MAX_SYNCED_TAGS)), MAX_SYNCED_TAGS, onDocs, onError);
+
+/** As `listenToPlaylists`, for the saved searches of `uid` */
+export const listenToSavedSearches = (uid: string, onDocs: OnDocs, onError: (e: unknown) => void) =>
+  listen(query(collection(db, savedSearchesCollection(uid)), where('deleted', '==', false), limit(MAX_SYNCED_SEARCHES)), MAX_SYNCED_SEARCHES, onDocs, onError);
 
 /** Listens to `documents`, which has at most `max` */
 function listen(documents: Query, max: number, onDocs: OnDocs, onError: (e: unknown) => void): () => void {

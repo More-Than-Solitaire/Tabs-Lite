@@ -1,3 +1,4 @@
+import type { Recent } from '../model/playHistory';
 import { runsAsApp } from '../store/install';
 import { isIos } from './links';
 
@@ -16,3 +17,6 @@ export const mayForgetLibrary = (): boolean => isIos() && !runsAsApp();
 
 /** How many songs a playlist has, like `1 song` or `12 songs` */
 export const songCount = (count: number): string => (count === 1 ? '1 song' : `${count} songs`);
+
+/** What the filters for songs in the play history are called */
+export const RECENT_LABELS: Record<Recent, string> = { opened: 'Opened', played: 'Played' };
