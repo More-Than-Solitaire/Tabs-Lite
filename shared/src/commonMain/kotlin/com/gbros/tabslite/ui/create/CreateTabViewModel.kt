@@ -29,6 +29,7 @@ import com.gbros.tabslite.data.tab.GUITAR
 import com.gbros.tabslite.data.tab.instrumentId
 import com.gbros.tabslite.data.tab.TabContentBlock
 import com.gbros.tabslite.data.tab.TabDifficulty
+import com.gbros.tabslite.data.tab.TabDraft
 import com.gbros.tabslite.data.tab.TabFile
 import com.gbros.tabslite.data.tab.TabTuning
 import com.gbros.tabslite.data.tab.editor.ChordPlace
@@ -75,6 +76,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -149,8 +151,11 @@ enum class NewTabKind(
     }
 }
 
-/** Where a fix went on as a new version: the song with [songId], starting from the tab with [tabId], on its review sheet if [openReview] */
-data class NewVersionOf(val songId: String, val tabId: String, val openReview: Boolean = true)
+/**
+ * Where a fix went on as a new version: the song with [songId], starting from the tab with [tabId], on its review sheet if
+ * [openReview]. It's in the draft saved under [draft], or null if nothing was changed yet.
+ */
+data class NewVersionOf(val songId: String, val tabId: String, val openReview: Boolean = true, val draft: String? = null)
 
 /** Something that stops the tab from being submitted, which the review sheet lists */
 enum class SubmitProblem {
@@ -278,6 +283,8 @@ data class CreateTabUiState(
     val hasUnsavedChanges: Boolean = false,
     /** What's written is in a draft the user saved, which the screen offers to discard */
     val isSavedDraft: Boolean = false,
+    /** How many drafts to offer instead of a new tab: 0 once something is written, and for anything but a new tab */
+    val draftsToOffer: Int = 0,
 
     /** The tab has changed since the draft was written; [CreateTabActions.loadLatestVersion] starts again from it as it is now */
     val tabChangedSinceDraft: Boolean = false,
@@ -305,7 +312,7 @@ data class CreateTabUiState(
     /** Once submitted, whether it's public already, rather than private or waiting for review */
     val wasPublished: Boolean = false,
 
-    /** Set once [CreateTabActions.makeNewVersion] has kept the draft: the screen goes on in the new version's editor, which opens with it */
+    /** Set once [CreateTabActions.makeNewVersion] has kept the draft: the screen goes on in the new version's editor, opening [NewVersionOf.draft] */
     val newVersionOf: NewVersionOf? = null,
 ) {
     /** Whether submitting sends the user's own declined tab for review again, rather than just saving the change */
@@ -376,7 +383,7 @@ interface CreateTabActions : IDocumentEditorActions {
      */
     fun makeNewVersion(openReview: Boolean = true)
 
-    /** Kept on this device, for the next time the screen is opened for the same thing */
+    /** Keeps what's written on this device, in the list of drafts, and closes the screen */
     fun saveDraft()
 
     /** Saves what's written as a draft, if anything is, and says so, leaving the screen open */
@@ -424,6 +431,11 @@ class CreateTabViewModel(
     editOwn: Boolean = false,
     /** Only used if no song is picked */
     initialSongQuery: String? = null,
+    /**
+     * The editor of the draft to carry on from ([com.gbros.tabslite.data.tab.DraftSummary.editor]). With null, a new tab
+     * or version starts fresh, and a fix or a change to the user's own tab carries on from its last edited draft.
+     */
+    private val draftToOpen: String? = null,
     /** Outlives the app's process on Android */
     private val savedState: SavedStateHandle = SavedStateHandle(),
     /** Where the preview is parsed and feedback is sent */
@@ -749,6 +761,9 @@ class CreateTabViewModel(
         mode == CreateTabMode.SuggestFix && original != null && FixSize.isBigChange(original, content, description)
     }.flowOn(ioDispatcher)
 
+    /** As [CreateTabUiState.draftsToOffer], whatever is written */
+    private val draftsToOffer = if (mode == CreateTabMode.NewTab && draftToOpen == null) tabs.drafts.map { it.size }.distinctUntilChanged() else flowOf(0)
+
     /** The message for [CreateTabUiState.userMessage], or null */
     private val userMessage = MutableStateFlow<UserMessage?>(null)
 
@@ -760,10 +775,12 @@ class CreateTabViewModel(
         combine(form, markup, details, baseline, ::Editing),
         combine(preview, isBigFix, ::Pair),
         combine(editorState, picker, ::Pair),
-        settings.observe { it.fontStyle to it.tabGuideCardDismissed },
+        combine(settings.observe { it.fontStyle to it.tabGuideCardDismissed }, draftsToOffer, ::Pair),
         combine(account.signedInUid, account.currentUser, account.isPlus, account.isAdmin, userMessage, ::AccountPart),
-    ) { (form, markup, details, baseline), (preview, isBigFix), (editorState, picker), (fontStyle, tabGuideCardDismissed), accountPart ->
+    ) { (form, markup, details, baseline), (preview, isBigFix), (editorState, picker), (settingsPart, draftsToOffer), accountPart ->
+        val (fontStyle, tabGuideCardDismissed) = settingsPart
         val uid = accountPart.uid
+        val written = snapshotOf(form, markup, details)
         CreateTabUiState(
             mode = mode,
             songName = form.songName,
@@ -799,8 +816,9 @@ class CreateTabViewModel(
             editor = editorState,
             tabLoad = form.tabLoad,
             hasUnsavedChanges = form.submissionStatus !is LoadingState.Success &&
-                snapshotOf(form, markup, details).let { it != baseline && it != form.saved },
+                written != baseline && written != form.saved,
             isSavedDraft = form.isSavedDraft,
+            draftsToOffer = if (form.isSavedDraft || written != baseline || form.submissionStatus is LoadingState.Success) 0 else draftsToOffer,
             tabChangedSinceDraft = form.changedTab != null,
             draftSaved = form.draftSaved,
             songLoadFailed = form.songLoadFailed,
@@ -1514,6 +1532,7 @@ class CreateTabViewModel(
         val written = snapshotOf(now, markup.value, details.value)
         if (now.keepPrivate == sent.keepPrivate && written == sent.snapshot) {
             unansweredTab = null
+            savedState.remove<String>(SAVED_DRAFT_KEY)
             form.update { it.copy(createdTabId = createdTabId, wasPublished = published, submissionStatus = LoadingState.Success) }
             return
         }
@@ -1555,7 +1574,7 @@ class CreateTabViewModel(
 
     /** The draft the user saved of this as it's stored, or null if there's none or it couldn't be read */
     private suspend fun storedDraft(): String? = try {
-        form.value.savedDraftEditor?.let { tabs.draft(it) }
+        form.value.savedDraftEditor?.let { tabs.draft(it) }?.draft
     } catch (ex: CancellationException) {
         throw ex
     } catch (ex: Exception) {
@@ -1586,8 +1605,8 @@ class CreateTabViewModel(
     private suspend fun keepUnansweredTabInSavedDraft() {
         val editor = form.value.savedDraftEditor ?: return
         try {
-            val saved = tabs.draft(editor)?.let { decodeDraft(it) } ?: return
-            tabs.saveDraft(editor, draftJson.encodeToString(Draft.serializer(), saved.copy(unansweredTab = unansweredTab)))
+            val saved = tabs.draft(editor)?.let { decodeDraft(it.draft) } ?: return
+            tabs.updateDraft(editor, draftJson.encodeToString(Draft.serializer(), saved.copy(unansweredTab = unansweredTab)))
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -1967,11 +1986,21 @@ class CreateTabViewModel(
 
     /** What the screen is open for, which its saved drafts are kept for */
     private val draftEditor: String = when (mode) {
-        CreateTabMode.NewTab -> if (selectedSongId == null) "new" else "new:$selectedSongId"
-        CreateTabMode.NewVersion -> newVersionDrafts(startingContentTabId)
-        CreateTabMode.SuggestFix -> "fix:$editTabId"
-        CreateTabMode.EditOwn -> "own:$editTabId"
+        CreateTabMode.NewTab -> TabDraft.forNewTab(selectedSongId)
+        CreateTabMode.NewVersion -> TabDraft.forNewVersion(startingContentTabId)
+        CreateTabMode.SuggestFix -> TabDraft.forFix(editTabId)
+        CreateTabMode.EditOwn -> TabDraft.forOwnTab(editTabId)
     }
+
+    /** This draft to save under [editor], with what lists of drafts show about it */
+    private fun Draft.storedUnder(editor: String) = TabDraft(
+        editor = editor,
+        draft = draftJson.encodeToString(Draft.serializer(), this),
+        songId = editing.songId,
+        songName = songName,
+        artistName = artistName,
+        firstLine = TabDraft.firstLineOf(editing.content),
+    )
 
     /** So saving twice in a row doesn't save two drafts */
     private val draftLock = Mutex()
@@ -1997,9 +2026,9 @@ class CreateTabViewModel(
         viewModelScope.launch {
             try {
                 draftLock.withLock {
-                    val encoded = draftJson.encodeToString(Draft.serializer(), draft)
-                    // a draft this didn't open with is another tab's (an imported file opens without it), so both are kept
-                    val editor = form.value.savedDraftEditor?.also { tabs.saveDraft(it, encoded) } ?: tabs.saveAnotherDraft(draftEditor, encoded)
+                    // a draft this didn't open with is another tab's (an imported file opens without a fix's draft), so both are kept
+                    val editor = form.value.savedDraftEditor?.also { tabs.saveDraft(draft.storedUnder(it)) } ?: tabs.saveAnotherDraft(draft.storedUnder(draftEditor))
+                    savedState[SAVED_DRAFT_KEY] = editor
                     form.update { it.copy(savedDraftEditor = editor, draftSaved = closes, saved = draft.editing) }
                     if (saysSo) userMessage.value = UserMessage(Message.TabDraftSaved)
                 }
@@ -2056,12 +2085,12 @@ class CreateTabViewModel(
             try {
                 draftLock.withLock {
                     if (form.value.newVersionOf != null) return@launch
-                    // beside any draft of a version the user saved before; the last one saved is the one that opens
-                    tabs.saveAnotherDraft(newVersionDrafts(editTabId), draftJson.encodeToString(Draft.serializer(), draft))
+                    // beside any draft of a version the user saved before
+                    val editor = tabs.saveAnotherDraft(draft.storedUnder(TabDraft.forNewVersion(editTabId)))
                     deleteSavedDraft()
                     // the version takes the declined fix's place, which would otherwise stay on the tab to send again
                     if (form.value.declinedReason != null) reviews.discardFix(editTabId)
-                    form.update { it.copy(newVersionOf = NewVersionOf(songId, editTabId, openReview)) }
+                    form.update { it.copy(newVersionOf = NewVersionOf(songId, editTabId, openReview, draft = editor)) }
                 }
             } catch (ex: CancellationException) {
                 throw ex
@@ -2080,6 +2109,7 @@ class CreateTabViewModel(
     /** Deletes the draft the user saved for this, if this screen opened with it or saved it */
     private suspend fun deleteSavedDraft() {
         val editor = form.value.savedDraftEditor ?: return
+        savedState.remove<String>(SAVED_DRAFT_KEY)
         try {
             tabs.deleteDraft(editor)
         } catch (ex: CancellationException) {
@@ -2089,12 +2119,16 @@ class CreateTabViewModel(
         }
     }
 
-    /** Carries on from the last draft saved for this, if any; the ones before it open once it's finished or discarded. Returns whether there was one. */
-    private suspend fun restoreSavedDraft(): Boolean {
-        var editor: String? = null
+    /**
+     * Carries on from the draft this screen saved before the app's process was stopped, or else [draftToOpen], or else a
+     * tab's own draft, which only a fix or a change to the user's own tab has. Returns whether there was one.
+     */
+    private suspend fun restoreSavedDraft(importing: Boolean): Boolean {
+        var editor: String? = savedState.get<String>(SAVED_DRAFT_KEY) ?: draftToOpen
         val draft = try {
-            editor = tabs.latestDraftEditor(draftEditor)
-            editor?.let { tabs.draft(it) }?.let { decodeDraft(it) }
+            // a file picked to import is what the user wants now, rather than what they saved earlier
+            if (editor == null && changesExistingTab && !importing) editor = tabs.latestDraftEditor(draftEditor)
+            editor?.let { tabs.draft(it) }?.let { decodeDraft(it.draft) }
         } catch (ex: CancellationException) {
             throw ex
         } catch (ex: Exception) {
@@ -2178,9 +2212,8 @@ class CreateTabViewModel(
         if (draft != null) restore(draft)
 
         viewModelScope.launch {
-            // the draft already has the tab and the file, and maybe changes to them. A file picked to import is
-            // what the user wants now, rather than what they saved earlier.
-            val restored = draft != null || (importFile == null && restoreSavedDraft())
+            // the draft already has the tab and the file, and maybe changes to them
+            val restored = draft != null || restoreSavedDraft(importing = importFile != null)
             if (restored) {
                 // separately, so what's typed meanwhile is still kept
                 launch { checkTabOfDraft() }
@@ -2201,9 +2234,6 @@ class CreateTabViewModel(
     }
 
     companion object {
-        /** What drafts of new versions starting from the tab with [tabId] are kept for */
-        private fun newVersionDrafts(tabId: String?) = "version:$tabId"
-
         // The server rejects anything over these limits, and the website has the same ones: they're also in
         // the backend's firestore.rules and in web/src/model/newTab.ts, so change all three together.
         /** The longest version description that can be submitted, in characters */
@@ -2215,6 +2245,9 @@ class CreateTabViewModel(
 
         /** Where the draft is kept in the saved state */
         private const val DRAFT_KEY = "create_tab_draft"
+
+        /** Where the editor of the draft the user saved here is kept in the saved state, for one too long to be under [DRAFT_KEY] */
+        private const val SAVED_DRAFT_KEY = "create_tab_saved_draft"
 
         /** Where [unansweredTab] is kept in the saved state */
         private const val UNANSWERED_TAB_KEY = "create_tab_unanswered"

@@ -184,6 +184,7 @@ public protocol TabViewModeling: AnyObject, Observable {
     /// A keyboard shortcut changed the autoscroll speed a step, here or on the TV that shows this tab; it's saved too
     func onKeyboardSpeedStep(faster: Bool)
     func onFontStyleChange(style: FontStyle)
+    func onImmersiveModeChange(immersive: Bool)
     func onInstrumentSelected(instrument: Instrument)
     func onTuningSelected(tuning: ChordTuning)
     func onUseFlatsToggled(useFlats: Bool, from: UseFlatsToggleLocation)
@@ -388,7 +389,7 @@ public protocol AdvancedSettingsViewModeling: AnyObject, Observable {
     func setAppTheme(theme: ThemeSelection)
     func setAutoscrollMode(mode: AutoscrollMode)
     func setAutoscrollButtonOpacity(opacity: Double)
-    func setAutoscrollHideSystemBars(hide: Bool)
+    func setImmersiveMode(immersive: Bool)
     func setPageTurnerMode(mode: PageTurnerMode)
     func setChordNotation(notation: ChordNotation)
     func setAdminMode(on: Bool)
@@ -437,7 +438,7 @@ public protocol ViewModelFactory: AnyObject {
     /// `songId` nil: a new tab whose song is picked in the editor, starting with a search for `songQuery`.
     /// `editOwn`: change the tab `editTabId` in place (the user's own private or pending tab) rather than suggest a
     /// fix to it
-    func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?) -> any CreateTabViewModeling
+    func createTab(songId: String?, tabId: String?, editTabId: String?, editOwn: Bool, importFile: URL?, songQuery: String?, draft: String?) -> any CreateTabViewModeling
     func tuner() -> any TunerViewModeling
     func tuningPicker(instrument: TunerInstrument?) -> any TuningPickerViewModeling
     func advancedSettings() -> any AdvancedSettingsViewModeling

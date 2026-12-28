@@ -113,6 +113,8 @@ fun HomeMenu(
             val onWeb = state.createTabOnWebUrl
             if (onWeb == null) navigation.toCreateTab(null) else context.openWebPage(onWeb)
         },
+        draftCount = state.draftCount,
+        onDraftsClicked = closingMenu(navigation.toDrafts),
         onImportTabClicked = if (state.showImportTab) {
             closingMenu {
                 if (state.showImportTabFormats) showImportTabFormats = true else importTabPicker.launchFilePicker(context, TAB_FILE_MIME_TYPES)

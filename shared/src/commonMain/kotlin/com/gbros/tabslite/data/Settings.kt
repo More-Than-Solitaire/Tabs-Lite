@@ -63,8 +63,8 @@ data class Settings(
     /** From 0 to 1. A Tabs Lite Pro setting, so read it with [autoscrollButtonOpacity] (isPlus). */
     val autoscrollButtonOpacity: Float = DEFAULT_AUTOSCROLL_BUTTON_OPACITY,
 
-    /** A Tabs Lite Pro setting, so read it with [autoscrollHideSystemBars] (isPlus) */
-    val autoscrollHideSystemBars: Boolean = false,
+    /** A Tabs Lite Pro setting, so read it with [immersiveMode] (isPlus) */
+    val immersiveMode: Boolean = false,
     /** Whether the volume keys change the autoscroll speed while autoscroll runs. Android phones and tablets only. */
     val volumeKeysSetSpeed: Boolean = true,
     /** Whether the message that the volume keys change the autoscroll speed, which offers to turn that off, has been shown */
@@ -119,8 +119,8 @@ data class Settings(
     fun autoscrollButtonOpacity(isPlus: Boolean): Float =
         if (isPlus) autoscrollButtonOpacity else DEFAULT_AUTOSCROLL_BUTTON_OPACITY
 
-    /** Whether the system bars are hidden while autoscroll runs: as chosen with Tabs Lite Pro, and never without it */
-    fun autoscrollHideSystemBars(isPlus: Boolean): Boolean = isPlus && autoscrollHideSystemBars
+    /** Whether the system bars are hidden while a tab is open: as chosen with Tabs Lite Pro, and never without it */
+    fun immersiveMode(isPlus: Boolean): Boolean = isPlus && immersiveMode
 
     companion object {
         /** Log tag */
@@ -150,8 +150,8 @@ data class Settings(
                 autoscrollMode = values[Preference.AUTOSCROLL_MODE].toEnumOr(defaults.autoscrollMode),
                 autoscrollButtonOpacity = values[Preference.AUTOSCROLL_BUTTON_OPACITY]?.toFloatOrNull()?.takeIf { !it.isNaN() }?.coerceIn(0f, 1f)
                     ?: defaults.autoscrollButtonOpacity,
-                autoscrollHideSystemBars = values[Preference.AUTOSCROLL_HIDE_SYSTEM_BARS]?.toBooleanStrictOrNull()
-                    ?: defaults.autoscrollHideSystemBars,
+                immersiveMode = values[Preference.IMMERSIVE_MODE]?.toBooleanStrictOrNull()
+                    ?: defaults.immersiveMode,
                 volumeKeysSetSpeed = values[Preference.VOLUME_KEYS_SET_SPEED]?.toBooleanStrictOrNull() ?: defaults.volumeKeysSetSpeed,
                 volumeKeysTipShown = values[Preference.VOLUME_KEYS_TIP_SHOWN]?.toBooleanStrictOrNull() ?: defaults.volumeKeysTipShown,
                 tunerTuningId = values[Preference.TUNER_TUNING_ID],
@@ -297,8 +297,8 @@ class SettingsRepository(private val dataAccess: DataAccess) {
     /** Saves [Settings.autoscrollButtonOpacity], clamped to 0 to 1 */
     suspend fun setAutoscrollButtonOpacity(opacity: Float) =
         save(Preference.AUTOSCROLL_BUTTON_OPACITY, opacity.coerceIn(0f, 1f).toString())
-    /** Saves [Settings.autoscrollHideSystemBars] */
-    suspend fun setAutoscrollHideSystemBars(hide: Boolean) = save(Preference.AUTOSCROLL_HIDE_SYSTEM_BARS, hide.toString())
+    /** Saves [Settings.immersiveMode] */
+    suspend fun setImmersiveMode(immersive: Boolean) = save(Preference.IMMERSIVE_MODE, immersive.toString())
     /** Saves [Settings.volumeKeysSetSpeed] */
     suspend fun setVolumeKeysSetSpeed(on: Boolean) = save(Preference.VOLUME_KEYS_SET_SPEED, on.toString())
     /** Saves [Settings.volumeKeysTipShown] */

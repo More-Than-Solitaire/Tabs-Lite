@@ -59,7 +59,7 @@ class SavedDataCopyTest {
             assertEquals(2, favorites.single().entry.transpose)
             assertEquals(listOf("Setlist"), getPlaylists().map { it.title })
             assertEquals("0123456789abcdef", getPreferenceValue(Preference.DEVICE_ID))
-            assertEquals("half a tab", getTabDraft("new"))
+            assertEquals("half a tab", getTabDraft("new")?.draft)
             // tabs that aren't in a playlist are only a cache, so they're left behind
             assertFalse(existsWithContent("2"))
         }

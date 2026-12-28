@@ -54,8 +54,8 @@ data class Preference(
         /** 0 to 1 */
         const val AUTOSCROLL_BUTTON_OPACITY: String = "AUTOSCROLL_BUTTON_OPACITY"
 
-        /** Stores [Settings.autoscrollHideSystemBars] */
-        const val AUTOSCROLL_HIDE_SYSTEM_BARS: String = "AUTOSCROLL_HIDE_SYSTEM_BARS"
+        /** Stores [Settings.immersiveMode], under the name from when it only applied to autoscroll, so what people chose is kept */
+        const val IMMERSIVE_MODE: String = "AUTOSCROLL_HIDE_SYSTEM_BARS"
 
         /** Stores [Settings.volumeKeysSetSpeed] */
         const val VOLUME_KEYS_SET_SPEED: String = "VOLUME_KEYS_SET_SPEED"

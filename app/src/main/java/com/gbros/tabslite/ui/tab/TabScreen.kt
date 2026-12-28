@@ -73,6 +73,7 @@ import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.utilities.noFocusRing
 import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.appContainer
+import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.R
 import com.gbros.tabslite.ui.common.savedStateHandleIfKept
@@ -205,6 +206,7 @@ fun NavGraphBuilder.tabScreen(
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
+    onNavigateToDraft: (DraftSummary) -> Unit,
     onNavigateToAccount: () -> Unit,
     onNavigateToSignIn: () -> Unit,
 ) {
@@ -228,6 +230,7 @@ fun NavGraphBuilder.tabScreen(
             onNavigateToNewVersion = onNavigateToNewVersion,
             onNavigateToSuggestFix = onNavigateToSuggestFix,
             onNavigateToEditOwnTab = onNavigateToEditOwnTab,
+            onNavigateToDraft = onNavigateToDraft,
             onNavigateToAccount = onNavigateToAccount,
             onNavigateToSignIn = onNavigateToSignIn,
         )
@@ -249,6 +252,7 @@ fun NavGraphBuilder.tabScreen(
             onNavigateToNewVersion = onNavigateToNewVersion,
             onNavigateToSuggestFix = onNavigateToSuggestFix,
             onNavigateToEditOwnTab = onNavigateToEditOwnTab,
+            onNavigateToDraft = onNavigateToDraft,
             onNavigateToAccount = onNavigateToAccount,
             onNavigateToSignIn = onNavigateToSignIn,
         )
@@ -264,6 +268,7 @@ fun tabPane(
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
+    onNavigateToDraft: (DraftSummary) -> Unit,
     onNavigateToAccount: () -> Unit,
     onNavigateToSignIn: () -> Unit,
 ) = TabPane { target, controls ->
@@ -288,6 +293,7 @@ fun tabPane(
         onNavigateToNewVersion = onNavigateToNewVersion,
         onNavigateToSuggestFix = onNavigateToSuggestFix,
         onNavigateToEditOwnTab = onNavigateToEditOwnTab,
+        onNavigateToDraft = onNavigateToDraft,
         onNavigateToAccount = onNavigateToAccount,
         onNavigateToSignIn = onNavigateToSignIn,
         navigationIcon = controls.onToggleList?.let { onToggleList ->
@@ -327,6 +333,7 @@ private fun TabDestination(
     onNavigateToNewVersion: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit,
     onNavigateToEditOwnTab: (songId: String, tabId: String, importUri: String?) -> Unit,
+    onNavigateToDraft: (DraftSummary) -> Unit,
     onNavigateToAccount: () -> Unit,
     onNavigateToSignIn: () -> Unit,
     navigationIcon: (@Composable () -> Unit)? = null,
@@ -434,6 +441,7 @@ private fun TabDestination(
     val navigation = remember(
         lifecycleOwner, onNavigateBack, onNavigateToTabVersionById, onNavigateToArtistIdSongList, onNavigateToPlaylistEntry,
         onNavigateToSignIn, onNavigateToAccount, onNavigateToNewVersion, onNavigateToSuggestFix, onNavigateToEditOwnTab,
+        onNavigateToDraft,
     ) {
         TabNavigation(
             onBack = onNavigateBack,
@@ -446,6 +454,7 @@ private fun TabDestination(
             toNewVersion = onNavigateToNewVersion,
             toSuggestFix = onNavigateToSuggestFix,
             toEditOwn = onNavigateToEditOwnTab,
+            toDraft = onNavigateToDraft,
         )
     }
     val actions = remember(viewModel, invite) {
@@ -559,6 +568,7 @@ private fun TabViewModel.tabActions(onSharePrivateTab: () -> Unit, onJoin: (() -
     onZoomFinished = ::onZoomFinished,
     onZoomReset = ::onZoomReset,
     onFontStyleChange = ::onFontStyleChange,
+    onImmersiveModeChange = ::onImmersiveModeChange,
     onRate = ::onRate,
     onSaveNote = ::onSaveNote,
     onRetryNote = ::onRetryNote,
@@ -766,7 +776,7 @@ fun TabScreen(
         val pinnedChordsStuckFraction by rememberPinnedChordsStuckFraction(scrollState, layout.stickyHeaderItemIndex)
 
         KeepScreenOn()
-        HideSystemBars(hidden = state.autoscroll.systemBarsHidden)
+        HideSystemBars(hidden = state.immersiveMode)
 
         val lineHeightPx = with(LocalDensity.current) { state.fontSizeSp.sp.toPx() } * LINE_HEIGHT_FACTOR
         // distances to scroll while following chords, which then carries on from there rather than scrolling back

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
 import com.gbros.tabslite.LoadingState
+import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.SongGenre
 import com.gbros.tabslite.data.tab.TabDifficulty
 import com.gbros.tabslite.data.tab.TabTuning
@@ -306,7 +307,7 @@ class CreateDraftTest {
         close(screen)
 
         backend.failure = null
-        val reopened = newCreateTab(wonderwall.songId)
+        val reopened = openDraft(drafts().single())
         reopened.state.shown()
         reopened.submitTab()
         assertEquals(LoadingState.Success, reopened.state.shown().submissionStatus)
@@ -326,7 +327,7 @@ class CreateDraftTest {
         close(screen)
 
         // sent as it was saved, so leaving doesn't ask to save it again
-        val sent = newCreateTab(wonderwall.songId)
+        val sent = openDraft(drafts().single())
         sent.state.shown()
         backend.failure = FakeTabsBackend.Failure.AnswerLost
         sent.submitTab()
@@ -334,7 +335,7 @@ class CreateDraftTest {
         close(sent)
 
         backend.failure = null
-        val reopened = newCreateTab(wonderwall.songId)
+        val reopened = openDraft(drafts().single())
         reopened.state.shown()
         reopened.submitTab()
         assertEquals(LoadingState.Success, reopened.state.shown().submissionStatus)
@@ -342,7 +343,7 @@ class CreateDraftTest {
     }
 
     @Test
-    fun aSavedDraftOpensTheNextTime() = app.scenario {
+    fun aSavedDraftOpensWhenItsPicked() = app.scenario {
         signIn("alice")
         val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis", content = "[Intro]\n{ch:Em7} {ch:G}", capo = 2)
         val screen = newCreateTab(wonderwall.songId)
@@ -358,7 +359,10 @@ class CreateDraftTest {
         assertEquals("", newCreateTab().also { it.state.shown() }.content)
         assertEquals("[Intro]\n{ch:Em7} {ch:G}", newSuggestFix(wonderwall.songId, wonderwall.tabId).also { it.state.shown() }.content)
 
-        val reopened = newCreateTab(wonderwall.songId)
+        // nor for another tab of the same song
+        assertEquals("", newCreateTab(wonderwall.songId).also { it.state.shown() }.content)
+
+        val reopened = openDraft(drafts().single())
         val shown = reopened.state.shown()
         assertTrue(shown.isSavedDraft)
         assertFalse(shown.draftSaved)
@@ -375,9 +379,7 @@ class CreateDraftTest {
         reopened.tuningUpdated(TabTuning.Standard)
         reopened.submitTab()
         assertEquals(LoadingState.Success, reopened.state.shown().submissionStatus)
-        val next = newCreateTab(wonderwall.songId)
-        assertFalse(next.state.shown().isSavedDraft)
-        assertEquals("", next.content)
+        assertEquals(emptyList<DraftSummary>(), drafts())
     }
 
     @Test
@@ -394,7 +396,12 @@ class CreateDraftTest {
         assertEquals(Message.TabDraftSaved, editor.state.shown().userMessage?.message)
         assertFalse(editor.state.shown().draftSaved)
         assertFalse(editor.state.shown().hasUnsavedChanges)
-        assertEquals("[Verse]\nToday", newCreateTab(wonderwall.songId).also { it.state.shown() }.content)
+
+        // saving again changes the same draft
+        editor.typeContent("[Verse]\nToday is")
+        editor.saveDraftInPlace()
+        settle()
+        assertEquals("[Verse]\nToday is", openDraft(drafts().single()).also { it.state.shown() }.content)
     }
 
     @Test
@@ -419,15 +426,22 @@ class CreateDraftTest {
     }
 
     @Test
-    fun anImportedFileReplacesASavedDraft() = app.scenario {
-        val screen = newCreateTab()
+    fun aFileImportedIntoAFixOpensInsteadOfItsDraftAndKeepsIt() = app.scenario {
+        val wonderwall = backend.addTab(songName = "Wonderwall", artistName = "Oasis")
+        val screen = newSuggestFix(wonderwall.songId, wonderwall.tabId)
         screen.typeContent("Something from last week")
         screen.saveDraft()
         screen.state.shown()
+        close(screen)
 
-        val imported = newCreateTab(importFile = { "[Em7]Today is gonna be the day" })
+        val imported = newSuggestFix(wonderwall.songId, wonderwall.tabId, importFile = { "[Em7]Today is gonna be the day" })
         assertFalse(imported.state.shown().isSavedDraft)
         assertEquals("{ch:Em7}Today is gonna be the day", imported.content.removePrefix("[tab]").removeSuffix("[/tab]"))
+        imported.saveDraft()
+        imported.state.shown()
+        close(imported)
+
+        assertEquals(listOf("Today is gonna be the day", "Something from last week"), drafts().map { it.firstLine })
     }
 
     @Test
@@ -454,7 +468,7 @@ class CreateDraftTest {
         assertEquals(LoadingState.Success, submitted.state.shown().submissionStatus)
         close(submitted)
 
-        val reopened = newCreateTab(wonderwall.songId)
+        val reopened = openDraft(drafts().single())
         assertTrue(reopened.state.shown().isSavedDraft)
         assertEquals("Something from last week", reopened.content)
     }
@@ -478,22 +492,7 @@ class CreateDraftTest {
         assertTrue(imported.state.shown().isSavedDraft)
         close(imported)
 
-        // the last one saved opens first
-        val latest = newCreateTab()
-        assertTrue(latest.state.shown().isSavedDraft)
-        assertEquals("Today is gonna be the day, imported and changed", latest.content)
-        latest.discardDraft()
-        settle()
-        close(latest)
-
-        // and the other once that's finished with
-        val earlier = newCreateTab()
-        assertTrue(earlier.state.shown().isSavedDraft)
-        assertEquals("Something from last week", earlier.content)
-        earlier.discardDraft()
-        settle()
-        close(earlier)
-        assertFalse(newCreateTab().state.shown().isSavedDraft)
+        assertEquals(listOf("Today is gonna be the day, imported and changed", "Something from last week"), drafts().map { it.firstLine })
     }
 
     @Test
@@ -566,7 +565,7 @@ class CreateDraftTest {
         first.state.shown()
         close(first)
         val savedState = SavedStateHandle()
-        val reopened = newCreateTab(wonderwall.songId, savedState = savedState)
+        val reopened = openDraft(drafts().single(), savedState = savedState)
         assertFalse(reopened.state.shown().hasUnsavedChanges)
 
         val restoredState = stopProcess(reopened, savedState)

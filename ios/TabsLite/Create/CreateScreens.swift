@@ -191,7 +191,7 @@ struct CreateTabContentScreen: View {
         .onChange(of: state.newVersionOf) { _, version in
             guard let version else { return }
             reviewing = false
-            router.replaceTop(with: .createTabContent(songId: version.songId, tabId: version.tabId, editTabId: nil, importUri: nil, review: version.openReview))
+            router.replaceTop(with: .createTabContent(songId: version.songId, tabId: version.tabId, editTabId: nil, importUri: nil, review: version.openReview, draft: version.draft))
         }
         // no button on screen saves without closing, but ⌘S does everywhere
         .background {

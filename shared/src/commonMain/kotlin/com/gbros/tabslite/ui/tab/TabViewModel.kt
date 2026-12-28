@@ -56,6 +56,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.SavedTab
 import com.gbros.tabslite.data.playlist.lastChangedFirst
 import com.gbros.tabslite.data.playlist.PlaylistEntry
+import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.ReviewOutcome
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.SuggestedFix
@@ -201,14 +202,9 @@ data class AutoscrollUiState(
     /** From 0 to 1. A Tabs Lite Pro setting, so the default without Pro. */
     val buttonOpacity: Float = Settings().autoscrollButtonOpacity,
 
-    /** A Tabs Lite Pro setting, so always false without Pro */
-    val hideSystemBars: Boolean = Settings().autoscrollHideSystemBars,
-
     /** Whether the user has the volume keys change the speed; [TabUiState.volumeKeysActive] says whether they do now */
     val volumeKeysSetSpeed: Boolean = Settings().volumeKeysSetSpeed,
 ) {
-    /** Whether the status and navigation bars should be hidden now */
-    val systemBarsHidden: Boolean get() = hideSystemBars && !paused
     /** The delay between scrolls of 1 reference pixel ([AUTOSCROLL_REFERENCE_PX_PER_DP] per dp) for [sliderPosition], in ms, or null at the bottom of the slider, which stops scrolling without pausing */
     val delayMs: Float? get() = autoscrollDelayMs(sliderPosition)
 }
@@ -424,6 +420,8 @@ data class TabUiState(
     val versionGroups: List<VersionGroup> = emptyList(),
     /** What the user has to do with each version in [versionGroups], by tab ID; one they have nothing to do with isn't in it */
     val versionMarks: Map<String, VersionMarks> = emptyMap(),
+    /** The user's unfinished tabs for this song, which the version menu lists too: last edited first; none without accounts */
+    val drafts: List<DraftSummary> = emptyList(),
     /** The user playlist this tab was opened from, or null if it wasn't opened from one */
     val playlist: TabPlaylistUiState? = null,
     /** How many stars the signed-in user rated this tab with, if they have */
@@ -466,6 +464,9 @@ data class TabUiState(
     val fontSizeSp: Float = 14f,
     /** The font the tab is shown in */
     val fontStyle: FontStyle = Settings().fontStyle,
+
+    /** Whether to hide the phone's status and navigation bars while the tab is open; always false without Pro */
+    val immersiveMode: Boolean = Settings().immersiveMode,
 
     /** Page turner support is a Tabs Lite Pro feature, so this is [PageTurnerMode.Off] without Pro. */
     val pageTurnerMode: PageTurnerMode = PageTurnerMode.Off,
@@ -1028,6 +1029,11 @@ class TabViewModel(
     /** What the version picker lists, with [TabUiState.versionMarks] */
     private data class Versions(val groups: List<VersionGroup> = emptyList(), val marks: Map<String, VersionMarks> = emptyMap())
 
+    /** The user's drafts for the song, as [TabUiState.drafts] */
+    private val songDrafts: Flow<List<DraftSummary>> = source.map { it?.tab?.songId }.distinctUntilChanged().flatMapLatest { songId ->
+        if (songId.isNullOrBlank() || !account.accountsAvailable) flowOf(emptyList()) else tabs.observeDraftsOfSong(songId)
+    }
+
     /** Everyone's private and taken-down versions of the song while admin mode is on, so turning it on adds them to an open tab's picker */
     private val hiddenVersions: Flow<List<Tab>> = combine(source.map { it?.tab?.songId }, account.isAdmin, ::Pair)
         .distinctUntilChanged()
@@ -1088,7 +1094,7 @@ class TabViewModel(
     private data class TabPart(val state: TabUiState, val savedTranspose: Int?)
 
     /** What the screen shows about the tab shown */
-    private val tabPart: Flow<TabPart> = combine(source, transposed, isFavorite, songVersions, playlist) { source, transposed, isFavorite, versions, playlist ->
+    private val tabPart: Flow<TabPart> = combine(source, transposed, isFavorite, combine(songVersions, songDrafts, ::Pair), playlist) { source, transposed, isFavorite, (versions, drafts), playlist ->
         val content = transposed?.content
         TabPart(
             TabUiState(
@@ -1100,6 +1106,7 @@ class TabViewModel(
                 isFavorite = isFavorite,
                 versionGroups = versions.groups,
                 versionMarks = versions.marks,
+                drafts = drafts,
                 playlist = playlist,
                 ownFix = source?.ownFix,
             ),
@@ -1113,8 +1120,8 @@ class TabViewModel(
         val fontStyle: FontStyle,
         /** The autoscroll button's opacity, from 0 to 1 (the default without Pro) */
         val autoscrollButtonOpacity: Float,
-        /** Whether to hide the system bars while autoscroll runs (false without Pro) */
-        val autoscrollHideSystemBars: Boolean,
+        /** Whether to hide the system bars while a tab is open (false without Pro) */
+        val immersiveMode: Boolean,
         /** Whether the volume keys change the autoscroll speed while it runs */
         val volumeKeysSetSpeed: Boolean,
         /** What a page turner press does ([PageTurnerMode.Off] without Pro) */
@@ -1144,7 +1151,7 @@ class TabViewModel(
         UserPart(
             fontStyle = settings.fontStyle,
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
-            autoscrollHideSystemBars = settings.autoscrollHideSystemBars(isPlus),
+            immersiveMode = settings.immersiveMode(isPlus),
             volumeKeysSetSpeed = settings.volumeKeysSetSpeed,
             pageTurnerMode = if (isPlus) settings.pageTurnerMode else PageTurnerMode.Off,
             pageTurnerNeedsPro = !isPlus && account.proAvailable && settings.pageTurnerMode != PageTurnerMode.Off,
@@ -1240,6 +1247,7 @@ class TabViewModel(
             isTabDeleted = screen.deleted,
             fontSizeSp = screen.fontSizeSp,
             fontStyle = user.fontStyle,
+            immersiveMode = user.immersiveMode,
             pageTurnerMode = user.pageTurnerMode,
             pageTurnerNeedsPro = user.pageTurnerNeedsPro,
             autoscroll = screen.autoscroll.copy(
@@ -1247,7 +1255,6 @@ class TabViewModel(
                 canFollowChords = follow.canFollow,
                 followStatus = followState?.status,
                 buttonOpacity = user.autoscrollButtonOpacity,
-                hideSystemBars = user.autoscrollHideSystemBars,
                 volumeKeysSetSpeed = user.volumeKeysSetSpeed,
             ),
             chords = chordsPart.chords,
@@ -2557,6 +2564,13 @@ class TabViewModel(
         screen.update { it.copy(tappedChord = it.tappedChord?.respelled(useFlats)) }
         viewModelScope.launch { settings.setUseFlats(useFlats) }
         sendToTv(CastCommand.UseFlats(useFlats))
+    }
+
+    /** Hides the phone's status and navigation bars on this tab and other tabs, or shows them. Ignored without Pro. */
+    fun onImmersiveModeChange(immersive: Boolean) {
+        if (!account.isPlus.value) return
+        viewModelScope.launch { settings.setImmersiveMode(immersive) }
+        account.onProFeatureUsed()
     }
 
     /** Shows chord and note names in [notation], in this tab and in other tabs */

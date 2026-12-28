@@ -134,13 +134,13 @@ public final class FakeTabViewModel: TabViewModeling {
         }
         state.fontSizeSp = fontSize
         state.fontStyle = settings.fontStyle
+        state.immersiveMode = store.hasPro && settings.immersiveMode
         state.pageTurnerMode = store.hasPro ? settings.pageTurnerMode : .off
         state.pageTurnerNeedsPro = !store.hasPro && store.proAvailable && settings.pageTurnerMode != .off
 
         var autoscroll = self.autoscroll
         autoscroll.mode = settings.autoscrollMode
         autoscroll.buttonOpacity = settings.autoscrollButtonOpacity
-        autoscroll.hideSystemBars = settings.autoscrollHideSystemBars
         if autoscroll.mode == .followChords && !autoscroll.paused { autoscroll.followStatus = .following }
         state.autoscroll = autoscroll
 
@@ -480,6 +480,7 @@ public final class FakeTabViewModel: TabViewModeling {
     }
 
     public func onFontStyleChange(style: FontStyle) { store.settings.fontStyle = style }
+    public func onImmersiveModeChange(immersive: Bool) { if store.hasPro { store.settings.immersiveMode = immersive } }
 
     public func onInstrumentSelected(instrument: Instrument) {
         guard !instrument.isPlus || store.hasPro else { return }

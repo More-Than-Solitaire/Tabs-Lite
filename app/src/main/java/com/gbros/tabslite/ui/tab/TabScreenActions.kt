@@ -9,6 +9,7 @@ import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.tab.TabFileFormat
 import com.gbros.tabslite.ui.common.UserMessage
+import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.utilities.Screenshot
 
 /** Where the tab screen can go */
@@ -33,6 +34,8 @@ class TabNavigation(
     val toSuggestFix: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
     /** The editor for the user's own tab, filled from the file at [importUri] if there is one */
     val toEditOwn: (songId: String, tabId: String, importUri: String?) -> Unit = { _, _, _ -> },
+    /** The editor for one of the user's drafts */
+    val toDraft: (DraftSummary) -> Unit = {},
 )
 
 /** What the tab screen does with the tab as a whole, and with the user's messages */
@@ -59,6 +62,8 @@ class TabActions(
     val onZoomReset: () -> Unit = {},
     /** The user picked the font of the tab */
     val onFontStyleChange: (FontStyle) -> Unit = {},
+    /** Hides the phone's status and navigation bars while tabs are open, or shows them */
+    val onImmersiveModeChange: (immersive: Boolean) -> Unit = {},
     /** Rates the tab from 1 to 5 */
     val onRate: (stars: Int) -> Unit = {},
     /** Saves the user's note on the tab */

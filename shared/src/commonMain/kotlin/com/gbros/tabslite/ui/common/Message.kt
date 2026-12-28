@@ -10,6 +10,7 @@ enum class Message(val key: String) {
     ChordFollowCalibrationNotBetter("message_chord_follow_calibration_not_better"),
     ChordFollowCalibrationTooShort("message_chord_follow_calibration_too_short"),
     ChordFollowMicrophoneError("message_chord_follow_microphone_error"),
+    DraftDeleted("message_draft_deleted"),
     ChordFollowNeedsMicrophone("message_chord_follow_needs_microphone"),
     ChordFollowStruggling("message_chord_follow_struggling"),
     ChordFollowTapTip("message_chord_follow_tap_tip"),
