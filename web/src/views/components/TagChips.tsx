@@ -1,14 +1,14 @@
-import type { ComponentChildren, JSX } from 'preact';
+import type { ComponentChildren, CSSProperties } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { chipColors, TAG_PALETTE } from '../../model/tagColors';
 import type { SongTag } from '../../model/tags';
 import { useTagsByTab } from '../../store/tags';
 
 /** The style of a chip for a tag with the color `color`, for a class that has `.tag-colors` in the stylesheet, which picks the light or dark ones */
-export function tagStyle(color: string): JSX.CSSProperties {
+export function tagStyle(color: string): CSSProperties {
   const light = chipColors(color, false);
   const dark = chipColors(color, true);
-  return { '--tag-light-bg': light.background, '--tag-light-fg': light.text, '--tag-dark-bg': dark.background, '--tag-dark-fg': dark.text } as JSX.CSSProperties;
+  return { '--tag-light-bg': light.background, '--tag-light-fg': light.text, '--tag-dark-bg': dark.background, '--tag-dark-fg': dark.text } as CSSProperties;
 }
 
 /** A small chip that only shows a tag */
@@ -67,7 +67,7 @@ export function TagColorPicker({ color, onPick }: { color: string; onPick: (colo
   return (
     <div class="tag-palette" role="radiogroup" aria-label="Color">
       {palette.map(({ name, hex }) => (
-        <label key={hex} class="tag-swatch tag-colors" style={{ ...tagStyle(hex), '--swatch': hex } as JSX.CSSProperties} title={name}>
+        <label key={hex} class="tag-swatch tag-colors" style={{ ...tagStyle(hex), '--swatch': hex } as CSSProperties} title={name}>
           <input type="radio" name="tag-color" class="visually-hidden" aria-label={name} checked={hex === color} onChange={() => onPick(hex)} />
           <span class="tag-mark" aria-hidden="true" />
         </label>

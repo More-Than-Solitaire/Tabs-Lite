@@ -4953,14 +4953,19 @@ fieldset.card legend {
 
 /* Finds a tag or names a new one, which the plus makes (TagsDialog.tsx) */
 .tag-field {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
+  position: relative;
 }
 
 .tag-field input {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
+  padding-inline-end: 3rem;
+}
+
+.tag-field .icon-button {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0.125rem;
+  margin-block: auto;
 }
 
 .tag-checks {
