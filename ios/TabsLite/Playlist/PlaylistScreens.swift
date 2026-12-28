@@ -9,6 +9,9 @@ struct PlaylistScreen: View {
     @State private var editMode: EditMode = .inactive
     @State private var confirmingDelete = false
     @State private var showingShare = false
+    @State private var choosingExport = false
+    /// Whether the user hid the progress of the export, which carries on
+    @State private var exportHidden = false
     /// What was just tapped that needs Pro (the key of a string), or nil
     @State private var proNeeded: String?
     @State private var choosingPlaylists = false
@@ -103,6 +106,16 @@ struct PlaylistScreen: View {
                             Label(L.s("playlist_action_stop_sharing"), systemImage: "link.badge.plus")
                         }
                     }
+                    if state.canExport {
+                        Button {
+                            // saves an edited title first, which names the files' folder
+                            saveEdits()
+                            exportHidden = false
+                            choosingExport = true
+                        } label: {
+                            Label(L.s("action_export_playlist"), systemImage: "square.and.arrow.down.on.square")
+                        }
+                    }
                     Button(role: .destructive) { confirmingDelete = true } label: {
                         Label(L.s("generic_action_delete"), systemImage: "trash")
                     }
@@ -191,6 +204,7 @@ struct PlaylistScreen: View {
                 }
             )
         }
+        .playlistExportSheet(state, choosing: $choosingExport, hidden: $exportHidden, viewModel: viewModel)
         // while the share sheet is open, it shows the messages (sharing errors)
         .userMessage(showingShare ? nil : state.userMessage, onShown: viewModel.onUserMessageShown)
     }

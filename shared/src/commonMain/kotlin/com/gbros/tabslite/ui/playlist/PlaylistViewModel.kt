@@ -8,6 +8,9 @@ import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.ui.common.PeopleSharing
 import com.gbros.tabslite.ui.common.RemovePersonUiState
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.PlaylistExportFormat
+import com.gbros.tabslite.data.PlaylistExportState
+import com.gbros.tabslite.data.PlaylistExporter
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.ReviewResponseRepository
 import com.gbros.tabslite.data.playlist.Playlist
@@ -91,9 +94,13 @@ data class PlaylistUiState(
     val selection: SongSelectionUiState = SongSelectionUiState(),
     /** The tabs moderators answered about that the user hasn't seen the answer to, which the list marks */
     val newResponseTabIds: Set<String> = emptySet(),
+    /** Where exporting a playlist stands; there's one export at a time, so it may be of another playlist */
+    val songExport: PlaylistExportState = PlaylistExportState(),
     /** A message to show the user, or null; cleared once shown */
     val userMessage: UserMessage? = null,
 ) {
+    /** Whether the playlist has songs to export */
+    val canExport: Boolean get() = songs.isNotEmpty()
     /** Whether the playlist has a Share button; sharing is a Pro feature, so an edition without Pro has none */
     val canShare: Boolean get() = proAvailable
     /** Whether Send feedback is an email (without accounts) rather than the feedback form */
@@ -114,6 +121,8 @@ class PlaylistViewModel(
     private val feedback: FeedbackSender,
     /** What moderators answered about the user's tabs and fixes */
     reviews: ReviewResponseRepository,
+    /** Exports the playlist */
+    private val exporter: PlaylistExporter,
     /** Where feedback is sent, which blocks */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
@@ -173,12 +182,12 @@ class PlaylistViewModel(
     val state: StateFlow<PlaylistUiState> = combine(
         playlistState,
         combine(selection.picks, playlists.observeFavoriteTabIds(), ::Pair),
-        userMessage,
+        combine(userMessage, exporter.state, ::Pair),
         account.currentUser,
         reviews.unreadTabIds,
-    ) { playlist, (picks, favoriteTabIds), message, user, newResponses ->
+    ) { playlist, (picks, favoriteTabIds), (message, export), user, newResponses ->
         val selection = picks.uiState(playlist.songs, removable = playlist.songs, favoriteTabIds)
-        playlist.copy(newResponseTabIds = newResponses, selection = selection, userMessage = message, accountEmail = user?.email)
+        playlist.copy(newResponseTabIds = newResponses, selection = selection, songExport = export, userMessage = message, accountEmail = user?.email)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistUiState(isLoading = true, accountsAvailable = account.accountsAvailable, proAvailable = account.proAvailable))
 
     /** Shares the playlist with a link, or gets its link if it's already shared; the link is then in [PlaylistUiState.linkToSend] */
@@ -270,6 +279,15 @@ class PlaylistViewModel(
     fun titleChanged(newTitle: String) {
         playlists.edit { setTitle(playlistId, newTitle) }
     }
+
+    /** Exports the playlist to [destination]: a file for the song list, and otherwise a folder to make the tabs' folder in */
+    fun export(format: PlaylistExportFormat, destination: String) = exporter.start(playlistId, format, destination)
+
+    /** Ends the export after the song it's on, keeping the files written */
+    fun cancelExport() = exporter.cancel()
+
+    /** The user closed the export's result */
+    fun onExportClosed() = exporter.onClosed()
 
     /** Picks the song in playlist entry [entryId], or unpicks it if it's picked */
     fun toggleSongSelected(entryId: Int) = selection.toggle(entryId)

@@ -519,6 +519,12 @@ class TabRepository(
         if (!ChordLookup.isNoChord(name)) ChordFetchReports.notFound(name, tuning, tabId)
     }
 
+    /** A tab of each song on the first page matching [query], of every kind; unlike [search], it isn't stored or counted as a search the user made */
+    suspend fun findSongs(query: String): List<Tab> = backend.search(query, artistId = null, page = 1, types = TabType.entries.toSet()).getSongs()
+
+    /** Tabs of songs named exactly [songName], also ones waiting for review, which search leaves out */
+    suspend fun findSongsNamed(songName: String): List<Tab> = backend.fetchTabsBySongName(songName, allowPending = true)
+
     /** Creates a song on the server, or finds the one with the same name, artist and genre, and returns its ID */
     suspend fun createSong(song: SongRequestType): String = withWriteTimeout { backend.createSong(song) }
 

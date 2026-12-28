@@ -247,6 +247,12 @@ public enum TabFileFormat: String, CaseIterable, Hashable, Sendable {
     }
 }
 
+/// `com.gbros.tabslite.data.PlaylistExportFormat`: what a playlist can be exported as, a file for each tab except for
+/// `songList`, one file with each song's title and artist
+public enum PlaylistExportFormat: CaseIterable, Hashable, Sendable {
+    case pdf, chordPro, ultimateGuitar, plainText, songList
+}
+
 // MARK: - Messages
 
 /// The messages ViewModels show, replacing Android string resource IDs (`R.string.*`) in UI state. Each raw

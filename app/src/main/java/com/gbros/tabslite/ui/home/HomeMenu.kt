@@ -7,6 +7,7 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.FolderImportState
 import com.gbros.tabslite.ui.common.FeedbackSheet
 import com.gbros.tabslite.ui.common.supportEmailUri
 import com.gbros.tabslite.utilities.openWebPage
@@ -77,6 +79,30 @@ fun HomeMenu(
         file?.let { navigation.toCreateTab(it.toString()) }
     }
 
+    val importFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder ->
+        folder?.let { actions.folderImport.onScan(it.toString()) }
+    }
+    var showSignInToImportFolder by rememberSaveable { mutableStateOf(false) }
+    if (showSignInToImportFolder) {
+        ImportFolderSignInDialog(
+            onSignIn = {
+                showSignInToImportFolder = false
+                navigation.toAccount()
+            },
+            onDismiss = { showSignInToImportFolder = false },
+        )
+    }
+    var importProgressHidden by rememberSaveable { mutableStateOf(false) }
+    // the next import's progress shows, whether or not this one's was hidden
+    LaunchedEffect(state.folderImport.stage) { if (state.folderImport.stage != FolderImportState.Stage.Running) importProgressHidden = false }
+    ImportFolderDialog(
+        state = state.folderImport,
+        actions = actions.folderImport,
+        onOpenPlaylist = navigation.toPlaylist,
+        progressHidden = importProgressHidden,
+        onHideProgress = { importProgressHidden = true },
+    )
+
     // before the file picker, Import tab says which files it reads, until the user asks not to be told again
     var showImportTabFormats by rememberSaveable { mutableStateOf(false) }
     if (showImportTabFormats) {
@@ -132,6 +158,17 @@ fun HomeMenu(
         onImportTabClicked = if (state.showImportTab) {
             closingMenu {
                 if (state.showImportTabFormats) showImportTabFormats = true else importTabPicker.launchFilePicker(context, TAB_FILE_MIME_TYPES)
+            }
+        } else null,
+        onImportFolderClicked = if (state.showImportTab) {
+            closingMenu {
+                if (!state.isSignedIn) {
+                    showSignInToImportFolder = true
+                } else if (state.folderImport.stage == FolderImportState.Stage.Running) {
+                    importProgressHidden = false
+                } else {
+                    importFolderPicker.launchFilePicker(context, null)
+                }
             }
         } else null,
         onNavigateToAccount = if (state.showAccount) closingMenu(navigation.toAccount) else null,

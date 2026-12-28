@@ -148,7 +148,7 @@ fun NavGraphBuilder.homeScreen(
                 override fun isFull() = isStorageFull(appContext)
                 override fun restartApp() = restartApp(appContext)
             }
-            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.reviews, storage = storage, feedback = app.feedback, documents = app.documents)
+            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.reviews, storage = storage, feedback = app.feedback, documents = app.documents, folderImporter = app.folderImporter)
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
         LaunchedEffect(viewModel) {
@@ -165,6 +165,12 @@ fun NavGraphBuilder.homeScreen(
                 onCreatePlaylist = viewModel::createPlaylist,
                 onExportPlaylists = viewModel::exportPlaylists,
                 onImportPlaylists = viewModel::importPlaylists,
+                folderImport = FolderImportActions(
+                    onScan = viewModel::scanFolder,
+                    onStart = viewModel::importFolder,
+                    onStop = viewModel::cancelFolderImport,
+                    onClose = viewModel::onFolderImportClosed,
+                ),
                 onConfirmImport = viewModel::confirmImport,
                 onCancelImport = viewModel::cancelImport,
                 onSendFeedback = viewModel::sendFeedback,
@@ -225,6 +231,8 @@ class HomeActions(
     val onExportPlaylists: (destinationFile: String, includeSettings: Boolean) -> Unit = { _, _ -> },
     /** Imports the backup file the user picked (a URI) */
     val onImportPlaylists: (sourceFile: String) -> Unit = {},
+    /** Importing a folder of tab files */
+    val folderImport: FolderImportActions = FolderImportActions(),
     /** The user answered [HomeUiState.askToRestoreSettings] */
     val onConfirmImport: (restoreSettings: Boolean) -> Unit = {},
     /** The user closed [HomeUiState.askToRestoreSettings]'s question, so nothing is imported */

@@ -175,6 +175,17 @@ object TabFile {
         return imported.copy(content = imported.content.trim('\n'))
     }
 
+    /**
+     * The `type` of a new tab with this [content] (app markup): [FORM_TABS] if it has more lines of tablature than lines with
+     * chords, otherwise [FORM_CHORDS]; null if it has neither, so it may not be a tab at all
+     */
+    fun formOf(content: String): String? {
+        val lines = content.lines()
+        val tablature = lines.count { TabMarkup.isTablatureLine(it) }
+        val chords = lines.count { CHORD_TAG.containsMatchIn(it) }
+        return if (tablature > chords) FORM_TABS else if (chords > 0) FORM_CHORDS else null
+    }
+
     /** Null if the file doesn't name its song, as formats other than ChordPro don't */
     fun songSearch(text: String): String? = songOf(text)?.let { song -> listOfNotNull(song.title, song.artist).joinToString(" ") }
 
