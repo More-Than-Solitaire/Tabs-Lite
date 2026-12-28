@@ -59,6 +59,11 @@ class TabViewModeTest {
     }
 
     @Test
+    fun aSlashChordIsntSplitAcrossLines() {
+        assertEquals("[Verse]\nA#/\u2060C\u00A0\u00A0 ", shown("[Verse]\n{ch:A#/C}Paper", TabViewMode.ChordMap).single().content.text)
+    }
+
+    @Test
     fun chordMapFoldsRepeatedLines() {
         val verse = "{ch:G}aa {ch:D}bb\n{ch:Em}cc {ch:C}dd\n"
         assertEquals(listOf("[Verse]\n( G D · Em C ) ×2 · G"), text("[Verse]\n$verse$verse{ch:G}end", TabViewMode.ChordMap))

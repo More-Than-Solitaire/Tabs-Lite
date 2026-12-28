@@ -65,8 +65,8 @@ data class TabText(
 
         /** Appends [chord] in place, shown in place of [original] unless that's null, with room for its button showing its name in [notation] */
         fun inlineChord(chord: String, original: String?, notation: ChordNotation): Builder = chord(chord, inline = true, original) {
-            // so the text around it isn't under the button
-            mark(TextMark.Hidden) { append(notation.display(chord)) }
+            // so the text around it isn't under the button; a line break after a slash would leave an empty line below it
+            mark(TextMark.Hidden) { append(notation.display(chord).replace("/", "/$WORD_JOINER")) }
             append("\u00A0\u00A0") // the button's padding
         }
 
@@ -85,6 +85,9 @@ data class TabText(
     }
 
     companion object {
+        /** Takes no room, and keeps the text on either side of it on one line */
+        private const val WORD_JOINER = "\u2060"
+
         /** The [TabText] that [block] builds */
         fun build(block: Builder.() -> Unit): TabText = Builder().apply(block).build()
 
