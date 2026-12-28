@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
 import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.Tab
-import com.gbros.tabslite.ui.common.draftDetails
+import com.gbros.tabslite.ui.common.editedAgo
 import com.gbros.tabslite.ui.common.label
 import androidx.compose.material3.HorizontalDivider
 import com.gbros.tabslite.ui.common.difficultyLabel
@@ -199,7 +199,7 @@ private fun VersionPicker(
 private fun DraftOption(draft: DraftSummary) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text("${stringResource(R.string.label_draft)} · ${draft.kind.label()}")
-        val details = draftDetails(draft)
+        val details = draft.editedAgo() ?: draft.firstLine
         if (details.isNotBlank()) {
             Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

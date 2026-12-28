@@ -19,9 +19,9 @@ fun DraftKind.label(): String = stringResource(
 )
 
 /** How long ago the draft was last edited (e.g. "Yesterday"), or null if that isn't known */
+@Composable
 fun DraftSummary.editedAgo(): String? = editedAt?.let {
-    DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+    val now = System.currentTimeMillis()
+    // Android would say "0 minutes ago"
+    if (now - it < DateUtils.MINUTE_IN_MILLIS) stringResource(R.string.time_just_now) else DateUtils.getRelativeTimeSpanString(it, now, DateUtils.MINUTE_IN_MILLIS).toString()
 }
-
-/** What tells a draft apart from others of the same song: when it was last edited and its first line, whichever it has */
-fun draftDetails(draft: DraftSummary): String = listOfNotNull(draft.editedAgo(), draft.firstLine.ifBlank { null }).joinToString(" · ")

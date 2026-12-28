@@ -11147,6 +11147,18 @@
         }
       }
     },
+    "time_just_now": {
+      "comment": "When a draft was last edited, if that was less than a minute ago. Later it says e.g. 5 minutes ago",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Just now"
+          }
+        }
+      }
+    },
     "title_add_chord": {
       "comment": "Title of the dialog in the visual tab editor for choosing a chord to add",
       "extractionState": "manual",

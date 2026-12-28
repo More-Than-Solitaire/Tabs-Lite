@@ -371,6 +371,7 @@
     <string name="draft_kind_new_tab" translation_description="In the list of drafts: this draft is a new tab">New tab</string>
     <string name="draft_kind_fix" translation_description="In the list of drafts and a song's menu of versions: this draft is a fix (a correction) to suggest to someone's tab">Fix to a tab</string>
     <string name="draft_kind_own_tab" translation_description="In the list of drafts and a song's menu of versions: this draft is a change to the user's own tab">Change to your tab</string>
+    <string name="time_just_now" translation_description="When a draft was last edited, if that was less than a minute ago. Later it says e.g. 5 minutes ago">Just now</string>
     <string name="label_draft" translation_description="Marks an unfinished tab of the user's in a song's menu of versions, followed by what it is, e.g. Draft · New version">Draft</string>
     <string name="action_delete_draft" translation_description="Accessibility text of the button that deletes a draft in the list of drafts. %1$s is the draft's song, e.g. Wonderwall · Oasis">Delete draft: %1$s</string>
     <string name="message_draft_deleted" translation_description="Message shown after the user deleted a draft, with a button to undo it">Draft deleted</string>
