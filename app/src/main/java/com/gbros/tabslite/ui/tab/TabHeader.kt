@@ -128,6 +128,7 @@ internal fun TabHeader(
         tuning = tab?.tuning.orEmpty(),
         capo = tab?.capo ?: 0,
         key = tab?.tonalityName.orEmpty(),
+        keyPicker = keyPicker(state, chordActions, canChoose = !isTv),
         version = tab?.version ?: 0,
         tabId = tab?.tabId.orEmpty(),
         versionGroups = state.versionGroups,
@@ -163,6 +164,17 @@ internal fun TabHeader(
             )
         }
     }
+}
+
+/** What to show about the tab's key, or null if it has no chords; a TV picks the key in its settings panel instead of the header ([canChoose] false) */
+internal fun keyPicker(state: TabUiState, chordActions: TabChordActions, canChoose: Boolean = true): KeyPickerState? = state.keys?.let {
+    KeyPickerState(
+        keys = it,
+        choices = if (canChoose) state.keyChoices else emptyList(),
+        showCapo = state.chords.tuning != null,
+        notation = state.chords.chordNotation,
+        onKeyChosen = chordActions.onKeyChosen,
+    )
 }
 
 /** The previous and next buttons of the playlist the tab was opened from */

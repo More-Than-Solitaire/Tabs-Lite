@@ -518,6 +518,18 @@
     <string name="tab_note_hint" translation_description="Hint text in the empty note field, explaining that the note is private to the user">Only you can see this note</string>
     <string name="message_note_failed" translation_description="Error message shown when saving the user's note on a tab failed">Couldn\'t save your note. Please try again.</string>
     <string name="tab_transpose">Transpose: %d</string>
+    <string name="tab_transpose_by" translation_description="A row in the menu of easier keys for a tab that doesn't say its key: how many half steps it transposes by, like +2 or -3">Transpose %s</string>
+    <string name="tab_easier_key" translation_description="Under a tab's title, after its key: the key it's easiest to play in (like G), or how many half steps to transpose it by (like -3). Tapping it opens a menu of easier keys. Keep it short.">Easier: %s</string>
+    <string name="tab_easier_keys" translation_description="Row in the TV's settings panel that shows the keys a tab is easier to play in">Easier keys</string>
+    <string name="tab_choose_key" translation_description="Accessibility description of what tapping a tab's key does: opens a menu of easier keys">Choose a key</string>
+    <string name="tab_capo_for_key" translation_description="Which fret a capo goes on to make a transposed tab sound in its original key. %1$d is the fret, %2$s the original key, like Bb. Keep it short.">Capo %1$d for %2$s</string>
+    <string name="tab_capo_for_original_key" translation_description="Which fret a capo goes on to make a transposed tab sound in its original key, for a tab whose key isn't known. Keep it short.">Capo %d for original key</string>
+    <string name="tab_no_capo_for_original_key" translation_description="A tab written for a capo, transposed so that it sounds in its original key without one. Keep it short.">No capo for original key</string>
+    <string name="tab_as_written" translation_description="A row in the menu of easier keys: the tab as its author wrote it, not transposed">As written</string>
+    <string name="tab_key_as_written" translation_description="A row in the menu of easier keys: the key the tab is written in, like Bb">Key of %s, as written</string>
+    <string name="tab_key_transposed" translation_description="A row in the menu of easier keys. %1$s is the key, like G, and %2$s how many half steps it transposes the tab by, like +2 or -3">Key of %1$s (%2$s)</string>
+    <string name="tab_key_all_easy" translation_description="In the menu of easier keys, under a key whose chords all have an easy open shape on a guitar">All easy chords</string>
+    <string name="tab_key_harder_chords" translation_description="In the menu of easier keys, under a key's chords: the ones without an easy open shape on a guitar, like Bb, F">Harder: %s</string>
     <string name="tab_transpose_reset" translation_description="Accessibility description of the button beside the transposition that sets it back to 0">Reset transposition</string>
     <string name="tab_transpose_down" translation_description="Accessibility description of the button that transposes the tab down a half step">Transpose down</string>
     <string name="tab_transpose_up" translation_description="Accessibility description of the button that transposes the tab up a half step">Transpose up</string>

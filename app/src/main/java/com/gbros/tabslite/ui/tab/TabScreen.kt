@@ -594,6 +594,7 @@ private fun TabViewModel.chordActions(onNavigateToAccount: () -> Unit) = TabChor
     onTransposeUp = ::onTransposeUpClick,
     onTransposeDown = ::onTransposeDownClick,
     onTransposeReset = ::onTransposeResetClick,
+    onKeyChosen = ::onKeyChosen,
     onChordClick = ::onChordClick,
     onDetailsDismiss = ::onChordDetailsDismiss,
     onDetailsOriginalChange = ::onChordDetailsOriginalChange,

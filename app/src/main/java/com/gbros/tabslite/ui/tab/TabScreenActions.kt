@@ -98,6 +98,8 @@ class TabChordActions(
     val onTransposeDown: () -> Unit = {},
     /** Goes back to the key the tab is written in */
     val onTransposeReset: () -> Unit = {},
+    /** Transposes to this many half steps from how the tab is written */
+    val onKeyChosen: (transpose: Int) -> Unit = {},
     /** Opens the chord sheet for a chord, and the one it's simplified from if it is */
     val onChordClick: (chord: String, original: String?) -> Unit = { _, _ -> },
     /** Closes the chord sheet */

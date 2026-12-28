@@ -862,6 +862,9 @@ class TestTabScreen internal constructor(
      */
     fun transposeUp() = viewModel.onTransposeUpClick()
 
+    /** Pick a key in the menu of easier keys, by its half steps from how the tab is written */
+    fun chooseKey(transpose: Int) = viewModel.onKeyChosen(transpose)
+
     /**
      * Tap the button that transposes down a half step
      */
