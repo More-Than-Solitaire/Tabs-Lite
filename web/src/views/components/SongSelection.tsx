@@ -1,7 +1,8 @@
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useBackToClose } from '../../router';
 import { appendEntries, FAVORITES_ID, isFavorite, removeAdded, updatePlaylist } from '../../model/playlists';
+import { isApplePlatform, selectionShortcut, TYPING_SELECTOR, type SelectionShortcut } from '../../model/shortcuts';
 import { updateLibrary, useLibrary } from '../../store/library';
 import { AddToPlaylistDialog, type SongToAdd } from './AddToPlaylistDialog';
 import { Icon } from './Icon';
@@ -63,6 +64,26 @@ export function useSongSelection(
       if (!next.delete(key)) next.add(key);
       return next;
     });
+
+  const onShortcut = useRef<(shortcut: SelectionShortcut) => boolean>(() => false);
+  onShortcut.current = (shortcut) => {
+    if (shortcut === 'selectAll') setKeys(new Set(songs.map((s) => s.key)));
+    else if (shortcut === 'clear') clear();
+    else if (picked.every((s) => s.removable)) localOnly.guard(remove);
+    else return false;
+    return true;
+  };
+  useEffect(() => {
+    if (!selecting) return;
+    const apple = isApplePlatform(navigator.platform);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || (event.target as HTMLElement | null)?.closest(`${TYPING_SELECTOR}, dialog`)) return;
+      const shortcut = selectionShortcut(event, apple);
+      if (shortcut && onShortcut.current(shortcut)) event.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selecting]);
 
   const rowProps = (key: string) => {
     if (!enabled) return {};

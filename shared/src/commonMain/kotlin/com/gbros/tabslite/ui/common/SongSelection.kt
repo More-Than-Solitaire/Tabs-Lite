@@ -70,6 +70,9 @@ class SongSelection(
         it.copy(entryIds = if (entryId in it.entryIds) it.entryIds - entryId else it.entryIds + entryId)
     }
 
+    /** Picks the songs in playlist entries [entryIds] too */
+    fun select(entryIds: Collection<Int>) = picked.update { it.copy(entryIds = it.entryIds + entryIds) }
+
     /** Unpicks every song, keeping the chosen playlist */
     fun clear() = picked.update { it.copy(entryIds = emptySet()) }
 

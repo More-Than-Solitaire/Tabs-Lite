@@ -37,6 +37,7 @@ import com.gbros.tabslite.data.chord.ChordSequence
 import com.gbros.tabslite.data.chord.ChordVariation
 import com.gbros.tabslite.data.chord.PianoChord
 import com.gbros.tabslite.utilities.HardwareKeyEvents
+import com.gbros.tabslite.utilities.KeyboardFocus
 import com.gbros.tabslite.data.chord.Finger
 import com.gbros.tabslite.data.chord.Instrument
 import com.gbros.tabslite.data.tab.Tab
@@ -324,6 +325,45 @@ class TabScreenLayoutTest {
         press(KeyEvent.KEYCODE_DPAD_DOWN, meta = KeyEvent.META_SHIFT_ON or KeyEvent.META_CTRL_ON)
         press(KeyEvent.KEYCODE_A)
         assertEquals(1, pageTurnerNeedsPro)
+    }
+
+    /** Presses [keyCode] and returns whether the screen used it */
+    private fun press(keyCode: Int): Boolean = compose.runOnIdle { HardwareKeyEvents.dispatch(KeyEvent(KeyEvent.ACTION_DOWN, keyCode)) }
+
+    @Test
+    fun aKeyboardScrollsWithPageDownWithoutPro() {
+        state = loaded.copy(pageTurnerNeedsPro = true, pageTurnerMode = PageTurnerMode.Off)
+        open()
+        compose.runOnIdle { KeyboardFocus.onKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)) }
+        try {
+            assertTrue(press(KeyEvent.KEYCODE_PAGE_DOWN))
+            compose.waitForIdle()
+            assertTrue(scrollState.firstVisibleItemIndex > 0)
+            // the arrows and Space move around the controls
+            assertFalse(press(KeyEvent.KEYCODE_DPAD_DOWN))
+            assertFalse(press(KeyEvent.KEYCODE_SPACE))
+            assertEquals(0, pageTurnerNeedsPro)
+        } finally {
+            KeyboardFocus.onTouch()
+        }
+    }
+
+    @Test
+    fun aControlThatWasTabbedToKeepsItsKeysFromThePageTurner() {
+        state = loaded.copy(pageTurnerMode = PageTurnerMode.PageDown)
+        open()
+        try {
+            compose.runOnIdle { KeyboardFocus.onKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)) }
+            // nothing has the focus, as after opening the tab from a list with Enter
+            assertTrue(press(KeyEvent.KEYCODE_SPACE))
+            KeyboardFocus.contentHasFocus = true
+            assertFalse(press(KeyEvent.KEYCODE_SPACE))
+            assertFalse(press(KeyEvent.KEYCODE_ENTER))
+            assertFalse(press(KeyEvent.KEYCODE_DPAD_RIGHT))
+        } finally {
+            KeyboardFocus.contentHasFocus = false
+            KeyboardFocus.onTouch()
+        }
     }
 
     @Test

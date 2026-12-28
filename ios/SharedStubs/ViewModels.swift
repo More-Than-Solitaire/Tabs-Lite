@@ -192,6 +192,10 @@ public protocol TabViewModeling: AnyObject, Observable {
     func onCreatePlaylist(title: String, description: String)
     func onZoom(zoomFactor: Double)
     func onZoomFinished()
+    /// Puts the text back to its default size, and saves that
+    func onZoomReset()
+    /// A keyboard shortcut changed the autoscroll speed a step, here or on the TV that shows this tab; it's saved too
+    func onKeyboardSpeedStep(faster: Bool)
     func onFontStyleChange(style: FontStyle)
     func onImmersiveModeChange(immersive: Bool)
     func onInstrumentSelected(instrument: Instrument)
@@ -365,6 +369,8 @@ public protocol CreateTabViewModeling: DocumentEditorActions, Observable {
     func submitTab()
     /// Save what's written, if anything is, without closing the screen: called before leaving to sign in
     func keepDraftForSignIn()
+    /// Save what's written as a draft, if anything is, and say so, leaving the screen open
+    func saveDraftInPlace()
     /// Forget what's written as the screen closes, and the draft it was saved in, if any
     func discardDraft()
     func onUserMessageShown()

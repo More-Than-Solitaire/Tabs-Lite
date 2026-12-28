@@ -76,6 +76,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.TabReloadedResetAll -> R.string.message_tab_reloaded_reset_all
     Message.TabTextFitted -> R.string.message_tab_text_fitted
     Message.TabTooLongToFit -> R.string.message_tab_too_long_to_fit
+    Message.TabDraftSaved -> R.string.message_tab_draft_saved
     Message.TabSaveFailed -> R.string.message_tab_save_failed
     Message.TabStatusChangeFailed -> R.string.message_tab_status_change_failed
     Message.TabUnavailableForLegalReasons -> R.string.message_tab_unavailable_for_legal_reasons

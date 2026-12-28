@@ -284,7 +284,7 @@ fun SearchScreen(
         }
     }
 
-    // Back goes home from here, not to the screen before (an earlier search, or a tab searched from); while the
+    // Back goes home from here (or to the screen the search shortcut was used on), not to an earlier search; while the
     // search bar is open, Back is left to it, to close it
     BackHandler(enabled = !searchBar.expanded) {
         onNavigateBack()

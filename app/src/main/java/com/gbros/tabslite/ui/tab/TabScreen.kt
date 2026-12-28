@@ -573,6 +573,7 @@ private fun TabViewModel.tabActions(onSharePrivateTab: () -> Unit, onJoin: (() -
     onExport = ::onExport,
     onZoom = ::onZoom,
     onZoomFinished = ::onZoomFinished,
+    onZoomReset = ::onZoomReset,
     onFontStyleChange = ::onFontStyleChange,
     onFitTextSize = ::onFitTextSize,
     onSongColumnsChange = ::onSongColumnsChange,
@@ -622,6 +623,7 @@ private fun TabViewModel.autoscrollActions() = TabAutoscrollActions(
     onSpeedChangeFinished = ::onAutoscrollSliderValueChangeFinished,
     onVolumeKeyStep = ::onVolumeKeyStep,
     onVolumeKeyReleased = ::onVolumeKeyReleased,
+    onKeyboardSpeedStep = ::onKeyboardSpeedStep,
     onModeChange = ::onAutoscrollModeChange,
     onContinue = ::onContinueAutoscroll,
     onFollowPositionSet = ::onFollowPositionSet,
@@ -823,6 +825,10 @@ fun TabScreen(
                 autoscrollActions.onVolumeKeyStep(faster)
             },
             onVolumeKeyReleased = autoscrollActions.onVolumeKeyReleased,
+            onAutoscrollSpeedStep = { faster ->
+                volumeKeySteps++
+                autoscrollActions.onKeyboardSpeedStep(faster)
+            },
         )
 
         val sideMargins = tabSideMargins(layout)

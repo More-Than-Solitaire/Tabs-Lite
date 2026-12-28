@@ -65,7 +65,10 @@ import com.gbros.tabslite.ui.home.popUpToHome
 import com.gbros.tabslite.ui.playlist.navigateToPlaylist
 import com.gbros.tabslite.ui.playlist.playlistScreen
 import com.gbros.tabslite.ui.search.artistSongsScreen
+import com.gbros.tabslite.ui.search.QuickSearchRoute
 import com.gbros.tabslite.ui.search.navigateToArtistSongs
+import com.gbros.tabslite.ui.search.navigateToQuickSearch
+import com.gbros.tabslite.ui.search.quickSearchScreen
 import com.gbros.tabslite.ui.search.navigateToSearch
 import com.gbros.tabslite.ui.search.searchScreen
 import com.gbros.tabslite.ui.playlist.sharedPlaylistScreen
@@ -82,7 +85,13 @@ import com.gbros.tabslite.ui.tab.tabPane
 import com.gbros.tabslite.platform.EditionServices
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.utilities.OnKeyboardShortcut
-import com.gbros.tabslite.utilities.SearchShortcut
+import androidx.navigation.NavController
+import com.gbros.tabslite.utilities.AppShortcut
+import com.gbros.tabslite.utilities.appShortcut
+import com.gbros.tabslite.utilities.KeyboardShortcutHelp
+import com.gbros.tabslite.ui.common.KeyboardShortcutsDialog
+import com.gbros.tabslite.utilities.goBackInApp
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import com.gbros.tabslite.utilities.handleShortcut
 import com.gbros.tabslite.utilities.isSearchShortcut
 import com.gbros.tabslite.utilities.modifiers
@@ -181,17 +190,27 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         )
     }
 
-    // Ctrl+F on a screen without a search bar (whose own handler comes first) goes home and opens
-    // the search bar there
+    // Ctrl+F on a screen without a search bar (whose own handler comes first) opens one over it, which loses
+    // nothing written there
     OnKeyboardShortcut { event ->
         handleShortcut(event, Unit.takeIf { isSearchShortcut(event.key, event.modifiers) }) {
-            SearchShortcut.request()
-            navController.popUpToHome()
+            if (event.nativeKeyEvent.repeatCount == 0) navController.navigateToQuickSearch()
+            true
+        }
+    }
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    OnKeyboardShortcut { event ->
+        handleShortcut(event, appShortcut(event.key, event.modifiers)) { shortcut ->
+            if (event.nativeKeyEvent.repeatCount == 0) when (shortcut) {
+                AppShortcut.Back -> backDispatcher?.goBackInApp()
+                AppShortcut.ShowShortcuts -> KeyboardShortcutHelp.showList()
+            }
             true
         }
     }
 
     // over whichever screen is open
+    KeyboardShortcutHelp.shownList?.let { KeyboardShortcutsDialog(it, onDismiss = KeyboardShortcutHelp::closeList) }
     val sponsorNoticeViewModel = viewModel { SponsorNoticeViewModel(app.sponsorships) }
     val sponsorNotice by sponsorNoticeViewModel.state.collectAsStateWithLifecycle()
     sponsorNotice.notice?.let { SponsorNoticeDialog(it, onThank = sponsorNoticeViewModel::onThank, onDismiss = sponsorNoticeViewModel::onDismiss) }
@@ -280,9 +299,24 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToSearch = navController::navigateToSearch,
             onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
             onNavigateToPlaylistEntryByEntryId = { navController.navigateToPlaylistEntry(it, TabSource.SEARCH) },
-            onNavigateBack = navController::popUpToHome,
+            onNavigateBack = navController::leaveSearch,
             onNavigateToCreateTab = { songQuery -> navigateToCreateTab(null, songQuery) },
             tabPane = tabPane,
+        )
+
+        quickSearchScreen(
+            onNavigateToSearch = navController::navigateToSearch,
+            // Back from a tab picked here goes to the screen under the search bar
+            onNavigateToTabByTabId = {
+                navController.popBackStack()
+                navController.navigateToTab(it, TabSource.SEARCH)
+            },
+            onNavigateToPlaylistEntryByEntryId = {
+                navController.popBackStack()
+                navController.navigateToPlaylistEntry(it, TabSource.SEARCH)
+            },
+            // not if it's already closing, which would close the screen under it too
+            onNavigateBack = { if (navController.currentDestination?.hasRoute<QuickSearchRoute>() == true) navController.popBackStack() },
         )
 
         artistSongsScreen(
@@ -290,7 +324,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
             onNavigateToSearch = navController::navigateToSearch,
             onNavigateToTabByTabId = { navController.navigateToTab(it, TabSource.SEARCH) },
             onNavigateToPlaylistEntryByEntryId = { navController.navigateToPlaylistEntry(it, TabSource.SEARCH) },
-            onNavigateBack = navController::popUpToHome,
+            onNavigateBack = navController::leaveSearch,
             tabPane = tabPane,
         )
 
@@ -348,4 +382,9 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
 /** Logs a navigation to [destination], which this edition (without accounts) doesn't register */
 private fun logNoAccounts(destination: String) {
     AppLog.w("TabsLiteNavGraph", "Navigation to $destination, which this edition (without accounts) doesn't have")
+}
+
+/** Leaves the results of a search: back to the screen it was opened over with the shortcut, or else home */
+internal fun NavController.leaveSearch() {
+    if (!popBackStack<QuickSearchRoute>(inclusive = true)) popUpToHome()
 }

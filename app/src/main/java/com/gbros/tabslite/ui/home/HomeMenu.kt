@@ -4,6 +4,8 @@ import com.gbros.tabslite.utilities.UsageMetrics.TabSource
 import com.gbros.tabslite.utilities.launchFilePicker
 import android.content.Context
 import android.content.Intent
+import com.gbros.tabslite.utilities.hasHardwareKeyboard
+import com.gbros.tabslite.utilities.KeyboardShortcutHelp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -177,6 +179,7 @@ fun HomeMenu(
         onImportPlaylistsClicked = closingMenu { importPlaylistsPicker.launchFilePicker(context, BACKUP_MIME_TYPE) },
         onNavigateToTuner = onNavigateToTuner?.let { closingMenu(it) },
         onNavigateToAdvancedSettings = closingMenu(navigation.toAdvancedSettings),
+        onKeyboardShortcutsClicked = if (hasHardwareKeyboard()) closingMenu(KeyboardShortcutHelp::showList) else null,
         // without accounts, feedback is an email
         onSendFeedbackClicked = closingMenu {
             if (!state.sendsFeedbackByEmail) {

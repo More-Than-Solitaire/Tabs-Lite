@@ -587,6 +587,13 @@ final class RouterTests: XCTestCase {
         results.requestSearch()
         XCTAssertEqual(results.selectedTab, .favorites)
 
+        // it would interrupt writing a tab
+        let editor = Router()
+        editor.push(.createTabContent(songId: "song-1", tabId: nil, editTabId: nil, importUri: nil))
+        editor.requestSearch()
+        XCTAssertEqual(editor.selectedTab, .favorites)
+        XCTAssertFalse(editor.searchRequested)
+
         let link = Router()
         link.open(URL(string: "tabslite://search/creep")!)
         XCTAssertEqual(link.selectedTab, .search)
