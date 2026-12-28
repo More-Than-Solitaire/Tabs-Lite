@@ -15,6 +15,7 @@ import com.gbros.tabslite.data.cast.CastTransport
 import com.gbros.tabslite.data.cast.NoCastTransport
 import com.gbros.tabslite.data.create
 import com.gbros.tabslite.data.sync.RemotePlaylistStore
+import com.gbros.tabslite.data.sync.RemoteTagStore
 import com.gbros.tabslite.ui.tab.TabPdfWriter
 import com.gbros.tabslite.utilities.DocumentFiles
 import com.gbros.tabslite.utilities.DocumentFolders
@@ -40,6 +41,7 @@ fun createIosAppContainer(
     accountFunctions: AccountFunctions,
     purchases: ProPurchases?,
     remotePlaylists: RemotePlaylistStore,
+    remoteTags: RemoteTagStore,
     documents: DocumentFiles,
     folders: DocumentFolders,
     tabPdfWriter: TabPdfWriter,
@@ -65,6 +67,7 @@ fun createIosAppContainer(
         accountFunctions = accountFunctions,
         purchases = { purchases ?: NoProPurchases },
         remotePlaylists = remotePlaylists,
+        remoteTags = remoteTags,
         documents = documents,
         folders = folders,
         tabPdfWriter = tabPdfWriter,

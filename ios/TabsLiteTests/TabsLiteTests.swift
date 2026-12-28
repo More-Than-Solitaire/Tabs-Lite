@@ -334,6 +334,39 @@ final class FakeViewModelTests: XCTestCase {
         XCTAssertEqual(search.state.results[0].typeCounts, [.chords: 2, .ukulele: 1, .tabs: 1])
     }
 
+    func testTicksGoBackToWhatTheyWere() {
+        var ticks = ChecklistTicks()
+        ticks.toggle(1, withAll: [1], withSome: [2])
+        XCTAssertEqual(ticks.isTicked(1, withAll: [1], withSome: [2]), false)
+        XCTAssertEqual(ticks.unticked, [1])
+        ticks.toggle(1, withAll: [1], withSome: [2])
+        XCTAssertEqual(ticks.unticked, [])
+
+        XCTAssertNil(ticks.isTicked(2, withAll: [1], withSome: [2]))
+        ticks.toggle(2, withAll: [1], withSome: [2])
+        XCTAssertEqual(ticks.ticked, [2])
+        ticks.toggle(2, withAll: [1], withSome: [2])
+        XCTAssertEqual(ticks.unticked, [2])
+        ticks.toggle(2, withAll: [1], withSome: [2])
+        XCTAssertNil(ticks.isTicked(2, withAll: [1], withSome: [2]))
+    }
+
+    func testTagsAreFoundAndNamedWhateverTheirCase() {
+        let checklist = TagChecklistUiState(tags: [SongTag(tagId: 1, name: "Café"), SongTag(tagId: 2, name: "Easy")])
+        XCTAssertEqual(checklist.find("CAFE").map(\.tagId), [1])
+        XCTAssertEqual(checklist.find(" ").count, 2)
+        XCTAssertNil(checklist.newName("cafe"))
+        XCTAssertNil(checklist.newName("campfire", added: ["Campfire"]))
+        XCTAssertEqual(checklist.newName("  Campfire  songs "), "Campfire songs")
+    }
+
+    func testSearchingByTagFindsOnlyTheSongsWithEveryTag() {
+        let store = FakeStore()
+        let search = FakeSearchViewModel(store: store, query: "", tagIds: [1, 2])
+        XCTAssertTrue(search.state.isTagSearch)
+        XCTAssertEqual(search.state.taggedTabs.map(\.tabId), ["sample-amazing-grace"])
+    }
+
     func testSearchingAllTypesIsForThatSearchOnly() {
         let store = FakeStore()
         store.settings.searchTabTypes = [.chords]
@@ -752,7 +785,7 @@ final class ProGatingTests: XCTestCase {
         XCTAssertTrue(SponsorNoticeModifier.message(notice).hasPrefix("Pro has been sponsored for everyone by Sam and Kim, until "))
         let forAccount = SponsorNotice(names: ["Sam"], until: notice.until, isForAccount: true)
         XCTAssertTrue(SponsorNoticeModifier.message(forAccount).hasPrefix("Pro has been sponsored for you by Sam, until "))
-        XCTAssertTrue(SponsorNoticeModifier.benefits.hasPrefix("• Sync favorites and playlists\n• "))
+        XCTAssertTrue(SponsorNoticeModifier.benefits.hasPrefix("• Sync favorites, playlists and tags\n• "))
     }
 
     func testProCostsEightNinetyNineAYearOrNinetyNineCentsAMonth() {

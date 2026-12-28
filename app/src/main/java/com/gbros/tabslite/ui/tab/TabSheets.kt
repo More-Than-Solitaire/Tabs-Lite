@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.tab
 
+import com.gbros.tabslite.ui.common.TagsDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -25,6 +26,7 @@ internal class TabSheets(
     simplify: MutableState<Boolean>,
     viewMode: MutableState<Boolean>,
     note: MutableState<Boolean>,
+    tags: MutableState<Boolean>,
     editChoice: MutableState<Boolean>,
     importUri: MutableState<String?>,
     feedback: MutableState<Boolean>,
@@ -40,6 +42,9 @@ internal class TabSheets(
 
     /** The user's note on the tab */
     var note by note
+
+    /** The user's tags, to change which of them the tab has */
+    var tags by tags
 
     /** Whether to suggest a fix, add a version or edit the user's own tab; open it with [openEditChoice] */
     var editChoice by editChoice
@@ -79,13 +84,14 @@ internal fun rememberTabSheets(): TabSheets {
     val simplify = rememberSaveable { mutableStateOf(false) }
     val viewMode = rememberSaveable { mutableStateOf(false) }
     val note = rememberSaveable { mutableStateOf(false) }
+    val tags = rememberSaveable { mutableStateOf(false) }
     val editChoice = rememberSaveable { mutableStateOf(false) }
     val importUri = rememberSaveable { mutableStateOf<String?>(null) }
     val feedback = rememberSaveable { mutableStateOf(false) }
     val tvSettings = rememberSaveable { mutableStateOf(false) }
     val tvPlaylists = rememberSaveable { mutableStateOf(false) }
     val textAndLayout = rememberSaveable { mutableStateOf(false) }
-    return remember { TabSheets(simplify, viewMode, note, editChoice, importUri, feedback, tvSettings, tvPlaylists, textAndLayout) }
+    return remember { TabSheets(simplify, viewMode, note, tags, editChoice, importUri, feedback, tvSettings, tvPlaylists, textAndLayout) }
 }
 
 /** Makes the text a step [bigger] or smaller, and saves it */
@@ -115,6 +121,7 @@ internal fun TabSheetsHost(
         TextAndLayoutSheet(
             columns = state.songColumns,
             mostColumns = mostColumns,
+            compactSpacing = state.compactSpacing,
             monospace = state.fontStyle == FontStyle.Mono,
             onColumnsChange = actions.onSongColumnsChange,
             // closed, to see the song
@@ -122,6 +129,7 @@ internal fun TabSheetsHost(
                 sheets.textAndLayout = false
                 onFitText()
             },
+            onCompactSpacingChange = actions.onCompactSpacingChange,
             onMonospaceChange = { actions.onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
             onDismiss = { sheets.textAndLayout = false },
         )
@@ -141,6 +149,8 @@ internal fun TabSheetsHost(
 
     val tab = state.tab
     if (sheets.editChoice && tab != null) EditChoice(sheets, state, tab, navigation)
+
+    if (sheets.tags) TagsDialog(state.tagChecklist, onChange = actions.onTagsChanged, onDismiss = { sheets.tags = false })
 
     if (sheets.note && state.canEditNote && state.noteState == NoteState.Loaded) {
         NoteDialog(
@@ -231,6 +241,7 @@ internal fun TvTabSheetsHost(
                 },
                 onSimplify = { closeThen { sheets.openSimplify(chordActions.simplify) } },
                 onUseFlats = { chordActions.onUseFlatsToggled(it, UseFlatsToggleLocation.Menu) },
+                onCompactSpacing = actions.onCompactSpacingChange,
                 onMonospace = { actions.onFontStyleChange(if (it) FontStyle.Mono else FontStyle.Modern) },
                 onPreviousSong = { closeThen(navigation.toPreviousSong) },
                 onNextSong = { closeThen(navigation.toNextSong) },

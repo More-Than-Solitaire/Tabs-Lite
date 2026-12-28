@@ -70,6 +70,8 @@ fun PlaylistSongList(
     onToggleSelected: (entryId: Int) -> Unit = {},
     /** The tabs moderators answered about that the user hasn't seen the answer to, marked with an icon */
     newResponseTabIds: Set<String> = emptySet(),
+    /** The names of the user's tags on each song, by its tab's ID */
+    tagNames: Map<String, List<String>> = emptyMap(),
     /** Whether the playlist hasn't been read yet, so nothing is shown rather than the empty playlist card */
     isLoading: Boolean = false,
 ) {
@@ -154,6 +156,7 @@ fun PlaylistSongList(
                                 selecting = selectedEntryIds.isNotEmpty(),
                                 selected = entryId in selectedEntryIds,
                                 hasNewResponse = song.tab.tabId in newResponseTabIds,
+                                tags = tagNames[song.tab.tabId].orEmpty(),
                                 interactionSource = interactionSource,
                                 onClick = { if (selectedEntryIds.isEmpty()) onNavigateToPlaylistEntry(entryId) else onToggleSelected(entryId) },
                                 onLongClick = { onToggleSelected(entryId) },
@@ -235,6 +238,7 @@ private fun PlaylistSongRow(
     selecting: Boolean,
     selected: Boolean,
     hasNewResponse: Boolean,
+    tags: List<String>,
     interactionSource: MutableInteractionSource,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -264,7 +268,7 @@ private fun PlaylistSongRow(
                 handle()
             }
             // the check mark beside it shows whether it's picked
-            SongListItemRow(song = song, showSelectedIcon = false, hasNewResponse = hasNewResponse)
+            SongListItemRow(song = song, showSelectedIcon = false, hasNewResponse = hasNewResponse, tags = tags)
         }
     }
 }

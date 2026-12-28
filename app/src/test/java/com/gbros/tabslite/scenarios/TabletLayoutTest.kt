@@ -59,7 +59,7 @@ class TabletLayoutTest {
                     onRetry = {},
                     onNavigateToSongVersions = { _, _ -> },
                     onNavigateBack = {},
-                    onNavigateToSearch = {},
+                    onNavigateToSearch = { _, _ -> },
                     onNavigateToTab = {},
                     onNavigateToPlaylistEntry = {},
                 )

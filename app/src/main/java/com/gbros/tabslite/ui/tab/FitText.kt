@@ -54,10 +54,11 @@ internal fun rememberFitText(
                     density = density,
                     fontStyle = state.fontStyle,
                     notation = state.chords.chordNotation,
+                    compactSpacing = state.compactSpacing,
                 )
                 val longestFixedLine = longestFixedLine(content)
                 TabPageLayout.largestTextSize { candidate ->
-                    val layout = density.songColumnsLayout(columns, size, covered, bottom, longestFixedLine, candidate)
+                    val layout = density.songColumnsLayout(columns, size, covered, bottom, longestFixedLine, candidate, state.compactSpacing)
                     measurer.fits(content, candidate, layout.width, layout.readableHeight)
                 }
             }

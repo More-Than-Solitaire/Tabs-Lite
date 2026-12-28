@@ -59,12 +59,32 @@ final class MainFlowsUITests: XCTestCase {
         field.typeText("scarborough")
         waitUntilGone(text(containing: "Shenandoah"))
         XCTAssertTrue(text(containing: "Scarborough").exists)
-        app.buttons["Exact phrase"].firstMatch.tap()
+        // past the edge of the screen, and only a list scrolls by itself to what's tapped
+        let phrase = app.buttons["Exact phrase"].firstMatch
+        let row = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.8, dy: phrase.frame.midY))
+        row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: -app.frame.width * 0.6, dy: 0)))
+        phrase.tap()
         field.typeText("fair")
         XCTAssertEqual(field.value as? String, "scarborough \"fair\"")
         keepScreenshot("favorites-filter")
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(text(containing: "Shenandoah").waitForExistence(timeout: Self.wait))
+    }
+
+    /// A tag made in the sheet is on the song after Done
+    func testTaggingASong() {
+        launch("-route", "tabslite://tab/sample-shenandoah", "-openSheet", "tags")
+        let field = app.textFields["Find or create a tag"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.wait))
+        field.tap()
+        field.typeText("Campfire")
+        app.buttons["Create \"Campfire\""].firstMatch.tap()
+        keepScreenshot("tags")
+        // the keyboard has a Done of its own, which leaves the sheet open
+        app.navigationBars.buttons["Done"].firstMatch.tap()
+        waitUntilGone(field)
+        let tags = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Tags: Campfire")).firstMatch
+        XCTAssertTrue(tags.waitForExistence(timeout: Self.wait))
     }
 
     func testSettingsOpenFromTheGearAndClose() {

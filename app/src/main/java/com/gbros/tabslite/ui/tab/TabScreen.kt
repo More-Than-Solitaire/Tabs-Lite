@@ -358,6 +358,7 @@ private fun TabDestination(
             defaultFontSize = defaultFontSizeInSp,
             tabs = app.tabs,
             playlists = app.playlists,
+            songTags = app.tags,
             account = app.account,
             settings = app.settings,
             reviews = app.reviews,
@@ -569,6 +570,7 @@ private fun TabViewModel.tabActions(onSharePrivateTab: () -> Unit, onJoin: (() -
     onVersionsOpened = ::onVersionsOpened,
     onFavorite = ::onFavoriteButtonClick,
     onPlaylistsChanged = ::onPlaylistsChanged,
+    onTagsChanged = ::onTagsChanged,
     onCreatePlaylist = ::onCreatePlaylist,
     onExport = ::onExport,
     onZoom = ::onZoom,
@@ -577,6 +579,7 @@ private fun TabViewModel.tabActions(onSharePrivateTab: () -> Unit, onJoin: (() -
     onFontStyleChange = ::onFontStyleChange,
     onFitTextSize = ::onFitTextSize,
     onSongColumnsChange = ::onSongColumnsChange,
+    onCompactSpacingChange = ::onCompactSpacingChange,
     onViewModeChange = ::onViewModeChange,
     onImmersiveModeChange = ::onImmersiveModeChange,
     onRate = ::onRate,
@@ -849,6 +852,7 @@ fun TabScreen(
                 chosen = state.songColumns,
                 longestFixedLine = remember(state.content) { longestFixedLine(state.content) },
                 fontSizeSp = state.fontSizeSp,
+                compactSpacing = state.compactSpacing,
                 top = pageTop,
                 bottom = pageBottom,
             )
@@ -1125,6 +1129,7 @@ private fun TabBlock(
             textMeasurer = textMeasurer,
             // chords in the tab can't be opened with a remote, so there'd be no way to see what the mark means
             markSimplified = !isTv,
+            compactSpacing = state.compactSpacing,
             onChordClick = { chordActions.onChordClick(it.chord, it.original) }
         )
     }

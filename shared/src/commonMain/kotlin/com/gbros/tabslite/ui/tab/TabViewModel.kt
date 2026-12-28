@@ -10,6 +10,9 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.create.NewTabKind
 import com.gbros.tabslite.ui.common.PlaylistChecklistUiState
 import com.gbros.tabslite.ui.common.playlistsChangedMessage
+import com.gbros.tabslite.ui.common.TagChecklistUiState
+import com.gbros.tabslite.ui.common.changeTagsAndSay
+import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.ui.common.CreateOnWeb
 import com.gbros.tabslite.ui.common.createUserPlaylist
 import com.gbros.tabslite.ui.common.Message
@@ -213,7 +216,7 @@ data class AutoscrollUiState(
 ) {
     /** The delay between scrolls of 1 reference pixel ([AUTOSCROLL_REFERENCE_PX_PER_DP] per dp) for [sliderPosition], in ms, or null at the bottom of the slider, which stops scrolling without pausing */
     val delayMs: Float? get() = autoscrollDelayMs(sliderPosition)
-    /** [delayMs] for the tab as shown: longer the shorter that is, so the song takes about as long in every view mode */
+    /** [delayMs] for the tab as shown: longer the shorter that is, so the song takes about as long in every view mode and spacing */
     val shownDelayMs: Float? get() = delayMs?.let { it / heightRatio }
 }
 
@@ -471,6 +474,8 @@ data class TabUiState(
     val fontStyle: FontStyle = Settings().fontStyle,
     /** How many columns the tab is shown in, where there's room for more than one */
     val songColumns: SongColumns = Settings().songColumns,
+    /** Whether the tab has less space between its lines and sections */
+    val compactSpacing: Boolean = Settings().compactSpacing,
 
     /** Whether to hide the phone's status and navigation bars while the tab is open; always false without Pro */
     val immersiveMode: Boolean = Settings().immersiveMode,
@@ -489,6 +494,8 @@ data class TabUiState(
     val chordDetails: ChordDetailsUiState? = null,
     /** The user's playlists, with which of them have the tab */
     val playlistChecklist: PlaylistChecklistUiState = PlaylistChecklistUiState(),
+    /** The user's tags, with which of them the tab has */
+    val tagChecklist: TagChecklistUiState = TagChecklistUiState(),
     /** The chords in this tab in playing order, for following along */
     val chordSequence: ChordSequence = ChordSequence.EMPTY,
     /** The chord being played while following chords or calibrating, or null */
@@ -570,6 +577,8 @@ class TabViewModel(
     private val tabs: TabRepository,
     /** Favorites and the user's playlists */
     private val playlists: PlaylistRepository,
+    /** The user's tags for songs */
+    private val songTags: TagRepository,
     /** The signed-in user and their Pro status */
     private val account: AccountRepository,
     /** The user's settings */
@@ -906,13 +915,13 @@ class TabViewModel(
     )
 
     /** The tab's content in the user's view mode, or null until it's worked out */
-    private val shownContent: StateFlow<ShownContent?> = combine(transposed, settings.observe { it.tabViewMode }) { whole, chosen ->
+    private val shownContent: StateFlow<ShownContent?> = combine(transposed, settings.observe { it.tabViewMode }, settings.observe { it.compactSpacing }) { whole, chosen, compactSpacing ->
         if (whole == null) return@combine null
         val blocks = whole.content.contentBlocks
         val available = TabViewMode.availableFor(blocks)
         val viewMode = chosen.takeIf { it in available } ?: TabViewMode.Default
         val shown = viewMode.blocks(blocks, whole.notation)
-        ShownContent(whole, viewMode, available, shown, TabViewMode.heightRatio(shown, blocks))
+        ShownContent(whole, viewMode, available, shown, TabViewMode.heightRatio(shown, blocks, compactSpacing))
     }.flowOn(ioDispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** The instrument chords are shown for, with the tuning chosen for it (null for piano) */
@@ -1173,6 +1182,8 @@ class TabViewModel(
         val fontStyle: FontStyle,
         /** [TabUiState.songColumns] */
         val songColumns: SongColumns,
+        /** [TabUiState.compactSpacing] */
+        val compactSpacing: Boolean,
         /** The autoscroll button's opacity, from 0 to 1 (the default without Pro) */
         val autoscrollButtonOpacity: Float,
         /** Whether to hide the system bars while a tab is open (false without Pro) */
@@ -1193,6 +1204,8 @@ class TabViewModel(
         val hasAdminRole: Boolean,
         /** The user's own playlists, with which of them have the tab */
         val playlistChecklist: PlaylistChecklistUiState,
+        /** The user's tags, with which of them the tab has */
+        val tagChecklist: TagChecklistUiState,
     )
 
     /** What the screen shows that isn't about this tab */
@@ -1203,12 +1216,15 @@ class TabViewModel(
         combine(
             playlists.observePlaylists(),
             shownTabId.flatMapLatest { id -> if (id == null) flowOf(emptySet()) else playlists.observeUserPlaylistIdsOfTab(id) },
-        ) { all, withTab -> PlaylistChecklistUiState(all.lastChangedFirst(), withAll = withTab) },
+            songTags.tags,
+            shownTabId.flatMapLatest { id -> if (id == null) flowOf(emptySet()) else songTags.observeTagIdsOfTab(id) },
+        ) { all, withTab, tags, tagIds -> PlaylistChecklistUiState(all.lastChangedFirst(), withAll = withTab) to TagChecklistUiState(tags, withAll = tagIds) },
         account.currentUser,
-    ) { settings, isPlus, (uid, isAdmin, hasAdminRole), checklist, user ->
+    ) { settings, isPlus, (uid, isAdmin, hasAdminRole), (checklist, tagChecklist), user ->
         UserPart(
             fontStyle = settings.fontStyle,
             songColumns = settings.songColumns,
+            compactSpacing = settings.compactSpacing,
             autoscrollButtonOpacity = settings.autoscrollButtonOpacity(isPlus),
             immersiveMode = settings.immersiveMode(isPlus),
             volumeKeysSetSpeed = settings.volumeKeysSetSpeed,
@@ -1219,6 +1235,7 @@ class TabViewModel(
             isAdmin = isAdmin,
             hasAdminRole = hasAdminRole,
             playlistChecklist = checklist,
+            tagChecklist = tagChecklist,
         )
     }.distinctUntilChanged()
 
@@ -1311,6 +1328,7 @@ class TabViewModel(
             fontSizeSp = screen.fontSizeSp,
             fontStyle = user.fontStyle,
             songColumns = user.songColumns,
+            compactSpacing = user.compactSpacing,
             immersiveMode = user.immersiveMode,
             pageTurnerMode = user.pageTurnerMode,
             pageTurnerNeedsPro = user.pageTurnerNeedsPro,
@@ -1325,6 +1343,7 @@ class TabViewModel(
             chords = chordsPart.chords,
             chordDetails = chordsPart.details,
             playlistChecklist = user.playlistChecklist,
+            tagChecklist = user.tagChecklist,
             chordSequence = follow.sequence,
             currentChord = (screen.calibration?.eventIndex ?: followState?.eventIndex)?.let { follow.sequence.events.getOrNull(it) },
             calibration = screen.calibration,
@@ -2508,6 +2527,12 @@ class TabViewModel(
         }
     }
 
+    /** Adds tags to the tab and removes others from it */
+    fun onTagsChanged(change: TagRepository.Change) {
+        val tabId = resolvedTabId ?: return
+        songTags.changeTagsAndSay(setOf(tabId), change, from = "tab") { message -> screen.update { it.copy(userMessage = message) } }
+    }
+
     /** Submits the user's own private or declined tab for review */
     fun onSubmitForReview() = changeOwnTab("set to pending") { tabs.setOwnTabStatus(it, OwnTabStatus.Pending) }
 
@@ -2655,6 +2680,11 @@ class TabViewModel(
     /** Shows tabs in [columns], in this tab and in other tabs */
     fun onSongColumnsChange(columns: SongColumns) {
         viewModelScope.launch { settings.setSongColumns(columns) }
+    }
+
+    /** Shows this and other tabs with less space between their lines and sections, or with the usual space */
+    fun onCompactSpacingChange(compact: Boolean) {
+        viewModelScope.launch { settings.setCompactSpacing(compact) }
     }
 
     /** Shows this and other tabs in [mode] */

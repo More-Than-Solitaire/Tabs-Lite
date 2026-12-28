@@ -12,6 +12,7 @@ struct TabHeader: View {
     let onDraft: (DraftSummary) -> Void
     let onSignIn: () -> Void
     let onEditNote: () -> Void
+    let onEditTags: () -> Void
     @State private var showingDetails = false
     @State private var showingVersions = false
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -36,6 +37,12 @@ struct TabHeader: View {
             }
             if !isShort { summary }
             if showingDetails { details }
+            if !state.tagChecklist.names.isEmpty {
+                Button(action: onEditTags) { TagNames(names: state.tagChecklist.names).font(.subheadline) }
+                    .buttonStyle(.plain)
+                    .hoverEffect()
+                    .accessibilityHint(L.s("action_edit_tags"))
+            }
             note
         }
         .frame(maxWidth: .infinity, alignment: .leading)

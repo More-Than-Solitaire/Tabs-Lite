@@ -46,6 +46,7 @@ final class SharedApp {
             accountFunctions: BridgedAccountFunctions(functions: functions),
             purchases: purchases,
             remotePlaylists: BridgedRemotePlaylistStore(firestore: firestore),
+            remoteTags: BridgedRemoteTagStore(firestore: firestore),
             documents: PickedDocumentFiles(),
             folders: PickedDocumentFolders(),
             tabPdfWriter: IosTabPdfWriter(),
@@ -95,7 +96,9 @@ final class SharedViewModelFactory: ViewModelFactory {
     private var kotlin: Shared.IosViewModels { app.viewModels }
 
     func home() -> any HomeViewModeling { HomeAdapter(kotlin.home()) }
-    func search(query: String) -> any SearchViewModeling { SearchAdapter(kotlin.search(query: query)) }
+    func search(query: String, tagIds: Set<Int>) -> any SearchViewModeling {
+        SearchAdapter(kotlin.search(query: query, tagIds: Set(tagIds.map { KotlinInt(int: Int32($0)) })))
+    }
     func artistSongs(artistId: String) -> any SearchViewModeling { SearchAdapter(kotlin.artistSongs(artistId: artistId)) }
 
     func songVersions(songId: String, type: SharedStubs.TabType?) -> any SongVersionViewModeling {
@@ -115,6 +118,7 @@ final class SharedViewModelFactory: ViewModelFactory {
     func advancedSettings() -> any AdvancedSettingsViewModeling { AdvancedSettingsAdapter(kotlin.advancedSettings()) }
     func reviewResponses() -> any ReviewResponsesViewModeling { ReviewResponsesAdapter(kotlin.reviewResponses()) }
     func drafts() -> any DraftsViewModeling { DraftsAdapter(kotlin.drafts()) }
+    func manageTags() -> any ManageTagsViewModeling { ManageTagsAdapter(kotlin.manageTags()) }
     func account() -> any AccountViewModeling { AccountAdapter(kotlin.account()) }
     func join(target: SharedStubs.SharingRules.Target, id: String, secret: String) -> any JoinViewModeling {
         switch target {

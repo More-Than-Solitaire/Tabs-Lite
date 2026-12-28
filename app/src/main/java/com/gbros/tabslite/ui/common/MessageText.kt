@@ -66,6 +66,9 @@ fun Message.stringRes(): Int = when (this) {
     Message.TabLoadUnexpectedError -> R.string.message_tab_load_unexpected_error
     Message.TabNotFound -> R.string.message_tab_not_found
     Message.TabNotOnTv -> R.string.message_tab_not_on_tv
+    Message.TagsChanged -> R.string.message_tags_changed
+    Message.TagsChangeFailed -> R.string.message_tags_change_failed
+    Message.TagsFull -> R.string.message_tags_full
     Message.TabPlaylistEntryNotFound -> R.string.message_tab_playlist_entry_not_found
     Message.DraftDeleted -> R.string.message_draft_deleted
     Message.TabSentWithoutChanges -> R.string.message_tab_sent_without_changes

@@ -91,7 +91,7 @@ class PlaylistWritesTest {
         assertEquals(emptyList<String>(), tabIdsIn(gig))
         assertFalse(dataAccess.getTabMembership("1").inPlaylist)
         // its tab is no longer kept for a playlist
-        assertEquals(1, dataAccess.clearContentOfTabsNotInPlaylists(emptyList()))
+        assertEquals(1, dataAccess.clearContentOfUnsavedTabs(emptyList()))
     }
 
     @Test

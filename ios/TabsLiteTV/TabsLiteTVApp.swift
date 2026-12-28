@@ -64,6 +64,7 @@ final class TVSharedApp {
             accountFunctions: BridgedAccountFunctions(functions: functions),
             purchases: purchases,
             remotePlaylists: BridgedRemotePlaylistStore(firestore: firestore),
+            remoteTags: BridgedRemoteTagStore(firestore: firestore),
             feedback: SentryFeedbackSender(),
             errorReporter: sentry ? SentryErrorReporter() : nil,
             metrics: sentry ? SentryMetricsSink() : nil
@@ -137,7 +138,7 @@ enum TVScreens {
     static func home() -> any HomeViewModeling { useFakes ? fakes.home() : HomeAdapter(kotlin.home()) }
 
     static func search(_ query: String) -> any SearchViewModeling {
-        useFakes ? fakes.search(query: query) : SearchAdapter(kotlin.search(query: query))
+        useFakes ? fakes.search(query: query, tagIds: []) : SearchAdapter(kotlin.search(query: query, tagIds: []))
     }
 
     static func artistSongs(_ artistId: String) -> any SearchViewModeling {

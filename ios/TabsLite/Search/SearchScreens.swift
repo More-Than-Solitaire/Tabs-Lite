@@ -24,7 +24,7 @@ struct SearchHomeScreen: View {
         }
         .navigationTitle(L.s("app_action_description_search"))
         // on a phone the system puts the field in the tab bar; beside a tab on an iPad it would only be an icon
-        .tabSearch(viewModel.tabSearchBarViewModel, placement: router.isSplit ? .navigationBarDrawer(displayMode: .always) : .automatic) { router.push(.search(query: $0)) }
+        .tabSearch(viewModel.tabSearchBarViewModel, placement: router.isSplit ? .navigationBarDrawer(displayMode: .always) : .automatic) { router.push(.search(query: $0, tagIds: $1)) }
         .toolbar { ToolbarItem(placement: .topBarLeading) { SettingsButton() } }
     }
 }
@@ -41,6 +41,7 @@ struct SearchResultsScreen: View {
 
     var body: some View {
         List {
+            if state.isTagSearch { taggedSongs }
             if let selected = state.selectedTypes {
                 Section {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -93,7 +94,7 @@ struct SearchResultsScreen: View {
         .overlay { emptyState }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .tabSearch(viewModel.tabSearchBarViewModel) { router.push(.search(query: $0)) }
+        .tabSearch(viewModel.tabSearchBarViewModel) { router.push(.search(query: $0, tagIds: $1)) }
         // a page can add no rows (all of another type) or the last row can already be on screen, so its onAppear
         // doesn't run again: check again whenever the results or loading change (`SearchScreen.kt` does too)
         .onChange(of: state.loadingState) { loadMoreIfAtEnd() }
@@ -101,6 +102,41 @@ struct SearchResultsScreen: View {
     }
 
     private func loadMoreIfAtEnd() { viewModel.loadMore(ifAtEndOf: visibleIds) }
+
+    /// The user's songs with the tags they search by, which are chips that remove them
+    @ViewBuilder private var taggedSongs: some View {
+        Section {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(state.tags) { tag in
+                        Button { remove(tag) } label: { FilterRowLabel(text: tag.name, systemImage: "xmark", isActive: true) }
+                            .accessibilityLabel(L.s("action_remove_filter", tag.name))
+                    }
+                    Text(L.s("search_tagged_songs_only")).font(.subheadline).foregroundStyle(.secondary)
+                }
+                // each button is its own: in a list, a plain row would send a tap to all of them
+                .buttonStyle(.borderless)
+                .padding(.horizontal)
+            }
+            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+        }
+        Section {
+            ForEach(state.taggedTabs, id: \.tabId) { tab in
+                NavigationLink(value: Route.tab(tabId: tab.tabId)) { SongRow(tab: tab).tabMenu(tab) }
+                    .highlightedWhenOpen(.tab(tabId: tab.tabId))
+            }
+        }
+    }
+
+    /// Searches again without `tag`, or goes back if there's nothing left to search for
+    private func remove(_ tag: SongTag) {
+        let left = Set(state.tags.map(\.tagId)).subtracting([tag.tagId])
+        if left.isEmpty && state.query.trimmingCharacters(in: .whitespaces).isEmpty {
+            router.pop()
+        } else {
+            router.push(.search(query: state.query, tagIds: left))
+        }
+    }
 
     /// Whether the results end with writing a tab for the song searched for (`SearchScreen.kt`'s `WriteTabRow`)
     private var canWriteTab: Bool {
@@ -120,7 +156,11 @@ struct SearchResultsScreen: View {
     }
 
     @ViewBuilder private var emptyState: some View {
-        if state.results.isEmpty {
+        if state.isTagSearch {
+            if state.taggedTabs.isEmpty && state.loadingState == .success {
+                ContentUnavailableView(L.s("message_no_tagged_songs"), systemImage: "tag")
+            }
+        } else if state.results.isEmpty {
             if let error = L.error(state.loadingState) {
                 ContentUnavailableView {
                     Label(L.s("error"), systemImage: "wifi.exclamationmark")
@@ -144,7 +184,7 @@ struct SearchResultsScreen: View {
 
     private var title: String {
         switch purpose {
-        case .search: state.query
+        case .search: state.query.isEmpty ? L.s("app_action_description_search") : state.query
         case .artist: state.results.first?.song.artistName ?? ""
         }
     }
@@ -254,6 +294,6 @@ struct SongVersionScreen: View {
         }
         .navigationTitle(state.songName)
         .navigationBarTitleDisplayMode(.inline)
-        .tabSearch(viewModel.tabSearchBarViewModel) { router.push(.search(query: $0)) }
+        .tabSearch(viewModel.tabSearchBarViewModel) { router.push(.search(query: $0, tagIds: $1)) }
     }
 }

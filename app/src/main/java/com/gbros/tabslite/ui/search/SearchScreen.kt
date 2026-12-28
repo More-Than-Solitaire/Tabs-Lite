@@ -1,5 +1,9 @@
 package com.gbros.tabslite.ui.search
 
+import androidx.compose.foundation.clickable
+import com.gbros.tabslite.ui.common.SongListItem
+import com.gbros.tabslite.ui.common.RemovableFilterChip
+import com.gbros.tabslite.data.tag.SongTag
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -68,17 +72,17 @@ import com.gbros.tabslite.ui.common.label
 import kotlinx.serialization.Serializable
 
 
-/** Search results for a query, as typed in a search bar */
+/** Search results for a query, as typed in a search bar; with [tagIds], of the user's songs that have all of those tags */
 @Serializable
-data class SearchRoute(val query: String)
+data class SearchRoute(val query: String, val tagIds: List<Int> = emptyList())
 
 /** Every song by an artist, from an artist name on a tab */
 @Serializable
 data class ArtistSongsRoute(val artistId: String, val artistName: String = "")
 
-/** Opens the search results for [query] */
-fun NavController.navigateToSearch(query: String) {
-    navigate(SearchRoute(query))
+/** Opens the search results for [query], only of songs with all the tags [tagIds] if there are any */
+fun NavController.navigateToSearch(query: String, tagIds: Set<Int>) {
+    navigate(SearchRoute(query, tagIds.toList()))
 }
 
 /** Opens every song by the artist with [artistId] */
@@ -89,7 +93,7 @@ fun NavController.navigateToArtistSongs(artistId: String, artistName: String) {
 /** Registers the search results' destination: search by title (the normal search) */
 fun NavGraphBuilder.searchScreen(
     onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
-    onNavigateToSearch: (String) -> Unit,
+    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
     onNavigateToTabByTabId: (tabId: String) -> Unit,
     onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
     onNavigateBack: () -> Unit,
@@ -98,8 +102,10 @@ fun NavGraphBuilder.searchScreen(
     tabPane: TabPane? = null,
 ) {
     composable<SearchRoute> { navBackStackEntry ->
+        val route = navBackStackEntry.toRoute<SearchRoute>()
         SearchDestination(
-            query = navBackStackEntry.toRoute<SearchRoute>().query,
+            query = route.query,
+            tagIds = route.tagIds.toSet(),
             onNavigateToSongId = onNavigateToSongId,
             onNavigateToSearch = onNavigateToSearch,
             onNavigateBack = onNavigateBack,
@@ -114,7 +120,7 @@ fun NavGraphBuilder.searchScreen(
 /** Registers the destination with every song by an artist */
 fun NavGraphBuilder.artistSongsScreen(
     onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
-    onNavigateToSearch: (String) -> Unit,
+    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
     onNavigateToTabByTabId: (tabId: String) -> Unit,
     onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
     onNavigateBack: () -> Unit,
@@ -139,10 +145,11 @@ fun NavGraphBuilder.artistSongsScreen(
 @Composable
 private fun SearchDestination(
     query: String = "",
+    tagIds: Set<Int> = emptySet(),
     artistId: String? = null,
     artistName: String = "",
     onNavigateToSongId: (songId: String, type: TabType?) -> Unit,
-    onNavigateToSearch: (String) -> Unit,
+    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToTabByTabId: (tabId: String) -> Unit,
     onNavigateToPlaylistEntryByEntryId: (playlistEntryId: Int) -> Unit,
@@ -150,7 +157,7 @@ private fun SearchDestination(
     tabPane: TabPane?,
 ) {
     val app = LocalContext.current.appContainer
-    val viewModel = viewModel { SearchViewModel(query, artistId, app.tabs, app.settings, app.account, artistName) }
+    val viewModel = viewModel { SearchViewModel(query, artistId, app.tabs, app.tags, app.settings, app.account, artistName, tagIds) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchBar = rememberTabsSearchBarState(viewModel.tabSearchBarViewModel)
 
@@ -181,7 +188,7 @@ fun SearchScreen(
     onRetry: () -> Unit,
     onNavigateToSongVersions: (songId: String, type: TabType?) -> Unit,
     onNavigateBack: () -> Unit,
-    onNavigateToSearch: (query: String) -> Unit,
+    onNavigateToSearch: (query: String, tagIds: Set<Int>) -> Unit,
     onNavigateToTab: (tabId: String) -> Unit,
     onNavigateToPlaylistEntry: (entryId: Int) -> Unit,
     /** Writes a tab for the song searched for, or null where there's no query to write one for */
@@ -208,6 +215,18 @@ fun SearchScreen(
 
         state.selectedTypes?.let { selectedTypes ->
             TabTypeFilter(selectedTypes = selectedTypes, onTypeToggled = onTypeToggled)
+        }
+
+        if (state.isTagSearch) {
+            TaggedSongs(
+                state = state,
+                onRemoveTag = { tag ->
+                    val left = state.tags.mapTo(mutableSetOf()) { it.tagId } - tag.tagId
+                    if (left.isEmpty() && state.query.isBlank()) onNavigateBack() else onNavigateToSearch(state.query, left)
+                },
+                onNavigateToTab = onNavigateToTab,
+            )
+            return@Column
         }
 
         // without accounts, tabs are written on the website
@@ -288,6 +307,30 @@ fun SearchScreen(
     // search bar is open, Back is left to it, to close it
     BackHandler(enabled = !searchBar.expanded) {
         onNavigateBack()
+    }
+}
+
+/** The user's songs with the tags they search by, which are chips that remove them */
+@Composable
+private fun TaggedSongs(state: SearchUiState, onRemoveTag: (SongTag) -> Unit, onNavigateToTab: (tabId: String) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.readableWidth(ListMaxWidth).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+    ) {
+        for (tag in state.tags) RemovableFilterChip(tag.name, onRemove = { onRemoveTag(tag) })
+        Text(stringResource(R.string.search_tagged_songs_only), style = MaterialTheme.typography.bodyMedium)
+    }
+    if (state.taggedTabs.isEmpty()) {
+        if (state.loadingState is LoadingState.Success) CenteredMessage { InfoCard(text = stringResource(R.string.message_no_tagged_songs)) }
+        return
+    }
+    CenteredListWidth(contentPadding = navigationBarPadding()) { sides ->
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = sides) {
+            items(items = state.taggedTabs, key = { it.tabId }) { tab ->
+                SongListItem(song = tab, modifier = Modifier.clickable { onNavigateToTab(tab.tabId) })
+            }
+        }
     }
 }
 
@@ -390,7 +433,7 @@ private fun SearchScreenPreview() {
             onRetry = {},
             onNavigateToSongVersions = { _, _ -> },
             onNavigateBack = {},
-            onNavigateToSearch = {},
+            onNavigateToSearch = { _, _ -> },
             onNavigateToTab = {},
             onNavigateToPlaylistEntry = {},
             onNavigateToCreateTab = {}
@@ -410,7 +453,7 @@ private fun SearchScreenPreviewError() {
             onRetry = {},
             onNavigateToSongVersions = { _, _ -> },
             onNavigateBack = {},
-            onNavigateToSearch = {},
+            onNavigateToSearch = { _, _ -> },
             onNavigateToTab = {},
             onNavigateToPlaylistEntry = {},
         )
