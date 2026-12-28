@@ -166,7 +166,7 @@ extension SharedStubs.CreateTabUiState {
         isAdmin = state.isAdmin
         isOwnTabPrivate = state.isOwnTabPrivate
         wasPublished = state.wasPublished
-        newVersionOf = state.newVersionOf.map { SharedStubs.NewVersionOf(songId: $0.songId, tabId: $0.tabId, openReview: $0.openReview) }
+        newVersionOf = state.newVersionOf.map { SharedStubs.NewVersionOf(songId: $0.songId, tabId: $0.tabId, openReview: $0.openReview, draft: $0.draft) }
         submissionStatus = SharedStubs.LoadingState(state.submissionStatus)
         createdTabId = state.createdTabId
         problems = state.problems.map { $0.sameCase(in: SharedStubs.SubmitProblem.self) }

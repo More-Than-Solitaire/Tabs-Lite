@@ -7,6 +7,7 @@ import com.gbros.tabslite.utilities.AppLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.ui.common.Message
+import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.AccountRepository
 import com.gbros.tabslite.data.FontStyle
@@ -110,6 +111,8 @@ data class HomeUiState(
     val selection: SongSelectionUiState = SongSelectionUiState(),
     /** What moderators answered about the user's tabs and fixes that the user hasn't seen, latest first; the menu says so */
     val newResponses: List<ReviewResponse> = emptyList(),
+    /** How many unfinished tabs are saved on this device, which the menu links to if there are any; 0 without accounts, whose tabs are written on the website */
+    val draftCount: Int = 0,
 
     /**
      * The device storage was full when the app started, so it runs on an in-memory copy of the saved
@@ -157,6 +160,7 @@ interface StorageStatus {
 
 /** The home screen: Favorites, Popular, the user's playlists, and the main menu's actions */
 class HomeViewModel(
+    /** The search bar's suggestions, and the drafts */
     tabs: TabRepository,
     /** Favorites, Popular and the user's playlists, and backups of them */
     private val playlists: PlaylistRepository,
@@ -182,6 +186,9 @@ class HomeViewModel(
         val userMessage: UserMessage? = null,
         val pendingImport: PlaylistBackup.ReadResult.Success? = null,
     )
+
+    /** The parts of [state] that don't fit in its other groups */
+    private data class Extras(val import: Progress, val playlistQuery: String, val newResponses: List<ReviewResponse>, val drafts: List<DraftSummary>)
 
     /** This screen's own progress and message; its message is shown before the running import's */
     private val progress = MutableStateFlow(Progress())
@@ -238,9 +245,10 @@ class HomeViewModel(
         combine(playlists.sharedSyncIds, playlists.sharedWithPeopleSyncIds) { link, people -> link to people },
         combine(account.isPlus, account.currentUser) { isPlus, user -> isPlus to user?.email },
         progress,
-        combine(runningImport, playlistQuery, reviews.unread, ::Triple),
-    ) { state, (shared, withPeople), (isPlus, email), progress, (import, query, newResponses) ->
+        combine(runningImport, playlistQuery, reviews.unread, tabs.drafts, ::Extras),
+    ) { state, (shared, withPeople), (isPlus, email), progress, (import, query, newResponses, drafts) ->
         state.copy(
+            draftCount = if (account.accountsAvailable) drafts.size else 0,
             newResponses = newResponses,
             playlists = filterPlaylists(state.playlists, query),
             playlistQuery = query,

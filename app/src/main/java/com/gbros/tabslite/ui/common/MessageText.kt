@@ -64,6 +64,7 @@ fun Message.stringRes(): Int = when (this) {
     Message.TabNotFound -> R.string.message_tab_not_found
     Message.TabNotOnTv -> R.string.message_tab_not_on_tv
     Message.TabPlaylistEntryNotFound -> R.string.message_tab_playlist_entry_not_found
+    Message.DraftDeleted -> R.string.message_draft_deleted
     Message.TabSentWithoutChanges -> R.string.message_tab_sent_without_changes
     Message.TabReloaded -> R.string.message_tab_reloaded
     Message.TabReloadedResetZoom -> R.string.message_tab_reloaded_reset_zoom

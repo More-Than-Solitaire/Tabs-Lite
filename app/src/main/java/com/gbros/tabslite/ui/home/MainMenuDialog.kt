@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.GraphicEq
@@ -97,6 +98,10 @@ fun MainMenuDialog(
     newResponses: List<ReviewResponse> = emptyList(),
     /** Opens the tab of the only one of [newResponses], or the list of them */
     onNewResponsesClicked: () -> Unit = {},
+    /** How many unfinished tabs the user has; the link to them is hidden when it's 0 */
+    draftCount: Int = 0,
+    /** Opens the list of unfinished tabs */
+    onDraftsClicked: () -> Unit = {},
 ) {
     // a TV has no files to pick, no browser for the links, and creating a tab needs a touchscreen
     val isTv = LocalIsTv.current
@@ -124,6 +129,14 @@ fun MainMenuDialog(
                         if (!isTv) add { shape ->
                             MenuSection(shape = shape) {
                                 CreateImportButtons(onCreateTabClicked = onCreateTabClicked, onImportTabClicked = onImportTabClicked)
+                                if (draftCount > 0) {
+                                    MenuRow(
+                                        icon = Icons.Default.EditNote,
+                                        title = stringResource(id = R.string.menu_action_drafts, draftCount),
+                                        onClick = onDraftsClicked,
+                                        showChevron = true
+                                    )
+                                }
                             }
                         }
                         add { shape ->
@@ -447,6 +460,7 @@ private fun MainMenuDialogPreview() {
     AppTheme {
         MainMenuDialog(
             newResponses = listOf(ReviewResponse("1", accountUid = "", isFix = false, isApproved = false, songName = "Wonderwall", artistName = "Oasis")),
+            draftCount = 3,
             onDismissRequest = {},
             onNavigateToAccount = {},
             onCreateTabClicked = {},

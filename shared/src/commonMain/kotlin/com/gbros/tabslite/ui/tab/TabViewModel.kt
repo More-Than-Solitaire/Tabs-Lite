@@ -56,6 +56,7 @@ import com.gbros.tabslite.data.playlist.Playlist
 import com.gbros.tabslite.data.playlist.SavedTab
 import com.gbros.tabslite.data.playlist.lastChangedFirst
 import com.gbros.tabslite.data.playlist.PlaylistEntry
+import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.ReviewOutcome
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.tab.SuggestedFix
@@ -415,6 +416,8 @@ data class TabUiState(
     val versionGroups: List<VersionGroup> = emptyList(),
     /** What the user has to do with each version in [versionGroups], by tab ID; one they have nothing to do with isn't in it */
     val versionMarks: Map<String, VersionMarks> = emptyMap(),
+    /** The user's unfinished tabs for this song, which the version menu lists too: last edited first; none without accounts */
+    val drafts: List<DraftSummary> = emptyList(),
     /** The user playlist this tab was opened from, or null if it wasn't opened from one */
     val playlist: TabPlaylistUiState? = null,
     /** How many stars the signed-in user rated this tab with, if they have */
@@ -1022,6 +1025,11 @@ class TabViewModel(
     /** What the version picker lists, with [TabUiState.versionMarks] */
     private data class Versions(val groups: List<VersionGroup> = emptyList(), val marks: Map<String, VersionMarks> = emptyMap())
 
+    /** The user's drafts for the song, as [TabUiState.drafts] */
+    private val songDrafts: Flow<List<DraftSummary>> = source.map { it?.tab?.songId }.distinctUntilChanged().flatMapLatest { songId ->
+        if (songId.isNullOrBlank() || !account.accountsAvailable) flowOf(emptyList()) else tabs.observeDraftsOfSong(songId)
+    }
+
     /** Everyone's private and taken-down versions of the song while admin mode is on, so turning it on adds them to an open tab's picker */
     private val hiddenVersions: Flow<List<Tab>> = combine(source.map { it?.tab?.songId }, account.isAdmin, ::Pair)
         .distinctUntilChanged()
@@ -1082,7 +1090,7 @@ class TabViewModel(
     private data class TabPart(val state: TabUiState, val savedTranspose: Int?)
 
     /** What the screen shows about the tab shown */
-    private val tabPart: Flow<TabPart> = combine(source, transposed, isFavorite, songVersions, playlist) { source, transposed, isFavorite, versions, playlist ->
+    private val tabPart: Flow<TabPart> = combine(source, transposed, isFavorite, combine(songVersions, songDrafts, ::Pair), playlist) { source, transposed, isFavorite, (versions, drafts), playlist ->
         val content = transposed?.content
         TabPart(
             TabUiState(
@@ -1094,6 +1102,7 @@ class TabViewModel(
                 isFavorite = isFavorite,
                 versionGroups = versions.groups,
                 versionMarks = versions.marks,
+                drafts = drafts,
                 playlist = playlist,
                 ownFix = source?.ownFix,
             ),

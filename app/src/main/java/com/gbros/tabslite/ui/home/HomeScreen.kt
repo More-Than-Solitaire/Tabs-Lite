@@ -48,14 +48,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -130,6 +133,7 @@ fun NavGraphBuilder.homeScreen(
     onNavigateToTuner: () -> Unit,
     onNavigateToAdvancedSettings: () -> Unit,
     onNavigateToReviewResponses: () -> Unit,
+    onNavigateToDrafts: () -> Unit,
     /** Shows a tab beside the lists on a wide window */
     tabPane: TabPane? = null,
 ) {
@@ -199,6 +203,7 @@ fun NavGraphBuilder.homeScreen(
                     toTuner = onNavigateToTuner,
                     toAdvancedSettings = onNavigateToAdvancedSettings,
                     toReviewResponses = onNavigateToReviewResponses,
+                    toDrafts = onNavigateToDrafts,
                 ),
             )
         }
@@ -257,6 +262,8 @@ class HomeNavigation(
     val toAdvancedSettings: () -> Unit = {},
     /** The list of what moderators answered about the user's tabs and fixes */
     val toReviewResponses: () -> Unit = {},
+    /** The list of unfinished tabs */
+    val toDrafts: () -> Unit = {},
 )
 
 /** The home screen: Favorites, Popular and the playlists, with search and the main menu */
@@ -622,7 +629,7 @@ private fun HomePhoneLayout(
                 contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp),
                 pageSpacing = 8.dp,
             ) { page ->
-                sortByDropdown(pages[page])
+                UnlessHiddenFromKeyboard(sortPagerState, page) { sortByDropdown(pages[page]) }
             }
         }
 
@@ -635,7 +642,7 @@ private fun HomePhoneLayout(
             modifier = Modifier
                 .fillMaxHeight()
         ) { page ->
-            pageContent(pages[page])
+            UnlessHiddenFromKeyboard(pagerState, page) { pageContent(pages[page]) }
         }
     }
 
@@ -668,6 +675,18 @@ private fun HomePhoneLayout(
                 )
             }
     }
+}
+
+/**
+ * [page] of the pager, left out while it's off the screen and a keyboard or remote moves the focus: Tab would move it
+ * there and scroll the pager. Its saved state is kept.
+ */
+@Composable
+private fun UnlessHiddenFromKeyboard(pagerState: PagerState, page: Int, content: @Composable () -> Unit) {
+    val usingKeys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val shown by remember(pagerState, page) { derivedStateOf { pagerState.currentPage == page || pagerState.isScrollInProgress } }
+    val savedState = rememberSaveableStateHolder()
+    if (shown || !usingKeys) savedState.SaveableStateProvider(page, content)
 }
 
 /** How a page's tab or navigation rail item shows it */

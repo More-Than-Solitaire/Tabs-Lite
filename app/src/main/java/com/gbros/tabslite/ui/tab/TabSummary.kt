@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.DropdownMenu
@@ -43,7 +44,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.gbros.tabslite.R
+import com.gbros.tabslite.data.tab.DraftSummary
 import com.gbros.tabslite.data.tab.Tab
+import com.gbros.tabslite.ui.common.editedAgo
+import com.gbros.tabslite.ui.common.label
+import androidx.compose.material3.HorizontalDivider
 import com.gbros.tabslite.ui.common.difficultyLabel
 import com.gbros.tabslite.ui.common.versionMenuDetails
 import com.gbros.tabslite.ui.common.versionMenuTitle
@@ -78,6 +83,10 @@ fun TabSummary(
     /** [TabUiState.versionMarks] */
     versionMarks: Map<String, VersionMarks> = emptyMap(),
     onNavigateToTabById: (String) -> Unit,
+    /** [TabUiState.drafts] */
+    drafts: List<DraftSummary> = emptyList(),
+    /** Opens the editor for one of [drafts] */
+    onNavigateToDraft: (DraftSummary) -> Unit = {},
     /** The version menu opened */
     onVersionsOpened: () -> Unit = {},
     /** Whether to show the version picker and [controls]; a TV has them in its settings panel instead */
@@ -94,7 +103,7 @@ fun TabSummary(
     if (!showVersions) return details(Modifier)
 
     val versions = @Composable {
-        VersionPicker(version, tabId, versionGroups, versionMarks, onNavigateToTabById, onVersionsOpened)
+        VersionPicker(version, tabId, versionGroups, versionMarks, drafts, onNavigateToTabById, onNavigateToDraft, onVersionsOpened)
     }
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         if (maxWidth >= ONE_ROW_WIDTH * LocalDensity.current.fontScale) {
@@ -129,14 +138,16 @@ private fun tabDetails(difficulty: String, tuning: String, capo: Int, key: Strin
     tuning.ifBlank { null },
 ).joinToString(" · ")
 
-/** A button with the version shown, which opens a menu of [versionGroups], each version with what sets it apart and its rating */
+/** A button with the version shown, which opens a menu of [versionGroups], each version with what sets it apart and its rating, after the user's [drafts] for the song */
 @Composable
 private fun VersionPicker(
     version: Int,
     tabId: String,
     versionGroups: List<VersionGroup>,
     versionMarks: Map<String, VersionMarks>,
+    drafts: List<DraftSummary>,
     onNavigateToTabById: (String) -> Unit,
+    onNavigateToDraft: (DraftSummary) -> Unit,
     onOpened: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -152,6 +163,19 @@ private fun VersionPicker(
             Icon(Icons.Default.ArrowDropDown, contentDescription = stringResource(R.string.tab_tv_versions))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            // first, since the versions can take more than the screen's height
+            drafts.forEach { draft ->
+                DropdownMenuItem(
+                    text = { DraftOption(draft) },
+                    leadingIcon = { Icon(Icons.Default.EditNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    onClick = {
+                        expanded = false
+                        onNavigateToDraft(draft)
+                    },
+                    modifier = Modifier.widthIn(min = VERSION_MENU_MIN_WIDTH),
+                )
+            }
+            if (drafts.isNotEmpty()) HorizontalDivider()
             VersionGroups(versionGroups, Modifier.widthIn(min = VERSION_MENU_MIN_WIDTH)) { option ->
                 val current = option.tabId == tabId
                 DropdownMenuItem(
@@ -166,6 +190,18 @@ private fun VersionPicker(
                     modifier = Modifier.widthIn(min = VERSION_MENU_MIN_WIDTH),
                 )
             }
+        }
+    }
+}
+
+/** What the version menu says about [draft]: that it's a draft, what of, and when it was last edited */
+@Composable
+private fun DraftOption(draft: DraftSummary) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text("${stringResource(R.string.label_draft)} · ${draft.kind.label()}")
+        val details = draft.editedAgo() ?: draft.firstLine
+        if (details.isNotBlank()) {
+            Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
