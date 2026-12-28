@@ -589,6 +589,18 @@
         }
       }
     },
+    "action_delete_draft": {
+      "comment": "Accessibility text of the button that deletes a draft in the list of drafts. %1$@ is the draft's song, e.g. Wonderwall · Oasis",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete draft: %1$@"
+          }
+        }
+      }
+    },
     "action_delete_tab": {
       "comment": "Button that deletes the user's own private tab",
       "extractionState": "manual",
@@ -3396,6 +3408,54 @@
         }
       }
     },
+    "draft_kind_fix": {
+      "comment": "In the list of drafts and a song's menu of versions: this draft is a fix (a correction) to suggest to someone's tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fix to a tab"
+          }
+        }
+      }
+    },
+    "draft_kind_new_tab": {
+      "comment": "In the list of drafts: this draft is a new tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New tab"
+          }
+        }
+      }
+    },
+    "draft_kind_own_tab": {
+      "comment": "In the list of drafts and a song's menu of versions: this draft is a change to the user's own tab",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change to your tab"
+          }
+        }
+      }
+    },
+    "draft_no_song": {
+      "comment": "Shown in the list of drafts instead of the song's name, for a new tab the user hasn't picked a song for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No song picked yet"
+          }
+        }
+      }
+    },
     "empty_favorites": {
       "comment": "The text shown on the Favorites page when no songs have been favorited",
       "extractionState": "manual",
@@ -5056,6 +5116,18 @@
         }
       }
     },
+    "label_draft": {
+      "comment": "Marks an unfinished tab of the user's in a song's menu of versions, followed by what it is, e.g. Draft · New version",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft"
+          }
+        }
+      }
+    },
     "label_edit_summary": {
       "comment": "The label of the field, when suggesting a fix to a tab, where the user says what they changed",
       "extractionState": "manual",
@@ -5361,6 +5433,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Create tab"
+          }
+        }
+      }
+    },
+    "menu_action_drafts": {
+      "comment": "Main menu row under Create tab that opens the list of the user's drafts (tabs they started writing). %1$lld is how many there are",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drafts (%1$lld)"
           }
         }
       }
@@ -5803,6 +5887,18 @@
         }
       }
     },
+    "message_draft_deleted": {
+      "comment": "Message shown after the user deleted a draft, with a button to undo it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft deleted"
+          }
+        }
+      }
+    },
     "message_empty_list": {
       "comment": "Default info message when there are no items in a list",
       "extractionState": "manual",
@@ -6225,6 +6321,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "No app on this device can open this file"
+          }
+        }
+      }
+    },
+    "message_no_drafts": {
+      "comment": "Shown instead of the list of drafts when there are none",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have no drafts. When you leave a tab before it's finished, you can save it as a draft."
           }
         }
       }
@@ -6818,7 +6926,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A draft stays on this device, and opens the next time you come back to write this tab."
+            "value": "A draft stays on this device. To go on with it, open Drafts in the main menu."
           }
         }
       }
@@ -7479,6 +7587,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "The volume buttons change the speed while autoscroll is running"
+          }
+        }
+      }
+    },
+    "message_you_have_drafts": {
+      "comment": "Line at the top of the empty create-tab editor that opens the list of the user's drafts (tabs they started writing)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You have %lld draft"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You have %lld drafts"
+                }
+              }
+            }
           }
         }
       }
@@ -11111,6 +11243,18 @@
         }
       }
     },
+    "time_just_now": {
+      "comment": "When a draft was last edited, if that was less than a minute ago. Later it says e.g. 5 minutes ago",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Just now"
+          }
+        }
+      }
+    },
     "title_add_chord": {
       "comment": "Title of the dialog in the visual tab editor for choosing a chord to add",
       "extractionState": "manual",
@@ -11215,6 +11359,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Discard changes?"
+          }
+        }
+      }
+    },
+    "title_drafts": {
+      "comment": "Title of the screen listing the user's drafts: the tabs, versions and fixes they started writing and saved without submitting",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drafts"
           }
         }
       }

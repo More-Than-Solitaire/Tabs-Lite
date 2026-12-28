@@ -38,6 +38,7 @@ class FossEditionTest {
         assertEquals("https://tabslite.com/create", home.createTabOnWebUrl)
         assertTrue(home.sendsFeedbackByEmail)
         assertFalse(home.showLeaveReview)
+        assertEquals(0, home.draftCount)
     }
 
     @Test

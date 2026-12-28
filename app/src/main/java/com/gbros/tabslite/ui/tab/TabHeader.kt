@@ -133,6 +133,8 @@ internal fun TabHeader(
         versionGroups = state.versionGroups,
         versionMarks = state.versionMarks,
         onNavigateToTabById = navigation.toVersion,
+        drafts = state.drafts,
+        onNavigateToDraft = navigation.toDraft,
         onVersionsOpened = actions.onVersionsOpened,
         showVersions = !isTv,
     ) {
