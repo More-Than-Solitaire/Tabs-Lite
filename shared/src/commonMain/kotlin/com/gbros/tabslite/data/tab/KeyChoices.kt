@@ -19,7 +19,10 @@ data class KeyChoice(
     val harderChords: List<String>,
     /** The fret from 0 (no capo) to 11 where a capo makes this sound in the tab's original key */
     val capo: Int,
-)
+) {
+    /** Whether this and [other] are the same number of half steps from the written key, or whole octaves apart */
+    fun isSameKeyAs(other: KeyChoice): Boolean = (transpose - other.transpose).mod(12) == 0
+}
 
 /** The key a tab is shown in, and the keys that are easier to play it in */
 data class KeyChoices(
@@ -34,10 +37,7 @@ data class KeyChoices(
     val isTransposed: Boolean get() = !current.isSameKeyAs(written)
 
     /** What to choose from: as written, the key shown if it's neither that nor in [easier], then [easier] */
-    val all: List<KeyChoice> get() = (listOf(written, current) + easier).distinctBy { it.transpose.mod(OCTAVE) }
-
-    /** Whether these are the same number of half steps from the written key, or whole octaves apart */
-    private fun KeyChoice.isSameKeyAs(other: KeyChoice) = transpose.mod(OCTAVE) == other.transpose.mod(OCTAVE)
+    val all: List<KeyChoice> get() = listOf(written) + listOfNotNull(current.takeIf { shown -> (easier + written).none(shown::isSameKeyAs) }) + easier
 
     companion object {
         /** Half steps in an octave */

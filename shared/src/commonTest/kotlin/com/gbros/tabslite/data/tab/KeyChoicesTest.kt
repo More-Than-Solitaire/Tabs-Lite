@@ -63,11 +63,18 @@ class KeyChoicesTest {
     }
 
     @Test
+    fun choosingAKeyKeepsTheOrder() {
+        for (transpose in listOf(0, -3, 2, -1)) {
+            assertEquals(listOf(0, -3, 2, -1), choices("Bb F Gm Eb", transpose = transpose)!!.all.map { it.transpose })
+        }
+    }
+
+    @Test
     fun anOctaveFromAChoiceIsThatChoice() {
         // some TVs say 9 for 3 down
         val keys = choices("Bb F Gm Eb", transpose = 9)!!
         assertEquals(3, keys.current.capo)
-        assertEquals(listOf(0, 9, 2, -1), keys.all.map { it.transpose })
+        assertEquals(listOf(0, -3, 2, -1), keys.all.map { it.transpose })
         assertFalse(choices("Bb F Gm Eb", transpose = -12)!!.isTransposed)
     }
 

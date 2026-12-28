@@ -116,7 +116,7 @@ internal fun KeyPicker(state: KeyPickerState, modifier: Modifier = Modifier) {
 @Composable
 internal fun KeyMenuItems(state: KeyPickerState, onClick: (KeyChoice) -> Unit) {
     state.choices.forEach { choice ->
-        val current = choice == state.keys.current
+        val current = choice.isSameKeyAs(state.keys.current)
         DropdownMenuItem(
             text = { KeyOption(state, choice) },
             leadingIcon = { if (current) Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
