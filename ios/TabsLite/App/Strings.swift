@@ -49,6 +49,11 @@ enum L {
         String.localizedStringWithFormat(s(key), count)
     }
 
+    /// A plural string that also has a name in it, e.g. "2 tab files in “Gig”"
+    static func plural(_ key: String, _ count: Int, _ name: String) -> String {
+        String.localizedStringWithFormat(s(key), count, name)
+    }
+
     static func message(_ message: UserMessage) -> String {
         String(format: s(message.message.rawValue), locale: Locale.current, arguments: message.formatArgs.map { $0 as CVarArg })
     }

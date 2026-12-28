@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import com.gbros.tabslite.ui.common.Message
 import com.gbros.tabslite.data.tab.ReviewResponse
 import com.gbros.tabslite.data.AccountRepository
+import com.gbros.tabslite.data.FolderImportState
+import com.gbros.tabslite.data.FolderImporter
 import com.gbros.tabslite.data.FontStyle
 import com.gbros.tabslite.data.PlaylistRepository
 import com.gbros.tabslite.data.ReviewResponseRepository
@@ -100,6 +102,11 @@ data class HomeUiState(
     /** Whether this edition has Pro, which the account entry is then named after */
     val proAvailable: Boolean = true,
 
+    /** Whether someone is signed in, which importing a folder needs */
+    val isSignedIn: Boolean = false,
+    /** Where importing a folder of tab files stands */
+    val folderImport: FolderImportState = FolderImportState(),
+
     /** From 0 to 1 (0 when there's none) */
     val importProgress: Float = 0f,
     /** The message to show the user, or null; cleared once shown */
@@ -172,6 +179,8 @@ class HomeViewModel(
     private val feedback: FeedbackSender,
     /** The backup files the user picks to import from or export to */
     private val documents: DocumentFiles,
+    /** Imports folders of tab files */
+    private val folderImporter: FolderImporter,
 ) : ViewModel() {
 
     /** This screen's own import or export progress (0 to 1) and message to show */
@@ -226,14 +235,17 @@ class HomeViewModel(
         }
     }
 
+    /** The song lists with the import of a folder */
+    private val listsAndFolderImport = combine(songLists, folderImporter.state) { state, folderImport -> state.copy(folderImport = folderImport) }
+
     /** What the home screen shows */
     val state: StateFlow<HomeUiState> = combine(
-        songLists,
+        listsAndFolderImport,
         combine(playlists.sharedSyncIds, playlists.sharedWithPeopleSyncIds) { link, people -> link to people },
-        combine(account.isPlus, account.currentUser) { isPlus, user -> isPlus to user?.email },
+        combine(account.isPlus, account.currentUser, ::Pair),
         progress,
         combine(runningImport, playlistQuery, reviews.unread, ::Triple),
-    ) { state, (shared, withPeople), (isPlus, email), progress, (import, query, newResponses) ->
+    ) { state, (shared, withPeople), (isPlus, user), progress, (import, query, newResponses) ->
         state.copy(
             newResponses = newResponses,
             playlists = filterPlaylists(state.playlists, query),
@@ -242,8 +254,9 @@ class HomeViewModel(
             sharedPlaylistSyncIds = shared,
             playlistsSharedWithPeople = withPeople,
             isPlus = isPlus,
-            accountEmail = email,
-            importProgress = if (import.importProgress > 0f) import.importProgress else progress.importProgress,
+            accountEmail = user?.email,
+            isSignedIn = user != null,
+            importProgress = listOf(import.importProgress, progress.importProgress, state.folderImport.progress()).firstOrNull { it > 0f } ?: 0f,
             // onUserMessageShown clears them in the same order
             userMessage = progress.userMessage ?: import.userMessage,
             storageFull = storage.startedFull,
@@ -445,6 +458,18 @@ class HomeViewModel(
         return null
     }
 
+    /** Looks for tab files in the folder the user picked; [HomeUiState.folderImport] then asks them to confirm */
+    fun scanFolder(folder: String) = folderImporter.scan(folder)
+
+    /** Imports the files [scanFolder] found, as private tabs in a new playlist */
+    fun importFolder() = folderImporter.start()
+
+    /** Ends the import of a folder after the file it's on, keeping what's imported */
+    fun cancelFolderImport() = folderImporter.cancel()
+
+    /** The user closed what [HomeUiState.folderImport] said, before or after an import */
+    fun onFolderImportClosed() = folderImporter.onClosed()
+
     /** Sends the user's feedback, with the screenshot if they kept it; does nothing if [message] is blank */
     fun sendFeedback(message: String, email: String?, screenshot: Screenshot?) =
         viewModelScope.launchFeedback(feedback, account, ioDispatcher, message, email, screenshot) { progress.update { state -> state.copy(userMessage = it) } }
@@ -465,6 +490,10 @@ class HomeViewModel(
 
         /** How long the full progress bar stays after an export, so it's seen to finish */
         private const val EXPORT_FINISHED_SHOWN_MS = 700L
+
+        /** How far the import of a folder is, from 0 to 1; 0 while there's none */
+        private fun FolderImportState.progress(): Float =
+            if (stage == FolderImportState.Stage.Running) (doneCount.toFloat() / fileCount).coerceAtLeast(JUST_VISIBLE_PROGRESS) else 0f
 
         /** [songs] in [sortBy]'s order */
         fun sortSongs(songs: List<PlaylistTab>, sortBy: SortBy): List<PlaylistTab> = when (sortBy) {

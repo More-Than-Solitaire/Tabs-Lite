@@ -172,6 +172,12 @@ class PlaylistRepository(
     /** Null until the tab is stored */
     fun observeEntry(entryId: Int): Flow<PlaylistTab?> = dataAccess.observePlaylistTab(entryId)
 
+    /** The playlist with [playlistId], or null if there's none */
+    suspend fun findPlaylist(playlistId: Int): Playlist? = dataAccess.findPlaylist(playlistId)
+
+    /** The playlist's entries in order, also those whose tabs aren't stored yet */
+    suspend fun entriesOf(playlistId: Int): List<PlaylistEntry> = dataAccess.getOrderedEntriesInPlaylist(playlistId)
+
     /** The ID of the tab in the entry with [entryId], or null if there's no such entry */
     suspend fun entryTabId(entryId: Int): String? = dataAccess.getEntryById(entryId)?.tabId
 

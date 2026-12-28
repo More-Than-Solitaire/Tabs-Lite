@@ -59,6 +59,40 @@ public struct HomeUiState: Hashable, Sendable {
     public var newResponses: [ReviewResponse] = []
     /// The tabs `newResponses` is about, which the lists mark
     public var newResponseTabIds: Set<String> { Set(newResponses.map(\.tabId)) }
+    /// Whether someone is signed in, which importing a folder needs
+    public var isSignedIn = false
+    /// Where importing a folder of tab files stands
+    public var folderImport = FolderImportState()
+    public init() {}
+}
+
+/// `data.FolderImportState`: where importing a folder of tab files stands
+public struct FolderImportState: Hashable, Sendable {
+    /// Kotlin's: the steps of an import
+    public enum Stage: CaseIterable, Hashable, Sendable {
+        case idle, scanning, ready, unreadable, running, finished
+    }
+    public var stage = Stage.idle
+    /// The folder's name, or once there's a playlist, the playlist's title
+    public var name = ""
+    /// How many tab files the folder has
+    public var fileCount = 0
+    /// How many of the folder's files aren't tabs
+    public var skippedCount = 0
+    /// How many of `fileCount` have been read, whether or not they could be imported
+    public var doneCount = 0
+    /// How many tabs were added to the playlist
+    public var importedCount = 0
+    /// The names of the tab files that couldn't be imported
+    public var failedFiles: [String] = []
+    /// The user stopped the import, which ends after the file it's on
+    public var isCancelled = false
+    /// The import ended early because the server couldn't be reached
+    public var isOffline = false
+    /// The new playlist, or nil while no tab has been added
+    public var playlistId: Int? = nil
+    /// How many tab files weren't read because the import ended early
+    public var notReadCount: Int { fileCount - doneCount }
     public init() {}
 }
 
@@ -530,6 +564,35 @@ public struct PlaylistUiState: Hashable, Sendable {
     public var userMessage: UserMessage? = nil
     /// Kotlin's: whether the playlist has a Share button; sharing is a Pro feature, so an edition without Pro has none
     public var canShare = true
+    /// Where exporting a playlist stands; there's one export at a time, so it may be of another playlist
+    public var songExport = PlaylistExportState()
+    /// Kotlin's: whether the playlist has songs to export
+    public var canExport: Bool { !songs.isEmpty }
+    public init() {}
+}
+
+/// `data.PlaylistExportState`: where exporting a playlist's songs stands
+public struct PlaylistExportState: Hashable, Sendable {
+    /// Kotlin's: the steps of an export
+    public enum Stage: CaseIterable, Hashable, Sendable {
+        case idle, running, finished
+    }
+    public var stage = Stage.idle
+    public var playlistTitle = ""
+    /// How many songs the playlist has
+    public var songCount = 0
+    /// How many songs were exported, or failed
+    public var doneCount = 0
+    /// How many songs were exported
+    public var exportedCount = 0
+    /// The songs that couldn't be exported; one whose name isn't known is an empty text
+    public var failedSongs: [String] = []
+    /// The user stopped the export, which ends after the song it's on
+    public var isCancelled = false
+    /// A song couldn't be downloaded because there's no internet connection
+    public var isOffline = false
+    /// The files couldn't be saved where the user chose
+    public var couldNotWrite = false
     public init() {}
 }
 

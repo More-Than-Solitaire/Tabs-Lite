@@ -22,6 +22,7 @@ public final class FakeHomeViewModel: HomeViewModeling {
     public let tabSearchBarViewModel: any TabSearchBarViewModeling
     private var userMessage: UserMessage?
     private var importProgress: Double = 0
+    private var folderImport = FolderImportState()
     private var selectedEntryIds: Set<Int> = []
     private var targetPlaylistId: Int?
 
@@ -52,6 +53,8 @@ public final class FakeHomeViewModel: HomeViewModeling {
         state.storageFull = storage.startedFull
         state.proAvailable = store.proAvailable
         state.newResponses = store.newResponses
+        state.isSignedIn = store.isSignedIn
+        state.folderImport = folderImport
         return state
     }
 
@@ -118,6 +121,26 @@ public final class FakeHomeViewModel: HomeViewModeling {
             userMessage = UserMessage(.messagePlaylistImportExportUnexpectedError, isError: true)
         }
     }
+
+    /// Finds two tab files in any folder
+    public func scanFolder(folder: URL) {
+        folderImport = FolderImportState()
+        folderImport.stage = .ready
+        folderImport.name = folder.lastPathComponent
+        folderImport.fileCount = 2
+    }
+
+    /// Makes an empty playlist, as if both files had been added to it
+    public func importFolder() {
+        guard folderImport.stage == .ready, store.isSignedIn else { return }
+        folderImport.playlistId = store.createPlaylist(title: folderImport.name, description: "").playlistId
+        folderImport.stage = .finished
+        folderImport.doneCount = 2
+        folderImport.importedCount = 2
+    }
+
+    public func cancelFolderImport() {}
+    public func onFolderImportClosed() { folderImport = FolderImportState() }
 
     public func sendFeedback(message: String, email: String?) {
         guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }

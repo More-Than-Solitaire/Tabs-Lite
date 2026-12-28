@@ -263,12 +263,35 @@ final class SpeakerOutput: NSObject, Shared.AudioOutput {
 enum PickedFiles {
     private static let lock = NSLock()
     private static var urls: [String: URL] = [:]
+    /// The picked folder each file or folder in it was found through, by the file's document
+    private static var pickedFolders: [String: URL] = [:]
 
     /// Remember `url`, and name it for Kotlin
     static func document(_ url: URL) -> String {
         let document = url.absoluteString
         lock.withLock { urls[document] = url }
         return document
+    }
+
+    /// Remember `url`, in the folder named `folder`, and name it for Kotlin
+    static func document(_ url: URL, in folder: String) -> String {
+        let picked = scope(folder)
+        let document = document(url)
+        lock.withLock { pickedFolders[document] = picked }
+        return document
+    }
+
+    /// The URL whose security scope `document` is used in: the picked folder it's in, or else its own
+    static func scope(_ document: String) -> URL? {
+        lock.withLock { pickedFolders[document] } ?? url(document)
+    }
+
+    /// Work with `document` inside its security scope, without which picked files outside the app's container can't be used
+    static func accessing<T>(_ document: String, _ work: (URL) throws -> T) throws -> T {
+        guard let url = url(document), let scope = scope(document) else { throw CocoaError(.fileNoSuchFile) }
+        let scoped = scope.startAccessingSecurityScopedResource()
+        defer { if scoped { scope.stopAccessingSecurityScopedResource() } }
+        return try work(url)
     }
 
     /// The URL the picker returned for `document`
@@ -280,33 +303,79 @@ enum PickedFiles {
 /// Files the user picked with `fileImporter` / `fileExporter`, named by `PickedFiles.document`
 final class PickedDocumentFiles: NSObject, Shared.DocumentFiles {
     func readText(document: String) -> String? {
-        guard let url = PickedFiles.url(document) else { return nil }
-        return Self.accessing(url) { try? String(contentsOf: url, encoding: .utf8) }
+        try? PickedFiles.accessing(document) { url in
+            // coordinated, so a file that's only in iCloud is downloaded first
+            var text: String?
+            NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: nil) { text = try? String(contentsOf: $0, encoding: .utf8) }
+            return text
+        }
     }
 
     /// Throws if it couldn't be written, which reaches Kotlin as an exception (`DocumentFiles.write` is `@Throws`), so
     /// the export says it failed
     func write(document: String, bytes: KotlinByteArray) throws {
-        let url = try Self.url(document)
         let data = bytes.data
-        try Self.accessing(url) { try data.write(to: url, options: .atomic) }
+        try PickedFiles.accessing(document) { try data.write(to: $0, options: .atomic) }
     }
 
     func delete(document: String) throws {
-        let url = try Self.url(document)
-        try Self.accessing(url) { try FileManager.default.removeItem(at: url) }
+        try PickedFiles.accessing(document) { try FileManager.default.removeItem(at: $0) }
+    }
+}
+
+/// Folders the user picked with `fileImporter`, named by `PickedFiles.document`
+final class PickedDocumentFolders: NSObject, Shared.DocumentFolders {
+    func name(folder: String) -> String? { PickedFiles.url(folder)?.lastPathComponent }
+
+    func list(folder: String) throws -> [Shared.FolderItem] {
+        try PickedFiles.accessing(folder) { url in
+            try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey]).map { found in
+                let child = Self.withoutPlaceholder(found)
+                let values = try? found.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+                return Shared.FolderItem(
+                    document: PickedFiles.document(child, in: folder),
+                    name: child.lastPathComponent,
+                    isFolder: values?.isDirectory ?? false,
+                    size: Int64(values?.fileSize ?? 0)
+                )
+            }
+        }
     }
 
-    private static func url(_ document: String) throws -> URL {
-        guard let url = PickedFiles.url(document) else { throw CocoaError(.fileNoSuchFile) }
+    func createFolder(parent: String, name: String) throws -> String {
+        try PickedFiles.accessing(parent) { url in
+            let folder = Self.unused(name, in: url)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            return PickedFiles.document(folder, in: parent)
+        }
+    }
+
+    func createFile(folder: String, name: String, mimeType: String) throws -> String {
+        try PickedFiles.accessing(folder) { url in
+            let file = Self.unused(name, in: url)
+            try Data().write(to: file, options: .withoutOverwriting)
+            return PickedFiles.document(file, in: folder)
+        }
+    }
+
+    /// The file a placeholder (`.Song.txt.icloud`) stands for until iCloud downloads it, or `url` itself
+    static func withoutPlaceholder(_ url: URL) -> URL {
+        let name = url.lastPathComponent
+        guard name.hasPrefix("."), name.hasSuffix(".icloud") else { return url }
+        return url.deletingLastPathComponent().appendingPathComponent(String(name.dropFirst().dropLast(".icloud".count)))
+    }
+
+    /// `name` in `folder`, with a number before the extension if something there has that name
+    private static func unused(_ name: String, in folder: URL) -> URL {
+        let base = (name as NSString).deletingPathExtension
+        let pathExtension = (name as NSString).pathExtension
+        var url = folder.appendingPathComponent(name)
+        var number = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = folder.appendingPathComponent(pathExtension.isEmpty ? "\(base) (\(number))" : "\(base) (\(number)).\(pathExtension)")
+            number += 1
+        }
         return url
-    }
-
-    /// Picked files outside the app's container can only be used inside a security-scoped access
-    private static func accessing<T>(_ url: URL, _ work: () throws -> T) rethrows -> T {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        return try work()
     }
 }
 

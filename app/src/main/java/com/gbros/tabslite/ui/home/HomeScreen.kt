@@ -144,7 +144,7 @@ fun NavGraphBuilder.homeScreen(
                 override fun isFull() = isStorageFull(appContext)
                 override fun restartApp() = restartApp(appContext)
             }
-            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.reviews, storage = storage, feedback = app.feedback, documents = app.documents)
+            HomeViewModel(app.tabs, app.playlists, app.account, app.settings, app.reviews, storage = storage, feedback = app.feedback, documents = app.documents, folderImporter = app.folderImporter)
         }
         val state by viewModel.state.collectAsStateWithLifecycle()
         LaunchedEffect(viewModel) {
@@ -161,6 +161,12 @@ fun NavGraphBuilder.homeScreen(
                 onCreatePlaylist = viewModel::createPlaylist,
                 onExportPlaylists = viewModel::exportPlaylists,
                 onImportPlaylists = viewModel::importPlaylists,
+                folderImport = FolderImportActions(
+                    onScan = viewModel::scanFolder,
+                    onStart = viewModel::importFolder,
+                    onStop = viewModel::cancelFolderImport,
+                    onClose = viewModel::onFolderImportClosed,
+                ),
                 onSendFeedback = viewModel::sendFeedback,
                 onDismissImportTabFormats = viewModel::dismissImportTabFormats,
                 onStorageFullTryAgain = viewModel::onStorageFullTryAgain,
@@ -219,6 +225,8 @@ class HomeActions(
     val onExportPlaylists: (destinationFile: String) -> Unit = {},
     /** Imports playlists from the backup file the user picked (a URI) */
     val onImportPlaylists: (sourceFile: String) -> Unit = {},
+    /** Importing a folder of tab files */
+    val folderImport: FolderImportActions = FolderImportActions(),
     /** Sends feedback from the feedback form; the email is null if the user left it out */
     val onSendFeedback: (message: String, email: String?, screenshot: Screenshot?) -> Unit = { _, _, _ -> },
     /** The user asked not to be told again which files Import tab reads */

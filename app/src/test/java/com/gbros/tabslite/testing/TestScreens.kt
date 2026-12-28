@@ -5,6 +5,7 @@ import com.gbros.tabslite.audio.SeekPrecision
 import com.gbros.tabslite.data.cast.CastCommand
 import com.gbros.tabslite.data.AutoscrollMode
 import com.gbros.tabslite.data.PageTurnerMode
+import com.gbros.tabslite.data.PlaylistExportFormat
 import com.gbros.tabslite.data.ThemeSelection
 import com.gbros.tabslite.data.chord.ChordNotation
 import com.gbros.tabslite.data.chord.ChordQuality
@@ -207,6 +208,18 @@ class TestHomeScreen internal constructor(
      */
     fun importPlaylistsFrom(file: String) = viewModel.importPlaylists(file)
 
+    /** Pick [folder] (see [FakeDocuments]) with Import a folder of tabs, which looks for tab files in it */
+    fun pickFolderToImport(folder: String) = viewModel.scanFolder(folder)
+
+    /** Tap Import on what [pickFolderToImport] found */
+    fun confirmFolderImport() = viewModel.importFolder()
+
+    /** Tap Stop while a folder is imported */
+    fun stopFolderImport() = viewModel.cancelFolderImport()
+
+    /** Close the dialog about importing a folder */
+    fun closeFolderImport() = viewModel.onFolderImportClosed()
+
     /**
      * Export the playlists to a new file named [file], as from the settings menu, and return its name
      */
@@ -227,6 +240,8 @@ class TestHomeScreen internal constructor(
 class TestPlaylistScreen internal constructor(
     /** The screen's ViewModel */
     private val viewModel: PlaylistViewModel,
+    /** The device's files, for exporting the playlist */
+    private val documents: FakeDocuments,
 ) : OpenScreen() {
 
     /**
@@ -275,6 +290,21 @@ class TestPlaylistScreen internal constructor(
      * Delete the playlist from the three dot menu, confirming the dialog
      */
     fun delete() = viewModel.playlistDeleted()
+
+    /** Export the playlist's songs as [format] into [folder], which is made if there's none */
+    fun export(format: PlaylistExportFormat, folder: String = "Documents") = viewModel.export(format, documents.addFolder(folder))
+
+    /** Export the list of songs to a new file named [file], and return its name */
+    fun exportSongList(file: String = "Songs.txt"): String {
+        viewModel.export(PlaylistExportFormat.SongList, documents.create(file))
+        return file
+    }
+
+    /** Tap Stop during an export */
+    fun stopExport() = viewModel.cancelExport()
+
+    /** Close the dialog that says how an export went */
+    fun closeExport() = viewModel.onExportClosed()
 
     /**
      * Write [message] in the three dot menu's Send feedback form and tap Send

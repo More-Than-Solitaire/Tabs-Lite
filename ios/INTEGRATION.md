@@ -151,6 +151,7 @@ and UI tests use; on the Kotlin code the editor state is converted and Kotlin do
 | `AudioInput` | `BridgedAudioInput` (Kotlin: windows like Android's `MicrophoneAudioInput`) over `MicrophoneBridge` (Swift `MicrophoneService`, `AVAudioEngine` in measurement mode) |
 | `AudioOutput` | Swift `SpeakerOutput` (`AVAudioPlayerNode`), implementing the Kotlin interface directly |
 | `DocumentFiles` | Swift `PickedDocumentFiles`: files from `fileImporter`/`fileExporter`, by the URL the picker returned (kept by `PickedFiles`, since one made again from its text can't be opened on a device), inside security-scoped access |
+| `DocumentFolders` | Swift `PickedDocumentFolders`: a folder from `fileImporter`, for importing a folder of tabs and exporting a playlist. What's in it is only reachable through the picked folder's own access, so `PickedFiles` remembers which folder each file came from |
 | `TabPdfWriter` | Swift `IosTabPdfWriter`: Kotlin's `TabContent` blocks drawn by `UIKitTabPdfRenderer` |
 | `FeedbackSender`, `ErrorReporter`, `MetricsSink` | Sentry Cocoa (`Platform/SentryServices.swift`), off without `SENTRY_DSN`; no PII, no screenshots |
 | `CastTransport` (`createIosCastTransport`, a `CompositeCastTransport` of the two below) | none in the free edition. Fire TVs and Rokus aren't found: `DialSearch` needs multicast, which iOS only allows with an entitlement Apple grants on request |
