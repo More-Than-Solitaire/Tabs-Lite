@@ -110,13 +110,13 @@
       }
     },
     "account_delete_confirm_message": {
-      "comment": "Body of the dialog that confirms deleting the account",
+      "comment": "Body of the dialog that confirms deleting the account. Tags are the user's own labels for songs, NOT guitar tabs.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This permanently deletes your account, the playlists synced to it, and your private tabs. Favorites, playlists and tabs saved on this device are kept. Your Google Play subscription isn't cancelled automatically; cancel it in Google Play."
+            "value": "This permanently deletes your account, the playlists and tags synced to it, and your private tabs. Favorites, playlists and tabs saved on this device are kept. Your Google Play subscription isn't cancelled automatically; cancel it in Google Play."
           }
         }
       }
@@ -9368,13 +9368,13 @@
       }
     },
     "plus_benefit_sync": {
-      "comment": "Tabs Lite Pro benefit: favorites and playlists sync between the user's devices",
+      "comment": "Tabs Lite Pro benefit: favorites, playlists and tags (the user's own labels for songs, NOT guitar tabs) sync between the user's devices",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sync favorites and playlists"
+            "value": "Sync favorites, playlists and tags"
           }
         }
       }

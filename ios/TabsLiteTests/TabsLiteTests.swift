@@ -775,7 +775,7 @@ final class ProGatingTests: XCTestCase {
         XCTAssertTrue(SponsorNoticeModifier.message(notice).hasPrefix("Pro has been sponsored for everyone by Sam and Kim, until "))
         let forAccount = SponsorNotice(names: ["Sam"], until: notice.until, isForAccount: true)
         XCTAssertTrue(SponsorNoticeModifier.message(forAccount).hasPrefix("Pro has been sponsored for you by Sam, until "))
-        XCTAssertTrue(SponsorNoticeModifier.benefits.hasPrefix("• Sync favorites and playlists\n• "))
+        XCTAssertTrue(SponsorNoticeModifier.benefits.hasPrefix("• Sync favorites, playlists and tags\n• "))
     }
 
     func testProCostsEightNinetyNineAYearOrNinetyNineCentsAMonth() {

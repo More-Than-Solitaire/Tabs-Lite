@@ -81,6 +81,9 @@ data class Preference(
          */
         const val SYNC_ACCOUNT_UID: String = "SYNC_ACCOUNT_UID"
 
+        /** As [SYNC_ACCOUNT_UID], for the user's tags, which sync by themselves */
+        const val TAG_SYNC_ACCOUNT_UID: String = "TAG_SYNC_ACCOUNT_UID"
+
         /** The client ID ultimate-guitar.com's search needed; no longer used, but old databases and backups still have it */
         const val DEVICE_ID: String = "DEVICE_ID"
 
