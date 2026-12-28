@@ -72,6 +72,8 @@ navigate only through `Router`.
 - **Feedback screenshots**: Android attaches a screenshot of the screen to feedback. That isn't done on iOS.
 - **Storage full**: iOS doesn't watch for full storage (`IosViewModels.home()` passes
   `StorageStatus.Available`), so `StorageFullBanner` only shows on the fakes.
+- **Songs in columns** (`TabUiState.songColumns`, `onSongColumnsChange`) and the "Text and layout" sheet they're picked in
+  aren't on iOS yet, which still has the monospace font in the tab's menu.
 
 ## Tabs Lite Pro
 
