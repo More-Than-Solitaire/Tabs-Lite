@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { byName, changeTags, cleanTagName, deleteTag, findTag, MAX_TAG_NAME_LENGTH, tagKey, updateTag, type NewTag, type SongTag } from '../../model/tags';
 import { suggestTagColor } from '../../model/tagColors';
 import { countMetric } from '../../sentry';
+import { replaceTags } from '../../model/searchDefinition';
+import { updateSavedSearches } from '../../store/savedSearches';
 import { getTags, updateTags, useTags } from '../../store/tags';
-import { searchUrl } from '../routes';
+import { tagUrl } from '../routes';
 import { songCount } from '../text';
 import { askToConfirm } from './ConfirmDialog';
 import { Icon } from './Icon';
@@ -205,7 +207,7 @@ export function ManageTagsDialog({ onClose }: { onClose: () => void }) {
       <ul class="tag-list">
         {tags.map((tag) => (
           <li key={tag.id}>
-            <a href={searchUrl('', [], [tag.id])}>
+            <a href={tagUrl(tag.id)}>
               <TagLabel color={tag.color}>{tag.name}</TagLabel>
               <small>{songCount(tag.entries.length)}</small>
             </a>
@@ -241,8 +243,10 @@ function EditTagDialog({ tag, onClose }: { tag: SongTag; onClose: () => void }) 
         class="checklist"
         onSubmit={(e) => {
           e.preventDefault();
-          countMetric('tags.managed', { action: findTag(getTags(), name, tag.id) ? 'merge' : clean !== tag.name ? 'rename' : 'color' });
+          const mergesInto = clean ? findTag(getTags(), name, tag.id) : undefined;
+          countMetric('tags.managed', { action: mergesInto ? 'merge' : clean !== tag.name ? 'rename' : 'color' });
           updateTags((all) => updateTag(all, tag.id, name, color));
+          if (mergesInto) updateSavedSearches((all) => replaceTags(all, { [tag.id]: mergesInto.id }));
           onClose();
         }}
       >

@@ -10,6 +10,7 @@ import { usePreferences } from '../store/settings';
 import { ChordInstrumentPicker } from './components/ChordInstrumentPicker';
 import { FeedbackButton } from './components/Feedback';
 import { exportLibrary } from './components/exportLibrary';
+import { confirmClearHistory, setKeepPlayHistory } from './components/playHistoryDialogs';
 import { IosInstallSteps } from './components/InstallOffer';
 import { ProBadge } from './components/ProBadge';
 import { Switch } from './components/Switch';
@@ -117,11 +118,22 @@ export function SettingsPage() {
           onChange={(chordNotation) => set({ chordNotation })}
         />
       </fieldset>
+      <fieldset>
+        <legend>Play history</legend>
+        <label class="setting-row">
+          <span>Keep play history</span>
+          <Switch checked={prefs.keepPlayHistory} onChange={setKeepPlayHistory} />
+        </label>
+        <p class="hint">Remember which songs you open and play, so you can find them again. Your history stays {inThisPlace()}.</p>
+        <button type="button" onClick={() => void confirmClearHistory()}>
+          Clear play history
+        </button>
+      </fieldset>
       <InstallSettings isPlus={isPlus} />
       <OfflineSettings />
       <fieldset>
         <legend>Backup</legend>
-        <p class="hint">Favorites, playlists and tags are stored {inThisPlace()}. Export them to keep a copy or move them to the app.</p>
+        <p class="hint">Favorites, playlists, tags and saved searches are stored {inThisPlace()}. Export them to keep a copy or move them to the app.</p>
         <button type="button" onClick={() => void exportLibrary()}>
           Export backup
         </button>

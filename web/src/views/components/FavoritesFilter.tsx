@@ -4,7 +4,7 @@ import type { Playlist } from '../../model/playlists';
 import { FILTER_GROUPS, groupOf, nameOf, NO_FILTER, toggleValue, type FilteredSongs, type FilterGroup, type FilterValue, type SongFilter } from '../../model/songFilter';
 import type { SongTag } from '../../model/tags';
 import { countMetric } from '../../sentry';
-import { playlistUrl, searchUrl } from '../routes';
+import { playlistUrl, tagUrl } from '../routes';
 import { FilterRow, useTextButtons } from './FilterRow';
 import { Icon } from './Icon';
 import { tagStyle } from './TagChips';
@@ -156,7 +156,7 @@ export function MoreSongs({ filter, playlists, tags, favorites }: { filter: Song
   return (
     <p class="status">
       {more === 1 ? `1 more song ${where} isn't a favorite.` : `${more} more songs ${where} aren't favorites.`}{' '}
-      <a href={isTag ? searchUrl('', [], [from.id]) : playlistUrl(from.id)}>{isTag ? 'Show all' : 'Open playlist'}</a>
+      <a href={isTag ? tagUrl(from.id) : playlistUrl(from.id)}>{isTag ? 'Show all' : 'Open playlist'}</a>
     </p>
   );
 }

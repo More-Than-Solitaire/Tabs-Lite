@@ -73,8 +73,10 @@ export function searchSaved(tabs: readonly Tab[], query: string, kinds: readonly
     .slice(0, MAX_RESULTS);
 }
 
-/** The user's tagged songs `tabs` that `query` finds, by song and artist; all of them for a blank one */
-export function taggedSongs(tabs: readonly Tab[], query: string): Tab[] {
+/** The user's tagged songs `tabs` of `kinds` that `query` finds, by song and artist; all of them for a blank one */
+export function taggedSongs(tabs: readonly Tab[], query: string, kinds: readonly SearchKind[] = SEARCH_KINDS): Tab[] {
   const byNames = (a: Tab, b: Tab) => a.songName.localeCompare(b.songName) || a.artistName.localeCompare(b.artistName);
-  return [...findByText(tabs, query, (tab) => tab)].sort(byNames);
+  // with every kind, also the ones without a filter
+  const ofKinds = kinds.length === SEARCH_KINDS.length ? tabs : tabs.filter((tab) => kinds.some((kind) => kind === kindOf(tab)));
+  return [...findByText(ofKinds, query, (tab) => tab)].sort(byNames);
 }

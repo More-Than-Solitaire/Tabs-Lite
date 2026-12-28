@@ -1857,6 +1857,11 @@ span.more-versions {
   font-size: 1.2rem;
 }
 
+/* Paragraphs of one text, which the dialog's own gap would set too far apart */
+.modal-text p {
+  margin: 0 0 0.75rem;
+}
+
 /* Chord dialog: a narrower modal with its content centred, headed by the chord's name. After the
    modal's rules, which these change. */
 
@@ -2327,6 +2332,24 @@ select {
 
 .row-actions .icon-button {
   color: var(--muted);
+}
+
+/* Save search, and Update for a saved one that was changed */
+.search-page > .actions {
+  margin: 0.25rem 0 0.75rem;
+}
+
+/* Tells a saved search from the playlists it's listed with */
+.saved-search-mark {
+  display: flex;
+  align-self: center;
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.saved-search-mark svg {
+  width: 1.4rem;
+  height: 1.4rem;
 }
 
 /* Playlist reordering: drag a row by its handle (or focus the handle and use the arrow keys). */
