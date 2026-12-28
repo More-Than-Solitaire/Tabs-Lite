@@ -80,7 +80,9 @@ final class MainFlowsUITests: XCTestCase {
         field.typeText("Campfire")
         app.buttons["Create \"Campfire\""].firstMatch.tap()
         keepScreenshot("tags")
-        app.buttons["Done"].firstMatch.tap()
+        // the keyboard has a Done of its own, which leaves the sheet open
+        app.navigationBars.buttons["Done"].firstMatch.tap()
+        waitUntilGone(field)
         let tags = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Tags: Campfire")).firstMatch
         XCTAssertTrue(tags.waitForExistence(timeout: Self.wait))
     }
