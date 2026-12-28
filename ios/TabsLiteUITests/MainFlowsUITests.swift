@@ -67,6 +67,20 @@ final class MainFlowsUITests: XCTestCase {
         XCTAssertTrue(text(containing: "Shenandoah").waitForExistence(timeout: Self.wait))
     }
 
+    /// A tag made in the sheet is on the song after Done
+    func testTaggingASong() {
+        launch("-route", "tabslite://tab/sample-shenandoah", "-openSheet", "tags")
+        let field = app.textFields["Find or create a tag"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.wait))
+        field.tap()
+        field.typeText("Campfire")
+        app.buttons["Create \"Campfire\""].firstMatch.tap()
+        keepScreenshot("tags")
+        app.buttons["Done"].firstMatch.tap()
+        let tags = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Tags: Campfire")).firstMatch
+        XCTAssertTrue(tags.waitForExistence(timeout: Self.wait))
+    }
+
     func testSettingsOpenFromTheGearAndClose() {
         launch()
         let settings = app.buttons["Settings"].firstMatch

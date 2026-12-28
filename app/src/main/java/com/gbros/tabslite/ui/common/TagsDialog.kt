@@ -1,5 +1,7 @@
 package com.gbros.tabslite.ui.common
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,7 +96,10 @@ fun TagsDialog(checklist: TagChecklistUiState, onChange: (TagRepository.Change) 
                     }),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
-                LazyColumn(modifier = Modifier.heightIn(max = MAX_LIST_HEIGHT)) {
+                val listState = rememberLazyListState()
+                // a list keeps its place when a row is added above it, which would hide Create
+                LaunchedEffect(text) { listState.scrollToItem(0) }
+                LazyColumn(state = listState, modifier = Modifier.heightIn(max = MAX_LIST_HEIGHT)) {
                     if (newName != null) item(key = "create") { CreateTagRow(newName, onClick = { create(newName) }) }
                     items(created, key = { it }) { name -> ChecklistRow(name, ToggleableState.On, onClick = { created = created - name }) }
                     items(checklist.find(text), key = { it.tagId }) { tag ->

@@ -269,11 +269,50 @@ extension SharedStubs.PlaylistChecklistUiState {
     }
 }
 
+extension SharedStubs.SongTag {
+    init(_ tag: Shared.SongTag) {
+        self.init(tagId: Int(tag.tagId), name: tag.name)
+    }
+}
+
+extension SharedStubs.TagChecklistUiState {
+    init(_ state: Shared.TagChecklistUiState) {
+        self.init(
+            tags: state.tags.map(SharedStubs.SongTag.init),
+            withAll: Set(state.withAll.map { Int($0.intValue) }),
+            withSome: Set(state.withSome.map { Int($0.intValue) })
+        )
+    }
+}
+
+extension TagChange {
+    var kotlin: Shared.TagRepository.Change {
+        Shared.TagRepository.Change(
+            add: Set(add.map { KotlinInt(int: Int32($0)) }),
+            remove: Set(remove.map { KotlinInt(int: Int32($0)) }),
+            create: create
+        )
+    }
+}
+
+extension SharedStubs.SearchTagsUiState {
+    init(_ state: Shared.SearchTagsUiState) {
+        self.init(tags: state.tags.map { Item(tag: SharedStubs.SongTag($0.tag), songCount: Int($0.songCount), picked: $0.picked) })
+    }
+}
+
+extension SharedStubs.ManageTagsUiState {
+    init(_ state: Shared.ManageTagsUiState) {
+        self.init(tags: state.tags.map { Item(tag: SharedStubs.SongTag($0.tag), songCount: Int($0.songCount)) }, isLoading: state.isLoading)
+    }
+}
+
 extension SharedStubs.SongSelectionUiState {
     init(_ state: Shared.SongSelectionUiState) {
         self.init(
             selectedEntryIds: Set(state.selectedEntryIds.map { Int($0.intValue) }),
             checklist: SharedStubs.PlaylistChecklistUiState(state.checklist),
+            tagChecklist: SharedStubs.TagChecklistUiState(state.tagChecklist),
             canAddToFavorites: state.canAddToFavorites,
             canRemove: state.canRemove
         )
@@ -294,6 +333,7 @@ extension SharedStubs.SongFilterUiState {
             (group.sameCase(in: SharedStubs.FilterGroup.self), options.map(SharedStubs.FilterOption.init))
         })
         playlistTitles = Dictionary(uniqueKeysWithValues: state.playlistTitles.map { (Int($0.key.intValue), $0.value) })
+        tagNames = Dictionary(uniqueKeysWithValues: state.tagNames.map { (Int($0.key.intValue), $0.value) })
         shownCount = Int(state.shownCount)
         totalCount = Int(state.totalCount)
         moreInPlaylist = state.moreInPlaylist.map { MoreInPlaylist(playlistId: Int($0.playlistId), title: $0.title, count: Int($0.count)) }
@@ -309,6 +349,7 @@ extension SharedStubs.FilterOption {
 extension SharedStubs.FilterValue {
     init(_ value: any Shared.FilterValue) {
         switch onEnum(of: value) {
+        case .withTag(let value): self = .withTag(Int(value.tagId))
         case .inPlaylist(let value): self = .inPlaylist(Int(value.playlistId))
         case .ofKind(let value): self = .ofKind(value.type.sameCase(in: SharedStubs.TabType.self))
         case .ofDifficulty(let value): self = .ofDifficulty(value.difficulty.sameCase(in: SharedStubs.TabDifficulty.self))
@@ -319,6 +360,7 @@ extension SharedStubs.FilterValue {
 
     var kotlin: any Shared.FilterValue {
         switch self {
+        case .withTag(let tagId): Shared.FilterValueWithTag(tagId: Int32(tagId))
         case .inPlaylist(let playlistId): Shared.FilterValueInPlaylist(playlistId: Int32(playlistId))
         case .ofKind(let type): Shared.FilterValueOfKind(type: type.sameCase(in: Shared.TabType.self))
         case .ofDifficulty(let difficulty): Shared.FilterValueOfDifficulty(difficulty: difficulty.sameCase(in: Shared.TabDifficulty.self))
@@ -347,6 +389,7 @@ extension SharedStubs.HomeUiState {
         storageFull = state.storageFull
         proAvailable = state.proAvailable
         newResponses = state.newResponses.map(SharedStubs.ReviewResponse.init)
+        tagNames = state.tagNames
         draftCount = Int(state.draftCount)
         isSignedIn = state.isSignedIn
         folderImport = SharedStubs.FolderImportState(state.folderImport)
@@ -439,6 +482,9 @@ extension SharedStubs.SearchUiState {
             loadingState: SharedStubs.LoadingState(state.loadingState),
             allResultsLoaded: state.allResultsLoaded
         )
+        tags = state.tags.map(SharedStubs.SongTag.init)
+        taggedTabs = state.taggedTabs.map(SharedStubs.Tab.init)
+        isTagSearch = state.isTagSearch
     }
 }
 
@@ -613,6 +659,7 @@ extension SharedStubs.TabUiState {
             )
         }
         playlistChecklist = SharedStubs.PlaylistChecklistUiState(state.playlistChecklist)
+        tagChecklist = SharedStubs.TagChecklistUiState(state.tagChecklist)
         chordSequence = SharedStubs.ChordSequence(state.chordSequence)
         currentChord = state.currentChord.map(SharedStubs.ChordEvent.init)
         calibration = state.calibration.map(SharedStubs.ChordCalibrationUiState.init)
@@ -630,6 +677,7 @@ extension SharedStubs.PlaylistUiState {
         description = state.description_
         songs = state.songs.map(SharedStubs.PlaylistTab.init)
         newResponseTabIds = state.newResponseTabIds
+        tagNames = state.tagNames
         isPlus = state.isPlus
         shareLink = state.shareLink
         isUpdatingShare = state.isUpdatingShare

@@ -69,5 +69,5 @@ The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylis
 
 - True of one device or its microphone: the chord following calibration, the Apple TVs cast to, whether the microphone was asked for, and when the app last reported use and cleared cached tabs.
 - Which tabs were opened and played, and when.
-- Hints already shown or dismissed: the volume keys tip, the chord following tap tip, Import tab's list of formats, the guide to writing tabs, and the sponsors shown.
+- Hints already shown or dismissed: the volume keys tip, the chord following tap tip, Import tab's list of formats, the guide to writing tabs, what saved searches are, and the sponsors shown. Also that Recently played was added to the saved searches, which every install does itself.
 - The account: the account playlists sync with, a sign-in under way, a sponsorship's name and purchase, admin mode, and old tabs to claim.

@@ -54,6 +54,14 @@ final class KotlinMirrorAgreementTests: XCTestCase {
         }
     }
 
+    func testTagNamesFollowKotlinsRules() {
+        XCTAssertEqual(SharedStubs.SongTag.maxNameLength, Int(Shared.SongTag.companion.MAX_NAME_LENGTH))
+        for name in ["Campfire", "  needs   work ", "", "'", "Ñandú's", "Йога", String(repeating: "ab ", count: 15), String(repeating: "😀", count: 20)] {
+            XCTAssertEqual(SharedStubs.SongTag.cleanName(name), Shared.SongTag.companion.cleanName(name: name), name)
+            XCTAssertEqual(SharedStubs.SongTag.key(name), Shared.SongTag.companion.key(name: name), name)
+        }
+    }
+
     func testSearchTextButtonsTypeWhatKotlinsDo() {
         let fields: [(String, Range<Int>)] = [("", 0..<0), ("let it be", 0..<9), ("let it be", 4..<4), ("oasis wonder", 0..<5), ("a \"b\" c", 2..<5), ("artist:", 7..<7)]
         for button in Shared.SearchTextButton.allCases {

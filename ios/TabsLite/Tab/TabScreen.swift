@@ -27,6 +27,7 @@ struct TabScreen: View {
     /// What was just picked that needs Pro (the key of a string), or nil
     @State private var proNeeded: String?
     @State private var showingPlaylists = false
+    @State private var showingTags = false
     @State private var showingNote = false
     /// The choice between a new version and a fix
     @State private var showingEditChoice = false
@@ -108,6 +109,7 @@ struct TabScreen: View {
             }
             if LaunchArguments.current.sheet == .simplify { showingSimplify = true }
             if LaunchArguments.current.sheet == .editTab { showingEditChoice = true }
+            if LaunchArguments.current.sheet == .tags { showingTags = true }
             if LaunchArguments.current.sheet == .remote { remoteExpanded = true }
             if LaunchArguments.current.sheet == .shareTab && state.sharesPrivateTab { showingShare = true }
         }
@@ -173,6 +175,9 @@ struct TabScreen: View {
                 onCreate: { viewModel.onCreatePlaylist(title: $0, description: $1) },
                 onDone: { viewModel.onPlaylistsChanged(add: $0, remove: $1) }
             )
+        }
+        .sheet(isPresented: $showingTags) {
+            TagsSheet(checklist: state.tagChecklist) { viewModel.onTagsChanged(change: $0) }
         }
         .sheet(isPresented: $showingNote) {
             NoteSheet(initial: state.myNote ?? "") { viewModel.onSaveNote(text: $0) }
@@ -320,7 +325,8 @@ struct TabScreen: View {
                     onVersion: { router.swapToTab(tabId: $0.tabId) },
                     onDraft: { router.openDraft($0) },
                     onSignIn: { router.push(.signIn) },
-                    onEditNote: { showingNote = true }
+                    onEditNote: { showingNote = true },
+                    onEditTags: { showingTags = true }
                 )
                 if let card = state.reviewCard {
                     ReviewResponseCard(
@@ -496,6 +502,7 @@ struct TabScreen: View {
                     Label(L.s("title_add_to_playlist_dialog"), systemImage: "text.badge.plus")
                 }
             }
+            Button { showingTags = true } label: { Label(L.s("title_tags"), systemImage: "tag") }
             if state.sharesPrivateTab && makeSharing != nil {
                 // a private tab is shared with people rather than with its link
                 // (inviting them needs Pro, so an edition without it only shows who already has access)

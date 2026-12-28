@@ -5,11 +5,22 @@ import Observation
 public final class FakeTabSearchBarViewModel: TabSearchBarViewModeling {
     private let store: FakeStore
     public private(set) var query: String
-    public init(store: FakeStore = .shared, initialQuery: String = "") {
+    private var pickedTags: Set<Int>
+    public init(store: FakeStore = .shared, initialQuery: String = "", tagIds: Set<Int> = []) {
         self.store = store
         self.query = initialQuery
+        self.pickedTags = tagIds
     }
-    public var suggestions: SearchSuggestionsUiState { store.suggestions(query: query) }
+    public var suggestions: SearchSuggestionsUiState {
+        if pickedTags.isEmpty { return store.suggestions(query: query) }
+        return SearchSuggestionsUiState(tabs: store.tagged(pickedTags, query: query).map { TabSuggestion(tab: $0, entryId: nil, playlistId: nil) }, searches: [])
+    }
+    public var tags: SearchTagsUiState {
+        SearchTagsUiState(tags: store.tags.map { tag in
+            .init(tag: tag, songCount: store.tagged(pickedTags.union([tag.tagId]), query: "").count, picked: pickedTags.contains(tag.tagId))
+        }.filter { $0.picked || $0.songCount > 0 })
+    }
+    public func onTagToggled(tagId: Int) { pickedTags.formSymmetricDifference([tagId]) }
     public func onQueryChange(newQuery: String) { query = newQuery }
     public func onOpened() {}
     public var kinds: Set<TabType> { store.settings.searchTabTypes }
@@ -55,7 +66,13 @@ public final class FakeHomeViewModel: HomeViewModeling {
         state.isPlus = store.hasPro
         state.importProgress = importProgress
         state.userMessage = userMessage
-        state.selection = SongSelectionUiState(selectedEntryIds: selectedEntryIds, checklist: store.checklist(store.playlists, tabIds: Set(pickedSongs(state).map(\.tab.tabId))))
+        let pickedTabs = Set(pickedSongs(state).map(\.tab.tabId))
+        state.selection = SongSelectionUiState(
+            selectedEntryIds: selectedEntryIds,
+            checklist: store.checklist(store.playlists, tabIds: pickedTabs),
+            tagChecklist: store.tagChecklist(tabIds: pickedTabs)
+        )
+        state.tagNames = store.tagNames
         state.selection.canAddToFavorites = state.popular.songs.contains { selectedEntryIds.contains($0.entry.entryId) && !store.isFavorite($0.tab.tabId) }
         state.selection.canRemove = !selectedEntryIds.isEmpty && selectedEntryIds.isSubset(of: state.favorites.songs.map(\.entry.entryId))
         state.storageFull = storage.startedFull
@@ -80,12 +97,13 @@ public final class FakeHomeViewModel: HomeViewModeling {
     public func onFavoritesTextButtonUsed(button: SearchTextButton) {}
 
     /// A stand-in for Kotlin's `filterSongs`: finds the words in names and artists, needs every picked value, and only offers
-    /// playlists and kinds
+    /// tags, playlists and kinds
     private func filtered(_ list: SongListUiState, by filter: (text: String, picked: Set<FilterValue>)) -> SongListUiState {
         func values(_ song: PlaylistTab) -> Set<FilterValue> {
             var values = Set(store.playlists.filter { playlist in store.playlistTabs(playlist.playlistId).contains { $0.tab.tabId == song.tab.tabId } }
                 .map { FilterValue.inPlaylist($0.playlistId) })
             if let type = song.tab.tabType { values.insert(.ofKind(type)) }
+            for (tagId, tabIds) in store.taggedTabs where tabIds.contains(song.tab.tabId) { values.insert(.withTag(tagId)) }
             return values
         }
         let words = filter.text.lowercased().split(separator: " ")
@@ -96,10 +114,11 @@ public final class FakeHomeViewModel: HomeViewModeling {
         var state = SongFilterUiState()
         state.text = filter.text
         state.playlistTitles = Dictionary(uniqueKeysWithValues: store.playlists.map { ($0.playlistId, $0.title) })
+        state.tagNames = Dictionary(uniqueKeysWithValues: store.tags.map { ($0.tagId, $0.name) })
         state.shownCount = shown.count
         state.totalCount = list.songs.count
         let candidates: [(FilterGroup, [FilterValue])] = [
-            (.playlists, store.playlists.map { .inPlaylist($0.playlistId) }), (.kind, TabType.allCases.map { .ofKind($0) }),
+            (.tags, store.tags.map { .withTag($0.tagId) }), (.playlists, store.playlists.map { .inPlaylist($0.playlistId) }), (.kind, TabType.allCases.map { .ofKind($0) }),
         ]
         for (group, groupValues) in candidates {
             let options = groupValues.map { value in
@@ -129,6 +148,10 @@ public final class FakeHomeViewModel: HomeViewModeling {
     public func changeSelectedSongsPlaylists(add: [Playlist], remove: [Playlist]) {
         let songs = pickedSongs(state).map { (tabId: $0.tab.tabId, transpose: $0.entry.transpose) }
         userMessage = store.changePlaylists(songs: songs, add: add, remove: remove)
+        selectedEntryIds = []
+    }
+    public func changeSelectedSongsTags(change: TagChange) {
+        userMessage = store.changeTags(tabIds: Set(pickedSongs(state).map(\.tab.tabId)), change: change)
         selectedEntryIds = []
     }
     /// The picked songs of Favorites and Popular in `state`
@@ -217,11 +240,15 @@ public final class FakeSearchViewModel: SearchViewModeling {
     private var searchesAllTypes = false
     public let tabSearchBarViewModel: any TabSearchBarViewModeling
 
-    public init(store: FakeStore = .shared, query: String, artistId: String? = nil) {
+    /// The tags the songs searched have, if any
+    private let tagIds: Set<Int>
+
+    public init(store: FakeStore = .shared, query: String, artistId: String? = nil, tagIds: Set<Int> = []) {
+        self.tagIds = tagIds
         self.store = store
         self.query = query
         self.artistId = artistId
-        self.tabSearchBarViewModel = FakeTabSearchBarViewModel(store: store, initialQuery: query)
+        self.tabSearchBarViewModel = FakeTabSearchBarViewModel(store: store, initialQuery: query, tagIds: tagIds)
         // a stand-in for a failed search, to show the error state
         if query.lowercased() == "offline" { loadingState = .error(message: .messageSearchNoInternet) }
     }
@@ -230,6 +257,13 @@ public final class FakeSearchViewModel: SearchViewModeling {
     private var types: Set<TabType> { searchesAllTypes ? Set(TabType.allCases) : store.settings.searchTabTypes }
 
     public var state: SearchUiState {
+        if !tagIds.isEmpty {
+            var state = SearchUiState(query: query, loadingState: .success, allResultsLoaded: true)
+            state.tags = store.tags.filter { tagIds.contains($0.tagId) }
+            state.taggedTabs = store.tagged(tagIds, query: query)
+            state.isTagSearch = true
+            return state
+        }
         let types = self.types
         let tabs: [Tab]
         if let artistId {
