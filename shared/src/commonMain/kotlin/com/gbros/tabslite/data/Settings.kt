@@ -56,7 +56,7 @@ data class Settings(
     val pinnedChordRows: Int? = null,
     /** The font tab content is shown in */
     val fontStyle: FontStyle = FontStyle.Modern,
-    /** How many columns songs are shown in, where there's room for more than one. Android phones and tablets in landscape only. */
+    /** How many columns songs are shown in, where there's room for more than one. Android phones and tablets only. */
     val songColumns: SongColumns = SongColumns.One,
     /** How much of a tab is shown; a tab with nothing to show that way is shown whole */
     val tabViewMode: TabViewMode = TabViewMode.Default,
