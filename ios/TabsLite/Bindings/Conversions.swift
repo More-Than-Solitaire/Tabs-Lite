@@ -485,6 +485,7 @@ extension SharedStubs.TabUiState {
         }
         fontSizeSp = Double(state.fontSizeSp)
         fontStyle = state.fontStyle.sameCase(in: SharedStubs.FontStyle.self)
+        immersiveMode = state.immersiveMode
         pageTurnerMode = state.pageTurnerMode.sameCase(in: SharedStubs.PageTurnerMode.self)
         pageTurnerNeedsPro = state.pageTurnerNeedsPro
 
@@ -495,8 +496,6 @@ extension SharedStubs.TabUiState {
         autoscroll.canFollowChords = state.autoscroll.canFollowChords
         autoscroll.followStatus = state.autoscroll.followStatus.map { $0.sameCase(in: SharedStubs.ChordFollowStatus.self) }
         autoscroll.buttonOpacity = Double(state.autoscroll.buttonOpacity)
-        autoscroll.hideSystemBars = state.autoscroll.hideSystemBars
-        autoscroll.systemBarsHidden = state.autoscroll.systemBarsHidden
         autoscroll.delayMs = state.autoscroll.delayMs.map { Double($0.floatValue) }
         self.autoscroll = autoscroll
 
