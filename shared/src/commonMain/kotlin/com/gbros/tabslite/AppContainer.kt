@@ -41,6 +41,10 @@ import com.gbros.tabslite.data.sync.RemotePlaylistStore
 import com.gbros.tabslite.data.tab.editor.EditorClipboard
 import com.gbros.tabslite.ui.tab.TabPdfWriter
 import com.gbros.tabslite.utilities.DocumentFiles
+import com.gbros.tabslite.utilities.DocumentFolders
+import com.gbros.tabslite.utilities.NoDocumentFolders
+import com.gbros.tabslite.data.FolderImporter
+import com.gbros.tabslite.data.PlaylistExporter
 import com.gbros.tabslite.utilities.ErrorReports
 import com.gbros.tabslite.utilities.FeedbackSender
 import com.gbros.tabslite.utilities.TAG
@@ -91,6 +95,8 @@ open class AppContainer(
     private val newAudioOutput: () -> AudioOutput,
     /** Gives the space freed inside the database file back to the device (`VACUUM` on Android) */
     private val compactDatabase: () -> Unit,
+    /** Reads and creates folders the user picks */
+    private val folders: DocumentFolders = NoDocumentFolders,
     /** Whether the storage was too full for the saved database, so the app runs on an in-memory copy */
     val storageFull: Boolean = false,
     /** The phone's connection to the TV app, started once the account has Pro */
@@ -145,6 +151,12 @@ open class AppContainer(
 
     /** Playlists and Favorites, with backups, sharing and sync */
     val playlists: PlaylistRepository by lazy { PlaylistRepository(database, backend, account, remotePlaylists, SettingsBackup(settings, tabs, account), appScope, clock) }
+
+    /** Imports folders of tab files */
+    val folderImporter: FolderImporter by lazy { FolderImporter(documents, folders, tabs, playlists, account, appScope) }
+
+    /** Exports playlists' tabs and song lists */
+    val playlistExporter: PlaylistExporter by lazy { PlaylistExporter(documents, folders, tabs, playlists, settings, account, tabPdfWriter, appScope) }
 
     /** What moderators answered about the user's tabs and fixes */
     val reviews: ReviewResponseRepository by lazy { ReviewResponseRepository(dataAccess, backend, tabs, account.signedInUid, appScope, clock) }

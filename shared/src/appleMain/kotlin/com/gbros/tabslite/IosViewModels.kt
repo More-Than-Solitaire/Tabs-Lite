@@ -50,6 +50,7 @@ class IosViewModels(
         storage = StorageStatus.Available,
         feedback = app.feedback,
         documents = app.documents,
+        folderImporter = app.folderImporter,
     )
 
     /** The ViewModel of the search results for [query] */
@@ -90,7 +91,7 @@ class IosViewModels(
     )
 
     /** The playlist screen's ViewModel for the playlist [playlistId] */
-    fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback, app.reviews)
+    fun playlist(playlistId: Int): PlaylistViewModel = PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback, app.reviews, app.playlistExporter)
 
     /** The ViewModel of the playlist shared with the share ID [shareId] */
     fun sharedPlaylist(shareId: String): SharedPlaylistViewModel = SharedPlaylistViewModel(shareId, app.playlists, app.account)
