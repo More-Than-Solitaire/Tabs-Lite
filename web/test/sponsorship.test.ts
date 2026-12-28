@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { countMetric } from '../src/sentry';
 import { isOnlySponsored, isUsableSponsorName, joinNames, noticeFor, sponsoredUntil, type Sponsorship } from '../src/model/sponsorship';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -167,12 +168,22 @@ describe('on the site', () => {
 
   it("thanks the account's own sponsor, without reading who sponsors everyone", async () => {
     signIn('alice', { accountSponsorship: { id: 'own', name: 'Kim', until: soon() } });
-    for (let i = 0; i < 2; i++) {
-      await site.onProFeatureUsed();
-      await site.thankSponsors();
-    }
+    // shown by signing in, or opening the site signed in, and not again
+    expect(countMetric).toHaveBeenCalledWith('sponsor.notice_shown', { sponsors: 1 });
+    await site.thankSponsors();
+    account.listener(account.state);
+    await site.onProFeatureUsed();
+    await site.thankSponsors();
     expect(firestore.setDoc.mock.calls).toEqual([['accountSponsorships/alice/thanks/own', { uid: 'alice', createdAt: 'now' }]]);
     expect(firestore.getDocs).not.toHaveBeenCalled();
+  });
+
+  it('waits for a Pro feature to say who sponsors everyone', async () => {
+    await sponsors('Sam');
+    signIn('alice', { sponsoredUntil: soon() });
+    expect(countMetric).not.toHaveBeenCalled();
+    await site.onProFeatureUsed();
+    expect(countMetric).toHaveBeenCalledWith('sponsor.notice_shown', { sponsors: 1 });
   });
 
   it('gets sponsored Pro for a new account, once', async () => {

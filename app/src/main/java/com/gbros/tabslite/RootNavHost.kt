@@ -185,7 +185,7 @@ fun TabsLiteNavGraph(newIntents: Flow<Intent> = emptyFlow()) {
         }
     }
 
-    // over whichever screen the Pro feature was used on
+    // over whichever screen is open
     val sponsorNoticeViewModel = viewModel { SponsorNoticeViewModel(app.sponsorships) }
     val sponsorNotice by sponsorNoticeViewModel.state.collectAsStateWithLifecycle()
     sponsorNotice.notice?.let { SponsorNoticeDialog(it, onThank = sponsorNoticeViewModel::onThank, onDismiss = sponsorNoticeViewModel::onDismiss) }

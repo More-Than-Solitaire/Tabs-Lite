@@ -142,14 +142,15 @@ class SponsorshipTest {
     }
 
     @Test
-    fun proSponsoredForOneAccountSaysWhoItsFrom() = app.scenario {
-        accountServer.sponsorAccount("player", "a1", endsAt)
+    fun proSponsoredForOneAccountSaysWhoItsFromWhenTheAppOpens() = app.scenario {
         signIn("player")
-        assertTrue(newHome().state.shown().isPlus)
+        assertNull(sponsorships.notice.value)
 
         // the name is in the entitlement, so nothing needs to be read for it
         val reads = accountServer.sponsorshipReads
-        val notice = useProFeature()
+        restart(whileClosed = { accountServer.sponsorAccount("player", "a1", endsAt) })
+        assertTrue(newHome().state.shown().isPlus)
+        val notice = sponsorships.notice.value
         assertEquals(listOf("Tabs Lite staff"), notice?.names)
         assertEquals(endsAt, notice?.until?.toEpochMilliseconds())
         assertTrue(notice?.isForAccount == true)
@@ -159,12 +160,18 @@ class SponsorshipTest {
         assertEquals(setOf("a1"), accountServer.accountThanks["player"])
         assertTrue(accountServer.thanks.isEmpty())
         restart()
+        assertNull(sponsorships.notice.value)
         assertNull(useProFeature())
 
         // sponsored again later
         accountServer.sponsorAccount("player", "a2", endsAt + DAY_MS)
         settle()
-        assertNotNull(useProFeature())
+        assertNotNull(sponsorships.notice.value)
+        assertEquals(2, metrics.named("sponsor.notice_shown").size)
+
+        // it was for that account only
+        signIn("other")
+        assertNull(sponsorships.notice.value)
     }
 
     @Test
@@ -173,8 +180,9 @@ class SponsorshipTest {
         sponsoredBySam()
         signIn("player")
 
-        assertEquals(listOf("Tabs Lite staff"), useProFeature()?.names)
+        assertEquals(listOf("Tabs Lite staff"), sponsorships.notice.value?.names)
         dismissSponsorNotice()
+        assertNull(sponsorships.notice.value)
         val second = useProFeature()
         assertEquals(listOf("Sam"), second?.names)
         assertFalse(second?.isForAccount == true)

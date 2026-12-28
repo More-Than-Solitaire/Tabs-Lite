@@ -24,11 +24,12 @@ import { Modal } from './components/Modal';
 import { Passkeys } from './components/Passkeys';
 import { ManageWebSubscription, PlusPurchase, PRO_PRICE } from './components/PlusPurchase';
 import { NewResponsesLink } from './components/ReviewResponses';
+import { PlusBenefits } from './components/PlusBenefits';
 import { SponsorPro } from './components/SponsorPro';
 import { TermsNotice } from './components/TermsNotice';
 import { useTitle } from './components/useTitle';
 import { inThisPlace } from './text';
-import { isIos, PLAY_SUBSCRIPTIONS_URL, ROKU_SUBSCRIPTIONS_URL, SUPPORT_EMAIL } from './links';
+import { PLAY_SUBSCRIPTIONS_URL, ROKU_SUBSCRIPTIONS_URL, SUPPORT_EMAIL } from './links';
 
 /** Whether the Roku app is out, as only it asks for a password (VITE_ROKU_ENABLED in web/.env) */
 const rokuAppReleased = import.meta.env.VITE_ROKU_ENABLED === 'true';
@@ -52,22 +53,6 @@ export function AccountPage() {
 
   if (!account.ready) return <p class="status">Loading…</p>;
   return <section>{account.user ? <SignedIn account={account} /> : <SignedOut />}</section>;
-}
-
-/** What Pro adds, to go in a card about it */
-function PlusBenefits() {
-  return (
-    <ul class="benefits">
-      {/* elsewhere, search is in the app */}
-      {isIos() && <li>Search over a million tabs, and browse songs and artists</li>}
-      <li>Sync favorites and playlists</li>
-      <li>Share playlists and private tabs</li>
-      <li>Bluetooth page turner and foot pedal support</li>
-      <li>More instruments and alternate tunings</li>
-      <li>Custom tab simplification</li>
-      <li>Priority support</li>
-    </ul>
-  );
 }
 
 /** The installed iOS app waiting to be signed in: what to do in Safari, and the code to check there */

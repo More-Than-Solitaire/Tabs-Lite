@@ -117,9 +117,11 @@ class SponsorshipRepository(
 
         // whoever signs in next hasn't seen it, and may not have sponsored Pro
         scope.launch {
-            account.signedInUid.collect {
+            account.signedInUid.collectLatest { uid ->
                 _notice.value = null
                 _own.value = emptyList()
+                // here, so clearing the last account's notice can't take away this one's
+                if (uid != null) combine(account.entitlement, account.isPlus) { _, _ -> }.collect { considerAccountNotice() }
             }
         }
 
@@ -170,17 +172,20 @@ class SponsorshipRepository(
         }
     }
 
+    /** Shows [notice] if the user has Pro only because it's sponsored for this account, by someone whose name they haven't seen */
+    private suspend fun considerAccountNotice() {
+        if (_notice.value != null || !hasOnlySponsoredPro()) return
+        val sponsorship = account.entitlement.value?.accountSponsorshipAt(clock.now()) ?: return
+        if (sponsorship.name == null || sponsorship.id in shownIds()) return
+        // the account may have changed while the shown ones were read
+        if (account.entitlement.value?.accountSponsorship != sponsorship) return
+        show(SponsorNotice(listOf(sponsorship.name), sponsorship.until, listOf(sponsorship.id), isForAccount = true))
+    }
+
     /** Shows [notice] if the user has Pro only because it's sponsored, and by someone whose name they haven't seen */
     private suspend fun considerNotice() {
-        if (_notice.value != null || !hasOnlySponsoredPro()) return
-        val sponsorship = account.entitlement.value?.accountSponsorshipAt(clock.now())
-        if (sponsorship?.name != null && sponsorship.id !in shownIds()) {
-            // the account may have changed while the shown ones were read
-            if (account.entitlement.value?.accountSponsorship != sponsorship) return
-            show(SponsorNotice(listOf(sponsorship.name), sponsorship.until, listOf(sponsorship.id), isForAccount = true))
-            return
-        }
-        if (!hasProSponsoredForEveryone()) return
+        considerAccountNotice()
+        if (_notice.value != null || !hasOnlySponsoredPro() || !hasProSponsoredForEveryone()) return
         refresh()
         val now = clock.now()
         // Pro that ended since it loaded, or a name that isn't approved yet, isn't shown
@@ -190,9 +195,9 @@ class SponsorshipRepository(
         show(SponsorNotice(names = named.mapNotNull { it.name }, until = named.maxOf { it.shownEnd(now) }, sponsorshipIds = named.map { it.id }))
     }
 
-    /** Shows [notice], and counts that it was shown */
+    /** Shows [notice], and counts that it was shown, unless one already shows */
     private fun show(notice: SponsorNotice) {
-        _notice.value = notice
+        if (!_notice.compareAndSet(null, notice)) return
         UsageMetrics.sponsorNoticeShown(notice.names.size)
     }
 
