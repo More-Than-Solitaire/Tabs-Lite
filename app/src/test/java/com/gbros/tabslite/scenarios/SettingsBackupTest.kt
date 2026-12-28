@@ -82,7 +82,7 @@ class SettingsBackupTest {
             setAutoscrollSpeed(0.7f)
             setAutoscrollMode(AutoscrollMode.FollowChords)
             setAutoscrollButtonOpacity(0.2f)
-            setAutoscrollHideSystemBars(true)
+            setImmersiveMode(true)
             setVolumeKeysSetSpeed(false)
             setPageTurnerMode(PageTurnerMode.LineDown)
             setCustomTunings(listOf(myTuning))
@@ -284,7 +284,7 @@ class SettingsBackupTest {
                     chordCustomization = ChordCustomization(),
                     autoscrollMode = defaults.autoscrollMode,
                     autoscrollButtonOpacity = defaults.autoscrollButtonOpacity,
-                    autoscrollHideSystemBars = false,
+                    immersiveMode = false,
                     pageTurnerMode = defaults.pageTurnerMode,
                     customTunings = emptyList(),
                     tunerTuningId = null,

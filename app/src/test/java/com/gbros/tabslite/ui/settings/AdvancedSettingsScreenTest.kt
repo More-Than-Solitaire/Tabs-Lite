@@ -29,7 +29,7 @@ class AdvancedSettingsScreenTest {
                     onAppThemeChange = {},
                     onAutoscrollModeChange = {},
                     onAutoscrollButtonOpacityChange = {},
-                    onAutoscrollHideSystemBarsChange = {},
+                    onImmersiveModeChange = {},
                     onVolumeKeysSetSpeedChange = {},
                     onPageTurnerModeChange = {},
                     onNavigateToAccount = {},

@@ -29,7 +29,7 @@ class PortableSettingsTest {
         "autoscrollSpeed" to "autoscrollSpeed",
         "autoscrollMode" to "autoscrollMode",
         "autoscrollButtonOpacity" to "autoscrollButtonOpacity",
-        "autoscrollHideSystemBars" to "autoscrollHideSystemBars",
+        "immersiveMode" to "immersiveMode",
         "volumeKeysSetSpeed" to "volumeKeysSetSpeed",
         "pageTurnerMode" to "pageTurner",
         "customTunings" to "customTunings",

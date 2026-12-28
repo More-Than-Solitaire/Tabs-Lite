@@ -51,7 +51,7 @@ internal object PortableSettings {
         fraction("autoscrollSpeed", { it.autoscrollSpeed }) { setAutoscrollSpeed(it) },
         choice("autoscrollMode", { it.autoscrollMode }, ::autoscrollModeName, needsAccount = { it == AutoscrollMode.FollowChords }) { setAutoscrollMode(it) },
         fraction("autoscrollButtonOpacity", { it.autoscrollButtonOpacity }, withoutPro = { null }) { setAutoscrollButtonOpacity(it) },
-        toggle("autoscrollHideSystemBars", { it.autoscrollHideSystemBars }, withoutPro = { null }) { setAutoscrollHideSystemBars(it) },
+        toggle("immersiveMode", { it.immersiveMode }, withoutPro = { null }) { setImmersiveMode(it) },
         toggle("volumeKeysSetSpeed", { it.volumeKeysSetSpeed }) { setVolumeKeysSetSpeed(it) },
         choice("pageTurner", { it.pageTurnerMode }, ::pageTurnerName, withoutPro = { mode -> mode.takeIf { !it.needsPro } }) { setPageTurnerMode(it) },
 

@@ -44,7 +44,7 @@ The code is `PlaylistBackup`, `PlaylistFileExportType` and `SelfContainedPlaylis
 | `autoscrollSpeed` | the slider's position, 0 to 1 |
 | `autoscrollMode` | `timed`, `followChords` (needs an account) |
 | `autoscrollButtonOpacity` | 0 to 1 (Pro) |
-| `autoscrollHideSystemBars` | true or false (Pro) |
+| `immersiveMode` | true or false (Pro) |
 | `volumeKeysSetSpeed` | true or false |
 | `pageTurner` | `off`, `autoscroll`, `page` (Pro), `line` (Pro) |
 | `customTunings` | list of `id`, `instrument`, `name` and `strings` (MIDI notes) (Pro). Added to the device's own; one with the same ID is replaced |
