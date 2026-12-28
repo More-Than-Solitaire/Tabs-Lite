@@ -10,6 +10,9 @@ import com.gbros.tabslite.LoadingState
 import com.gbros.tabslite.ui.create.NewTabKind
 import com.gbros.tabslite.ui.common.PlaylistChecklistUiState
 import com.gbros.tabslite.ui.common.playlistsChangedMessage
+import com.gbros.tabslite.ui.common.TagChecklistUiState
+import com.gbros.tabslite.ui.common.changeTagsAndSay
+import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.ui.common.CreateOnWeb
 import com.gbros.tabslite.ui.common.createUserPlaylist
 import com.gbros.tabslite.ui.common.Message
@@ -491,6 +494,8 @@ data class TabUiState(
     val chordDetails: ChordDetailsUiState? = null,
     /** The user's playlists, with which of them have the tab */
     val playlistChecklist: PlaylistChecklistUiState = PlaylistChecklistUiState(),
+    /** The user's tags, with which of them the tab has */
+    val tagChecklist: TagChecklistUiState = TagChecklistUiState(),
     /** The chords in this tab in playing order, for following along */
     val chordSequence: ChordSequence = ChordSequence.EMPTY,
     /** The chord being played while following chords or calibrating, or null */
@@ -572,6 +577,8 @@ class TabViewModel(
     private val tabs: TabRepository,
     /** Favorites and the user's playlists */
     private val playlists: PlaylistRepository,
+    /** The user's tags for songs */
+    private val songTags: TagRepository,
     /** The signed-in user and their Pro status */
     private val account: AccountRepository,
     /** The user's settings */
@@ -1197,6 +1204,8 @@ class TabViewModel(
         val hasAdminRole: Boolean,
         /** The user's own playlists, with which of them have the tab */
         val playlistChecklist: PlaylistChecklistUiState,
+        /** The user's tags, with which of them the tab has */
+        val tagChecklist: TagChecklistUiState,
     )
 
     /** What the screen shows that isn't about this tab */
@@ -1207,9 +1216,11 @@ class TabViewModel(
         combine(
             playlists.observePlaylists(),
             shownTabId.flatMapLatest { id -> if (id == null) flowOf(emptySet()) else playlists.observeUserPlaylistIdsOfTab(id) },
-        ) { all, withTab -> PlaylistChecklistUiState(all.lastChangedFirst(), withAll = withTab) },
+            songTags.tags,
+            shownTabId.flatMapLatest { id -> if (id == null) flowOf(emptySet()) else songTags.observeTagIdsOfTab(id) },
+        ) { all, withTab, tags, tagIds -> PlaylistChecklistUiState(all.lastChangedFirst(), withAll = withTab) to TagChecklistUiState(tags, withAll = tagIds) },
         account.currentUser,
-    ) { settings, isPlus, (uid, isAdmin, hasAdminRole), checklist, user ->
+    ) { settings, isPlus, (uid, isAdmin, hasAdminRole), (checklist, tagChecklist), user ->
         UserPart(
             fontStyle = settings.fontStyle,
             songColumns = settings.songColumns,
@@ -1224,6 +1235,7 @@ class TabViewModel(
             isAdmin = isAdmin,
             hasAdminRole = hasAdminRole,
             playlistChecklist = checklist,
+            tagChecklist = tagChecklist,
         )
     }.distinctUntilChanged()
 
@@ -1331,6 +1343,7 @@ class TabViewModel(
             chords = chordsPart.chords,
             chordDetails = chordsPart.details,
             playlistChecklist = user.playlistChecklist,
+            tagChecklist = user.tagChecklist,
             chordSequence = follow.sequence,
             currentChord = (screen.calibration?.eventIndex ?: followState?.eventIndex)?.let { follow.sequence.events.getOrNull(it) },
             calibration = screen.calibration,
@@ -2512,6 +2525,12 @@ class TabViewModel(
                 }
             }
         }
+    }
+
+    /** Adds tags to the tab and removes others from it */
+    fun onTagsChanged(change: TagRepository.Change) {
+        val tabId = resolvedTabId ?: return
+        songTags.changeTagsAndSay(setOf(tabId), change, from = "tab") { message -> screen.update { it.copy(userMessage = message) } }
     }
 
     /** Submits the user's own private or declined tab for review */

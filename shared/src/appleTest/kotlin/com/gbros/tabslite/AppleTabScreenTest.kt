@@ -49,6 +49,7 @@ class AppleTabScreenTest {
         accountFunctions = NoAccountFunctions,
         purchases = { NoProPurchases },
         remotePlaylists = ProxyRemotePlaylistStore(),
+        remoteTags = null,
         documents = FakeDocuments(),
         tabPdfWriter = FakeTabPdfWriter(),
         feedback = FeedbackSender { _, _ -> false },

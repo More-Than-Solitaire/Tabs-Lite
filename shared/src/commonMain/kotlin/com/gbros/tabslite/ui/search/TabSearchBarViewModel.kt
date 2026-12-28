@@ -1,5 +1,11 @@
 package com.gbros.tabslite.ui.search
 
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.Flow
+import com.gbros.tabslite.utilities.UsageMetrics
+import com.gbros.tabslite.data.tag.TagRepository
+import com.gbros.tabslite.data.tag.SongTag
+import com.gbros.tabslite.data.filter.FilterGroup
 import com.gbros.tabslite.utilities.AppLog
 import com.gbros.tabslite.data.Settings
 import com.gbros.tabslite.data.SettingsRepository
@@ -32,16 +38,32 @@ data class SearchSuggestionsUiState(
     val searches: List<String> = emptyList(),
 )
 
+/** The user's tags in the search bar, to search only the songs with every one picked */
+data class SearchTagsUiState(
+    /** The tags some song with the picked ones has, and the picked ones, by name */
+    val tags: List<Item> = emptyList(),
+) {
+    /** A [tag], how many songs it would leave, and whether it's picked */
+    data class Item(val tag: SongTag, val songCount: Int, val picked: Boolean)
+
+    /** The IDs of the picked tags; while there are any, a search only looks at the songs with them, on this device */
+    val picked: Set<Int> get() = tags.filter { it.picked }.mapTo(LinkedHashSet()) { it.tag.tagId }
+}
+
 /** The search bar several screens share, as part of the screen's view model, running in its [scope] */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TabSearchBarViewModel(
     initialQuery: String = "",
     /** Where the suggestions are read and fetched */
     private val tabs: TabRepository,
+    /** The user's tags, to search by */
+    private val tags: TagRepository,
     /** Where the kinds of tab searches look for are saved */
     private val settings: SettingsRepository,
     /** The owning screen's scope, so fetches stop when it closes */
     private val scope: CoroutineScope,
+    /** The IDs of the tags picked from the start */
+    initialTagIds: Set<Int> = emptySet(),
 ) {
     /** The screen keeps what the field shows itself, so typing never waits on this. */
     val query: String get() = queries.value
@@ -49,11 +71,40 @@ class TabSearchBarViewModel(
     /** The query in the search bar */
     private val queries = MutableStateFlow(initialQuery)
 
+    /** The IDs of the tags the user picked, of which some may have been deleted */
+    private val pickedTagIds = MutableStateFlow(initialTagIds)
+
+    /** The user's tags to search by */
+    val searchTags: StateFlow<SearchTagsUiState> = combine(tags.tags, tags.tabsByTag, pickedTagIds) { all, tabsByTag, picked ->
+        val pickedTags = all.filter { it.tagId in picked }
+        val left = pickedTags.map { tabsByTag[it.tagId].orEmpty() }.reduceOrNull { left, tabs -> left intersect tabs }
+        SearchTagsUiState(all.mapNotNull { tag ->
+            val songs = tabsByTag[tag.tagId].orEmpty().let { if (left == null) it else it intersect left }
+            SearchTagsUiState.Item(tag, songs.size, tag.tagId in picked).takeIf { it.picked || it.songCount > 0 }
+        })
+    }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), SearchTagsUiState())
+
+    /** Searches only the songs with the tag [tagId] too, or no longer */
+    fun onTagToggled(tagId: Int) {
+        if (tagId !in pickedTagIds.value) UsageMetrics.songFilterPicked("search", FilterGroup.Tags.metricName)
+        pickedTagIds.update { if (tagId in it) it - tagId else it + tagId }
+    }
+
     /** The searches suggested last, kept on screen (those still matching) until the new query's arrive */
     private var shownSearches: List<String> = emptyList()
 
     /** What the search bar suggests for the current query */
-    val suggestions: StateFlow<SearchSuggestionsUiState> = queries
+    val suggestions: StateFlow<SearchSuggestionsUiState> = searchTags.map { it.picked }.distinctUntilChanged()
+        .flatMapLatest { tagIds -> if (tagIds.isEmpty()) untaggedSuggestions() else taggedSuggestions(tagIds) }
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), SearchSuggestionsUiState())
+
+    /** The songs with the tags [tagIds] that match the query, which may be empty */
+    private fun taggedSuggestions(tagIds: Set<Int>): Flow<SearchSuggestionsUiState> = queries.flatMapLatest { query ->
+        tags.search(tagIds, query).map { songs -> SearchSuggestionsUiState(songs.take(MAX_TAGGED_SUGGESTIONS).map { TabSuggestion(it, entryId = null, playlistId = null) }) }
+    }
+
+    /** Downloaded songs and searches like the query */
+    private fun untaggedSuggestions(): Flow<SearchSuggestionsUiState> = queries
         // "artist:oas" suggests what "oas" does
         .map(SearchText::withoutSyntax)
         .distinctUntilChanged()
@@ -65,7 +116,6 @@ class TabSearchBarViewModel(
                 SearchSuggestionsUiState(tabSuggestions, searches)
             }
         }
-        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), SearchSuggestionsUiState())
 
     /** The kinds of tab searches look for */
     val kinds: StateFlow<Set<TabType>> = settings.settings.map { it.searchTabTypes }
@@ -107,7 +157,8 @@ class TabSearchBarViewModel(
     private fun fetchSuggestions(typed: String, delayMs: Long) {
         fetching?.cancel()
         val query = SearchText.withoutSyntax(typed)
-        if (query.isBlank()) return
+        // with a tag picked only this device's songs are searched, so nothing is asked of the server
+        if (query.isBlank() || pickedTagIds.value.isNotEmpty()) return
         fetching = scope.launch {
             // each fetch is a request to the server, so typing a word doesn't make one per letter
             delay(delayMs)
@@ -126,5 +177,8 @@ class TabSearchBarViewModel(
     private companion object {
         /** How long after a key the user has paused typing, in ms; the same as the web's `SearchBox` */
         const val TYPING_PAUSE_MS = 200L
+
+        /** The most tagged songs listed while typing; searching shows the rest */
+        const val MAX_TAGGED_SUGGESTIONS = 50
     }
 }

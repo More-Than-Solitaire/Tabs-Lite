@@ -4789,6 +4789,186 @@ fieldset.card legend {
   background: var(--on-primary);
 }
 
+/* A row of buttons to filter songs with (FilterRow.tsx) */
+.filter-row,
+.filter-picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.filter-row button:not(.icon-button),
+.filter-chip {
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.8rem;
+  background: none;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+.filter-row button:is(.active, [aria-pressed='true']),
+.filter-chip {
+  border-color: var(--secondary-container);
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.filter-row button[aria-pressed='true']::before {
+  content: '✓ ';
+}
+
+.filter-back {
+  flex: none;
+}
+
+.filter-divider {
+  flex: none;
+  align-self: stretch;
+  margin: 0.375rem 0;
+  border-left: 1px solid var(--border);
+}
+
+.favorites-filter {
+  margin-bottom: 0.5rem;
+}
+
+.filter-field {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.filter-field .list-filter {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.filter-picked {
+  margin-top: 0.75rem;
+  color: var(--muted);
+}
+
+.search-suggestions .filter-row {
+  padding: 0.375rem 0.9rem 0.5rem;
+}
+
+/* A checklist with Done and Cancel (PlaylistsDialog.tsx) */
+.checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.check-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3rem;
+  padding: 0.375rem 0.25rem;
+  cursor: pointer;
+}
+
+.check-row input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+}
+
+.check-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.check-row small {
+  display: block;
+  color: var(--muted);
+}
+
+.check-list .check-row.create-tag {
+  border: none;
+  background: none;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+/* The user's tags on a song: a line of its own in a row, and a button on the tab's page */
+.song-tags {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.song-tags .icon {
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.tab-tags {
+  display: block;
+  min-height: 2rem;
+  padding: 0.25rem 0;
+  border: none;
+  background: none;
+  text-align: start;
+}
+
+.tab-summary .tab-tags {
+  flex-basis: 100%;
+}
+
+.modal-title > .link-button {
+  margin-inline-start: 0.75rem;
+}
+
+.tag-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-list li {
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
+}
+
+.tag-list a {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.tag-list small {
+  display: block;
+  color: var(--muted);
+}
+
+/* stays in sight under a long list */
+.checklist-actions {
+  position: sticky;
+  bottom: 0;
+  justify-content: flex-end;
+  padding: 0.5rem 0;
+  background: var(--bg);
+}
+
 /* Finds a song in a list (PlaylistPage.tsx) */
 .list-filter {
   display: block;
@@ -4817,6 +4997,72 @@ fieldset.card legend {
   background: var(--primary-container);
   color: var(--on-primary-container);
   font-weight: 600;
+}
+
+/* On phones the row to filter with is one line at the bottom of the screen, above the keyboard or the navigation */
+@media (max-width: 599.98px), (min-width: 600px) and (max-height: 499.98px) and (pointer: coarse) {
+  .filter-row {
+    position: fixed;
+    z-index: 3;
+    right: 0;
+    bottom: max(var(--keyboard, 0px), calc(var(--bars, 0px) + var(--safe-bottom)));
+    left: 0;
+    flex-wrap: nowrap;
+    padding: 0.5rem calc(0.75rem + var(--safe-right)) 0.5rem calc(0.75rem + var(--safe-left));
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .filter-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-row button:not(.icon-button) {
+    min-height: 2.75rem;
+  }
+
+  :root[data-nav='rail'] .filter-row {
+    left: calc(4.75rem + var(--safe-left));
+    padding-left: 0.75rem;
+  }
+
+  /* with nothing to suggest, there's no list to hold the row */
+  .search-field.bare .search-suggestions {
+    display: contents;
+  }
+
+  .search-field.bare .search-suggestions::before {
+    display: none;
+  }
+
+  .search-field.open.bare input {
+    border-color: var(--primary);
+    border-radius: 1.75rem;
+  }
+
+  .checklist-actions {
+    background: var(--surface);
+  }
+
+  /* the end of the list and messages stay clear of the row */
+  main:has(.favorites-filter) {
+    padding-bottom: calc(5rem + var(--bars, 0px));
+  }
+
+  :root:has(.favorites-filter) .snackbar-area {
+    margin-bottom: 3.75rem;
+  }
+}
+
+@media (max-width: 599.98px) {
+  /* an open search covers the navigation */
+  .search-box.open .filter-row {
+    bottom: var(--keyboard, 0px);
+    left: 0;
+    padding: 0.5rem calc(0.75rem + var(--safe-right)) calc(0.5rem + var(--safe-bottom)) calc(0.75rem + var(--safe-left));
+  }
 }
 
 /* The avatar at the right of the page's heading, or Back at its left, which stay as the page scrolls. It takes no room of
@@ -5432,6 +5678,10 @@ fieldset.card legend {
   .browse-songs li {
     align-items: center;
     row-gap: 0;
+  }
+
+  .entry-list .song-tags {
+    flex-basis: 100%;
   }
 
   .entry-list .song-artist + .song-meta::before {

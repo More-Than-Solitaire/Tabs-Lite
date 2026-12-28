@@ -13,6 +13,7 @@ struct SongListScreen: View {
     @Environment(Router.self) private var router
     @State private var editMode: EditMode = .inactive
     @State private var choosingPlaylists = false
+    @State private var choosingTags = false
     @State private var confirmingRemove = false
     @State private var importingTab = false
     /// What's typed in the field that finds favorites
@@ -44,7 +45,7 @@ struct SongListScreen: View {
             }
             ForEach(songList.songs) { song in
                 NavigationLink(value: Route.playlistEntry(entryId: song.entry.entryId)) {
-                    SongRow(tab: song.tab, hasNewResponse: state.newResponseTabIds.contains(song.tab.tabId))
+                    SongRow(tab: song.tab, hasNewResponse: state.newResponseTabIds.contains(song.tab.tabId), tagNames: state.tagNames[song.tab.tabId] ?? [])
                         .tabMenu(song.tab) { menuItems(song) }
                 }
                 .tag(song.entry.entryId)
@@ -120,6 +121,7 @@ struct SongListScreen: View {
                             editMode = .inactive
                         },
                         onPlaylists: { choosingPlaylists = true },
+                        onTags: { choosingTags = true },
                         onRemove: { confirmingRemove = true }
                     )
                 }
@@ -161,6 +163,15 @@ struct SongListScreen: View {
                 }
             )
         }
+        .sheet(isPresented: $choosingTags, onDismiss: {
+            // a song picked from its menu, whose sheet was closed without a change
+            if !editMode.isEditing { viewModel.clearSongSelection() }
+        }) {
+            TagsSheet(checklist: state.selection.tagChecklist) { change in
+                viewModel.changeSelectedSongsTags(change: change)
+                editMode = .inactive
+            }
+        }
         .fileImporter(isPresented: $importingTab, allowedContentTypes: [.plainText, .text, .data]) { result in
             if case .success(let url) = result { router.push(.createTab(importUri: url)) }
         }
@@ -173,6 +184,10 @@ struct SongListScreen: View {
             Button(L.s("title_add_to_playlist_dialog"), systemImage: "text.badge.plus") {
                 viewModel.toggleSongSelected(entryId: song.entry.entryId)
                 choosingPlaylists = true
+            }
+            Button(L.s("title_tags"), systemImage: "tag") {
+                viewModel.toggleSongSelected(entryId: song.entry.entryId)
+                choosingTags = true
             }
         }
         if list == .favorites {

@@ -5,6 +5,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import com.gbros.tabslite.data.tag.TagBackup
 import kotlin.test.Test
 
 /** Tests of [PlaylistBackup] and the playlist export format */
@@ -54,7 +55,7 @@ class PlaylistBackupTest {
         val result = success(exported)
         assertEquals(listOf("Favorites", "Gig"), result.playlists.map { it.title })
         assertEquals(listOf("7567-2", "7567-3"), result.playlists[1].entries.map { it.tabId })
-        assertTrue(result.hasPlaylists)
+        assertTrue(result.hasSongs)
     }
 
     @Test
@@ -85,7 +86,7 @@ class PlaylistBackupTest {
     fun readsSettings() {
         val result = success("""{"formatVersion":1,"playlists":[],"settings":{"theme":"dark"}}""")
         assertEquals(setOf("theme"), result.settings?.keys)
-        assertFalse(result.hasPlaylists)
+        assertFalse(result.hasSongs)
         // without its playlists, a file with a version is still a backup
         assertEquals(setOf("theme"), success("""{"formatVersion":1,"settings":{"theme":"dark"}}""").settings?.keys)
     }
@@ -107,10 +108,10 @@ class PlaylistBackupTest {
 
     @Test
     fun emptyFavoritesAloneIsNothingToImport() {
-        assertFalse(success(backup(playlistJson(-1, "Favorites"))).hasPlaylists)
-        assertFalse(success(backup()).hasPlaylists)
+        assertFalse(success(backup(playlistJson(-1, "Favorites"))).hasSongs)
+        assertFalse(success(backup()).hasSongs)
         // an empty playlist the user made still counts
-        assertTrue(success(backup(playlistJson(-1, "Favorites"), playlistJson(7, "Empty"))).hasPlaylists)
+        assertTrue(success(backup(playlistJson(-1, "Favorites"), playlistJson(7, "Empty"))).hasSongs)
     }
 
     @Test
@@ -134,5 +135,16 @@ class PlaylistBackupTest {
         assertEquals(ReadResult.Unreadable, PlaylistBackup.read("""{"playlists":[{"title":"No id","entries":[]}]}"""))
         // a field has a type this version doesn't understand
         assertEquals(ReadResult.Unreadable, PlaylistBackup.read(backup(playlistJson(-1, "Favorites", """{"id":1}"""))))
+    }
+
+    @Test
+    fun readsTagsAndSkipsOnesItCantRead() {
+        val result = success("""{"formatVersion":1,"playlists":[],"tags":[{"name":"Campfire","tabIds":["1","2"]},{"tabIds":["3"]},7,{"name":"Easy"}]}""")
+        assertEquals(listOf(TagBackup("Campfire", listOf("1", "2")), TagBackup("Easy")), result.tags)
+        assertTrue(result.hasSongs)
+        // files from before there were tags
+        assertEquals(emptyList(), success(backup(playlistJson(7, "Empty"))).tags)
+        // a section that isn't a list doesn't stop the playlists
+        assertEquals(emptyList(), success("""{"formatVersion":1,"playlists":[],"tags":"none"}""").tags)
     }
 }

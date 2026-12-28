@@ -3,6 +3,7 @@
  * `UsageReporter`): when to report that the site was used, the settings to report with it, and
  * how many playlists and tabs someone keeps. Only counts and setting values, never names or IDs.
  */
+import type { SongTag } from './tags';
 import type { Preferences } from '../store/settings';
 import type { PlaylistLibrary } from './playlists';
 
@@ -70,7 +71,7 @@ export function settingsAttributes(p: Preferences): Attributes {
 
 export interface LibraryStats {
   /** `library.*` distributions, one sample each */
-  totals: Record<'playlists' | 'playlists_with_description' | 'playlist_tabs' | 'favorites', number>;
+  totals: Record<'playlists' | 'playlists_with_description' | 'playlist_tabs' | 'favorites' | 'tags' | 'tagged_tabs', number>;
   /** One `library.playlist.tabs` sample per playlist */
   playlists: { kind: 'favorites' | 'playlist'; tabs: number; hasDescription: boolean }[];
 }
@@ -78,7 +79,7 @@ export interface LibraryStats {
 /** At most this many playlists are reported one by one */
 const MAX_REPORTED_PLAYLISTS = 100;
 
-export function libraryStats(library: PlaylistLibrary): LibraryStats {
+export function libraryStats(library: PlaylistLibrary, tags: readonly SongTag[]): LibraryStats {
   const own = library.playlists;
   return {
     totals: {
@@ -86,6 +87,8 @@ export function libraryStats(library: PlaylistLibrary): LibraryStats {
       playlists_with_description: own.filter((p) => p.description.trim() !== '').length,
       playlist_tabs: own.reduce((sum, p) => sum + p.entries.length, 0),
       favorites: library.favorites.entries.length,
+      tags: tags.length,
+      tagged_tabs: new Set(tags.flatMap((t) => t.entries.map((e) => e.tabId))).size,
     },
     playlists: [
       // Favorites has no description of its own

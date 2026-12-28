@@ -139,6 +139,19 @@ object UsageMetrics {
         count("playlist.tabs_added", null, mapOf("from" to from, "tab_count" to tabCount.coerceAtMost(MAX_REPORTED_COUNT)))
     }
 
+    /**
+     * The user changed the tags of [songCount] songs, from "tab" (the tab screen) or "selection" (picked songs): how many tags they
+     * [added] to them and [removed], and how many of those are new ([created]). What the tags are called is never sent.
+     */
+    fun tagsChanged(from: String, songCount: Int, added: Int, removed: Int, created: Int) {
+        count("tags.changed", null, mapOf("from" to from, "song_count" to songCount.coerceAtMost(MAX_REPORTED_COUNT), "added" to added, "removed" to removed, "created" to created))
+    }
+
+    /** The user did [action] ("rename", "merge" or "delete") with one of their tags */
+    fun tagManaged(action: String) {
+        count("tags.managed", null, mapOf("action" to action))
+    }
+
     /** The user added a tab to Favorites ([added]) or removed it */
     fun favoriteToggled(added: Boolean) {
         count("favorite.toggled", null, mapOf("added" to added))
@@ -549,6 +562,11 @@ object UsageMetrics {
     /** One run of playlist sync finished */
     fun playlistSyncFinished(outcome: Outcome) {
         count("playlist.sync", null, outcomeAttributes(outcome))
+    }
+
+    /** One run of syncing the user's tags finished */
+    fun tagSyncFinished(outcome: Outcome) {
+        count("tag.sync", null, outcomeAttributes(outcome))
     }
 
     /**

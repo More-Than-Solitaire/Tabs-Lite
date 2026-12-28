@@ -14,8 +14,8 @@ enum Route: Hashable {
     /// `SharedPlaylistRoute(shareId, invite)`, opened by `https://tabslite.com/playlist/{shareId}`, or with
     /// `?invite={secret}` by an invite link to a playlist shared with people
     case sharedPlaylist(shareId: String, invite: String? = nil)
-    /// `SearchRoute(query)`
-    case search(query: String)
+    /// `SearchRoute(query, tagIds)`: only of songs with all the tags `tagIds`, if there are any
+    case search(query: String, tagIds: Set<Int> = [])
     /// `ArtistSongsRoute(artistId)`
     case artistSongs(artistId: String)
 

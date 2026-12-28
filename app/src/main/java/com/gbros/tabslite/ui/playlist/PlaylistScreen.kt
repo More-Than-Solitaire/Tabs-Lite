@@ -1,5 +1,6 @@
 package com.gbros.tabslite.ui.playlist
 
+import com.gbros.tabslite.ui.common.SongSelectionTagsDialog
 import com.gbros.tabslite.ui.common.SongSelectionPlaylistsDialog
 import com.gbros.tabslite.ui.common.ProNeededDialog
 import androidx.activity.compose.BackHandler
@@ -75,7 +76,7 @@ fun NavGraphBuilder.playlistScreen(
         val playlistId = navBackStackEntry.toRoute<PlaylistRoute>().playlistId
         val context = LocalContext.current
         val app = context.appContainer
-        val viewModel = viewModel { PlaylistViewModel(playlistId, app.playlists, app.account, app.feedback, app.reviews, app.playlistExporter) }
+        val viewModel = viewModel { PlaylistViewModel(playlistId, app.playlists, app.tags, app.account, app.feedback, app.reviews, app.playlistExporter) }
         val state by viewModel.state.collectAsStateWithLifecycle()
         // sent from here, with the current activity, once the ViewModel made the link
         LaunchedEffect(state.linkToSend) {
@@ -117,6 +118,7 @@ fun NavGraphBuilder.playlistScreen(
                 onClear = viewModel::clearSongSelection,
                 onCreatePlaylist = viewModel::createPlaylistForSelectedSongs,
                 onChangePlaylists = viewModel::changeSelectedSongsPlaylists,
+                onChangeTags = viewModel::changeSelectedSongsTags,
                 onAddToFavorites = viewModel::addSelectedSongsToFavorites,
                 onRemove = viewModel::removeSelectedSongs,
             )
@@ -198,6 +200,7 @@ fun PlaylistScreen(
     var showFeedbackSheet by rememberSaveable { mutableStateOf(false) }
     var showPlaylistsDialog by rememberSaveable { mutableStateOf(false) }
     var showExportDialog by rememberSaveable { mutableStateOf(false) }
+    var showTagsDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveSongsDialog by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val focusManager = LocalFocusManager.current
@@ -246,6 +249,7 @@ fun PlaylistScreen(
                     songs = state.songs,
                     actions = selectionActions,
                     onPlaylistsClick = { showPlaylistsDialog = true },
+                    onTagsClick = { showTagsDialog = true },
                     onRemoveClick = { showRemoveSongsDialog = true },
                     removeLabel = stringResource(R.string.playlist_song_remove),
                 )
@@ -259,6 +263,7 @@ fun PlaylistScreen(
         PlaylistSongList(
             songs = state.songs,
             newResponseTabIds = state.newResponseTabIds,
+            tagNames = state.tagNames,
             isLoading = state.isLoading,
             onNavigateToPlaylistEntry = { entryId ->
                 focusManager.clearFocus()  // saves an edited title or description first
@@ -282,6 +287,8 @@ fun PlaylistScreen(
     if (showPlaylistsDialog) {
         SongSelectionPlaylistsDialog(state.selection, selectionActions, onDismiss = { showPlaylistsDialog = false })
     }
+
+    if (showTagsDialog) SongSelectionTagsDialog(state.selection, selectionActions, onDismiss = { showTagsDialog = false })
 
     if (showRemoveSongsDialog) {
         SongSelectionRemoveDialog(

@@ -96,7 +96,7 @@ fun PlaylistChecklistDialog(
                         in checklist.withSome -> ToggleableState.Indeterminate
                         else -> ToggleableState.Off
                     }
-                    PlaylistCheckRow(
+                    ChecklistRow(
                         title = playlist.title,
                         state = changes[id]?.let(::ToggleableState) ?: initial,
                         onClick = { changes = changes.toggled(id, initial) },
@@ -128,14 +128,14 @@ fun PlaylistChecklistDialog(
     }
 }
 
-/** Keeps the changed ticks through a rotation, as the playlists' IDs, negative for an unticked one (user playlists' IDs are above 0) */
-private val CHANGES_SAVER = Saver<Map<Int, Boolean>, IntArray>(
+/** Keeps the changed ticks through a rotation, as the playlists' or tags' IDs, negative for an unticked one (their IDs are above 0) */
+internal val CHANGES_SAVER = Saver<Map<Int, Boolean>, IntArray>(
     save = { changes -> changes.map { (id, ticked) -> if (ticked) id else -id }.toIntArray() },
     restore = { saved -> saved.associate { abs(it) to (it > 0) } },
 )
 
-/** These changes after a tap on playlist [id], which was [initial] before any: a dash goes to ticked, unticked and back to the dash */
-private fun Map<Int, Boolean>.toggled(id: Int, initial: ToggleableState): Map<Int, Boolean> = when (initial) {
+/** These changes after a tap on the playlist or tag [id], which was [initial] before any: a dash goes to ticked, unticked and back to the dash */
+internal fun Map<Int, Boolean>.toggled(id: Int, initial: ToggleableState): Map<Int, Boolean> = when (initial) {
     ToggleableState.Indeterminate -> when (this[id]) {
         null -> this + (id to true)
         true -> this + (id to false)
@@ -144,9 +144,9 @@ private fun Map<Int, Boolean>.toggled(id: Int, initial: ToggleableState): Map<In
     else -> if (id in this) this - id else this + (id to (initial == ToggleableState.Off))
 }
 
-/** A playlist with its check mark, which a tap anywhere on the row changes */
+/** A playlist or tag with its check mark, which a tap anywhere on the row changes */
 @Composable
-private fun PlaylistCheckRow(title: String, state: ToggleableState, onClick: () -> Unit) {
+internal fun ChecklistRow(title: String, state: ToggleableState, onClick: () -> Unit) {
     val someText = stringResource(R.string.song_playlists_some)
     ListItem(
         headlineContent = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },

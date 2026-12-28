@@ -1,5 +1,6 @@
 package com.gbros.tabslite.data
 
+import org.junit.Assert.assertTrue
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
@@ -44,6 +45,8 @@ class SavedDataCopyTest {
             appendToPlaylist(Playlist.FAVORITES_PLAYLIST_ID, "1", transpose = 2)
             val setlist = insert(Playlist(title = "Setlist", userCreated = true, description = "", dateCreated = 0, dateModified = 0)).toInt()
             appendToPlaylist(setlist, "1", transpose = 0)
+            upsert(Tab(tabId = "3", songName = "Tagged", content = "[ch]C[/ch]"))
+            changeTags(listOf("3"), emptySet(), emptySet(), listOf("Campfire"), now = 0)
             upsert(Preference(Preference.DEVICE_ID, "0123456789abcdef"))
             saveTabDraft(TabDraft("new", "half a tab"))
         }
@@ -60,7 +63,10 @@ class SavedDataCopyTest {
             assertEquals(listOf("Setlist"), getPlaylists().map { it.title })
             assertEquals("0123456789abcdef", getPreferenceValue(Preference.DEVICE_ID))
             assertEquals("half a tab", getTabDraft("new")?.draft)
-            // tabs that aren't in a playlist are only a cache, so they're left behind
+            assertEquals(listOf("Campfire"), getTags().map { it.name })
+            assertEquals(listOf("3"), getTaggedTabs().map { it.tabId })
+            assertTrue(existsWithContent("3"))
+            // tabs that aren't in a playlist or tagged are only a cache, so they're left behind
             assertFalse(existsWithContent("2"))
         }
         copy.close()

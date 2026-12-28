@@ -1,6 +1,8 @@
 package com.gbros.tabslite.ui.common
 
 import com.gbros.tabslite.data.PlaylistRepository
+import com.gbros.tabslite.data.tag.SongTag
+import com.gbros.tabslite.data.tag.TagRepository
 import com.gbros.tabslite.utilities.TAG
 import com.gbros.tabslite.utilities.UsageMetrics
 import com.gbros.tabslite.data.playlist.Playlist
@@ -23,6 +25,8 @@ data class SongSelectionUiState(
     val selectedEntryIds: Set<Int> = emptySet(),
     /** The playlists the songs can go in, with which have them */
     val checklist: PlaylistChecklistUiState = PlaylistChecklistUiState(),
+    /** The user's tags, with which of them the songs have */
+    val tagChecklist: TagChecklistUiState = TagChecklistUiState(),
     /** Whether any picked song isn't in Favorites yet */
     val canAddToFavorites: Boolean = false,
     /** Whether every picked song can be removed from the list it's in; Popular's can't */
@@ -36,6 +40,8 @@ data class SongSelectionUiState(
 class SongSelection(
     /** Where the playlists come from and the songs are added */
     private val playlists: PlaylistRepository,
+    /** The user's tags, to add to the songs */
+    private val tags: TagRepository,
     /** The ViewModel's scope, which its work runs in */
     private val scope: CoroutineScope,
     /** A playlist not in the checklist (the one they're picked from) */
@@ -52,6 +58,10 @@ class SongSelection(
         private val playlists: List<Playlist>,
         /** The IDs of the tabs in each playlist, by its ID; empty while nothing is picked */
         private val tabsInPlaylists: Map<Int, Set<String>>,
+        /** The user's tags */
+        private val tags: List<SongTag>,
+        /** The IDs of the tabs with each tag, by its ID */
+        private val tabsByTag: Map<Int, Set<String>>,
     ) {
         /** What the screen shows about the songs picked from [songs], of which those in [removable] can be removed */
         fun uiState(songs: List<PlaylistTab>, removable: List<PlaylistTab>, favoriteTabIds: Set<String>): SongSelectionUiState {
@@ -59,6 +69,7 @@ class SongSelection(
             return SongSelectionUiState(
                 selectedEntryIds = entryIds,
                 checklist = PlaylistChecklistUiState.of(playlists, tabIds, tabsInPlaylists),
+                tagChecklist = TagChecklistUiState.of(tags, tabIds, tabsByTag),
                 canAddToFavorites = tabIds.any { it !in favoriteTabIds },
                 canRemove = entryIds.isNotEmpty() && removable.mapTo(HashSet()) { it.entry.entryId }.containsAll(entryIds),
             )
@@ -72,7 +83,9 @@ class SongSelection(
         playlists.observePlaylists(),
         // every playlist's tabs are only needed while the checklist can be opened
         picked.map { it.isNotEmpty() }.distinctUntilChanged().flatMapLatest { if (it) playlists.observeTabsInUserPlaylists() else flowOf(emptyMap()) },
-    ) { entryIds, all, tabsInPlaylists -> Picks(entryIds, all.filter { it.playlistId != excludedPlaylistId }, tabsInPlaylists) }
+        tags.tags,
+        tags.tabsByTag,
+    ) { entryIds, all, tabsInPlaylists, tags, tabsByTag -> Picks(entryIds, all.filter { it.playlistId != excludedPlaylistId }, tabsInPlaylists, tags, tabsByTag) }
 
     /** Picks the song in playlist entry [entryId], or unpicks it if it's picked */
     fun toggle(entryId: Int) = picked.update { if (entryId in it) it - entryId else it + entryId }
@@ -106,6 +119,13 @@ class SongSelection(
                 }
             }
         }
+        clear()
+    }
+
+    /** Makes [change] to the tags of the picked songs, which are in [list] */
+    fun changeTags(change: TagRepository.Change, list: List<PlaylistTab>, onMessage: (UserMessage) -> Unit) {
+        val tabIds = list.filter { it.entry.entryId in picked.value }.mapTo(LinkedHashSet()) { it.tab.tabId }
+        if (tabIds.isNotEmpty()) tags.changeTagsAndSay(tabIds, change, from = "selection", onMessage)
         clear()
     }
 
